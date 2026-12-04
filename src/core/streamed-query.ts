@@ -10,6 +10,7 @@ import {
   Stream,
 } from "effect";
 
+import type { RuntimeOptions } from "./configure";
 import type {
   OperationErrors,
   StreamingOperation,
@@ -22,12 +23,7 @@ import {
   streamPublicationBatches,
 } from "./stream-publication";
 import { closeScopeOnPullEnd } from "./stream-pull";
-import type {
-  LivePolicyOptions,
-  RunPromiseExit,
-  StreamedPolicyOptions,
-  StreamRefetchMode,
-} from "./types";
+import type { JsonValue, RunPromiseExit, StreamRefetchMode } from "./types";
 
 export type StreamQueryPolicy =
   | {
@@ -75,19 +71,14 @@ export const isStreamPolicyOption = (
   (policyFields.includes(name) &&
     (name === "coalesceMs") === (view === "live"));
 
-export type StreamPolicyFields = {
-  -readonly [
-    Key in keyof (StreamedPolicyOptions & LivePolicyOptions)
-  ]?: (StreamedPolicyOptions & LivePolicyOptions)[Key];
-} & { sseOptions?: unknown };
-
-export const hasStreamPolicy = (options: StreamPolicyFields): boolean =>
-  policyFields.some((key) => Object.hasOwn(options, key));
-
-export const clearStreamPolicy = (options: StreamPolicyFields): void => {
+const omitStreamPolicy = <Options extends object>(
+  options: Options
+): Options => {
+  const rest = { ...options };
   for (const key of policyFields) {
-    Reflect.deleteProperty(options, key);
+    Reflect.deleteProperty(rest, key);
   }
+  return rest;
 };
 
 const prepareStreamPolicy = (
@@ -146,7 +137,6 @@ const prepareStreamPolicy = (
     validatePublicationDeadline(options["coalesceMs"], "coalesceMs");
     policy = { _tag: "Live", coalesceMs: options["coalesceMs"] };
   }
-  clearStreamPolicy(options);
   if (policy._tag === "Live") {
     return {
       policy,
@@ -460,6 +450,7 @@ export const prepareStream = (
       history === undefined && source.identity === undefined
         ? []
         : [Object.freeze({ ...history, ...source.identity })],
+    options: omitStreamPolicy(options),
     makeQuery: (input, runPromiseExit, requestOptions) =>
       makeStreamQuery({
         policy,
@@ -470,3 +461,23 @@ export const prepareStream = (
       }),
   };
 };
+
+export const prepareStreamFilter = <Options extends object>(
+  description: StreamingOperation,
+  options: Options,
+  defaults: RuntimeOptions | undefined,
+  operation: StreamQueryOperation
+): {
+  readonly identity: readonly JsonValue[] | undefined;
+  readonly options: Options;
+} =>
+  policyFields.some((key) => Object.hasOwn(options, key))
+    ? {
+        identity: prepareStream(
+          description,
+          { ...defaults, ...options },
+          operation
+        ).identity,
+        options: omitStreamPolicy(options),
+      }
+    : { identity: undefined, options };

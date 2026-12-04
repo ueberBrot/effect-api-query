@@ -26,11 +26,7 @@ import {
 import type { PreparedInputOwner } from "./prepared-input";
 import type { QueryFilter, QueryFilterOptions } from "./query-filter";
 import { executeBuffered } from "./runtime";
-import {
-  clearStreamPolicy,
-  hasStreamPolicy,
-  prepareStream,
-} from "./streamed-query";
+import { prepareStream, prepareStreamFilter } from "./streamed-query";
 import type {
   JsonValue,
   LivePolicyOptions,
@@ -125,27 +121,27 @@ const createLeafFilter =
     argument: LeafFilterOptions = {},
     defaults?: Partial<Record<"live" | "streamed", Record<string, unknown>>>
   ): QueryFilter => {
-    const { view, input, ...options } = argument;
+    const { view, input, ...filterOptions } = argument;
     if (view === undefined) {
-      return { ...options, queryKey: operationKey };
+      return { ...filterOptions, queryKey: operationKey };
     }
 
     const prefix = freezeKey([...operationKey, view]);
     const inputless = description.input._tag === "Inputless";
     const hasInput = Object.hasOwn(argument, "input");
-    const identity =
+    const { identity, options } =
       description.kind === "Streaming" &&
-      (view === "live" || view === "streamed") &&
-      hasStreamPolicy(options)
-        ? prepareStream(description, { ...defaults?.[view], ...options }, view)
-            .identity
-        : undefined;
+      (view === "live" || view === "streamed")
+        ? prepareStreamFilter(
+            description,
+            filterOptions,
+            defaults?.[view],
+            view
+          )
+        : { identity: undefined, options: filterOptions };
     let queryKey = prefix;
     if (hasInput || (inputless && identity)) {
       queryKey = prepareQuery(owner, input, prefix, identity).key;
-    }
-    if (identity) {
-      clearStreamPolicy(options);
     }
     return matchLeafSegments(
       { ...options, queryKey },
@@ -233,19 +229,15 @@ const createQueryBuilders = (
       description,
       argument
     );
-    const { identity, makeQuery } = prepareOptions(
-      options,
-      requestOptions,
-      input
-    );
+    const prepared = prepareOptions(options, requestOptions, input);
     if (description.input._tag !== "Inputless" && input === skipToken) {
-      return finalizeQueryOptions(options, operationKey, skipToken);
+      return finalizeQueryOptions(prepared.options, operationKey, skipToken);
     }
-    const prepared = prepareQuery(owner, input, operationKey, identity);
+    const query = prepareQuery(owner, input, operationKey, prepared.identity);
     return finalizeQueryOptions(
-      options,
-      prepared.key,
-      makeQuery(prepared.input)
+      prepared.options,
+      query.key,
+      prepared.makeQuery(query.input)
     );
   },
 });
@@ -389,8 +381,9 @@ const createUnaryBuilders = (
     description,
     queryOperationKey,
     owner,
-    (_options, requestOptions) => ({
+    (options, requestOptions) => ({
       identity: [],
+      options,
       makeQuery:
         (input) =>
         async ({ signal }) =>
@@ -414,6 +407,7 @@ const createUnaryBuilders = (
           owner,
           (options, requestOptions, input) => ({
             identity: [],
+            options,
             makeQuery: prepareMetadata(
               options,
               runPromiseExit,
@@ -456,13 +450,14 @@ const createStreamingBuilders = (
       freezeKey([...operationKey, operation]),
       owner,
       (options, requestOptions) => {
-        const { identity, makeQuery } = prepareStream(
-          description,
-          options,
-          operation
-        );
+        const {
+          identity,
+          options: rest,
+          makeQuery,
+        } = prepareStream(description, options, operation);
         return {
           identity,
+          options: rest,
           makeQuery: (input) =>
             makeQuery(input, runPromiseExit, requestOptions),
         };
@@ -496,8 +491,8 @@ const normalizeKeyEncoders = (
       requiresEncoderById.set(operation.id, operation.input.requiresEncoder);
     }
   }
-  for (const id of suppliedEncoders.keys()) {
-    if (!requiresEncoderById.has(id)) {
+  for (const [id, encoder] of suppliedEncoders) {
+    if (encoder !== undefined && !requiresEncoderById.has(id)) {
       throw errors.unknownEncoder(id);
     }
   }

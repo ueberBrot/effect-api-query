@@ -27,6 +27,7 @@ import type {
   JsonValue,
   KeyBuilder,
   KeyEncoderRequirement,
+  KeyPrefixOption,
   OptionalKeyPrefix,
   PathsFromTags,
   QueryData,
@@ -633,15 +634,6 @@ export type RpcRunnerOption<Group extends RpcGroup.Any> = RunnerRequirement<
   Rpc.ServicesClient<RpcsOf<Group>>
 >;
 
-export type RpcKeyPrefixOption<Prefix extends OptionalKeyPrefix> = [
-  Prefix,
-] extends [readonly []]
-  ? { readonly keyPrefix?: never }
-  : {
-      /** A non-empty JSON-safe tuple that namespaces every generated key. */
-      readonly keyPrefix: Prefix;
-    };
-
 /** Configuration for deriving a utility tree from an Effect RPC group. */
 export type CreateRpcQueryUtilsOptions<
   Group extends RpcGroup.Any,
@@ -650,7 +642,7 @@ export type CreateRpcQueryUtilsOptions<
 > = {
   /** A ready tag-keyed or flat RPC client whose Scope remains owned by the caller. */
   readonly client: ReadyRpcClient<RpcsOf<Group>, ClientError>;
-} & RpcKeyPrefixOption<Prefix> &
+} & KeyPrefixOption<Prefix> &
   KeyEncoderOption<Group> &
   RpcRunnerOption<Group>;
 
@@ -661,7 +653,7 @@ export type CreateRpcQueryUtilsClientOptions<
 > = {
   /** A ready tag-keyed or flat RPC client whose Scope remains owned by the caller. */
   readonly client: Client;
-} & RpcKeyPrefixOption<Prefix> &
+} & KeyPrefixOption<Prefix> &
   KeyEncoderOption<Group> &
   RpcRunnerOption<Group>;
 
@@ -691,5 +683,5 @@ export type CreateRpcQueryUtilsLayerOptions<
   readonly clientOptions?: RpcLayerClientOptions | undefined;
   readonly client?: never;
   readonly runtime?: never;
-} & RpcKeyPrefixOption<Prefix> &
+} & KeyPrefixOption<Prefix> &
   KeyEncoderOption<Group>;

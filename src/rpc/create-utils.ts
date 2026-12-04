@@ -120,16 +120,10 @@ export function createRpcQueryUtils(
     checkClient: checkRpcClient,
   });
   const rpcs = extractRpcs(group, source);
-  const keyEncoders = new Map<string, RuntimeKeyEncoder>();
-  for (const [tag, encoder] of Object.entries(options.keyEncoders ?? {})) {
-    if (encoder !== undefined) {
-      keyEncoders.set(tag, encoder);
-    }
-  }
   return createUtilityTree(rpcs, {
     prefixOptions: options,
     keyNamespace: ["rpc"],
-    keyEncoders,
+    keyEncoders: new Map(Object.entries(options.keyEncoders ?? {})),
     source,
     errors: rpcTreeErrors,
   });

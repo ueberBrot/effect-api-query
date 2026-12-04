@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "226b7d0c473b5882c63a0f34c76223bdf8f9e2e607f07cd87d32a7076fe3f641",
+      "fingerprint": "99d80e5f31cc72eb9e60ce2572d82b0e0a8768a27eeffbadab72754b4c15478a",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "96ca160e75d8f242705c5799bdc2d9fbf0d36344fa43d2dd5a06199a53ce7186",
@@ -264,7 +264,7 @@
         "src/core/interceptor.ts": "1bc8566c5669e1e797e8293b441a6ed175252a29c6eaa42999690cb835a5347f",
         "src/core/leaf-recipe.ts": "7b27b8b9ada5640538583fd21ca20906a6ca09d4bd6ef7cd7139ce6d128bb4a4",
         "src/core/metadata-query.ts": "46d7c9cbc5408e760985c49db3a002bb32796797add3f817cee96ba8a79b78c6",
-        "src/core/operation.ts": "f4c6d139776b60bf8eb23c714acea2410b6bf89f398c486fdb7ff207ac1fdfcf",
+        "src/core/operation.ts": "14dad521eb0cdfc37ee274f628d2347f532b3e6f0597a1c2ae30a6e620420d5c",
         "src/core/policy.ts": "ced3a6fdf1ab7e273eb518700a42d68b4823abdb1088fae6855424e4e479ded4",
         "src/core/prepared-input.ts": "8c522e235c543e57fb7cae68482fd4cdbf09869f277fe93feb06540a44cf3f3a",
         "src/core/query-descriptor.ts": "03aebb726888954b063a928cfc94cb0b270ec2ce5569444968ae4282f8ae0a40",
@@ -282,12 +282,12 @@
         "src/core/stream-pull.ts": "9b7957b4487ddcdce2183f55c6f08e6cddee011c5d5e5b8c7b72ec839a7e3c42",
         "src/core/stream-recovery.ts": "3e18902069a6388e23668ca7639d1c4308f98ce097c23daf4d12b562c0e9c664",
         "src/core/stream-snapshot.ts": "0e2fc754d8b19065f577a152f64f5b35c5429ac196662b2db8534eb33c3cb037",
-        "src/core/streamed-query.ts": "b8d7278ee0b8db40708966d526680281540325c4cd42aa4a9350e0fbcaed964e",
-        "src/core/types.ts": "ed1e3f71d255da807ce98945415b7f6a5ccb4e0f8d258c3b7ded04fd4d1877a8",
+        "src/core/streamed-query.ts": "942d13604fe8a28ceb7cbf2463cca187489418b5a96f549dddb52cee953ff7f5",
+        "src/core/types.ts": "b30ef3448f3f5669be46405f5826a856ea10f3b477fd715080e8a17a6c1dd29d",
         "src/core/utility-key.ts": "4598575b8ed11000db74a0e7fe273e65ff6c25c723fd8dec9514c3405e6704bf",
         "src/core/utility-node.ts": "f82db4974ff44c821ed9b43b473963b4d811e5f1f65b15cbe3a6917517acd899",
         "src/core/utility-path.ts": "abc6a9f902a6dfec4bc928e9595a2a241151ca79560a2939d9f87ca6b83b5ef3",
-        "src/core/utility-tree.ts": "22c4c41a6ff88f569ce32310baa8febd5a430442efd328395ca4bd39285dfc8d",
+        "src/core/utility-tree.ts": "e470de067a6f4d00f5a6a9f517bd172f1502b35c622f2ba98d532f520ef682e8",
         "src/core/view-prefix.ts": "dfc0d74a07c8afe3f63952d59c29088ba4afb45e11a402ef8b72c5e2282cb063",
         "src/http/create-utils.ts": "7a07fb03b4cb0b6a4f70110a609ae2b468f67f725050f23cdf7f9b1682bbcad6",
         "src/http/endpoint.ts": "06670d2d3f13f14c0faa0aaa8774a133baa99c63819e97f2b5501ef2ee175900",
@@ -295,20 +295,20 @@
         "src/http/operation.ts": "67d3fea14bba18666c2e5be67893d2f244ff50363e931500cd73138683543c80",
         "src/http/request.ts": "32e7e858f0f38ee3d7ffc43f40a5411bba729521c86c977c6caa8c1a405b27d1",
         "src/http/streamed-query.ts": "7504b4463aebb5664dd46dfe87d508ea78b013d792bf8b0abdb3e8f332eaa229",
-        "src/http/types.ts": "b45257c64939595c083f83cccbd5bf1cfb75afcff527ff461890a6ddea9eb4b1",
+        "src/http/types.ts": "7cb647b12401f2deb1dba672bb3eca53628015f5e7489b78b712c7cb71bd3315",
         "src/index.ts": "231dbe2fbd59252d1e64564296a9f8565b252fa642e27bacf8c0ae0a3ea8901f",
         "src/react/index.tsx": "e273f4d61fe05c9143d209b7f10ab001a3418155be33b22855744ea2a7ec9525",
-        "src/rpc/create-utils.ts": "fcd2352bc211823355619ee4c56616e5e71991988d449ede4913e1913f226cb4",
+        "src/rpc/create-utils.ts": "f25726f4776d4076111f91c8a1ec53ab3b8602a7f9fcbddf9971f313dce64356",
         "src/rpc/errors.ts": "73f31c3e63f166c60126cf0c7b0f767d2d8e537cfb8735fcc58fd45a1d9c0e50",
         "src/rpc/operation.ts": "69b89c40813ed31bb4cfaf33a436d86a0a6f6c4132ae6b4eacc7b62d2a9727f6",
         "src/rpc/streamed-query.ts": null,
-        "src/rpc/types.ts": "a4939bd5da8f2d1c1dfea3ed58ad059c1b0821717489ed3031319ecc3b46357c",
+        "src/rpc/types.ts": "d02abe107fba4b71fbe8efbcad0912ed2d5af79f86558b733dd261c12a77c567",
         "tests/cache-recipes.test.ts": "13d7bbe50388f15093391a983bbcb6135bb6ec1e61129f0d7d4c623c3f807751",
         "tests/configuration-composition.test.ts": "be2ffca6e62965d8b79a311998787f74565d4af86bcaec46c36f5a963b0d16f5",
         "tests/contract-hydration.test.ts": "92e22c77a516114663d3e18c600a2bdfad4330f77d801e740aac7e943b4c4f41",
         "tests/contract-reuse.test.ts": "77a79dc364218bac5ddd993779179276243966050ed213a9ad980f3003f6f938",
         "tests/create-http-api-query-utils.test.ts": "faa5a51b097ed69e5c99e0ca73b253be1af58b771c7b40d23b05bfdd6324c35d",
-        "tests/create-rpc-query-utils-configuration.test.ts": "787ba84988ad1a1bad410d26a01d5a5ade8ff4ac793299346d1c0ceecfc5b498",
+        "tests/create-rpc-query-utils-configuration.test.ts": "9115104f6299a92085ddb9d0c751131e010d2d3614c8918185ab94873a7a9d7e",
         "tests/create-rpc-query-utils-execution.test.ts": "2f335dae4d39344db0b44218c9c1a994a9d3ffb42019e2c62c6d11f2e82dd66a",
         "tests/create-rpc-query-utils-keys.test.ts": "f1f20d343eb4b7f9a545c3e30bbd1fcffe7c1f3e59420f56f225d6efab1c0b30",
         "tests/create-rpc-query-utils-request-options.test.ts": "741d08e1d515c726a9f37df77b1a34f1c01beec5bb802c6c49bbccf10e6b8dcd",
@@ -350,7 +350,7 @@
         "tests/http-multipart.test.ts": "a35081c61b04dce9f96c86cfa290f2865f7a51876a0d32ea1e228d1f34053d7a",
         "tests/http-ndjson-query.test.ts": "d3d27987e92c6f3c00e6a6f000d98d918fffcd747ea303b6d0094b1bb4a558d9",
         "tests/http-query-options.test.ts": "12b7aff4db154b640aadaa7fbc5f17264848d700dca11c1858408850e6411abb",
-        "tests/http-semantic-keys.test.ts": "9edfa54a8c583cd2ad3ec5f0ca946bfb6ffded5b516fe43618aaebb74edbfebf",
+        "tests/http-semantic-keys.test.ts": "78a2c189788e4e1b68ed2b03b39428d65359d0edb7a78619d472382474b97e8b",
         "tests/http-structural-sharing.test.ts": "7cb0dbe6359b567a9ab3eeb550ecfa45855845d93be53baa1d4a1caf20ee8977",
         "tests/http-transport-cancellation.test.ts": "b3dc08d09bfad3c33d257369ae087311b53a341e7031cf5213915b69404774d3",
         "tests/hydration-codecs.test.ts": "e1a9253ee25db0c698d3b44ff75169a24622084ccf91a38561ba82940414304d",
@@ -468,15 +468,15 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "7cac30f5f35c35847043f8d72d920dcc566cfa80",
+      "head": "220226f147e8e259e2be7053e8e80dd0a893f745",
       "outcome": "no-change",
-      "reason": "Test-only follow-up pinning the copied-leaf TypeError; guidance unchanged.",
+      "reason": "Internal refactors: stream policy options are returned instead of mutated, undefined key encoders are ignored for both adapters, and the key-prefix option fragment is shared. Guidance unchanged.",
       "evidence": [
-        "Changed: tests/utility-configuration.test.ts at 7cac30f5f35c35847043f8d72d920dcc566cfa80"
+        "Changed: src/core/operation.ts, src/core/streamed-query.ts, src/core/types.ts, src/core/utility-tree.ts, src/http/types.ts, src/rpc/create-utils.ts, src/rpc/types.ts, tests/create-rpc-query-utils-configuration.test.ts, tests/http-semantic-keys.test.ts at 220226f147e8e259e2be7053e8e80dd0a893f745"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "5d79a2d1a8e5b77b8c5c3bdc14fe9b5da3fe56377c657ea3fa169a49f47f8d28",
+      "fingerprint": "7eaf8117df22abd34c4700324fa24eba45c814b85a04c4b985b274eeae88c759",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "96ca160e75d8f242705c5799bdc2d9fbf0d36344fa43d2dd5a06199a53ce7186",
@@ -740,7 +740,7 @@
         "src/core/interceptor.ts": "1bc8566c5669e1e797e8293b441a6ed175252a29c6eaa42999690cb835a5347f",
         "src/core/leaf-recipe.ts": "7b27b8b9ada5640538583fd21ca20906a6ca09d4bd6ef7cd7139ce6d128bb4a4",
         "src/core/metadata-query.ts": "46d7c9cbc5408e760985c49db3a002bb32796797add3f817cee96ba8a79b78c6",
-        "src/core/operation.ts": "f4c6d139776b60bf8eb23c714acea2410b6bf89f398c486fdb7ff207ac1fdfcf",
+        "src/core/operation.ts": "14dad521eb0cdfc37ee274f628d2347f532b3e6f0597a1c2ae30a6e620420d5c",
         "src/core/policy.ts": "ced3a6fdf1ab7e273eb518700a42d68b4823abdb1088fae6855424e4e479ded4",
         "src/core/prepared-input.ts": "8c522e235c543e57fb7cae68482fd4cdbf09869f277fe93feb06540a44cf3f3a",
         "src/core/query-descriptor.ts": "03aebb726888954b063a928cfc94cb0b270ec2ce5569444968ae4282f8ae0a40",
@@ -758,12 +758,12 @@
         "src/core/stream-pull.ts": "9b7957b4487ddcdce2183f55c6f08e6cddee011c5d5e5b8c7b72ec839a7e3c42",
         "src/core/stream-recovery.ts": "3e18902069a6388e23668ca7639d1c4308f98ce097c23daf4d12b562c0e9c664",
         "src/core/stream-snapshot.ts": "0e2fc754d8b19065f577a152f64f5b35c5429ac196662b2db8534eb33c3cb037",
-        "src/core/streamed-query.ts": "b8d7278ee0b8db40708966d526680281540325c4cd42aa4a9350e0fbcaed964e",
-        "src/core/types.ts": "ed1e3f71d255da807ce98945415b7f6a5ccb4e0f8d258c3b7ded04fd4d1877a8",
+        "src/core/streamed-query.ts": "942d13604fe8a28ceb7cbf2463cca187489418b5a96f549dddb52cee953ff7f5",
+        "src/core/types.ts": "b30ef3448f3f5669be46405f5826a856ea10f3b477fd715080e8a17a6c1dd29d",
         "src/core/utility-key.ts": "4598575b8ed11000db74a0e7fe273e65ff6c25c723fd8dec9514c3405e6704bf",
         "src/core/utility-node.ts": "f82db4974ff44c821ed9b43b473963b4d811e5f1f65b15cbe3a6917517acd899",
         "src/core/utility-path.ts": "abc6a9f902a6dfec4bc928e9595a2a241151ca79560a2939d9f87ca6b83b5ef3",
-        "src/core/utility-tree.ts": "22c4c41a6ff88f569ce32310baa8febd5a430442efd328395ca4bd39285dfc8d",
+        "src/core/utility-tree.ts": "e470de067a6f4d00f5a6a9f517bd172f1502b35c622f2ba98d532f520ef682e8",
         "src/core/view-prefix.ts": "dfc0d74a07c8afe3f63952d59c29088ba4afb45e11a402ef8b72c5e2282cb063",
         "src/http/create-utils.ts": "7a07fb03b4cb0b6a4f70110a609ae2b468f67f725050f23cdf7f9b1682bbcad6",
         "src/http/endpoint.ts": "06670d2d3f13f14c0faa0aaa8774a133baa99c63819e97f2b5501ef2ee175900",
@@ -771,20 +771,20 @@
         "src/http/operation.ts": "67d3fea14bba18666c2e5be67893d2f244ff50363e931500cd73138683543c80",
         "src/http/request.ts": "32e7e858f0f38ee3d7ffc43f40a5411bba729521c86c977c6caa8c1a405b27d1",
         "src/http/streamed-query.ts": "7504b4463aebb5664dd46dfe87d508ea78b013d792bf8b0abdb3e8f332eaa229",
-        "src/http/types.ts": "b45257c64939595c083f83cccbd5bf1cfb75afcff527ff461890a6ddea9eb4b1",
+        "src/http/types.ts": "7cb647b12401f2deb1dba672bb3eca53628015f5e7489b78b712c7cb71bd3315",
         "src/index.ts": "231dbe2fbd59252d1e64564296a9f8565b252fa642e27bacf8c0ae0a3ea8901f",
         "src/react/index.tsx": "e273f4d61fe05c9143d209b7f10ab001a3418155be33b22855744ea2a7ec9525",
-        "src/rpc/create-utils.ts": "fcd2352bc211823355619ee4c56616e5e71991988d449ede4913e1913f226cb4",
+        "src/rpc/create-utils.ts": "f25726f4776d4076111f91c8a1ec53ab3b8602a7f9fcbddf9971f313dce64356",
         "src/rpc/errors.ts": "73f31c3e63f166c60126cf0c7b0f767d2d8e537cfb8735fcc58fd45a1d9c0e50",
         "src/rpc/operation.ts": "69b89c40813ed31bb4cfaf33a436d86a0a6f6c4132ae6b4eacc7b62d2a9727f6",
         "src/rpc/streamed-query.ts": null,
-        "src/rpc/types.ts": "a4939bd5da8f2d1c1dfea3ed58ad059c1b0821717489ed3031319ecc3b46357c",
+        "src/rpc/types.ts": "d02abe107fba4b71fbe8efbcad0912ed2d5af79f86558b733dd261c12a77c567",
         "tests/cache-recipes.test.ts": "13d7bbe50388f15093391a983bbcb6135bb6ec1e61129f0d7d4c623c3f807751",
         "tests/configuration-composition.test.ts": "be2ffca6e62965d8b79a311998787f74565d4af86bcaec46c36f5a963b0d16f5",
         "tests/contract-hydration.test.ts": "92e22c77a516114663d3e18c600a2bdfad4330f77d801e740aac7e943b4c4f41",
         "tests/contract-reuse.test.ts": "77a79dc364218bac5ddd993779179276243966050ed213a9ad980f3003f6f938",
         "tests/create-http-api-query-utils.test.ts": "faa5a51b097ed69e5c99e0ca73b253be1af58b771c7b40d23b05bfdd6324c35d",
-        "tests/create-rpc-query-utils-configuration.test.ts": "787ba84988ad1a1bad410d26a01d5a5ade8ff4ac793299346d1c0ceecfc5b498",
+        "tests/create-rpc-query-utils-configuration.test.ts": "9115104f6299a92085ddb9d0c751131e010d2d3614c8918185ab94873a7a9d7e",
         "tests/create-rpc-query-utils-execution.test.ts": "2f335dae4d39344db0b44218c9c1a994a9d3ffb42019e2c62c6d11f2e82dd66a",
         "tests/create-rpc-query-utils-keys.test.ts": "f1f20d343eb4b7f9a545c3e30bbd1fcffe7c1f3e59420f56f225d6efab1c0b30",
         "tests/create-rpc-query-utils-request-options.test.ts": "741d08e1d515c726a9f37df77b1a34f1c01beec5bb802c6c49bbccf10e6b8dcd",
@@ -826,7 +826,7 @@
         "tests/http-multipart.test.ts": "a35081c61b04dce9f96c86cfa290f2865f7a51876a0d32ea1e228d1f34053d7a",
         "tests/http-ndjson-query.test.ts": "d3d27987e92c6f3c00e6a6f000d98d918fffcd747ea303b6d0094b1bb4a558d9",
         "tests/http-query-options.test.ts": "12b7aff4db154b640aadaa7fbc5f17264848d700dca11c1858408850e6411abb",
-        "tests/http-semantic-keys.test.ts": "9edfa54a8c583cd2ad3ec5f0ca946bfb6ffded5b516fe43618aaebb74edbfebf",
+        "tests/http-semantic-keys.test.ts": "78a2c189788e4e1b68ed2b03b39428d65359d0edb7a78619d472382474b97e8b",
         "tests/http-structural-sharing.test.ts": "7cb0dbe6359b567a9ab3eeb550ecfa45855845d93be53baa1d4a1caf20ee8977",
         "tests/http-transport-cancellation.test.ts": "b3dc08d09bfad3c33d257369ae087311b53a341e7031cf5213915b69404774d3",
         "tests/hydration-codecs.test.ts": "e1a9253ee25db0c698d3b44ff75169a24622084ccf91a38561ba82940414304d",
@@ -944,11 +944,11 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "7cac30f5f35c35847043f8d72d920dcc566cfa80",
+      "head": "220226f147e8e259e2be7053e8e80dd0a893f745",
       "outcome": "no-change",
-      "reason": "Test-only follow-up pinning the copied-leaf TypeError; guidance unchanged.",
+      "reason": "Internal refactors: stream policy options are returned instead of mutated, undefined key encoders are ignored for both adapters, and the key-prefix option fragment is shared. Guidance unchanged.",
       "evidence": [
-        "Changed: tests/utility-configuration.test.ts at 7cac30f5f35c35847043f8d72d920dcc566cfa80"
+        "Changed: src/core/operation.ts, src/core/streamed-query.ts, src/core/types.ts, src/core/utility-tree.ts, src/http/types.ts, src/rpc/create-utils.ts, src/rpc/types.ts, tests/create-rpc-query-utils-configuration.test.ts, tests/http-semantic-keys.test.ts at 220226f147e8e259e2be7053e8e80dd0a893f745"
       ]
     },
     "source:vite.config.ts": {
@@ -5174,6 +5174,18 @@
       "reason": "Internal refactor: each leaf keeps one recipe and owner tracking reuses the interceptor wrapping. Only non-generated leaves now fail with one TypeError; the skill does not cover copied leaves.",
       "evidence": [
         "Changed: .changeset/reject-copied-leaves.md at 428c3131cb89516f4d0dadd4b363f443a3fe36bc"
+      ]
+    },
+    "source:.changeset/ignore-undefined-http-key-encoders.md": {
+      "fingerprint": "5cda8017192fed21e6db38b6ffb5a511a958ac900ae86c5a66af490552e09a05",
+      "snapshot": {
+        ".changeset/ignore-undefined-http-key-encoders.md": "59d7d9e44b51fdcd82525f6402b489dd2b5acc10dd41cffc65c787e960b670c7"
+      },
+      "head": "220226f147e8e259e2be7053e8e80dd0a893f745",
+      "outcome": "no-change",
+      "reason": "Internal refactors: stream policy options are returned instead of mutated, undefined key encoders are ignored for both adapters, and the key-prefix option fragment is shared. Guidance unchanged.",
+      "evidence": [
+        "Changed: .changeset/ignore-undefined-http-key-encoders.md at 220226f147e8e259e2be7053e8e80dd0a893f745"
       ]
     }
   }

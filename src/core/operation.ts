@@ -87,12 +87,13 @@ export interface MutationOperation extends BufferedOperation {
 
 export interface QueryPreparation {
   readonly identity: readonly JsonValue[];
-
+  readonly options: Record<string, unknown>;
   readonly makeQuery: (input: unknown) => QueryFunction;
 }
 
 export interface StreamPreparation {
   readonly identity: readonly JsonValue[];
+  readonly options: Record<string, unknown>;
   readonly makeQuery: (
     input: unknown,
     runner: RunPromiseExit<unknown>,

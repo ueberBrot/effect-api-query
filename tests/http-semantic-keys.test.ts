@@ -614,6 +614,33 @@ describe("HTTP semantic keys", () => {
     /* oxlint-enable unicorn/no-new-array */
   });
 
+  it("ignores an undefined key encoder for an unknown endpoint", () => {
+    const contract = HttpApi.make("maps").add(
+      HttpApiGroup.make("users").add(
+        HttpApiEndpoint.get("get", "/users/:id", {
+          params: { id: Schema.String },
+        })
+      )
+    );
+    const client = Effect.runSync(makeUnusedHttpClient(contract));
+    expect(() =>
+      createHttpApiQueryUtils(contract, {
+        client,
+        keyPrefix: ["test"],
+        // @ts-expect-error Runtime validation treats undefined encoders as absent.
+        keyEncoders: { users: { unknownEndpoint: undefined } },
+      })
+    ).not.toThrow();
+    expect(() =>
+      createHttpApiQueryUtils(contract, {
+        client,
+        keyPrefix: ["test"],
+        // @ts-expect-error Runtime validation rejects encoders for unknown endpoints.
+        keyEncoders: { users: { unknownEndpoint: () => null } },
+      })
+    ).toThrow(expect.objectContaining({ code: "UnknownKeyEncoder" }));
+  });
+
   it("validates the declaration-based encoder map atomically, including empty unknown groups", () => {
     const contract = HttpApi.make("maps").add(
       HttpApiGroup.make("forms.v1", { topLevel: true }).add(

@@ -27,6 +27,7 @@ import type {
   JsonValue,
   KeyBuilder,
   KeyEncoderRequirement,
+  KeyPrefixOption,
   MutationBuilder,
   OptionalKeyPrefix,
   QueryData,
@@ -957,15 +958,6 @@ export type RunnerOption<
   Client,
 > = RunnerRequirement<ClientServices<Api, Client>>;
 
-export type HttpKeyPrefixOption<Prefix extends OptionalKeyPrefix> = [
-  Prefix,
-] extends [readonly []]
-  ? { readonly keyPrefix?: never }
-  : {
-      /** A non-empty JSON-safe tuple that namespaces every generated key. */
-      readonly keyPrefix: Prefix;
-    };
-
 /** Derives HTTP utilities while the caller retains client and runtime ownership. */
 export type CreateHttpApiQueryUtilsOptions<
   Api extends HttpApi.Constraint,
@@ -973,7 +965,7 @@ export type CreateHttpApiQueryUtilsOptions<
   Client = HttpApiClient.ForApi<Api>,
 > = {
   readonly client: Client & HttpApiClient.ForApi<Api, unknown, unknown>;
-} & HttpKeyPrefixOption<Prefix> &
+} & KeyPrefixOption<Prefix> &
   EncoderOption<Api> &
   RunnerOption<Api, NoInfer<Client>>;
 
@@ -1009,5 +1001,5 @@ export type CreateHttpApiQueryUtilsLayerOptions<
   >;
   readonly client?: never;
   readonly runtime?: never;
-} & HttpKeyPrefixOption<Prefix> &
+} & KeyPrefixOption<Prefix> &
   EncoderOption<Api>;

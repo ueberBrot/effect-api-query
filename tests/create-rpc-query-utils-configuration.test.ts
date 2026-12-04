@@ -249,6 +249,33 @@ describe("createRpcQueryUtils configuration", () => {
     expect(encoderExecutions).toBe(0);
   });
 
+  it("ignores an undefined key encoder for an unknown RPC", () => {
+    expect(() =>
+      createRpcQueryUtils(group, {
+        client: unusedClientFor(group),
+        keyEncoders: {
+          // @ts-expect-error Runtime validation treats undefined encoders as absent.
+          "unknown.read": undefined,
+        },
+      })
+    ).not.toThrow();
+    expect(() =>
+      createRpcQueryUtils(group, {
+        client: unusedClientFor(group),
+        keyEncoders: {
+          // @ts-expect-error Runtime validation rejects encoders for unknown RPCs.
+          "unknown.read": () => null,
+        },
+      })
+    ).toThrow(
+      expect.objectContaining<Partial<EffectRpcQueryConfigError>>({
+        _tag: "EffectRpcQueryConfigError",
+        code: "UnknownKeyEncoder",
+        rpcTag: "unknown.read",
+      })
+    );
+  });
+
   it.effect("reports non-JSON encoder output with a stable key error", () =>
     Effect.gen(function* rejectNonJsonEncoderOutput() {
       const client = yield* makeClient();
