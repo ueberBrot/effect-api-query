@@ -2792,15 +2792,15 @@
       ]
     },
     "source:skills-lock.json": {
-      "fingerprint": "978505ca5d29874bc4d601c6ae140bff74ab1aebabb89c9b2c3830fb3bcbcad7",
+      "fingerprint": "2663a16cbcde50d27eb24b857bcacc9ef978977dc5b885b554e26143ef656669",
       "snapshot": {
-        "skills-lock.json": "f2c1a9958c5938e305abc7f268310b078a4f525aa555504be890f5b2fa8c9352"
+        "skills-lock.json": "c0b1c8aa6561baa12ca986ed9d2844e1e1ca14f063c068363cb638350ea48d36"
       },
-      "head": "a25f72a2a4a16b27ade7bec904535262d71ff267",
-      "outcome": "out-of-scope",
-      "reason": "Lockfile hashes track updates to repository authoring skills, not the shipped effect-api-query skill or library behavior.",
+      "head": "4649cdeccdea99b45f98ebd01563d5c1e4dae3b6",
+      "outcome": "updated",
+      "reason": "Removed the three retired skills (documentation-writer, to-questionnaire, writing-clearly-and-concisely) and their lock entries; no remaining references in the repository",
       "evidence": [
-        "Reviewed skills-lock.json in git diff origin/main...a25f72a; _artifacts/skill_spec.md scopes the shipped skill to library consumer tasks. vp run skills-check passed."
+        "Changed: skills-lock.json at 4649cdeccdea99b45f98ebd01563d5c1e4dae3b6"
       ]
     },
     "source:.changeset/unified-utility-configuration.md": {
@@ -5216,6 +5216,66 @@
         "changeset version and vp fmt generated 0.9.0 -> 0.10.0.",
         "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
         "Scoped generated changes: .changeset/validate-key-encoders-and-client-results.md."
+      ]
+    },
+    "source:.agents/skills/documentation-writer/SKILL.md": {
+      "fingerprint": "724a6e3308aa0c10bf5ebe935ef439d7a976fc7be41cd4cb8b4aa6f001de9036",
+      "snapshot": {
+        ".agents/skills/documentation-writer/SKILL.md": null
+      },
+      "head": "4649cdeccdea99b45f98ebd01563d5c1e4dae3b6",
+      "outcome": "updated",
+      "reason": "Removed the three retired skills (documentation-writer, to-questionnaire, writing-clearly-and-concisely) and their lock entries; no remaining references in the repository",
+      "evidence": [
+        "Changed: .agents/skills/documentation-writer/SKILL.md at 4649cdeccdea99b45f98ebd01563d5c1e4dae3b6"
+      ]
+    },
+    "source:.agents/skills/to-questionnaire/SKILL.md": {
+      "fingerprint": "90ff3db2f384024f2e4931eb3010af5d2ec47b4d107b7f70f7cfd60b4309221d",
+      "snapshot": {
+        ".agents/skills/to-questionnaire/SKILL.md": null
+      },
+      "head": "4649cdeccdea99b45f98ebd01563d5c1e4dae3b6",
+      "outcome": "updated",
+      "reason": "Removed the three retired skills (documentation-writer, to-questionnaire, writing-clearly-and-concisely) and their lock entries; no remaining references in the repository",
+      "evidence": [
+        "Changed: .agents/skills/to-questionnaire/SKILL.md at 4649cdeccdea99b45f98ebd01563d5c1e4dae3b6"
+      ]
+    },
+    "source:.agents/skills/to-questionnaire/agents/openai.yaml": {
+      "fingerprint": "a31d9aab9c21e8c1b1ffad9c263f5d60115bed05b2c9b014fd3b9f425bc5c19f",
+      "snapshot": {
+        ".agents/skills/to-questionnaire/agents/openai.yaml": null
+      },
+      "head": "4649cdeccdea99b45f98ebd01563d5c1e4dae3b6",
+      "outcome": "updated",
+      "reason": "Removed the three retired skills (documentation-writer, to-questionnaire, writing-clearly-and-concisely) and their lock entries; no remaining references in the repository",
+      "evidence": [
+        "Changed: .agents/skills/to-questionnaire/agents/openai.yaml at 4649cdeccdea99b45f98ebd01563d5c1e4dae3b6"
+      ]
+    },
+    "source:.agents/skills/writing-clearly-and-concisely/SKILL.md": {
+      "fingerprint": "92f33e588e18e2d6b6460b383cbb615bb84bc7a210678bd7286862138578a40f",
+      "snapshot": {
+        ".agents/skills/writing-clearly-and-concisely/SKILL.md": null
+      },
+      "head": "4649cdeccdea99b45f98ebd01563d5c1e4dae3b6",
+      "outcome": "updated",
+      "reason": "Removed the three retired skills (documentation-writer, to-questionnaire, writing-clearly-and-concisely) and their lock entries; no remaining references in the repository",
+      "evidence": [
+        "Changed: .agents/skills/writing-clearly-and-concisely/SKILL.md at 4649cdeccdea99b45f98ebd01563d5c1e4dae3b6"
+      ]
+    },
+    "source:.agents/skills/writing-clearly-and-concisely/elements-of-style.md": {
+      "fingerprint": "2fc26c169f7a7495cc49a1222f54b08869e7acc514ba0e062f9af2ff65f9c45f",
+      "snapshot": {
+        ".agents/skills/writing-clearly-and-concisely/elements-of-style.md": null
+      },
+      "head": "4649cdeccdea99b45f98ebd01563d5c1e4dae3b6",
+      "outcome": "updated",
+      "reason": "Removed the three retired skills (documentation-writer, to-questionnaire, writing-clearly-and-concisely) and their lock entries; no remaining references in the repository",
+      "evidence": [
+        "Changed: .agents/skills/writing-clearly-and-concisely/elements-of-style.md at 4649cdeccdea99b45f98ebd01563d5c1e4dae3b6"
       ]
     }
   }
