@@ -3,17 +3,25 @@ import {
   createHttpApiQueryUtils,
   createRpcQueryUtils,
   type InferQueryError,
-  type OwnedUtils,
+  type LayerOwnedUtils,
   type RpcQueryUtils,
 } from "@ueberbrot/effect-api-query";
 import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
-import { type Cause, type Context, Layer, Schema } from "effect";
+import {
+  type Cause,
+  Context,
+  Effect,
+  Layer,
+  type ManagedRuntime,
+  Schema,
+} from "effect";
 import type { HttpClient } from "effect/http";
 import {
   HttpApi,
   type HttpApiClient,
   HttpApiEndpoint,
   HttpApiGroup,
+  HttpApiMiddleware,
 } from "effect/http-api";
 import {
   Rpc,
@@ -52,8 +60,13 @@ const rpc = createRpcQueryUtils(group, { layer: protocol });
 true satisfies Assert<
   Equal<
     typeof rpc,
-    OwnedUtils<
-      RpcQueryUtils<typeof group, readonly [], RpcClientError.RpcClientError>
+    LayerOwnedUtils<
+      RpcQueryUtils<
+        typeof group,
+        readonly [],
+        RpcClientError.RpcClientError,
+        "layer"
+      >
     >
   >
 >;
@@ -84,6 +97,41 @@ createRpcQueryUtils(group, {
   layer: protocol,
   client: flatClient,
 });
+
+class Decoding extends Context.Service<
+  Decoding,
+  { readonly ready: Effect.Effect<void> }
+>()("Decoding") {}
+const decoded = RpcGroup.make(
+  Rpc.make("profile", {
+    success: Schema.String.pipe(
+      Schema.middlewareDecoding((decoding) =>
+        Effect.flatMap(Decoding, ({ ready }) => Effect.andThen(ready, decoding))
+      )
+    ),
+  })
+);
+declare const decodingLayer: Layer.Layer<Decoding>;
+const decodedRpc = createRpcQueryUtils(decoded, {
+  layer: Layer.merge(protocol, decodingLayer),
+});
+true satisfies Assert<
+  Equal<Effect.Services<ReturnType<typeof decodedRpc.profile.effect>>, never>
+>;
+declare const decodedClient: RpcClient.RpcClient.Flat<
+  RpcGroup.Rpcs<typeof decoded>
+>;
+declare const decodingRuntime: ManagedRuntime.ManagedRuntime<Decoding, never>;
+const decodedReady = createRpcQueryUtils(decoded, {
+  client: decodedClient,
+  runtime: decodingRuntime,
+});
+true satisfies Assert<
+  Equal<
+    Effect.Services<ReturnType<typeof decodedReady.profile.effect>>,
+    Decoding
+  >
+>;
 
 class Auth extends RpcMiddleware.Service<Auth>()("Auth", {
   requiredForClient: true,
@@ -126,6 +174,28 @@ createRpcQueryUtils(group, {
   runtime: async (effect) => {
     throw new Error(String(effect));
   },
+});
+
+class HttpAuth extends HttpApiMiddleware.Service<HttpAuth>()("HttpAuth", {
+  requiredForClient: true,
+}) {}
+const guardedApi = HttpApi.make("guarded-api").add(
+  HttpApiGroup.make("account").add(
+    HttpApiEndpoint.get("me", "/me", { success: Schema.String }).middleware(
+      HttpAuth
+    )
+  )
+);
+declare const httpAuthClient: Layer.Layer<
+  HttpApiMiddleware.ForClient<HttpAuth>
+>;
+
+createHttpApiQueryUtils(guardedApi, {
+  // @ts-expect-error The Layer must provide client middleware.
+  layer: httpClient,
+});
+createHttpApiQueryUtils(guardedApi, {
+  layer: Layer.merge(httpClient, httpAuthClient),
 });
 
 declare const httpApiClient: HttpApiClient.ForApi<typeof api>;

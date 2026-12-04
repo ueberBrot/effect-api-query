@@ -25,7 +25,7 @@ import {
 import { closeScopeOnPullEnd } from "./stream-pull";
 import type { JsonValue, RunPromiseExit, StreamRefetchMode } from "./types";
 
-export type StreamQueryPolicy =
+type StreamQueryPolicy =
   | {
       readonly maxChunks: number | undefined;
       readonly _tag: "Accumulated";

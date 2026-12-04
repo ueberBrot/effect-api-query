@@ -384,10 +384,29 @@ export type DirectPayload<R extends Rpc.Any> =
   | PreparedInput<Rpc.PayloadConstructor<R>>;
 
 /** The key and option builders exposed at one unary RPC path. */
+/** Where the services of a leaf's client Effect come from: the caller, or the tree's Layer. */
+export type RpcServiceSource = "client" | "layer";
+
+export type RpcLeafEffect<
+  R extends Rpc.Any,
+  ClientError,
+  ServiceSource extends RpcServiceSource,
+> = ServiceSource extends "layer"
+  ? RpcClient.RpcClient.Result<
+      R,
+      ClientError,
+      false,
+      false
+    > extends Effect.Effect<infer A, infer E, infer _Services>
+    ? Effect.Effect<A, E>
+    : never
+  : RpcClient.RpcClient.Result<R, ClientError, false, false>;
+
 export interface RpcQueryLeaf<
   R extends Rpc.Any,
   Prefix extends readonly JsonValue[],
   ClientError,
+  ServiceSource extends RpcServiceSource = "client",
 > {
   /** Runs the RPC through the leaf's runtime and returns its raw success value. */
   readonly call: DirectCall<
@@ -397,10 +416,10 @@ export interface RpcQueryLeaf<
     RpcOptionsInput
   >;
 
-  /** Returns the client Effect for the RPC with its original errors and services. */
+  /** Returns the client Effect for the RPC with its original errors. A Layer-owned tree provides its services. */
   readonly effect: (
     ...args: DirectArgs<DirectPayload<R>, PayloadlessRpc<R>, RpcOptionsInput>
-  ) => RpcClient.RpcClient.Result<R, ClientError, false, false>;
+  ) => RpcLeafEffect<R, ClientError, ServiceSource>;
 
   /** Builds a semantic, data-tagged infinite-query key from constructor input. */
   readonly infiniteKey: InfiniteKeyBuilder<R, Prefix, ClientError>;
@@ -474,6 +493,7 @@ export type PathTree<
   Entry extends PathEntry,
   Prefix extends readonly JsonValue[],
   ClientError,
+  ServiceSource extends RpcServiceSource = "client",
   Path extends readonly string[] = readonly [],
   Groups extends Record<string, PathEntry> = GroupedPathEntries<Entry>,
   RootKey extends readonly JsonValue[] = UtilityRootKey<
@@ -488,7 +508,7 @@ export type PathTree<
     ? [Descendants] extends [never]
       ? Groups[Head]["rpc"] extends infer R extends Rpc.Any
         ? StreamingRpc<R> extends never
-          ? RpcQueryLeaf<R, Prefix, ClientError>
+          ? RpcQueryLeaf<R, Prefix, ClientError, ServiceSource>
           : RpcStreamLeaf<R, Prefix, ClientError>
         : never
       : {
@@ -500,6 +520,7 @@ export type PathTree<
           Descendants,
           Prefix,
           ClientError,
+          ServiceSource,
           readonly [...Path, Head],
           GroupedPathEntries<Descendants>,
           RootKey
@@ -576,6 +597,7 @@ export type RpcQueryUtils<
   Group extends RpcGroup.Any,
   Prefix extends OptionalKeyPrefix = readonly [],
   ClientError = never,
+  ServiceSource extends RpcServiceSource = "client",
 > = {
   readonly [rpcQueryClientError]?: ClientError;
   readonly [utilityPaths]?: PathsFromTags<RpcsOf<Group>["_tag"]>;
@@ -583,7 +605,7 @@ export type RpcQueryUtils<
   readonly key: () => UtilityRootKey<Prefix, readonly ["rpc"]>;
   /** Builds native filters for descendant queries. */
   readonly queryFilter: BranchQueryFilter;
-} & PathTree<RpcPathEntry<RpcsOf<Group>>, Prefix, ClientError>;
+} & PathTree<RpcPathEntry<RpcsOf<Group>>, Prefix, ClientError, ServiceSource>;
 
 export type NeedsKeyEncoder<R extends Rpc.Any> = [
   PayloadSchema<R>["EncodingServices"],

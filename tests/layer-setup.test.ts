@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
-import { Cause, Effect, Layer, Schema, Stream } from "effect";
+import { Cause, Deferred, Effect, Exit, Layer, Schema, Stream } from "effect";
 import {
   FetchHttpClient,
   HttpClient,
@@ -204,7 +204,9 @@ describe("Layer-owned utility trees", () => {
     await rpc.users.get.call({ input: { id: 1 } });
     await rpc.users.get.call({ input: { id: 2 } });
     expect(events).toStrictEqual(["acquire"]);
-    await rpc.dispose();
+    const first = rpc.dispose();
+    const second = rpc.dispose();
+    await Promise.all([first, second]);
     await rpc.dispose();
     expect(events).toStrictEqual(["acquire", "release"]);
     await server.dispose();
@@ -301,6 +303,68 @@ describe("Layer-owned utility trees", () => {
       await rpc.dispose();
       await server.dispose();
     }
+  });
+
+  it("keeps a shared build alive when the only first request is aborted", async () => {
+    const server = makeServer();
+    let builds = 0;
+    const started = Deferred.makeUnsafe<boolean>();
+    const gate = Deferred.makeUnsafe<boolean>();
+    const slow = Layer.effectDiscard(
+      Effect.suspend(() => {
+        builds += 1;
+        return Deferred.succeed(started, true).pipe(
+          Effect.andThen(Deferred.await(gate))
+        );
+      })
+    );
+    const rpc = createRpcQueryUtils(usersRpc, {
+      layer: Layer.merge(rpcLayer(server.handler), slow),
+    });
+    try {
+      const controller = new AbortController();
+      const aborted = captureFailure(
+        rpc.users.get.call({ input: { id: 1 }, signal: controller.signal })
+      );
+      await Effect.runPromise(Deferred.await(started));
+      controller.abort();
+      await expect(aborted).resolves.toBeDefined();
+      const next = rpc.users.get.call({ input: { id: 2 } });
+      Deferred.doneUnsafe(gate, Exit.succeed(true));
+      await expect(next).resolves.toStrictEqual({ id: 2, name: "Ada" });
+      expect(builds).toBe(1);
+    } finally {
+      await rpc.dispose();
+      await server.dispose();
+    }
+  });
+
+  it("releases an in-flight build on dispose", async () => {
+    const events: string[] = [];
+    const started = Deferred.makeUnsafe<boolean>();
+    const stalled = Layer.effectDiscard(
+      Effect.acquireRelease(
+        Effect.sync(() => events.push("acquire")),
+        () => Effect.sync(() => events.push("release"))
+      ).pipe(
+        Effect.andThen(Deferred.succeed(started, true)),
+        Effect.andThen(Effect.never)
+      )
+    );
+    const server = makeServer();
+    const rpc = createRpcQueryUtils(usersRpc, {
+      layer: Layer.merge(rpcLayer(server.handler), stalled),
+    });
+    const pending = captureFailure(rpc.users.get.call({ input: { id: 1 } }));
+    await Effect.runPromise(Deferred.await(started));
+    await rpc.dispose();
+    expect(events).toStrictEqual(["acquire", "release"]);
+    await expect(pending).resolves.toBeDefined();
+    const after = await captureFailure(
+      rpc.users.get.call({ input: { id: 2 } })
+    );
+    expect(defectOf(after)).toMatchObject({ code: "UtilsDisposed" });
+    await server.dispose();
   });
 
   it("builds the Layer once for concurrent first requests", async () => {

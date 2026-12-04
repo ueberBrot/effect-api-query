@@ -40,8 +40,12 @@ const scope = Scope.makeUnsafe();
 const makeTree = async () => {
   const client = await Effect.runPromise(
     makeRpcTestClient(group, {
-      "profile.read": ({ id }) =>
-        id === 0 ? Effect.fail("missing") : Effect.succeed(profile(id)),
+      "profile.read": ({ id }) => {
+        if (id === 0) {
+          return Effect.fail("missing");
+        }
+        return id === 7 ? Effect.never : Effect.succeed(profile(id));
+      },
       "profile.rename": () => Effect.succeed(profile(9)),
     }).pipe(Scope.provide(scope))
   );
@@ -51,6 +55,24 @@ const makeTree = async () => {
 describe("snapshot helpers", () => {
   afterAll(async () => {
     await Effect.runPromise(Scope.close(scope, Exit.void));
+  });
+
+  it("leaves out a successful query while it fetches again", async () => {
+    const rpc = await makeTree();
+    const registry = createContractHydrationRegistry(group);
+    const server = new QueryClient();
+    const options = rpc.profile.read.queryOptions({ input: { id: 7 } });
+    server.setQueryData(options.queryKey, profile(7));
+    const refetch = captureFailure(server.refetchQueries(options));
+
+    expect(server.getQueryState(options.queryKey)?.fetchStatus).toBe(
+      "fetching"
+    );
+    const state = await dehydrateQueries(server, registry);
+    expect(state.queries).toStrictEqual([]);
+
+    await server.cancelQueries(options);
+    await refetch;
   });
 
   it("round-trips registered successful queries through JSON", async () => {

@@ -276,6 +276,20 @@ describe("createRpcQueryUtils configuration", () => {
     );
   });
 
+  it("rejects a key encoder that is not a function when it builds the tree", () => {
+    for (const encoder of [null, 0, "users.get", { encode: () => null }]) {
+      expect(() =>
+        createRpcQueryUtils(group, {
+          client: unusedClientFor(group),
+          keyEncoders: {
+            // @ts-expect-error Runtime validation rejects encoders that are not functions.
+            "users.get": encoder,
+          },
+        })
+      ).toThrow(new TypeError("Key encoders must be functions"));
+    }
+  });
+
   it.effect("reports non-JSON encoder output with a stable key error", () =>
     Effect.gen(function* rejectNonJsonEncoderOutput() {
       const client = yield* makeClient();

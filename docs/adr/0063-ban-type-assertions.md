@@ -8,9 +8,9 @@ Type assertions satisfy the compiler without proving anything at runtime. Erased
 
 ## Decision
 
-Configure `typescript/consistent-type-assertions` with `assertionStyle: "never"`. Only `as const` remains. Prefer generics that carry the type, overloads, `satisfies`, runtime checks through `Predicate` or `Schema`, and typed fixtures.
+Configure `typescript/consistent-type-assertions` with `assertionStyle: "never"`. The rule still allows `as const`. Prefer generics that carry the type, overloads, `satisfies`, runtime checks through `Predicate` or `Schema`, and typed fixtures.
 
-An assertion is allowed only where TypeScript cannot express a fact the code already guarantees, such as an erased overload implementation. Each one needs a line-level lint exception with a reason.
+An assertion is allowed only where TypeScript cannot express a fact the code already guarantees, such as an erased overload implementation. Each one needs a line-level lint exception with a reason. A `@ts-expect-error` that hides an assignment error counts as an assertion; use a typed fixture instead.
 
 ## Consequences
 

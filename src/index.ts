@@ -72,7 +72,7 @@ export type {
   JsonValue,
   KeyPrefix,
   OptionalKeyPrefix,
-  OwnedUtils,
+  LayerOwnedUtils,
   QueryData,
   RunPromiseExit,
   RuntimeInput,
@@ -85,6 +85,7 @@ export type {
   RpcLayerClientOptions,
   ReadyRpcClient,
   RpcQueryUtils,
+  RpcServiceSource,
   StreamingRpcOptions,
   UnaryRpcOptions,
 } from "./rpc/types";

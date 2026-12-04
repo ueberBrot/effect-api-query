@@ -102,7 +102,7 @@ export const App = () => (
 
 `QueryClientProvider` is the standard TanStack Query provider. effect-api-query needs no provider of its own.
 
-`getDeclaredError` returns the single typed failure in the error. That includes failures the contract declares, here `"user-not-found"`, and typed transport failures such as `HttpClientError`. It returns `undefined` while the query has no error, and for defects, interruptions, and errors with several failures. Check the `_tag` to tell the cases apart, as the component does. Other cases show the generic message. See [handle failures](/effect-api-query/guides/handle-failures/) for the other helpers.
+`getDeclaredError` returns the single typed failure in the error. That includes failures the contract declares, here `"user-not-found"`, and typed transport failures such as `HttpClientError`. It returns `undefined` while the query has no error, and for defects, interruptions, and errors with several failures. Compare the result with the failures you expect, as the component does with `"user-not-found"`. For a tagged error class, check its `_tag`. Other cases show the generic message. See [handle failures](/effect-api-query/guides/handle-failures/) for the other helpers.
 
 ### Application entry point
 

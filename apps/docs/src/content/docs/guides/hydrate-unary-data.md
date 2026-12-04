@@ -44,7 +44,7 @@ const receiveProfiles = async (queryClient: QueryClient, json: string) =>
 
 On the server, prefetch with `profileRpcOptions` from the [rich-value example](https://github.com/ueberBrot/effect-api-query/blob/main/tests/types/docs-hydration-rich.ts), then await `sendProfiles`. In the browser, await `receiveProfiles` before the first query reads the cache. Both the hydrated value and a later refetch contain a `Profile` with bigint credits and bytes.
 
-`dehydrateQueries` keeps only successful, settled queries that the registry recognizes. It leaves out mutations, failed queries, and queries from other trees. It encodes the data of each query. `hydrateQueries` decodes every entry first and then hydrates the cache in one step. If one entry fails to decode, the Promise rejects and the cache stays unchanged.
+`dehydrateQueries` keeps only successful, settled queries that the registry recognizes. It leaves out mutations, failed queries, queries that are still fetching, and queries from other trees. It encodes the data of each query. `hydrateQueries` decodes every entry first and then hydrates the cache in one step. If one entry fails to decode, the Promise rejects and the cache stays unchanged.
 
 A registry covers one utility tree. For RPC and HTTP trees in one snapshot, combine their registries with `createHydrationRegistry` from `@ueberbrot/effect-api-query/advanced`. See the [Start snapshot module](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/lib/snapshot-preparation.ts).
 

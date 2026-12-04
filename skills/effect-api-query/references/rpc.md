@@ -1,6 +1,6 @@
 # RPC setup and rules
 
-Use the app's RPC contract and protocol. The example needs a server at `http://localhost:3000/rpc` that implements the same contract. It reads a user, renames it, and disposes the tree before the script exits.
+Use the app's whole RPC contract and its protocol. The example needs a server at `http://localhost:3000/rpc` that implements the same contract. The module creates the tree once and exports functions that read and rename a user.
 
 ```ts
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
@@ -35,14 +35,15 @@ const protocol = RpcClient.layerProtocolHttp({
 export const rpc = createRpcQueryUtils(AppRpcs, { layer: protocol });
 export const queryClient = new QueryClient();
 
-try {
-  const input = { id: 1 };
+export async function loadUserName(id: number) {
+  const input = { id };
   await queryClient.query(
     rpc.users.get.queryOptions({ input, staleTime: 30_000 })
   );
-  const cached = queryClient.getQueryData(rpc.users.get.queryKey({ input }));
-  console.log(cached?.name);
+  return queryClient.getQueryData(rpc.users.get.queryKey({ input }))?.name;
+}
 
+export async function renameUser(id: number, name: string) {
   const rename = new MutationObserver(
     queryClient,
     rpc.users.rename.mutationOptions({
@@ -51,18 +52,11 @@ try {
       },
     })
   );
-  await rename.mutate({ id: 1, name: "Ada" });
-} finally {
-  try {
-    await queryClient.cancelQueries();
-  } finally {
-    queryClient.clear();
-    await rpc.dispose();
-  }
+  await rename.mutate({ id, name });
 }
 ```
 
-In a browser app, export `rpc` and `queryClient` from a module, keep them for the page's lifetime, and leave out the `finally` block. Components pass generated options to native hooks.
+Keep `rpc` and `queryClient` for the app's lifetime. Components pass generated options to native hooks. App code does not call `rpc.dispose()`. A script, a test, or a server process that ends calls it once after its last request, as [SKILL.md](../SKILL.md) describes.
 
 The Layer must provide `RpcClient.Protocol`, any client middleware, and the services that payload Schemas need. TypeScript rejects a Layer that lacks them. Pass `clientOptions` with `spanPrefix`, `spanAttributes`, or `disableTracing` to configure `RpcClient.make`.
 

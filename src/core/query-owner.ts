@@ -13,7 +13,7 @@ import { Cause, Exit } from "effect";
 import { configureMutation, configureQuery, isCallback } from "./configure";
 import type { RuntimeOptions } from "./configure";
 import { getExecutionCause } from "./declared-error";
-import { materializeLeaf, queryViews, readLeafRecipe } from "./leaf-recipe";
+import { materializeLeaf, queryBuilders, readLeafRecipe } from "./leaf-recipe";
 import type { GeneratedLeaf, LeafOwner } from "./leaf-recipe";
 import { resolveRuntime } from "./runtime";
 import type { RunPromiseExit, RuntimeInput } from "./types";
@@ -248,14 +248,10 @@ export const acquireQueryOwner = async <A>(
         return await call(options);
       };
     }
-    for (const view of queryViews) {
-      const name = `${view}Options` as const;
-      const builder = leaf[name];
-      if (builder !== undefined) {
-        tracked[name] = configureQuery(builder, view, {
-          interceptors: [trackQuery],
-        });
-      }
+    for (const { view, name, builder } of queryBuilders(leaf)) {
+      tracked[name] = configureQuery(builder, view, {
+        interceptors: [trackQuery],
+      });
     }
     const { mutationOptions } = leaf;
     if (mutationOptions !== undefined) {

@@ -29,6 +29,7 @@ export const dehydrateQueries = async (
     shouldDehydrateMutation: () => false,
     shouldDehydrateQuery: (query) =>
       defaultShouldDehydrateQuery(query) &&
+      query.state.fetchStatus === "idle" &&
       query.state.fetchFailureReason === null &&
       registry.matches(query.queryKey),
   });

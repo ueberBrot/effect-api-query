@@ -9,7 +9,7 @@ import type { RuntimeKeyEncoder } from "../core/operation";
 import type {
   KeyPrefix,
   OptionalKeyPrefix,
-  OwnedUtils,
+  LayerOwnedUtils,
   RuntimeInput,
 } from "../core/types";
 import { createUtilityTree } from "../core/utility-tree";
@@ -46,8 +46,13 @@ export function createRpcQueryUtils<
 >(
   group: Group,
   options: CreateRpcQueryUtilsLayerOptions<Group, readonly [], LayerError>
-): OwnedUtils<
-  RpcQueryUtils<Group, readonly [], RpcClientError.RpcClientError | LayerError>
+): LayerOwnedUtils<
+  RpcQueryUtils<
+    Group,
+    readonly [],
+    RpcClientError.RpcClientError | LayerError,
+    "layer"
+  >
 >;
 export function createRpcQueryUtils<
   const Group extends RpcGroup.Any,
@@ -56,8 +61,13 @@ export function createRpcQueryUtils<
 >(
   group: Group,
   options: CreateRpcQueryUtilsLayerOptions<Group, Prefix, LayerError>
-): OwnedUtils<
-  RpcQueryUtils<Group, Prefix, RpcClientError.RpcClientError | LayerError>
+): LayerOwnedUtils<
+  RpcQueryUtils<
+    Group,
+    Prefix,
+    RpcClientError.RpcClientError | LayerError,
+    "layer"
+  >
 >;
 export function createRpcQueryUtils<
   const Group extends RpcGroup.Any,

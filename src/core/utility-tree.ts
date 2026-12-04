@@ -476,10 +476,6 @@ const createStreamingBuilders = (
   };
 };
 
-const rejectKeyEncoderInput = (): never => {
-  throw new TypeError("Key encoders must be functions");
-};
-
 const normalizeKeyEncoders = (
   operations: readonly OperationDescription[],
   suppliedEncoders: ReadonlyMap<string, unknown>,
@@ -492,8 +488,14 @@ const normalizeKeyEncoders = (
     }
   }
   for (const [id, encoder] of suppliedEncoders) {
-    if (encoder !== undefined && !requiresEncoderById.has(id)) {
+    if (encoder === undefined) {
+      continue;
+    }
+    if (!requiresEncoderById.has(id)) {
       throw errors.unknownEncoder(id);
+    }
+    if (!isCallback(encoder)) {
+      throw new TypeError("Key encoders must be functions");
     }
   }
   for (const [id, required] of requiresEncoderById) {
@@ -505,8 +507,6 @@ const normalizeKeyEncoders = (
   for (const [id, encoder] of suppliedEncoders) {
     if (isCallback(encoder)) {
       keyEncoders.set(id, encoder);
-    } else if (Predicate.isTruthy(encoder)) {
-      keyEncoders.set(id, rejectKeyEncoderInput);
     }
   }
   return keyEncoders;
@@ -696,7 +696,7 @@ export const createUtilityTree = (
     prefix,
     operations,
     normalizeKeyEncoders(operations, options.keyEncoders, options.errors),
-    options.source.runner(),
+    options.source.runner,
     dispose
   );
 };

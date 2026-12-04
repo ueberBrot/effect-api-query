@@ -6,7 +6,7 @@ import {
   QueryClient,
   QueryObserver,
 } from "@tanstack/query-core";
-import { Context, Deferred, Effect, Equal, Exit, Schema } from "effect";
+import { Cause, Context, Deferred, Effect, Equal, Exit, Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 
 import {
@@ -20,8 +20,25 @@ import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
 import { captureFailure } from "./fixtures/async";
 import { group, makeClient, makeRpcTestClient } from "./fixtures/effect-rpc";
+import { fakeFlatClient } from "./fixtures/fake-clients";
 
 describe("createRpcQueryUtils execution boundaries", () => {
+  it("reports a client result that is not an Effect as an execution failure", async () => {
+    const utils = createRpcQueryUtils(group, {
+      client: fakeFlatClient(group, () => 42),
+    });
+    const failure = await captureFailure(utils.health.ping.call());
+    expect(isEffectRpcQueryError(failure)).toBe(true);
+    if (!isEffectRpcQueryError(failure)) {
+      return;
+    }
+    expect(Cause.squash(failure.cause)).toStrictEqual(
+      new TypeError(
+        "RPC client returned an unexpected value for tag health.ping"
+      )
+    );
+  });
+
   it.effect("executes unary leaves with raw success and prepared input", () =>
     Effect.gen(function* executeDirectRpc() {
       const client = yield* makeClient();

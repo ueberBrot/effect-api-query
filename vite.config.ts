@@ -385,6 +385,7 @@ export default defineConfig({
           "tests/stream-snapshot.test.ts",
           "tests/layer-setup.test.ts",
           "tests/hydration-snapshot.test.ts",
+          "tests/fixtures/fake-clients.ts",
         ],
         rules: { "effecttsgo/unstable-api-usage": "off" },
       },

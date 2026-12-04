@@ -43,11 +43,20 @@ const UsersRpcs = RpcGroup.make(
   })
 );
 
+const OrdersRpcs = RpcGroup.make(
+  Rpc.make("orders.list", {
+    payload: { userId: Schema.Int },
+    success: Schema.Array(Schema.Struct({ id: Schema.Int })),
+  })
+);
+
+const AppRpcs = UsersRpcs.merge(OrdersRpcs);
+
 const protocol = RpcClient.layerProtocolHttp({
   url: "http://localhost:3000/rpc",
 }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]));
 
-const rpc = createRpcQueryUtils(UsersRpcs, {
+const rpc = createRpcQueryUtils(AppRpcs, {
   keyPrefix: ["users-app"],
   layer: protocol,
 });

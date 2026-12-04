@@ -22,7 +22,7 @@ export type RunnerWrapper = (
   runner: RunPromiseExit<unknown>
 ) => RunPromiseExit<unknown>;
 
-export const queryViews: readonly QueryView[] = [
+const queryViews: readonly QueryView[] = [
   "query",
   "infinite",
   "metadata",
@@ -30,6 +30,19 @@ export const queryViews: readonly QueryView[] = [
   "streamed",
 ];
 export const configurationViews = [...queryViews, "mutation"] as const;
+
+export interface QueryBuilderEntry {
+  readonly view: QueryView;
+  readonly name: `${QueryView}Options`;
+  readonly builder: RuntimeQueryBuilder;
+}
+
+export const queryBuilders = (leaf: GeneratedLeaf): QueryBuilderEntry[] =>
+  queryViews.flatMap((view) => {
+    const name = `${view}Options` as const;
+    const builder = leaf[name];
+    return builder === undefined ? [] : [{ view, name, builder }];
+  });
 
 export type RuntimeConfiguration = Partial<
   Record<QueryView | "mutation", RuntimeViewConfiguration>
@@ -46,7 +59,7 @@ export interface LeafOwner {
   readonly wrapExecution: (leaf: GeneratedLeaf) => GeneratedLeaf;
 }
 
-interface LeafRecipe {
+export interface LeafRecipe {
   readonly rebuild: (wrapRunner?: RunnerWrapper) => GeneratedLeaf;
   readonly layers: readonly ConfigurationLayer[];
   readonly owner?: LeafOwner | undefined;
@@ -90,12 +103,7 @@ const configureLeaf = (
   const configured = { ...node };
   const streamPolicies: Partial<Record<"live" | "streamed", RuntimeOptions>> =
     {};
-  for (const view of queryViews) {
-    const name = `${view}Options` as const;
-    const builder = node[name];
-    if (builder === undefined) {
-      continue;
-    }
+  for (const { view, name, builder } of queryBuilders(node)) {
     const inherited = configurations.flatMap((entry) =>
       entry[view] === undefined ? [] : [entry[view]]
     );
@@ -117,20 +125,16 @@ const configureLeaf = (
       if (!isCallback(buildKey)) {
         throw new TypeError("Streamed queries require a key builder");
       }
-      configured[keyName] =
-        inputKind(node.key) === "Inputless"
-          ? (options?: RuntimeOptions) => {
-              if (options !== undefined && !Predicate.isObject(options)) {
-                throw new TypeError("Query key options must be an object");
-              }
-              return buildKey({ ...policy, ...options });
-            }
-          : (options?: RuntimeOptions) => {
-              if (!Predicate.isObject(options)) {
-                throw new TypeError("Query key options must be an object");
-              }
-              return buildKey({ ...policy, ...options });
-            };
+      const optionsOptional = inputKind(node.key) === "Inputless";
+      configured[keyName] = (options?: RuntimeOptions) => {
+        if (
+          !(optionsOptional && options === undefined) &&
+          !Predicate.isObject(options)
+        ) {
+          throw new TypeError("Query key options must be an object");
+        }
+        return buildKey({ ...policy, ...options });
+      };
     }
   }
   const { queryFilter } = node;

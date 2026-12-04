@@ -24,4 +24,4 @@ Applications create trees at module level and pass generated options to any TanS
 
 The factories now own a lifetime when the caller asks for it. Execution started before `dispose` can observe closed transport. Callers cancel queries before disposal, as with ready clients.
 
-The erased overload implementation cannot prove that a Layer provides the services its client needs. The RPC factory reads the protocol from the built context. The HTTP factory keeps one checked bridge for middleware typed through `HttpApi.Top`.
+The erased overload implementation cannot prove that a Layer provides the services its client needs. The RPC factory reads the protocol from the built context. The HTTP factory passes the built context through `provideLayerContext` in `src/core/client-source.ts`. That helper holds one unchecked assertion with a lint exception, because middleware typed through `HttpApi.Top` hides the services it needs. The public overloads require the Layer to provide them.

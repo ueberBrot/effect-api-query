@@ -21,7 +21,7 @@ export interface ClientSource<BuildError> {
     // oxlint-disable-next-line anti-slop/no-unknown-parameters
     prepare: (client: unknown) => (...args: Args) => Stream.Stream<A, E, R>
   ) => (...args: Args) => Stream.Stream<A, E | BuildError, R>;
-  readonly runner: () => RunPromiseExit<unknown>;
+  readonly runner: RunPromiseExit<unknown>;
   readonly dispose: (() => Promise<void>) | undefined;
 }
 
@@ -67,9 +67,15 @@ const readySource = (
   client: unknown,
   runtime: RuntimeInput | undefined
 ): ClientSource<never> => ({
-  bindEffect: (prepare) => prepare(client),
-  bindStream: (prepare) => prepare(client),
-  runner: () => resolveRunner(runtime),
+  bindEffect: (prepare) => {
+    const invoke = prepare(client);
+    return (...args) => Effect.suspend(() => invoke(...args));
+  },
+  bindStream: (prepare) => {
+    const invoke = prepare(client);
+    return (...args) => Stream.suspend(() => invoke(...args));
+  },
+  runner: resolveRunner(runtime),
   dispose: undefined,
 });
 
@@ -114,12 +120,23 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
     return { runtime, acquire: Effect.runSync(Effect.cached(build)) };
   };
   let disposed = false;
+  let disposal: Promise<void> | undefined;
   let current = start();
+  const retiring = new Set<Promise<void>>();
   const retire = async (failed: Generation<LayerError | MakeError>) => {
     if (!disposed && current === failed) {
       current = start();
     }
-    await failed.runtime.dispose();
+    const retirement = failed.runtime.dispose();
+    retiring.add(retirement);
+    try {
+      await retirement;
+    } finally {
+      retiring.delete(retirement);
+    }
+  };
+  const closeAll = async () => {
+    await Promise.all([current.runtime.dispose(), ...retiring]);
   };
   const acquire = Effect.suspend(() => {
     if (disposed) {
@@ -159,10 +176,11 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
           )
         );
     },
-    runner: () => resolveRunner(undefined),
+    runner: resolveRunner(undefined),
     dispose: async () => {
       disposed = true;
-      await current.runtime.dispose();
+      disposal ??= closeAll();
+      await disposal;
     },
   };
 };

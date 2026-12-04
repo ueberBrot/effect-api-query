@@ -190,7 +190,7 @@ export default async function UserPage({
 
 The page creates a new QueryClient for each request, so users never share server cache entries. `prefetchQuery` does not throw. If the request fails, the query stays out of the snapshot and the browser fetches it again.
 
-`dehydrateQueries` keeps only successful, settled queries that the registry recognizes. It leaves out mutations, failed queries, and queries from other trees. The snapshot holds encoded, JSON-safe data, so Next.js can pass it to a Client Component.
+`dehydrateQueries` keeps only successful, settled queries that the registry recognizes. It leaves out mutations, failed queries, queries that are still fetching, and queries from other trees. The snapshot holds encoded, JSON-safe data, so Next.js can pass it to a Client Component.
 
 If every cached value is already JSON-safe, you can skip the registry. Pass the result of the native `dehydrate` to the `HydrationBoundary` of TanStack Query instead.
 

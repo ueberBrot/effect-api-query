@@ -100,9 +100,9 @@ sources:
 3. Import the factories from `@ueberbrot/effect-api-query`. Keep contract identifiers literal. Create the QueryClient beside the tree. In React, render only TanStack's `QueryClientProvider`; the library needs no provider.
 4. If you need a key namespace, supply a non-empty JSON tuple as `keyPrefix`. Include safe values for any tenant, user, or backend identity that changes results. Keep credentials in the Layer or client.
 
-The factory call is synchronous and does not connect. The first execution builds the Layer and the client; later executions share them. Every operation, including `call` and `effect`, receives the Layer context.
+The factory call is synchronous and does not connect. The first execution builds the Layer and the client; later executions share them. Every operation, including `call` and `effect`, receives the Layer context, so the Effect from an RPC `effect()` needs no services.
 
-The root of a Layer-owned tree has `dispose(): Promise<void>`, typed as `OwnedUtils`. It closes the runtime, the client, and every Layer resource. Call it only in tests, at server shutdown or the end of a per-request tree, when you replace the tree after logout or a tenant switch, and in `import.meta.hot.dispose`. Never call it from a component or an effect cleanup, because React can run cleanups and remount. Configured copies share the same `dispose`.
+The root of a Layer-owned tree has `dispose(): Promise<void>`, typed as `LayerOwnedUtils`. It closes the runtime, the client, and every Layer resource. Call it only in tests, at server shutdown or the end of a per-request tree, when you replace the tree after logout or a tenant switch, and in `import.meta.hot.dispose`. Never call it from a component or an effect cleanup, because React can run cleanups and remount. Configured copies share the same `dispose`.
 
 If the app already owns a client in a Scope, a ManagedRuntime, or a query owner, pass `client` instead of `layer`. Pass a ManagedRuntime with a `never` layer error as `runtime` if execution needs services. If you pass a runner function, forward its `signal`. That tree has no `dispose`; the app releases the client. Passing `layer` with `client` or `runtime` is a type error and throws `TypeError`.
 

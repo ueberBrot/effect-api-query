@@ -19,11 +19,12 @@ Import these values and types from `@ueberbrot/effect-api-query`.
 | --- | --- |
 | `createRpcQueryUtils` | Builds the RPC utility tree from a Layer or a ready client. |
 | `createHttpApiQueryUtils` | Builds the HTTP utility tree from a Layer or a ready client. |
-| `OwnedUtils` | A utility tree with `dispose()`, returned by the Layer form. |
+| `LayerOwnedUtils` | A utility tree with `dispose()`, returned by the Layer form. |
 | `CreateRpcQueryUtilsLayerOptions`, `RpcLayerClientOptions` | Option types for the RPC Layer form. |
 | `CreateHttpApiQueryUtilsLayerOptions`, `HttpApiLayerClientOptions` | Option types for the HTTP Layer form. |
 | `CreateRpcQueryUtilsOptions` | Option type for the RPC factory. |
 | `RpcQueryUtils` | Generated utility-tree type. |
+| `RpcServiceSource` | Tells `RpcQueryUtils` who provides the services of `effect()`: `"client"` (the caller) or `"layer"` (the tree). |
 | `ReadyRpcClient` | Tag-keyed or flat RPC client accepted by the ready-client form. |
 | `UnaryRpcOptions`, `StreamingRpcOptions` | Request-local RPC options for unary and streaming leaves. |
 | `HttpApiQueryUtils`, `CreateHttpApiQueryUtilsOptions`, `HttpApiKeyEncoder` | HTTP utility-tree type, ready-client option type, and HTTP key-encoder type. |

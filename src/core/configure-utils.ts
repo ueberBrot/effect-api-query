@@ -385,9 +385,11 @@ export type ConfiguredUtils<Node, Configuration> =
         : Node
       : Node;
 
-type ConfigurationViews = QueryView | "mutation";
+export type ConfigurationViews = QueryView | "mutation";
 
-type RuntimePolicyMap = Partial<Record<ConfigurationViews, RuntimeOptions>> & {
+export type RuntimePolicyMap = Partial<
+  Record<ConfigurationViews, RuntimeOptions>
+> & {
   readonly paths?: Readonly<Record<string, RuntimePolicyMap>>;
 };
 

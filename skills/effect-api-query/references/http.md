@@ -1,6 +1,6 @@
 # HTTP setup and rules
 
-Start with the app's HttpApi declaration and a Layer that provides `HttpClient.HttpClient`. To run this example, serve the same API at `http://localhost:3000`. The script reads data and metadata, renames the user, uploads a file, and disposes the tree before it exits.
+Start with the app's whole HttpApi declaration and a Layer that provides `HttpClient.HttpClient`. To run this example, serve the same API at `http://localhost:3000`. The module creates the tree once and exports functions that read data and metadata, rename a user, and upload a file.
 
 ```ts
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
@@ -14,28 +14,35 @@ import {
   HttpApiSchema,
 } from "effect/http-api";
 
-export const users = HttpApi.make("users-api").add(
-  HttpApiGroup.make("users").add(
-    HttpApiEndpoint.get("get", "/users/:id", {
-      params: { id: Schema.Int },
-      success: Schema.Struct({ id: Schema.Int, name: Schema.String }),
-    }),
-    HttpApiEndpoint.post("rename", "/users/:id", {
-      params: { id: Schema.Int },
-      payload: Schema.Struct({ name: Schema.String }),
-      success: Schema.Void,
-    }),
-    HttpApiEndpoint.post("upload", "/users/:id/files", {
-      params: { id: Schema.Int },
-      payload: Schema.Struct({ file: Multipart.SingleFileSchema }).pipe(
-        HttpApiSchema.asMultipart()
-      ),
-      success: Schema.Struct({ name: Schema.String }),
-    })
-  )
+const UsersApi = HttpApiGroup.make("users").add(
+  HttpApiEndpoint.get("get", "/users/:id", {
+    params: { id: Schema.Int },
+    success: Schema.Struct({ id: Schema.Int, name: Schema.String }),
+  }),
+  HttpApiEndpoint.post("rename", "/users/:id", {
+    params: { id: Schema.Int },
+    payload: Schema.Struct({ name: Schema.String }),
+    success: Schema.Void,
+  }),
+  HttpApiEndpoint.post("upload", "/users/:id/files", {
+    params: { id: Schema.Int },
+    payload: Schema.Struct({ file: Multipart.SingleFileSchema }).pipe(
+      HttpApiSchema.asMultipart()
+    ),
+    success: Schema.Struct({ name: Schema.String }),
+  })
 );
 
-export const http = createHttpApiQueryUtils(users, {
+const OrdersApi = HttpApiGroup.make("orders").add(
+  HttpApiEndpoint.get("list", "/users/:id/orders", {
+    params: { id: Schema.Int },
+    success: Schema.Array(Schema.Struct({ id: Schema.Int })),
+  })
+);
+
+export const AppApi = HttpApi.make("app-api").add(UsersApi).add(OrdersApi);
+
+export const http = createHttpApiQueryUtils(AppApi, {
   baseUrl: "http://localhost:3000",
   keyPrefix: ["users-app"],
   layer: FetchHttpClient.layer,
@@ -43,17 +50,22 @@ export const http = createHttpApiQueryUtils(users, {
 
 export const queryClient = new QueryClient();
 
-try {
+export async function loadUser(id: number) {
+  const input = { params: { id } };
   await queryClient.query(
-    http.users.get.queryOptions({
-      input: { params: { id: 1 } },
-      staleTime: 30_000,
-    })
+    http.users.get.queryOptions({ input, staleTime: 30_000 })
   );
   const metadata = await queryClient.query(
-    http.users.get.metadataOptions({ input: { params: { id: 1 } } })
+    http.users.get.metadataOptions({ input })
   );
-  console.log(metadata.data.name, metadata.status, metadata.headers["etag"]);
+  return {
+    name: metadata.data.name,
+    status: metadata.status,
+    etag: metadata.headers["etag"],
+  };
+}
+
+export async function renameUser(id: number, name: string) {
   const rename = new MutationObserver(
     queryClient,
     http.users.rename.mutationOptions({
@@ -62,7 +74,10 @@ try {
       },
     })
   );
-  await rename.mutate({ params: { id: 1 }, payload: { name: "Ada" } });
+  await rename.mutate({ params: { id }, payload: { name } });
+}
+
+export async function uploadNotes(id: number, notes: string) {
   const upload = new MutationObserver(
     queryClient,
     http.users.upload.mutationOptions({
@@ -70,23 +85,12 @@ try {
     })
   );
   const payload = new FormData();
-  payload.set(
-    "file",
-    new Blob(["profile notes"], { type: "text/plain" }),
-    "notes.txt"
-  );
-  await upload.mutate({ params: { id: 1 }, payload });
-} finally {
-  try {
-    await queryClient.cancelQueries();
-  } finally {
-    queryClient.clear();
-    await http.dispose();
-  }
+  payload.set("file", new Blob([notes], { type: "text/plain" }), "notes.txt");
+  await upload.mutate({ params: { id }, payload });
 }
 ```
 
-In a browser app, export `http` and `queryClient` from a module, keep them for the page's lifetime, and leave out the `finally` block.
+Keep `http` and `queryClient` for the app's lifetime. App code does not call `http.dispose()`. A script, a test, or a server process that ends calls it once after its last request, as [SKILL.md](../SKILL.md) describes.
 
 The Layer also provides client middleware and the services that the Schemas need. Use `transformClient` to change the `HttpClient`, for example to add headers, and `transformResponse` to wrap each response Effect. Put every group the backend serves in one `HttpApi` and create one tree for it.
 

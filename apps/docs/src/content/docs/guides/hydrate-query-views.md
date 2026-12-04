@@ -23,7 +23,7 @@ const hydrateSnapshot = async (queryClient: QueryClient, json: string) =>
   hydrateQueries(queryClient, contractRegistry, JSON.parse(json));
 ```
 
-Prefetch finite queries, then await `snapshotQueries` before you publish the JSON. `dehydrateQueries` keeps only successful, settled queries that the registry recognizes. It leaves out mutations, failed queries, and unregistered queries. The server cache keeps decoded classes, bigint values, bytes, and page parameters.
+Prefetch finite queries, then await `snapshotQueries` before you publish the JSON. `dehydrateQueries` keeps only successful, settled queries that the registry recognizes. It leaves out mutations, failed queries, queries that are still fetching, and unregistered queries. The server cache keeps decoded classes, bigint values, bytes, and page parameters.
 
 Await `hydrateSnapshot` before you mount observers. If one entry fails to decode, the Promise rejects and the browser cache stays unchanged. The two Promise helpers work only when the codecs need no services. For codecs with services, see [prepare a snapshot with services](#prepare-a-snapshot-with-services).
 

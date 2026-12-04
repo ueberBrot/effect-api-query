@@ -85,7 +85,7 @@
 
   "overrides": [
     {
-      "files": ["src/index.ts", "src/react/index.tsx"],
+      "files": ["src/index.ts", "src/advanced.ts", "src/react/index.tsx"],
       "rules": { "unused-types": "off" },
     },
   ],

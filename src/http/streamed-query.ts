@@ -5,7 +5,7 @@ import type { StreamingOperation } from "../core/operation";
 import type { EffectHttpApiQueryConfigErrorCode } from "./errors";
 import type { HttpSseDecoderOptions } from "./types";
 
-type HttpConfigError = (
+export type HttpConfigError = (
   code: EffectHttpApiQueryConfigErrorCode,
   message: string
 ) => Error;

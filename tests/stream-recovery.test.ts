@@ -11,7 +11,6 @@ import {
   Schema,
   Stream,
 } from "effect";
-import type { RpcClient } from "effect/rpc";
 import { Rpc, RpcGroup } from "effect/rpc";
 import { TestClock } from "effect/testing";
 
@@ -21,6 +20,7 @@ import type { StreamConnectionState } from "#effect-api-query/advanced";
 
 import { captureFailure } from "./fixtures/async";
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
+import { fakeFlatClient } from "./fixtures/fake-clients";
 
 it.effect(
   "closes each recovery attempt before reconnecting and closes the active attempt when the consumer stops",
@@ -229,11 +229,7 @@ describe.each(["ensuring", "acquireRelease"] as const)(
                   stream: true,
                 })
               );
-              type FlatClient = RpcClient.RpcClient.Flat<
-                RpcGroup.Rpcs<typeof group>
-              >;
-              // @ts-expect-error The fake flat client implements only the stream calls this test makes.
-              const client: FlatClient = () => recovered;
+              const client = fakeFlatClient(group, () => recovered);
               const rpc = createRpcQueryUtils(group, {
                 client,
                 keyPrefix: ["recovery-cleanup", finalizer, ending, operation],

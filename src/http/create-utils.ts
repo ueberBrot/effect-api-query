@@ -7,7 +7,7 @@ import type { CheckedConfiguration } from "../core/configure-utils";
 import type {
   KeyPrefix,
   OptionalKeyPrefix,
-  OwnedUtils,
+  LayerOwnedUtils,
   RuntimeInput,
 } from "../core/types";
 import { createUtilityTree } from "../core/utility-tree";
@@ -34,7 +34,7 @@ export function createHttpApiQueryUtils<
 >(
   api: Api,
   options: CreateHttpApiQueryUtilsLayerOptions<Api, readonly [], LayerError>
-): OwnedUtils<
+): LayerOwnedUtils<
   HttpApiQueryUtils<Api, readonly [], HttpApiClient.ForApi<Api, LayerError>>
 >;
 export function createHttpApiQueryUtils<
@@ -44,7 +44,7 @@ export function createHttpApiQueryUtils<
 >(
   api: Api,
   options: CreateHttpApiQueryUtilsLayerOptions<Api, Prefix, LayerError>
-): OwnedUtils<
+): LayerOwnedUtils<
   HttpApiQueryUtils<Api, Prefix, HttpApiClient.ForApi<Api, LayerError>>
 >;
 export function createHttpApiQueryUtils<
