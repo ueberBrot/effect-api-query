@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "1f9f0bc13d7584ff581f9f334f0b3ecfcf693a4435e9e1e222518cb9796b1634",
+      "fingerprint": "df2167c449f25bf54a92652dc9956df399f670c9c95112f812f7e9756b7ef506",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "96ca160e75d8f242705c5799bdc2d9fbf0d36344fa43d2dd5a06199a53ce7186",
@@ -223,7 +223,7 @@
         "package.json": "9b99ad1f84eb5e35fa567ee646f40fec0764fec69d28081662871c5767bd3fa7",
         "pnpm-workspace.yaml": "fc4bff1fa9ef4a4887691c6e004e02829736f93ee07efcb563f78f836a21a276",
         "scripts/check-changesets.mts": "f6873750bad442963f37471471a1ceada69ebf3593d9993586a73bce269e5edb",
-        "scripts/check-effect-compatibility.mts": "b1de824e27e34089c445f183d1511d8e5f9e463892ff8edf83f76fb8c24778f4",
+        "scripts/check-effect-compatibility.mts": "32fd8726726827ebf96f897ec6dfa53026696085db8d225918d55887a7384a10",
         "scripts/check-framework-consumers.mts": "fd6e99f4f9d854a0a738afd105094553e31472d525f7236693c235f8140dcad9",
         "scripts/check-toolchain.mts": "3c8efdb93594058ed78947bc65ad51c88ac4b26cab23b0b1fe6f8786a6d386e9",
         "scripts/check-workflow.mts": "7628ba32f7321f5759c0180a5859fa478603704d8c6a7e2a22c643ef19d5808c",
@@ -468,15 +468,15 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "66a068fda8446ec771f8a670af572025103013fe",
-      "outcome": "updated",
-      "reason": "Set the skill library_version and skill tree version to 0.10.0, the release that ships the pending changesets.",
+      "head": "8659b49fa17a0598caab4b8b1a89873d27795407",
+      "outcome": "no-change",
+      "reason": "Tooling fix: the compatibility consumer maps the advanced subpath. Guidance unchanged.",
       "evidence": [
-        "Changed: skills/effect-api-query/SKILL.md at 66a068fda8446ec771f8a670af572025103013fe"
+        "Changed: scripts/check-effect-compatibility.mts at 8659b49fa17a0598caab4b8b1a89873d27795407"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "87362c81c5a05290307246d3a03e4685554470971845ec785914dc7312f53d99",
+      "fingerprint": "285edf260abdaaaf491e9f89e6b01280d45fc232a90f7dc1eea50f9433ee8642",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "96ca160e75d8f242705c5799bdc2d9fbf0d36344fa43d2dd5a06199a53ce7186",
@@ -699,7 +699,7 @@
         "package.json": "9b99ad1f84eb5e35fa567ee646f40fec0764fec69d28081662871c5767bd3fa7",
         "pnpm-workspace.yaml": "fc4bff1fa9ef4a4887691c6e004e02829736f93ee07efcb563f78f836a21a276",
         "scripts/check-changesets.mts": "f6873750bad442963f37471471a1ceada69ebf3593d9993586a73bce269e5edb",
-        "scripts/check-effect-compatibility.mts": "b1de824e27e34089c445f183d1511d8e5f9e463892ff8edf83f76fb8c24778f4",
+        "scripts/check-effect-compatibility.mts": "32fd8726726827ebf96f897ec6dfa53026696085db8d225918d55887a7384a10",
         "scripts/check-framework-consumers.mts": "fd6e99f4f9d854a0a738afd105094553e31472d525f7236693c235f8140dcad9",
         "scripts/check-toolchain.mts": "3c8efdb93594058ed78947bc65ad51c88ac4b26cab23b0b1fe6f8786a6d386e9",
         "scripts/check-workflow.mts": "7628ba32f7321f5759c0180a5859fa478603704d8c6a7e2a22c643ef19d5808c",
@@ -944,11 +944,11 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "66a068fda8446ec771f8a670af572025103013fe",
-      "outcome": "updated",
-      "reason": "Set the skill library_version and skill tree version to 0.10.0, the release that ships the pending changesets.",
+      "head": "8659b49fa17a0598caab4b8b1a89873d27795407",
+      "outcome": "no-change",
+      "reason": "Tooling fix: the compatibility consumer maps the advanced subpath. Guidance unchanged.",
       "evidence": [
-        "Changed: _artifacts/skill_spec.md, _artifacts/skill_tree.yaml, skills/effect-api-query/SKILL.md at 66a068fda8446ec771f8a670af572025103013fe"
+        "Changed: scripts/check-effect-compatibility.mts at 8659b49fa17a0598caab4b8b1a89873d27795407"
       ]
     },
     "source:vite.config.ts": {
