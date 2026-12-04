@@ -1511,15 +1511,15 @@
       ]
     },
     "source:e2e/tanstack-start.spec.ts": {
-      "fingerprint": "1f841a537fe424a787f21a39f776d4e3935e49878fefe42ee8bcdd41183ccf7f",
+      "fingerprint": "c33ab3a8902de76b94a56eb1b84587232989d9fc4d4b40daa3b2e63e214ce3b2",
       "snapshot": {
-        "e2e/tanstack-start.spec.ts": "35f23c363ed10bb6dd536986e580fa679bf3ebc466766dc03287942e9f35220b"
+        "e2e/tanstack-start.spec.ts": "034fcfa5baebdadd612443c2f29dc68c75eca46391f82796b00b09946a7bf157"
       },
-      "head": "ee9b35db84db36a064f40ccccc6440cfeaf053a3",
+      "head": "8cfa48c9982a6c570efc37d623539e5f9784d13c",
       "outcome": "no-change",
-      "reason": "The added Playwright flows exercise the private example through existing controls and do not change library behavior or shipped usage guidance.",
+      "reason": "Test-only change: the oversized-upload e2e test drops its 1-second socket deadline. No public behavior or shipped guidance changes.",
       "evidence": [
-        "Chromium reproduced the two restoration failures and the missing featured-user state on e6220ff. Focused Playwright coverage included Chromium, Firefox, and WebKit."
+        "Changed: e2e/tanstack-start.spec.ts at 8cfa48c9982a6c570efc37d623539e5f9784d13c"
       ]
     },
     "source:e2e/vite-react.spec.ts": {
