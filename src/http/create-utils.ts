@@ -1,11 +1,9 @@
-import { Context, Effect, Option } from "effect";
 import type { Layer } from "effect";
 import { HttpClient } from "effect/http";
 import { HttpApi, HttpApiClient } from "effect/http-api";
 
+import { makeClientSource, provideLayerContext } from "../core/client-source";
 import type { CheckedConfiguration } from "../core/configure-utils";
-import { ownClient, provideLayerContext } from "../core/owned-client";
-import type { ClientSource } from "../core/owned-client";
 import type {
   KeyPrefix,
   OptionalKeyPrefix,
@@ -77,52 +75,31 @@ export function createHttpApiQueryUtils(
   if (!HttpApi.isHttpApi(api)) {
     throw new TypeError("Expected an Effect HttpApi declaration");
   }
-  let source: ClientSource = { _tag: "Ready", client: options.client };
-  // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- The public overloads require a runtime for every service the client Effects need.
-  let runtime = options.runtime as RuntimeInput<unknown> | undefined;
-  let dispose: (() => Promise<void>) | undefined;
-  if (options.layer !== undefined) {
-    if (options.client !== undefined || options.runtime !== undefined) {
-      throw new TypeError(
-        "Pass either a layer or a ready client with its runtime, not both"
-      );
-    }
-    const { baseUrl, transformResponse } = options;
-    const owned = ownClient(
-      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-      options.layer,
-      (context) =>
-        Option.match(Context.getOption(context, HttpClient.HttpClient), {
-          onNone: () =>
-            Effect.die(
-              new EffectHttpApiQueryConfigError(
-                "InvalidHttpClient",
-                "The layer must provide HttpClient.HttpClient",
-                { apiId: api.identifier }
-              )
-            ),
-          onSome: (httpClient) =>
-            provideLayerContext(
-              HttpApiClient.makeWith(api, {
-                httpClient: options.transformClient?.(httpClient) ?? httpClient,
-                baseUrl,
-                transformResponse,
-              }),
-              context
-            ),
+  const { baseUrl, transformResponse } = options;
+  const source = makeClientSource(options, {
+    service: HttpClient.HttpClient,
+    make: (httpClient, context) =>
+      provideLayerContext(
+        HttpApiClient.makeWith(api, {
+          httpClient: options.transformClient?.(httpClient) ?? httpClient,
+          baseUrl,
+          transformResponse,
         }),
-      () =>
-        new EffectHttpApiQueryConfigError(
-          "UtilsDisposed",
-          "The HTTP utility tree was disposed",
-          { apiId: api.identifier }
-        )
-    );
-    // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-    source = { _tag: "Owned", acquire: owned.acquire };
-    runtime = undefined;
-    ({ dispose } = owned);
-  }
+        context
+      ),
+    missingService: () =>
+      new EffectHttpApiQueryConfigError(
+        "InvalidHttpClient",
+        "The layer must provide HttpClient.HttpClient",
+        { apiId: api.identifier }
+      ),
+    disposed: () =>
+      new EffectHttpApiQueryConfigError(
+        "UtilsDisposed",
+        "The HTTP utility tree was disposed",
+        { apiId: api.identifier }
+      ),
+  });
   const { operations, errors, keyEncoders } = compileHttpOperations(
     api,
     source,
@@ -132,9 +109,8 @@ export function createHttpApiQueryUtils(
     prefixOptions: options,
     keyNamespace: ["http", api.identifier],
     keyEncoders,
-    runtime,
+    source,
     errors,
-    dispose,
   });
 }
 

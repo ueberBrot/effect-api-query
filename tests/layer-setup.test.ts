@@ -355,6 +355,102 @@ describe("Layer-owned utility trees", () => {
     }
   });
 
+  it("rebuilds the HTTP Layer after a failed build", async () => {
+    const server = makeServer();
+    let builds = 0;
+    const flaky = Layer.effectDiscard(
+      Effect.suspend(() => {
+        builds += 1;
+        return builds === 1 ? Effect.fail("transient" as const) : Effect.void;
+      })
+    );
+    const http = createHttpApiQueryUtils(usersApi, {
+      baseUrl: "http://test.local",
+      layer: Layer.merge(fetchLayer(server.handler), flaky),
+    });
+    try {
+      const error = await captureFailure(
+        http.users.get.call({ input: { params: { id: 1 } } })
+      );
+      const cause = getExecutionCause(error);
+      expect(cause && Cause.findErrorOption(cause)).toMatchObject({
+        value: "transient",
+      });
+      await expect(
+        http.users.get.call({ input: { params: { id: 2 } } })
+      ).resolves.toStrictEqual({ id: 2, name: "Grace" });
+      expect(builds).toBe(2);
+    } finally {
+      await http.dispose();
+      await server.dispose();
+    }
+  });
+
+  it("builds the HTTP Layer once for concurrent first requests", async () => {
+    const server = makeServer();
+    let builds = 0;
+    const counted = Layer.effectDiscard(
+      Effect.sync(() => {
+        builds += 1;
+      })
+    );
+    const http = createHttpApiQueryUtils(usersApi, {
+      baseUrl: "http://test.local",
+      layer: Layer.merge(fetchLayer(server.handler), counted),
+    });
+    try {
+      await expect(
+        Promise.all(
+          [1, 2, 3].map(
+            async (id) =>
+              await http.users.get.call({ input: { params: { id } } })
+          )
+        )
+      ).resolves.toStrictEqual([
+        { id: 1, name: "Grace" },
+        { id: 2, name: "Grace" },
+        { id: 3, name: "Grace" },
+      ]);
+      expect(builds).toBe(1);
+    } finally {
+      await http.dispose();
+      await server.dispose();
+    }
+  });
+
+  it("fails HTTP requests after dispose with UtilsDisposed", async () => {
+    const server = makeServer();
+    const used = createHttpApiQueryUtils(usersApi, {
+      baseUrl: "http://test.local",
+      layer: fetchLayer(server.handler),
+    });
+    const unused = createHttpApiQueryUtils(usersApi, {
+      baseUrl: "http://test.local",
+      layer: fetchLayer(server.handler),
+    });
+    try {
+      await used.users.get.call({ input: { params: { id: 1 } } });
+      await used.dispose();
+      await unused.dispose();
+      const defects = await Promise.all(
+        [used, unused].map(async (tree) =>
+          defectOf(
+            await captureFailure(
+              tree.users.get.call({ input: { params: { id: 1 } } })
+            )
+          )
+        )
+      );
+      for (const defect of defects) {
+        expect(defect).toBeInstanceOf(EffectHttpApiQueryConfigError);
+        expect(defect).toHaveProperty("code", "UtilsDisposed");
+        expect(defect).toHaveProperty("apiId", "users-api");
+      }
+    } finally {
+      await server.dispose();
+    }
+  });
+
   it("reports a Layer without the RPC protocol", async () => {
     const rpc = createRpcQueryUtils(usersRpc, {
       // @ts-expect-error The Layer must provide RpcClient.Protocol.

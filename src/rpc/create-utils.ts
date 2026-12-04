@@ -1,12 +1,11 @@
-import { Context, Effect, Option } from "effect";
+import { Effect } from "effect";
 import type { Layer } from "effect";
 import { RpcClient } from "effect/rpc";
 import type { RpcClientError, RpcGroup } from "effect/rpc";
 
+import { makeClientSource } from "../core/client-source";
 import type { CheckedConfiguration } from "../core/configure-utils";
 import type { RuntimeKeyEncoder } from "../core/operation";
-import { ownClient } from "../core/owned-client";
-import type { ClientSource } from "../core/owned-client";
 import type {
   KeyPrefix,
   OptionalKeyPrefix,
@@ -15,7 +14,12 @@ import type {
 } from "../core/types";
 import { createUtilityTree } from "../core/utility-tree";
 import { EffectRpcQueryConfigError } from "./errors";
-import { extractRpcs, isRpcGroup, rpcTreeErrors } from "./operation";
+import {
+  checkRpcClient,
+  extractRpcs,
+  isRpcGroup,
+  rpcTreeErrors,
+} from "./operation";
 import type {
   CreateRpcQueryUtilsClientOptions,
   CreateRpcQueryUtilsLayerOptions,
@@ -92,70 +96,30 @@ export function createRpcQueryUtils(
     readonly runtime?: RuntimeInput | undefined;
   }
 ): object {
-  if (options.layer === undefined) {
-    return buildRpcTree(group, options, {
-      source: { _tag: "Ready", client: options.client },
-      // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- The public overloads require a runtime for every service the client Effects need.
-      runtime: options.runtime as RuntimeInput<unknown> | undefined,
-      dispose: undefined,
-    });
-  }
-  if (options.client !== undefined || options.runtime !== undefined) {
-    throw new TypeError(
-      "Pass either a layer or a ready client with its runtime, not both"
-    );
-  }
   if (!isRpcGroup(group)) {
     throw new TypeError("Expected an Effect RPC group with a request map");
   }
   const { clientOptions } = options;
-  const owned = ownClient(
-    // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-    options.layer,
-    (context) =>
-      Option.match(Context.getOption(context, RpcClient.Protocol), {
-        onNone: () =>
-          Effect.die(
-            new EffectRpcQueryConfigError(
-              "InvalidRpcClient",
-              "The layer must provide RpcClient.Protocol"
-            )
-          ),
-        onSome: (protocol) =>
-          RpcClient.make(group, { ...clientOptions, flatten: true }).pipe(
-            Effect.provideContext(context),
-            Effect.provideService(RpcClient.Protocol, protocol)
-          ),
-      }),
-    () =>
+  const source = makeClientSource(options, {
+    service: RpcClient.Protocol,
+    make: (protocol, context) =>
+      RpcClient.make(group, { ...clientOptions, flatten: true }).pipe(
+        Effect.provideContext(context),
+        Effect.provideService(RpcClient.Protocol, protocol)
+      ),
+    missingService: () =>
+      new EffectRpcQueryConfigError(
+        "InvalidRpcClient",
+        "The layer must provide RpcClient.Protocol"
+      ),
+    disposed: () =>
       new EffectRpcQueryConfigError(
         "UtilsDisposed",
         "The RPC utility tree was disposed"
-      )
-  );
-  return buildRpcTree(group, options, {
-    // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-    source: { _tag: "Owned", acquire: owned.acquire },
-    runtime: undefined,
-    dispose: owned.dispose,
+      ),
+    checkClient: checkRpcClient,
   });
-}
-
-const buildRpcTree = (
-  group: RpcGroup.Any,
-  options: {
-    readonly keyPrefix?: OptionalKeyPrefix | undefined;
-    readonly keyEncoders?:
-      | Readonly<Record<string, RuntimeKeyEncoder | undefined>>
-      | undefined;
-  },
-  execution: {
-    readonly source: ClientSource;
-    readonly runtime: RuntimeInput<unknown> | undefined;
-    readonly dispose: (() => Promise<void>) | undefined;
-  }
-): object => {
-  const rpcs = extractRpcs(group, execution.source);
+  const rpcs = extractRpcs(group, source);
   const keyEncoders = new Map<string, RuntimeKeyEncoder>();
   for (const [tag, encoder] of Object.entries(options.keyEncoders ?? {})) {
     if (encoder !== undefined) {
@@ -166,11 +130,10 @@ const buildRpcTree = (
     prefixOptions: options,
     keyNamespace: ["rpc"],
     keyEncoders,
-    runtime: execution.runtime,
+    source,
     errors: rpcTreeErrors,
-    dispose: execution.dispose,
   });
-};
+}
 
 interface DefineRpcPolicy<ClientError> {
   <const Group extends RpcGroup.Any, const Configuration extends object>(

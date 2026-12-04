@@ -2,6 +2,7 @@ import { Array as EffectArray, Effect, Predicate } from "effect";
 import type { Cause } from "effect";
 import type { HttpApi } from "effect/http-api";
 
+import type { ClientSource } from "../core/client-source";
 import { isCallback } from "../core/configure";
 import {
   freezeMetadata,
@@ -14,7 +15,6 @@ import type {
   TreeErrors,
   UnaryOperation,
 } from "../core/operation";
-import type { ClientSource } from "../core/owned-client";
 import {
   EffectHttpApiQueryConfigError,
   EffectHttpApiQueryError,
@@ -111,14 +111,10 @@ const endpointTarget = (
 
 const extractHttpEndpoints = (
   api: HttpApi.Top,
-  source: ClientSource
+  source: ClientSource<unknown>
 ): readonly HttpOperation[] => {
   const operations: HttpOperation[] = [];
   for (const { identity, topLevel, request } of describeHttpEndpoints(api)) {
-    const readyTarget =
-      source._tag === "Ready"
-        ? endpointTarget(source.client, topLevel, identity.groupId)
-        : undefined;
     const invokeOn = (
       // oxlint-disable-next-line anti-slop/no-unknown-parameters
       target: unknown,
@@ -156,27 +152,16 @@ const extractHttpEndpoints = (
       // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
       return result;
     };
-    const invoke = (
-      // oxlint-disable-next-line anti-slop/no-unknown-parameters
-      requestInput: unknown,
-      responseMode: ResponseMode,
-      sseOptions?: HttpSseDecoderOptions
-    ) =>
-      source._tag === "Ready"
-        ? // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-          invokeOn(readyTarget, requestInput, responseMode, sseOptions)
-        : // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-          source.acquire.pipe(
-            Effect.flatMap(({ client, context }) =>
-              // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-              invokeOn(
-                endpointTarget(client, topLevel, identity.groupId),
-                requestInput,
-                responseMode,
-                sseOptions
-              ).pipe(Effect.provideContext(context))
-            )
-          );
+    const invoke = source.bindEffect((client) => {
+      const target = endpointTarget(client, topLevel, identity.groupId);
+      return (
+        // oxlint-disable-next-line anti-slop/no-unknown-parameters
+        requestInput: unknown,
+        responseMode: ResponseMode,
+        sseOptions?: HttpSseDecoderOptions
+        // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+      ) => invokeOn(target, requestInput, responseMode, sseOptions);
+    });
     const common = {
       identity,
       id: JSON.stringify([identity.groupId, identity.endpoint]),
@@ -317,7 +302,7 @@ const httpTreeErrors = (
 
 export const compileHttpOperations = (
   api: HttpApi.Top,
-  source: ClientSource,
+  source: ClientSource<unknown>,
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
   suppliedEncoders: unknown
 ): CompiledHttpOperations => {

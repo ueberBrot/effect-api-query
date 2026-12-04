@@ -1,8 +1,9 @@
 import { hashKey, skipToken } from "@tanstack/query-core";
-import { Effect, Predicate } from "effect";
+import { Predicate } from "effect";
 
 import { createBranchFilter } from "./branch-filter";
 import type { FilterPath } from "./branch-filter";
+import type { ClientSource } from "./client-source";
 import {
   isCallback,
   registerMutationBuilder,
@@ -26,13 +27,12 @@ import {
 } from "./prepared-input";
 import type { PreparedInputOwner } from "./prepared-input";
 import type { QueryFilter, QueryFilterOptions } from "./query-filter";
-import { executeBuffered, resolveRuntime } from "./runtime";
+import { executeBuffered } from "./runtime";
 import { clearStreamPolicy, hasStreamPolicy } from "./streamed-query";
 import type {
   JsonValue,
   LivePolicyOptions,
   RunPromiseExit,
-  RuntimeInput,
   StreamedPolicyOptions,
 } from "./types";
 import { utilityOperationKey, utilityRootKey } from "./utility-key";
@@ -672,9 +672,8 @@ export const createUtilityTree = (
     readonly prefixOptions: KeyPrefixInput;
     readonly keyNamespace: readonly string[];
     readonly keyEncoders: ReadonlyMap<string, RuntimeKeyEncoder>;
-    readonly runtime: RuntimeInput<unknown> | undefined;
+    readonly source: Pick<ClientSource<unknown>, "runner" | "dispose">;
     readonly errors: TreeErrors;
-    readonly dispose?: (() => Promise<void>) | undefined;
   }
 ): Record<string, unknown> => {
   const prefix = utilityRootKey(
@@ -693,7 +692,8 @@ export const createUtilityTree = (
           issue === "duplicate" ? "duplicates" : "collides with"
         )
   );
-  if (options.dispose !== undefined) {
+  const { dispose } = options.source;
+  if (dispose !== undefined) {
     const owned = operations.find(({ path }) => path[0] === "dispose");
     if (owned !== undefined) {
       throw options.errors.pathCollision(
@@ -704,16 +704,11 @@ export const createUtilityTree = (
     }
   }
   validateKeyEncoders(operations, options.keyEncoders, options.errors);
-  const runner =
-    options.runtime === undefined
-      ? // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- Effect services are type-only; public overloads require R = never when no runtime is supplied
-        (Effect.runPromiseExit as RunPromiseExit<unknown>)
-      : resolveRuntime(options.runtime);
   return createTree(
     prefix,
     operations,
     options.keyEncoders,
-    runner,
-    options.dispose
+    options.source.runner(),
+    dispose
   );
 };

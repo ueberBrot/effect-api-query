@@ -2,13 +2,13 @@ import { Effect, Predicate, SchemaAST, Stream } from "effect";
 import type { RpcGroup } from "effect/rpc";
 import { Rpc, RpcSchema } from "effect/rpc";
 
+import type { ClientSource } from "../core/client-source";
 import { isCallback } from "../core/configure";
 import type {
   OperationDescription,
   OperationInput,
   TreeErrors,
 } from "../core/operation";
-import type { ClientSource } from "../core/owned-client";
 import { createSchemaKeyEncoding } from "../core/schema-key";
 import {
   EffectRpcQueryConfigError,
@@ -139,26 +139,9 @@ const createRpcInvoker = <Result>(
   return (input, options) => checked(candidate.call(client, input, options));
 };
 
-const sourceInvoker = <Result>(
-  rpcTag: string,
-  source: ClientSource,
-  isResult: Predicate.Refinement<unknown, Result>,
-  provide: (
-    acquire: Extract<ClientSource, { readonly _tag: "Owned" }>["acquire"],
-    // oxlint-disable-next-line anti-slop/no-unknown-parameters
-    invoke: (client: unknown) => RpcInvoker<Result>
-  ) => RpcInvoker<Result>
-): RpcInvoker<Result> =>
-  source._tag === "Ready"
-    ? createRpcInvoker(rpcTag, source.client, isResult)
-    : // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-      provide(source.acquire, (client) =>
-        createRpcInvoker(rpcTag, client, isResult)
-      );
-
 const describeRpc = (
   definition: RpcRequest,
-  source: ClientSource
+  source: ClientSource<unknown>
 ): OperationDescription => {
   const rpcTag = definition._tag;
   const identity = {
@@ -174,19 +157,8 @@ const describeRpc = (
     takeOptions: takeRpcOptions,
   };
   if (!RpcSchema.isStreamSchema(definition.successSchema)) {
-    const invoke = sourceInvoker(
-      rpcTag,
-      source,
-      Effect.isEffect,
-      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-      (acquire, make) => (input, options) =>
-        // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-        acquire.pipe(
-          Effect.flatMap(({ client, context }) =>
-            // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-            make(client)(input, options).pipe(Effect.provideContext(context))
-          )
-        )
+    const invoke = source.bindEffect((client) =>
+      createRpcInvoker(rpcTag, client, Effect.isEffect)
     );
     return {
       ...identity,
@@ -197,20 +169,8 @@ const describeRpc = (
         new EffectRpcQueryError(rpcTag, operation, cause),
     };
   }
-  const invoke = sourceInvoker(
-    rpcTag,
-    source,
-    Stream.isStream,
-    // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-    (acquire, make) => (input, options) =>
-      Stream.unwrap(
-        // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-        acquire.pipe(
-          Effect.map(({ client, context }) =>
-            make(client)(input, options).pipe(Stream.provideContext(context))
-          )
-        )
-      )
+  const invoke = source.bindStream((client) =>
+    createRpcInvoker(rpcTag, client, Stream.isStream)
   );
   return {
     ...identity,
@@ -227,30 +187,26 @@ export const isRpcGroup = (
 ): group is RpcGroup.RpcGroup<Rpc.Any> =>
   Predicate.hasProperty(group, "requests") && Predicate.isMap(group.requests);
 
-export const extractRpcs = (
-  group: RpcGroup.Any,
-  source: ClientSource
-): readonly OperationDescription[] => {
-  if (!isRpcGroup(group)) {
-    throw new TypeError("Expected an Effect RPC group with a request map");
-  }
-  if (
-    source._tag === "Ready" &&
-    !Predicate.isFunction(source.client) &&
-    !Predicate.isObject(source.client)
-  ) {
+// oxlint-disable-next-line anti-slop/no-unknown-parameters
+export const checkRpcClient = (client: unknown) => {
+  if (!Predicate.isFunction(client) && !Predicate.isObject(client)) {
     throw new EffectRpcQueryConfigError(
       "InvalidRpcClient",
       "RPC client must be a ready tag-keyed or flat RpcClient"
     );
   }
-  return Array.from(group.requests.values(), (value) => {
+};
+
+export const extractRpcs = (
+  group: RpcGroup.RpcGroup<Rpc.Any>,
+  source: ClientSource<unknown>
+): readonly OperationDescription[] =>
+  Array.from(group.requests.values(), (value) => {
     if (!Rpc.isRpc(value)) {
       throw new TypeError("Expected an Effect RPC declaration");
     }
     return describeRpc(value, source);
   });
-};
 
 export const rpcTreeErrors: TreeErrors = {
   invalidPrefix: (reason, cause) =>
