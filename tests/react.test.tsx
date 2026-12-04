@@ -10,8 +10,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { Activity, StrictMode, useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { acquireQueryOwner } from "#effect-api-query";
-import type { QueryOwner } from "#effect-api-query";
+import { acquireQueryOwner } from "#effect-api-query/advanced";
+import type { QueryOwner } from "#effect-api-query/advanced";
 import {
   createQueryUtilsContext,
   QueryOwnerProvider,

@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import type { MutationFunctionContext } from "@tanstack/react-query";
-import { acquireQueryOwner } from "@ueberbrot/effect-api-query";
+import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
 
 import { makeOwnerCache } from "../../examples/vite-react/src/lib/owner-cache.ts";
 

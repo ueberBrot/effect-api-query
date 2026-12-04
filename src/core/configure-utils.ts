@@ -10,6 +10,7 @@ import { Array as EffectArray, Order, Predicate } from "effect";
 import {
   configureMutation,
   configureQuery,
+  isCallback,
   readMutationBuilder,
   readQueryBuilder,
 } from "./configure";
@@ -34,7 +35,11 @@ import type {
   UnaryQueryBuilderDescriptor,
   utilityPaths,
 } from "./types";
-import { mapUtilityChildren, readUtilityChild } from "./utility-node";
+import {
+  isUtilityNode,
+  mapUtilityChildren,
+  readUtilityChild,
+} from "./utility-node";
 import type { RuntimeUtilityNode, UtilityNode } from "./utility-node";
 
 export type StreamKeyPolicy<Leaf, View extends "streamed" | "live"> =
@@ -392,8 +397,6 @@ type RuntimePolicyMap = Partial<Record<ConfigurationViews, RuntimeOptions>> & {
   readonly paths?: Readonly<Record<string, RuntimePolicyMap>>;
 };
 
-type RuntimeBuilder = (...args: unknown[]) => unknown;
-
 export interface ConfigurationLayer {
   readonly depth: number;
   readonly options: RuntimeConfiguration;
@@ -647,12 +650,10 @@ const configureLeaf = (
     });
     if (view === "streamed" || view === "live") {
       streamPolicies[view] = policy;
-      const streamedKey = node[view === "live" ? "liveKey" : "streamedKey"];
-      if (!Predicate.isFunction(streamedKey)) {
+      const buildKey = node[view === "live" ? "liveKey" : "streamedKey"];
+      if (!isCallback(buildKey)) {
         throw new TypeError("Streamed queries require a key builder");
       }
-      // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-      const buildKey = streamedKey as RuntimeBuilder;
       configured[view === "live" ? "liveKey" : "streamedKey"] =
         inputKind(node.key) === "Inputless"
           ? (options?: Record<string, unknown>) => {
@@ -673,12 +674,10 @@ const configureLeaf = (
   if (
     (streamPolicies.live !== undefined ||
       streamPolicies.streamed !== undefined) &&
-    Predicate.isFunction(queryFilter)
+    isCallback(queryFilter)
   ) {
-    // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-    const filter = queryFilter as RuntimeBuilder;
     configured["queryFilter"] = (options?: RuntimeOptions) =>
-      filter(options, streamPolicies);
+      queryFilter(options, streamPolicies);
   }
   if (Object.hasOwn(node, "mutationOptions")) {
     const mutations = configurations.flatMap((entry) =>
@@ -843,22 +842,22 @@ const configureNode = (
 };
 
 /** Applies root, branch, and leaf configuration while preserving generated cache identity. */
-export const configureUtils = <
+export function configureUtils<
   Node extends UtilityNode,
   const Configuration extends object,
 >(
   tree: Node,
   configuration: CheckedConfiguration<Node, Configuration>
-): ConfiguredUtils<Node, Configuration> => {
-  // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-  const node = tree as RuntimeUtilityNode;
-  const settings: object = configuration;
-  // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-  const options = settings as RuntimePolicyMap;
-  const configured = configureNode(node, [], planConfiguration(node, options));
-  // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-  return configured as ConfiguredUtils<Node, Configuration>;
-};
+): ConfiguredUtils<Node, Configuration>;
+export function configureUtils(
+  tree: UtilityNode,
+  configuration: RuntimePolicyMap
+): RuntimeUtilityNode {
+  if (!isUtilityNode(tree)) {
+    throw new TypeError("Expected a generated utility tree, branch, or leaf");
+  }
+  return configureNode(tree, [], planConfiguration(tree, configuration));
+}
 
 export type CheckedConfiguration<Node, Configuration> = Configuration &
   NoInfer<UtilsConfiguration<Node>> &

@@ -1,6 +1,6 @@
 # Add direct leaf execution and shared error handling
 
-Status: Accepted. Partially amends [ADR 0002](0002-let-call-sites-choose-query-or-mutation.md) and extends [ADR 0005](0005-preserve-the-cause-in-one-error-wrapper.md).
+Status: Accepted. Partially amends [ADR 0002](0002-let-call-sites-choose-query-or-mutation.md) and extends [ADR 0005](0005-preserve-the-cause-in-one-error-wrapper.md). Extended by [ADR 0060](0060-let-factories-own-a-layer-built-client.md) and [ADR 0062](0062-add-plain-error-and-snapshot-helpers.md).
 
 ## Context
 

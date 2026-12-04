@@ -294,19 +294,19 @@ describe("HTTP query options", () => {
     const utils = createHttpApiQueryUtils(api, { client, keyPrefix: ["test"] });
     const queryClient = new QueryClient();
     try {
-      /* oxlint-disable anti-slop/no-known-value-widening, anti-slop/require-safety-comment-for-type-assertion */
+      // oxlint-disable-next-line anti-slop/no-known-value-widening
+      const replacement: object = {
+        queryKey: ["replacement"],
+        queryFn: () => "replacement",
+      };
       const options = utils.refresh.infiniteOptions({
         initialPageParam: 0,
         getNextPageParam: (_last, _pages, page) =>
           page < 1 ? page + 1 : undefined,
         staleTime: Infinity,
         meta: { label: "refresh" },
-        ...({
-          queryKey: ["replacement"],
-          queryFn: () => "replacement",
-        } as object),
+        ...replacement,
       });
-      /* oxlint-enable anti-slop/no-known-value-widening, anti-slop/require-safety-comment-for-type-assertion */
       expect(options.queryKey).toStrictEqual(utils.refresh.infiniteKey());
       expect(options).not.toHaveProperty("queryKeyHashFn");
       expect(options).toMatchObject({

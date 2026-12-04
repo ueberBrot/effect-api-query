@@ -1,10 +1,8 @@
 import { startExampleRpcServer } from "@effect-api-query/server";
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import {
-  createRpcQueryUtils,
-  fetchStreamSnapshot,
-} from "@ueberbrot/effect-api-query";
+import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
+import { fetchStreamSnapshot } from "@ueberbrot/effect-api-query/advanced";
 import { Deferred, Effect, Exit, Schema, Scope, Stream } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
@@ -18,8 +16,8 @@ import {
   vi,
 } from "vite-plus/test";
 
-import { fetchStreamSnapshot as captureStreamSnapshot } from "../../../src/index.ts";
-import type { StreamSnapshotOptions } from "../../../src/index.ts";
+import { fetchStreamSnapshot as captureStreamSnapshot } from "../../../src/advanced.ts";
+import type { StreamSnapshotOptions } from "../../../src/advanced.ts";
 import { createTanStackStartRouter } from "../src/router.tsx";
 
 const trackSnapshotSubscriptions = (queryClient: QueryClient) => {
@@ -184,10 +182,9 @@ describe("TanStack Start server rendering", () => {
         Stream.concat(Stream.fromEffect(Effect.never)),
         Stream.ensuring(Deferred.succeed(finalized, true).pipe(Effect.asVoid))
       );
-      /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-      const client: RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>> =
-        (() => source) as never;
-      /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
+      type FlatClient = RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>>;
+      // @ts-expect-error The fake flat client implements only the stream calls this test makes.
+      const client: FlatClient = () => source;
       const queryClient = new QueryClient();
       const options = createRpcQueryUtils(group, {
         client,
@@ -243,10 +240,9 @@ describe("TanStack Start server rendering", () => {
     ).pipe(
       Stream.ensuring(Deferred.succeed(finalized, true).pipe(Effect.asVoid))
     );
-    /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-    const client: RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>> = (() =>
-      source) as never;
-    /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
+    type FlatClient = RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>>;
+    // @ts-expect-error The fake flat client implements only the stream calls this test makes.
+    const client: FlatClient = () => source;
     const queryClient = new QueryClient();
     const options = createRpcQueryUtils(group, {
       client,
@@ -299,10 +295,9 @@ describe("TanStack Start server rendering", () => {
       Stream.concat(Stream.fromEffect(Effect.never)),
       Stream.ensuring(Deferred.succeed(finalized, true).pipe(Effect.asVoid))
     );
-    /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-    const client: RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>> = (() =>
-      source) as never;
-    /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
+    type FlatClient = RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>>;
+    // @ts-expect-error The fake flat client implements only the stream calls this test makes.
+    const client: FlatClient = () => source;
     const queryClient = new QueryClient();
     const options = createRpcQueryUtils(group, {
       client,

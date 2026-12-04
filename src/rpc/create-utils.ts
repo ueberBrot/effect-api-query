@@ -1,13 +1,26 @@
+import { Context, Effect, Option } from "effect";
+import type { Layer } from "effect";
+import { RpcClient } from "effect/rpc";
 import type { RpcClientError, RpcGroup } from "effect/rpc";
 
 import type { CheckedConfiguration } from "../core/configure-utils";
 import type { RuntimeKeyEncoder } from "../core/operation";
-import type { KeyPrefix, OptionalKeyPrefix, RuntimeInput } from "../core/types";
+import { ownClient } from "../core/owned-client";
+import type { ClientSource } from "../core/owned-client";
+import type {
+  KeyPrefix,
+  OptionalKeyPrefix,
+  OwnedUtils,
+  RuntimeInput,
+} from "../core/types";
 import { createUtilityTree } from "../core/utility-tree";
-import { extractRpcs, rpcTreeErrors } from "./operation";
+import { EffectRpcQueryConfigError } from "./errors";
+import { extractRpcs, isRpcGroup, rpcTreeErrors } from "./operation";
 import type {
   CreateRpcQueryUtilsClientOptions,
+  CreateRpcQueryUtilsLayerOptions,
   CreateRpcQueryUtilsOptions,
+  RpcLayerClientOptions,
   ExtractRpcClientError,
   ReadyRpcClient,
   RpcQueryUtils,
@@ -18,11 +31,30 @@ import type {
  * Derives a frozen TanStack Query utility tree with lazy-memoized leaves from an Effect RPC group.
  *
  * Dotted RPC tags become nested properties with unary or streaming utility leaves.
- * Accepts both default tag-keyed `RpcClient` and `RpcClient.Flat` clients.
- * The caller retains ownership of the ready client's Scope and lifecycle.
+ * Pass a `layer` to let the tree build its client on first use and release it with `dispose`.
+ * Pass a ready tag-keyed `RpcClient` or `RpcClient.Flat` client to keep its Scope and lifecycle.
  *
  * @throws {@link EffectRpcQueryConfigError} if the client, prefix, paths, or encoders are invalid.
  */
+export function createRpcQueryUtils<
+  const Group extends RpcGroup.Any,
+  LayerError = never,
+>(
+  group: Group,
+  options: CreateRpcQueryUtilsLayerOptions<Group, readonly [], LayerError>
+): OwnedUtils<
+  RpcQueryUtils<Group, readonly [], RpcClientError.RpcClientError | LayerError>
+>;
+export function createRpcQueryUtils<
+  const Group extends RpcGroup.Any,
+  const Prefix extends KeyPrefix,
+  LayerError = never,
+>(
+  group: Group,
+  options: CreateRpcQueryUtilsLayerOptions<Group, Prefix, LayerError>
+): OwnedUtils<
+  RpcQueryUtils<Group, Prefix, RpcClientError.RpcClientError | LayerError>
+>;
 export function createRpcQueryUtils<
   const Group extends RpcGroup.Any,
   const Prefix extends KeyPrefix,
@@ -50,7 +82,9 @@ export function createRpcQueryUtils<
 export function createRpcQueryUtils(
   group: RpcGroup.Any,
   options: {
-    readonly client: object;
+    readonly client?: object | undefined;
+    readonly layer?: Layer.Layer<never, unknown> | undefined;
+    readonly clientOptions?: RpcLayerClientOptions | undefined;
     readonly keyPrefix?: OptionalKeyPrefix | undefined;
     readonly keyEncoders?:
       | Readonly<Record<string, RuntimeKeyEncoder | undefined>>
@@ -58,7 +92,63 @@ export function createRpcQueryUtils(
     readonly runtime?: RuntimeInput | undefined;
   }
 ): object {
-  const rpcs = extractRpcs(group, options.client);
+  if (options.layer === undefined) {
+    return buildRpcTree(group, options, {
+      source: { _tag: "Ready", client: options.client },
+      // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- The public overloads require a runtime for every service the client Effects need.
+      runtime: options.runtime as RuntimeInput<unknown> | undefined,
+      dispose: undefined,
+    });
+  }
+  if (options.client !== undefined || options.runtime !== undefined) {
+    throw new TypeError(
+      "Pass either a layer or a ready client with its runtime, not both"
+    );
+  }
+  if (!isRpcGroup(group)) {
+    throw new TypeError("Expected an Effect RPC group with a request map");
+  }
+  const { clientOptions } = options;
+  // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+  const owned = ownClient(options.layer, (context) =>
+    Option.match(Context.getOption(context, RpcClient.Protocol), {
+      onNone: () =>
+        Effect.die(
+          new EffectRpcQueryConfigError(
+            "InvalidRpcClient",
+            "The layer must provide RpcClient.Protocol"
+          )
+        ),
+      onSome: (protocol) =>
+        RpcClient.make(group, { ...clientOptions, flatten: true }).pipe(
+          Effect.provideContext(context),
+          Effect.provideService(RpcClient.Protocol, protocol)
+        ),
+    })
+  );
+  return buildRpcTree(group, options, {
+    // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+    source: { _tag: "Owned", acquire: owned.acquire },
+    runtime: undefined,
+    dispose: owned.dispose,
+  });
+}
+
+const buildRpcTree = (
+  group: RpcGroup.Any,
+  options: {
+    readonly keyPrefix?: OptionalKeyPrefix | undefined;
+    readonly keyEncoders?:
+      | Readonly<Record<string, RuntimeKeyEncoder | undefined>>
+      | undefined;
+  },
+  execution: {
+    readonly source: ClientSource;
+    readonly runtime: RuntimeInput<unknown> | undefined;
+    readonly dispose: (() => Promise<void>) | undefined;
+  }
+): object => {
+  const rpcs = extractRpcs(group, execution.source);
   const keyEncoders = new Map<string, RuntimeKeyEncoder>();
   for (const [tag, encoder] of Object.entries(options.keyEncoders ?? {})) {
     if (encoder !== undefined) {
@@ -69,11 +159,11 @@ export function createRpcQueryUtils(
     prefixOptions: options,
     keyNamespace: ["rpc"],
     keyEncoders,
-    // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-    runtime: options.runtime as RuntimeInput<unknown> | undefined,
+    runtime: execution.runtime,
     errors: rpcTreeErrors,
+    dispose: execution.dispose,
   });
-}
+};
 
 interface DefineRpcPolicy<ClientError> {
   <const Group extends RpcGroup.Any, const Configuration extends object>(

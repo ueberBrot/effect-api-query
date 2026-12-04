@@ -2,7 +2,7 @@ library:
   name: "@ueberbrot/effect-api-query"
   version: 0.8.0
   repository: https://github.com/ueberBrot/effect-api-query
-  description: TanStack Query utilities derived from ready Effect RPC and HTTP clients.
+  description: TanStack Query utilities derived from Effect RPC and HTTP contracts through Layer-owned or ready clients.
   primary_framework: framework-agnostic
 domains:
   - name: Contract-derived query workflows
@@ -17,6 +17,8 @@ skills:
     packages:
       - "@ueberbrot/effect-api-query"
     covers:
+      - Layer-owned utility trees built synchronously at module level from whole backend contracts, with first-execution client builds and restricted dispose
+      - Specialist tools imported from the advanced subpath
       - RPC construction, explicit prepared inputs, and canonical identity
       - Direct execution on unary RPC and buffered HTTP leaves, plus shared classification of execution failures
       - Query-stable RPC construction and deterministic defaults
@@ -31,12 +33,18 @@ skills:
       - Optimistic overlap, event refresh, and owner replacement
       - DTO and rich-value hydration with contract derivation and typed view overrides
       - Loader selections with explicit input codecs and owner validation
-      - Optional React owner and utility providers, Suspense recovery, reactive accessors, and host boundaries
+      - Native QueryClientProvider setup without a library provider, optional React owner context for per-user caches and owner swaps, Next.js App Router transfer, Suspense recovery, reactive accessors, and host boundaries
+      - Plain declared-error reads and Promise snapshot helpers for service-free registries
     tasks:
+      - Create one Layer-owned utility tree per backend contract at module level. Merge RPC domain groups or add every HTTP group to one HttpApi. Call dispose only in tests, at server shutdown or the end of a per-request tree, on tree replacement, and in HMR cleanup.
+      - Pass a ready client instead of a Layer when the application already owns the client in a Scope, runtime, or query owner, and release it after cleanup.
+      - Import query owners, prepared input, stream recovery and snapshots, event consumers, descriptors, Reactivity invalidation, Schema sharing, view prefixes, partial filters, queryEffects, and hand-written hydration codecs from the advanced subpath.
+      - Read a single declared failure with getDeclaredError and name its union with InferDeclaredError.
+      - Send and restore service-free contract-derived snapshots with dehydrateQueries and hydrateQueries, including Next.js App Router Server and Client Components.
       - Check application-owned policy maps against their RPC or HTTP contracts before client acquisition. Type-check SSE settings at the SSE leaf, including flat path entries. Apply policies through configureUtils, which copies decoder settings for keys and options.
       - Use QueryClientService to run queries, warm the cache, and apply cache operations in Effect. Use an exclusive stream snapshot to capture a stream that can stay open.
       - Bind application Reactivity keys to explicit cache filters within a Scope. Retain key prefix isolation and stop invalidation at query owner retirement.
-      - Derive buffered, paginated, accumulated, live, and metadata options from a ready client. Use its HTTP request parse options when encoding default keys.
+      - Derive buffered, paginated, accumulated, live, and metadata options from a Layer-owned tree or a ready client. Use its HTTP request parse options when encoding default keys.
       - Read frozen HTTP metadata envelopes and own raw header strings through imperative fetches and from the cache, including interceptor replacements and fallbacks.
       - Use colocated query filters for lazy-safe branch views and complete canonical leaf inputs. Omit stream policy options to match across policies. Supply retention for a policy match if none is configured. Use explicit projections for encoded partial input.
       - Reuse inferred input, cached query data, and mutation types in application modules.
@@ -53,7 +61,7 @@ skills:
       - Defer event refresh until participating writes settle.
       - Retire consumers and accepted work before acquiring a replacement owner. Each owner creates its query and mutation caches from configuration and drains registered work before release.
       - Drain accepted generated mutation attempts through their interceptors. Use runMutation to include awaited native callbacks.
-      - Acquire a ready client and track its utility tree for retirement. In React, use a keyed owner provider and await caller-managed cleanup.
+      - For per-user caches or owner swaps, acquire a ready client inside a query owner and track its utility tree for retirement. In React, use a keyed owner provider and await caller-managed cleanup.
       - Recover initial Suspense failures, retain cached data after failed refetches, and start independent reads together with native cancellation limits.
       - Recover stream delivery with numeric convenience or explicit application cursor acceptance/order and gap detection, authoritative replay refresh, full hook inference, and cancellable backoff.
       - Pass a managed runtime or runner to consume recovered events in one query owner. Map events to exact updates and filter invalidation. Await sequential handlers and retirement cleanup. Keep durable checkpoints and retained history under application policy.
@@ -63,10 +71,10 @@ skills:
     subsystems:
       - name: RPC
         package: "@ueberbrot/effect-api-query"
-        config_surface: Literal RpcGroup, tag-keyed or flat ready client, optional prefix, key encoders, runtime.
+        config_surface: Literal RpcGroup merged from domain groups; a protocol Layer with optional clientOptions, or a tag-keyed or flat ready client with an optional runtime; optional prefix and key encoders.
       - name: HTTP
         package: "@ueberbrot/effect-api-query"
-        config_surface: Literal HttpApi, ready client, optional prefix, request encoders, runtime.
+        config_surface: Literal HttpApi with every group; an HttpClient Layer with baseUrl, transformClient, and transformResponse, or a ready client with an optional runtime; optional prefix and request encoders.
     reference_candidates:
       - topic: Adapter inputs and capabilities
         reason: RPC construction and HTTP decoded containers differ.
@@ -75,8 +83,43 @@ skills:
       - topic: Hydration and SSR
         reason: Captures, view codecs, and preparation require request lifetime.
       - topic: Frameworks and hosts
-        reason: The optional React subpath provides typed context and keyed cache wiring. Hooks and transport remain native to their frameworks and hosts.
+        reason: React needs only TanStack's QueryClientProvider. The optional React subpath provides typed owner context and keyed cache wiring for per-user caches. Hooks and transport remain native to their frameworks and hosts.
     failure_modes:
+      - mistake: Dispose a Layer-owned tree from a component or effect cleanup
+        mechanism: React runs effect cleanups and remounts under Strict Mode and Activity. Disposal closes the runtime and client, so later executions in the same page fail.
+        wrong_pattern: "useEffect(() => () => void http.dispose(), [])"
+        correct_pattern: Keep the module-level tree for the page's lifetime. Dispose it in tests, at server shutdown, on tree replacement, or in import.meta.hot.dispose.
+        source: apps/docs/src/content/docs/concepts/client-lifecycle.md
+        priority: HIGH
+        status: active
+      - mistake: Create a separate tree for each domain group of one backend
+        mechanism: Each Layer-owned tree builds its own client and runtime, while the server serves the merged contract at one endpoint.
+        wrong_pattern: "createRpcQueryUtils(UsersRpcs, { layer }) beside createRpcQueryUtils(OrdersRpcs, { layer })"
+        correct_pattern: "createRpcQueryUtils(UsersRpcs.merge(OrdersRpcs), { layer })"
+        source: apps/docs/src/content/docs/getting-started/quick-start.md
+        priority: MEDIUM
+        status: active
+      - mistake: Import a specialist tool from the root entry point
+        mechanism: ADR 0061 moved query owners, recovery, descriptors, codecs, filters, and cache Effects to the advanced subpath. The root no longer exports them.
+        wrong_pattern: import { acquireQueryOwner } from "@ueberbrot/effect-api-query"
+        correct_pattern: import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced"
+        source: src/advanced.ts
+        priority: HIGH
+        status: active
+      - mistake: Retry a failed Layer build on the same tree
+        mechanism: The tree keeps the failed Layer result and rejects every later execution with the same Cause.
+        wrong_pattern: Refetch after a Layer construction failure and expect the client to build again.
+        correct_pattern: Fix the Layer input and create a new tree. Dispose the old tree if it acquired resources.
+        source: docs/adr/0060-let-factories-own-a-layer-built-client.md
+        priority: MEDIUM
+        status: active
+      - mistake: Pass a registry with service-dependent codecs to the Promise snapshot helpers
+        mechanism: dehydrateQueries and hydrateQueries run codecs without services and accept only service-free registries.
+        wrong_pattern: await hydrateQueries(queryClient, registryNeedingServices, state)
+        correct_pattern: Run registry.encodeQueries and registry.decodeQueries with the owning runtime, then call native hydrate once.
+        source: src/core/hydration-snapshot.ts
+        priority: MEDIUM
+        status: active
       - mistake: Restore flat generated keys or filter with the raw caller prefix after upgrading
         mechanism: V2 keys encode the complete caller tuple in one versioned namespace segment. A legacy flat tuple could identify more than one operation.
         wrong_pattern: Restore an earlier TanStack snapshot or invalidate with the raw factory keyPrefix.
@@ -323,6 +366,11 @@ skills:
       - library: TanStack Query
       - library: Effect
 tensions:
+  - name: Owned client convenience and explicit lifetime
+    skills:
+      - effect-api-query
+    description: A Layer-owned tree lets the factory own one client for its lifetime. A ready client keeps acquisition and release in the application.
+    implication: Default to one module-level Layer-owned tree. Use a ready client inside a query owner when the application already scopes clients or needs per-user caches, and never dispose a shared tree from UI lifecycle code.
   - name: Declared failures and native promise rejection
     skills:
       - effect-api-query

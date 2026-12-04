@@ -1,38 +1,6 @@
-import { QueryClient } from "@tanstack/query-core";
-import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
-import { Effect, Exit, Layer, Scope } from "effect";
-import { FetchHttpClient } from "effect/http";
-import { RpcClient, RpcSerialization } from "effect/rpc";
+import { queryClient, rpc } from "./docs-rpc-quick-start-api.ts";
 
-import { usersRpc } from "./docs-rpc-quick-start-contract.ts";
-
-const protocol = RpcClient.layerProtocolHttp({
-  url: "http://localhost:3000/rpc",
-}).pipe(
-  Layer.provide(RpcSerialization.layerJson),
-  Layer.provide(FetchHttpClient.layer)
+const user = await queryClient.query(
+  rpc.users.get.queryOptions({ input: { id: 1 } })
 );
-const scope = await Effect.runPromise(Scope.make());
-const queryClient = new QueryClient();
-
-try {
-  const client = await Effect.runPromise(
-    RpcClient.make(usersRpc).pipe(
-      Effect.provide(protocol),
-      Scope.provide(scope)
-    )
-  );
-  const rpc = createRpcQueryUtils(usersRpc, { client });
-
-  const user = await queryClient.query(
-    rpc.users.get.queryOptions({ input: { id: 1 } })
-  );
-  console.log(user.name);
-} finally {
-  try {
-    await queryClient.cancelQueries();
-  } finally {
-    queryClient.clear();
-    await Effect.runPromise(Scope.close(scope, Exit.void));
-  }
-}
+console.log(user.name);

@@ -1,5 +1,5 @@
 import { replaceEqualDeep } from "@tanstack/query-core";
-import { schemaStructuralSharing } from "@ueberbrot/effect-api-query";
+import { schemaStructuralSharing } from "@ueberbrot/effect-api-query/advanced";
 import { Equivalence, Schema } from "effect";
 
 export class Reading extends Schema.Class<

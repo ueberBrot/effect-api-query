@@ -12,6 +12,7 @@ Import these types from `@ueberbrot/effect-api-query` to infer input, cache data
 | `InferQueryError<Leaf, View>` | Execution and package failures carried by that query view |
 | `InferMutationData<Leaf>` | The successful buffered mutation result |
 | `InferMutationError<Leaf>` | The buffered mutation's execution error |
+| `InferDeclaredError<Leaf>` | The typed failures inside the execution error, without the wrapper |
 
 Keep declaration identifiers literal so the utilities retain exact paths and supported views. Additional ready-client errors flow into the inferred types.
 
@@ -73,5 +74,7 @@ A mutation retains its decoded success value, including `undefined`. Callbacks i
 ## Failures at runtime
 
 Inferred errors cover declared execution and adapter failures. A custom runner or callback can reject with another value. Generated execution errors retain the complete Effect Cause.
+
+`InferDeclaredError<Leaf>` names the union that `getDeclaredError` returns for that leaf. It uses the query error, or the mutation error for a mutation-only leaf.
 
 Identify the wrapper with a package guard, then narrow the domain failure before reading its fields. See [handle failures](/effect-api-query/guides/handle-failures/) and the [error reference](/effect-api-query/reference/errors/).

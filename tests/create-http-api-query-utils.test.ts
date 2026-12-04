@@ -22,7 +22,6 @@ import { Rpc, RpcGroup } from "effect/rpc";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
-  acquireQueryOwner,
   createContractHydrationRegistry,
   createHttpApiQueryUtils,
   EffectHttpApiQueryConfigError,
@@ -31,6 +30,7 @@ import {
   isEffectHttpApiQueryError,
   createRpcQueryUtils,
 } from "#effect-api-query";
+import { acquireQueryOwner } from "#effect-api-query/advanced";
 
 import { captureFailure } from "./fixtures/async";
 import { makeUnusedHttpClient } from "./fixtures/http-client";
@@ -148,32 +148,30 @@ describe(createHttpApiQueryUtils, () => {
     });
     const queryClient = new QueryClient();
     try {
-      /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
       await expect(
         queryClient.query(
           utils.users.get.queryOptions({
+            // @ts-expect-error Runtime execution ignores a caller-supplied response mode.
             input: {
               params: { id: 1 },
               responseMode: "response-only",
-            } as never,
+            },
           })
         )
       ).resolves.toStrictEqual({ id: 1, name: "Ada" });
-      /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
       const mutation = queryClient
         .getMutationCache()
         .build(queryClient, utils.users.create.mutationOptions());
-      /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
       await expect(
         mutation.execute({
           payload: { name: "Grace" },
+          // @ts-expect-error Runtime execution ignores a caller-supplied response mode.
           responseMode: "decoded-and-response",
-        } as never)
+        })
       ).resolves.toStrictEqual({
         id: 2,
         name: "Grace",
       });
-      /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
       await expect(
         queryClient.query(
           utils.users.remove.queryOptions({ input: { params: { id: 1 } } })
@@ -672,14 +670,13 @@ describe(createHttpApiQueryUtils, () => {
         })
       )
     );
-    /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
     expect(() =>
+      // @ts-expect-error Runtime validation requires a key encoder for payload alternatives.
       createHttpApiQueryUtils(api, {
         client: Effect.runSync(makeUnusedHttpClient(api)),
         keyPrefix: ["test"],
-      } as never)
+      })
     ).toThrow(expect.objectContaining({ code: "MissingKeyEncoder" }));
-    /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
     const utils = createHttpApiQueryUtils(api, {
       client: Effect.runSync(makeUnusedHttpClient(api)),
       keyPrefix: ["test"],
@@ -748,18 +745,17 @@ describe(createHttpApiQueryUtils, () => {
     });
     input.payload.name = "Grace";
     expect(key.at(-1)).toMatchObject({ payload: { name: "Ada" } });
-    /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
     expect(() =>
       utils.users.save.queryKey({
+        // @ts-expect-error Runtime request encoding rejects a non-numeric id.
         input: { ...input, params: { id: "raw" } },
-      } as never)
+      })
     ).toThrow(
       expect.objectContaining({
         code: "RequestEncodingFailed",
         endpoint: "save",
       })
     );
-    /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
     const unsafe = createHttpApiQueryUtils(api, {
       client: Effect.runSync(makeUnusedHttpClient(api)),
       keyPrefix: ["test"],
@@ -771,14 +767,13 @@ describe(createHttpApiQueryUtils, () => {
   });
 
   it("rejects empty key prefixes", () => {
-    /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
     expect(() =>
       createHttpApiQueryUtils(Api, {
         client: Effect.runSync(makeUnusedHttpClient(Api)),
+        // @ts-expect-error Runtime validation rejects an empty key prefix.
         keyPrefix: [],
-      } as never)
+      })
     ).toThrow(expect.objectContaining({ code: "InvalidKeyPrefix" }));
-    /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
   });
 
   it("omits keyPrefix to produce ['http', api.identifier] roots and supports ManagedRuntime and object runtimes", async () => {
@@ -814,14 +809,13 @@ describe(createHttpApiQueryUtils, () => {
         fetched: { id: 5, name: "Ada" },
       });
 
-      /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
       expect(() =>
         createHttpApiQueryUtils(Api, {
           client,
+          // @ts-expect-error Runtime validation rejects an explicit undefined key prefix.
           keyPrefix: undefined,
-        } as never)
+        })
       ).toThrow(expect.objectContaining({ code: "InvalidKeyPrefix" }));
-      /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
 
       let observedTag: string | undefined;
       const objectRuntime = {

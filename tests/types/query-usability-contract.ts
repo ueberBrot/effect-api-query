@@ -2,23 +2,27 @@ import { QueryClient } from "@tanstack/query-core";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   configureUtils,
-  consumeEvents,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
   findDeclaredError,
+  getDeclaredError,
   getExecutionCause,
   isEffectApiQueryError,
   matchDeclaredError,
   retryExecutionError,
-  prepareInput,
   skipToken,
 } from "@ueberbrot/effect-api-query";
 import type {
   EffectHttpApiQueryError,
   EffectRpcQueryError,
+  InferDeclaredError,
   InferInput,
   InferQueryError,
 } from "@ueberbrot/effect-api-query";
+import {
+  consumeEvents,
+  prepareInput,
+} from "@ueberbrot/effect-api-query/advanced";
 import { Effect, Option, Schema, Stream } from "effect";
 import type { Cause } from "effect";
 import {
@@ -138,6 +142,15 @@ if (Option.isSome(found)) {
 }
 // @ts-expect-error Only tags in the typed failure union are accepted.
 findDeclaredError(failure, "Other");
+declare const hookError: InferQueryError<typeof rpc.read> | null;
+const declared = getDeclaredError(hookError);
+if (declared?._tag === "Missing") {
+  const id: number = declared.id;
+  void id;
+}
+const declaredFromLeaf: InferDeclaredError<typeof rpc.read> | undefined =
+  declared;
+void declaredFromLeaf;
 const api = HttpApi.make("usability").add(
   HttpApiGroup.make("users").add(
     HttpApiEndpoint.get("read", "/users/:id", {

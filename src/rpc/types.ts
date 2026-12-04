@@ -1,5 +1,13 @@
 import type { DataTag, QueryKey } from "@tanstack/query-core";
-import type { Context, Effect, Schema, SchemaAST, Stream, Types } from "effect";
+import type {
+  Context,
+  Effect,
+  Layer,
+  Schema,
+  SchemaAST,
+  Stream,
+  Types,
+} from "effect";
 import type { Headers } from "effect/http";
 import type { Rpc, RpcClient, RpcGroup, RpcSchema } from "effect/rpc";
 
@@ -656,3 +664,32 @@ export type CreateRpcQueryUtilsClientOptions<
 } & RpcKeyPrefixOption<Prefix> &
   KeyEncoderOption<Group> &
   RpcRunnerOption<Group>;
+
+/** Options passed to `RpcClient.make` when a factory builds the client from a Layer. */
+export interface RpcLayerClientOptions {
+  readonly spanPrefix?: string | undefined;
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type
+  readonly spanAttributes?: Record<string, unknown> | undefined;
+  readonly disableTracing?: boolean | undefined;
+}
+
+/** Services the Layer must provide to build an RPC client for a group. */
+export type RpcLayerServices<Group extends RpcGroup.Any> =
+  | RpcClient.Protocol
+  | Rpc.MiddlewareClient<RpcsOf<Group>>
+  | Rpc.ServicesClient<RpcsOf<Group>>;
+
+/** Configuration for deriving a utility tree that builds and owns its RPC client. */
+export type CreateRpcQueryUtilsLayerOptions<
+  Group extends RpcGroup.Any,
+  Prefix extends OptionalKeyPrefix,
+  LayerError,
+> = {
+  /** Provides the RPC protocol and every service the client needs. */
+  readonly layer: Layer.Layer<RpcLayerServices<Group>, LayerError>;
+  /** Options for `RpcClient.make`. */
+  readonly clientOptions?: RpcLayerClientOptions | undefined;
+  readonly client?: never;
+  readonly runtime?: never;
+} & RpcKeyPrefixOption<Prefix> &
+  KeyEncoderOption<Group>;

@@ -37,6 +37,7 @@
   "types": "./dist/index.d.mts",
   "imports": {
     "#effect-api-query": "./src/index.ts",
+    "#effect-api-query/advanced": "./src/advanced.ts",
     "#effect-api-query/react": "./src/react/index.tsx",
     "#effect-api-query/*": "./src/*.ts"
   },
@@ -44,6 +45,10 @@
     ".": {
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs"
+    },
+    "./advanced": {
+      "types": "./dist/advanced.d.mts",
+      "import": "./dist/advanced.mjs"
     },
     "./react": {
       "types": "./dist/react.d.mts",

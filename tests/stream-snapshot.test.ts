@@ -7,11 +7,8 @@ import type { RpcClient } from "effect/rpc";
 import { Rpc, RpcGroup } from "effect/rpc";
 import { describe, expect, it as test, vi } from "vite-plus/test";
 
-import {
-  createRpcQueryUtils,
-  fetchStreamSnapshot,
-  isEffectRpcQueryError,
-} from "#effect-api-query";
+import { createRpcQueryUtils, isEffectRpcQueryError } from "#effect-api-query";
+import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
 import { captureFailure } from "./fixtures/async.ts";
 import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
@@ -408,10 +405,11 @@ describe("stream snapshots", () => {
                     Effect.as(values)
                   )
                 );
-          /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-          const client: RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>> =
-            (() => source) as never;
-          /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
+          type FlatClient = RpcClient.RpcClient.Flat<
+            RpcGroup.Rpcs<typeof group>
+          >;
+          // @ts-expect-error The fake flat client implements only the stream calls this test makes.
+          const client: FlatClient = () => source;
           const rpc = createRpcQueryUtils(group, {
             client,
             keyPrefix: ["snapshot-client-cleanup", finalizer, operation],

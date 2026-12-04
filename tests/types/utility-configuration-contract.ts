@@ -3,10 +3,10 @@ import {
   configureUtils,
   defineRpcPolicy,
   createRpcQueryUtils,
-  prepareInput,
   skipToken,
   type UtilsConfiguration,
 } from "@ueberbrot/effect-api-query";
+import { prepareInput } from "@ueberbrot/effect-api-query/advanced";
 import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";

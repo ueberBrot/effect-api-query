@@ -1,9 +1,7 @@
 import {
-  acquireQueryOwner,
   configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
-  prepareInput,
   type EffectRpcQueryConfigError,
   type EffectRpcQueryEmptyStreamError,
   type EffectRpcQueryError,
@@ -13,6 +11,10 @@ import {
   type RunPromiseExit,
   type RuntimeInput,
 } from "@ueberbrot/effect-api-query";
+import {
+  acquireQueryOwner,
+  prepareInput,
+} from "@ueberbrot/effect-api-query/advanced";
 import { Context, Effect, ManagedRuntime, Schema } from "effect";
 import {
   HttpApi,
@@ -278,8 +280,8 @@ createHttpApiQueryUtils(httpApi, {
 });
 // @ts-expect-error explicit undefined is rejected under exactOptionalPropertyTypes
 createHttpApiQueryUtils(httpApi, { client: httpClient, keyPrefix: undefined });
-// @ts-expect-error explicit prefix generic without keyPrefix is rejected
 createHttpApiQueryUtils<typeof httpApi, readonly ["app"]>(httpApi, {
+  // @ts-expect-error explicit prefix generic without keyPrefix is rejected
   client: httpClient,
 });
 

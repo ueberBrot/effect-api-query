@@ -16,8 +16,8 @@ import {
   createHttpApiQueryUtils,
   createRpcQueryUtils,
   defineHttpApiPolicy,
-  prepareInput,
 } from "#effect-api-query";
+import { prepareInput } from "#effect-api-query/advanced";
 
 import { group, makeClient, makeRpcTestClient } from "./fixtures/effect-rpc";
 

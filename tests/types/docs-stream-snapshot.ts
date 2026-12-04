@@ -1,8 +1,6 @@
 import type { QueryClient } from "@tanstack/query-core";
-import {
-  createRpcQueryUtils,
-  fetchStreamSnapshot,
-} from "@ueberbrot/effect-api-query";
+import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
+import { fetchStreamSnapshot } from "@ueberbrot/effect-api-query/advanced";
 import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";

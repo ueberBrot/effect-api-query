@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { Socket } from "effect/socket";
 
-import { fetchStreamSnapshot } from "#effect-api-query";
+import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
 import { acquireSocketQueries } from "./socket-client.ts";
 

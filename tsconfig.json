@@ -97,6 +97,8 @@
               "tests/utility-configuration.test.ts",
               "tests/lazy-leaves-and-unified-keys.test.ts",
               "tests/configuration-composition.test.ts",
+              "tests/layer-setup.test.ts",
+              "tests/hydration-snapshot.test.ts",
               "tests/types/**/*.ts",
               "tests/types/**/*.tsx"
             ],

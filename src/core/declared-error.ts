@@ -74,6 +74,17 @@ const singleExecutionFailure = <Error>(error: Error) => {
     : Option.none();
 };
 
+/**
+ * Returns the single typed failure of an RPC or HTTP execution error.
+ * Returns `undefined` for other errors, defects, interruptions, and composite Causes.
+ */
+export function getDeclaredError<Error>(
+  error: Error
+): FailureOf<Error> | undefined;
+export function getDeclaredError<Error>(error: Error) {
+  return Option.getOrUndefined(singleExecutionFailure(error));
+}
+
 /** Matches one typed failure only; defects, interruptions and composite Causes never match. */
 export function findDeclaredError<
   Error,

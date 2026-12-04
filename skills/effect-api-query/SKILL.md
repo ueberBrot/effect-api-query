@@ -5,7 +5,7 @@ description: >-
 license: ISC
 metadata:
   purpose: >-
-    Derive typed TanStack Query keys and options from ready Effect RPC and HTTP clients, preserving cache identity, typed filters and execution policies, decoded query views, registered hydration codecs, stream recovery, native framework behavior, and application-owned resource lifetime.
+    Derive typed TanStack Query keys and options from Effect RPC and HTTP contracts through a Layer-owned utility tree or a ready client, preserving cache identity, typed filters and execution policies, decoded query views, registered hydration codecs, stream recovery, native framework behavior, and explicit resource lifetime.
   type: core
   library: "@ueberbrot/effect-api-query"
   library_version: "0.8.0"
@@ -77,6 +77,9 @@ sources:
   - "docs/adr/0053-*.md"
   - "docs/adr/0054-*.md"
   - "docs/adr/0059-version-and-isolate-generated-query-keys.md"
+  - "docs/adr/0060-*.md"
+  - "docs/adr/0061-*.md"
+  - "docs/adr/0062-*.md"
   - "apps/docs/astro.config.mts"
   - "**/apps/docs/src/content/docs/**/*.md"
   - "**/apps/docs/src/content/docs/**/*.mdx"
@@ -87,17 +90,23 @@ sources:
 ## Set up the client
 
 1. Read the installed package manifest for the version and peer ranges. If you are choosing dependencies or connecting a framework, router, or worker, read [frameworks and hosts](references/frameworks-and-hosts.md).
-2. Acquire the Effect client before calling the factory. Use the matching reference for imports, setup, input, and custom key encoders.
+2. Create a Layer-owned utility tree at module level. Pass the whole contract that the backend serves: merge RPC domain groups with `UsersRpcs.merge(OrdersRpcs)`, or add every group to one `HttpApi`. Dotted RPC tags and HTTP groups become nested leaves, such as `rpc.users.get` and `http.orders.list`. Create another tree only for another endpoint or service.
 
-   | Contract | Factory | Setup |
-   | --- | --- | --- |
-   | Effect RPC group | `createRpcQueryUtils` with the default tag-keyed client | [RPC](references/rpc.md) |
-   | Effect HttpApi declaration | `createHttpApiQueryUtils` with an HttpApiClient | [HTTP](references/http.md) |
+   | Contract | Factory call | The Layer provides | Setup |
+   | --- | --- | --- | --- |
+   | Effect RPC group | `createRpcQueryUtils(AppRpcs, { layer })` | `RpcClient.Protocol`, client middleware, payload Schema services | [RPC](references/rpc.md) |
+   | Effect HttpApi | `createHttpApiQueryUtils(AppApi, { layer, baseUrl })` | `HttpClient.HttpClient`, client middleware, Schema services | [HTTP](references/http.md) |
 
-3. Import the factory from `@ueberbrot/effect-api-query`. Keep contract identifiers literal. Build the utility tree once per client and cache owner.
-4. If you need a key namespace, supply a non-empty JSON tuple as `keyPrefix`. Include safe values for any tenant, user, or backend identity that changes results. Keep credentials in the client.
+3. Import the factories from `@ueberbrot/effect-api-query`. Keep contract identifiers literal. Create the QueryClient beside the tree. In React, render only TanStack's `QueryClientProvider`; the library needs no provider.
+4. If you need a key namespace, supply a non-empty JSON tuple as `keyPrefix`. Include safe values for any tenant, user, or backend identity that changes results. Keep credentials in the Layer or client.
 
-The app owns the client, transport, authentication, runtime, and cache. Keep the client alive through requests and local cleanup. If execution needs Effect services, pass a ManagedRuntime with a `never` layer error as `runtime`. If you pass a runner function, forward its `signal`. Use the default runner for service-free requests.
+The factory call is synchronous and does not connect. The first execution builds the Layer and the client; later executions share them. Every operation, including `call` and `effect`, receives the Layer context.
+
+The root of a Layer-owned tree has `dispose(): Promise<void>`, typed as `OwnedUtils`. It closes the runtime, the client, and every Layer resource. Call it only in tests, at server shutdown or the end of a per-request tree, when you replace the tree after logout or a tenant switch, and in `import.meta.hot.dispose`. Never call it from a component or an effect cleanup, because React can run cleanups and remount. Configured copies share the same `dispose`.
+
+If the app already owns a client in a Scope, a ManagedRuntime, or a query owner, pass `client` instead of `layer`. Pass a ManagedRuntime with a `never` layer error as `runtime` if execution needs services. If you pass a runner function, forward its `signal`. That tree has no `dispose`; the app releases the client. Passing `layer` with `client` or `runtime` is a type error and throws `TypeError`.
+
+Import specialist tools from `@ueberbrot/effect-api-query/advanced`: `acquireQueryOwner`, `prepareInput`, `recoverStream`, `consumeEvents`, `runQueryEvents`, `queryEffects`, `QueryClientService`, `QueryClientOperationError`, `createQueryDescriptor`, `QueryDescriptorError`, `bindReactivityInvalidation`, `schemaStructuralSharing`, `fetchStreamSnapshot`, `viewPrefix`, `createQueryFilter`, `createHydrationRegistry`, `queryViewCodec`, `infiniteQueryCodec`, `hydrationCallbacks`, and their option and result types. The root entry point does not export them.
 
 ## Build the options
 
@@ -121,14 +130,16 @@ Read the reference for the task at hand.
 | If you need to | Read |
 | --- | --- |
 | Infer types, wait for input, page, prepare input, batch or recover streams, or trace cleanup | [Query patterns](references/query-patterns.md) |
-| Run a leaf directly, handle execution errors, manage cache policies, compose cache operations in Effect, bind Reactivity to invalidation, or retire an owner | [Cache workflows](references/cache-workflows.md) |
+| Run a leaf directly, classify execution errors, manage cache policies, compose cache operations in Effect, bind Reactivity to invalidation, or retire an owner | [Cache workflows](references/cache-workflows.md) |
 | Capture a stream for server rendering, register codecs, hydrate, or transfer a loader selection | [Hydration and SSR](references/hydration-and-ssr.md) |
 | Rebuild reactive options, mount providers, use Suspense, or choose transport and versions | [Frameworks and hosts](references/frameworks-and-hosts.md) |
 
 ## Handle failures and cleanup
 
 - Catch configuration and key preparation failures where you build the tree or options. Incompatible hashing can also fail during stream execution.
+- Read a contract-declared failure with `getDeclaredError(query.error)`. It accepts `null` and returns the single typed failure, or `undefined` for other errors, defects, interruptions, and composite Causes. Name the union with `InferDeclaredError<typeof leaf>`.
 - Use `isEffectApiQueryError` for failed Effect Exits from either adapter and `getExecutionCause` to read the original Cause. Runner rejections without an Exit pass through.
+- A Layer that fails to build rejects every execution with the Layer error in the Cause, and its type joins the error union. The tree keeps the failed result, so create a new tree to retry. A Layer that lacks the protocol or `HttpClient` at runtime fails with an `InvalidRpcClient` or `InvalidHttpClient` configuration defect.
 - Before disposal, stop consumers, cancel queries, and wait for local stream cleanup, pending preparation, and accepted mutations. Native cancellation can settle before finalizers finish. Use an application command protocol to stop server work.
 
 ## Verify before handoff

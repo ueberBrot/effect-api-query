@@ -1,10 +1,10 @@
+import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
 import {
   acquireQueryOwner,
-  createRpcQueryUtils,
   queryEffects,
   recoverStream,
   runQueryEvents,
-} from "@ueberbrot/effect-api-query";
+} from "@ueberbrot/effect-api-query/advanced";
 import { Cause, Effect } from "effect";
 import type { Stream } from "effect";
 import type { RpcClient, RpcGroup } from "effect/rpc";

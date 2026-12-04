@@ -127,6 +127,10 @@ export default defineConfig({
     },
     rules: {
       "anti-slop/require-readable-spacing": "off",
+      "typescript/consistent-type-assertions": [
+        "error",
+        { assertionStyle: "never" },
+      ],
       "effecttsgo/any-unknown-in-error-context": "error",
       "effecttsgo/unsafe-effect-type-assertion": "error",
       "repo/no-comments": [
@@ -379,6 +383,8 @@ export default defineConfig({
           "tests/live-coalescing.test.ts",
           "tests/stream-recovery.test.ts",
           "tests/stream-snapshot.test.ts",
+          "tests/layer-setup.test.ts",
+          "tests/hydration-snapshot.test.ts",
         ],
         rules: { "effecttsgo/unstable-api-usage": "off" },
       },
@@ -445,6 +451,7 @@ export default defineConfig({
     },
     entry: {
       index: "src/index.ts",
+      advanced: "src/advanced.ts",
       react: "src/react/index.tsx",
     },
     format: ["esm"],

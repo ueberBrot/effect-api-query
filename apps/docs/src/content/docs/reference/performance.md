@@ -16,7 +16,7 @@ Effect and Query Core are peer dependencies. The package marks its exports as fr
 Each input-bearing key builder encodes and freezes fresh JSON. Each options builder also retains the input and creates a query function. If several builders reuse the same large input, call `prepareInput` once.
 
 ```ts
-import { prepareInput } from "@ueberbrot/effect-api-query";
+import { prepareInput } from "@ueberbrot/effect-api-query/advanced";
 
 const prepared = prepareInput(rpc.users.get, { id: 1 });
 const key = rpc.users.get.queryKey({ input: prepared });

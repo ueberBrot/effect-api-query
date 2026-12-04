@@ -17,10 +17,10 @@ import { RpcTest } from "effect/rpc";
 import type { RpcClientError } from "effect/rpc";
 
 import {
-  acquireQueryOwner,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
 } from "#effect-api-query";
+import { acquireQueryOwner } from "#effect-api-query/advanced";
 
 import type { ViteReactApplication } from "../../examples/vite-react/src/lib/application.ts";
 import {

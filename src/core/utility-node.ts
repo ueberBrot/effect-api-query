@@ -55,8 +55,11 @@ const buildBranchFrom = (
       Object.defineProperty(next, name, descriptor);
     }
   }
-  // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-  return Object.freeze(next) as RuntimeUtilityNode;
+  const frozen = Object.freeze(next);
+  if (!isUtilityNode(frozen)) {
+    throw new TypeError("Utility branches require a key builder");
+  }
+  return frozen;
 };
 
 export type UtilityChild =

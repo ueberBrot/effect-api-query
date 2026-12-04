@@ -6,11 +6,11 @@ import {
 import type { ExampleRpcClient } from "@effect-api-query/contracts/client";
 import type { QueryClient } from "@tanstack/react-query";
 import {
-  acquireQueryOwner,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
 } from "@ueberbrot/effect-api-query";
 import type { RuntimeInput } from "@ueberbrot/effect-api-query";
+import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import { ManagedRuntime } from "effect";
 import { HttpApiClient } from "effect/http-api";
 

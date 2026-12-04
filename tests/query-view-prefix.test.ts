@@ -3,7 +3,8 @@ import { QueryClient } from "@tanstack/query-core";
 import { Effect, Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 
-import { createRpcQueryUtils, viewPrefix } from "#effect-api-query";
+import { createRpcQueryUtils } from "#effect-api-query";
+import { viewPrefix } from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
 

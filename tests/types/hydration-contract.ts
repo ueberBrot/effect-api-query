@@ -5,17 +5,22 @@ import {
 } from "@tanstack/query-core";
 import type { DehydratedState, QueryClient } from "@tanstack/query-core";
 import {
+  createContractHydrationRegistry,
   createHttpApiQueryUtils,
-  createHydrationRegistry,
   createRpcQueryUtils,
-  hydrationCallbacks,
-  infiniteQueryCodec,
-  queryViewCodec,
+  dehydrateQueries,
+  hydrateQueries,
 } from "@ueberbrot/effect-api-query";
 import type {
   HydrationCodec,
   HydrationRegistry,
 } from "@ueberbrot/effect-api-query";
+import {
+  createHydrationRegistry,
+  hydrationCallbacks,
+  infiniteQueryCodec,
+  queryViewCodec,
+} from "@ueberbrot/effect-api-query/advanced";
 import { Context, Effect, Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import type { HttpApiClient } from "effect/http-api";
@@ -50,6 +55,16 @@ const viewRegistry = createHydrationRegistry([
   queryViewCodec(rpc.read, "query", Profile),
   queryViewCodec(rpc.watch, "live", Schema.NullOr(Profile)),
 ]);
+
+const contractRegistry = createContractHydrationRegistry(group, {
+  keyPrefix: ["codec-types"],
+});
+
+const snapshotQueries = async (queryClient: QueryClient) =>
+  JSON.stringify(await dehydrateQueries(queryClient, contractRegistry));
+
+const hydrateSnapshot = async (queryClient: QueryClient, json: string) =>
+  hydrateQueries(queryClient, contractRegistry, JSON.parse(json));
 
 const prepareRegisteredSnapshot = Effect.fnUntraced(function* (
   queryClient: QueryClient

@@ -471,10 +471,6 @@ const stripTopLevelUndefined = (
   return ast;
 };
 
-const toTop = (schema: Schema.Constraint): Schema.Top =>
-  // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-  schema as Schema.Top;
-
 const tagCodec = (tag: number | string, codec: Schema.Top): Schema.Top =>
   Schema.Tuple([Schema.Literal(tag), codec]).pipe(
     Schema.decodeTo(
@@ -906,7 +902,14 @@ const deriveHttpStreamChunk = (
     assertEncodable(dataCodec, path, view);
     return dataCodec;
   }
-  return deriveJsonCodec(toTop(stream.events), path, view);
+  if (!Schema.isSchema(stream.events)) {
+    throw new HydrationCodecError("UnencodableSchema", {
+      path,
+      view,
+      message: `Schema for "${path}" (${view}) is not JSON-encodable; provide a custom codec override or disable it with false`,
+    });
+  }
+  return deriveJsonCodec(stream.events, path, view);
 };
 
 const deriveHttpStreamCodec = (

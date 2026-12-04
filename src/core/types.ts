@@ -865,3 +865,9 @@ export type ContainsRedacted<A, Seen = never> = A extends object
             ? true
             : false
   : false;
+
+/** A utility tree that owns the runtime and client built from its Layer. */
+export type OwnedUtils<Utils> = Utils & {
+  /** Closes the runtime, the client, and every resource the Layer acquired. */
+  readonly dispose: () => Promise<void>;
+};

@@ -12,10 +12,8 @@ import {
 } from "effect/http-api";
 import { expect, vi } from "vite-plus/test";
 
-import {
-  createHttpApiQueryUtils,
-  fetchStreamSnapshot,
-} from "#effect-api-query";
+import { createHttpApiQueryUtils } from "#effect-api-query";
+import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
 import { Profile } from "./types/docs-hydration-rich.ts";
 import {

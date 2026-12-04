@@ -226,12 +226,9 @@ export const compileHydrationCodec = (
   };
 };
 
-export const buildHydrationRegistry = <
-  DecodingServices = never,
-  EncodingServices = never,
->(
+export const buildHydrationRegistry = (
   codecs: readonly CompiledHydrationCodec[]
-): HydrationRegistry<DecodingServices, EncodingServices> => {
+): HydrationRegistry<unknown, unknown> => {
   const codecFor = indexQueryPrefixes(
     codecs.map((codec) => [codec.prefix, codec] as const),
     { duplicateError: () => new HydrationCodecError("DuplicateCodec") }
@@ -257,30 +254,14 @@ export const buildHydrationRegistry = <
         return { ...query, state: { ...query.state, data } };
       })
     )(queries);
-  const registry: HydrationRegistry<DecodingServices, EncodingServices> = {
+  const registry: HydrationRegistry<unknown, unknown> = {
     matches: (key) => codecFor(key) !== undefined,
     encodeQueries: (queries) =>
-      transform(
-        queries,
-        (codec, data) =>
-          // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context, effecttsgo/unsafe-effect-type-assertion, anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-          codec.encode(data) as Effect.Effect<
-            unknown,
-            Schema.SchemaError,
-            EncodingServices
-          >
-      ),
+      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+      transform(queries, (codec, data) => codec.encode(data)),
     decodeQueries: (queries) =>
-      transform(
-        queries,
-        (codec, data) =>
-          // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context, effecttsgo/unsafe-effect-type-assertion, anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-          codec.decode(data) as Effect.Effect<
-            unknown,
-            Schema.SchemaError,
-            DecodingServices
-          >
-      ),
+      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+      transform(queries, (codec, data) => codec.decode(data)),
   };
   packageRegistries.set(registry, codecs);
   return registry;
@@ -298,14 +279,17 @@ const isHydrationCodec = (
   Predicate.isFunction(entry.matches);
 
 /** Indexes explicit leaf/view codecs and package-created hydration registries without owning a QueryClient, runner, or serialization. */
-export const createHydrationRegistry = <
+export function createHydrationRegistry<
   const Entries extends readonly HydrationRegistryEntry[],
 >(
   entries: Entries
 ): HydrationRegistry<
   EntryDecodingServices<Entries[number]>,
   EntryEncodingServices<Entries[number]>
-> => {
+>;
+export function createHydrationRegistry(
+  entries: readonly HydrationRegistryEntry[]
+): HydrationRegistry<unknown, unknown> {
   const compiled: CompiledHydrationCodec[] = [];
   for (const entry of entries) {
     if (Predicate.isObject(entry)) {
@@ -324,8 +308,5 @@ export const createHydrationRegistry = <
         "Hydration registry entries must be HydrationCodec values or package-created HydrationRegistry instances",
     });
   }
-  return buildHydrationRegistry<
-    EntryDecodingServices<Entries[number]>,
-    EntryEncodingServices<Entries[number]>
-  >(compiled);
-};
+  return buildHydrationRegistry(compiled);
+}

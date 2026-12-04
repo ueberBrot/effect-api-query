@@ -10,13 +10,13 @@ Use `runQueryEvents` to consume events in order inside a [query owner](/effect-a
 This example uses the [directory contract](/effect-api-query/guides/query-effects/). Supply a connection that returns users with the matching replay cursor and can close itself. The example uses decimal string cursors, complete user events, and three reconnect attempts. Match those choices to your server.
 
 ```ts
+import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
 import {
   acquireQueryOwner,
-  createRpcQueryUtils,
   queryEffects,
   recoverStream,
   runQueryEvents,
-} from "@ueberbrot/effect-api-query";
+} from "@ueberbrot/effect-api-query/advanced";
 import { Cause, Effect } from "effect";
 import type { Stream } from "effect";
 import type { RpcClient, RpcGroup } from "effect/rpc";

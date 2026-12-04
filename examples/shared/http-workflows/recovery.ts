@@ -4,7 +4,7 @@ import {
   queryEffects,
   recoverStream,
   runQueryEvents,
-} from "@ueberbrot/effect-api-query";
+} from "@ueberbrot/effect-api-query/advanced";
 import { Cause, Effect, Exit, Result, Schema, Stream } from "effect";
 
 import type { HttpWorkflows } from "./application.ts";

@@ -1,6 +1,6 @@
 # Add optional React subpath wiring
 
-Status: Accepted. Amends [ADR 0004](0004-build-core-shaped-options-and-certify-react-first.md) and extends [ADR 0040](0040-add-opt-in-query-owner-retirement.md).
+Status: Accepted. Amends [ADR 0004](0004-build-core-shaped-options-and-certify-react-first.md) and extends [ADR 0040](0040-add-opt-in-query-owner-retirement.md). Extended by [ADR 0061](0061-move-specialist-exports-to-an-advanced-subpath.md).
 
 ## Context
 

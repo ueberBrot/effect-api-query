@@ -2,10 +2,10 @@ import {
   configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
-  prepareInput,
   skipToken,
   type InferInput,
 } from "@ueberbrot/effect-api-query";
+import { prepareInput } from "@ueberbrot/effect-api-query/advanced";
 import { Schema } from "effect";
 import {
   HttpApi,

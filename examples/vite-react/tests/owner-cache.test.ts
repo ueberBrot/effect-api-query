@@ -1,6 +1,6 @@
 import { directoryLimits } from "@effect-api-query/contracts";
 import { MutationObserver, onlineManager } from "@tanstack/react-query";
-import { acquireQueryOwner } from "@ueberbrot/effect-api-query";
+import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import { Deferred, Effect } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 

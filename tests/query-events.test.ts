@@ -7,7 +7,7 @@ import {
   QueryClientOperationError,
   recoverStream,
   runQueryEvents,
-} from "#effect-api-query";
+} from "#effect-api-query/advanced";
 
 import { directory } from "../examples/shared/query-effects";
 import { acquireDirectoryEvents } from "../examples/shared/query-events";

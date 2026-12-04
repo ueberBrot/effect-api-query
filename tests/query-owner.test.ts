@@ -8,13 +8,12 @@ import { Effect, Exit, Layer, ManagedRuntime, Stream } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
-  acquireQueryOwner,
   configureUtils,
   createRpcQueryUtils,
   EffectHttpApiQueryEmptyStreamError,
   EffectRpcQueryEmptyStreamError,
-  prepareInput,
 } from "#effect-api-query";
+import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
 import { group, makeClient, makeRpcTestClient } from "./fixtures/effect-rpc";
 

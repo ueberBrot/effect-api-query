@@ -20,6 +20,7 @@ export type HttpApiOperation =
 /** Stable codes for invalid HTTP utility configuration. */
 export type EffectHttpApiQueryConfigErrorCode =
   | "InvalidKeyPrefix"
+  | "InvalidHttpClient"
   | "InvalidEndpointPath"
   | "EndpointPathCollision"
   | "MissingKeyEncoder"

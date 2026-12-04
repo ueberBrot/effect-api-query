@@ -20,14 +20,6 @@ Before creating tracked documentation or reports, follow [file placement](docs/a
 
 Before exploring the codebase, read [the domain documentation guide](docs/agents/domain.md) for `GLOSSARY.md` vocabulary and relevant ADRs.
 
-### Vite+
-
-Use `vp run <task>` when the repository defines it.
-
-### Testing
-
-Use compile-time fixtures for public type contracts and runtime tests for behavior.
-
 ## Learning more about Effect
 
 Before writing any Effect code, read `node_modules/effect/AGENTS.md` completely and follow its links when required.

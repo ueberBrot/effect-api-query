@@ -1,9 +1,7 @@
 import { QueryClient } from "@tanstack/query-core";
-import {
-  acquireQueryOwner,
-  createRpcQueryUtils,
-} from "@ueberbrot/effect-api-query";
-import type { QueryOwner } from "@ueberbrot/effect-api-query";
+import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
+import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
+import type { QueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import {
   createQueryUtilsContext,
   QueryOwnerProvider,

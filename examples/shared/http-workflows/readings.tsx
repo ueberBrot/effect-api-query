@@ -1,11 +1,11 @@
 import { Room } from "@effect-api-query/contracts";
 import type { Reading } from "@effect-api-query/contracts";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { configureUtils } from "@ueberbrot/effect-api-query";
 import {
-  configureUtils,
   createQueryFilter,
   prepareInput,
-} from "@ueberbrot/effect-api-query";
+} from "@ueberbrot/effect-api-query/advanced";
 import { Schema } from "effect";
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 

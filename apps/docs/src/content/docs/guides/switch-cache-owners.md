@@ -78,7 +78,7 @@ By default, disposal and owner switches erase persistence. The `pagehide` callba
 
 ## Opt-in owner helper
 
-Use `acquireQueryOwner` to register resources and wait for work at disposal. Each call creates a QueryClient with its own query and mutation caches. If you pass a cache in the configuration, the owner copies its callbacks into a fresh cache. See the [React provider example](/effect-api-query/guides/react-query/) for acquisition, tracking, and unmounting.
+Import `acquireQueryOwner` from `@ueberbrot/effect-api-query/advanced`. Use it to register resources and wait for work at disposal. Each call creates a QueryClient with its own query and mutation caches. If you pass a cache in the configuration, the owner copies its callbacks into a fresh cache. See the [React owner example](/effect-api-query/guides/react-query/#per-user-caches-and-owner-swaps) for acquisition, tracking, and the provider.
 
 Await each `setup.acquire(start, release)` in order. Release handlers run once in reverse order, including after a later acquisition fails. With `setup.borrow(value)`, your app remains responsible for release. Finish acquiring resources during setup. Effect Scope still manages resources inside an acquired runtime or client.
 
@@ -90,6 +90,6 @@ Use `owner.commit(cache => { /* synchronous cache update */ })` for late cache w
 
 Disposal reports pending Promise failures and non-interruption-only Effect Causes observed while draining. Original callers also receive their failures. Already settled failures are not replayed. Releases run even if the drain fails. Release failures are collected in an AggregateError, including with a startup failure. A repeated disposal returns the original failure. A stalled promise or finalizer can delay cleanup indefinitely.
 
-For server work, use an [explicit cancellation protocol](/effect-api-query/guides/cancellation/#request-server-cancellation-explicitly). Wait for an application acknowledgement if you need remote completion. You can also manage client lifetime yourself with the ordinary factories.
+For server work, use an [explicit cancellation protocol](/effect-api-query/guides/cancellation/#request-server-cancellation-explicitly). Wait for an application acknowledgement if you need remote completion. You can also let a [Layer-owned tree](/effect-api-query/concepts/client-lifecycle/#let-the-tree-own-the-client) manage the client, or manage the client lifetime yourself with a ready client.
 
 Pass the native query signal to `runQuery` so disposal can ignore ordinary interruption of the cancelled query. Include the HTTP metadata view if the owner uses it. Typed failures and finalizer defects still surface.

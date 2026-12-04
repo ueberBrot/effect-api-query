@@ -3,7 +3,7 @@ title: Feature Support
 description: Choose the RPC or HTTP adapter and find its supported TanStack Query features.
 ---
 
-Use `createRpcQueryUtils` with an Effect RPC group or `createHttpApiQueryUtils` with an HttpApi declaration. Both factories take a client your app already acquired.
+Use `createRpcQueryUtils` with an Effect RPC group or `createHttpApiQueryUtils` with an HttpApi declaration. Pass the whole contract that the server serves. Both factories take a Layer and build their own client, or take a client that your app already acquired.
 
 ## Pick the operation
 
@@ -18,7 +18,7 @@ Use queries for cached reads and mutations for writes. After a write, update aff
 
 ## Plan application ownership
 
-Keep your Effect client and runtime alive while requests use them. See [client lifecycle](/effect-api-query/concepts/client-lifecycle/) for cleanup.
+A tree created with a Layer lives as long as the page or process. If you pass a ready client, keep it and its runtime alive while requests use them. See [client lifecycle](/effect-api-query/concepts/client-lifecycle/) for cleanup.
 
 If results vary by user or tenant, include a safe identifier in `keyPrefix`. Keep credentials out of keys. See [semantic keys](/effect-api-query/concepts/semantic-keys/).
 

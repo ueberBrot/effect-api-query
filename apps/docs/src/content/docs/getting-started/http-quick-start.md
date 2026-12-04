@@ -1,89 +1,142 @@
 ---
 title: HTTP Quick Start
-description: Run a typed HTTP API query with an Effect client and TanStack Query.
+description: Show a typed HTTP API query in React with a Layer-owned utility tree and TanStack Query.
 ---
 
-Fetch user 1 and print the name. [Install the package](/effect-api-query/getting-started/installation/) first. The example needs a server that implements `usersApi` at `http://localhost:3000`. The server must have a user with ID 1.
+Show the name of user 1 in a React app. [Install the package](/effect-api-query/getting-started/installation/) first. The example needs a server that implements `AppApi` at `http://localhost:3000`. The server must have a user with ID 1.
 
 If you want to try the library with a server included, [run a complete example](/effect-api-query/examples/).
 
 ## Share the contract
 
-Save the contract as `http-contract.ts`. Import it in both your server and client.
+Save the contract as `http-contract.ts`. Import it in both your server and client. Define one group for each domain and add them all to the HttpApi that the server serves.
 
 ```ts
 import { Effect, Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
 const User = Schema.Struct({ id: Schema.Int, name: Schema.String });
-export const usersApi = HttpApi.make("users-api").add(
-  HttpApiGroup.make("users").add(
-    HttpApiEndpoint.get("get", "/users/:id", {
-      params: { id: Schema.Int },
-      query: {
-        locale: Schema.String.pipe(
-          Schema.withConstructorDefault(Effect.succeed("en"))
-        ),
-      },
-      success: User,
-    }),
-    HttpApiEndpoint.post("create", "/users", {
-      payload: Schema.Struct({ name: Schema.String }),
-      success: User,
+const Order = Schema.Struct({ id: Schema.Int, total: Schema.Finite });
+
+const users = HttpApiGroup.make("users").add(
+  HttpApiEndpoint.get("get", "/users/:id", {
+    params: { id: Schema.Int },
+    query: {
+      locale: Schema.String.pipe(
+        Schema.withConstructorDefault(Effect.succeed("en"))
+      ),
+    },
+    success: User,
+  }),
+  HttpApiEndpoint.post("create", "/users", {
+    payload: Schema.Struct({ name: Schema.String }),
+    success: User,
+  })
+);
+
+const orders = HttpApiGroup.make("orders").add(
+  HttpApiEndpoint.get("list", "/users/:userId/orders", {
+    params: { userId: Schema.Int },
+    success: Schema.Array(Order),
+  })
+);
+
+export const AppApi = HttpApi.make("app").add(users, orders);
+```
+
+## Create the utilities
+
+Install React, React DOM, and `@tanstack/react-query`. Save this code as `api.ts`. If your server uses another address, change the base URL.
+
+```ts
+import { QueryClient } from "@tanstack/react-query";
+import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";
+import { FetchHttpClient } from "effect/http";
+
+import { AppApi } from "./http-contract.ts";
+
+export const queryClient = new QueryClient();
+
+export const http = createHttpApiQueryUtils(AppApi, {
+  baseUrl: "http://localhost:3000",
+  layer: FetchHttpClient.layer,
+});
+```
+
+Pass the whole HttpApi that the server serves, not one group. Each group and endpoint becomes a nested leaf, such as `http.users.get` and `http.orders.list`. The tree builds each leaf on first access, so a large contract costs little. Create a separate tree only for a separate API or service.
+
+`FetchHttpClient.layer` provides the `HttpClient` that sends the requests. The factory does not connect yet, so `queryClient` and `http` can live at module level. The first query builds the Layer and the HttpApiClient.
+
+## Show a user
+
+Save this code as `main.tsx`. It renders user 1 and the number of their orders in the `root` element of your HTML page.
+
+```tsx
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { createRoot } from "react-dom/client";
+
+import { http, queryClient } from "./api.ts";
+
+const User = ({ id }: { readonly id: number }) => {
+  const user = useQuery(
+    http.users.get.queryOptions({
+      input: { params: { id }, query: { locale: "en" } },
     })
-  )
+  );
+  if (user.isPending) {
+    return <p>Loading…</p>;
+  }
+  if (user.isError) {
+    return <p role="alert">Could not load the user.</p>;
+  }
+  return <h1>{user.data.name}</h1>;
+};
+
+const OrderCount = ({ userId }: { readonly userId: number }) => {
+  const orders = useQuery(
+    http.orders.list.queryOptions({ input: { params: { userId } } })
+  );
+  return <p>{orders.data?.length ?? 0} orders</p>;
+};
+
+const element = document.getElementById("root");
+if (element === null) {
+  throw new Error("Missing application root element");
+}
+
+createRoot(element).render(
+  <QueryClientProvider client={queryClient}>
+    <User id={1} />
+    <OrderCount userId={1} />
+  </QueryClientProvider>
 );
 ```
 
-## Fetch a user
+`QueryClientProvider` is the standard TanStack Query provider. effect-api-query needs no provider of its own.
 
-Save this code as `client.ts`. If your server uses another address, change the base URL.
+`queryOptions` returns native options for `useQuery`. Supply the declared `params` and `query` objects. Pass the locale explicitly because HTTP builders use decoded request input. The QueryClient caches the decoded user.
 
-```ts
-import { QueryClient } from "@tanstack/query-core";
-import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";
-import { ManagedRuntime } from "effect";
-import { FetchHttpClient } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
-
-import { usersApi } from "./http-contract.ts";
-
-const runtime = ManagedRuntime.make(FetchHttpClient.layer);
-const queryClient = new QueryClient();
-
-try {
-  const client = await runtime.runPromise(
-    HttpApiClient.make(usersApi, { baseUrl: "http://localhost:3000" })
-  );
-  const http = createHttpApiQueryUtils(usersApi, {
-    client,
-    runtime,
-  });
-
-  const user = await queryClient.query(
-    http.users.get.queryOptions({
-      input: { params: { id: 1 }, query: { locale: "en" } },
-    })
-  );
-  console.log(user.name);
-} finally {
-  try {
-    await queryClient.cancelQueries();
-  } finally {
-    queryClient.clear();
-    await runtime.dispose();
-  }
-}
-```
-
-Run `client.ts` with your project's TypeScript runner. It prints the user's name.
-
-The group and endpoint become `http.users.get`. Supply the declared `params` and `query` objects. Pass the locale explicitly because HTTP builders use decoded request input. The QueryClient caches the decoded user.
+The tree lives as long as the page, so you do not close it. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose) for the cases that need cleanup.
 
 Use a `keyPrefix` that includes a safe user or tenant identifier if the response depends on that identity. Keep credentials out of the key. [Cache keys and filters](/effect-api-query/guides/cache-filters/) shows how to target cached results.
 
-## Keep the client alive
+If your app already acquires an HttpApiClient and a runtime, pass them instead of a Layer. See [use a ready client](/effect-api-query/concepts/client-lifecycle/#use-a-ready-client).
 
-The script closes the runtime after one query. In an app, keep it open while requests use it. See [client lifecycle](/effect-api-query/concepts/client-lifecycle/) for stopping streams and waiting for mutations before shutdown.
+Continue with the [React guide](/effect-api-query/guides/react-query/), [your framework](/effect-api-query/integrations/), or a [mutation](/effect-api-query/guides/mutations/). If you reuse inputs or define Schema defaults, see [input handling](/effect-api-query/concepts/data-normalization/).
 
-Use the same options with [your framework](/effect-api-query/integrations/), or try a [mutation](/effect-api-query/guides/mutations/). If you reuse inputs or define Schema defaults, see [input handling](/effect-api-query/concepts/data-normalization/).
+## Without a framework
+
+The same options work with a QueryClient directly. Without React, import `QueryClient` from `@tanstack/query-core` in `api.ts`. Then save this code as `script.ts` and run it with your TypeScript runner.
+
+```ts
+import { http, queryClient } from "./api.ts";
+
+const user = await queryClient.query(
+  http.users.get.queryOptions({
+    input: { params: { id: 1 }, query: { locale: "en" } },
+  })
+);
+console.log(user.name);
+```
+
+It prints the user's name.

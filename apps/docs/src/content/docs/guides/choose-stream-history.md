@@ -71,7 +71,7 @@ After the first event, publish when ten events arrive or the oldest pending even
 Use `consumeEvents` to handle notifications or invalidation without storing a history.
 
 ```ts
-import { consumeEvents } from "@ueberbrot/effect-api-query";
+import { consumeEvents } from "@ueberbrot/effect-api-query/advanced";
 import { Effect, Stream } from "effect";
 
 const consumption = consumeEvents(Stream.make(1, 2, 3), {

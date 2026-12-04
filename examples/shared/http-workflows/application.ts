@@ -1,10 +1,10 @@
 import { workflowsApi } from "@effect-api-query/contracts";
 import {
-  acquireQueryOwner,
   defineHttpApiPolicy,
   configureUtils,
   createHttpApiQueryUtils,
 } from "@ueberbrot/effect-api-query";
+import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import { Effect, Exit, Layer, ManagedRuntime } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";

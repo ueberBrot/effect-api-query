@@ -274,6 +274,10 @@ export default defineConfig({
                   slug: "guides/tanstack-start",
                 },
                 {
+                  label: "Next.js App Router",
+                  slug: "guides/nextjs",
+                },
+                {
                   label: "Hydrate Query Data",
                   slug: "guides/hydrate-unary-data",
                 },

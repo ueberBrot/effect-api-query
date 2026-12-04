@@ -9,14 +9,16 @@ import { Reactivity } from "effect/reactivity";
 import { Rpc, RpcGroup } from "effect/rpc";
 
 import {
-  acquireQueryOwner,
   createRpcQueryUtils,
   EffectRpcQueryError,
   EffectHttpApiQueryError,
+} from "#effect-api-query";
+import {
+  acquireQueryOwner,
   queryEffects,
   QueryClientService,
   QueryClientOperationError,
-} from "#effect-api-query";
+} from "#effect-api-query/advanced";
 
 import { directory, directoryEffects } from "../examples/shared/query-effects";
 import {

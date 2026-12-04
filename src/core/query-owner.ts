@@ -9,15 +9,10 @@ import type {
   QueryClientConfig,
   QueryFunctionContext,
 } from "@tanstack/query-core";
-import { Cause, Exit, Predicate } from "effect";
+import { Cause, Exit } from "effect";
 
-import { isCallback } from "./configure";
-import type {
-  RuntimeMutationBuilder,
-  RuntimeMutationFunction,
-  RuntimeOptions,
-  RuntimeQueryBuilder,
-} from "./configure";
+import { isCallback, readMutationBuilder, readQueryBuilder } from "./configure";
+import type { RuntimeMutationFunction, RuntimeOptions } from "./configure";
 import {
   readConfiguredLeaf,
   registerLeafTracking,
@@ -259,12 +254,10 @@ export const acquireQueryOwner = async <A>(
       if (!Object.hasOwn(rebuilt, view)) {
         continue;
       }
-      const candidate = rebuilt[view];
-      if (!Predicate.isFunction(candidate)) {
+      const builder = readQueryBuilder(rebuilt[view]);
+      if (builder === undefined) {
         continue;
       }
-      // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-      const builder = candidate as RuntimeQueryBuilder;
       rebuilt[view] = (options?: RuntimeOptions) => {
         const built = builder(options);
         const { queryFn } = built;
@@ -279,10 +272,8 @@ export const acquireQueryOwner = async <A>(
       };
     }
     if (Object.hasOwn(rebuilt, "mutationOptions")) {
-      const candidate = rebuilt["mutationOptions"];
-      if (Predicate.isFunction(candidate)) {
-        // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-        const builder = candidate as RuntimeMutationBuilder;
+      const builder = readMutationBuilder(rebuilt["mutationOptions"]);
+      if (builder !== undefined) {
         rebuilt["mutationOptions"] = (options?: RuntimeOptions) => {
           const built = builder(options);
           const { mutationFn } = built;
@@ -355,15 +346,13 @@ export const acquireQueryOwner = async <A>(
     trackedOwners.set(frozen, ownerToken);
     return frozen;
   };
-  const trackUtils: QueryOwner<A>["trackUtils"] = <Node extends UtilityNode>(
-    node: Node
-  ): Node => {
+  function trackUtils<Node extends UtilityNode>(node: Node): Node;
+  function trackUtils(node: UtilityNode): UtilityNode {
     if (!isUtilityNode(node)) {
       throw new TypeError("Expected a generated utility tree, branch, or leaf");
     }
-    // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-    return trackNode(node) as Node;
-  };
+    return trackNode(node);
+  }
   // oxlint-disable-next-line typescript/promise-function-async
   const dispose = () => {
     if (disposal !== undefined) {

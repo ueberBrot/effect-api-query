@@ -3,7 +3,11 @@ import { Effect, Predicate } from "effect";
 
 import { createBranchFilter } from "./branch-filter";
 import type { FilterPath } from "./branch-filter";
-import { registerMutationBuilder, registerQueryBuilder } from "./configure";
+import {
+  isCallback,
+  registerMutationBuilder,
+  registerQueryBuilder,
+} from "./configure";
 import type { QueryView } from "./inference";
 import type {
   BufferedOperation,
@@ -269,14 +273,12 @@ const createInfiniteBuilders = (
       const inputForPage =
         // oxlint-disable-next-line unicorn/no-useless-undefined
         description.input._tag === "Inputless" ? () => undefined : input;
-      if (!Predicate.isFunction(inputForPage)) {
+      if (!isCallback(inputForPage)) {
         throw new TypeError(
           "Infinite query input must be a page input function"
         );
       }
-      // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-      const pageInput = inputForPage as (pageParam: unknown) => unknown;
-      const initialInput = pageInput(initialPageParam);
+      const initialInput = inputForPage(initialPageParam);
       const prepared = prepareQuery(owner, initialInput, infiniteOperationKey);
 
       return finalizeQueryOptions(
@@ -289,7 +291,7 @@ const createInfiniteBuilders = (
           readonly pageParam?: unknown;
           readonly signal: AbortSignal;
         }) => {
-          const pageRequest = pageInput(pageParam);
+          const pageRequest = inputForPage(pageParam);
           const executionInput =
             description.input._tag === "Input"
               ? description.input.pageInput(pageRequest)
@@ -644,9 +646,13 @@ const createTree = (
   prefix: readonly JsonValue[],
   operations: readonly OperationDescription[],
   keyEncoders: ReadonlyMap<string, RuntimeKeyEncoder>,
-  runPromiseExit: RunPromiseExit<unknown>
+  runPromiseExit: RunPromiseExit<unknown>,
+  dispose: (() => Promise<void>) | undefined
 ) => {
   const tree = buildBranch(prefix);
+  if (dispose !== undefined) {
+    tree.node["dispose"] = dispose;
+  }
 
   for (const operation of operations) {
     insertLeaf(
@@ -668,6 +674,7 @@ export const createUtilityTree = (
     readonly keyEncoders: ReadonlyMap<string, RuntimeKeyEncoder>;
     readonly runtime: RuntimeInput<unknown> | undefined;
     readonly errors: TreeErrors;
+    readonly dispose?: (() => Promise<void>) | undefined;
   }
 ): Record<string, unknown> => {
   const prefix = utilityRootKey(
@@ -686,11 +693,27 @@ export const createUtilityTree = (
           issue === "duplicate" ? "duplicates" : "collides with"
         )
   );
+  if (options.dispose !== undefined) {
+    const owned = operations.find(({ path }) => path[0] === "dispose");
+    if (owned !== undefined) {
+      throw options.errors.pathCollision(
+        owned.id,
+        ["dispose"],
+        "collides with"
+      );
+    }
+  }
   validateKeyEncoders(operations, options.keyEncoders, options.errors);
   const runner =
     options.runtime === undefined
-      ? // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
+      ? // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- Effect services are type-only; public overloads require R = never when no runtime is supplied
         (Effect.runPromiseExit as RunPromiseExit<unknown>)
       : resolveRuntime(options.runtime);
-  return createTree(prefix, operations, options.keyEncoders, runner);
+  return createTree(
+    prefix,
+    operations,
+    options.keyEncoders,
+    runner,
+    options.dispose
+  );
 };

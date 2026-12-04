@@ -5,8 +5,11 @@ import {
 } from "@tanstack/query-core";
 import type { QueryClient } from "@tanstack/query-core";
 import {
+  createContractHydrationRegistry,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
+  dehydrateQueries,
+  hydrateQueries,
 } from "@ueberbrot/effect-api-query";
 import { Schema } from "effect";
 import {
@@ -69,6 +72,16 @@ function profileHttpOptions(client: HttpApiClient.ForApi<typeof profileApi>) {
     meta: { snapshot: "profile" },
   });
 }
+
+const profileRegistry = createContractHydrationRegistry(profileGroup, {
+  keyPrefix: ["profile", "rpc"],
+});
+
+const sendProfiles = async (queryClient: QueryClient) =>
+  JSON.stringify(await dehydrateQueries(queryClient, profileRegistry));
+
+const receiveProfiles = async (queryClient: QueryClient, json: string) =>
+  hydrateQueries(queryClient, profileRegistry, JSON.parse(json));
 
 const snapshotProfile = (queryClient: QueryClient): string =>
   JSON.stringify(

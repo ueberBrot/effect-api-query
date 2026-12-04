@@ -11,13 +11,12 @@ import {
 import { Rpc, RpcGroup } from "effect/rpc";
 
 import {
-  acquireQueryOwner,
   configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
-  prepareInput,
   skipToken,
 } from "#effect-api-query";
+import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
 import { makeUnusedHttpClient } from "./fixtures/http-client";
@@ -285,24 +284,24 @@ describe("unified { input, ... } *Key builders", () => {
       Effect.gen(function* rejectInvalidRuntimeKeyInputs() {
         const client = yield* makeContractRpcClient();
         const rpc = createRpcQueryUtils(rpcContract, { client });
-        /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-        expect(() => rpc.users.get.queryKey(undefined as never)).toThrow(
+        // @ts-expect-error Runtime validation rejects a missing key options object.
+        expect(() => rpc.users.get.queryKey(undefined)).toThrow(TypeError);
+        // @ts-expect-error Runtime validation rejects a missing key options object.
+        expect(() => rpc.users.pages.infiniteKey(undefined)).toThrow(TypeError);
+        // @ts-expect-error Runtime validation rejects a missing key options object.
+        expect(() => rpc.events.watch.streamedKey(undefined)).toThrow(
           TypeError
         );
-        expect(() => rpc.users.pages.infiniteKey(undefined as never)).toThrow(
-          TypeError
+        // @ts-expect-error Runtime validation rejects skipToken in key builders.
+        expect(() => rpc.users.get.queryKey({ input: skipToken })).toThrow(
+          "skipToken"
         );
-        expect(() => rpc.events.watch.streamedKey(undefined as never)).toThrow(
-          TypeError
-        );
-        expect(() =>
-          rpc.users.get.queryKey({ input: skipToken } as never)
-        ).toThrow("skipToken");
         expect(() =>
           rpc.events.watch.streamedKey({
+            // @ts-expect-error Runtime validation rejects skipToken in key builders.
             input: skipToken,
             maxChunks: 5,
-          } as never)
+          })
         ).toThrow("skipToken");
       })
   );
@@ -328,15 +327,15 @@ describe("unified { input, ... } *Key builders", () => {
       expect(() => loose.read.queryKey({ input: skipToken })).toThrow(
         "skipToken"
       );
-      expect(() =>
-        http.items.get.infiniteKey({ input: skipToken } as never)
-      ).toThrow("skipToken");
+      // @ts-expect-error Runtime validation rejects skipToken in key builders.
+      expect(() => http.items.get.infiniteKey({ input: skipToken })).toThrow(
+        "skipToken"
+      );
       expect(loose.read.queryOptions({ input: skipToken }).queryFn).toBe(
         skipToken
       );
     })
   );
-  /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
 });
 
 describe("lazy-memoized frozen leaves", () => {

@@ -1,13 +1,34 @@
 ---
 title: RPC Factory
-description: Create an RPC utility tree from an RPC group and a ready client.
+description: Create an RPC utility tree from an RPC group and a Layer or a ready client.
 ---
 
 ## `createRpcQueryUtils(group, options)`
 
-Pass an Effect RPC group and its ready client to build a frozen utility tree for unary and streaming RPCs.
+Pass an Effect RPC group to build a frozen utility tree for unary and streaming RPCs. Pass the whole group that the server serves at one endpoint. Merge domain groups with `RpcGroup.merge` first. The tree builds each leaf on first access.
 
-### Options
+The factory takes one of two option shapes. With `layer`, the tree builds and owns its client. With `client`, your app owns the client.
+
+### Layer options
+
+| Option | Meaning |
+| --- | --- |
+| `layer` | Layer that provides `RpcClient.Protocol`, the client middleware, and the services that payload Schemas need. The tree builds it on the first execution. |
+| `clientOptions` | Optional `RpcLayerClientOptions` for `RpcClient.make`: `spanPrefix`, `spanAttributes`, and `disableTracing`. |
+| `keyPrefix` | Optional non-empty, JSON-safe tuple. Omit it to use the empty namespace for RPC keys. |
+| `keyEncoders` | Synchronous encoders keyed by literal RPC tags. |
+
+```ts
+const rpc = createRpcQueryUtils(AppRpcs, { layer: protocol });
+```
+
+The result has the type `OwnedUtils<RpcQueryUtils<...>>`. It adds `dispose(): Promise<void>`, which closes the runtime, the client, and the resources of the Layer. `dispose` is idempotent. Do not run requests after it. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose).
+
+The option type is `CreateRpcQueryUtilsLayerOptions`. The error type of each execution adds `RpcClientError` and the error type of the Layer. If the Layer fails to build, the execution error carries the Layer error in its Cause. If the Layer lacks the protocol at runtime, the Cause contains an `EffectRpcQueryConfigError` defect with code `InvalidRpcClient`.
+
+Passing `layer` together with `client` or `runtime` is a type error, and the factory throws a `TypeError`. In the Layer form, a top-level path segment named `dispose` throws `EffectRpcQueryConfigError` with code `RpcPathCollision`.
+
+### Ready-client options
 
 | Option | Meaning |
 | --- | --- |
@@ -17,7 +38,7 @@ Pass an Effect RPC group and its ready client to build a frozen utility tree for
 | `keyEncoders` | Synchronous encoders keyed by literal RPC tags. Payloads that need encoding services or contain redacted values require them. Runtime inspection also requires them for opaque encoding middleware. |
 
 ```ts
-const rpcQuery = createRpcQueryUtils(rpcGroup, {
+const rpcQuery = createRpcQueryUtils(AppRpcs, {
   client,
   keyPrefix: ["web", "v1"] as const,
   runtime,

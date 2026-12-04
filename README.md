@@ -1,6 +1,6 @@
 # effect-api-query
 
-Use your Effect API with TanStack Query. This package builds typed options and cache keys from your RPC or HttpApi contract. Pass those options to a QueryClient or your framework's Query hooks. Keep the Effect client open while requests run.
+Use your Effect API with TanStack Query. This package builds typed options and cache keys from your RPC or HttpApi contract. Pass those options to a QueryClient or your framework's Query hooks.
 
 This package is pre-1.0. Minor releases can include breaking changes.
 
@@ -14,16 +14,32 @@ Use Effect `>=4.1.4 <4.2.0` and Query Core `>=5.107.1 <6`. See [installation](ht
 
 ## Fetch a user
 
-Import `createHttpApiQueryUtils` from `@ueberbrot/effect-api-query`. Start with a `usersApi` that defines `users.get`. Acquire its HttpApiClient and create a QueryClient.
+With React, also install `@tanstack/react-query`. Start with `AppApi`, the whole HttpApi that your server serves, with a `users` group that defines `get`. Create the QueryClient and the utility tree at module level. Pass a Layer that provides the HTTP client. The tree builds the client on the first request.
 
-```ts
-const http = createHttpApiQueryUtils(usersApi, { client });
-const user = await queryClient.query(
-  http.users.get.queryOptions({ input: { params: { id: 1 } } })
+```tsx
+const queryClient = new QueryClient();
+const http = createHttpApiQueryUtils(AppApi, {
+  baseUrl: "http://localhost:3000",
+  layer: FetchHttpClient.layer,
+});
+
+const UserName = ({ id }: { readonly id: number }) => {
+  const user = useQuery(
+    http.users.get.queryOptions({ input: { params: { id } } })
+  );
+  return <p>{user.data?.name ?? "Loading…"}</p>;
+};
+
+const App = () => (
+  <QueryClientProvider client={queryClient}>
+    <UserName id={1} />
+  </QueryClientProvider>
 );
 ```
 
-For client setup and cleanup, follow the [HTTP quick start](https://ueberbrot.github.io/effect-api-query/getting-started/http-quick-start/) or the [RPC quick start](https://ueberbrot.github.io/effect-api-query/getting-started/quick-start/).
+`QueryClientProvider` is the standard TanStack Query provider. effect-api-query needs no provider of its own. Without a framework, pass the same options to `queryClient.query`.
+
+For the complete files, follow the [HTTP quick start](https://ueberbrot.github.io/effect-api-query/getting-started/http-quick-start/) or the [RPC quick start](https://ueberbrot.github.io/effect-api-query/getting-started/quick-start/).
 
 ## Documentation
 

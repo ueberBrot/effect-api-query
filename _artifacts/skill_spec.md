@@ -1,6 +1,6 @@
 # Effect API Query skill coverage
 
-The package builds TanStack Query utilities from Effect RPC and HTTP contracts and ready clients. Applications own transport, authentication, runtime, Scope, cache ownership, and serialization policy.
+The package builds TanStack Query utilities from Effect RPC and HTTP contracts. A utility tree either builds its client from a Layer and closes it through `dispose`, or receives a ready client that the application owns. Applications choose the transport Layer, authentication, cache ownership, and serialization policy.
 
 ## Structure
 
@@ -8,12 +8,12 @@ One `effect-api-query` skill covers the library. Its activation description supp
 
 | Reference | Tasks |
 | --- | --- |
-| RPC | Payload construction, canonical identity, ready-client lifetime |
-| HTTP | Decoded requests, SSE and NDJSON, multipart mutations, metadata |
+| RPC | Layer-owned and ready-client setup, merged contracts, payload construction, canonical identity |
+| HTTP | Layer-owned and ready-client setup, decoded requests, SSE and NDJSON, multipart mutations, metadata |
 | Query patterns | Inference, skipping, pages, publication batches, recovery and tracing |
-| Cache workflows | Typed policies, interceptors, partial filters, writes, Effect cache operations, Reactivity invalidation, owners, and scoped event consumption |
-| Hydration and SSR | Snapshots, contract-derived registries, typed view overrides, preparation and cleanup |
-| Frameworks and hosts | Optional React providers, Suspense, reactive accessors, declared peers and checked combinations, transports and hosts |
+| Cache workflows | Typed policies, interceptors, partial filters, declared-error reads, writes, Effect cache operations, Reactivity invalidation, owners, and scoped event consumption |
+| Hydration and SSR | Snapshots, contract-derived registries, Promise snapshot helpers, typed view overrides, preparation and cleanup |
+| Frameworks and hosts | Native providers without a library provider, optional React owner context, Next.js App Router, Suspense, reactive accessors, declared peers and checked combinations, transports and hosts |
 
 Consumers load the guidance from installed `@ueberbrot/effect-api-query` without repository-local authoring skills. Planning records remain outside the shipped package.
 
@@ -44,7 +44,11 @@ The usability batch reuses the existing executable consumer fixtures:
 | Opt in to schema-defined decoded-value sharing and frozen metadata | `tests/types/docs-structural-sharing.ts`, `tests/types/docs-structural-sharing-use.ts`, `tests/create-rpc-query-utils-structural-sharing.test.ts`, `tests/http-structural-sharing.test.ts` |
 | Select every input of a supported view and preserve exact tagged reads | `tests/query-view-prefix.test.ts`, `tests/types/helper-contract.ts` |
 | Share typed RPC and HTTP retry decisions | `tests/types/docs-retry.ts` |
-| Acquire, provide, render, and dispose a minimal React application | `tests/types/docs-react-setup.tsx`, `tests/types/docs-react-entry.ts`, `examples/vite-react/tests/minimal-setup.test.tsx` |
+| Render a minimal React application from a module-level Layer-owned tree with only `QueryClientProvider` | `tests/types/docs-react-setup.tsx`, `tests/types/docs-react-entry.tsx`, `examples/vite-react/tests/minimal-setup.test.tsx` |
+| Create Layer-owned RPC and HTTP trees from whole contracts, build on first execution, and dispose | `tests/types/docs-rpc-quick-start-api.ts`, `tests/types/docs-http-quick-start-api.ts`, `tests/types/layer-setup-contract.ts`, `tests/layer-setup.test.ts` |
+| Start per-user owners from the advanced subpath and expose them through the React context | `tests/types/docs-react-owner.ts`, `tests/types/react-subpath-contract.tsx`, `tests/query-owner.test.ts` |
+| Read a declared failure with `getDeclaredError` and name it with `InferDeclaredError` | `tests/types/docs-handle-failures.ts`, `tests/types/docs-react-setup.tsx` |
+| Transfer service-free contract snapshots with `dehydrateQueries` and `hydrateQueries` | `tests/hydration-snapshot.test.ts`, `tests/types/docs-nextjs-providers.tsx`, `tests/types/docs-nextjs-page.tsx` |
 | Reset initial Suspense errors, retain failed-refetch data, start reads together | `tests/types/docs-suspense.tsx`, `tests/types/react-queries-contract.tsx`, `examples/vite-react/tests/suspense-recovery.test.tsx` |
 | Trace lazy stream emissions and awaited cleanup | `tests/types/docs-stream-tracing.ts`, `examples/vite-react/tests/stream-tracing.test.ts` |
 | Consume events with an owner's cache and a managed runtime | `tests/types/query-events-contract.ts`, `tests/query-events.test.ts` |
@@ -214,3 +218,13 @@ Base `57c53bf`. The frameworks-and-hosts reference covers example HTTP RPC admis
 ### Shared directory and SSR limits (#250)
 
 Base `73dc770b`. Both example transports share field schemas and a store that accepts up to 128 users and 128 successful creates per 60-second window. The ordinary directory query returns the first 16 rows. Start prefetches that preview and one four-row infinite query page from the same prefix. The hydration reference covers bounded loader reads and store admission. The domain map records the snapshot failure mode, and the skill tree includes both route loaders, the write form, and the browser regression. Store and transport tests exercise field limits, shared capacity, quota expiry, and cursor traversal. Browser tests exercise rendered HTML, cache reuse after hydration, and revision-checked deletion from later pages. Fresh consumer-agent discovery remains unverified.
+
+### Layer-owned setup, advanced subpath, and plain helpers (feat/ergonomic-setup)
+
+Base `8452f62`, package `0.9.0` with three pending minor changesets. ADR 0060 lets both factories own a client built from a Layer. ADR 0061 moves specialist tools to `@ueberbrot/effect-api-query/advanced`. ADR 0062 adds `getDeclaredError`, `InferDeclaredError`, `dehydrateQueries`, and `hydrateQueries`. Retain one skill and six references.
+
+The entry point now recommends one module-level Layer-owned tree per backend contract, with merged RPC groups or one `HttpApi`. It limits `dispose` to tests, server shutdown or per-request trees, tree replacement, and HMR, and forbids calls from components or effect cleanups. The ready-client form stays documented for applications that already own a Scope, runtime, or query owner. React needs only `QueryClientProvider`; the React subpath serves per-user caches and owner swaps. The entry point lists every moved name, and each sample and prose import of a moved name points to `/advanced`. The frameworks reference replaces the removed `#acquire-and-mount-the-client` anchor with `#build-a-minimal-app` and `#per-user-caches-and-owner-swaps`, and adds Next.js App Router guidance. The purpose now names both setup forms; the activation description is unchanged.
+
+The domain map adds the setup, import, failure-reading, and snapshot tasks, five failure modes, and an ownership tension. The skill tree maps ADRs 0060–0062. ADR 0063 bans type assertions in repository code; no skill sample casts, so it stays unmapped. The usability table replaces the renamed `docs-react-entry.tsx` fixture and adds the new checks.
+
+Every TypeScript sample in the skill compiled against the built package under TypeScript 5.9.3 and pinned TSRS. A root import of `viewPrefix` failed as the negative control. The Layer setup, snapshot helper, and React runtime tests, the Vite minimal-setup test, and the public type fixtures pass. Fresh consumer-agent discovery and task completion remain unverified. `metadata.library_version` stays `0.8.0` until the maintainer picks the release that ships these changes.

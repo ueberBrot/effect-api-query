@@ -24,9 +24,9 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   createHttpApiQueryUtils,
   EffectHttpApiQueryError,
-  prepareInput,
 } from "#effect-api-query";
 import type { RunPromiseExit } from "#effect-api-query";
+import { prepareInput } from "#effect-api-query/advanced";
 
 import { captureFailure } from "./fixtures/async";
 

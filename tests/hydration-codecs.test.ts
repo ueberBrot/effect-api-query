@@ -22,14 +22,16 @@ import { expect } from "vite-plus/test";
 
 import {
   createHttpApiQueryUtils,
-  createHydrationRegistry,
   createRpcQueryUtils,
   HydrationCodecError,
+} from "#effect-api-query";
+import {
+  createHydrationRegistry,
   hydrationCallbacks,
   infiniteQueryCodec,
   queryViewCodec,
   viewPrefix,
-} from "#effect-api-query";
+} from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
 import { Profile } from "./types/docs-hydration-rich.ts";

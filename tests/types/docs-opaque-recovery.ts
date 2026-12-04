@@ -1,4 +1,4 @@
-import { recoverStream } from "@ueberbrot/effect-api-query";
+import { recoverStream } from "@ueberbrot/effect-api-query/advanced";
 import { Effect, Stream } from "effect";
 
 const opaqueDelivery = recoverStream({

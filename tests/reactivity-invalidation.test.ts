@@ -3,11 +3,11 @@ import { QueryClient } from "@tanstack/query-core";
 import { Deferred, Effect, Exit, Fiber, Scope } from "effect";
 import { Reactivity } from "effect/reactivity";
 
+import { createRpcQueryUtils } from "#effect-api-query";
 import {
   bindReactivityInvalidation,
-  createRpcQueryUtils,
   QueryClientService,
-} from "#effect-api-query";
+} from "#effect-api-query/advanced";
 
 import { group, makeClient } from "./fixtures/effect-rpc";
 

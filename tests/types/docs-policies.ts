@@ -3,7 +3,6 @@ import {
   configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
-  viewPrefix,
 } from "@ueberbrot/effect-api-query";
 import type {
   InferInput,
@@ -13,6 +12,7 @@ import type {
   InferQueryError,
   QueryPolicy,
 } from "@ueberbrot/effect-api-query";
+import { viewPrefix } from "@ueberbrot/effect-api-query/advanced";
 import type { HttpApiClient } from "effect/http-api";
 import type { RpcClient, RpcGroup } from "effect/rpc";
 

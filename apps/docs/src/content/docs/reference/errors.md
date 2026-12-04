@@ -10,8 +10,9 @@ Factory or builder configuration failures throw synchronously. Incompatible hash
 - `InvalidMaxChunks`: retention is neither a positive safe integer nor `"unbounded"`.
 - `InvalidRefetchMode`: a streamed-query mode is not `reset`, `append`, or `replace`.
 - `InvalidKeyPrefix`
+- `InvalidRpcClient`: the client is not a usable RPC client. In the Layer form, this means the Layer did not provide `RpcClient.Protocol` at runtime. The error is a defect in the execution Cause.
 - `InvalidRpcPath`
-- `RpcPathCollision`
+- `RpcPathCollision`: two paths collide. In the Layer form, a top-level path named `dispose` also collides.
 - `MissingKeyEncoder`
 - `UnknownKeyEncoder`
 - `UnsupportedQueryHash`: a builder received `queryKeyHashFn` or `queryHash`. During stream execution, this code also reports a default hash mismatch or a conflicting cached identity.
@@ -29,7 +30,7 @@ An RPC key preparation failure throws before execution. The error exposes `rpcTa
 
 ## `EffectRpcQueryError<E>`
 
-This error wraps a failed RPC `Exit`. It exposes `rpcTag`, `operation`, and the complete `Cause.Cause<E>`. Use `isEffectRpcQueryError(value)` in the same JavaScript realm. For unary RPCs, `operation` is `call`, `query`, `infinite`, or `mutation`.
+This error wraps a failed RPC `Exit`. It exposes `rpcTag`, `operation`, and the complete `Cause.Cause<E>`. In the Layer form, a failed Layer build also produces this error, with the Layer error in the Cause. Use `isEffectRpcQueryError(value)` in the same JavaScript realm. For unary RPCs, `operation` is `call`, `query`, `infinite`, or `mutation`.
 
 Streaming failures use `streamed` or `live` and retain the complete Cause, including cleanup failures.
 
@@ -48,8 +49,9 @@ HTTP factory and builder failures throw synchronously. Incompatible hashing can 
 - `InvalidMaxEventSize`: an SSE parser limit is not a positive safe integer.
 - `InvalidSseOptions`: `sseOptions.dispatchEmptyNamedEvents` is not a boolean.
 - `InvalidKeyPrefix`
+- `InvalidHttpClient`: in the Layer form, the Layer did not provide an `HttpClient` at runtime. The error is a defect in the execution Cause.
 - `InvalidEndpointPath`
-- `EndpointPathCollision`
+- `EndpointPathCollision`: two paths collide. In the Layer form, a top-level path named `dispose` also collides.
 - `MissingKeyEncoder`
 - `UnknownKeyEncoder`
 - `UnsupportedEndpointMetadata`
@@ -69,9 +71,11 @@ This error throws during key preparation, before the client runs. It exposes `ap
 
 ## `EffectHttpApiQueryError<E>`
 
-This error wraps a failed HTTP `Exit`. It exposes `apiId`, `groupId`, `endpoint`, `method`, `operation`, and `Cause.Cause<E>`. Operations are `call`, `query`, `infinite`, `mutation`, `metadata`, `streamed`, and `live`. Use `isEffectHttpApiQueryError(value)` in the same JavaScript realm.
+This error wraps a failed HTTP `Exit`. It exposes `apiId`, `groupId`, `endpoint`, `method`, `operation`, and `Cause.Cause<E>`. In the Layer form, a failed Layer build also produces this error, with the Layer error in the Cause. Operations are `call`, `query`, `infinite`, `mutation`, `metadata`, `streamed`, and `live`. Use `isEffectHttpApiQueryError(value)` in the same JavaScript realm.
 
 The Cause retains endpoint, middleware, Schema, and transport failures, including defects and interruption. SSE can also report declared event errors, `Sse.Retry`, and `Sse.SseError`. Inspect the Cause for private values before logging it. Runner rejections without an Exit pass through.
+
+Use `getDeclaredError` to read the single typed failure from either execution error. See [handle failures](/effect-api-query/guides/handle-failures/).
 
 ## `EffectHttpApiQueryEmptyStreamError`
 
@@ -79,13 +83,13 @@ This error means a live HTTP stream ended before its first value. It exposes the
 
 ## `QueryClientOperationError`
 
-The Effect cache bridge wraps native rejections and synchronous callback failures in this class. Its `cause: unknown` contains the original value, including any adapter error and full Effect Cause. Shared query work can come from a different caller. Validate a recognized failure before reading its fields. See [query effects](/effect-api-query/guides/query-effects/).
+Import this class from `@ueberbrot/effect-api-query/advanced`. The Effect cache bridge wraps native rejections and synchronous callback failures in this class. Its `cause: unknown` contains the original value, including any adapter error and full Effect Cause. Shared query work can come from a different caller. Validate a recognized failure before reading its fields. See [query effects](/effect-api-query/guides/query-effects/).
 
 Interrupt an Effect waiter to stop its wait. To stop shared work, call `queryEffects.cancel`. Interrupting `queryEffects.streamSnapshot` cancels its exclusive capture.
 
 ## `QueryDescriptorError`
 
-Capture or rebinding throws this error before execution.
+Import this class from `@ueberbrot/effect-api-query/advanced`. Capture or rebinding throws this error before execution.
 
 | Code           | Meaning                                                    |
 | -------------- | ---------------------------------------------------------- |

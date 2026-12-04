@@ -5,17 +5,19 @@ import { Rpc, RpcGroup } from "effect/rpc";
 import { expect } from "vite-plus/test";
 
 import {
-  acquireQueryOwner,
   configureUtils,
-  createQueryDescriptor,
   createRpcQueryUtils,
   defineRpcPolicy,
+} from "#effect-api-query";
+import {
+  acquireQueryOwner,
+  createQueryDescriptor,
   queryEffects,
   QueryClientService,
   recoverStream,
   runQueryEvents,
   schemaStructuralSharing,
-} from "#effect-api-query";
+} from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
 

@@ -1,8 +1,8 @@
-import { Effect, Predicate } from "effect";
+import { Array as EffectArray, Effect, Predicate } from "effect";
 import type { Cause } from "effect";
-import type { HttpClientResponse } from "effect/http";
 import type { HttpApi } from "effect/http-api";
 
+import { isCallback } from "../core/configure";
 import {
   freezeMetadata,
   prepareMetadataExecution,
@@ -14,6 +14,7 @@ import type {
   TreeErrors,
   UnaryOperation,
 } from "../core/operation";
+import type { ClientSource } from "../core/owned-client";
 import {
   EffectHttpApiQueryConfigError,
   EffectHttpApiQueryError,
@@ -32,18 +33,7 @@ type HttpOperation = (
   readonly identity: HttpApiEndpointIdentity;
 };
 
-type RuntimeHttpMethod<Mode extends "decoded-only" | "decoded-and-response"> = (
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  this: unknown,
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type
-  request: Record<string, unknown> & { readonly responseMode: Mode }
-) => Effect.Effect<
-  Mode extends "decoded-and-response"
-    ? readonly [unknown, HttpClientResponse.HttpClientResponse]
-    : unknown,
-  unknown,
-  unknown
->;
+type ResponseMode = "decoded-only" | "decoded-and-response";
 
 export interface CompiledHttpOperations {
   readonly operations: readonly (
@@ -106,49 +96,87 @@ const describeHttpEndpoints = (
   return descriptions;
 };
 
+const endpointTarget = (
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters
+  client: unknown,
+  topLevel: boolean,
+  groupId: string
+  // oxlint-disable-next-line anti-slop/no-unknown-returns
+): unknown => {
+  if (topLevel) {
+    return client;
+  }
+  return Predicate.hasProperty(client, groupId) ? client[groupId] : undefined;
+};
+
 const extractHttpEndpoints = (
   api: HttpApi.Top,
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  client: unknown
+  source: ClientSource
 ): readonly HttpOperation[] => {
   const operations: HttpOperation[] = [];
   for (const { identity, topLevel, request } of describeHttpEndpoints(api)) {
-    let target = client;
-    if (!topLevel) {
-      target = Predicate.hasProperty(client, identity.groupId)
-        ? client[identity.groupId]
+    const readyTarget =
+      source._tag === "Ready"
+        ? endpointTarget(source.client, topLevel, identity.groupId)
         : undefined;
-    }
-    const invoke = <Mode extends "decoded-only" | "decoded-and-response">(
+    const invokeOn = (
+      // oxlint-disable-next-line anti-slop/no-unknown-parameters
+      target: unknown,
       // oxlint-disable-next-line anti-slop/no-unknown-parameters
       requestInput: unknown,
-      responseMode: Mode,
+      responseMode: ResponseMode,
       sseOptions?: HttpSseDecoderOptions
     ) => {
       const method = Predicate.hasProperty(target, identity.endpoint)
         ? target[identity.endpoint]
         : undefined;
-      if (method === undefined) {
+      if (!isCallback(method)) {
         throw new TypeError(
           `Missing HTTP client endpoint ${identity.endpoint}`
         );
       }
-      // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-      const call = method as RuntimeHttpMethod<Mode>;
-      const decodedRequest: Parameters<typeof call>[0] = {
+      const decodedRequest = {
         responseMode,
         ...(sseOptions === undefined ? undefined : { sseOptions }),
+        ...(Predicate.isObject(requestInput)
+          ? Object.fromEntries(
+              request.parts.flatMap((part) =>
+                part in requestInput ? [[part, requestInput[part]]] : []
+              )
+            )
+          : undefined),
       };
-      if (Predicate.isObject(requestInput)) {
-        for (const part of request.parts) {
-          if (part in requestInput) {
-            decodedRequest[part] = requestInput[part];
-          }
-        }
+      // oxlint-disable-next-line anti-slop/no-reflect-apply
+      const result = Reflect.apply(method, target, [decodedRequest]);
+      if (!Effect.isEffect(result)) {
+        throw new TypeError(
+          `HTTP client endpoint ${identity.endpoint} must return an Effect`
+        );
       }
-      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context, anti-slop/no-reflect-apply
-      return Reflect.apply(call, target, [decodedRequest]);
+      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+      return result;
     };
+    const invoke = (
+      // oxlint-disable-next-line anti-slop/no-unknown-parameters
+      requestInput: unknown,
+      responseMode: ResponseMode,
+      sseOptions?: HttpSseDecoderOptions
+    ) =>
+      source._tag === "Ready"
+        ? // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+          invokeOn(readyTarget, requestInput, responseMode, sseOptions)
+        : // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+          source.acquire.pipe(
+            Effect.flatMap(({ client, context }) =>
+              // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+              invokeOn(
+                endpointTarget(client, topLevel, identity.groupId),
+                requestInput,
+                responseMode,
+                sseOptions
+              ).pipe(Effect.provideContext(context))
+            )
+          );
     const common = {
       identity,
       id: JSON.stringify([identity.groupId, identity.endpoint]),
@@ -197,12 +225,24 @@ const extractHttpEndpoints = (
                       Effect.map(
                         // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
                         invoke(requestInput, "decoded-and-response"),
-                        ([data, response]) =>
-                          freezeMetadata({
+                        (result) => {
+                          const [data, response] = EffectArray.isArray(result)
+                            ? result
+                            : [];
+                          if (
+                            !Predicate.hasProperty(response, "status") ||
+                            !Predicate.hasProperty(response, "headers")
+                          ) {
+                            throw new TypeError(
+                              `HTTP client endpoint ${identity.endpoint} must return its decoded value and response`
+                            );
+                          }
+                          return freezeMetadata({
                             data: data === undefined ? null : data,
                             status: response.status,
                             headers: response.headers,
-                          })
+                          });
+                        }
                       ),
                     executionError: (
                       operation: "metadata",
@@ -277,12 +317,11 @@ const httpTreeErrors = (
 
 export const compileHttpOperations = (
   api: HttpApi.Top,
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  client: unknown,
+  source: ClientSource,
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
   suppliedEncoders: unknown
 ): CompiledHttpOperations => {
-  const operations = extractHttpEndpoints(api, client);
+  const operations = extractHttpEndpoints(api, source);
   const errors = httpTreeErrors(api, operations);
   const keyEncoders = new Map<string, RuntimeKeyEncoder>();
   if (Predicate.isObject(suppliedEncoders)) {
@@ -306,7 +345,7 @@ export const compileHttpOperations = (
         for (const [endpoint, encoder] of Object.entries(endpoints)) {
           keyEncoders.set(
             JSON.stringify([groupId, endpoint]),
-            // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
+            // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- public overloads type the encoders; validateKeyEncoders reports unknown and non-function entries
             encoder as RuntimeKeyEncoder
           );
         }

@@ -1,7 +1,7 @@
 import type { DataTag } from "@tanstack/query-core";
-import type { Brand, Effect, Schema, Stream, Types } from "effect";
+import type { Brand, Effect, Layer, Schema, Stream, Types } from "effect";
 import type { Sse } from "effect/encoding";
-import type { HttpClientError } from "effect/http";
+import type { HttpClient, HttpClientError } from "effect/http";
 import type {
   HttpApi,
   HttpApiClient,
@@ -976,3 +976,38 @@ export type CreateHttpApiQueryUtilsOptions<
 } & HttpKeyPrefixOption<Prefix> &
   EncoderOption<Api> &
   RunnerOption<Api, NoInfer<Client>>;
+
+/** Options passed to `HttpApiClient.make` when a factory builds the client from a Layer. */
+export interface HttpApiLayerClientOptions {
+  readonly baseUrl?: URL | string | undefined;
+  readonly transformClient?:
+    | ((client: HttpClient.HttpClient) => HttpClient.HttpClient)
+    | undefined;
+  readonly transformResponse?:
+    | ((
+        effect: Effect.Effect<unknown, unknown, unknown>
+      ) => Effect.Effect<unknown, unknown, unknown>)
+    | undefined;
+}
+
+/** Services the Layer must provide to build an HTTP API client. */
+export type HttpApiLayerServices<Api extends HttpApi.Constraint, LayerError> =
+  | HttpClient.HttpClient
+  | HttpApiGroup.MiddlewareClient<Groups<Api>>
+  | ClientServices<Api, HttpApiClient.ForApi<Api, LayerError>>;
+
+/** Configuration for deriving a utility tree that builds and owns its HTTP API client. */
+export type CreateHttpApiQueryUtilsLayerOptions<
+  Api extends HttpApi.Constraint,
+  Prefix extends OptionalKeyPrefix,
+  LayerError,
+> = HttpApiLayerClientOptions & {
+  /** Provides the `HttpClient` and every service the client needs. */
+  readonly layer: Layer.Layer<
+    HttpApiLayerServices<Api, LayerError>,
+    LayerError
+  >;
+  readonly client?: never;
+  readonly runtime?: never;
+} & HttpKeyPrefixOption<Prefix> &
+  EncoderOption<Api>;

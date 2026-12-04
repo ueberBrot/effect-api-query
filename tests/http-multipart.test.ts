@@ -43,13 +43,12 @@ const UploadApi = HttpApi.make("uploads").add(
 
 describe("HTTP multipart mutations", () => {
   it("rejects key encoders for retained multipart mutation endpoints", () => {
-    /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
     const options = {
       client: Effect.runSync(makeUnusedHttpClient(UploadApi)),
       keyPrefix: ["test"],
       keyEncoders: { files: { upload: () => null } },
-    } as never;
-    /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
+    };
+    // @ts-expect-error Runtime validation rejects key encoders for multipart mutations.
     expect(() => createHttpApiQueryUtils(UploadApi, options)).toThrow(
       expect.objectContaining({
         _tag: "EffectHttpApiQueryConfigError",

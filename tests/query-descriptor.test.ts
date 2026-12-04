@@ -10,11 +10,13 @@ import { expect } from "vite-plus/test";
 
 import {
   createHttpApiQueryUtils,
+  createRpcQueryUtils,
+} from "#effect-api-query";
+import {
   createQueryDescriptor,
   QueryDescriptorError,
-  createRpcQueryUtils,
   fetchStreamSnapshot,
-} from "#effect-api-query";
+} from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
 import { makeUnusedHttpClient } from "./fixtures/http-client";
