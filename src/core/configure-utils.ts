@@ -7,23 +7,21 @@ import type {
 } from "@tanstack/query-core";
 import { Array as EffectArray, Order, Predicate } from "effect";
 
-import {
-  configureMutation,
-  configureQuery,
-  isCallback,
-  readMutationBuilder,
-  readQueryBuilder,
-} from "./configure";
 import type { RuntimeOptions, RuntimeViewConfiguration } from "./configure";
 import type { MutationLeaf, QueryView, SupportedQueryView } from "./inference";
 import type { MutationInterceptor, QueryInterceptor } from "./interceptor";
+import {
+  configurationViews,
+  materializeLeaf,
+  readLeafRecipe,
+} from "./leaf-recipe";
+import type { ConfigurationLayer, RuntimeConfiguration } from "./leaf-recipe";
 import type {
   LocalQueryOption,
   MutationPolicy,
   MutationPolicyOptions,
   QueryPolicy,
 } from "./policy";
-import { inputKind } from "./prepared-input";
 import { isStreamPolicyOption } from "./streamed-query";
 import type {
   OwnedMutationOption,
@@ -389,68 +387,27 @@ export type ConfiguredUtils<Node, Configuration> =
 
 type ConfigurationViews = QueryView | "mutation";
 
-export type RuntimeConfiguration = Partial<
-  Record<QueryView | "mutation", RuntimeViewConfiguration>
->;
-
 type RuntimePolicyMap = Partial<Record<ConfigurationViews, RuntimeOptions>> & {
   readonly paths?: Readonly<Record<string, RuntimePolicyMap>>;
 };
 
-export interface ConfigurationLayer {
-  readonly depth: number;
-  readonly options: RuntimeConfiguration;
-}
-
-const configuredLeaves = new WeakMap<
-  RuntimeUtilityNode,
-  {
-    readonly original: RuntimeUtilityNode;
-    readonly layers: readonly ConfigurationLayer[];
-  }
->();
-
-const trackedLeaves = new WeakMap<
-  RuntimeUtilityNode,
-  {
-    readonly base: RuntimeUtilityNode;
-    readonly wrap: (node: RuntimeUtilityNode) => RuntimeUtilityNode;
-  }
->();
-
-export const registerLeafTracking = (
-  tracked: RuntimeUtilityNode,
-  base: RuntimeUtilityNode,
-  wrap: (node: RuntimeUtilityNode) => RuntimeUtilityNode
-): void => {
-  trackedLeaves.set(tracked, { base, wrap });
-};
-
-export const readConfiguredLeaf = (node: RuntimeUtilityNode) =>
-  configuredLeaves.get(node);
-
-export const reapplyLeafConfiguration = (
-  base: RuntimeUtilityNode,
-  layers: readonly ConfigurationLayer[]
+const configureLeafNode = (
+  node: RuntimeUtilityNode,
+  configurations: readonly ConfigurationLayer[]
 ): RuntimeUtilityNode => {
-  const tracking = trackedLeaves.get(base);
-  const configured = configureLeaf(
-    tracking?.base ?? base,
-    scopeConfigurations(layers)
-  );
-  const result = Object.freeze(tracking?.wrap(configured) ?? configured);
-  configuredLeaves.set(result, { original: base, layers });
-  return result;
+  const recipe = readLeafRecipe(node);
+  if (recipe === undefined) {
+    throw new TypeError("Expected a generated utility leaf");
+  }
+  return materializeLeaf({
+    ...recipe,
+    layers: EffectArray.sortWith(
+      [...recipe.layers, ...configurations],
+      (layer) => layer.depth,
+      Order.Number
+    ),
+  });
 };
-
-const views: readonly QueryView[] = [
-  "query",
-  "infinite",
-  "metadata",
-  "live",
-  "streamed",
-];
-const configurationViews = [...views, "mutation"] as const;
 
 const snapshotPolicy = (
   view: QueryView | "mutation",
@@ -590,136 +547,6 @@ const snapshotConfiguration = (
     }
   }
   return snapshot === undefined ? undefined : Object.freeze(snapshot);
-};
-
-const scopeConfigurations = (
-  layers: readonly ConfigurationLayer[]
-): readonly RuntimeConfiguration[] => {
-  const scopes = new Map<number, RuntimeConfiguration>();
-  for (const { depth, options } of layers) {
-    const scope = scopes.get(depth) ?? {};
-    for (const view of configurationViews) {
-      const entry = options[view];
-      if (entry === undefined) {
-        continue;
-      }
-      const previous = scope[view];
-      scope[view] = {
-        policy: { ...previous?.policy, ...entry.policy },
-        interceptors: [
-          ...(previous?.interceptors ?? []),
-          ...(entry.interceptors ?? []),
-        ],
-        callbacks: entry.callbacks ?? previous?.callbacks,
-      };
-    }
-    scopes.set(depth, scope);
-  }
-  return [...scopes.values()];
-};
-
-const configureLeaf = (
-  node: RuntimeUtilityNode,
-  configurations: readonly RuntimeConfiguration[]
-): RuntimeUtilityNode => {
-  const configured = { ...node };
-  const streamPolicies: Partial<Record<"live" | "streamed", RuntimeOptions>> =
-    {};
-  for (const view of views) {
-    if (!Object.hasOwn(node, `${view}Options`)) {
-      continue;
-    }
-    const inherited = configurations.flatMap((entry) =>
-      entry[view] === undefined ? [] : [entry[view]]
-    );
-    if (inherited.length === 0) {
-      continue;
-    }
-    const policy: Record<string, unknown> = {};
-    for (const entry of inherited) {
-      Object.assign(policy, entry.policy);
-    }
-    const name = `${view}Options`;
-    const builder = readQueryBuilder(node[name]);
-    if (builder === undefined) {
-      throw new TypeError(`${name} must be a generated query builder`);
-    }
-    configured[name] = configureQuery(builder, view, {
-      policy,
-      interceptors: inherited.flatMap((entry) => entry.interceptors ?? []),
-    });
-    if (view === "streamed" || view === "live") {
-      streamPolicies[view] = policy;
-      const buildKey = node[view === "live" ? "liveKey" : "streamedKey"];
-      if (!isCallback(buildKey)) {
-        throw new TypeError("Streamed queries require a key builder");
-      }
-      configured[view === "live" ? "liveKey" : "streamedKey"] =
-        inputKind(node.key) === "Inputless"
-          ? (options?: Record<string, unknown>) => {
-              if (options !== undefined && !Predicate.isObject(options)) {
-                throw new TypeError("Query key options must be an object");
-              }
-              return buildKey({ ...policy, ...options });
-            }
-          : (options?: Record<string, unknown>) => {
-              if (!Predicate.isObject(options)) {
-                throw new TypeError("Query key options must be an object");
-              }
-              return buildKey({ ...policy, ...options });
-            };
-    }
-  }
-  const { queryFilter } = node;
-  if (
-    (streamPolicies.live !== undefined ||
-      streamPolicies.streamed !== undefined) &&
-    isCallback(queryFilter)
-  ) {
-    configured["queryFilter"] = (options?: RuntimeOptions) =>
-      queryFilter(options, streamPolicies);
-  }
-  if (Object.hasOwn(node, "mutationOptions")) {
-    const mutations = configurations.flatMap((entry) =>
-      entry.mutation === undefined ? [] : [entry.mutation]
-    );
-    if (mutations.length > 0) {
-      let builder = readMutationBuilder(node["mutationOptions"]);
-      if (builder === undefined) {
-        throw new TypeError(
-          "mutationOptions must be a generated mutation builder"
-        );
-      }
-      for (const entry of mutations) {
-        builder = configureMutation(builder, {
-          policy: entry.policy,
-          callbacks: entry.callbacks,
-        });
-      }
-      const interceptors = mutations.flatMap(
-        (entry) => entry.interceptors ?? []
-      );
-      if (interceptors.length > 0) {
-        builder = configureMutation(builder, { interceptors });
-      }
-      configured["mutationOptions"] = builder;
-    }
-  }
-  return configured;
-};
-
-const configureLeafNode = (
-  node: RuntimeUtilityNode,
-  configurations: readonly ConfigurationLayer[]
-): RuntimeUtilityNode => {
-  const previous = configuredLeaves.get(node);
-  const original = previous?.original ?? node;
-  const layers = EffectArray.sortWith(
-    [...(previous?.layers ?? []), ...configurations],
-    (layer) => layer.depth,
-    Order.Number
-  );
-  return reapplyLeafConfiguration(original, layers);
 };
 
 interface ConfigurationPlan {

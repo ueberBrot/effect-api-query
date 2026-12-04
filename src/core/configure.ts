@@ -31,31 +31,6 @@ export type RuntimeCallback = (...args: unknown[]) => unknown;
 export const isCallback = (value: unknown): value is RuntimeCallback =>
   Predicate.isFunction(value);
 
-const createBuilderRegistry = <Base extends object>() => {
-  const registry = new WeakMap<object, Base>();
-  return {
-    register: <Builder extends Base>(builder: Builder): Builder => {
-      registry.set(builder, builder);
-      return builder;
-    },
-    // oxlint-disable-next-line anti-slop/no-unknown-parameters
-    read: (candidate: unknown): Base | undefined =>
-      Predicate.isFunction(candidate) ? registry.get(candidate) : undefined,
-  };
-};
-
-const queryBuilderRegistry =
-  /* @__PURE__ */
-  createBuilderRegistry<RuntimeQueryBuilder>();
-const mutationBuilderRegistry =
-  /* @__PURE__ */
-  createBuilderRegistry<RuntimeMutationBuilder>();
-
-export const registerQueryBuilder = queryBuilderRegistry.register;
-export const registerMutationBuilder = mutationBuilderRegistry.register;
-export const readQueryBuilder = queryBuilderRegistry.read;
-export const readMutationBuilder = mutationBuilderRegistry.read;
-
 export interface RuntimeViewConfiguration {
   readonly policy?: RuntimeOptions | undefined;
   readonly interceptors?: readonly unknown[] | undefined;
@@ -121,7 +96,7 @@ export const configureQuery = (
     const previous = build;
     build = (options) => previous({ ...policy, ...options });
   }
-  return registerQueryBuilder(build);
+  return build;
 };
 
 export const configureMutation = (
@@ -176,5 +151,5 @@ export const configureMutation = (
           }
         : (options) => previous({ ...policy, ...options });
   }
-  return registerMutationBuilder(build);
+  return build;
 };
