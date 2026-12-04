@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "cdeeb4076d7ceb5373217c959b1be1fba02794720a0a2b5cdb0f19e8a0908090",
+      "fingerprint": "b889b49cf9a03afd8a35d3e5a9d33552206e6d5bec6545f722595252728f5d88",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "96ca160e75d8f242705c5799bdc2d9fbf0d36344fa43d2dd5a06199a53ce7186",
@@ -17,14 +17,12 @@
         "apps/docs/src/content/docs/examples.md": "77f6904260f592759f3ef946c2b65d6ffa391275e93d16b6c9304be992f317ad",
         "apps/docs/src/content/docs/examples/cancellable-commands.md": "759e702c2cd34e13d27ef28879bea41488da6f6be8f95ef8ccb6c35adf26781a",
         "apps/docs/src/content/docs/examples/http-workflows.md": "0b259f91c3616f33691d85b94b83fd0c43329a8414ca0c672e9034f78032c40a",
-        "apps/docs/src/content/docs/getting-started/compatibility-and-stability.md": null,
         "apps/docs/src/content/docs/getting-started/feature-support.md": "b526b618e4c2537f10d95dc027b312673996d0bfb0659fdfa31d0e188c5553de",
         "apps/docs/src/content/docs/getting-started/http-quick-start.md": "6f572c4b98a05a79946a9076647190672aa9707f498fb007ea778e5f66809711",
         "apps/docs/src/content/docs/getting-started/installation.md": "98fbe01d0d46a871051a6378504473ab686902dd1d19bbfdb4c15d7492a27f04",
         "apps/docs/src/content/docs/getting-started/quick-start.md": "40ba55c84f41c2397505532a66cbba8cf524871d15026635ec0629d94ee66146",
         "apps/docs/src/content/docs/guides/angular-query.md": "16afe6996ee8f70b4b77b430c93aeb2a4dc658a0ae8e92b3993d95f065a86b9f",
         "apps/docs/src/content/docs/guides/cache-filters.md": "70aa1e3b920e970033db89bf6cb97bd83e86dff3727ae5e289f46ef2961b7602",
-        "apps/docs/src/content/docs/guides/cache-management.md": null,
         "apps/docs/src/content/docs/guides/cancellation.md": "a81bee4250161714fa784d674867395373663969ca53f1a3f8dc7e31a90712b9",
         "apps/docs/src/content/docs/guides/choose-stream-history.md": "4a770e610eadf79fabf8a39cd5b31257304bd06542de371b8771cb90bdf8176d",
         "apps/docs/src/content/docs/guides/conditional-queries.md": "76cab248df8fbb9b4d29db532c44a98bcbbf18417581e46b78ca0181ecb5f609",
@@ -220,7 +218,7 @@
         "examples/vite-react/tests/suspense-recovery.test.tsx": "8d10142e7cc8809f80d9d7f1edba04a6a5eca0f4b955139e1bf13a517a160ca0",
         "examples/vite-react/tests/user-writes.test.ts": "fde08586436bcd4973ae8fe9b5bd117131d1a0a66574f9fcbd38a248310b701a",
         "examples/vite-react/vite.config.ts": "68b64cb963fcb1fa90330d04519202729d9e692229d25f81a26c14a3733362d9",
-        "package.json": "9b99ad1f84eb5e35fa567ee646f40fec0764fec69d28081662871c5767bd3fa7",
+        "package.json": "f5180a164e35d2f63480f658b4fc881462d6a51b792e07549743ff487b715b2a",
         "pnpm-workspace.yaml": "fc4bff1fa9ef4a4887691c6e004e02829736f93ee07efcb563f78f836a21a276",
         "scripts/check-changesets.mts": "f6873750bad442963f37471471a1ceada69ebf3593d9993586a73bce269e5edb",
         "scripts/check-effect-compatibility.mts": "32fd8726726827ebf96f897ec6dfa53026696085db8d225918d55887a7384a10",
@@ -237,9 +235,7 @@
         "scripts/performance/budgets.mts": "4d23aab39d00302fb525fef5679fc37f74c4902c83037aeb376b85b8795727d8",
         "scripts/performance/common.mts": "6ce0e1c018e08a442fcf787740d7ddd63457069ee932d28b04d8a1b41e136028",
         "scripts/resolve-docs-release.mts": "0ed8db1359b317feadf9479fc7dcefc879b4899279b56c672a95499595644c4e",
-        "scripts/verify-docs-examples.mts": null,
         "scripts/verify-docs-version.mts": "58f63de6f871726a5bef8b70d1de7fad591374c52823e3cf60a160a9f37541e8",
-        "scripts/verify-packed-consumer.mts": null,
         "scripts/version-packages.mts": "9111d806ff39aa4de6d485ec72a0a9bc5f7feb4bd8694a3e7187c7cd6abf9c54",
         "skills/effect-api-query/SKILL.md": "432e9d793223ebe5b5b4c1afa443774979727e23e5690ead5245e00aa1ca3f98",
         "skills/effect-api-query/references/cache-workflows.md": "63b32d8a27f09debf7064fd661670d84d7e0639edba0c8dfa15539f893013811",
@@ -301,7 +297,6 @@
         "src/rpc/create-utils.ts": "365eae17b7995acd66c37a69bd8906f0aa758e3a4835342b2f75e3bd29c51709",
         "src/rpc/errors.ts": "73f31c3e63f166c60126cf0c7b0f767d2d8e537cfb8735fcc58fd45a1d9c0e50",
         "src/rpc/operation.ts": "69b89c40813ed31bb4cfaf33a436d86a0a6f6c4132ae6b4eacc7b62d2a9727f6",
-        "src/rpc/streamed-query.ts": null,
         "src/rpc/types.ts": "f25cdac4a6ff5747cd2db06038d972488b1c204d3005842f4257cb61433e8d17",
         "tests/cache-recipes.test.ts": "13d7bbe50388f15093391a983bbcb6135bb6ec1e61129f0d7d4c623c3f807751",
         "tests/configuration-composition.test.ts": "be2ffca6e62965d8b79a311998787f74565d4af86bcaec46c36f5a963b0d16f5",
@@ -469,15 +464,18 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "960f6fbfe55855d887c9ad54363f5878be50dce6",
-      "outcome": "updated",
-      "reason": "Review fixes: skill examples now use the whole contract and module-level trees without dispose; documented that Layer-form RPC effect() needs no services, LayerOwnedUtils, and that dehydrateQueries skips fetching queries; config, ADR and changeset sources reviewed.",
+      "head": "0c7877a17ac8131b152ded3f160371a6ad99597c",
+      "outcome": "no-change",
+      "reason": "Only the package version changed. Shipped guidance and all three planning records retain their reviewed tasks, source mappings, and behavior.",
       "evidence": [
-        "Changed: apps/docs/src/content/docs/guides/hydrate-query-views.md, apps/docs/src/content/docs/guides/hydrate-unary-data.md, apps/docs/src/content/docs/guides/nextjs.md, apps/docs/src/content/docs/guides/react-query.md, apps/docs/src/content/docs/reference/factory.md, apps/docs/src/content/docs/reference/http-factory.md, apps/docs/src/content/docs/reference/public-exports.md, docs/adr/0060-let-factories-own-a-layer-built-client.md, skills/effect-api-query/SKILL.md, skills/effect-api-query/references/frameworks-and-hosts.md, skills/effect-api-query/references/http.md, skills/effect-api-query/references/hydration-and-ssr.md, skills/effect-api-query/references/query-patterns.md, skills/effect-api-query/references/rpc.md, src/core/client-source.ts, src/core/configure-utils.ts, src/core/hydration-snapshot.ts, src/core/leaf-recipe.ts, src/core/query-owner.ts, src/core/streamed-query.ts, src/core/types.ts, src/core/utility-tree.ts, src/http/create-utils.ts, src/http/streamed-query.ts, src/index.ts, src/rpc/create-utils.ts, src/rpc/types.ts, tests/create-rpc-query-utils-configuration.test.ts, tests/create-rpc-query-utils-execution.test.ts, tests/create-rpc-query-utils-streaming.test.ts, tests/fixtures/fake-clients.ts, tests/hydration-snapshot.test.ts, tests/layer-setup.test.ts, tests/stream-recovery.test.ts, tests/stream-snapshot.test.ts, tests/types/layer-setup-contract.ts at 960f6fbfe55855d887c9ad54363f5878be50dce6"
+        "Before versioning: intent maintainer check passed at 0c7877a17ac8131b152ded3f160371a6ad99597c.",
+        "changeset version and vp fmt generated 0.9.0 -> 0.10.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: package.json."
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "16ce64b228a32c4f628d20e8277e534c471a52d02b08c7fbf58d2ea03813b11a",
+      "fingerprint": "7ebe339a01a483a20b5db09b7c5c7e76b2746892708dec537d63ccb71b315b83",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "96ca160e75d8f242705c5799bdc2d9fbf0d36344fa43d2dd5a06199a53ce7186",
@@ -494,14 +492,12 @@
         "apps/docs/src/content/docs/examples.md": "77f6904260f592759f3ef946c2b65d6ffa391275e93d16b6c9304be992f317ad",
         "apps/docs/src/content/docs/examples/cancellable-commands.md": "759e702c2cd34e13d27ef28879bea41488da6f6be8f95ef8ccb6c35adf26781a",
         "apps/docs/src/content/docs/examples/http-workflows.md": "0b259f91c3616f33691d85b94b83fd0c43329a8414ca0c672e9034f78032c40a",
-        "apps/docs/src/content/docs/getting-started/compatibility-and-stability.md": null,
         "apps/docs/src/content/docs/getting-started/feature-support.md": "b526b618e4c2537f10d95dc027b312673996d0bfb0659fdfa31d0e188c5553de",
         "apps/docs/src/content/docs/getting-started/http-quick-start.md": "6f572c4b98a05a79946a9076647190672aa9707f498fb007ea778e5f66809711",
         "apps/docs/src/content/docs/getting-started/installation.md": "98fbe01d0d46a871051a6378504473ab686902dd1d19bbfdb4c15d7492a27f04",
         "apps/docs/src/content/docs/getting-started/quick-start.md": "40ba55c84f41c2397505532a66cbba8cf524871d15026635ec0629d94ee66146",
         "apps/docs/src/content/docs/guides/angular-query.md": "16afe6996ee8f70b4b77b430c93aeb2a4dc658a0ae8e92b3993d95f065a86b9f",
         "apps/docs/src/content/docs/guides/cache-filters.md": "70aa1e3b920e970033db89bf6cb97bd83e86dff3727ae5e289f46ef2961b7602",
-        "apps/docs/src/content/docs/guides/cache-management.md": null,
         "apps/docs/src/content/docs/guides/cancellation.md": "a81bee4250161714fa784d674867395373663969ca53f1a3f8dc7e31a90712b9",
         "apps/docs/src/content/docs/guides/choose-stream-history.md": "4a770e610eadf79fabf8a39cd5b31257304bd06542de371b8771cb90bdf8176d",
         "apps/docs/src/content/docs/guides/conditional-queries.md": "76cab248df8fbb9b4d29db532c44a98bcbbf18417581e46b78ca0181ecb5f609",
@@ -697,7 +693,7 @@
         "examples/vite-react/tests/suspense-recovery.test.tsx": "8d10142e7cc8809f80d9d7f1edba04a6a5eca0f4b955139e1bf13a517a160ca0",
         "examples/vite-react/tests/user-writes.test.ts": "fde08586436bcd4973ae8fe9b5bd117131d1a0a66574f9fcbd38a248310b701a",
         "examples/vite-react/vite.config.ts": "68b64cb963fcb1fa90330d04519202729d9e692229d25f81a26c14a3733362d9",
-        "package.json": "9b99ad1f84eb5e35fa567ee646f40fec0764fec69d28081662871c5767bd3fa7",
+        "package.json": "f5180a164e35d2f63480f658b4fc881462d6a51b792e07549743ff487b715b2a",
         "pnpm-workspace.yaml": "fc4bff1fa9ef4a4887691c6e004e02829736f93ee07efcb563f78f836a21a276",
         "scripts/check-changesets.mts": "f6873750bad442963f37471471a1ceada69ebf3593d9993586a73bce269e5edb",
         "scripts/check-effect-compatibility.mts": "32fd8726726827ebf96f897ec6dfa53026696085db8d225918d55887a7384a10",
@@ -714,9 +710,7 @@
         "scripts/performance/budgets.mts": "4d23aab39d00302fb525fef5679fc37f74c4902c83037aeb376b85b8795727d8",
         "scripts/performance/common.mts": "6ce0e1c018e08a442fcf787740d7ddd63457069ee932d28b04d8a1b41e136028",
         "scripts/resolve-docs-release.mts": "0ed8db1359b317feadf9479fc7dcefc879b4899279b56c672a95499595644c4e",
-        "scripts/verify-docs-examples.mts": null,
         "scripts/verify-docs-version.mts": "58f63de6f871726a5bef8b70d1de7fad591374c52823e3cf60a160a9f37541e8",
-        "scripts/verify-packed-consumer.mts": null,
         "scripts/version-packages.mts": "9111d806ff39aa4de6d485ec72a0a9bc5f7feb4bd8694a3e7187c7cd6abf9c54",
         "skills/effect-api-query/SKILL.md": "432e9d793223ebe5b5b4c1afa443774979727e23e5690ead5245e00aa1ca3f98",
         "skills/effect-api-query/references/cache-workflows.md": "63b32d8a27f09debf7064fd661670d84d7e0639edba0c8dfa15539f893013811",
@@ -778,7 +772,6 @@
         "src/rpc/create-utils.ts": "365eae17b7995acd66c37a69bd8906f0aa758e3a4835342b2f75e3bd29c51709",
         "src/rpc/errors.ts": "73f31c3e63f166c60126cf0c7b0f767d2d8e537cfb8735fcc58fd45a1d9c0e50",
         "src/rpc/operation.ts": "69b89c40813ed31bb4cfaf33a436d86a0a6f6c4132ae6b4eacc7b62d2a9727f6",
-        "src/rpc/streamed-query.ts": null,
         "src/rpc/types.ts": "f25cdac4a6ff5747cd2db06038d972488b1c204d3005842f4257cb61433e8d17",
         "tests/cache-recipes.test.ts": "13d7bbe50388f15093391a983bbcb6135bb6ec1e61129f0d7d4c623c3f807751",
         "tests/configuration-composition.test.ts": "be2ffca6e62965d8b79a311998787f74565d4af86bcaec46c36f5a963b0d16f5",
@@ -946,11 +939,14 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "960f6fbfe55855d887c9ad54363f5878be50dce6",
-      "outcome": "updated",
-      "reason": "Review fixes: skill examples now use the whole contract and module-level trees without dispose; documented that Layer-form RPC effect() needs no services, LayerOwnedUtils, and that dehydrateQueries skips fetching queries; config, ADR and changeset sources reviewed.",
+      "head": "0c7877a17ac8131b152ded3f160371a6ad99597c",
+      "outcome": "no-change",
+      "reason": "Only the package version changed. Shipped guidance and all three planning records retain their reviewed tasks, source mappings, and behavior.",
       "evidence": [
-        "Changed: apps/docs/src/content/docs/guides/hydrate-query-views.md, apps/docs/src/content/docs/guides/hydrate-unary-data.md, apps/docs/src/content/docs/guides/nextjs.md, apps/docs/src/content/docs/guides/react-query.md, apps/docs/src/content/docs/reference/factory.md, apps/docs/src/content/docs/reference/http-factory.md, apps/docs/src/content/docs/reference/public-exports.md, docs/adr/0060-let-factories-own-a-layer-built-client.md, skills/effect-api-query/SKILL.md, skills/effect-api-query/references/frameworks-and-hosts.md, skills/effect-api-query/references/http.md, skills/effect-api-query/references/hydration-and-ssr.md, skills/effect-api-query/references/query-patterns.md, skills/effect-api-query/references/rpc.md, src/core/client-source.ts, src/core/configure-utils.ts, src/core/hydration-snapshot.ts, src/core/leaf-recipe.ts, src/core/query-owner.ts, src/core/streamed-query.ts, src/core/types.ts, src/core/utility-tree.ts, src/http/create-utils.ts, src/http/streamed-query.ts, src/index.ts, src/rpc/create-utils.ts, src/rpc/types.ts, tests/create-rpc-query-utils-configuration.test.ts, tests/create-rpc-query-utils-execution.test.ts, tests/create-rpc-query-utils-streaming.test.ts, tests/fixtures/fake-clients.ts, tests/hydration-snapshot.test.ts, tests/layer-setup.test.ts, tests/stream-recovery.test.ts, tests/stream-snapshot.test.ts, tests/types/layer-setup-contract.ts at 960f6fbfe55855d887c9ad54363f5878be50dce6"
+        "Before versioning: intent maintainer check passed at 0c7877a17ac8131b152ded3f160371a6ad99597c.",
+        "changeset version and vp fmt generated 0.9.0 -> 0.10.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: package.json."
       ]
     },
     "source:vite.config.ts": {
@@ -2082,16 +2078,16 @@
       ]
     },
     "source:CHANGELOG.md": {
-      "fingerprint": "29f4ac582845e697176fd5b8c02974e1d9b7041707b3780562fbbf1824daab71",
+      "fingerprint": "c1e4e3888fa4a8baba2046855b7d6e125d91946d401a36a5f3790173e9779473",
       "snapshot": {
-        "CHANGELOG.md": "666e8fa2a00bd12c57803e4007cb82739bf107ec09ea7dd3227cd8ebe13ffe40"
+        "CHANGELOG.md": "c8a7bf88aed287590a1a550cdab1c5651096abe0b5f8ddf9a189096860648fa7"
       },
-      "head": "e24eacbfdab1501f60af8d6380c8422823f9eb4e",
+      "head": "0c7877a17ac8131b152ded3f160371a6ad99597c",
       "outcome": "no-change",
       "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        "Before versioning: intent maintainer check passed at e24eacbfdab1501f60af8d6380c8422823f9eb4e.",
-        "changeset version and vp fmt generated 0.8.0 -> 0.9.0.",
+        "Before versioning: intent maintainer check passed at 0c7877a17ac8131b152ded3f160371a6ad99597c.",
+        "changeset version and vp fmt generated 0.9.0 -> 0.10.0.",
         "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
         "Scoped generated changes: CHANGELOG.md."
       ]
@@ -5121,39 +5117,48 @@
       ]
     },
     "source:.changeset/layer-owned-utility-trees.md": {
-      "fingerprint": "40f71246608e5fea63c004d841cfb82186e79072afb898605957cdce38d61bc0",
+      "fingerprint": "cfc2f6a3ad2ccc917d77c85b2fea1ef6abe4d08d04b2f302dc84f96f76197dc4",
       "snapshot": {
-        ".changeset/layer-owned-utility-trees.md": "c89349e9b211c5cbb6dc5381d26372bab05dbf0d7cd885d76412b232e387a765"
+        ".changeset/layer-owned-utility-trees.md": null
       },
-      "head": "960f6fbfe55855d887c9ad54363f5878be50dce6",
-      "outcome": "updated",
-      "reason": "Review fixes: skill examples now use the whole contract and module-level trees without dispose; documented that Layer-form RPC effect() needs no services, LayerOwnedUtils, and that dehydrateQueries skips fetching queries; config, ADR and changeset sources reviewed.",
+      "head": "0c7877a17ac8131b152ded3f160371a6ad99597c",
+      "outcome": "no-change",
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        "Changed: .changeset/layer-owned-utility-trees.md at 960f6fbfe55855d887c9ad54363f5878be50dce6"
+        "Before versioning: intent maintainer check passed at 0c7877a17ac8131b152ded3f160371a6ad99597c.",
+        "changeset version and vp fmt generated 0.9.0 -> 0.10.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/layer-owned-utility-trees.md."
       ]
     },
     "source:.changeset/move-specialist-exports.md": {
-      "fingerprint": "1c6cb6a7d300532c88b3c14e95d52a178ff2ceda0c68377b5ac5add9796b3d85",
+      "fingerprint": "342e7a18711ea17c19b73823bc80d010a87a666edc37e9b42502c4f8a8211bbe",
       "snapshot": {
-        ".changeset/move-specialist-exports.md": "a78fb90ff0757a9504feb3c7602ba714ff2e2bcfd7ad06fb23562cea38beded5"
+        ".changeset/move-specialist-exports.md": null
       },
-      "head": "8452f62c112063c65396eb088f16c5e9c9a40477",
-      "outcome": "updated",
-      "reason": "The changeset moves specialist tools to @ueberbrot/effect-api-query/advanced. SKILL.md lists every moved name from src/advanced.ts, and each sample or prose import of a moved name in the references points to /advanced.",
+      "head": "0c7877a17ac8131b152ded3f160371a6ad99597c",
+      "outcome": "no-change",
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        "Checks on base 8452f62 working tree: vp exec intent validate skills passed (Intent type-checks every TS block against the built package); all extracted skill samples compiled under TypeScript 5.9.3 and pinned TSRS 0.25.0-ts7.1.0-beta, and a root import of viewPrefix failed as the negative control; vp test tests/layer-setup.test.ts tests/hydration-snapshot.test.ts tests/react.test.tsx passed 19/19; examples/vite-react tests/minimal-setup.test.tsx passed 2/2; tsc 5.9 on tests/types/tsconfig.json passed; vp fmt --check and git diff --check passed on skills and _artifacts. Fresh consumer-agent discovery and task completion were not run and remain unverified. Sources: src/advanced.ts, src/index.ts, src/rpc/create-utils.ts, src/http/create-utils.ts, src/core/owned-client.ts, src/core/declared-error.ts, src/core/hydration-snapshot.ts, docs/adr/0060-0063, apps/docs guides (react-query, nextjs, client-lifecycle, handle-failures, hydrate-unary-data)."
+        "Before versioning: intent maintainer check passed at 0c7877a17ac8131b152ded3f160371a6ad99597c.",
+        "changeset version and vp fmt generated 0.9.0 -> 0.10.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/move-specialist-exports.md."
       ]
     },
     "source:.changeset/plain-error-and-snapshot-helpers.md": {
-      "fingerprint": "d32afc22ae2057965e9563a2bc7f3db8e58d3c54a88642bc7a2031672dbf2083",
+      "fingerprint": "164e1fffadcf772a88d65ceaa6f7067e6be6a5e8ea2641353816e41192354755",
       "snapshot": {
-        ".changeset/plain-error-and-snapshot-helpers.md": "1e57b7754d5144bafda8e7255c0a2dfd5270a36dd994e1c9532762ad13972891"
+        ".changeset/plain-error-and-snapshot-helpers.md": null
       },
-      "head": "960f6fbfe55855d887c9ad54363f5878be50dce6",
-      "outcome": "updated",
-      "reason": "Review fixes: skill examples now use the whole contract and module-level trees without dispose; documented that Layer-form RPC effect() needs no services, LayerOwnedUtils, and that dehydrateQueries skips fetching queries; config, ADR and changeset sources reviewed.",
+      "head": "0c7877a17ac8131b152ded3f160371a6ad99597c",
+      "outcome": "no-change",
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        "Changed: .changeset/plain-error-and-snapshot-helpers.md at 960f6fbfe55855d887c9ad54363f5878be50dce6"
+        "Before versioning: intent maintainer check passed at 0c7877a17ac8131b152ded3f160371a6ad99597c.",
+        "changeset version and vp fmt generated 0.9.0 -> 0.10.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/plain-error-and-snapshot-helpers.md."
       ]
     },
     "source:docs/adr/0063-ban-type-assertions.md": {
@@ -5169,39 +5174,48 @@
       ]
     },
     "source:.changeset/reject-copied-leaves.md": {
-      "fingerprint": "36617e93520605280ab38794c2635f8fc5b733ad9d506224cc6c014edf0f5fda",
+      "fingerprint": "2e40123de70f206476e2de9df86ea36de71ba52244719c232022322620916c20",
       "snapshot": {
-        ".changeset/reject-copied-leaves.md": "93a3c8e449bd304d0c0aa08ab4adb8d6a7e2645b280b8a465e2ebb556b6675d3"
+        ".changeset/reject-copied-leaves.md": null
       },
-      "head": "428c3131cb89516f4d0dadd4b363f443a3fe36bc",
+      "head": "0c7877a17ac8131b152ded3f160371a6ad99597c",
       "outcome": "no-change",
-      "reason": "Internal refactor: each leaf keeps one recipe and owner tracking reuses the interceptor wrapping. Only non-generated leaves now fail with one TypeError; the skill does not cover copied leaves.",
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        "Changed: .changeset/reject-copied-leaves.md at 428c3131cb89516f4d0dadd4b363f443a3fe36bc"
+        "Before versioning: intent maintainer check passed at 0c7877a17ac8131b152ded3f160371a6ad99597c.",
+        "changeset version and vp fmt generated 0.9.0 -> 0.10.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/reject-copied-leaves.md."
       ]
     },
     "source:.changeset/ignore-undefined-http-key-encoders.md": {
-      "fingerprint": "5cda8017192fed21e6db38b6ffb5a511a958ac900ae86c5a66af490552e09a05",
+      "fingerprint": "0bc5db2a3398ee53a545cf78c858b0e25c65c37c3a4560413c02e1451a3b198d",
       "snapshot": {
-        ".changeset/ignore-undefined-http-key-encoders.md": "59d7d9e44b51fdcd82525f6402b489dd2b5acc10dd41cffc65c787e960b670c7"
+        ".changeset/ignore-undefined-http-key-encoders.md": null
       },
-      "head": "220226f147e8e259e2be7053e8e80dd0a893f745",
+      "head": "0c7877a17ac8131b152ded3f160371a6ad99597c",
       "outcome": "no-change",
-      "reason": "Internal refactors: stream policy options are returned instead of mutated, undefined key encoders are ignored for both adapters, and the key-prefix option fragment is shared. Guidance unchanged.",
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        "Changed: .changeset/ignore-undefined-http-key-encoders.md at 220226f147e8e259e2be7053e8e80dd0a893f745"
+        "Before versioning: intent maintainer check passed at 0c7877a17ac8131b152ded3f160371a6ad99597c.",
+        "changeset version and vp fmt generated 0.9.0 -> 0.10.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/ignore-undefined-http-key-encoders.md."
       ]
     },
     "source:.changeset/validate-key-encoders-and-client-results.md": {
-      "fingerprint": "120f17a855f71fde4f647ea4a919afe9d1c2891d0de7e47e8069688df4f98123",
+      "fingerprint": "9dc4c425858223a4b1d3735b85f29cd91bd2f20cc03cfb1bc20bf9b7eb988940",
       "snapshot": {
-        ".changeset/validate-key-encoders-and-client-results.md": "9197d69a79000360e6eea93b8a3ffb4bc16ab382e512aed2f72d80c481b2a52a"
+        ".changeset/validate-key-encoders-and-client-results.md": null
       },
-      "head": "960f6fbfe55855d887c9ad54363f5878be50dce6",
-      "outcome": "updated",
-      "reason": "Review fixes: skill examples now use the whole contract and module-level trees without dispose; documented that Layer-form RPC effect() needs no services, LayerOwnedUtils, and that dehydrateQueries skips fetching queries; config, ADR and changeset sources reviewed.",
+      "head": "0c7877a17ac8131b152ded3f160371a6ad99597c",
+      "outcome": "no-change",
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        "Changed: .changeset/validate-key-encoders-and-client-results.md at 960f6fbfe55855d887c9ad54363f5878be50dce6"
+        "Before versioning: intent maintainer check passed at 0c7877a17ac8131b152ded3f160371a6ad99597c.",
+        "changeset version and vp fmt generated 0.9.0 -> 0.10.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/validate-key-encoders-and-client-results.md."
       ]
     }
   }
