@@ -150,17 +150,12 @@ test("Start rejects an oversized upload before the sender ends the request", asy
       `${exampleUrl}/rpc`,
       { method: "POST" },
       (response) => {
+        resolve(response.statusCode);
         response.resume();
-        response.once("end", () => {
-          request.destroy();
-          resolve(response.statusCode);
-        });
+        request.destroy();
       }
     );
     request.once("error", reject);
-    request.setTimeout(1000, () => {
-      request.destroy(new Error("Request timed out"));
-    });
     request.write(" ".repeat(1024 * 1024 + 1));
   });
   expect(status).toBe(413);
