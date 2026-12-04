@@ -11,9 +11,9 @@ import { QueryClient } from "@tanstack/react-query";
 import {
   createHttpApiQueryUtils,
   createRpcQueryUtils,
-  fetchStreamSnapshot,
 } from "@ueberbrot/effect-api-query";
 import type { RunPromiseExit } from "@ueberbrot/effect-api-query";
+import { fetchStreamSnapshot } from "@ueberbrot/effect-api-query/advanced";
 import { Effect, ManagedRuntime } from "effect";
 import { HttpApiClient } from "effect/http-api";
 

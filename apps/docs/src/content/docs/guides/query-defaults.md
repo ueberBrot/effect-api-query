@@ -15,7 +15,7 @@ For immutable decoded dates, collections, or Schema classes, see [share decoded 
 
 ## Register native defaults
 
-Import `QueryClient` from `@tanstack/query-core` and `viewPrefix` from `@ueberbrot/effect-api-query`.
+Import `QueryClient` from `@tanstack/query-core` and `viewPrefix` from `@ueberbrot/effect-api-query/advanced`.
 
 ```ts
 const queryClient = new QueryClient({

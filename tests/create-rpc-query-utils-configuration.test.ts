@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Context, Effect, Redacted, Schema } from "effect";
+import { Context, Effect, Predicate, Redacted, Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
 
@@ -190,9 +190,10 @@ describe("createRpcQueryUtils configuration", () => {
       success: Schema.Literal("second"),
     });
     const duplicateGroup = RpcGroup.make(First);
-    /* oxlint-disable anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-    const requests = duplicateGroup.requests as unknown as Map<string, Rpc.Any>;
-    /* oxlint-enable anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
+    const { requests } = duplicateGroup;
+    if (!Predicate.isMap(requests)) {
+      throw new TypeError("Expected a mutable RPC request map");
+    }
     requests.set("duplicate-map-key", Duplicate);
 
     expect(() =>
@@ -228,15 +229,14 @@ describe("createRpcQueryUtils configuration", () => {
       return null;
     };
     for (const rpcTag of ["health.ping", "events.watch", "unknown.read"]) {
-      /* oxlint-disable anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-      const options = {
+      const options: UnsupportedOptions = {
         client: unusedClientFor(unsupportedGroup),
+        // @ts-expect-error Runtime validation rejects encoders for operations without payload keys.
         keyEncoders: {
           [rpcTag]: unexpectedEncoder,
         },
         keyPrefix: ["app"] as const,
-      } as unknown as UnsupportedOptions;
-      /* oxlint-enable anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
+      };
 
       expect(() => createRpcQueryUtils(unsupportedGroup, options)).toThrow(
         expect.objectContaining<Partial<EffectRpcQueryConfigError>>({
@@ -249,18 +249,58 @@ describe("createRpcQueryUtils configuration", () => {
     expect(encoderExecutions).toBe(0);
   });
 
+  it("ignores an undefined key encoder for an unknown RPC", () => {
+    expect(() =>
+      createRpcQueryUtils(group, {
+        client: unusedClientFor(group),
+        keyEncoders: {
+          // @ts-expect-error Runtime validation treats undefined encoders as absent.
+          "unknown.read": undefined,
+        },
+      })
+    ).not.toThrow();
+    expect(() =>
+      createRpcQueryUtils(group, {
+        client: unusedClientFor(group),
+        keyEncoders: {
+          // @ts-expect-error Runtime validation rejects encoders for unknown RPCs.
+          "unknown.read": () => null,
+        },
+      })
+    ).toThrow(
+      expect.objectContaining<Partial<EffectRpcQueryConfigError>>({
+        _tag: "EffectRpcQueryConfigError",
+        code: "UnknownKeyEncoder",
+        rpcTag: "unknown.read",
+      })
+    );
+  });
+
+  it("rejects a key encoder that is not a function when it builds the tree", () => {
+    for (const encoder of [null, 0, "users.get", { encode: () => null }]) {
+      expect(() =>
+        createRpcQueryUtils(group, {
+          client: unusedClientFor(group),
+          keyEncoders: {
+            // @ts-expect-error Runtime validation rejects encoders that are not functions.
+            "users.get": encoder,
+          },
+        })
+      ).toThrow(new TypeError("Key encoders must be functions"));
+    }
+  });
+
   it.effect("reports non-JSON encoder output with a stable key error", () =>
     Effect.gen(function* rejectNonJsonEncoderOutput() {
       const client = yield* makeClient();
-      /* oxlint-disable anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
       const utils = createRpcQueryUtils(group, {
         client,
         keyEncoders: {
-          "users.get": () => ({ invalid: undefined }) as unknown as JsonValue,
+          // @ts-expect-error Runtime validation rejects non-JSON encoder output.
+          "users.get": () => ({ invalid: undefined }),
         },
         keyPrefix: ["app"] as const,
       });
-      /* oxlint-enable anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
 
       expect(() => utils.users.get.queryKey({ input: { id: 1 } })).toThrow(
         expect.objectContaining<Partial<EffectRpcQueryKeyError>>({
@@ -352,12 +392,11 @@ describe("createRpcQueryUtils configuration", () => {
         const client = yield* makeRpcTestClient(secretGroup, {
           "secrets.read": () => Effect.succeed("ok"),
         });
-        /* oxlint-disable anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-        const unsafeOptions = {
+        // @ts-expect-error Runtime validation requires an encoder for redacted payloads.
+        const unsafeOptions: SecretOptions = {
           client,
           keyPrefix: ["app"] as const,
-        } as unknown as SecretOptions;
-        /* oxlint-enable anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
+        };
 
         expect(() => createRpcQueryUtils(secretGroup, unsafeOptions)).toThrow(
           expect.objectContaining<Partial<EffectRpcQueryConfigError>>({
@@ -415,12 +454,11 @@ describe("createRpcQueryUtils configuration", () => {
         typeof rpcGroup,
         readonly ["app"]
       >;
-      /* oxlint-disable anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-      const options = {
+      // @ts-expect-error Runtime validation requires an encoder for unsafe payload encodings.
+      const options: Options = {
         client: unusedClientFor(rpcGroup),
         keyPrefix: ["app"],
-      } as unknown as Options;
-      /* oxlint-enable anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
+      };
       expect(() => createRpcQueryUtils(rpcGroup, options)).toThrow(
         expect.objectContaining({ code: "MissingKeyEncoder" })
       );
@@ -490,15 +528,14 @@ describe("createRpcQueryUtils configuration", () => {
       keyPrefix: ["app"],
     });
 
-    /* oxlint-disable anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-    const options = {
-      client: unusedClientFor(branchGroup),
-      keyPrefix: ["app"],
-    } as unknown as CreateRpcQueryUtilsOptions<
+    // @ts-expect-error Runtime validation requires an encoder for recursive redacted payloads.
+    const options: CreateRpcQueryUtilsOptions<
       typeof branchGroup,
       readonly ["app"]
-    >;
-    /* oxlint-enable anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
+    > = {
+      client: unusedClientFor(branchGroup),
+      keyPrefix: ["app"],
+    };
     expect(() => createRpcQueryUtils(branchGroup, options)).toThrow(
       expect.objectContaining({ code: "MissingKeyEncoder" })
     );
@@ -566,12 +603,11 @@ describe("createRpcQueryUtils configuration", () => {
         const client = yield* makeRpcTestClient(servicefulGroup, {
           "encoding.serviceful": () => Effect.succeed("ok"),
         });
-        /* oxlint-disable anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-        const unsafeOptions = {
+        // @ts-expect-error Runtime validation requires an encoder for serviceful payload encodings.
+        const unsafeOptions: ServicefulOptions = {
           client,
           keyPrefix: ["app"] as const,
-        } as unknown as ServicefulOptions;
-        /* oxlint-enable anti-slop/no-chained-type-assertions, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
+        };
 
         expect(() =>
           createRpcQueryUtils(servicefulGroup, unsafeOptions)

@@ -1,10 +1,13 @@
 import { hashKey, skipToken } from "@tanstack/query-core";
-import { Effect, Predicate } from "effect";
+import { Predicate } from "effect";
 
 import { createBranchFilter } from "./branch-filter";
 import type { FilterPath } from "./branch-filter";
-import { registerMutationBuilder, registerQueryBuilder } from "./configure";
+import type { ClientSource } from "./client-source";
+import { isCallback } from "./configure";
 import type { QueryView } from "./inference";
+import { materializeLeaf } from "./leaf-recipe";
+import type { GeneratedLeaf, RunnerWrapper } from "./leaf-recipe";
 import type {
   BufferedOperation,
   MutationOperation,
@@ -22,18 +25,16 @@ import {
 } from "./prepared-input";
 import type { PreparedInputOwner } from "./prepared-input";
 import type { QueryFilter, QueryFilterOptions } from "./query-filter";
-import { executeBuffered, resolveRuntime } from "./runtime";
-import { clearStreamPolicy, hasStreamPolicy } from "./streamed-query";
+import { executeBuffered } from "./runtime";
+import { prepareStream, prepareStreamFilter } from "./streamed-query";
 import type {
   JsonValue,
   LivePolicyOptions,
   RunPromiseExit,
-  RuntimeInput,
   StreamedPolicyOptions,
 } from "./types";
 import { utilityOperationKey, utilityRootKey } from "./utility-key";
 import { defineLazyLeafDescriptor } from "./utility-node";
-import type { RuntimeUtilityNode, UtilityNode } from "./utility-node";
 import {
   normalizeUtilityKeyPrefix,
   validateUtilityPaths,
@@ -120,27 +121,27 @@ const createLeafFilter =
     argument: LeafFilterOptions = {},
     defaults?: Partial<Record<"live" | "streamed", Record<string, unknown>>>
   ): QueryFilter => {
-    const { view, input, ...options } = argument;
+    const { view, input, ...filterOptions } = argument;
     if (view === undefined) {
-      return { ...options, queryKey: operationKey };
+      return { ...filterOptions, queryKey: operationKey };
     }
 
     const prefix = freezeKey([...operationKey, view]);
     const inputless = description.input._tag === "Inputless";
     const hasInput = Object.hasOwn(argument, "input");
-    const identity =
+    const { identity, options } =
       description.kind === "Streaming" &&
-      (view === "live" || view === "streamed") &&
-      hasStreamPolicy(options)
-        ? description.prepareStream({ ...defaults?.[view], ...options }, view)
-            .identity
-        : undefined;
+      (view === "live" || view === "streamed")
+        ? prepareStreamFilter(
+            description,
+            filterOptions,
+            defaults?.[view],
+            view
+          )
+        : { identity: undefined, options: filterOptions };
     let queryKey = prefix;
     if (hasInput || (inputless && identity)) {
       queryKey = prepareQuery(owner, input, prefix, identity).key;
-    }
-    if (identity) {
-      clearStreamPolicy(options);
     }
     return matchLeafSegments(
       { ...options, queryKey },
@@ -162,7 +163,10 @@ const prepareQueryOptions = (
   const options = { ...argument };
   for (const option of ["queryKeyHashFn", "queryHash"] as const) {
     if (Object.hasOwn(options, option)) {
-      throw description.unsupportedQueryHash(option);
+      throw description.errors.config(
+        "UnsupportedQueryHash",
+        `${option} must be configured through QueryClient defaults`
+      );
     }
   }
   const { input } = options;
@@ -220,26 +224,22 @@ const createQueryBuilders = (
 ) => ({
   key: createKeyBuilder(owner, operationKey, prepareIdentity),
 
-  options: registerQueryBuilder((argument?: Record<string, unknown>) => {
+  options: (argument?: Record<string, unknown>) => {
     const { input, options, requestOptions } = prepareQueryOptions(
       description,
       argument
     );
-    const { identity, makeQuery } = prepareOptions(
-      options,
-      requestOptions,
-      input
-    );
+    const prepared = prepareOptions(options, requestOptions, input);
     if (description.input._tag !== "Inputless" && input === skipToken) {
-      return finalizeQueryOptions(options, operationKey, skipToken);
+      return finalizeQueryOptions(prepared.options, operationKey, skipToken);
     }
-    const prepared = prepareQuery(owner, input, operationKey, identity);
+    const query = prepareQuery(owner, input, operationKey, prepared.identity);
     return finalizeQueryOptions(
-      options,
-      prepared.key,
-      makeQuery(prepared.input)
+      prepared.options,
+      query.key,
+      prepared.makeQuery(query.input)
     );
-  }),
+  },
 });
 
 const createInfiniteBuilders = (
@@ -255,57 +255,51 @@ const createInfiniteBuilders = (
       ? () => infiniteOperationKey
       : createKeyBuilder(owner, infiniteOperationKey);
 
-  const infiniteOptions = registerQueryBuilder(
-    (argument?: Record<string, unknown>) => {
-      const { input, options, requestOptions } = prepareQueryOptions(
-        description,
-        argument
-      );
-      if (description.input._tag !== "Inputless" && input === skipToken) {
-        return finalizeQueryOptions(options, infiniteOperationKey, skipToken);
-      }
+  const infiniteOptions = (argument?: Record<string, unknown>) => {
+    const { input, options, requestOptions } = prepareQueryOptions(
+      description,
+      argument
+    );
+    if (description.input._tag !== "Inputless" && input === skipToken) {
+      return finalizeQueryOptions(options, infiniteOperationKey, skipToken);
+    }
 
-      const { initialPageParam } = options;
-      const inputForPage =
-        // oxlint-disable-next-line unicorn/no-useless-undefined
-        description.input._tag === "Inputless" ? () => undefined : input;
-      if (!Predicate.isFunction(inputForPage)) {
-        throw new TypeError(
-          "Infinite query input must be a page input function"
+    const { initialPageParam } = options;
+    const inputForPage =
+      // oxlint-disable-next-line unicorn/no-useless-undefined
+      description.input._tag === "Inputless" ? () => undefined : input;
+    if (!isCallback(inputForPage)) {
+      throw new TypeError("Infinite query input must be a page input function");
+    }
+    const initialInput = inputForPage(initialPageParam);
+    const prepared = prepareQuery(owner, initialInput, infiniteOperationKey);
+
+    return finalizeQueryOptions(
+      options,
+      prepared.key,
+      async ({
+        pageParam,
+        signal,
+      }: {
+        readonly pageParam?: unknown;
+        readonly signal: AbortSignal;
+      }) => {
+        const pageRequest = inputForPage(pageParam);
+        const executionInput =
+          description.input._tag === "Input"
+            ? description.input.pageInput(pageRequest)
+            : undefined;
+        return executeBuffered(
+          description,
+          "infinite",
+          executionInput,
+          runPromiseExit,
+          requestOptions,
+          signal
         );
       }
-      // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-      const pageInput = inputForPage as (pageParam: unknown) => unknown;
-      const initialInput = pageInput(initialPageParam);
-      const prepared = prepareQuery(owner, initialInput, infiniteOperationKey);
-
-      return finalizeQueryOptions(
-        options,
-        prepared.key,
-        async ({
-          pageParam,
-          signal,
-        }: {
-          readonly pageParam?: unknown;
-          readonly signal: AbortSignal;
-        }) => {
-          const pageRequest = pageInput(pageParam);
-          const executionInput =
-            description.input._tag === "Input"
-              ? description.input.pageInput(pageRequest)
-              : undefined;
-          return executeBuffered(
-            description,
-            "infinite",
-            executionInput,
-            runPromiseExit,
-            requestOptions,
-            signal
-          );
-        }
-      );
-    }
-  );
+    );
+  };
 
   return { infiniteKey, infiniteOptions };
 };
@@ -350,25 +344,23 @@ const createBufferedBuilders = (
       return invoke(input, requestOptions);
     };
 
-  const mutationOptions = registerMutationBuilder(
-    (argument: Record<string, unknown> = {}) => {
-      const options = { ...argument };
-      const requestOptions = description.takeOptions(options);
-      return {
-        ...options,
+  const mutationOptions = (argument: Record<string, unknown> = {}) => {
+    const options = { ...argument };
+    const requestOptions = description.takeOptions(options);
+    return {
+      ...options,
 
-        mutationFn: async (variables: unknown) =>
-          executeBuffered(
-            description,
-            "mutation",
-            variables,
-            mutationRunner,
-            requestOptions
-          ),
-        mutationKey,
-      };
-    }
-  );
+      mutationFn: async (variables: unknown) =>
+        executeBuffered(
+          description,
+          "mutation",
+          variables,
+          mutationRunner,
+          requestOptions
+        ),
+      mutationKey,
+    };
+  };
   return {
     call,
     effect: bindDirectEffect(description.invoke),
@@ -389,8 +381,9 @@ const createUnaryBuilders = (
     description,
     queryOperationKey,
     owner,
-    (_options, requestOptions) => ({
+    (options, requestOptions) => ({
       identity: [],
+      options,
       makeQuery:
         (input) =>
         async ({ signal }) =>
@@ -414,6 +407,7 @@ const createUnaryBuilders = (
           owner,
           (options, requestOptions, input) => ({
             identity: [],
+            options,
             makeQuery: prepareMetadata(
               options,
               runPromiseExit,
@@ -456,17 +450,19 @@ const createStreamingBuilders = (
       freezeKey([...operationKey, operation]),
       owner,
       (options, requestOptions) => {
-        const { identity, makeQuery } = description.prepareStream(
-          options,
-          operation
-        );
+        const {
+          identity,
+          options: rest,
+          makeQuery,
+        } = prepareStream(description, options, operation);
         return {
           identity,
+          options: rest,
           makeQuery: (input) =>
             makeQuery(input, runPromiseExit, requestOptions),
         };
       },
-      (options) => description.prepareStream(options, operation).identity
+      (options) => prepareStream(description, options, operation).identity
     );
   const live = createView("live");
   const streamed = createView("streamed");
@@ -480,42 +476,41 @@ const createStreamingBuilders = (
   };
 };
 
-const validateKeyEncoders = (
+const normalizeKeyEncoders = (
   operations: readonly OperationDescription[],
-  keyEncoders: ReadonlyMap<string, RuntimeKeyEncoder>,
+  suppliedEncoders: ReadonlyMap<string, unknown>,
   errors: TreeErrors
-) => {
+): ReadonlyMap<string, RuntimeKeyEncoder> => {
   const requiresEncoderById = new Map<string, boolean>();
   for (const operation of operations) {
     if (operation.kind !== "Mutation" && operation.input._tag === "Input") {
       requiresEncoderById.set(operation.id, operation.input.requiresEncoder);
     }
   }
-  for (const id of keyEncoders.keys()) {
+  for (const [id, encoder] of suppliedEncoders) {
+    if (encoder === undefined) {
+      continue;
+    }
     if (!requiresEncoderById.has(id)) {
       throw errors.unknownEncoder(id);
     }
+    if (!isCallback(encoder)) {
+      throw new TypeError("Key encoders must be functions");
+    }
   }
   for (const [id, required] of requiresEncoderById) {
-    if (required && !Predicate.isFunction(keyEncoders.get(id))) {
+    if (required && !isCallback(suppliedEncoders.get(id))) {
       throw errors.missingEncoder(id);
     }
   }
+  const keyEncoders = new Map<string, RuntimeKeyEncoder>();
+  for (const [id, encoder] of suppliedEncoders) {
+    if (isCallback(encoder)) {
+      keyEncoders.set(id, encoder);
+    }
+  }
+  return keyEncoders;
 };
-
-export type RunnerWrapper = (
-  runner: RunPromiseExit<unknown>
-) => RunPromiseExit<unknown>;
-
-const leafRebuilders = new WeakMap<
-  UtilityNode,
-  (wrapRunner: RunnerWrapper) => RuntimeUtilityNode
->();
-
-export const rebuildLeafForOwner = (
-  node: RuntimeUtilityNode,
-  wrapRunner: RunnerWrapper
-): RuntimeUtilityNode => leafRebuilders.get(node)?.(wrapRunner) ?? { ...node };
 
 interface BuildBranch {
   readonly node: Record<string, unknown>;
@@ -591,7 +586,7 @@ const insertLeaf = (
   }
   const leafKey = () => operationKey;
   let inputOwner: PreparedInputOwner | undefined;
-  const buildLeaf = (leafRunner: RunPromiseExit<unknown>) => {
+  const buildLeaf = (leafRunner: RunPromiseExit<unknown>): GeneratedLeaf => {
     if (description.kind === "Mutation") {
       return Object.freeze({
         key: leafKey,
@@ -603,10 +598,10 @@ const insertLeaf = (
         ),
       });
     }
-    inputOwner ??= {
-      input: description.input,
-      encoder: keyEncoder,
-    };
+    if (inputOwner === undefined) {
+      inputOwner = { input: description.input, encoder: keyEncoder };
+      registerInputOwner(leafKey, inputOwner);
+    }
     const builders =
       description.kind === "Streaming"
         ? createStreamingBuilders(
@@ -624,19 +619,15 @@ const insertLeaf = (
           );
     return Object.freeze({ key: leafKey, ...builders });
   };
+  let base: GeneratedLeaf | undefined;
+  const rebuild = (wrapRunner?: RunnerWrapper) =>
+    wrapRunner === undefined
+      ? (base ??= buildLeaf(runPromiseExit))
+      : buildLeaf(wrapRunner(runPromiseExit));
   Object.defineProperty(
     branch.node,
     leafName,
-    defineLazyLeafDescriptor(() => {
-      const leaf = buildLeaf(runPromiseExit);
-      leafRebuilders.set(leaf, (wrapRunner) =>
-        buildLeaf(wrapRunner(runPromiseExit))
-      );
-      if (inputOwner !== undefined) {
-        registerInputOwner(leafKey, inputOwner);
-      }
-      return leaf;
-    })
+    defineLazyLeafDescriptor(() => materializeLeaf({ rebuild, layers: [] }))
   );
 };
 
@@ -644,9 +635,13 @@ const createTree = (
   prefix: readonly JsonValue[],
   operations: readonly OperationDescription[],
   keyEncoders: ReadonlyMap<string, RuntimeKeyEncoder>,
-  runPromiseExit: RunPromiseExit<unknown>
+  runPromiseExit: RunPromiseExit<unknown>,
+  dispose: (() => Promise<void>) | undefined
 ) => {
   const tree = buildBranch(prefix);
+  if (dispose !== undefined) {
+    tree.node["dispose"] = dispose;
+  }
 
   for (const operation of operations) {
     insertLeaf(
@@ -665,8 +660,8 @@ export const createUtilityTree = (
   options: {
     readonly prefixOptions: KeyPrefixInput;
     readonly keyNamespace: readonly string[];
-    readonly keyEncoders: ReadonlyMap<string, RuntimeKeyEncoder>;
-    readonly runtime: RuntimeInput<unknown> | undefined;
+    readonly keyEncoders: ReadonlyMap<string, unknown>;
+    readonly source: Pick<ClientSource<unknown>, "runner" | "dispose">;
     readonly errors: TreeErrors;
   }
 ): Record<string, unknown> => {
@@ -686,11 +681,22 @@ export const createUtilityTree = (
           issue === "duplicate" ? "duplicates" : "collides with"
         )
   );
-  validateKeyEncoders(operations, options.keyEncoders, options.errors);
-  const runner =
-    options.runtime === undefined
-      ? // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-        (Effect.runPromiseExit as RunPromiseExit<unknown>)
-      : resolveRuntime(options.runtime);
-  return createTree(prefix, operations, options.keyEncoders, runner);
+  const { dispose } = options.source;
+  if (dispose !== undefined) {
+    const owned = operations.find(({ path }) => path[0] === "dispose");
+    if (owned !== undefined) {
+      throw options.errors.pathCollision(
+        owned.id,
+        ["dispose"],
+        "collides with"
+      );
+    }
+  }
+  return createTree(
+    prefix,
+    operations,
+    normalizeKeyEncoders(operations, options.keyEncoders, options.errors),
+    options.source.runner,
+    dispose
+  );
 };

@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 
 import { User } from "@effect-api-query/contracts";
 import { startExampleRpcClient } from "@effect-api-query/contracts/client";
-import type { ExampleRpcClient } from "@effect-api-query/contracts/client";
 import { startExampleRpcServer } from "@effect-api-query/server";
 import { MutationObserver } from "@tanstack/react-query";
 import { Deferred, Effect, Exit, Scope, Stream } from "effect";
@@ -232,12 +231,13 @@ describe("TanStack Start execution settlement", () => {
       const application = await startTanStackStartApplication({
         rpcUrl,
         rpcClient: {
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
           client: {
             ...ready.client,
+            // @ts-expect-error The fake client method returns a fixed source for every call option.
             "diagnostics.slow": () => source,
+            // @ts-expect-error The fake client method returns a fixed source for every call option.
             "diagnostics.stream": () => source,
-          } as ExampleRpcClient,
+          },
           runtime: Effect.runPromiseExit,
           dispose: async () => {
             events.push("disposed");
@@ -306,11 +306,11 @@ describe("TanStack Start execution settlement", () => {
       const application = await startTanStackStartApplication({
         rpcUrl,
         rpcClient: {
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
           client: {
             ...ready.client,
+            // @ts-expect-error The fake client method returns a fixed effect for every call option.
             "users.create": () => mutation,
-          } as ExampleRpcClient,
+          },
           runtime: Effect.runPromiseExit,
           dispose: async () => {
             events.push("disposed");

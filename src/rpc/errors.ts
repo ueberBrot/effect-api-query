@@ -10,7 +10,8 @@ export type EffectRpcQueryConfigErrorCode =
   | "RpcPathCollision"
   | "MissingKeyEncoder"
   | "UnknownKeyEncoder"
-  | "UnsupportedQueryHash";
+  | "UnsupportedQueryHash"
+  | "UtilsDisposed";
 
 /** Stable codes for synchronous query-key preparation failures. */
 export type EffectRpcQueryKeyErrorCode =

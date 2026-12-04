@@ -78,9 +78,10 @@ export const createSchemaKeyEncoding = (
     cacheable: analysis !== "Retry",
     encode: (input) => {
       if (defaultEncode === undefined) {
+        const constraint: Schema.Constraint = schema;
         const encodingSchema =
-          // oxlint-disable-next-line anti-slop/no-chained-type-assertions, anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-          schema as unknown as Schema.ConstraintEncoder<unknown>;
+          // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- Schema services are type-only; synchronous encoding reports schemas that need services as key encoding failures
+          constraint as Schema.ConstraintEncoder<unknown>;
         defaultEncode = Schema.encodeUnknownSync(encodingSchema, options);
       }
       return defaultEncode(input);

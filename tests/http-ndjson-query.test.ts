@@ -21,9 +21,9 @@ import { describe, expect } from "vite-plus/test";
 import {
   configureUtils,
   createHttpApiQueryUtils,
-  fetchStreamSnapshot,
   isEffectHttpApiQueryError,
 } from "#effect-api-query";
+import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
 import { captureFailure } from "./fixtures/async.ts";
 import { waitForQueryState } from "./fixtures/query-cache.ts";

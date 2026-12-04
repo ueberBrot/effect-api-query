@@ -1,4 +1,4 @@
-import { bindReactivityInvalidation } from "@ueberbrot/effect-api-query";
+import { bindReactivityInvalidation } from "@ueberbrot/effect-api-query/advanced";
 
 import type { directoryEffects } from "../../examples/shared/query-effects";
 

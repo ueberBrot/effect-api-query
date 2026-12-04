@@ -170,7 +170,10 @@ try {
         private: true,
         type: "module",
         packageManager: manifest.packageManager,
-        imports: { "#effect-api-query": manifest.name },
+        imports: {
+          "#effect-api-query": manifest.name,
+          "#effect-api-query/advanced": `${manifest.name}/advanced`,
+        },
         devDependencies: {
           ...manifest.devDependencies,
           "@effect/vitest": version,

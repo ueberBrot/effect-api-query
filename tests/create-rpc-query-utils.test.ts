@@ -453,14 +453,14 @@ describe(createRpcQueryUtils, () => {
           "query",
           { id: 7, locale: "en" },
         ]);
-        /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
         expect(() =>
-          createRpcQueryUtils(group, { client, keyPrefix: [] } as never)
+          // @ts-expect-error Runtime validation rejects an empty key prefix.
+          createRpcQueryUtils(group, { client, keyPrefix: [] })
         ).toThrow(expect.objectContaining({ code: "InvalidKeyPrefix" }));
         expect(() =>
-          createRpcQueryUtils(group, { client, keyPrefix: undefined } as never)
+          // @ts-expect-error Runtime validation rejects an explicit undefined key prefix.
+          createRpcQueryUtils(group, { client, keyPrefix: undefined })
         ).toThrow(expect.objectContaining({ code: "InvalidKeyPrefix" }));
-        /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
       })
   );
 
@@ -588,27 +588,28 @@ describe(createRpcQueryUtils, () => {
             receiverClient.clear();
           }
 
-          /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-          expect(() =>
-            createRpcQueryUtils(smallGroup, { client: {} } as never)
-          ).toThrow(EffectRpcQueryConfigError);
+          // @ts-expect-error Runtime validation rejects a client without RPC methods.
+          expect(() => createRpcQueryUtils(smallGroup, { client: {} })).toThrow(
+            EffectRpcQueryConfigError
+          );
           expect(() =>
             createRpcQueryUtils(
               RpcGroup.make(Rpc.make("toString", { success: Schema.String })),
-              { client: {} } as never
+              // @ts-expect-error Runtime validation rejects inherited Object.prototype methods.
+              { client: {} }
             )
           ).toThrow(EffectRpcQueryConfigError);
           expect(() =>
             createRpcQueryUtils(smallGroup, {
+              // @ts-expect-error Runtime validation rejects non-function RPC methods.
               client: { "ping.run": "not-a-function" },
-            } as never)
+            })
           ).toThrow(
             expect.objectContaining({
               code: "InvalidRpcClient",
               rpcTag: "ping.run",
             })
           );
-          /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
         })
       )
     );

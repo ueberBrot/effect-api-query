@@ -10,7 +10,7 @@ Use `schemaStructuralSharing` when repeated responses contain immutable decoded 
 This snapshot contains Schema class instances, dates, maps, sets, and Effect Options. The model compares the `attachment` field by reference. Put the model and callbacks in your cache module.
 
 ```ts
-import { schemaStructuralSharing } from "@ueberbrot/effect-api-query";
+import { schemaStructuralSharing } from "@ueberbrot/effect-api-query/advanced";
 import { Equivalence, Schema } from "effect";
 
 export class Reading extends Schema.Class<

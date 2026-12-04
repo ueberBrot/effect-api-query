@@ -28,6 +28,15 @@ export type KeyPrefix = readonly [JsonValue, ...JsonValue[]];
 /** An optional key prefix: either omitted (`readonly []`) or a non-empty tuple. */
 export type OptionalKeyPrefix = readonly [] | KeyPrefix;
 
+export type KeyPrefixOption<Prefix extends OptionalKeyPrefix> = [
+  Prefix,
+] extends [readonly []]
+  ? { readonly keyPrefix?: never }
+  : {
+      /** A non-empty JSON-safe tuple that namespaces every generated key. */
+      readonly keyPrefix: Prefix;
+    };
+
 export type QueryData<A> = undefined extends A
   ? Exclude<A, undefined | void> | null
   : A;
@@ -865,3 +874,9 @@ export type ContainsRedacted<A, Seen = never> = A extends object
             ? true
             : false
   : false;
+
+/** A utility tree that owns the runtime and client built from its Layer. */
+export type LayerOwnedUtils<Utils> = Utils & {
+  /** Closes the runtime, the client, and every resource the Layer acquired. */
+  readonly dispose: () => Promise<void>;
+};

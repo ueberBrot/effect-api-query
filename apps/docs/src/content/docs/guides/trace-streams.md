@@ -33,10 +33,8 @@ In `trace-feed.ts`, wrap decoded streams and pass other responses through. HttpA
 
 ```ts
 import { QueryClient } from "@tanstack/query-core";
-import {
-  createHttpApiQueryUtils,
-  fetchStreamSnapshot,
-} from "@ueberbrot/effect-api-query";
+import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";
+import { fetchStreamSnapshot } from "@ueberbrot/effect-api-query/advanced";
 import { Effect, Layer, ManagedRuntime, Stream, Tracer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";

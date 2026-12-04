@@ -537,13 +537,12 @@ describe("HTTP semantic keys", () => {
     );
     /* oxlint-disable unicorn/no-new-array */
     for (const values of [new Array<unknown>(1), [undefined]]) {
-      /* oxlint-disable anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion */
       expect(() =>
-        http.search.find.queryOptions({ input: { query: { values } } } as never)
+        // @ts-expect-error Runtime key validation rejects sparse and undefined array values.
+        http.search.find.queryOptions({ input: { query: { values } } })
       ).toThrow(
         expect.objectContaining({ _tag: "EffectHttpApiQueryKeyError" })
       );
-      /* oxlint-enable anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion */
     }
     /* oxlint-enable unicorn/no-new-array */
   });
@@ -605,15 +604,41 @@ describe("HTTP semantic keys", () => {
       cycle,
       () => null,
     ]) {
-      /* oxlint-disable anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion */
       expect(() =>
-        encodeTestKey(() => invalid as never).requests.save.queryOptions({
+        // @ts-expect-error Runtime key validation rejects non-JSON encoder output.
+        encodeTestKey(() => invalid).requests.save.queryOptions({
           input,
         })
       ).toThrow(expect.objectContaining({ code: "InvalidKeyValue" }));
-      /* oxlint-enable anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion */
     }
     /* oxlint-enable unicorn/no-new-array */
+  });
+
+  it("ignores an undefined key encoder for an unknown endpoint", () => {
+    const contract = HttpApi.make("maps").add(
+      HttpApiGroup.make("users").add(
+        HttpApiEndpoint.get("get", "/users/:id", {
+          params: { id: Schema.String },
+        })
+      )
+    );
+    const client = Effect.runSync(makeUnusedHttpClient(contract));
+    expect(() =>
+      createHttpApiQueryUtils(contract, {
+        client,
+        keyPrefix: ["test"],
+        // @ts-expect-error Runtime validation treats undefined encoders as absent.
+        keyEncoders: { users: { unknownEndpoint: undefined } },
+      })
+    ).not.toThrow();
+    expect(() =>
+      createHttpApiQueryUtils(contract, {
+        client,
+        keyPrefix: ["test"],
+        // @ts-expect-error Runtime validation rejects encoders for unknown endpoints.
+        keyEncoders: { users: { unknownEndpoint: () => null } },
+      })
+    ).toThrow(expect.objectContaining({ code: "UnknownKeyEncoder" }));
   });
 
   it("validates the declaration-based encoder map atomically, including empty unknown groups", () => {
@@ -642,15 +667,14 @@ describe("HTTP semantic keys", () => {
       { "forms.v1": { ping: encode } },
       { "forms.v1": { upload: encode } },
     ]) {
-      /* oxlint-disable anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion */
       expect(() =>
         createHttpApiQueryUtils(contract, {
           client: Effect.runSync(makeUnusedHttpClient(contract)),
           keyPrefix: ["test"],
+          // @ts-expect-error Runtime validation rejects encoders for unknown or unsupported endpoints.
           keyEncoders,
-        } as never)
+        })
       ).toThrow(expect.objectContaining({ code: "UnknownKeyEncoder" }));
-      /* oxlint-enable anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion */
     }
     expect(encoded).toBe(false);
     const custom = createHttpApiQueryUtils(contract, {
@@ -757,19 +781,18 @@ describe("HTTP semantic keys", () => {
             HttpApiEndpoint.post("save", "/:value", { [part]: schema })
           )
         );
-        /* oxlint-disable anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion */
         expect(() =>
           createHttpApiQueryUtils(contract, {
             client: Effect.runSync(makeUnusedHttpClient(contract)),
             keyPrefix: ["test"],
-          } as never)
+          })
         ).toThrow(expect.objectContaining({ code: "MissingKeyEncoder" }));
-        /* oxlint-enable anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion */
         let received: unknown;
-        /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion */
+        /* oxlint-disable anti-slop/no-unknown-parameters */
         const safe = createHttpApiQueryUtils(contract, {
           client: Effect.runSync(makeUnusedHttpClient(contract)),
           keyPrefix: ["test"],
+          // @ts-expect-error The computed request part erases the endpoint input type.
           keyEncoders: {
             requests: {
               save: (request: unknown) => {
@@ -778,18 +801,13 @@ describe("HTTP semantic keys", () => {
               },
             },
           },
-        } as never);
-        /* oxlint-enable anti-slop/no-unknown-parameters, anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion */
+        });
+        /* oxlint-enable anti-slop/no-unknown-parameters */
         const input = { [part]: { value: Redacted.make("secret") } };
-        /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/require-safety-comment-for-type-assertion */
-        expect(
-          (
-            safe.requests.save.queryKey as (options: {
-              readonly input: unknown;
-            }) => readonly unknown[]
-          )({ input }).at(-1)
-        ).toStrictEqual({ identity: "public-id" });
-        /* oxlint-enable anti-slop/no-unknown-parameters, anti-slop/require-safety-comment-for-type-assertion */
+        // @ts-expect-error The computed request part erases the endpoint input type.
+        expect(safe.requests.save.queryKey({ input }).at(-1)).toStrictEqual({
+          identity: "public-id",
+        });
         expect(received).toBe(input);
       }
     }

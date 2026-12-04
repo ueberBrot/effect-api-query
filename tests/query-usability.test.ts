@@ -12,18 +12,18 @@ import { Rpc, RpcGroup } from "effect/rpc";
 
 import {
   configureUtils,
-  consumeEvents,
   createRpcQueryUtils,
   createHttpApiQueryUtils,
   EffectHttpApiQueryError,
   EffectRpcQueryError,
   findDeclaredError,
+  getDeclaredError,
   getExecutionCause,
   isEffectApiQueryError,
   matchDeclaredError,
-  prepareInput,
   retryExecutionError,
 } from "#effect-api-query";
+import { consumeEvents, prepareInput } from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
 
@@ -462,6 +462,25 @@ describe("typed failures", () => {
     expect(findDeclaredError(compound, "NotFound")).toStrictEqual(
       Option.none()
     );
+  });
+
+  it("returns the single typed failure as a plain value", () => {
+    const failure = { _tag: "NotFound", id: 1 } as const;
+    const error = new EffectRpcQueryError("read", "query", Cause.fail(failure));
+    expect(getDeclaredError(error)).toBe(failure);
+    expect([null, new Error("other")].map(getDeclaredError)).toStrictEqual([
+      undefined,
+      undefined,
+    ]);
+    for (const cause of [
+      Cause.die(failure),
+      Cause.interrupt(1),
+      Cause.combine(Cause.fail(failure), Cause.fail({ ...failure, id: 2 })),
+    ]) {
+      expect(
+        getDeclaredError(new EffectRpcQueryError("read", "query", cause))
+      ).toBeUndefined();
+    }
   });
 });
 it.effect(

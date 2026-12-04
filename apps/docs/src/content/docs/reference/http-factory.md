@@ -3,7 +3,7 @@ title: HTTP Factory
 description: HTTP factory options, decoded request input, response data, and cache keys.
 ---
 
-Import `createHttpApiQueryUtils` from `@ueberbrot/effect-api-query`. Pass the HttpApi declaration and its acquired HttpApiClient to build a frozen tree. Your app owns the client's lifetime.
+Import `createHttpApiQueryUtils` from `@ueberbrot/effect-api-query`. Pass the whole HttpApi declaration that the server serves to build a frozen tree. Pass a `layer` to let the tree build and own its client, or pass a ready HttpApiClient that your app owns.
 
 Follow the [HTTP quick start](/effect-api-query/getting-started/http-quick-start/) for setup. See [HTTP builders](/effect-api-query/reference/http-builders/) for each key and option.
 
@@ -17,7 +17,24 @@ Access an ordinary endpoint with `utils[groupIdentifier][endpointIdentifier]`. F
 
 A buffered multipart alternative makes an endpoint mutation-only even if it also takes plain input. Other buffered endpoints can build queries and mutations regardless of HTTP method.
 
-## Factory options
+## Layer options
+
+| Option | Contract |
+| --- | --- |
+| `layer` | Layer that provides `HttpClient.HttpClient`, the middleware clients, and the services that the Schemas need. The tree builds it on the first execution. |
+| `baseUrl` | Optional URL or string for `HttpApiClient.make`. |
+| `transformClient` | Optional function that changes the `HttpClient` before the API client uses it, for example to add headers. |
+| `transformResponse` | Optional function that wraps each response Effect. |
+| `keyPrefix` | Optional non-empty JSON tuple of safe identity values. |
+| `keyEncoders` | Synchronous encoders, as in the ready-client form. |
+
+The option type is `CreateHttpApiQueryUtilsLayerOptions`. `HttpApiLayerClientOptions` types `baseUrl`, `transformClient`, and `transformResponse`. The result has the type `LayerOwnedUtils<HttpApiQueryUtils<...>>` and adds `dispose(): Promise<void>`. `dispose` closes the runtime, the client, and the resources of the Layer. It is idempotent. Do not run requests after it. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose).
+
+The error type of each execution adds the error type of the Layer. If the Layer fails to build, the execution error carries the Layer error in its Cause. If the Layer lacks an `HttpClient` at runtime, the Cause contains an `EffectHttpApiQueryConfigError` defect with code `InvalidHttpClient`.
+
+Passing `layer` together with `client` or `runtime` is a type error, and the factory throws a `TypeError`. In the Layer form, a top-level endpoint or group named `dispose` throws `EffectHttpApiQueryConfigError` with code `EndpointPathCollision`.
+
+## Ready-client options
 
 | Option | Contract |
 | --- | --- |

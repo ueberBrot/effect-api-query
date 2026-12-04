@@ -7,27 +7,13 @@ export { defineRpcPolicy } from "./rpc/create-utils";
 /** Creates the public HTTP utility tree. @api public */
 export { createHttpApiQueryUtils } from "./http/create-utils";
 export { defineHttpApiPolicy } from "./http/create-utils";
-export { fetchStreamSnapshot } from "./core/stream-snapshot";
-export type { StreamSnapshotOptions } from "./core/stream-snapshot";
-export { viewPrefix } from "./core/view-prefix";
-export { createQueryFilter } from "./core/query-filter";
-export type {
-  QueryFilterEncoder,
-  QueryFilterOptions,
-} from "./core/query-filter";
 export type {
   MutationPolicy,
   MutationPolicyOptions,
   QueryPolicy,
 } from "./core/policy";
 export type { MutationInterceptor, QueryInterceptor } from "./core/interceptor";
-export {
-  createHydrationRegistry,
-  hydrationCallbacks,
-  HydrationCodecError,
-  infiniteQueryCodec,
-  queryViewCodec,
-} from "./core/hydration";
+export { HydrationCodecError } from "./core/hydration";
 export type {
   HydrationCodec,
   HydrationCodecErrorCode,
@@ -35,6 +21,7 @@ export type {
   HydrationRegistryEntry,
 } from "./core/hydration";
 export { createContractHydrationRegistry } from "./core/contract-hydration";
+export { dehydrateQueries, hydrateQueries } from "./core/hydration-snapshot";
 export type {
   HttpContractHydrationOptions,
   HttpContractHydrationViews,
@@ -42,13 +29,8 @@ export type {
   RpcContractHydrationOptions,
   RpcContractHydrationViews,
 } from "./core/contract-hydration-types";
-export { recoverStream } from "./core/stream-recovery";
 export type {
-  RecoverStreamOptions,
-  StreamConnectionState,
-  StreamCursorPolicy,
-} from "./core/stream-recovery";
-export type {
+  InferDeclaredError,
   InferInput,
   InferMutationData,
   InferMutationError,
@@ -67,7 +49,9 @@ export type {
   EffectHttpApiQueryKeyErrorCode,
 } from "./http/errors";
 export type {
+  CreateHttpApiQueryUtilsLayerOptions,
   CreateHttpApiQueryUtilsOptions,
+  HttpApiLayerClientOptions,
   HttpApiKeyEncoder,
   HttpApiQueryUtils,
 } from "./http/types";
@@ -88,16 +72,20 @@ export type {
   JsonValue,
   KeyPrefix,
   OptionalKeyPrefix,
+  LayerOwnedUtils,
   QueryData,
   RunPromiseExit,
   RuntimeInput,
 } from "./core/types";
 /** Types for annotating generated utilities and custom adapters. @api public */
 export type {
+  CreateRpcQueryUtilsLayerOptions,
   CreateRpcQueryUtilsOptions,
   KeyEncoder,
+  RpcLayerClientOptions,
   ReadyRpcClient,
   RpcQueryUtils,
+  RpcServiceSource,
   StreamingRpcOptions,
   UnaryRpcOptions,
 } from "./rpc/types";
@@ -112,43 +100,11 @@ export type {
 } from "./core/configure-utils";
 export {
   findDeclaredError,
+  getDeclaredError,
   getExecutionCause,
   isEffectApiQueryError,
   matchDeclaredError,
   retryExecutionError,
 } from "./core/declared-error";
 export type { RetryExecutionErrorOptions } from "./core/declared-error";
-
-export { prepareInput } from "./core/prepared-input";
 export type { PreparedInput } from "./core/prepared-input";
-export { consumeEvents } from "./core/consume-events";
-export type { ConsumeEventsOptions } from "./core/consume-events";
-
-export {
-  queryEffects,
-  QueryClientService,
-  QueryClientOperationError,
-} from "./core/query-effects";
-
-export { schemaStructuralSharing } from "./core/schema-structural-sharing";
-export type { SchemaStructuralSharingOptions } from "./core/schema-structural-sharing";
-export { acquireQueryOwner } from "./core/query-owner";
-export type {
-  QueryOwner,
-  QueryOwnerSetup,
-  WrapRunnerOptions,
-} from "./core/query-owner";
-
-export {
-  createQueryDescriptor,
-  QueryDescriptorError,
-} from "./core/query-descriptor";
-export type { QueryDescriptor } from "./core/query-descriptor";
-
-export { runQueryEvents } from "./core/query-events";
-
-export { bindReactivityInvalidation } from "./core/reactivity-invalidation";
-export type {
-  ReactivityInvalidationBinding,
-  ReactivityInvalidationOptions,
-} from "./core/reactivity-invalidation";

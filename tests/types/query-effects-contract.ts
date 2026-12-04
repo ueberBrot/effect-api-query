@@ -4,13 +4,15 @@ import type {
   QueryState,
 } from "@tanstack/query-core";
 import {
-  queryEffects,
   skipToken,
-  QueryClientService,
-  QueryClientOperationError,
   createRpcQueryUtils,
   createHttpApiQueryUtils,
 } from "@ueberbrot/effect-api-query";
+import {
+  queryEffects,
+  QueryClientService,
+  QueryClientOperationError,
+} from "@ueberbrot/effect-api-query/advanced";
 import { Context, Effect, Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import type { HttpApiClient } from "effect/http-api";

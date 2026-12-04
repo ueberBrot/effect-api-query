@@ -3,18 +3,15 @@ import { setImmediate } from "node:timers/promises";
 import { it } from "@effect/vitest";
 import { QueryClient, QueryObserver } from "@tanstack/query-core";
 import { Cause, Deferred, Effect, Equal, Exit, Schema, Stream } from "effect";
-import type { RpcClient } from "effect/rpc";
 import { Rpc, RpcGroup } from "effect/rpc";
 import { describe, expect, it as test, vi } from "vite-plus/test";
 
-import {
-  createRpcQueryUtils,
-  fetchStreamSnapshot,
-  isEffectRpcQueryError,
-} from "#effect-api-query";
+import { createRpcQueryUtils, isEffectRpcQueryError } from "#effect-api-query";
+import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
 import { captureFailure } from "./fixtures/async.ts";
 import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
+import { fakeFlatClient } from "./fixtures/fake-clients.ts";
 
 const trackSnapshotSubscription = (queryClient: QueryClient) => {
   const cache = queryClient.getQueryCache();
@@ -408,10 +405,7 @@ describe("stream snapshots", () => {
                     Effect.as(values)
                   )
                 );
-          /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-          const client: RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>> =
-            (() => source) as never;
-          /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
+          const client = fakeFlatClient(group, () => source);
           const rpc = createRpcQueryUtils(group, {
             client,
             keyPrefix: ["snapshot-client-cleanup", finalizer, operation],

@@ -1,4 +1,4 @@
-import { createQueryDescriptor } from "@ueberbrot/effect-api-query";
+import { createQueryDescriptor } from "@ueberbrot/effect-api-query/advanced";
 import { Schema } from "effect";
 
 import type { ExampleRpcQueryUtils } from "./application.ts";

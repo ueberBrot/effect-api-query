@@ -3,7 +3,7 @@ import {
   queryEffects,
   type QueryOwner,
   type QueryClientOperationError,
-} from "@ueberbrot/effect-api-query";
+} from "@ueberbrot/effect-api-query/advanced";
 import { Effect, Stream, Context, Layer, ManagedRuntime } from "effect";
 
 import { directoryEffects } from "../../examples/shared/query-effects";

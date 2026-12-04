@@ -1,6 +1,5 @@
 import type { QueryClient } from "@tanstack/query-core";
 import {
-  schemaStructuralSharing,
   configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
@@ -10,6 +9,7 @@ import type {
   EffectRpcQueryError,
   InferQueryData,
 } from "@ueberbrot/effect-api-query";
+import { schemaStructuralSharing } from "@ueberbrot/effect-api-query/advanced";
 import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import type { HttpApiClient } from "effect/http-api";

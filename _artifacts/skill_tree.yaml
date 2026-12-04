@@ -1,6 +1,6 @@
 library:
   name: "@ueberbrot/effect-api-query"
-  version: 0.8.0
+  version: 0.10.0
 generated_from:
   domain_map: _artifacts/domain_map.yaml
   skill_spec: _artifacts/skill_spec.md
@@ -85,11 +85,14 @@ skills:
       - docs/adr/0053-*.md
       - docs/adr/0054-*.md
       - docs/adr/0059-version-and-isolate-generated-query-keys.md
+      - docs/adr/0060-*.md
+      - docs/adr/0061-*.md
+      - docs/adr/0062-*.md
       - apps/docs/astro.config.mts
       - "**/apps/docs/src/content/docs/**/*.md"
       - "**/apps/docs/src/content/docs/**/*.mdx"
     requires: []
-    purpose: Derive typed TanStack Query keys and options from ready Effect RPC and HTTP clients, preserving cache identity, typed filters and execution policies, decoded query views, registered hydration codecs, stream recovery, native framework behavior, and application-owned resource lifetime.
+    purpose: Derive typed TanStack Query keys and options from Effect RPC and HTTP contracts through a Layer-owned utility tree or a ready client, preserving cache identity, typed filters and execution policies, decoded query views, registered hydration codecs, stream recovery, native framework behavior, and explicit resource lifetime.
 distribution:
   mode: none
 review:

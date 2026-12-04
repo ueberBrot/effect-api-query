@@ -16,9 +16,10 @@ import {
   createHttpApiQueryUtils,
   createRpcQueryUtils,
   defineHttpApiPolicy,
-  prepareInput,
 } from "#effect-api-query";
+import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
+import { captureFailure } from "./fixtures/async";
 import { group, makeClient, makeRpcTestClient } from "./fixtures/effect-rpc";
 
 it.effect("applies root, branch, leaf, and local query defaults in order", () =>
@@ -612,4 +613,26 @@ it.effect("rejects non-generated query and mutation builders", () =>
       })
     ).toThrow(TypeError);
   })
+);
+
+it.effect("rejects copied leaves that were not generated", () =>
+  Effect.gen(function* rejectsCopies() {
+    const client = yield* makeClient();
+    const rpc = createRpcQueryUtils(group, { client });
+    const copy = { ...rpc.users.get };
+    expect(() => configureUtils(copy, { query: { staleTime: 1 } })).toThrow(
+      new TypeError("Expected a generated utility leaf")
+    );
+    const failure = yield* Effect.promise(async () => {
+      const outcome = await captureFailure(
+        acquireQueryOwner(
+          async (setup) => await Promise.resolve(setup.trackUtils(copy))
+        )
+      );
+      return outcome;
+    });
+    expect(failure).toStrictEqual(
+      new TypeError("Expected a generated utility leaf")
+    );
+  }).pipe(Effect.scoped)
 );

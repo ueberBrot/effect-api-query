@@ -1,12 +1,14 @@
 import { QueryClient } from "@tanstack/query-core";
 import { useQuery } from "@tanstack/react-query";
 import {
-  createQueryDescriptor,
   createRpcQueryUtils,
-  prepareInput,
   type InferInput,
   type PreparedInput,
 } from "@ueberbrot/effect-api-query";
+import {
+  createQueryDescriptor,
+  prepareInput,
+} from "@ueberbrot/effect-api-query/advanced";
 import { Schema, SchemaTransformation } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";

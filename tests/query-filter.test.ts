@@ -18,10 +18,9 @@ import { vi } from "vitest";
 import {
   configureUtils,
   createHttpApiQueryUtils,
-  createQueryFilter,
   createRpcQueryUtils,
-  prepareInput,
 } from "#effect-api-query";
+import { createQueryFilter, prepareInput } from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
 import { makeUnusedHttpClient } from "./fixtures/http-client";

@@ -1,6 +1,6 @@
 import { directoryLimits, User } from "@effect-api-query/contracts";
 import type { QueryKey } from "@tanstack/react-query";
-import type { QueryOwner } from "@ueberbrot/effect-api-query";
+import type { QueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import { Schema } from "effect";
 
 const OwnerIdentity = Schema.Struct({

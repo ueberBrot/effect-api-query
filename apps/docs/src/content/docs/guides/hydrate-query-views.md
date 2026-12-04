@@ -1,15 +1,33 @@
 ---
 title: Hydrate Query Views
-description: Register typed view codecs and prepare native snapshots for JSON hydration and refetch.
+description: Derive typed view codecs and transfer snapshots with dehydrateQueries and hydrateQueries.
 ---
 
-Derive view codecs from your Effect contract with `createContractHydrationRegistry`. On the server, dehydrate the cache and await encoding. In the browser, await decoding before one native `hydrate` call. Both caches hold decoded data.
+Derive view codecs from your Effect contract with `createContractHydrationRegistry`. On the server, await `dehydrateQueries` to dehydrate and encode the cache. In the browser, await `hydrateQueries`. It decodes every entry before one native `hydrate` call. Both caches hold decoded data.
 
-This example extends the [Profile codec](/effect-api-query/guides/hydrate-unary-data/). Give server and browser separate clients, runtimes, Scopes, and QueryClients. Use the same contract, input, prefix, and hashing defaults.
+This example extends the [Profile codec](/effect-api-query/guides/hydrate-unary-data/). Give server and browser separate utility trees and QueryClients. Use the same contract, input, prefix, and hashing defaults.
 
 ## Derive a registry from the contract
 
-Pass the RPC group or HttpApi directly. The registry uses the same keys as the utility tree. If you set `keyPrefix` on the utilities, pass it here too. See the [Start snapshot module](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/lib/snapshot-preparation.ts) for composing RPC and HTTP registries with `createHydrationRegistry`.
+Pass the RPC group or HttpApi directly. The registry uses the same keys as the utility tree. If you set `keyPrefix` on the utilities, pass it here too. Import `createContractHydrationRegistry`, `dehydrateQueries`, and `hydrateQueries` from `@ueberbrot/effect-api-query`.
+
+```ts
+const contractRegistry = createContractHydrationRegistry(group, {
+  keyPrefix: ["codec-types"],
+});
+
+const snapshotQueries = async (queryClient: QueryClient) =>
+  JSON.stringify(await dehydrateQueries(queryClient, contractRegistry));
+
+const hydrateSnapshot = async (queryClient: QueryClient, json: string) =>
+  hydrateQueries(queryClient, contractRegistry, JSON.parse(json));
+```
+
+Prefetch finite queries, then await `snapshotQueries` before you publish the JSON. `dehydrateQueries` keeps only successful, settled queries that the registry recognizes. It leaves out mutations, failed queries, queries that are still fetching, and unregistered queries. The server cache keeps decoded classes, bigint values, bytes, and page parameters.
+
+Await `hydrateSnapshot` before you mount observers. If one entry fails to decode, the Promise rejects and the browser cache stays unchanged. The two Promise helpers work only when the codecs need no services. For codecs with services, see [prepare a snapshot with services](#prepare-a-snapshot-with-services).
+
+A registry covers one utility tree. To combine RPC and HTTP registries, use `createHydrationRegistry` from `@ueberbrot/effect-api-query/advanced`. See the [Start snapshot module](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/lib/snapshot-preparation.ts).
 
 Derivation covers buffered queries, live values, and accumulated history by default. HTTP metadata hydration is opt-in so unfiltered server-only response headers do not enter browser snapshots: configure `views: { metadata: { headers: ["etag"] } }` (or `headers: []`), a per-path `paths[path].metadata: { headers: [...] }`, or a custom `metadata` codec. Use `paths` to override a view or register infinite pages with `infinite: { pageParam }`. A custom `query` codec also supplies the decoded data codec for metadata and pages unless you override them.
 
@@ -21,7 +39,7 @@ Set a global view in `views` to `false` to omit it, or set a path or one of its 
 
 ### Register a hand-written codec
 
-Use `queryViewCodec` and `infiniteQueryCodec` when you want to register an individual view. The decoded type of the codec must match the data cached before `select`. The [typed example](https://github.com/ueberBrot/effect-api-query/blob/main/tests/types/hydration-contract.ts) includes the contract and imports. Its `read` leaf returns `Profile` and its `watch` leaf emits `Profile`, `undefined`, or `null`. Register each view's cached type.
+Use `queryViewCodec` and `infiniteQueryCodec` when you want to register an individual view. Import them and `createHydrationRegistry` from `@ueberbrot/effect-api-query/advanced`. The decoded type of the codec must match the data cached before `select`. The [typed example](https://github.com/ueberBrot/effect-api-query/blob/main/tests/types/hydration-contract.ts) includes the contract and imports. Its `read` leaf returns `Profile` and its `watch` leaf emits `Profile`, `undefined`, or `null`. Register each view's cached type.
 
 ```ts
 const viewRegistry = createHydrationRegistry([
@@ -32,9 +50,9 @@ const viewRegistry = createHydrationRegistry([
 
 The live codec includes `null` because live queries convert whole `undefined` emissions. A registration covers every input and stream policy for that leaf and view. Register ordinary and metadata views separately. If prefixes overlap, the most specific one wins. A duplicate registration throws `HydrationCodecError` with code `DuplicateCodec`.
 
-## Prepare the native snapshot
+## Prepare a snapshot with services
 
-Create matching registrations from the server and browser trees. Prefetch finite queries, then dehydrate only successful registered entries. Import `Effect` from `effect`. Import `dehydrate`, `defaultShouldDehydrateQuery`, `hydrate`, `QueryClient`, and `DehydratedState` from `@tanstack/query-core`.
+If a codec needs services, run the registry in Effect and provide the services through your runtime. Create matching registrations from the server and browser trees. Prefetch finite queries, then dehydrate only successful registered entries. Import `Effect` from `effect`. Import `dehydrate`, `defaultShouldDehydrateQuery`, `hydrate`, `QueryClient`, and `DehydratedState` from `@tanstack/query-core`.
 
 ```ts
 const prepareRegisteredSnapshot = Effect.fnUntraced(function* (
@@ -53,7 +71,7 @@ const prepareRegisteredSnapshot = Effect.fnUntraced(function* (
 });
 ```
 
-Run the Effect and await the JSON before publishing it. The server cache keeps decoded classes, bigint values, bytes, and page parameters.
+Run the Effect and await the JSON before publishing it.
 
 Decode the entire batch before writing to the browser cache.
 
@@ -70,13 +88,13 @@ const hydrateRegisteredSnapshot = Effect.fnUntraced(function* (
 
 Await decoding before mounting observers. The registry returns Effects with separate encoding and decoding service requirements. Supply both through your runtime. An unknown query or failed codec stops preparation before `hydrate`. Earlier codec side effects can still take place.
 
-Prepare successful queries without pending promises. `UnknownQuery` means no codec matched the key. `UnsettledQuery` means the entry failed, is still pending, or carries a promise. Use native dehydration filters to omit mutations and failed queries. The browser can refetch omitted reads. Define your own safe representation if you transfer errors.
+Both paths reject the same entries. Prepare successful queries without pending promises. `UnknownQuery` means no codec matched the key. `UnsettledQuery` means the entry failed, is still pending, or carries a promise. Use native dehydration filters to omit mutations and failed queries. The browser can refetch omitted reads. Define your own safe representation if you transfer errors.
 
 Use envelopes from the matching trusted server. The registry checks query data and preserves the native snapshot envelope. Validate arbitrary external envelopes separately. Handle malformed JSON or preparation errors in your hydration path. Keep Effects and Promises out of query data.
 
 ### Capture open streams before encoding
 
-For an open stream, await [fetchStreamSnapshot](/effect-api-query/guides/stream-snapshots/) with its exact options. Reserve the idle, unobserved key until capture and local cleanup finish. Encode after capture, then dispose of the server client and runtime. If you need remote acknowledgement, request it separately.
+For an open stream, await [fetchStreamSnapshot](/effect-api-query/guides/stream-snapshots/) from `@ueberbrot/effect-api-query/advanced` with its exact options. Reserve the idle, unobserved key until capture and local cleanup finish. Encode after capture, then dispose of the server tree or its client and runtime. If you need remote acknowledgement, request it separately.
 
 Use freshness defaults to control refetches after hydration. The next fetch uses the browser client and returns the same decoded data shape. Cached stream capture can reuse existing successful data. Fresh capture starts a new stream attempt.
 
@@ -172,4 +190,4 @@ Register `ProfileMetadata` for the `metadata` view. For HTTP streams, use an arr
 
 ## Use native callbacks for one synchronous view
 
-For one synchronous, service-free codec, use `hydrationCallbacks(codec)` for native `serializeData` and `deserializeData`. Dehydrate only successful entries that match `codec.matches(query.queryKey)`. Use a registry for multiple views. A synchronous callback can fail after earlier writes. If the whole batch must pass first, call `decodeQueries` before `hydrate`.
+For one synchronous, service-free codec, use `hydrationCallbacks(codec)` from `@ueberbrot/effect-api-query/advanced` for native `serializeData` and `deserializeData`. Dehydrate only successful entries that match `codec.matches(query.queryKey)`. Use a registry for multiple views. A synchronous callback can fail after earlier writes. If the whole batch must pass first, use `hydrateQueries`.

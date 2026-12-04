@@ -1,42 +1,27 @@
-import { Predicate, SchemaAST } from "effect";
-import type { Effect, Stream } from "effect";
+import { Effect, Predicate, SchemaAST, Stream } from "effect";
 import type { RpcGroup } from "effect/rpc";
 import { Rpc, RpcSchema } from "effect/rpc";
 
+import type { ClientSource } from "../core/client-source";
+import { isCallback } from "../core/configure";
 import type {
   OperationDescription,
+  OperationErrors,
   OperationInput,
   TreeErrors,
 } from "../core/operation";
 import { createSchemaKeyEncoding } from "../core/schema-key";
 import {
   EffectRpcQueryConfigError,
+  EffectRpcQueryEmptyStreamError,
   EffectRpcQueryError,
   EffectRpcQueryKeyError,
 } from "./errors";
-import { createStreamPreparation } from "./streamed-query";
 
 type RpcRequest = Pick<
   Rpc.AnyWithProps,
   "_tag" | "payloadSchema" | "successSchema"
 >;
-
-type RpcFlatInvocation<Result> = (
-  tag: string,
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  input: unknown,
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  options: unknown
-) => Result;
-
-type RpcMethodInvocation<Result> = (
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  this: unknown,
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  input: unknown,
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  options: unknown
-) => Result;
 
 type RpcInvoker<Result> = (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
@@ -117,12 +102,20 @@ const takeRpcOptions = (options: Record<string, unknown>) => {
 const createRpcInvoker = <Result>(
   rpcTag: string,
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  client: unknown
+  client: unknown,
+  isResult: Predicate.Refinement<unknown, Result>
 ): RpcInvoker<Result> => {
-  if (Predicate.isFunction(client)) {
-    // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-    const flat = client as RpcFlatInvocation<Result>;
-    return (input, options) => flat(rpcTag, input, options);
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters
+  const checked = (result: unknown): Result => {
+    if (!isResult(result)) {
+      throw new TypeError(
+        `RPC client returned an unexpected value for tag ${rpcTag}`
+      );
+    }
+    return result;
+  };
+  if (isCallback(client)) {
+    return (input, options) => checked(client(rpcTag, input, options));
   }
   if (!Predicate.isObject(client)) {
     throw new EffectRpcQueryConfigError(
@@ -133,7 +126,7 @@ const createRpcInvoker = <Result>(
   }
   const candidate = client[rpcTag];
   if (
-    !Predicate.isFunction(candidate) ||
+    !isCallback(candidate) ||
     (!Object.hasOwn(client, rpcTag) &&
       candidate ===
         Object.getOwnPropertyDescriptor(Object.prototype, rpcTag)?.value)
@@ -144,81 +137,83 @@ const createRpcInvoker = <Result>(
       { rpcTag }
     );
   }
-  // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-  const method = candidate as RpcMethodInvocation<Result>;
-  return (input, options) => method.call(client, input, options);
+  return (input, options) => checked(candidate.call(client, input, options));
 };
+
+const rpcOperationErrors = (rpcTag: string): OperationErrors => ({
+  config: (code, message) =>
+    new EffectRpcQueryConfigError(code, message, { rpcTag }),
+  execution: (operation, cause) =>
+    new EffectRpcQueryError(rpcTag, operation, cause),
+  emptyStream: () => new EffectRpcQueryEmptyStreamError(rpcTag),
+});
 
 const describeRpc = (
   definition: RpcRequest,
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  client: unknown
+  source: ClientSource<unknown>
 ): OperationDescription => {
   const rpcTag = definition._tag;
   const identity = {
     id: rpcTag,
     path: rpcTag.split("."),
     input: createRpcInput(definition),
-    unsupportedQueryHash: (option: "queryKeyHashFn" | "queryHash") =>
-      new EffectRpcQueryConfigError(
-        "UnsupportedQueryHash",
-        `${option} must be configured through QueryClient defaults`,
-        { rpcTag }
-      ),
+    errors: rpcOperationErrors(rpcTag),
     takeOptions: takeRpcOptions,
   };
   if (!RpcSchema.isStreamSchema(definition.successSchema)) {
-    const invoke = createRpcInvoker<Effect.Effect<unknown, unknown, unknown>>(
-      rpcTag,
-      client
+    const invoke = source.bindEffect((client) =>
+      createRpcInvoker(rpcTag, client, Effect.isEffect)
     );
     return {
       ...identity,
       kind: "Unary",
       // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
       invoke: (input, options) => invoke(input, options),
-      executionError: (operation, cause) =>
-        new EffectRpcQueryError(rpcTag, operation, cause),
     };
   }
-  const invoke = createRpcInvoker<Stream.Stream<unknown, unknown, unknown>>(
-    rpcTag,
-    client
+  const invoke = source.bindStream((client) =>
+    createRpcInvoker(rpcTag, client, Stream.isStream)
   );
+  const stream = {
+    open: (
+      // oxlint-disable-next-line anti-slop/no-unknown-parameters
+      input: unknown,
+      // oxlint-disable-next-line anti-slop/no-unknown-parameters
+      options: unknown
+    ) => Stream.suspend(() => invoke(input, options)),
+  };
   return {
     ...identity,
     kind: "Streaming",
-    prepareStream: createStreamPreparation({
-      tag: rpcTag,
-      invoke: (input, options) => invoke(input, options),
-    }),
+    stream: () => stream,
   };
 };
 
-export const extractRpcs = (
-  group: RpcGroup.Any,
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  client: unknown
-): readonly OperationDescription[] => {
-  if (
-    !Predicate.hasProperty(group, "requests") ||
-    !Predicate.isMap(group.requests)
-  ) {
-    throw new TypeError("Expected an Effect RPC group with a request map");
-  }
+export const isRpcGroup = (
+  group: RpcGroup.Any
+): group is RpcGroup.RpcGroup<Rpc.Any> =>
+  Predicate.hasProperty(group, "requests") && Predicate.isMap(group.requests);
+
+// oxlint-disable-next-line anti-slop/no-unknown-parameters
+export const checkRpcClient = (client: unknown) => {
   if (!Predicate.isFunction(client) && !Predicate.isObject(client)) {
     throw new EffectRpcQueryConfigError(
       "InvalidRpcClient",
       "RPC client must be a ready tag-keyed or flat RpcClient"
     );
   }
-  return Array.from(group.requests.values(), (value) => {
+};
+
+export const extractRpcs = (
+  group: RpcGroup.RpcGroup<Rpc.Any>,
+  source: ClientSource<unknown>
+): readonly OperationDescription[] =>
+  Array.from(group.requests.values(), (value) => {
     if (!Rpc.isRpc(value)) {
       throw new TypeError("Expected an Effect RPC declaration");
     }
-    return describeRpc(value, client);
+    return describeRpc(value, source);
   });
-};
 
 export const rpcTreeErrors: TreeErrors = {
   invalidPrefix: (reason, cause) =>

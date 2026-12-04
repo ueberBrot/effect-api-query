@@ -3,7 +3,7 @@ title: Suspense and Error Recovery
 description: Reset failed Suspense queries, preserve cached data, and start independent reads together.
 ---
 
-Mount native Suspense hooks under a `QueryClientProvider`, as in the [React client setup](/effect-api-query/guides/react-query/#acquire-and-mount-the-client). `useSuspenseQuery` returns defined data once loading succeeds. If the first read fails after retries, the nearest React error boundary handles it.
+Mount native Suspense hooks under a `QueryClientProvider`, as in the [React setup](/effect-api-query/guides/react-query/#build-a-minimal-app). `useSuspenseQuery` returns defined data once loading succeeds. If the first read fails after retries, the nearest React error boundary handles it.
 
 Choose `useQuery` or `useInfiniteQuery` when your screen needs cancellation. TanStack documents that its three Suspense hooks do not support query cancellation. This matters for streams that must stop when the last observer leaves. See [TanStack query cancellation](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation#limitations).
 

@@ -69,13 +69,15 @@ describe("documentation excerpts", () => {
         "tests/types/docs-readme-rpc-contract",
         "tests/types/docs-readme-rpc",
         "tests/types/docs-readme-http-contract",
-        "tests/types/docs-readme-http",
+        "tests/types/docs-readme-http.tsx",
       ],
     ],
     [
       "getting-started/quick-start",
       [
         "tests/types/docs-rpc-quick-start-contract",
+        "tests/types/docs-rpc-quick-start-api",
+        "tests/types/docs-rpc-quick-start-app.tsx",
         "tests/types/docs-rpc-quick-start",
       ],
     ],
@@ -83,6 +85,8 @@ describe("documentation excerpts", () => {
       "getting-started/http-quick-start",
       [
         "tests/types/docs-http-quick-start-contract",
+        "tests/types/docs-http-quick-start-api",
+        "tests/types/docs-http-quick-start-app.tsx",
         "tests/types/docs-http-quick-start",
       ],
     ],
@@ -92,7 +96,19 @@ describe("documentation excerpts", () => {
         "tests/types/docs-readme-http-contract",
         "tests/types/docs-react-client",
         "tests/types/docs-react-setup.tsx",
-        "tests/types/docs-react-entry",
+        "tests/types/docs-react-entry.tsx",
+        "tests/types/docs-react-owner",
+      ],
+    ],
+    [
+      "guides/nextjs",
+      [
+        "tests/types/docs-readme-http-contract",
+        "tests/types/docs-nextjs-api",
+        "tests/types/docs-nextjs-providers.tsx",
+        "tests/types/docs-nextjs-user-card.tsx",
+        "tests/types/docs-nextjs-page.tsx",
+        "tests/types/docs-nextjs-layout.tsx",
       ],
     ],
     ["guides/suspense-and-recovery", ["tests/types/docs-suspense.tsx"]],
@@ -125,6 +141,13 @@ describe("documentation excerpts", () => {
     ["guides/http-metadata", ["tests/types/docs-functionality"]],
     ["guides/http-queries-and-mutations", ["tests/types/docs-functionality"]],
     ["guides/retry-queries", ["tests/types/docs-retry"]],
+    [
+      "guides/handle-failures",
+      [
+        "tests/types/docs-handle-failures",
+        "tests/types/docs-handle-failures-log",
+      ],
+    ],
     ["guides/refresh-from-events", ["tests/types/docs-user-events"]],
     [
       "guides/websocket-clients",
@@ -183,7 +206,12 @@ describe("documentation excerpts", () => {
               "./docs-http-quick-start-contract.ts",
               "./http-contract.ts"
             )
-            .replaceAll("./docs-react-client.ts", "./client.ts")
+            .replaceAll("./docs-rpc-quick-start-api.ts", "./api.ts")
+            .replaceAll("./docs-http-quick-start-api.ts", "./api.ts")
+            .replaceAll("./docs-react-client.ts", "./api.ts")
+            .replaceAll("./docs-nextjs-api.ts", "./api.ts")
+            .replaceAll("./docs-nextjs-providers.tsx", "./providers.tsx")
+            .replaceAll("./docs-nextjs-user-card.tsx", "./user-card.tsx")
             .replaceAll(
               "./docs-stream-tracing-contract.ts",
               "./feed-contract.ts"

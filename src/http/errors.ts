@@ -20,6 +20,7 @@ export type HttpApiOperation =
 /** Stable codes for invalid HTTP utility configuration. */
 export type EffectHttpApiQueryConfigErrorCode =
   | "InvalidKeyPrefix"
+  | "InvalidHttpClient"
   | "InvalidEndpointPath"
   | "EndpointPathCollision"
   | "MissingKeyEncoder"
@@ -29,7 +30,8 @@ export type EffectHttpApiQueryConfigErrorCode =
   | "InvalidMaxChunks"
   | "InvalidRefetchMode"
   | "InvalidMaxEventSize"
-  | "InvalidSseOptions";
+  | "InvalidSseOptions"
+  | "UtilsDisposed";
 
 /** Stable codes for synchronous HTTP key failures. */
 export type EffectHttpApiQueryKeyErrorCode =

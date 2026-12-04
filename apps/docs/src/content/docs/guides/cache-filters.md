@@ -81,7 +81,7 @@ await queryClient.cancelQueries(
 
 ## Reuse a typed partial filter
 
-Import `createQueryFilter` from `@ueberbrot/effect-api-query`. Bind the leaf and view once. Return the fields to match in their encoded shape.
+Import `createQueryFilter` from `@ueberbrot/effect-api-query/advanced`. Bind the leaf and view once. Return the fields to match in their encoded shape.
 
 ```ts
 const userQueries = createQueryFilter(rpc.users.get, "query", (id: number) => ({

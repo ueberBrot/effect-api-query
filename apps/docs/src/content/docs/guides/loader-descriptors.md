@@ -19,10 +19,8 @@ import {
   QueryClientProvider,
   useSuspenseQuery,
 } from "@tanstack/react-query";
-import {
-  createQueryDescriptor,
-  createRpcQueryUtils,
-} from "@ueberbrot/effect-api-query";
+import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
+import { createQueryDescriptor } from "@ueberbrot/effect-api-query/advanced";
 import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";

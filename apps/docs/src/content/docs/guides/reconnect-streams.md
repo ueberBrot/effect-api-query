@@ -18,7 +18,7 @@ This example uses a tag-keyed RPC client with `events.watch`. The operation take
 Supply `isReplayExpired` to classify the Cause and `refreshAndGetCursor` to refresh state and return its cursor. Use `refreshGap` to refresh before accepting a gap. Use `setConnectionState` to update the owner's store.
 
 ```ts
-import { recoverStream } from "@ueberbrot/effect-api-query";
+import { recoverStream } from "@ueberbrot/effect-api-query/advanced";
 import { Cause, Effect, Stream } from "effect";
 
 const delivery = recoverStream({
@@ -49,7 +49,7 @@ Pass `initialCursor` and `cursorPolicy` together. `accept(previous, next)` decid
 This protocol permits repeating the latest ID. The server sends `id-a` after `id-z`, so compare equality to suppress that repeat. If the protocol can replay older IDs, supply its ordering or acceptance rule.
 
 ```ts
-import { recoverStream } from "@ueberbrot/effect-api-query";
+import { recoverStream } from "@ueberbrot/effect-api-query/advanced";
 import { Effect, Stream } from "effect";
 
 const opaqueDelivery = recoverStream({

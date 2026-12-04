@@ -5,6 +5,7 @@ import type {
   SkipToken,
 } from "@tanstack/query-core";
 
+import type { ExecutionFailure } from "./declared-error";
 import type { PreparedInput } from "./prepared-input";
 import type { UnaryQueryBuilderDescriptor, UnionProperty } from "./types";
 
@@ -136,3 +137,8 @@ export type InferMutationError<Leaf> = [MutationResult<Leaf>] extends [never]
       }
     ? Error
     : never;
+
+/** The typed failures of a leaf's execution error, without the wrapper. */
+export type InferDeclaredError<Leaf> = [InferQueryError<Leaf>] extends [never]
+  ? ExecutionFailure<InferMutationError<Leaf>>
+  : ExecutionFailure<InferQueryError<Leaf>>;

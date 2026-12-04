@@ -13,6 +13,7 @@ Import the inference helpers from `@ueberbrot/effect-api-query` and apply them t
 | `InferQueryData<typeof rpc.events.watch, 'streamed'>` | Ordered decoded stream elements |
 | `InferQueryData<typeof rpc.events.watch, 'live'>` | Latest normalized query data |
 | `InferQueryError<typeof rpc.users.read>` | Error type carried by the concrete query key |
+| `InferDeclaredError<typeof rpc.users.read>` | Typed failure union that `getDeclaredError` returns |
 | `InferMutationData<typeof rpc.users.write>` | Successful mutation value, preserving `undefined` |
 | `InferMutationError<typeof rpc.users.write>` | Buffered mutation execution error type |
 
@@ -26,33 +27,47 @@ See [type inference](https://ueberbrot.github.io/effect-api-query/reference/type
 
 If required input is missing, use `input: skipToken`. If input is valid and the query should run only on manual refetch, use `enabled: false`.
 
-Call this factory with the app's ready RPC client, then use the returned hook under its `QueryClientProvider`.
+This module creates the tree once, as in [RPC setup](rpc.md). Render the hook under TanStack's `QueryClientProvider`.
 
 ```ts
 import { useQuery } from "@tanstack/react-query";
 import { createRpcQueryUtils, skipToken } from "@ueberbrot/effect-api-query";
-import { Schema } from "effect";
-import { Rpc, RpcGroup, type RpcClient } from "effect/rpc";
+import { Layer, Schema } from "effect";
+import { FetchHttpClient } from "effect/http";
+import { Rpc, RpcClient, RpcGroup, RpcSerialization } from "effect/rpc";
 
-export const users = RpcGroup.make(
+const UsersRpcs = RpcGroup.make(
   Rpc.make("users.get", {
     payload: { id: Schema.Int },
     success: Schema.Struct({ id: Schema.Int, name: Schema.String }),
   })
 );
 
-export function makeUseUser(
-  client: RpcClient.RpcClient<RpcGroup.Rpcs<typeof users>>
-) {
-  const rpc = createRpcQueryUtils(users, { client, keyPrefix: ["users-app"] });
-  return function useUser(id: number | undefined) {
-    return useQuery(
-      rpc.users.get.queryOptions({
-        input: id === undefined ? skipToken : { id },
-        staleTime: 30_000,
-      })
-    );
-  };
+const OrdersRpcs = RpcGroup.make(
+  Rpc.make("orders.list", {
+    payload: { userId: Schema.Int },
+    success: Schema.Array(Schema.Struct({ id: Schema.Int })),
+  })
+);
+
+const AppRpcs = UsersRpcs.merge(OrdersRpcs);
+
+const protocol = RpcClient.layerProtocolHttp({
+  url: "http://localhost:3000/rpc",
+}).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]));
+
+const rpc = createRpcQueryUtils(AppRpcs, {
+  keyPrefix: ["users-app"],
+  layer: protocol,
+});
+
+export function useUser(id: number | undefined) {
+  return useQuery(
+    rpc.users.get.queryOptions({
+      input: id === undefined ? skipToken : { id },
+      staleTime: 30_000,
+    })
+  );
 }
 ```
 
@@ -167,7 +182,7 @@ Structural sharing can reuse references while writes still notify the cache. For
 
 ## Recover an application-owned stream
 
-Wrap a decoded Effect Stream with `recoverStream({ connect, cursor, retryDelay, ...hooks })`. The default accepts increasing nonnegative safe integers above `initialCursor ?? 0`. Each consumption has its own cursor. Keep resume state in `connect` so generated query input stays stable.
+Import `recoverStream` from `@ueberbrot/effect-api-query/advanced`. Wrap a decoded Effect Stream with `recoverStream({ connect, cursor, retryDelay, ...hooks })`. The default accepts increasing nonnegative safe integers above `initialCursor ?? 0`. Each consumption has its own cursor. Keep resume state in `connect` so generated query input stays stable.
 
 For opaque or structured cursors, supply `initialCursor` and `cursorPolicy: { accept(previous, next), isGap? }`. Define order and duplicate rules in `accept`. `isGap` runs for accepted events before advancement. Equality alone suppresses only the latest repeat. Decode and keep cursor objects unchanged. `StreamConnectionState<E, C>` carries the type. Hooks keep their inferred Effect requirements. See [reconnect streams](https://ueberbrot.github.io/effect-api-query/guides/reconnect-streams/).
 
@@ -187,10 +202,10 @@ See [RPC builders](https://ueberbrot.github.io/effect-api-query/reference/genera
 
 ## Prepare a reused input
 
-For a reused input, call `prepareInput(leaf, input)`. Pass the handle to the same leaf's query keys or ordinary, metadata, live, and streamed options. For HTTP, supply decoded request parts. Keep retained inputs unchanged. Build a fresh handle if request values change.
+For a reused input, call `prepareInput(leaf, input)` from `@ueberbrot/effect-api-query/advanced`. Pass the handle to the same leaf's query keys or ordinary, metadata, live, and streamed options. For HTTP, supply decoded request parts. Keep retained inputs unchanged. Build a fresh handle if request values change.
 
 Configured copies of a leaf share its handle owner. Other leaves and factory instances reject the handle. Use raw inputs for mutations and infinite page mappers. `InferInput` also describes raw input. Use hydration codecs to transfer data.
 
 ## Consume events without cache history
 
-Run `consumeEvents(source, { onEvent, onStart?, onExit? })` inside the app's Scope for notifications or invalidation without cache history. It awaits each event handler and stops on its failure. `onStart` signals local startup. `onExit` receives the Exit after cleanup and runs before settlement. Interrupt and await the Effect before disposing of the runtime. Add `recoverStream` upstream if replay is needed.
+Run `consumeEvents(source, { onEvent, onStart?, onExit? })` from the advanced subpath inside the app's Scope for notifications or invalidation without cache history. It awaits each event handler and stops on its failure. `onStart` signals local startup. `onExit` receives the Exit after cleanup and runs before settlement. Interrupt and await the Effect before disposing of the runtime. Add `recoverStream` upstream if replay is needed.

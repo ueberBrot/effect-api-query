@@ -23,7 +23,6 @@ import {
   HttpApiGroup,
   HttpApiSchema,
 } from "effect/http-api";
-import type { RpcClient } from "effect/rpc";
 import { Rpc, RpcGroup } from "effect/rpc";
 
 import {
@@ -37,10 +36,10 @@ import {
   isEffectHttpApiQueryError,
   isEffectRpcQueryError,
 } from "#effect-api-query";
-import type { RunPromiseExit } from "#effect-api-query";
 
 import { captureFailure } from "./fixtures/async";
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
+import { fakeFlatClient, fakeRunner } from "./fixtures/fake-clients";
 
 describe("createRpcQueryUtils streaming execution", () => {
   it.effect(
@@ -966,11 +965,7 @@ describe("createRpcQueryUtils streaming execution", () => {
               if (Exit.isSuccess(nativeExit)) {
                 throw new TypeError("Expected a native stream failure");
               }
-              /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-              const client: RpcClient.RpcClient.Flat<
-                RpcGroup.Rpcs<typeof group>
-              > = (() => source) as never;
-              /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
+              const client = fakeFlatClient(group, () => source);
               const rpc = createRpcQueryUtils(group, {
                 client,
                 keyPrefix: [
@@ -1081,10 +1076,7 @@ describe("createRpcQueryUtils streaming execution", () => {
                     Effect.as(events)
                   )
                 );
-          /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-          const client: RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>> =
-            (() => source) as never;
-          /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
+          const client = fakeFlatClient(group, () => source);
           const rpc = createRpcQueryUtils(group, {
             client,
             keyPrefix: ["pending-pull-cleanup", finalizer, operation],
@@ -1312,10 +1304,7 @@ describe("createRpcQueryUtils streaming execution", () => {
       ),
       Stream.ensuring(Deferred.succeed(finalized, true).pipe(Effect.asVoid))
     );
-    /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-    const client: RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof streamGroup>> =
-      (() => source) as never;
-    /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
+    const client = fakeFlatClient(streamGroup, () => source);
     const queryClient = new QueryClient();
     const utils = createRpcQueryUtils(streamGroup, {
       client,
@@ -1351,10 +1340,7 @@ describe("createRpcQueryUtils streaming execution", () => {
         return: async () => await Promise.reject(closeError),
       }),
     };
-    /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-    const runPromiseExit: RunPromiseExit = async () =>
-      (await Promise.resolve(Exit.succeed(source))) as never;
-    /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
+    const runPromiseExit = fakeRunner(source);
     const utils = createRpcQueryUtils(streamGroup, {
       client: () => {
         throw new Error("The custom runner must supply the stream iterator");
@@ -1406,10 +1392,7 @@ describe("createRpcQueryUtils streaming execution", () => {
         const secondStarted = yield* Deferred.make<boolean>();
         const secondFinalized = yield* Deferred.make<boolean>();
         let run = 0;
-        /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-        const client: RpcClient.RpcClient.Flat<
-          RpcGroup.Rpcs<typeof streamGroup>
-        > = (() => {
+        const client = fakeFlatClient(streamGroup, () => {
           run += 1;
           const started = run === 1 ? firstStarted : secondStarted;
           const finalized = run === 1 ? firstFinalized : secondFinalized;
@@ -1432,8 +1415,7 @@ describe("createRpcQueryUtils streaming execution", () => {
               })
             )
           );
-        }) as never;
-        /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
+        });
         const queryClient = new QueryClient();
         const options = createRpcQueryUtils(streamGroup, {
           client,

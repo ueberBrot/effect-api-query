@@ -7,7 +7,7 @@ Use `fetchStreamSnapshot` to get data from an open stream before server renderin
 
 ## Capture data before dehydration
 
-Import `fetchStreamSnapshot` from `@ueberbrot/effect-api-query`. Use the request's own QueryClient and abort signal. Keep the ready client and runner alive until the capture returns or throws.
+Import `fetchStreamSnapshot` from `@ueberbrot/effect-api-query/advanced`. Use the request's own QueryClient and abort signal. Keep the ready client and runner alive until the capture returns or throws.
 
 ```ts
 const input = { channel: "announcements" };

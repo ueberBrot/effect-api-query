@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/query-core";
 import { Schema } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
-import { schemaStructuralSharing } from "#effect-api-query";
+import { schemaStructuralSharing } from "#effect-api-query/advanced";
 
 class StatefulArray extends Array<number> {
   readonly #state: string;

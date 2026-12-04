@@ -1,7 +1,36 @@
 ---
 title: Handle Failures
-description: Inspect RPC and HTTP Causes and distinguish configuration and key errors.
+description: Read declared failures, inspect RPC and HTTP Causes, and distinguish configuration and key errors.
 ---
+
+A failed RPC or HTTP execution rejects with an execution error. The error wraps the complete Effect `Cause`. Most screens only need the typed failure that the contract declares, so start with `getDeclaredError`.
+
+## Read the declared failure
+
+Import `getDeclaredError` from `@ueberbrot/effect-api-query`. Pass it the error of a query or mutation. It accepts `null`, so you can pass `query.error` directly.
+
+This contract declares a `NotFound` error with an `id` field for `users.get`. `user` is the result of a query for that RPC.
+
+```ts
+const failure = getDeclaredError(user.error);
+if (failure?._tag === "NotFound") {
+  console.log(`No user has ID ${failure.id}`);
+}
+```
+
+`getDeclaredError` returns the typed failure when the Cause contains exactly one. It returns `undefined` in these cases:
+
+- The value is not an RPC or HTTP execution error, or it is `null`.
+- The Cause contains a defect or an interruption.
+- The Cause contains more than one failure.
+
+The return type is the union of typed failures for that leaf. It includes declared errors, errors from the ready client or the Layer, and typed transport errors. To name that union, use `InferDeclaredError`.
+
+```ts
+type UserFailure = InferDeclaredError<typeof rpc.users.get>;
+```
+
+## Inspect the complete Cause
 
 When an RPC returns a failed `Exit`, the query rejects with `EffectRpcQueryError`. Read the RPC tag, operation, and original Effect `Cause` from the error.
 
@@ -44,32 +73,29 @@ See the [HTTP factory reference](/effect-api-query/reference/http-builders/#cach
 
 ## Handle RPC and HTTP together
 
-Use `isEffectApiQueryError` to narrow to either execution wrapper. Use `getExecutionCause(error)` to read the original Cause from either wrapper. It returns `undefined` for other errors.
+Use `isEffectApiQueryError` to narrow to either execution wrapper. `getDeclaredError` also works with both wrappers. Use `getExecutionCause(error)` to read the original Cause from either wrapper. It returns `undefined` for other errors.
 
 ## Match a tagged typed failure
 
-Use `findDeclaredError` to find a single tagged failure. It returns an Effect `Option` typed to the selected tag.
+`findDeclaredError` and `matchDeclaredError` are alternatives to `getDeclaredError`. Import them from `@ueberbrot/effect-api-query`. `error` is the execution error of `rpc.users.get`.
+
+Use `findDeclaredError` to find a single failure with one tag. It returns an Effect `Option` typed to the selected tag. Import `Option` from `effect`.
 
 ```ts
-import { findDeclaredError } from "@ueberbrot/effect-api-query";
-import { Option } from "effect";
-
-const missing = findDeclaredError(error, "Missing");
+const missing = findDeclaredError(error, "NotFound");
 if (Option.isSome(missing)) {
   console.log(missing.value.id);
 }
 ```
 
-The wrapper's failure union includes `{ _tag: 'Missing', id: number }` here. The helper accepts only tags in that union, including typed transport failures. It returns `Some` for a single match and `None` for other errors or a composite Cause. Keep the wrapper if you need the complete Cause. Validate untrusted input separately.
+The helper accepts only tags in the failure union, including typed transport failures. It returns `Some` for a single match and `None` for other errors or a composite Cause. Keep the wrapper if you need the complete Cause. Validate untrusted input separately.
 
 Use `matchDeclaredError` to handle selected tags. Each handler receives the failure for its tag. The fallback receives the original error if no handler matches, or if the Cause does not contain exactly one typed failure.
 
 ```ts
-import { matchDeclaredError } from "@ueberbrot/effect-api-query";
-
 const message = matchDeclaredError(
   error,
-  { Missing: ({ id }) => `Could not find ${id}` },
+  { NotFound: ({ id }) => `Could not find ${id}` },
   () => "The request failed"
 );
 ```

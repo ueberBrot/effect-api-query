@@ -2,15 +2,13 @@
 
 ## Capture an open stream
 
-Give each server request a QueryClient and keep its Effect resources alive through capture and preparation. An imperative query waits for stream completion. Use `fetchStreamSnapshot` for the first new publication or normal completion. It cancels the exact query and waits for its iterator cleanup.
+Give each server request a QueryClient and keep its Effect resources alive through capture and preparation. An imperative query waits for stream completion. Use `fetchStreamSnapshot` from `@ueberbrot/effect-api-query/advanced` for the first new publication or normal completion. It cancels the exact query and waits for its iterator cleanup.
 
 ```ts
 import { dehydrate } from "@tanstack/query-core";
 import type { QueryClient } from "@tanstack/query-core";
-import {
-  createRpcQueryUtils,
-  fetchStreamSnapshot,
-} from "@ueberbrot/effect-api-query";
+import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
+import { fetchStreamSnapshot } from "@ueberbrot/effect-api-query/advanced";
 import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
@@ -115,7 +113,39 @@ Use a tagged codec for `undefined` history elements so JSON distinguishes them f
 
 ## Derive query-view codecs and prepare the native snapshot
 
-Call `createContractHydrationRegistry(groupOrApi)` without a client. If utilities use a `keyPrefix`, supply the same tuple to the registry. Combine RPC and HTTP registries and manual codecs with `createHydrationRegistry`.
+Call `createContractHydrationRegistry(contract)` without a client. Pass the same contract as the utility tree. If the tree uses a `keyPrefix`, supply the same tuple to the registry. One registry covers one tree. Combine RPC and HTTP registries and manual codecs with `createHydrationRegistry` from `@ueberbrot/effect-api-query/advanced`.
+
+If every codec is synchronous and service-free, use the Promise helpers from the root entry point. This is the default for contract-derived registries.
+
+```ts
+import type { QueryClient } from "@tanstack/query-core";
+import {
+  createContractHydrationRegistry,
+  dehydrateQueries,
+  hydrateQueries,
+} from "@ueberbrot/effect-api-query";
+import { Schema } from "effect";
+import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+
+export const AppApi = HttpApi.make("app").add(
+  HttpApiGroup.make("users").add(
+    HttpApiEndpoint.get("get", "/users/:id", {
+      params: { id: Schema.Int },
+      success: Schema.Struct({ id: Schema.Int, joined: Schema.Date }),
+    })
+  )
+);
+
+export const registry = createContractHydrationRegistry(AppApi);
+
+export const sendSnapshot = async (queryClient: QueryClient) =>
+  JSON.stringify(await dehydrateQueries(queryClient, registry));
+
+export const receiveSnapshot = (queryClient: QueryClient, json: string) =>
+  hydrateQueries(queryClient, registry, JSON.parse(json));
+```
+
+The derived codec sends `joined` as an ISO string and restores a `Date` in the browser. `dehydrateQueries(queryClient, registry)` keeps successful, settled queries that the registry recognizes, leaves out mutations and queries that are still fetching, and encodes each value. `hydrateQueries(queryClient, registry, state)` decodes every entry before one native `hydrate` call. A failure rejects with the squashed Cause and leaves the cache unchanged. Await `hydrateQueries` before the first query reads the cache. If a codec needs services, run `registry.encodeQueries` and `registry.decodeQueries` with your runtime instead.
 
 Derivation covers buffered queries, live values, and accumulated history by default. HTTP metadata hydration is opt-in so unfiltered server-only response headers never enter snapshots by default: pass `views: { metadata: { headers: ["etag"] } }` (or `headers: []` for status and data only), a per-path `paths[path].metadata: { headers: [...] }`, or a custom `metadata` codec. Derivation preserves decoded header wrappers, `HttpApiSchema.asNoContent` cached decoded values, overlapping union members in objects and arrays, and distinct `undefined` and `null` stream elements. For endpoints with several success statuses, HTTP metadata uses the cached status to select the corresponding schemas. Hydration filters raw headers to the allowlist and rebuilds a frozen metadata envelope. Buffered HTTP query data has no status, so derivation prefers a success schema that accepts all cached fields. Use matching package versions and contract declarations on both sides of the snapshot. When upgrading from the original flat prefix format, bump the persisted TanStack cache buster and discard old snapshots. Restore application-owned DTOs with current generated keys only if the stored identity is explicit.
 
@@ -127,7 +157,7 @@ Use the [hydration guide](https://ueberbrot.github.io/effect-api-query/guides/hy
 
 Register ordinary, metadata, live, or accumulated views with `queryViewCodec(leaf, view, schema)`. Match the cached data before `select`, including normalized nulls. Use `infiniteQueryCodec(leaf, { page, pageParam })` for pages. One registration covers all inputs and stream policies of that view.
 
-Import `createHydrationRegistry` and `queryViewCodec` from the library and `Effect` from `effect`. Register and prepare the unary `Profile` snapshot.
+Import `createHydrationRegistry` and `queryViewCodec` from `@ueberbrot/effect-api-query/advanced` and `Effect` from `effect`. Register and prepare the unary `Profile` snapshot.
 
 ```ts
 const registry = createHydrationRegistry([
@@ -151,7 +181,7 @@ Create equivalent registrations from the browser tree. Parse the trusted snapsho
 
 On the server, filter dehydration with `registry.matches(query.queryKey)` and await `registry.encodeQueries`. A preparation failure prevents the cache write. Earlier codec side effects can still occur. Supply the separate encoding and decoding services in the owning runtime.
 
-A duplicate registration throws `HydrationCodecError` with `DuplicateCodec`. Preparation reports `UnknownQuery` for unmatched keys and `UnsettledQuery` for unsuccessful or promise-bearing entries. Select settled successes. For one synchronous service-free codec, use `hydrationCallbacks(codec)` on matching entries.
+A duplicate registration throws `HydrationCodecError` with `DuplicateCodec`. Preparation reports `UnknownQuery` for unmatched keys and `UnsettledQuery` for unsuccessful or promise-bearing entries. Select settled successes. For one synchronous service-free codec, use `hydrationCallbacks(codec)` from the advanced subpath on matching entries.
 
 For public snapshots, select successful queries and require both `state.error` and `state.fetchFailureReason` to be `null`. Query Core can retain a failure reason after status returns to success. To send a public failure, encode both fields separately, allowlist public values and headers, and reconstruct error behavior in the browser.
 
@@ -167,7 +197,7 @@ See [stream snapshots](https://ueberbrot.github.io/effect-api-query/guides/strea
 
 ## Transfer loader selections across owners
 
-Use `createQueryDescriptor(leaf, view, { contract, input: codec })` to transfer a loader selection across owners. `capture(input)` copies encoded JSON. `bind(unknown)` checks it and supplies the receiving leaf, view, and fresh prepared input. Pass that input to the native builder. Follow the [loader example](https://ueberbrot.github.io/effect-api-query/guides/loader-descriptors/).
+Use `createQueryDescriptor(leaf, view, { contract, input: codec })` from `@ueberbrot/effect-api-query/advanced` to transfer a loader selection across owners. `capture(input)` copies encoded JSON. `bind(unknown)` checks it and supplies the receiving leaf, view, and fresh prepared input. Pass that input to the native builder. Follow the [loader example](https://ueberbrot.github.io/effect-api-query/guides/loader-descriptors/).
 
 Use a synchronous, service-free codec and encode rich values explicitly. Preserve every value that affects execution, even if it stays outside the key. Change the compatibility ID when the contract, codec, or key meaning changes. Handle synchronous `QueryDescriptorError` by loading a fresh selection. Use public input and validate authorization at execution.
 

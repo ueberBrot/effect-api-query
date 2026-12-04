@@ -1,13 +1,13 @@
 import type { QueryClient } from "@tanstack/query-core";
+import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
 import {
   bindReactivityInvalidation,
-  createRpcQueryUtils,
   QueryClientService,
-} from "@ueberbrot/effect-api-query";
+} from "@ueberbrot/effect-api-query/advanced";
 import type {
   ReactivityInvalidationBinding,
   ReactivityInvalidationOptions,
-} from "@ueberbrot/effect-api-query";
+} from "@ueberbrot/effect-api-query/advanced";
 import { Effect, Schema } from "effect";
 import type { Scope } from "effect";
 import { Reactivity } from "effect/reactivity";

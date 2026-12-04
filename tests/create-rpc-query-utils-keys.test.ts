@@ -51,14 +51,11 @@ describe("createRpcQueryUtils semantic keys", () => {
           queryClient.getQueryCache().findAll({ queryKey: utils.key() })
         ).toHaveLength(1);
         const hydrated = new QueryClient();
-        /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion, unicorn/prefer-structured-clone */
-        hydrate(
-          hydrated,
-          JSON.parse(JSON.stringify(dehydrate(queryClient))) as ReturnType<
-            typeof dehydrate
-          >
+        // oxlint-disable-next-line typescript/no-unsafe-assignment, unicorn/prefer-structured-clone
+        const wire: ReturnType<typeof dehydrate> = JSON.parse(
+          JSON.stringify(dehydrate(queryClient))
         );
-        /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion, unicorn/prefer-structured-clone */
+        hydrate(hydrated, wire);
         expect(hydrated.getQueryData(options.queryKey)).toStrictEqual({
           ...user,
           name: "Updated",
@@ -403,15 +400,14 @@ describe("createRpcQueryUtils semantic keys", () => {
           keyPrefix: ["app"] as const,
         });
 
-        /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
         const construction = captureKeyError(() =>
           utils.errors.construction.queryKey({
             input: {
-              secret: "do-not-retain" as "expected",
+              // @ts-expect-error Runtime construction rejects a secret outside the literal schema.
+              secret: "do-not-retain",
             },
           })
         );
-        /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
         expect(construction).toMatchObject({
           code: "PayloadConstructionFailed",
           rpcTag: "errors.construction",
@@ -443,15 +439,17 @@ describe("createRpcQueryUtils semantic keys", () => {
   );
 
   it("rejects invalid runtime prefixes before returning a utility tree", () => {
-    const invalidPrefixes: readonly unknown[] = [
+    const invalidPrefixes: readonly (readonly [JsonValue, ...JsonValue[]])[] = [
+      // @ts-expect-error Runtime validation rejects an empty prefix.
       [],
+      // @ts-expect-error Runtime validation rejects undefined prefix values.
       ["app", undefined],
       ["app", Number.NaN],
+      // @ts-expect-error Runtime validation rejects Date prefix values.
       ["app", new Date(0)],
     ];
 
     for (const keyPrefix of invalidPrefixes) {
-      /* oxlint-disable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
       expect(() =>
         createRpcQueryUtils(group, {
           client: () => {
@@ -459,14 +457,13 @@ describe("createRpcQueryUtils semantic keys", () => {
               "Invalid key prefixes must fail before RPC execution"
             );
           },
-          keyPrefix: keyPrefix as readonly [JsonValue, ...JsonValue[]],
+          keyPrefix,
         })
       ).toThrow(
         expect.objectContaining<Partial<EffectRpcQueryConfigError>>({
           code: "InvalidKeyPrefix",
         })
       );
-      /* oxlint-enable typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
     }
   });
 });

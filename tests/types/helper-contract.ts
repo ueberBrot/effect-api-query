@@ -15,7 +15,6 @@ import {
   createHttpApiQueryUtils,
   createRpcQueryUtils,
   skipToken,
-  viewPrefix,
 } from "@ueberbrot/effect-api-query";
 import type {
   EffectHttpApiQueryError,
@@ -29,6 +28,7 @@ import type {
   QueryPolicy,
   RpcQueryUtils,
 } from "@ueberbrot/effect-api-query";
+import { viewPrefix } from "@ueberbrot/effect-api-query/advanced";
 import { Effect, Schema } from "effect";
 import {
   HttpApi,

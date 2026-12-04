@@ -46,6 +46,8 @@ These terms describe how the package builds TanStack Query utilities from Effect
 
 **Ready RPC client**: A tag-keyed (`RpcClient`) or flat (`RpcClient.Flat`) Effect RPC client acquired within a Scope. The default tag-keyed client is the primary shape. The Scope stays alive while an RPC utility tree uses the client. The caller owns the Scope and disposal. _Avoid_: Client factory, owned client
 
+**Layer-owned utility tree**: An RPC or HTTP utility tree that a factory builds from a Layer. It builds its client on first execution and releases the client and Layer resources through `dispose`. _Avoid_: Managed client, owned client
+
 **Ready HTTP API client**: An acquired Effect HttpApiClient. The caller owns its transport, middleware, runtime, and resource lifetime. _Avoid_: URL client, client factory, owned client
 
 **RPC execution error**: An `Error` that the package produces when an RPC Effect returns a failed `Exit`. It identifies the RPC and operation. It preserves the complete Effect `Cause` without retaining the input. _Avoid_: Catch-all adapter error, configuration error

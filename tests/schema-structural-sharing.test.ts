@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/query-core";
 import { Schema, Option } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { schemaStructuralSharing } from "#effect-api-query";
+import { schemaStructuralSharing } from "#effect-api-query/advanced";
 
 import { Reading } from "./types/docs-structural-sharing";
 

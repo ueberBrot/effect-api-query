@@ -6,23 +6,39 @@ import {
   QueryClient,
   QueryObserver,
 } from "@tanstack/query-core";
-import { Context, Deferred, Effect, Equal, Exit, Schema } from "effect";
+import { Cause, Context, Deferred, Effect, Equal, Exit, Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 
 import {
-  acquireQueryOwner,
   configureUtils,
   createRpcQueryUtils,
   EffectRpcQueryError,
   isEffectRpcQueryError,
-  prepareInput,
 } from "#effect-api-query";
 import type { RunPromiseExit, EffectRpcQueryKeyError } from "#effect-api-query";
+import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
 import { captureFailure } from "./fixtures/async";
 import { group, makeClient, makeRpcTestClient } from "./fixtures/effect-rpc";
+import { fakeFlatClient } from "./fixtures/fake-clients";
 
 describe("createRpcQueryUtils execution boundaries", () => {
+  it("reports a client result that is not an Effect as an execution failure", async () => {
+    const utils = createRpcQueryUtils(group, {
+      client: fakeFlatClient(group, () => 42),
+    });
+    const failure = await captureFailure(utils.health.ping.call());
+    expect(isEffectRpcQueryError(failure)).toBe(true);
+    if (!isEffectRpcQueryError(failure)) {
+      return;
+    }
+    expect(Cause.squash(failure.cause)).toStrictEqual(
+      new TypeError(
+        "RPC client returned an unexpected value for tag health.ping"
+      )
+    );
+  });
+
   it.effect("executes unary leaves with raw success and prepared input", () =>
     Effect.gen(function* executeDirectRpc() {
       const client = yield* makeClient();
@@ -523,11 +539,11 @@ describe("createRpcQueryUtils execution boundaries", () => {
           client,
           keyPrefix: ["app"] as const,
         });
-        /* oxlint-disable anti-slop/no-chained-type-assertions, anti-slop/no-known-value-widening, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-        const invalidInput = { value: 42 } as unknown as {
-          readonly value: string;
+        // oxlint-disable-next-line anti-slop/no-known-value-widening
+        const invalidInput: { readonly value: string } = {
+          // @ts-expect-error Runtime construction rejects a numeric value.
+          value: 42,
         };
-        /* oxlint-enable anti-slop/no-chained-type-assertions, anti-slop/no-known-value-widening, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
 
         expect(() =>
           utils.invalid.read.queryOptions({ input: invalidInput })
@@ -821,11 +837,11 @@ describe("createRpcQueryUtils execution boundaries", () => {
       });
 
       const options = utils.profiles.update.mutationOptions();
-      /* oxlint-disable anti-slop/no-chained-type-assertions, anti-slop/no-known-value-widening, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
-      const invalidVariables = { name: 42 } as unknown as {
-        readonly name: string;
+      // oxlint-disable-next-line anti-slop/no-known-value-widening
+      const invalidVariables: { readonly name: string } = {
+        // @ts-expect-error Runtime validation rejects a numeric name.
+        name: 42,
       };
-      /* oxlint-enable anti-slop/no-chained-type-assertions, anti-slop/no-known-value-widening, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion */
       const directExit = yield* Effect.exit(
         client("profiles.update", invalidVariables)
       );

@@ -1,8 +1,8 @@
-import { recoverStream } from "@ueberbrot/effect-api-query";
+import { recoverStream } from "@ueberbrot/effect-api-query/advanced";
 import type {
   RecoverStreamOptions,
   StreamConnectionState,
-} from "@ueberbrot/effect-api-query";
+} from "@ueberbrot/effect-api-query/advanced";
 import { Context, Effect, Schema, Stream } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";

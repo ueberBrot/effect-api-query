@@ -1,13 +1,13 @@
+import type { RunPromiseExit } from "@ueberbrot/effect-api-query";
 import {
   acquireQueryOwner,
   queryEffects,
   QueryClientService,
-} from "@ueberbrot/effect-api-query";
+} from "@ueberbrot/effect-api-query/advanced";
 import type {
   QueryOwner,
-  RunPromiseExit,
   WrapRunnerOptions,
-} from "@ueberbrot/effect-api-query";
+} from "@ueberbrot/effect-api-query/advanced";
 import { Context, Effect } from "effect";
 
 class Environment extends Context.Service<

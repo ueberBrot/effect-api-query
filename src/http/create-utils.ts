@@ -1,22 +1,52 @@
-import { HttpApi } from "effect/http-api";
-import type { HttpApiClient } from "effect/http-api";
+import type { Layer } from "effect";
+import { HttpClient } from "effect/http";
+import { HttpApi, HttpApiClient } from "effect/http-api";
 
+import { makeClientSource, provideLayerContext } from "../core/client-source";
 import type { CheckedConfiguration } from "../core/configure-utils";
-import type { KeyPrefix, OptionalKeyPrefix, RuntimeInput } from "../core/types";
+import type {
+  KeyPrefix,
+  OptionalKeyPrefix,
+  LayerOwnedUtils,
+  RuntimeInput,
+} from "../core/types";
 import { createUtilityTree } from "../core/utility-tree";
+import { EffectHttpApiQueryConfigError } from "./errors";
 import { compileHttpOperations } from "./operation";
 import type {
+  CreateHttpApiQueryUtilsLayerOptions,
   CreateHttpApiQueryUtilsOptions,
+  HttpApiLayerClientOptions,
   HttpApiQueryUtils,
 } from "./types";
 
 /**
  * Derives a frozen TanStack Query utility tree with lazy-memoized leaves from an Effect HttpApi contract.
  *
- * The caller retains ownership of the ready HTTP client, transport, and runtime lifecycle.
+ * Pass a `layer` to let the tree build its client on first use and release it with `dispose`.
+ * Pass a ready client to keep ownership of the client, transport, and runtime lifecycle.
  *
  * @throws {@link EffectHttpApiQueryConfigError} if the prefix, paths, or encoders are invalid.
  */
+export function createHttpApiQueryUtils<
+  const Api extends HttpApi.Constraint,
+  LayerError = never,
+>(
+  api: Api,
+  options: CreateHttpApiQueryUtilsLayerOptions<Api, readonly [], LayerError>
+): LayerOwnedUtils<
+  HttpApiQueryUtils<Api, readonly [], HttpApiClient.ForApi<Api, LayerError>>
+>;
+export function createHttpApiQueryUtils<
+  const Api extends HttpApi.Constraint,
+  const Prefix extends KeyPrefix,
+  LayerError = never,
+>(
+  api: Api,
+  options: CreateHttpApiQueryUtilsLayerOptions<Api, Prefix, LayerError>
+): LayerOwnedUtils<
+  HttpApiQueryUtils<Api, Prefix, HttpApiClient.ForApi<Api, LayerError>>
+>;
 export function createHttpApiQueryUtils<
   const Api extends HttpApi.Constraint,
   Client extends HttpApiClient.ForApi<Api, unknown, unknown>,
@@ -34,8 +64,9 @@ export function createHttpApiQueryUtils<
 ): HttpApiQueryUtils<Api, Prefix, Client>;
 export function createHttpApiQueryUtils(
   api: HttpApi.Constraint,
-  options: {
-    readonly client: object;
+  options: HttpApiLayerClientOptions & {
+    readonly client?: object | undefined;
+    readonly layer?: Layer.Layer<never, unknown> | undefined;
     readonly keyPrefix?: OptionalKeyPrefix | undefined;
     readonly keyEncoders?: object | undefined;
     readonly runtime?: RuntimeInput | undefined;
@@ -44,17 +75,41 @@ export function createHttpApiQueryUtils(
   if (!HttpApi.isHttpApi(api)) {
     throw new TypeError("Expected an Effect HttpApi declaration");
   }
+  const { baseUrl, transformResponse } = options;
+  const source = makeClientSource(options, {
+    service: HttpClient.HttpClient,
+    make: (httpClient, context) =>
+      provideLayerContext(
+        HttpApiClient.makeWith(api, {
+          httpClient: options.transformClient?.(httpClient) ?? httpClient,
+          baseUrl,
+          transformResponse,
+        }),
+        context
+      ),
+    missingService: () =>
+      new EffectHttpApiQueryConfigError(
+        "InvalidHttpClient",
+        "The layer must provide HttpClient.HttpClient",
+        { apiId: api.identifier }
+      ),
+    disposed: () =>
+      new EffectHttpApiQueryConfigError(
+        "UtilsDisposed",
+        "The HTTP utility tree was disposed",
+        { apiId: api.identifier }
+      ),
+  });
   const { operations, errors, keyEncoders } = compileHttpOperations(
     api,
-    options.client,
+    source,
     options.keyEncoders
   );
   return createUtilityTree(operations, {
     prefixOptions: options,
     keyNamespace: ["http", api.identifier],
     keyEncoders,
-    // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-    runtime: options.runtime as RuntimeInput<unknown> | undefined,
+    source,
     errors,
   });
 }

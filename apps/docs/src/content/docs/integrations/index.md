@@ -9,19 +9,20 @@ Pass generated options to your framework's TanStack Query hooks, a QueryClient, 
 
 | Integration | Adapter-specific guidance |
 | --- | --- |
-| [React Query](/effect-api-query/guides/react-query/) | Complete ready-client/provider setup, static options, and shared policies |
+| [React Query](/effect-api-query/guides/react-query/) | Minimal app with a Layer-owned tree, typed error messages, and per-user owners |
 | [Suspense](/effect-api-query/guides/suspense-and-recovery/) | Boundary reset, cached refetch failures, parallel reads, and native cancellation limits |
 | [Vue](/effect-api-query/guides/vue-query/) | Computed options, bounded hook inference, and Vue's `enabled` getter |
 | [Solid](/effect-api-query/guides/solid-query/) | Accessors and defined initial-data overloads |
 | [Svelte](/effect-api-query/guides/svelte-query/) | Reactive accessors and Svelte declaration resolution |
 | [Angular](/effect-api-query/guides/angular-query/) | Signal accessors, injection context, and skipped-query result types |
 | [Router and Start](/effect-api-query/guides/tanstack-start/) | Shared loader/component options and independent SSR resources |
+| [Next.js App Router](/effect-api-query/guides/nextjs/) | Server Component prefetch, `dehydrateQueries`, and `hydrateQueries` in a Client Component |
 
 For provider and rendering details specific to your framework, use its TanStack Query documentation.
 
 ## Rebuild options at the reactive boundary
 
-Acquire the Effect client and create the utility tree once per cache owner. If an input depends on state, call the builder during React render or inside the framework's computed value or accessor.
+Create the utility tree once per cache owner. A Layer-owned tree can live at module level. If an input depends on state, call the builder during React render or inside the framework's computed value or accessor.
 
 Keep [captured input](/effect-api-query/concepts/data-normalization/#keep-captured-inputs-unchanged) unchanged while options can run. Build new options with new input. Mutations receive fresh variables when they run. Rebuild mutation options if their callbacks or settings depend on state.
 
@@ -31,16 +32,16 @@ Give the framework provider or router the QueryClient you use for the cache. Kee
 
 Changing input or removing a component detaches its observer. An abort-aware stream can stop when the last ordinary observer leaves. The ready client determines whether the transport stops too. TanStack's Suspense hooks have their own cancellation limits.
 
-Stop consumers and cancel queries before you release resources. Wait for local finalizers and accepted mutations, then clear the cache and release the client and runtime. See [client lifecycle](/effect-api-query/concepts/client-lifecycle/) for cleanup and [switch cache owners](/effect-api-query/guides/switch-cache-owners/) for identity changes.
+Stop consumers and cancel queries before you release resources. Wait for local finalizers and accepted mutations, then clear the cache. Then call `dispose()` on a Layer-owned tree, or release your ready client and runtime. See [client lifecycle](/effect-api-query/concepts/client-lifecycle/) for cleanup and [switch cache owners](/effect-api-query/guides/switch-cache-owners/) for identity changes.
 
 ## Server rendering and hydration
 
-Give each server request a fresh QueryClient and request-specific clients. Give the browser separate resources. Use equivalent inputs and prefixes to address the same keys on both sides.
+Give each server request a fresh QueryClient. A module-level utility tree can serve every request when its Layer holds no per-user credentials. Otherwise, create a tree per request. The browser has its own QueryClient and tree. Use equivalent inputs and prefixes to address the same keys on both sides.
 
-To transfer ordinary data, see [hydrate unary data](/effect-api-query/guides/hydrate-unary-data/). For pages, metadata, and streams, use [view codecs](/effect-api-query/guides/hydrate-query-views/). Use a [stream snapshot](/effect-api-query/guides/stream-snapshots/) to wait for data and local cleanup before disposing of a request.
+To transfer data, use `dehydrateQueries` and `hydrateQueries` with a contract registry. See [hydrate unary data](/effect-api-query/guides/hydrate-unary-data/) and the [Next.js guide](/effect-api-query/guides/nextjs/). For pages, metadata, and streams, use [view codecs](/effect-api-query/guides/hydrate-query-views/). Use a [stream snapshot](/effect-api-query/guides/stream-snapshots/) to wait for data and local cleanup before disposing of a request.
 
 ## Configure the client and host
 
-Set up transport, authentication, and services before you pass the client to a factory. See [WebSocket clients](/effect-api-query/guides/websocket-clients/), [client lifecycle](/effect-api-query/concepts/client-lifecycle/), and [stream tracing](/effect-api-query/guides/trace-streams/).
+Provide transport, authentication, and services in the Layer, or set them up on a ready client before you pass it to a factory. See [WebSocket clients](/effect-api-query/guides/websocket-clients/), [client lifecycle](/effect-api-query/concepts/client-lifecycle/), and [stream tracing](/effect-api-query/guides/trace-streams/).
 
 For complete hosts and applications, [run the examples](/effect-api-query/examples/).

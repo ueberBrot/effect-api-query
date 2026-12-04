@@ -2,7 +2,9 @@ import { Effect, Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 
 const User = Schema.Struct({ id: Schema.Int, name: Schema.String });
-export const usersRpc = RpcGroup.make(
+const Order = Schema.Struct({ id: Schema.Int, total: Schema.Finite });
+
+const UsersRpcs = RpcGroup.make(
   Rpc.make("users.get", {
     payload: {
       id: Schema.Int,
@@ -17,3 +19,12 @@ export const usersRpc = RpcGroup.make(
     success: User,
   })
 );
+
+const OrdersRpcs = RpcGroup.make(
+  Rpc.make("orders.list", {
+    payload: { userId: Schema.Int },
+    success: Schema.Array(Order),
+  })
+);
+
+export const AppRpcs = UsersRpcs.merge(OrdersRpcs);

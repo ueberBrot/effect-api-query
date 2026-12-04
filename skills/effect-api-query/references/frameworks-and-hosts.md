@@ -4,7 +4,7 @@ Use the [integration overview](https://ueberbrot.github.io/effect-api-query/inte
 
 ## Rebuild captured options from reactive input
 
-Acquire clients and build utilities during app setup. Give the provider the owning QueryClient. Call builders inside the framework's reactive options computation so changes create fresh input, key, and query function. Pass mutation variables when the mutation runs.
+Create the Layer-owned utility tree and the QueryClient at module level. Give the framework's native Query provider that QueryClient. Call builders inside the framework's reactive options computation so changes create fresh input, key, and query function. Pass mutation variables when the mutation runs.
 
 | Framework | Native options construction |
 | --- | --- |
@@ -14,50 +14,62 @@ Acquire clients and build utilities during app setup. Give the provider the owni
 | Svelte | `createQuery(() => rpc.users.read.queryOptions(...))` |
 | Angular | `injectQuery(() => rpc.users.read.queryOptions(...))` inside an injection context |
 
-Reuse the same pattern for pages, metadata, and streams. This factory builds utilities once and returns hooks for components.
+Reuse the same pattern for pages, metadata, and streams. This module builds the tree once and exports hooks for components.
 
 ```ts
 import { useQuery as useSolidQuery } from "@tanstack/solid-query";
 import { useQuery as useVueQuery } from "@tanstack/vue-query";
 import { createRpcQueryUtils, skipToken } from "@ueberbrot/effect-api-query";
-import { Schema } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
-import type { RpcClient } from "effect/rpc";
+import { Layer, Schema } from "effect";
+import { FetchHttpClient } from "effect/http";
+import { Rpc, RpcClient, RpcGroup, RpcSerialization } from "effect/rpc";
 import { computed, ref } from "vue";
 
-export const group = RpcGroup.make(
+const UsersRpcs = RpcGroup.make(
   Rpc.make("users.read", {
     payload: { id: Schema.Int },
     success: Schema.Struct({ id: Schema.Int, name: Schema.String }),
   })
 );
 
-export function makeUserHooks(
-  client: RpcClient.RpcClient<RpcGroup.Rpcs<typeof group>>
-) {
-  const rpc = createRpcQueryUtils(group, { client, keyPrefix: ["users-app"] });
-  return {
-    useVueUser() {
-      const id = ref<number | undefined>(1);
-      const options = computed(() =>
-        rpc.users.read.queryOptions({
-          input: id.value === undefined ? skipToken : { id: id.value },
-          select: (user) => user.name,
-        })
-      );
-      const user = useVueQuery(options);
-      return { id, user };
-    },
-    useSolidUser(id: () => number | undefined) {
-      return useSolidQuery(() => {
-        const value = id();
-        return rpc.users.read.queryOptions({
-          input: value === undefined ? skipToken : { id: value },
-          select: (user) => user.name,
-        });
-      });
-    },
-  };
+const OrdersRpcs = RpcGroup.make(
+  Rpc.make("orders.list", {
+    payload: { userId: Schema.Int },
+    success: Schema.Array(Schema.Struct({ id: Schema.Int })),
+  })
+);
+
+export const AppRpcs = UsersRpcs.merge(OrdersRpcs);
+
+const protocol = RpcClient.layerProtocolHttp({
+  url: "http://localhost:3000/rpc",
+}).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]));
+
+const rpc = createRpcQueryUtils(AppRpcs, {
+  keyPrefix: ["users-app"],
+  layer: protocol,
+});
+
+export function useVueUser() {
+  const id = ref<number | undefined>(1);
+  const options = computed(() =>
+    rpc.users.read.queryOptions({
+      input: id.value === undefined ? skipToken : { id: id.value },
+      select: (user) => user.name,
+    })
+  );
+  const user = useVueQuery(options);
+  return { id, user };
+}
+
+export function useSolidUser(id: () => number | undefined) {
+  return useSolidQuery(() => {
+    const value = id();
+    return rpc.users.read.queryOptions({
+      input: value === undefined ? skipToken : { id: value },
+      select: (user) => user.name,
+    });
+  });
 }
 ```
 
@@ -77,7 +89,11 @@ Use the Vite proxy for same-origin access to the standalone API. For direct cros
 
 To enable user deletion and shared workflow writes in the runnable demos, set `EXAMPLE_WRITE_TOKEN` on the server and enter it under **Demo write access** on the same origin. The server verifies the credential and issues a short-lived HttpOnly session.
 
-For React 18 or 19, import `createQueryUtilsContext`, `QueryOwnerProvider`, or `useQueryOwner` from `@ueberbrot/effect-api-query/react`. The subpath uses optional React and React Query peers. Use native Query hooks. The provider's QueryClient boundary remounts observers when the client changes. If the host already provides the cache, set `provideQueryClient={false}`. App code calls `owner.dispose()` on retirement. Strict Mode and Activity effect cleanup do not retire the owner. See the [complete React setup](https://ueberbrot.github.io/effect-api-query/guides/react-query/#acquire-and-mount-the-client).
+In React 18 or 19, render TanStack's `QueryClientProvider` with the module-level QueryClient. Components call native hooks such as `useQuery(http.users.get.queryOptions({ input }))`. The library needs no provider. Never call the tree's `dispose()` from a component or an effect cleanup. See the [minimal React app](https://ueberbrot.github.io/effect-api-query/guides/react-query/#build-a-minimal-app).
+
+Use the `@ueberbrot/effect-api-query/react` subpath only for per-user caches and owner swaps. Start an owner with `acquireQueryOwner` from `@ueberbrot/effect-api-query/advanced`, then expose it with `createQueryUtilsContext`, `QueryOwnerProvider`, or `useQueryOwner`. The subpath uses optional React and React Query peers. The provider's QueryClient boundary remounts observers when the client changes. If the host already provides the cache, set `provideQueryClient={false}`. App code calls `owner.dispose()` on retirement. Strict Mode and Activity effect cleanup do not retire the owner. See [per-user caches and owner swaps](https://ueberbrot.github.io/effect-api-query/guides/react-query/#per-user-caches-and-owner-swaps). If one QueryClient serves every user, clear it on sign-out or put a safe user identifier in `keyPrefix` instead.
+
+For Next.js App Router, share one module-level tree and contract registry between Server and Client Components. Give each server render its own QueryClient and keep one in the browser. Prefetch in a Server Component, send `dehydrateQueries` output, and restore it with `hydrateQueries` before the client reads the cache. Keep per-user credentials out of a server tree's Layer. See [Next.js App Router](https://ueberbrot.github.io/effect-api-query/guides/nextjs/).
 
 Wrap the React error boundary and Suspense in `QueryErrorResetBoundary`. On retry, reset both error states. If a background refetch fails while data exists, the screen can still render that data. Show the error locally after fetching stops, or explicitly throw it for boundary recovery.
 
@@ -99,10 +115,10 @@ Match the site's version badge to the installed package before applying its exam
 
 Choose the transport your application already owns.
 
-- HTTP RPC needs a ready client in a live Scope and matching serialization. Follow [RPC setup](rpc.md).
+- HTTP RPC needs a protocol Layer with matching serialization, or a ready client in a live Scope. Follow [RPC setup](rpc.md).
 - With a shared WebSocket, unary and stream requests keep distinct keys and cancellation. Retire the old owner before replacing connections. Set reconnect, backoff, authentication, and replay in the app. Wait for a server acknowledgement if you need proof of cleanup.
 - Server-local RPC can use public decoded messages inside the request Scope. Server-owned services define authority. Use a schema-aware protocol when wire validation or codec effects matter.
-- A browser window or dedicated worker owns its client, runtime, Scope, and cache. Configure cross-host transport, authentication, and synchronization separately. Wait for worker cleanup before termination.
+- A module-level server tree can serve many requests if its Layer holds no per-user credentials. Give each request its own QueryClient. A browser window or dedicated worker owns its client, runtime, Scope, and cache. Configure cross-host transport, authentication, and synchronization separately. Wait for worker cleanup before termination.
 
 The app supplies transport batching, platform services, and providers. Execution guards use same-realm `instanceof`. Across realms, transfer a safe error DTO.
 

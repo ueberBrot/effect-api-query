@@ -1,13 +1,15 @@
 import {
   createContractHydrationRegistry,
-  createHydrationRegistry,
   createRpcQueryUtils,
-  queryViewCodec,
 } from "@ueberbrot/effect-api-query";
 import type {
   HydrationRegistry,
   RuntimeInput,
 } from "@ueberbrot/effect-api-query";
+import {
+  createHydrationRegistry,
+  queryViewCodec,
+} from "@ueberbrot/effect-api-query/advanced";
 import { Context, Effect, Schema } from "effect";
 import { Sse } from "effect/encoding";
 import {
@@ -168,9 +170,10 @@ createContractHydrationRegistry(rpcGroup, {
   keyPrefix: [],
 });
 
+declare const mutableKeyPrefix: string[];
 // @ts-expect-error keyPrefix rejects mutable string[]
 createContractHydrationRegistry(rpcGroup, {
-  keyPrefix: ["app"] as string[],
+  keyPrefix: mutableKeyPrefix,
 });
 
 // @ts-expect-error keyPrefix rejects explicit undefined

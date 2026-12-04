@@ -1,8 +1,9 @@
-import { Effect, Predicate } from "effect";
+import { Array as EffectArray, Effect, Predicate } from "effect";
 import type { Cause } from "effect";
-import type { HttpClientResponse } from "effect/http";
 import type { HttpApi } from "effect/http-api";
 
+import type { ClientSource } from "../core/client-source";
+import { isCallback } from "../core/configure";
 import {
   freezeMetadata,
   prepareMetadataExecution,
@@ -10,18 +11,22 @@ import {
 import type {
   MutationOperation,
   StreamingOperation,
-  RuntimeKeyEncoder,
   TreeErrors,
   UnaryOperation,
 } from "../core/operation";
 import {
   EffectHttpApiQueryConfigError,
+  EffectHttpApiQueryEmptyStreamError,
   EffectHttpApiQueryError,
 } from "./errors";
-import type { HttpApiEndpointIdentity } from "./errors";
+import type {
+  EffectHttpApiQueryConfigErrorCode,
+  HttpApiEndpointIdentity,
+  HttpApiOperation,
+} from "./errors";
 import { createHttpRequest } from "./request";
 import type { HttpRequestDescription } from "./request";
-import { createHttpStreamPreparation } from "./streamed-query";
+import { createHttpStreamSource } from "./streamed-query";
 import type { HttpSseDecoderOptions } from "./types";
 
 type HttpOperation = (
@@ -32,18 +37,7 @@ type HttpOperation = (
   readonly identity: HttpApiEndpointIdentity;
 };
 
-type RuntimeHttpMethod<Mode extends "decoded-only" | "decoded-and-response"> = (
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  this: unknown,
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type
-  request: Record<string, unknown> & { readonly responseMode: Mode }
-) => Effect.Effect<
-  Mode extends "decoded-and-response"
-    ? readonly [unknown, HttpClientResponse.HttpClientResponse]
-    : unknown,
-  unknown,
-  unknown
->;
+type ResponseMode = "decoded-only" | "decoded-and-response";
 
 export interface CompiledHttpOperations {
   readonly operations: readonly (
@@ -52,7 +46,7 @@ export interface CompiledHttpOperations {
     | StreamingOperation
   )[];
   readonly errors: TreeErrors;
-  readonly keyEncoders: ReadonlyMap<string, RuntimeKeyEncoder>;
+  readonly keyEncoders: ReadonlyMap<string, unknown>;
 }
 
 interface HttpEndpointDescription {
@@ -106,61 +100,88 @@ const describeHttpEndpoints = (
   return descriptions;
 };
 
+const httpOperationErrors = (identity: HttpApiEndpointIdentity) => ({
+  config: (code: EffectHttpApiQueryConfigErrorCode, message: string) =>
+    new EffectHttpApiQueryConfigError(code, message, identity),
+  execution: (operation: HttpApiOperation, cause: Cause.Cause<unknown>) =>
+    new EffectHttpApiQueryError(identity, operation, cause),
+  emptyStream: () => new EffectHttpApiQueryEmptyStreamError(identity),
+});
+
+const endpointTarget = (
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters
+  client: unknown,
+  topLevel: boolean,
+  groupId: string
+  // oxlint-disable-next-line anti-slop/no-unknown-returns
+): unknown => {
+  if (topLevel) {
+    return client;
+  }
+  return Predicate.hasProperty(client, groupId) ? client[groupId] : undefined;
+};
+
 const extractHttpEndpoints = (
   api: HttpApi.Top,
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  client: unknown
+  source: ClientSource<unknown>
 ): readonly HttpOperation[] => {
   const operations: HttpOperation[] = [];
   for (const { identity, topLevel, request } of describeHttpEndpoints(api)) {
-    let target = client;
-    if (!topLevel) {
-      target = Predicate.hasProperty(client, identity.groupId)
-        ? client[identity.groupId]
-        : undefined;
-    }
-    const invoke = <Mode extends "decoded-only" | "decoded-and-response">(
+    const invokeOn = (
+      // oxlint-disable-next-line anti-slop/no-unknown-parameters
+      target: unknown,
       // oxlint-disable-next-line anti-slop/no-unknown-parameters
       requestInput: unknown,
-      responseMode: Mode,
+      responseMode: ResponseMode,
       sseOptions?: HttpSseDecoderOptions
     ) => {
       const method = Predicate.hasProperty(target, identity.endpoint)
         ? target[identity.endpoint]
         : undefined;
-      if (method === undefined) {
+      if (!isCallback(method)) {
         throw new TypeError(
           `Missing HTTP client endpoint ${identity.endpoint}`
         );
       }
-      // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-      const call = method as RuntimeHttpMethod<Mode>;
-      const decodedRequest: Parameters<typeof call>[0] = {
+      const decodedRequest = {
         responseMode,
         ...(sseOptions === undefined ? undefined : { sseOptions }),
+        ...(Predicate.isObject(requestInput)
+          ? Object.fromEntries(
+              request.parts.flatMap((part) =>
+                part in requestInput ? [[part, requestInput[part]]] : []
+              )
+            )
+          : undefined),
       };
-      if (Predicate.isObject(requestInput)) {
-        for (const part of request.parts) {
-          if (part in requestInput) {
-            decodedRequest[part] = requestInput[part];
-          }
-        }
+      // oxlint-disable-next-line anti-slop/no-reflect-apply
+      const result = Reflect.apply(method, target, [decodedRequest]);
+      if (!Effect.isEffect(result)) {
+        throw new TypeError(
+          `HTTP client endpoint ${identity.endpoint} must return an Effect`
+        );
       }
-      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context, anti-slop/no-reflect-apply
-      return Reflect.apply(call, target, [decodedRequest]);
+      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+      return result;
     };
+    const invoke = source.bindEffect((client) => {
+      const target = endpointTarget(client, topLevel, identity.groupId);
+      return (
+        // oxlint-disable-next-line anti-slop/no-unknown-parameters
+        requestInput: unknown,
+        responseMode: ResponseMode,
+        sseOptions?: HttpSseDecoderOptions
+        // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+      ) => invokeOn(target, requestInput, responseMode, sseOptions);
+    });
+    const errors = httpOperationErrors(identity);
     const common = {
       identity,
       id: JSON.stringify([identity.groupId, identity.endpoint]),
       path: topLevel
         ? [identity.endpoint]
         : [identity.groupId, identity.endpoint],
-      unsupportedQueryHash: (option: "queryKeyHashFn" | "queryHash") =>
-        new EffectHttpApiQueryConfigError(
-          "UnsupportedQueryHash",
-          `${option} must be configured through QueryClient defaults`,
-          identity
-        ),
+      errors,
       takeOptions: () => null,
     };
     if (request.kind === "Streaming") {
@@ -168,8 +189,8 @@ const extractHttpEndpoints = (
         ...common,
         ...request,
         kind: "Streaming",
-        prepareStream: createHttpStreamPreparation(
-          identity,
+        stream: createHttpStreamSource(
+          errors.config,
           request.stream,
           (requestInput, sseOptions) =>
             // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
@@ -197,18 +218,26 @@ const extractHttpEndpoints = (
                       Effect.map(
                         // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
                         invoke(requestInput, "decoded-and-response"),
-                        ([data, response]) =>
-                          freezeMetadata({
+                        (result) => {
+                          const [data, response] = EffectArray.isArray(result)
+                            ? result
+                            : [];
+                          if (
+                            !Predicate.hasProperty(response, "status") ||
+                            !Predicate.hasProperty(response, "headers")
+                          ) {
+                            throw new TypeError(
+                              `HTTP client endpoint ${identity.endpoint} must return its decoded value and response`
+                            );
+                          }
+                          return freezeMetadata({
                             data: data === undefined ? null : data,
                             status: response.status,
                             headers: response.headers,
-                          })
+                          });
+                        }
                       ),
-                    executionError: (
-                      operation: "metadata",
-                      cause: Cause.Cause<unknown>
-                    ) =>
-                      new EffectHttpApiQueryError(identity, operation, cause),
+                    errors,
                   },
                   options,
                   runPromiseExit,
@@ -217,8 +246,6 @@ const extractHttpEndpoints = (
                 ),
             }
           : undefined),
-        executionError: (operation, cause) =>
-          new EffectHttpApiQueryError(identity, operation, cause),
       });
     }
   }
@@ -277,14 +304,13 @@ const httpTreeErrors = (
 
 export const compileHttpOperations = (
   api: HttpApi.Top,
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  client: unknown,
+  source: ClientSource<unknown>,
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
   suppliedEncoders: unknown
 ): CompiledHttpOperations => {
-  const operations = extractHttpEndpoints(api, client);
+  const operations = extractHttpEndpoints(api, source);
   const errors = httpTreeErrors(api, operations);
-  const keyEncoders = new Map<string, RuntimeKeyEncoder>();
+  const keyEncoders = new Map<string, unknown>();
   if (Predicate.isObject(suppliedEncoders)) {
     const entries = Object.entries(suppliedEncoders);
     if (entries.length > 0) {
@@ -304,11 +330,7 @@ export const compileHttpOperations = (
         }
 
         for (const [endpoint, encoder] of Object.entries(endpoints)) {
-          keyEncoders.set(
-            JSON.stringify([groupId, endpoint]),
-            // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion
-            encoder as RuntimeKeyEncoder
-          );
+          keyEncoders.set(JSON.stringify([groupId, endpoint]), encoder);
         }
       }
     }

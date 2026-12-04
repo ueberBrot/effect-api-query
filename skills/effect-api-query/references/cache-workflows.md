@@ -6,11 +6,11 @@ Build the QueryClient and utilities once per owner. Register global defaults, th
 
 ```ts
 import { QueryClient } from "@tanstack/query-core";
+import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
 import {
   createQueryFilter,
-  createRpcQueryUtils,
   viewPrefix,
-} from "@ueberbrot/effect-api-query";
+} from "@ueberbrot/effect-api-query/advanced";
 import { Effect, Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
@@ -61,7 +61,7 @@ export function userCache(
 }
 ```
 
-Use `createQueryFilter` to bind a leaf and view to a projection into the actual key shape. By default, the projection takes the leaf's input. Annotate its parameter for a scalar or partial input. Return strict JSON. The helper copies and freezes it without running the constructor or filling defaults.
+Use `createQueryFilter` from the advanced subpath to bind a leaf and view to a projection into the actual key shape. By default, the projection takes the leaf's input. Annotate its parameter for a scalar or partial input. Return strict JSON. The helper copies and freezes it without running the constructor or filling defaults.
 
 `everyLocale` matches the encoded string ID for all locales. The concrete key fills in `locale: 'en'`. Match the output of the active encoder. Default HTTP keys keep request labels and lowercase headers. If an encoder returns only a scalar, use a broad prefix or exact key.
 
@@ -77,13 +77,26 @@ On a queryable leaf, omit `view` to select all views. Pass `{ view, input }` wit
 
 Use `leaf.call({ input, signal })` to run a unary RPC or buffered HTTP endpoint outside the cache. Omit input for an inputless leaf. Pass a prepared input only to its originating queryable leaf or a configured or tracked copy. For buffered multipart HTTP, pass the decoded request with its `FormData` payload.
 
-Use `rpcOptions` to pass headers or context to a unary RPC. `call` uses the leaf runtime and follows query-owner tracking. It preserves successful `undefined` and wraps a failed Exit with operation `"call"`. HTTP uses decoded-only mode.
+Use `rpcOptions` to pass headers or context to a unary RPC. `call` uses the tree's Layer or runtime and follows query-owner tracking. It preserves successful `undefined` and wraps a failed Exit with operation `"call"`. HTTP uses decoded-only mode.
 
-Use `leaf.effect({ input })` to compose the ready client's Effect. Provide any services and run it in the app. Both methods skip Query view policies. Use the stream views for streaming leaves.
+Use `leaf.effect({ input })` to compose the client's Effect. In a Layer-owned tree, the returned Effect already has the Layer context and needs no services. With a ready client, provide any services and run it in the app. Both methods skip Query view policies. Use the stream views for streaming leaves.
 
 ## Classify execution failures
 
-Use `findDeclaredError(error, tag)` to get an Effect Option for one tagged failure. Use `matchDeclaredError(error, handlers, orElse)` to handle selected tags. The fallback receives the original error for unmatched tags, defects, interruptions, composite Causes, and other errors.
+Use `getDeclaredError(error)` to read the single typed failure, or `undefined`, and narrow it as a discriminated union. It accepts `null`, so pass `query.error` directly. `InferDeclaredError<typeof leaf>` names the union, including client, Layer, and typed transport errors.
+
+In this fragment, `user` is a query result for an RPC that declares a tagged `NotFound` error with an `id` field.
+
+```ts
+import { getDeclaredError } from "@ueberbrot/effect-api-query";
+
+const failure = getDeclaredError(user.error);
+if (failure?._tag === "NotFound") {
+  console.log(`No user has ID ${failure.id}`);
+}
+```
+
+In Effect code, use `findDeclaredError(error, tag)` to get an Effect Option for one tagged failure. Use `matchDeclaredError(error, handlers, orElse)` to handle selected tags. The fallback receives the original error for unmatched tags, defects, interruptions, composite Causes, and other errors.
 
 Pass `retryExecutionError({ shouldRetry, maxRetries })` as the TanStack `retry` predicate. `shouldRetry` receives the single typed failure and the zero-based failure count. The default limit is three retries. The predicate stops on defects, interrupts, composite Causes, and unwrapped errors.
 
@@ -203,7 +216,7 @@ Type-check a call with selection, conditional input, or local optimistic context
 
 ## Share equivalent decoded values
 
-Keep native sharing by default. For immutable decoded class instances, dates, or collections, follow [share decoded values](https://ueberbrot.github.io/effect-api-query/guides/share-decoded-values/). Use `schemaStructuralSharing(Reading, { equivalence: Schema.toEquivalence(Reading) })` for a single decoded record. Compare meaningful extra state in the equivalence.
+Keep native sharing by default. For immutable decoded class instances, dates, or collections, follow [share decoded values](https://ueberbrot.github.io/effect-api-query/guides/share-decoded-values/). Import `schemaStructuralSharing` from `@ueberbrot/effect-api-query/advanced`. Use `schemaStructuralSharing(Reading, { equivalence: Schema.toEquivalence(Reading) })` for a single decoded record. Compare meaningful extra state in the equivalence.
 
 The helper compares array positions and keeps whole class instances. Equivalent values reuse the previous reference. For unknown fields that need reference equality, use `Schema.overrideToEquivalence(() => Equivalence.strictEqual())`. Keep compared data unchanged. Plain objects and dense arrays need enumerable string data properties for Schema validation. Shared acyclic references are valid. Incoming cycles through supported containers throw before validation or equivalence. Both callbacks must run synchronously without services.
 
@@ -232,7 +245,7 @@ A cursor records local acceptance of an invalidation request. Replay ordered eve
 
 ## Replace an owner in order
 
-Use safe identities in `keyPrefix`, including tenant, user, backend, session, or permission generation if they affect data. Keep credentials out of keys. Capture and unmount the old owner, stop admission, cancel queries, and wait for accepted mutations and local cleanup. Release resources before acquiring and mounting a replacement.
+Use safe identities in `keyPrefix`, including tenant, user, backend, session, or permission generation if they affect data. Keep credentials out of keys. To replace a Layer-owned tree after logout or a tenant switch, cancel its queries, wait for accepted work, await `dispose()`, then create the new tree. Capture and unmount the old owner, stop admission, cancel queries, and wait for accepted mutations and local cleanup. Release resources before acquiring and mounting a replacement.
 
 Remount consumers even when identity stays the same because hooks can retain the old QueryClient. Guard late commit, rollback, and settlement callbacks.
 
@@ -248,7 +261,7 @@ See [cache filters](https://ueberbrot.github.io/effect-api-query/guides/cache-fi
 
 ## Compose cache operations in Effect
 
-Provide the existing QueryClient as `QueryClientService` with `Effect.provideService` or a Layer. With a query owner, provide `owner.queryClient` and pass utility trees through `owner.trackUtils` so retirement drains query work.
+Import `queryEffects`, `QueryClientService`, and `QueryClientOperationError` from `@ueberbrot/effect-api-query/advanced`. Provide the existing QueryClient as `QueryClientService` with `Effect.provideService` or a Layer. With a query owner, provide `owner.queryClient` and pass utility trees through `owner.trackUtils` so retirement drains query work.
 
 Use `query` or `infiniteQuery` with generated options. Both apply `select` to the result and cache the decoded data. Set `staleTime: "static"` to reuse existing data. Use `prefetch` or `prefetchInfinite` to warm the cache without surfacing query failures. For the first publication from an open stream, use `streamSnapshot` with an idle, unobserved key.
 
@@ -260,7 +273,7 @@ Interrupt the fiber to stop its wait on shared work. Use `cancel` to stop the sh
 
 ## Opt in to query owner setup
 
-Use `acquireQueryOwner` to create independent query and mutation caches and register resources. Supplied caches contribute their callback configuration. Await each `setup.acquire(start, release)` in order. Releases run in reverse order, even if setup fails. Use `setup.borrow(value)` when the caller retains ownership.
+Use `acquireQueryOwner` from `@ueberbrot/effect-api-query/advanced` to create independent query and mutation caches and register resources. Supplied caches contribute their callback configuration. Await each `setup.acquire(start, release)` in order. Releases run in reverse order, even if setup fails. Use `setup.borrow(value)` when the caller retains ownership.
 
 Call `setup.trackUtils(utils)` or `owner.trackUtils(utils)` once. This tracks the leaf runner, full query functions including stream pulls, and generated mutation functions. Apply `configureUtils` in either order. Use `owner.wrapRunner(runtime)` for custom execution outside the tree, and pass `{ interruptOnRetire: true }` when a custom Effect should interrupt on owner retirement without a caller `AbortSignal`. See [React setup](https://ueberbrot.github.io/effect-api-query/guides/react-query/) and [retirement](https://ueberbrot.github.io/effect-api-query/guides/switch-cache-owners/#opt-in-owner-helper).
 
@@ -272,7 +285,7 @@ For custom work tracked with `runQuery`, forward the native signal. Disposal ign
 
 ## Scoped event consumption
 
-Run `runQueryEvents(owner, source, options, runtime)` with your source and optional recovery. Pass a `ManagedRuntime` with no layer acquisition errors, or a `RunPromiseExit` function. Map events to exact updates and filter invalidation. The helper supplies the owner's cache to the source and hooks. It awaits each handler. Inspect the complete Exit. Admission or runner rejection stays a rejected Promise.
+Run `runQueryEvents(owner, source, options, runtime)` from the advanced subpath with your source and optional recovery. Pass a `ManagedRuntime` with no layer acquisition errors, or a `RunPromiseExit` function. Map events to exact updates and filter invalidation. The helper supplies the owner's cache to the source and hooks. It awaits each handler. Inspect the complete Exit. Admission or runner rejection stays a rejected Promise.
 
 Keep the runner signal-aware and await its finalizers. Retirement stops consumption, backoff, and refresh. Use the original owner's guard for external writes. If refresh starts native queries, use the owner's tracked utilities. See [scoped event consumption](https://ueberbrot.github.io/effect-api-query/guides/scoped-event-cache/).
 
@@ -280,7 +293,7 @@ Recovery advances before downstream handling. A handler failure stops delivery. 
 
 ## Invalidate queries from Effect Reactivity
 
-Bind Reactivity keys to colocated `queryFilter` results with `bindReactivityInvalidation`. Use the filters from the target utility tree to preserve its key prefix. Provide the cache as `QueryClientService` and the Reactivity service used by the writer. Bind inside the request or browser owner's Scope.
+Bind Reactivity keys to colocated `queryFilter` results with `bindReactivityInvalidation` from `@ueberbrot/effect-api-query/advanced`. Use the filters from the target utility tree to preserve its key prefix. Provide the cache as `QueryClientService` and the Reactivity service used by the writer. Bind inside the request or browser owner's Scope.
 
 Use the same array key on both sides for exact matches, such as `["users:1"]`. A record like `{ users: [1] }` also matches the group name, so it can trigger other `users` bindings. Use separate Reactivity instances when owners need separate events. Declare `Reactivity.Keys` in application code.
 

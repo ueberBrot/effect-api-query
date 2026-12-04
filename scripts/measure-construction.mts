@@ -18,8 +18,8 @@ import {
   configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
-  prepareInput,
 } from "#effect-api-query";
+import { prepareInput } from "#effect-api-query/advanced";
 
 import { packageVersion } from "./performance/common.mts";
 

@@ -2,9 +2,9 @@ import { QueryCache } from "@tanstack/query-core";
 import type { QueryKey } from "@tanstack/query-core";
 import {
   configureUtils,
-  createQueryFilter,
   createRpcQueryUtils,
 } from "@ueberbrot/effect-api-query";
+import { createQueryFilter } from "@ueberbrot/effect-api-query/advanced";
 import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";

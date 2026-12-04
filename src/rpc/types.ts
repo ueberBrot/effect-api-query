@@ -1,5 +1,13 @@
 import type { DataTag, QueryKey } from "@tanstack/query-core";
-import type { Context, Effect, Schema, SchemaAST, Stream, Types } from "effect";
+import type {
+  Context,
+  Effect,
+  Layer,
+  Schema,
+  SchemaAST,
+  Stream,
+  Types,
+} from "effect";
 import type { Headers } from "effect/http";
 import type { Rpc, RpcClient, RpcGroup, RpcSchema } from "effect/rpc";
 
@@ -19,6 +27,7 @@ import type {
   JsonValue,
   KeyBuilder,
   KeyEncoderRequirement,
+  KeyPrefixOption,
   OptionalKeyPrefix,
   PathsFromTags,
   QueryData,
@@ -375,10 +384,29 @@ export type DirectPayload<R extends Rpc.Any> =
   | PreparedInput<Rpc.PayloadConstructor<R>>;
 
 /** The key and option builders exposed at one unary RPC path. */
+/** Where the services of a leaf's client Effect come from: the caller, or the tree's Layer. */
+export type RpcServiceSource = "client" | "layer";
+
+export type RpcLeafEffect<
+  R extends Rpc.Any,
+  ClientError,
+  ServiceSource extends RpcServiceSource,
+> = ServiceSource extends "layer"
+  ? RpcClient.RpcClient.Result<
+      R,
+      ClientError,
+      false,
+      false
+    > extends Effect.Effect<infer A, infer E, infer _Services>
+    ? Effect.Effect<A, E>
+    : never
+  : RpcClient.RpcClient.Result<R, ClientError, false, false>;
+
 export interface RpcQueryLeaf<
   R extends Rpc.Any,
   Prefix extends readonly JsonValue[],
   ClientError,
+  ServiceSource extends RpcServiceSource = "client",
 > {
   /** Runs the RPC through the leaf's runtime and returns its raw success value. */
   readonly call: DirectCall<
@@ -388,10 +416,10 @@ export interface RpcQueryLeaf<
     RpcOptionsInput
   >;
 
-  /** Returns the client Effect for the RPC with its original errors and services. */
+  /** Returns the client Effect for the RPC with its original errors. A Layer-owned tree provides its services. */
   readonly effect: (
     ...args: DirectArgs<DirectPayload<R>, PayloadlessRpc<R>, RpcOptionsInput>
-  ) => RpcClient.RpcClient.Result<R, ClientError, false, false>;
+  ) => RpcLeafEffect<R, ClientError, ServiceSource>;
 
   /** Builds a semantic, data-tagged infinite-query key from constructor input. */
   readonly infiniteKey: InfiniteKeyBuilder<R, Prefix, ClientError>;
@@ -465,6 +493,7 @@ export type PathTree<
   Entry extends PathEntry,
   Prefix extends readonly JsonValue[],
   ClientError,
+  ServiceSource extends RpcServiceSource = "client",
   Path extends readonly string[] = readonly [],
   Groups extends Record<string, PathEntry> = GroupedPathEntries<Entry>,
   RootKey extends readonly JsonValue[] = UtilityRootKey<
@@ -479,7 +508,7 @@ export type PathTree<
     ? [Descendants] extends [never]
       ? Groups[Head]["rpc"] extends infer R extends Rpc.Any
         ? StreamingRpc<R> extends never
-          ? RpcQueryLeaf<R, Prefix, ClientError>
+          ? RpcQueryLeaf<R, Prefix, ClientError, ServiceSource>
           : RpcStreamLeaf<R, Prefix, ClientError>
         : never
       : {
@@ -491,6 +520,7 @@ export type PathTree<
           Descendants,
           Prefix,
           ClientError,
+          ServiceSource,
           readonly [...Path, Head],
           GroupedPathEntries<Descendants>,
           RootKey
@@ -567,6 +597,7 @@ export type RpcQueryUtils<
   Group extends RpcGroup.Any,
   Prefix extends OptionalKeyPrefix = readonly [],
   ClientError = never,
+  ServiceSource extends RpcServiceSource = "client",
 > = {
   readonly [rpcQueryClientError]?: ClientError;
   readonly [utilityPaths]?: PathsFromTags<RpcsOf<Group>["_tag"]>;
@@ -574,7 +605,7 @@ export type RpcQueryUtils<
   readonly key: () => UtilityRootKey<Prefix, readonly ["rpc"]>;
   /** Builds native filters for descendant queries. */
   readonly queryFilter: BranchQueryFilter;
-} & PathTree<RpcPathEntry<RpcsOf<Group>>, Prefix, ClientError>;
+} & PathTree<RpcPathEntry<RpcsOf<Group>>, Prefix, ClientError, ServiceSource>;
 
 export type NeedsKeyEncoder<R extends Rpc.Any> = [
   PayloadSchema<R>["EncodingServices"],
@@ -625,15 +656,6 @@ export type RpcRunnerOption<Group extends RpcGroup.Any> = RunnerRequirement<
   Rpc.ServicesClient<RpcsOf<Group>>
 >;
 
-export type RpcKeyPrefixOption<Prefix extends OptionalKeyPrefix> = [
-  Prefix,
-] extends [readonly []]
-  ? { readonly keyPrefix?: never }
-  : {
-      /** A non-empty JSON-safe tuple that namespaces every generated key. */
-      readonly keyPrefix: Prefix;
-    };
-
 /** Configuration for deriving a utility tree from an Effect RPC group. */
 export type CreateRpcQueryUtilsOptions<
   Group extends RpcGroup.Any,
@@ -642,7 +664,7 @@ export type CreateRpcQueryUtilsOptions<
 > = {
   /** A ready tag-keyed or flat RPC client whose Scope remains owned by the caller. */
   readonly client: ReadyRpcClient<RpcsOf<Group>, ClientError>;
-} & RpcKeyPrefixOption<Prefix> &
+} & KeyPrefixOption<Prefix> &
   KeyEncoderOption<Group> &
   RpcRunnerOption<Group>;
 
@@ -653,6 +675,35 @@ export type CreateRpcQueryUtilsClientOptions<
 > = {
   /** A ready tag-keyed or flat RPC client whose Scope remains owned by the caller. */
   readonly client: Client;
-} & RpcKeyPrefixOption<Prefix> &
+} & KeyPrefixOption<Prefix> &
   KeyEncoderOption<Group> &
   RpcRunnerOption<Group>;
+
+/** Options passed to `RpcClient.make` when a factory builds the client from a Layer. */
+export interface RpcLayerClientOptions {
+  readonly spanPrefix?: string | undefined;
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type
+  readonly spanAttributes?: Record<string, unknown> | undefined;
+  readonly disableTracing?: boolean | undefined;
+}
+
+/** Services the Layer must provide to build an RPC client for a group. */
+export type RpcLayerServices<Group extends RpcGroup.Any> =
+  | RpcClient.Protocol
+  | Rpc.MiddlewareClient<RpcsOf<Group>>
+  | Rpc.ServicesClient<RpcsOf<Group>>;
+
+/** Configuration for deriving a utility tree that builds and owns its RPC client. */
+export type CreateRpcQueryUtilsLayerOptions<
+  Group extends RpcGroup.Any,
+  Prefix extends OptionalKeyPrefix,
+  LayerError,
+> = {
+  /** Provides the RPC protocol and every service the client needs. */
+  readonly layer: Layer.Layer<RpcLayerServices<Group>, LayerError>;
+  /** Options for `RpcClient.make`. */
+  readonly clientOptions?: RpcLayerClientOptions | undefined;
+  readonly client?: never;
+  readonly runtime?: never;
+} & KeyPrefixOption<Prefix> &
+  KeyEncoderOption<Group>;

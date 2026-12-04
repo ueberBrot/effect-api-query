@@ -2,10 +2,10 @@ import type { QueryClient, QueryExecuteOptions } from "@tanstack/query-core";
 import {
   createHttpApiQueryUtils,
   createRpcQueryUtils,
-  fetchStreamSnapshot,
   skipToken,
 } from "@ueberbrot/effect-api-query";
-import type { StreamSnapshotOptions } from "@ueberbrot/effect-api-query";
+import { fetchStreamSnapshot } from "@ueberbrot/effect-api-query/advanced";
+import type { StreamSnapshotOptions } from "@ueberbrot/effect-api-query/advanced";
 import { Schema } from "effect";
 import {
   HttpApi,

@@ -1,6 +1,6 @@
 # Simplify factory setup and query owner tracking
 
-Status: Accepted. Partially amends [ADR 0007](0007-keep-the-core-factory-lifecycle-neutral.md), [ADR 0008](0008-use-flat-prefix-matchable-key-tuples.md), and [ADR 0040](0040-add-opt-in-query-owner-retirement.md).
+Status: Accepted. Partially amends [ADR 0007](0007-keep-the-core-factory-lifecycle-neutral.md), [ADR 0008](0008-use-flat-prefix-matchable-key-tuples.md), and [ADR 0040](0040-add-opt-in-query-owner-retirement.md). Partially amended by [ADR 0060](0060-let-factories-own-a-layer-built-client.md) for Layer-owned utility trees.
 
 ## Context
 
