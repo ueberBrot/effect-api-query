@@ -80,6 +80,24 @@ describe("snapshot helpers", () => {
     expect(cached?.summary()).toBe("Ada 1: 10 credits");
   });
 
+  it("ignores the QueryClient serializer defaults", async () => {
+    const rpc = await makeTree();
+    const registry = createContractHydrationRegistry(group);
+    const broken = {
+      dehydrate: { serializeData: () => "serialized" },
+      hydrate: { deserializeData: () => "deserialized" },
+    };
+    const server = new QueryClient({ defaultOptions: broken });
+    await server.query(rpc.profile.read.queryOptions({ input: { id: 2 } }));
+    const state = await dehydrateQueries(server, registry);
+    const browser = new QueryClient({ defaultOptions: broken });
+    await hydrateQueries(browser, registry, structuredClone(state));
+    const cached = browser.getQueryData(
+      rpc.profile.read.queryKey({ input: { id: 2 } })
+    );
+    expect(cached).toBeInstanceOf(Profile);
+  });
+
   it("rejects an unknown entry without changing the cache", async () => {
     const registry = createContractHydrationRegistry(group);
     const browser = new QueryClient();

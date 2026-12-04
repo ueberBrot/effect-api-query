@@ -170,9 +170,10 @@ createContractHydrationRegistry(rpcGroup, {
   keyPrefix: [],
 });
 
+declare const mutableKeyPrefix: string[];
 // @ts-expect-error keyPrefix rejects mutable string[]
 createContractHydrationRegistry(rpcGroup, {
-  keyPrefix: ["app"] as string[],
+  keyPrefix: mutableKeyPrefix,
 });
 
 // @ts-expect-error keyPrefix rejects explicit undefined

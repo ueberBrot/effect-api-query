@@ -24,6 +24,9 @@ Import these values and types from `@ueberbrot/effect-api-query`.
 | `CreateHttpApiQueryUtilsLayerOptions`, `HttpApiLayerClientOptions` | Option types for the HTTP Layer form. |
 | `CreateRpcQueryUtilsOptions` | Option type for the RPC factory. |
 | `RpcQueryUtils` | Generated utility-tree type. |
+| `ReadyRpcClient` | Tag-keyed or flat RPC client accepted by the ready-client form. |
+| `UnaryRpcOptions`, `StreamingRpcOptions` | Request-local RPC options for unary and streaming leaves. |
+| `HttpApiQueryUtils`, `CreateHttpApiQueryUtilsOptions`, `HttpApiKeyEncoder` | HTTP utility-tree type, ready-client option type, and HTTP key-encoder type. |
 | `configureUtils` | Configure policies and ordered interceptors on a tree, branch, or leaf. |
 | `defineRpcPolicy`, `defineHttpApiPolicy` | Check reusable policy maps against contracts before acquiring clients. |
 | `UtilsConfiguration`, `ConfiguredUtils` | Type configuration and the configured utility tree. |
@@ -36,7 +39,8 @@ Import these values and types from `@ueberbrot/effect-api-query`.
 | `retryExecutionError`, `RetryExecutionErrorOptions` | Build a bounded Query retry predicate for single typed failures. |
 | `createContractHydrationRegistry` | Derive hydration codecs from an RPC group or HttpApi without a client. |
 | `dehydrateQueries`, `hydrateQueries` | Encode and decode a snapshot with a registry whose codecs need no services. |
-| `HydrationCodec`, `HydrationRegistry`, `HydrationCodecError` | Type codec registration, snapshot preparation, and registration failures. |
+| `HydrationCodec`, `HydrationRegistry`, `HydrationRegistryEntry`, `HydrationCodecError`, `HydrationCodecErrorCode` | Type codec registration, snapshot preparation, and registration failures. |
+| `RpcContractHydrationOptions`, `RpcContractHydrationViews`, `HttpContractHydrationOptions`, `HttpContractHydrationViews`, `HttpMetadataHydrationConfig` | Type the options of `createContractHydrationRegistry`. |
 | `InferInput` | Derives operation input from a generated leaf. |
 | `InferQueryData`, `InferQueryError` | Derive cached data and failures for a supported query view. |
 | `InferMutationData`, `InferMutationError` | Derive a buffered mutation's result and execution error. |
@@ -48,6 +52,8 @@ Import these values and types from `@ueberbrot/effect-api-query`.
 | `EffectRpcQueryError` | Failed RPC `Exit` with its Effect `Cause`. |
 | `EffectRpcQueryEmptyStreamError` | Live stream completed without a value. |
 | `isEffectRpcQueryError` | Runtime guard for RPC execution errors. |
+| `EffectHttpApiQueryConfigError`, `EffectHttpApiQueryKeyError`, `EffectHttpApiQueryError`, `EffectHttpApiQueryEmptyStreamError` | HTTP counterparts of the RPC error classes. |
+| `isEffectHttpApiQueryError` | Runtime guard for HTTP execution errors. |
 | `RuntimeInput`, `RunPromiseExit` | Factory runtime input and runner function type with optional abort signal. |
 | `KeyEncoder` | Synchronous semantic key-encoder type. |
 | `JsonValue` | Immutable strict-JSON key value. |
@@ -55,6 +61,8 @@ Import these values and types from `@ueberbrot/effect-api-query`.
 | `SkipToken` | Type of the exported skip sentinel. |
 | `EffectRpcQueryConfigErrorCode` | Stable configuration error-code union. |
 | `EffectRpcQueryKeyErrorCode` | Stable key error-code union. |
+| `EffectHttpApiQueryConfigErrorCode`, `EffectHttpApiQueryKeyErrorCode` | Stable HTTP error-code unions. |
+| `KeyPrefix`, `OptionalKeyPrefix` | Key prefix types for the factories. |
 
 ## Advanced subpath
 
@@ -71,7 +79,8 @@ Import these values and types from `@ueberbrot/effect-api-query/advanced`.
 | `QueryFilterEncoder`, `QueryFilterOptions` | Types partial projections and native filter conditions. |
 | `createHydrationRegistry`, `hydrationCallbacks` | Combine registries or codecs, and build native serialization callbacks for one view. |
 | `queryViewCodec`, `infiniteQueryCodec` | Bind paired Schema codecs to a leaf view or infinite pages and page parameters. |
-| `prepareInput` | Reuse owner-bound input preparation explicitly. |
+| `HydrationCodec`, `HydrationRegistryEntry` | Codec and registry entry types, also exported from the root. |
+| `prepareInput`, `PreparedInput` | Reuse owner-bound input preparation explicitly. The type is also exported from the root. |
 | `consumeEvents`, `ConsumeEventsOptions` | Consume events sequentially with start and exit callbacks. |
 | `runQueryEvents` | Run sequential event handlers and recovery against a retiring query owner's native cache. |
 | `queryEffects`, `QueryClientService` | Compose native cache operations in Effect with the existing application QueryClient. |

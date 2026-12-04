@@ -148,9 +148,9 @@ if (declared?._tag === "Missing") {
   const id: number = declared.id;
   void id;
 }
-const declaredFromLeaf: InferDeclaredError<typeof rpc.read> | undefined =
-  declared;
-void declaredFromLeaf;
+true satisfies Assert<
+  Equal<typeof declared, InferDeclaredError<typeof rpc.read> | undefined>
+>;
 const api = HttpApi.make("usability").add(
   HttpApiGroup.make("users").add(
     HttpApiEndpoint.get("read", "/users/:id", {

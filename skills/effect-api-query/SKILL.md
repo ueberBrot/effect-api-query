@@ -139,7 +139,7 @@ Read the reference for the task at hand.
 - Catch configuration and key preparation failures where you build the tree or options. Incompatible hashing can also fail during stream execution.
 - Read a contract-declared failure with `getDeclaredError(query.error)`. It accepts `null` and returns the single typed failure, or `undefined` for other errors, defects, interruptions, and composite Causes. Name the union with `InferDeclaredError<typeof leaf>`.
 - Use `isEffectApiQueryError` for failed Effect Exits from either adapter and `getExecutionCause` to read the original Cause. Runner rejections without an Exit pass through.
-- A Layer that fails to build rejects every execution with the Layer error in the Cause, and its type joins the error union. The tree keeps the failed result, so create a new tree to retry. A Layer that lacks the protocol or `HttpClient` at runtime fails with an `InvalidRpcClient` or `InvalidHttpClient` configuration defect.
+- A Layer that fails to build rejects every execution with the Layer error in the Cause, and its type joins the error union. The tree releases the failed build, and the next execution builds the Layer again. After `dispose()`, executions fail with a `UtilsDisposed` configuration defect. A Layer that lacks the protocol or `HttpClient` at runtime fails with an `InvalidRpcClient` or `InvalidHttpClient` configuration defect.
 - Before disposal, stop consumers, cancel queries, and wait for local stream cleanup, pending preparation, and accepted mutations. Native cancellation can settle before finalizers finish. Use an application command protocol to stop server work.
 
 ## Verify before handoff

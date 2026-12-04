@@ -1,13 +1,20 @@
 import {
+  configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
   type InferQueryError,
   type OwnedUtils,
   type RpcQueryUtils,
 } from "@ueberbrot/effect-api-query";
+import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import { type Cause, type Context, Layer, Schema } from "effect";
 import type { HttpClient } from "effect/http";
-import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import {
+  HttpApi,
+  type HttpApiClient,
+  HttpApiEndpoint,
+  HttpApiGroup,
+} from "effect/http-api";
 import {
   Rpc,
   type RpcClient,
@@ -111,4 +118,37 @@ http.users.get.queryOptions({ input: { params: { id: 1 } } });
 createHttpApiQueryUtils(api, {
   // @ts-expect-error The Layer must provide an HttpClient.
   layer: unrelated,
+});
+
+createRpcQueryUtils(group, {
+  // @ts-expect-error The Layer form owns its runtime.
+  layer: protocol,
+  runtime: async (effect) => {
+    throw new Error(String(effect));
+  },
+});
+
+declare const httpApiClient: HttpApiClient.ForApi<typeof api>;
+createHttpApiQueryUtils(api, {
+  // @ts-expect-error The Layer form owns its client.
+  layer: httpClient,
+  client: httpApiClient,
+});
+
+declare const failingHttpClient: Layer.Layer<HttpClient.HttpClient, "offline">;
+const failingHttp = createHttpApiQueryUtils(api, { layer: failingHttpClient });
+type HttpLayerFailure =
+  InferQueryError<typeof failingHttp.users.get> extends {
+    readonly cause: Cause.Cause<infer Failure>;
+  }
+    ? Failure
+    : never;
+true satisfies Assert<"offline" extends HttpLayerFailure ? true : false>;
+
+const configured = configureUtils(rpc, { query: { staleTime: 1 } });
+true satisfies Assert<Equal<typeof configured.dispose, () => Promise<void>>>;
+void acquireQueryOwner(async (setup) => {
+  const tracked = setup.trackUtils(rpc);
+  true satisfies Assert<Equal<typeof tracked.dispose, () => Promise<void>>>;
+  return tracked;
 });

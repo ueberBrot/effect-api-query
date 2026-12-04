@@ -4,7 +4,7 @@ import {
   hydrate,
 } from "@tanstack/query-core";
 import type { DehydratedState, QueryClient } from "@tanstack/query-core";
-import { Cause, Effect, Exit } from "effect";
+import { Cause, Effect, Exit, Function } from "effect";
 
 import type { HydrationRegistry } from "./hydration";
 
@@ -25,10 +25,10 @@ export const dehydrateQueries = async (
   registry: HydrationRegistry<unknown>
 ): Promise<DehydratedState> => {
   const snapshot = dehydrate(queryClient, {
+    serializeData: Function.identity,
     shouldDehydrateMutation: () => false,
     shouldDehydrateQuery: (query) =>
       defaultShouldDehydrateQuery(query) &&
-      query.state.error === null &&
       query.state.fetchFailureReason === null &&
       registry.matches(query.queryKey),
   });
@@ -46,5 +46,9 @@ export const hydrateQueries = async (
   state: DehydratedState
 ): Promise<void> => {
   const queries = await run(registry.decodeQueries(state.queries));
-  hydrate(queryClient, { ...state, queries });
+  hydrate(
+    queryClient,
+    { ...state, queries },
+    { defaultOptions: { deserializeData: Function.identity } }
+  );
 };

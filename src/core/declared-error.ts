@@ -80,7 +80,7 @@ const singleExecutionFailure = <Error>(error: Error) => {
  */
 export function getDeclaredError<Error>(
   error: Error
-): FailureOf<Error> | undefined;
+): ExecutionFailure<Error> | undefined;
 export function getDeclaredError<Error>(error: Error) {
   return Option.getOrUndefined(singleExecutionFailure(error));
 }

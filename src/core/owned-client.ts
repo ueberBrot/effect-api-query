@@ -1,4 +1,4 @@
-import { Effect, Layer, ManagedRuntime, Scope } from "effect";
+import { Cause, Effect, Layer, ManagedRuntime, Scope } from "effect";
 import type { Context } from "effect";
 
 export interface ReadyOwnedClient<Client> {
@@ -18,32 +18,61 @@ export interface OwnedClient<Client, Error> {
   readonly dispose: () => Promise<void>;
 }
 
+interface Generation<Client, Error> {
+  readonly runtime: ManagedRuntime.ManagedRuntime<never, Error>;
+  readonly acquire: Effect.Effect<ReadyOwnedClient<Client>, Error>;
+}
+
 export const ownClient = <Client, LayerError, MakeError>(
   layer: Layer.Layer<never, LayerError>,
   make: (
     context: Context.Context<never>
-  ) => Effect.Effect<Client, MakeError, Scope.Scope>
+  ) => Effect.Effect<Client, MakeError, Scope.Scope>,
+  disposedError: () => Error
 ): OwnedClient<Client, LayerError | MakeError> => {
   const candidate: unknown = layer;
   if (!Layer.isLayer(candidate)) {
     throw new TypeError("layer must be an Effect Layer");
   }
-  const runtime = ManagedRuntime.make(layer);
-  const acquire = Effect.runSync(
-    Effect.cached(
-      runtime.contextEffect.pipe(
-        Effect.flatMap((context) =>
-          make(context).pipe(
-            Scope.provide(runtime.scope),
-            Effect.map((client) => ({ client, context }))
-          )
+  const start = (): Generation<Client, LayerError | MakeError> => {
+    const runtime = ManagedRuntime.make(layer);
+    const build = runtime.contextEffect.pipe(
+      Effect.flatMap((context) =>
+        make(context).pipe(
+          Scope.provide(runtime.scope),
+          Effect.map((client) => ({ client, context }))
         )
       )
-    )
-  );
+    );
+    return { runtime, acquire: Effect.runSync(Effect.cached(build)) };
+  };
+  let disposed = false;
+  let current = start();
+  const retire = async (failed: Generation<Client, LayerError | MakeError>) => {
+    if (!disposed && current === failed) {
+      current = start();
+    }
+    await failed.runtime.dispose();
+  };
+  const acquire = Effect.suspend(() => {
+    if (disposed) {
+      return Effect.die(disposedError());
+    }
+    const generation = current;
+    return generation.acquire.pipe(
+      Effect.tapCause((cause) =>
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.void
+          : Effect.promise(async () => retire(generation))
+      )
+    );
+  });
   return {
     acquire,
-    dispose: async () => runtime.dispose(),
+    dispose: async () => {
+      disposed = true;
+      await current.runtime.dispose();
+    },
   };
 };
 

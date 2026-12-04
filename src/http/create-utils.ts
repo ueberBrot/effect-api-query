@@ -88,27 +88,35 @@ export function createHttpApiQueryUtils(
       );
     }
     const { baseUrl, transformResponse } = options;
-    // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-    const owned = ownClient(options.layer, (context) =>
-      Option.match(Context.getOption(context, HttpClient.HttpClient), {
-        onNone: () =>
-          Effect.die(
-            new EffectHttpApiQueryConfigError(
-              "InvalidHttpClient",
-              "The layer must provide HttpClient.HttpClient",
-              { apiId: api.identifier }
-            )
-          ),
-        onSome: (httpClient) =>
-          provideLayerContext(
-            HttpApiClient.makeWith(api, {
-              httpClient: options.transformClient?.(httpClient) ?? httpClient,
-              baseUrl,
-              transformResponse,
-            }),
-            context
-          ),
-      })
+    const owned = ownClient(
+      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+      options.layer,
+      (context) =>
+        Option.match(Context.getOption(context, HttpClient.HttpClient), {
+          onNone: () =>
+            Effect.die(
+              new EffectHttpApiQueryConfigError(
+                "InvalidHttpClient",
+                "The layer must provide HttpClient.HttpClient",
+                { apiId: api.identifier }
+              )
+            ),
+          onSome: (httpClient) =>
+            provideLayerContext(
+              HttpApiClient.makeWith(api, {
+                httpClient: options.transformClient?.(httpClient) ?? httpClient,
+                baseUrl,
+                transformResponse,
+              }),
+              context
+            ),
+        }),
+      () =>
+        new EffectHttpApiQueryConfigError(
+          "UtilsDisposed",
+          "The HTTP utility tree was disposed",
+          { apiId: api.identifier }
+        )
     );
     // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
     source = { _tag: "Owned", acquire: owned.acquire };

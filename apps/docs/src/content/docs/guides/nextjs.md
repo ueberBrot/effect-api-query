@@ -32,7 +32,7 @@ export const makeQueryClient = () =>
   new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
 ```
 
-The tree builds its HTTP client on the first request. The server process and each browser tab each get one tree. On the server, the tree serves every request, so keep per-user credentials out of its Layer. It lives as long as the server process. In the browser, it lives as long as the page. Neither needs `dispose()`.
+The tree builds its HTTP client on the first request. Each module graph that imports `api.ts` gets its own tree, so the server can hold more than one. Each browser tab gets one tree. On the server, a tree serves every request, so keep per-user credentials out of its Layer. It lives as long as the server process. In the browser, it lives as long as the page. Neither needs `dispose()`.
 
 `registry` derives a [hydration codec](/effect-api-query/guides/hydrate-query-views/) for each endpoint from the contract. It encodes values that JSON cannot carry, such as Schema classes, bigint values, and bytes. Its codecs need no services, so the Promise helpers can run them.
 

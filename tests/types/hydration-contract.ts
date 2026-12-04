@@ -198,3 +198,21 @@ Effect.runPromise(
 
 void serviceCodec;
 void exactServices;
+
+true satisfies Assert<
+  Equal<ReturnType<typeof snapshotQueries>, Promise<string>>
+>;
+true satisfies Assert<
+  Equal<ReturnType<typeof dehydrateQueries>, Promise<DehydratedState>>
+>;
+true satisfies Assert<Equal<ReturnType<typeof hydrateSnapshot>, Promise<void>>>;
+declare const snapshotClient: QueryClient;
+// @ts-expect-error Promise snapshots accept only service-free encoding codecs.
+void dehydrateQueries(snapshotClient, serviceRegistry);
+// @ts-expect-error Promise hydration accepts only service-free decoding codecs.
+void hydrateQueries(snapshotClient, serviceRegistry, {
+  queries: [],
+  mutations: [],
+});
+// @ts-expect-error hydrateQueries requires a dehydrated state.
+void hydrateQueries(snapshotClient, contractRegistry, { queries: "invalid" });

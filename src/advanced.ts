@@ -16,6 +16,7 @@ export {
   infiniteQueryCodec,
   queryViewCodec,
 } from "./core/hydration";
+export type { HydrationCodec, HydrationRegistryEntry } from "./core/hydration";
 /** Resumes application-owned streams after a cursor. @api public */
 export { recoverStream } from "./core/stream-recovery";
 export type {
@@ -25,6 +26,7 @@ export type {
 } from "./core/stream-recovery";
 /** Reuses one leaf's normalized input and key. @api public */
 export { prepareInput } from "./core/prepared-input";
+export type { PreparedInput } from "./core/prepared-input";
 /** Consumes and publishes domain events. @api public */
 export { consumeEvents } from "./core/consume-events";
 export type { ConsumeEventsOptions } from "./core/consume-events";

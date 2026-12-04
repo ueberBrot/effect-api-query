@@ -106,10 +106,10 @@ skills:
         source: src/advanced.ts
         priority: HIGH
         status: active
-      - mistake: Retry a failed Layer build on the same tree
-        mechanism: The tree keeps the failed Layer result and rejects every later execution with the same Cause.
-        wrong_pattern: Refetch after a Layer construction failure and expect the client to build again.
-        correct_pattern: Fix the Layer input and create a new tree. Dispose the old tree if it acquired resources.
+      - mistake: Keep using a Layer-owned tree after dispose
+        mechanism: Dispose closes the runtime for good. Every later execution fails with a UtilsDisposed configuration defect; only a failed Layer build is retried.
+        wrong_pattern: Dispose the shared tree on logout and keep rendering components that read it.
+        correct_pattern: Create the replacement tree before disposing the old one, and switch components to the new tree.
         source: docs/adr/0060-let-factories-own-a-layer-built-client.md
         priority: MEDIUM
         status: active

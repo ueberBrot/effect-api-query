@@ -16,7 +16,7 @@ The factory call is synchronous and does not connect, so you can create the tree
 
 In a browser app, the tree lives as long as the page. You do not close it. The tree also has `dispose(): Promise<void>` for the few cases that need cleanup. See [when to call dispose()](#when-to-call-dispose).
 
-If the Layer fails to build, executions reject with `EffectRpcQueryError` or `EffectHttpApiQueryError`. The Layer error is inside the Cause. The tree keeps the failed result, so create a new tree to try again. The inferred error types include the Layer error. If the Layer type is correct but the protocol or `HttpClient` is missing at runtime, the Cause contains a defect. The defect is `EffectRpcQueryConfigError` with code `InvalidRpcClient`, or `EffectHttpApiQueryConfigError` with code `InvalidHttpClient`.
+If the Layer fails to build, executions reject with `EffectRpcQueryError` or `EffectHttpApiQueryError`. The Layer error is inside the Cause. The tree releases the failed build, so the next execution builds the Layer again. TanStack retries can therefore recover from a temporary failure. After `dispose()`, every execution fails with a `UtilsDisposed` configuration defect. The inferred error types include the Layer error. If the Layer type is correct but the protocol or `HttpClient` is missing at runtime, the Cause contains a defect. The defect is `EffectRpcQueryConfigError` with code `InvalidRpcClient`, or `EffectHttpApiQueryConfigError` with code `InvalidHttpClient`.
 
 ## When to call dispose()
 

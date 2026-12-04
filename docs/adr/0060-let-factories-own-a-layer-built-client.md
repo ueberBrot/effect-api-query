@@ -14,7 +14,7 @@ Construction stays synchronous. The factory wraps the Layer in a `ManagedRuntime
 
 The root of a Layer-owned tree has `dispose`. It disposes the runtime, which closes the client and every Layer resource. Repeated calls share one outcome. Configured copies keep the same `dispose`. A top-level contract path named `dispose` is a path collision in this form only.
 
-Layer failures stay in the execution error's Cause, and the error type includes the Layer error. Passing `layer` with `client` or `runtime` is a type error and throws `TypeError`. A Layer that lacks the protocol or `HttpClient` fails execution with `InvalidRpcClient` or `InvalidHttpClient`.
+Layer failures stay in the execution error's Cause, and the error type includes the Layer error. A failed build releases its runtime, and the next execution builds the Layer again. Concurrent first executions share one build. After `dispose`, executions fail with `UtilsDisposed`. Passing `layer` with `client` or `runtime` is a type error and throws `TypeError`. A Layer that lacks the protocol or `HttpClient` fails execution with `InvalidRpcClient` or `InvalidHttpClient`.
 
 The ready-client form is unchanged.
 

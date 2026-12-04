@@ -128,10 +128,9 @@ const annotatedUnprefixedFlat: RpcQueryUtils<
 > = unprefixedFlatRpc;
 void [annotatedUnprefixedObject, annotatedUnprefixedFlat];
 
+declare const defaultPrefixClient: RpcClient.RpcClient<Rpcs, never>;
 const defaultPrefixAnnotation: RpcQueryUtils<typeof rpcGroup> =
-  createRpcQueryUtils(rpcGroup, {
-    client: {} as RpcClient.RpcClient<Rpcs, never>,
-  });
+  createRpcQueryUtils(rpcGroup, { client: defaultPrefixClient });
 void defaultPrefixAnnotation;
 
 const prefixedObjectRpc = createRpcQueryUtils(rpcGroup, {
@@ -241,10 +240,16 @@ createRpcQueryUtils(rpcGroup, {
   keyPrefix: undefined,
 });
 declare const neverErrorObjectClient: RpcClient.RpcClient<Rpcs, never>;
-// @ts-expect-error explicit prefix generic without keyPrefix is rejected
-createRpcQueryUtils<typeof rpcGroup, readonly ["app"]>(rpcGroup, {
+createRpcQueryUtils<typeof rpcGroup, readonly ["app"], never>(rpcGroup, {
   client: neverErrorObjectClient,
+  keyPrefix: ["app"],
 });
+const rpcOptionsWithoutPrefix = { client: neverErrorObjectClient };
+createRpcQueryUtils<typeof rpcGroup, readonly ["app"], never>(
+  rpcGroup,
+  // @ts-expect-error explicit prefix generic without keyPrefix is rejected
+  rpcOptionsWithoutPrefix
+);
 
 const httpApi = HttpApi.make("accounts").add(
   HttpApiGroup.make("users").add(
@@ -280,10 +285,16 @@ createHttpApiQueryUtils(httpApi, {
 });
 // @ts-expect-error explicit undefined is rejected under exactOptionalPropertyTypes
 createHttpApiQueryUtils(httpApi, { client: httpClient, keyPrefix: undefined });
-createHttpApiQueryUtils<typeof httpApi, readonly ["app"]>(httpApi, {
+createHttpApiQueryUtils<typeof httpApi, readonly ["app"], typeof httpClient>(
+  httpApi,
+  { client: httpClient, keyPrefix: ["app"] }
+);
+const httpOptionsWithoutPrefix = { client: httpClient };
+createHttpApiQueryUtils<typeof httpApi, readonly ["app"], typeof httpClient>(
+  httpApi,
   // @ts-expect-error explicit prefix generic without keyPrefix is rejected
-  client: httpClient,
-});
+  httpOptionsWithoutPrefix
+);
 
 declare const okRuntime: ManagedRuntime.ManagedRuntime<ServiceDep, never>;
 declare const failingRuntime: ManagedRuntime.ManagedRuntime<

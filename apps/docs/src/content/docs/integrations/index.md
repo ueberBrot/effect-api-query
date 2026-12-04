@@ -36,7 +36,7 @@ Stop consumers and cancel queries before you release resources. Wait for local f
 
 ## Server rendering and hydration
 
-Give each server request a fresh QueryClient and request-specific clients. Give the browser separate resources. Use equivalent inputs and prefixes to address the same keys on both sides.
+Give each server request a fresh QueryClient. A module-level utility tree can serve every request when its Layer holds no per-user credentials. Otherwise, create a tree per request. The browser has its own QueryClient and tree. Use equivalent inputs and prefixes to address the same keys on both sides.
 
 To transfer data, use `dehydrateQueries` and `hydrateQueries` with a contract registry. See [hydrate unary data](/effect-api-query/guides/hydrate-unary-data/) and the [Next.js guide](/effect-api-query/guides/nextjs/). For pages, metadata, and streams, use [view codecs](/effect-api-query/guides/hydrate-query-views/). Use a [stream snapshot](/effect-api-query/guides/stream-snapshots/) to wait for data and local cleanup before disposing of a request.
 

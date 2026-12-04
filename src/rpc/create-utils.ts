@@ -109,22 +109,29 @@ export function createRpcQueryUtils(
     throw new TypeError("Expected an Effect RPC group with a request map");
   }
   const { clientOptions } = options;
-  // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-  const owned = ownClient(options.layer, (context) =>
-    Option.match(Context.getOption(context, RpcClient.Protocol), {
-      onNone: () =>
-        Effect.die(
-          new EffectRpcQueryConfigError(
-            "InvalidRpcClient",
-            "The layer must provide RpcClient.Protocol"
-          )
-        ),
-      onSome: (protocol) =>
-        RpcClient.make(group, { ...clientOptions, flatten: true }).pipe(
-          Effect.provideContext(context),
-          Effect.provideService(RpcClient.Protocol, protocol)
-        ),
-    })
+  const owned = ownClient(
+    // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+    options.layer,
+    (context) =>
+      Option.match(Context.getOption(context, RpcClient.Protocol), {
+        onNone: () =>
+          Effect.die(
+            new EffectRpcQueryConfigError(
+              "InvalidRpcClient",
+              "The layer must provide RpcClient.Protocol"
+            )
+          ),
+        onSome: (protocol) =>
+          RpcClient.make(group, { ...clientOptions, flatten: true }).pipe(
+            Effect.provideContext(context),
+            Effect.provideService(RpcClient.Protocol, protocol)
+          ),
+      }),
+    () =>
+      new EffectRpcQueryConfigError(
+        "UtilsDisposed",
+        "The RPC utility tree was disposed"
+      )
   );
   return buildRpcTree(group, options, {
     // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context

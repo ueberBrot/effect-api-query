@@ -100,3 +100,5 @@ const hydrateProfile = (queryClient: QueryClient, json: string): void =>
   hydrate(queryClient, JSON.parse(json), {
     defaultOptions: { deserializeData: Schema.decodeUnknownSync(Profile) },
   });
+
+void [sendProfiles, receiveProfiles];
