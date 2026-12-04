@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "99d80e5f31cc72eb9e60ce2572d82b0e0a8768a27eeffbadab72754b4c15478a",
+      "fingerprint": "1f9f0bc13d7584ff581f9f334f0b3ecfcf693a4435e9e1e222518cb9796b1634",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "96ca160e75d8f242705c5799bdc2d9fbf0d36344fa43d2dd5a06199a53ce7186",
@@ -241,7 +241,7 @@
         "scripts/verify-docs-version.mts": "58f63de6f871726a5bef8b70d1de7fad591374c52823e3cf60a160a9f37541e8",
         "scripts/verify-packed-consumer.mts": null,
         "scripts/version-packages.mts": "9111d806ff39aa4de6d485ec72a0a9bc5f7feb4bd8694a3e7187c7cd6abf9c54",
-        "skills/effect-api-query/SKILL.md": "cc16e853c408725e3de4cadebbc0d7a866fba37602a5ee77a37f3fadd294c655",
+        "skills/effect-api-query/SKILL.md": "6ae12254410027fb48fae6b05a53cc8273a5aa46e59cb60ca70e28f07680186e",
         "skills/effect-api-query/references/cache-workflows.md": "63b32d8a27f09debf7064fd661670d84d7e0639edba0c8dfa15539f893013811",
         "skills/effect-api-query/references/frameworks-and-hosts.md": "939e5640a46c813744e9f5838ecfe0d91321bf0cfb8f193160b2b2cb14d72672",
         "skills/effect-api-query/references/http.md": "25ad6797c45f046addba6052cfe36c0da76019661baa41fb166932fb25ecc0c3",
@@ -468,21 +468,21 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "220226f147e8e259e2be7053e8e80dd0a893f745",
-      "outcome": "no-change",
-      "reason": "Internal refactors: stream policy options are returned instead of mutated, undefined key encoders are ignored for both adapters, and the key-prefix option fragment is shared. Guidance unchanged.",
+      "head": "66a068fda8446ec771f8a670af572025103013fe",
+      "outcome": "updated",
+      "reason": "Set the skill library_version and skill tree version to 0.10.0, the release that ships the pending changesets.",
       "evidence": [
-        "Changed: src/core/operation.ts, src/core/streamed-query.ts, src/core/types.ts, src/core/utility-tree.ts, src/http/types.ts, src/rpc/create-utils.ts, src/rpc/types.ts, tests/create-rpc-query-utils-configuration.test.ts, tests/http-semantic-keys.test.ts at 220226f147e8e259e2be7053e8e80dd0a893f745"
+        "Changed: skills/effect-api-query/SKILL.md at 66a068fda8446ec771f8a670af572025103013fe"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "7eaf8117df22abd34c4700324fa24eba45c814b85a04c4b985b274eeae88c759",
+      "fingerprint": "87362c81c5a05290307246d3a03e4685554470971845ec785914dc7312f53d99",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "96ca160e75d8f242705c5799bdc2d9fbf0d36344fa43d2dd5a06199a53ce7186",
         "_artifacts/domain_map.yaml": "fa7f8702cc1b2931ea570efb89e7c3b8edba4e903f4f103ae3b0624d06e2912a",
-        "_artifacts/skill_spec.md": "2bdd3117b168ddd83a60e6cb11911d9e12fe4739c40fdcb31b147653b220175f",
-        "_artifacts/skill_tree.yaml": "7c846f20cd6b984afc1050d75f68e22456fb5ea318fb6f81c48aea02777bde0d",
+        "_artifacts/skill_spec.md": "537890fb635c9cb9b48de6451aefbc5c1581e9aa2da26763965536377547a059",
+        "_artifacts/skill_tree.yaml": "21b494553e0e7257913460bc2baefb9e977b6cc499f31f4bfa665e75a8b0c6ad",
         "apps/docs/astro.config.mts": "cdca223eff49b220a428b9a0e97f89b0a1c7ce76a20dfb332a036f1008e3adc0",
         "apps/docs/src/content/docs/concepts/client-lifecycle.md": "cceffa275853b6c96f91657770e5ea770ba45a33ef411be7cde8dd70770302a5",
         "apps/docs/src/content/docs/concepts/data-normalization.md": "742d428e16998d9a36caca902dcee5759c750db6b1ba75cad93f113c60542545",
@@ -717,7 +717,7 @@
         "scripts/verify-docs-version.mts": "58f63de6f871726a5bef8b70d1de7fad591374c52823e3cf60a160a9f37541e8",
         "scripts/verify-packed-consumer.mts": null,
         "scripts/version-packages.mts": "9111d806ff39aa4de6d485ec72a0a9bc5f7feb4bd8694a3e7187c7cd6abf9c54",
-        "skills/effect-api-query/SKILL.md": "cc16e853c408725e3de4cadebbc0d7a866fba37602a5ee77a37f3fadd294c655",
+        "skills/effect-api-query/SKILL.md": "6ae12254410027fb48fae6b05a53cc8273a5aa46e59cb60ca70e28f07680186e",
         "skills/effect-api-query/references/cache-workflows.md": "63b32d8a27f09debf7064fd661670d84d7e0639edba0c8dfa15539f893013811",
         "skills/effect-api-query/references/frameworks-and-hosts.md": "939e5640a46c813744e9f5838ecfe0d91321bf0cfb8f193160b2b2cb14d72672",
         "skills/effect-api-query/references/http.md": "25ad6797c45f046addba6052cfe36c0da76019661baa41fb166932fb25ecc0c3",
@@ -944,11 +944,11 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "220226f147e8e259e2be7053e8e80dd0a893f745",
-      "outcome": "no-change",
-      "reason": "Internal refactors: stream policy options are returned instead of mutated, undefined key encoders are ignored for both adapters, and the key-prefix option fragment is shared. Guidance unchanged.",
+      "head": "66a068fda8446ec771f8a670af572025103013fe",
+      "outcome": "updated",
+      "reason": "Set the skill library_version and skill tree version to 0.10.0, the release that ships the pending changesets.",
       "evidence": [
-        "Changed: src/core/operation.ts, src/core/streamed-query.ts, src/core/types.ts, src/core/utility-tree.ts, src/http/types.ts, src/rpc/create-utils.ts, src/rpc/types.ts, tests/create-rpc-query-utils-configuration.test.ts, tests/http-semantic-keys.test.ts at 220226f147e8e259e2be7053e8e80dd0a893f745"
+        "Changed: _artifacts/skill_spec.md, _artifacts/skill_tree.yaml, skills/effect-api-query/SKILL.md at 66a068fda8446ec771f8a670af572025103013fe"
       ]
     },
     "source:vite.config.ts": {

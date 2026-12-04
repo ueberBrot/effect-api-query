@@ -8,7 +8,7 @@ metadata:
     Derive typed TanStack Query keys and options from Effect RPC and HTTP contracts through a Layer-owned utility tree or a ready client, preserving cache identity, typed filters and execution policies, decoded query views, registered hydration codecs, stream recovery, native framework behavior, and explicit resource lifetime.
   type: core
   library: "@ueberbrot/effect-api-query"
-  library_version: "0.8.0"
+  library_version: "0.10.0"
 sources:
   - "**/examples/contracts/src/*.ts"
   - "**/examples/shared/http-workflows/*.ts*"
