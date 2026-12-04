@@ -1,5 +1,27 @@
 # effect-api-query
 
+## 0.10.0
+
+### Minor Changes
+
+- [#278](https://github.com/ueberBrot/effect-api-query/pull/278) [`c8dcbf6`](https://github.com/ueberBrot/effect-api-query/commit/c8dcbf6a0adce7cf12499d9bf37d9690773e5f5d) - Create RPC and HTTP utility trees from a Layer. Pass `layer` to `createRpcQueryUtils` or `createHttpApiQueryUtils` instead of `client` and `runtime`. The tree builds its client on the first request and keeps it until you call `dispose()`. Because construction is synchronous, you can create the tree at module level and use it with any TanStack Query adapter. The ready-client form still works.
+
+  The Layer also provides the services that the RPC Schemas need, so `rpc.x.effect()` returns an Effect with no service requirements. The result type is `LayerOwnedUtils`.
+
+- [#278](https://github.com/ueberBrot/effect-api-query/pull/278) [`c8dcbf6`](https://github.com/ueberBrot/effect-api-query/commit/c8dcbf6a0adce7cf12499d9bf37d9690773e5f5d) - Import specialist tools from `@ueberbrot/effect-api-query/advanced`. Query owners, prepared input, stream recovery and snapshots, event consumers, query descriptors, Reactivity invalidation, Schema structural sharing, `viewPrefix`, `createQueryFilter`, `queryEffects`, and hand-written hydration codecs moved there from the root. Change the import path. The names and behavior stay the same.
+
+- [#278](https://github.com/ueberBrot/effect-api-query/pull/278) [`c8dcbf6`](https://github.com/ueberBrot/effect-api-query/commit/c8dcbf6a0adce7cf12499d9bf37d9690773e5f5d) - Read a typed failure with `getDeclaredError(query.error)`. It returns the failure, or `undefined` for defects, interruptions, composite Causes, and other errors. `InferDeclaredError<typeof leaf>` names the failure union. Use `dehydrateQueries` and `hydrateQueries` to send contract-derived snapshots from the server to the browser without running Effects yourself. The snapshot holds only successful queries that are not fetching.
+
+### Patch Changes
+
+- [#278](https://github.com/ueberBrot/effect-api-query/pull/278) [`c8dcbf6`](https://github.com/ueberBrot/effect-api-query/commit/c8dcbf6a0adce7cf12499d9bf37d9690773e5f5d) - `createHttpApiQueryUtils` now ignores a key encoder entry whose value is `undefined`, as `createRpcQueryUtils` already did. Before, an `undefined` entry for an unknown endpoint threw `UnknownKeyEncoder`.
+
+- [#278](https://github.com/ueberBrot/effect-api-query/pull/278) [`c8dcbf6`](https://github.com/ueberBrot/effect-api-query/commit/c8dcbf6a0adce7cf12499d9bf37d9690773e5f5d) - `configureUtils` and `trackUtils` now reject leaves that a factory did not generate, including spread copies such as `{ ...rpc.users.get }`, with `TypeError("Expected a generated utility leaf")`. Pass the generated leaf itself.
+
+- [#278](https://github.com/ueberBrot/effect-api-query/pull/278) [`c8dcbf6`](https://github.com/ueberBrot/effect-api-query/commit/c8dcbf6a0adce7cf12499d9bf37d9690773e5f5d) - Both factories now reject a key encoder that is not a function when they build the tree, with `TypeError("Key encoders must be functions")`. Before, the error came on the first key, or a `null` entry was dropped silently.
+
+  A client method that returns something other than an Effect or a Stream now fails the request with the usual execution error, such as `EffectRpcQueryError`. The `TypeError` that names the operation is the defect in its Cause. Before, the request failed later with an unrelated error.
+
 ## 0.9.0
 
 ### Minor Changes
