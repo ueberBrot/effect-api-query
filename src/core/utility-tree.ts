@@ -490,27 +490,40 @@ const createStreamingBuilders = (
   };
 };
 
-const validateKeyEncoders = (
+const rejectKeyEncoderInput = (): never => {
+  throw new TypeError("Key encoders must be functions");
+};
+
+const normalizeKeyEncoders = (
   operations: readonly OperationDescription[],
-  keyEncoders: ReadonlyMap<string, RuntimeKeyEncoder>,
+  suppliedEncoders: ReadonlyMap<string, unknown>,
   errors: TreeErrors
-) => {
+): ReadonlyMap<string, RuntimeKeyEncoder> => {
   const requiresEncoderById = new Map<string, boolean>();
   for (const operation of operations) {
     if (operation.kind !== "Mutation" && operation.input._tag === "Input") {
       requiresEncoderById.set(operation.id, operation.input.requiresEncoder);
     }
   }
-  for (const id of keyEncoders.keys()) {
+  for (const id of suppliedEncoders.keys()) {
     if (!requiresEncoderById.has(id)) {
       throw errors.unknownEncoder(id);
     }
   }
   for (const [id, required] of requiresEncoderById) {
-    if (required && !Predicate.isFunction(keyEncoders.get(id))) {
+    if (required && !isCallback(suppliedEncoders.get(id))) {
       throw errors.missingEncoder(id);
     }
   }
+  const keyEncoders = new Map<string, RuntimeKeyEncoder>();
+  for (const [id, encoder] of suppliedEncoders) {
+    if (isCallback(encoder)) {
+      keyEncoders.set(id, encoder);
+    } else if (Predicate.isTruthy(encoder)) {
+      keyEncoders.set(id, rejectKeyEncoderInput);
+    }
+  }
+  return keyEncoders;
 };
 
 export type RunnerWrapper = (
@@ -679,7 +692,7 @@ export const createUtilityTree = (
   options: {
     readonly prefixOptions: KeyPrefixInput;
     readonly keyNamespace: readonly string[];
-    readonly keyEncoders: ReadonlyMap<string, RuntimeKeyEncoder>;
+    readonly keyEncoders: ReadonlyMap<string, unknown>;
     readonly source: Pick<ClientSource<unknown>, "runner" | "dispose">;
     readonly errors: TreeErrors;
   }
@@ -711,11 +724,10 @@ export const createUtilityTree = (
       );
     }
   }
-  validateKeyEncoders(operations, options.keyEncoders, options.errors);
   return createTree(
     prefix,
     operations,
-    options.keyEncoders,
+    normalizeKeyEncoders(operations, options.keyEncoders, options.errors),
     options.source.runner(),
     dispose
   );

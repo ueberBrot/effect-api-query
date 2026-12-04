@@ -11,7 +11,6 @@ import {
 import type {
   MutationOperation,
   StreamingOperation,
-  RuntimeKeyEncoder,
   TreeErrors,
   UnaryOperation,
 } from "../core/operation";
@@ -47,7 +46,7 @@ export interface CompiledHttpOperations {
     | StreamingOperation
   )[];
   readonly errors: TreeErrors;
-  readonly keyEncoders: ReadonlyMap<string, RuntimeKeyEncoder>;
+  readonly keyEncoders: ReadonlyMap<string, unknown>;
 }
 
 interface HttpEndpointDescription {
@@ -311,7 +310,7 @@ export const compileHttpOperations = (
 ): CompiledHttpOperations => {
   const operations = extractHttpEndpoints(api, source);
   const errors = httpTreeErrors(api, operations);
-  const keyEncoders = new Map<string, RuntimeKeyEncoder>();
+  const keyEncoders = new Map<string, unknown>();
   if (Predicate.isObject(suppliedEncoders)) {
     const entries = Object.entries(suppliedEncoders);
     if (entries.length > 0) {
@@ -331,11 +330,7 @@ export const compileHttpOperations = (
         }
 
         for (const [endpoint, encoder] of Object.entries(endpoints)) {
-          keyEncoders.set(
-            JSON.stringify([groupId, endpoint]),
-            // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- public overloads type the encoders; validateKeyEncoders reports unknown and non-function entries
-            encoder as RuntimeKeyEncoder
-          );
+          keyEncoders.set(JSON.stringify([groupId, endpoint]), encoder);
         }
       }
     }

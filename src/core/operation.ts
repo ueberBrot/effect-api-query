@@ -3,7 +3,7 @@ import type { Cause, Effect, Stream } from "effect";
 
 import type { JsonValue, RunPromiseExit } from "./types";
 
-export type RuntimeKeyEncoder = (input: unknown) => JsonValue;
+export type RuntimeKeyEncoder = (input: unknown) => unknown;
 export type UnaryQueryOperation = "call" | "query" | "infinite" | "mutation";
 export type StreamQueryOperation = "live" | "streamed";
 
