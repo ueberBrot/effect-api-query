@@ -1,10 +1,23 @@
 import type { QueryFunction } from "@tanstack/query-core";
-import type { Cause, Effect } from "effect";
+import type { Cause, Effect, Stream } from "effect";
 
 import type { JsonValue, RunPromiseExit } from "./types";
 
 export type RuntimeKeyEncoder = (input: unknown) => JsonValue;
 export type UnaryQueryOperation = "call" | "query" | "infinite" | "mutation";
+export type StreamQueryOperation = "live" | "streamed";
+
+export interface OperationErrors {
+  readonly config: (
+    code: "UnsupportedQueryHash" | "InvalidMaxChunks" | "InvalidRefetchMode",
+    message: string
+  ) => Error;
+  readonly execution: (
+    operation: UnaryQueryOperation | StreamQueryOperation,
+    cause: Cause.Cause<unknown>
+  ) => Error;
+  readonly emptyStream: () => Error;
+}
 
 export type OperationInput =
   | { readonly _tag: "Inputless" }
@@ -34,9 +47,7 @@ export type OperationInput =
 export interface OperationIdentity {
   readonly id: string;
   readonly path: readonly string[];
-  readonly unsupportedQueryHash: (
-    option: "queryKeyHashFn" | "queryHash"
-  ) => Error;
+  readonly errors: OperationErrors;
 
   readonly takeOptions: (options: Record<string, unknown>) => unknown;
 }
@@ -47,18 +58,16 @@ export interface BufferedOperation extends OperationIdentity {
 
     options: unknown
   ) => Effect.Effect<unknown, unknown, unknown>;
-  readonly executionError: (
-    operation: UnaryQueryOperation,
-    cause: Cause.Cause<unknown>
-  ) => Error;
 }
 
 export interface MetadataOperation {
   readonly invoke: BufferedOperation["invoke"];
-  readonly executionError: (
-    operation: "metadata",
-    cause: Cause.Cause<unknown>
-  ) => Error;
+  readonly errors: {
+    readonly execution: (
+      operation: "metadata",
+      cause: Cause.Cause<unknown>
+    ) => Error;
+  };
 }
 
 export interface UnaryOperation extends BufferedOperation {
@@ -91,13 +100,18 @@ export interface StreamPreparation {
   ) => QueryFunction;
 }
 
+export interface StreamSource {
+  readonly identity?: Readonly<Record<string, JsonValue>> | undefined;
+  readonly open: (
+    input: unknown,
+    requestOptions: unknown
+  ) => Stream.Stream<unknown, unknown, unknown>;
+}
+
 export interface StreamingOperation extends OperationIdentity {
   readonly kind: "Streaming";
   readonly input: OperationInput;
-  readonly prepareStream: (
-    options: Record<string, unknown>,
-    operation: "live" | "streamed"
-  ) => StreamPreparation;
+  readonly stream: (sseOptions: unknown) => StreamSource;
 }
 
 export type OperationDescription =

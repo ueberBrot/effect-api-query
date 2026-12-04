@@ -219,7 +219,7 @@ skills:
         mechanism: Retention and refetch policy change representation and normalized identity; raw builders require an explicit retention choice.
         wrong_pattern: rpc.events.watch.streamedKey(input)
         correct_pattern: Use the options queryKey or streamedKey(input, policy) with matching explicit or configured retention.
-        source: src/rpc/streamed-query.ts
+        source: src/core/streamed-query.ts
         priority: HIGH
         status: active
       - mistake: Trust client metadata as authority for a server write

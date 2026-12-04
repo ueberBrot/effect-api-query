@@ -6,16 +6,17 @@ import type { ClientSource } from "../core/client-source";
 import { isCallback } from "../core/configure";
 import type {
   OperationDescription,
+  OperationErrors,
   OperationInput,
   TreeErrors,
 } from "../core/operation";
 import { createSchemaKeyEncoding } from "../core/schema-key";
 import {
   EffectRpcQueryConfigError,
+  EffectRpcQueryEmptyStreamError,
   EffectRpcQueryError,
   EffectRpcQueryKeyError,
 } from "./errors";
-import { createStreamPreparation } from "./streamed-query";
 
 type RpcRequest = Pick<
   Rpc.AnyWithProps,
@@ -139,6 +140,14 @@ const createRpcInvoker = <Result>(
   return (input, options) => checked(candidate.call(client, input, options));
 };
 
+const rpcOperationErrors = (rpcTag: string): OperationErrors => ({
+  config: (code, message) =>
+    new EffectRpcQueryConfigError(code, message, { rpcTag }),
+  execution: (operation, cause) =>
+    new EffectRpcQueryError(rpcTag, operation, cause),
+  emptyStream: () => new EffectRpcQueryEmptyStreamError(rpcTag),
+});
+
 const describeRpc = (
   definition: RpcRequest,
   source: ClientSource<unknown>
@@ -148,12 +157,7 @@ const describeRpc = (
     id: rpcTag,
     path: rpcTag.split("."),
     input: createRpcInput(definition),
-    unsupportedQueryHash: (option: "queryKeyHashFn" | "queryHash") =>
-      new EffectRpcQueryConfigError(
-        "UnsupportedQueryHash",
-        `${option} must be configured through QueryClient defaults`,
-        { rpcTag }
-      ),
+    errors: rpcOperationErrors(rpcTag),
     takeOptions: takeRpcOptions,
   };
   if (!RpcSchema.isStreamSchema(definition.successSchema)) {
@@ -165,20 +169,23 @@ const describeRpc = (
       kind: "Unary",
       // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
       invoke: (input, options) => invoke(input, options),
-      executionError: (operation, cause) =>
-        new EffectRpcQueryError(rpcTag, operation, cause),
     };
   }
   const invoke = source.bindStream((client) =>
     createRpcInvoker(rpcTag, client, Stream.isStream)
   );
+  const stream = {
+    open: (
+      // oxlint-disable-next-line anti-slop/no-unknown-parameters
+      input: unknown,
+      // oxlint-disable-next-line anti-slop/no-unknown-parameters
+      options: unknown
+    ) => Stream.suspend(() => invoke(input, options)),
+  };
   return {
     ...identity,
     kind: "Streaming",
-    prepareStream: createStreamPreparation({
-      tag: rpcTag,
-      invoke: (input, options) => invoke(input, options),
-    }),
+    stream: () => stream,
   };
 };
 

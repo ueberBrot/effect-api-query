@@ -17,12 +17,17 @@ import type {
 } from "../core/operation";
 import {
   EffectHttpApiQueryConfigError,
+  EffectHttpApiQueryEmptyStreamError,
   EffectHttpApiQueryError,
 } from "./errors";
-import type { HttpApiEndpointIdentity } from "./errors";
+import type {
+  EffectHttpApiQueryConfigErrorCode,
+  HttpApiEndpointIdentity,
+  HttpApiOperation,
+} from "./errors";
 import { createHttpRequest } from "./request";
 import type { HttpRequestDescription } from "./request";
-import { createHttpStreamPreparation } from "./streamed-query";
+import { createHttpStreamSource } from "./streamed-query";
 import type { HttpSseDecoderOptions } from "./types";
 
 type HttpOperation = (
@@ -96,6 +101,14 @@ const describeHttpEndpoints = (
   return descriptions;
 };
 
+const httpOperationErrors = (identity: HttpApiEndpointIdentity) => ({
+  config: (code: EffectHttpApiQueryConfigErrorCode, message: string) =>
+    new EffectHttpApiQueryConfigError(code, message, identity),
+  execution: (operation: HttpApiOperation, cause: Cause.Cause<unknown>) =>
+    new EffectHttpApiQueryError(identity, operation, cause),
+  emptyStream: () => new EffectHttpApiQueryEmptyStreamError(identity),
+});
+
 const endpointTarget = (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
   client: unknown,
@@ -162,18 +175,14 @@ const extractHttpEndpoints = (
         // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
       ) => invokeOn(target, requestInput, responseMode, sseOptions);
     });
+    const errors = httpOperationErrors(identity);
     const common = {
       identity,
       id: JSON.stringify([identity.groupId, identity.endpoint]),
       path: topLevel
         ? [identity.endpoint]
         : [identity.groupId, identity.endpoint],
-      unsupportedQueryHash: (option: "queryKeyHashFn" | "queryHash") =>
-        new EffectHttpApiQueryConfigError(
-          "UnsupportedQueryHash",
-          `${option} must be configured through QueryClient defaults`,
-          identity
-        ),
+      errors,
       takeOptions: () => null,
     };
     if (request.kind === "Streaming") {
@@ -181,8 +190,8 @@ const extractHttpEndpoints = (
         ...common,
         ...request,
         kind: "Streaming",
-        prepareStream: createHttpStreamPreparation(
-          identity,
+        stream: createHttpStreamSource(
+          errors.config,
           request.stream,
           (requestInput, sseOptions) =>
             // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
@@ -229,11 +238,7 @@ const extractHttpEndpoints = (
                           });
                         }
                       ),
-                    executionError: (
-                      operation: "metadata",
-                      cause: Cause.Cause<unknown>
-                    ) =>
-                      new EffectHttpApiQueryError(identity, operation, cause),
+                    errors,
                   },
                   options,
                   runPromiseExit,
@@ -242,8 +247,6 @@ const extractHttpEndpoints = (
                 ),
             }
           : undefined),
-        executionError: (operation, cause) =>
-          new EffectHttpApiQueryError(identity, operation, cause),
       });
     }
   }

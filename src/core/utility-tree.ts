@@ -28,7 +28,11 @@ import {
 import type { PreparedInputOwner } from "./prepared-input";
 import type { QueryFilter, QueryFilterOptions } from "./query-filter";
 import { executeBuffered } from "./runtime";
-import { clearStreamPolicy, hasStreamPolicy } from "./streamed-query";
+import {
+  clearStreamPolicy,
+  hasStreamPolicy,
+  prepareStream,
+} from "./streamed-query";
 import type {
   JsonValue,
   LivePolicyOptions,
@@ -136,7 +140,7 @@ const createLeafFilter =
       description.kind === "Streaming" &&
       (view === "live" || view === "streamed") &&
       hasStreamPolicy(options)
-        ? description.prepareStream({ ...defaults?.[view], ...options }, view)
+        ? prepareStream(description, { ...defaults?.[view], ...options }, view)
             .identity
         : undefined;
     let queryKey = prefix;
@@ -166,7 +170,10 @@ const prepareQueryOptions = (
   const options = { ...argument };
   for (const option of ["queryKeyHashFn", "queryHash"] as const) {
     if (Object.hasOwn(options, option)) {
-      throw description.unsupportedQueryHash(option);
+      throw description.errors.config(
+        "UnsupportedQueryHash",
+        `${option} must be configured through QueryClient defaults`
+      );
     }
   }
   const { input } = options;
@@ -458,7 +465,8 @@ const createStreamingBuilders = (
       freezeKey([...operationKey, operation]),
       owner,
       (options, requestOptions) => {
-        const { identity, makeQuery } = description.prepareStream(
+        const { identity, makeQuery } = prepareStream(
+          description,
           options,
           operation
         );
@@ -468,7 +476,7 @@ const createStreamingBuilders = (
             makeQuery(input, runPromiseExit, requestOptions),
         };
       },
-      (options) => description.prepareStream(options, operation).identity
+      (options) => prepareStream(description, options, operation).identity
     );
   const live = createView("live");
   const streamed = createView("streamed");

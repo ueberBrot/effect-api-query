@@ -158,6 +158,68 @@ it.effect("normalizes HTTP SSE decoder policies in cache keys", () =>
   })
 );
 
+it.effect(
+  "reports invalid HTTP stream configuration with endpoint identity",
+  () =>
+    Effect.gen(function* reportInvalidStreamConfiguration() {
+      const client = yield* makeClient(() => sse("data: 1\n\n"));
+      const http = createHttpApiQueryUtils(api, {
+        client,
+        keyPrefix: ["invalid-stream-config"],
+      });
+      const identity = {
+        _tag: "EffectHttpApiQueryConfigError",
+        apiId: "cached-views",
+        groupId: "items",
+        endpoint: "watch",
+        method: "GET",
+      };
+      expect(() =>
+        http.items.watch.liveOptions({ sseOptions: { maxEventSize: 0 } })
+      ).toThrow(
+        expect.objectContaining({
+          ...identity,
+          code: "InvalidMaxEventSize",
+          message: "sseOptions.maxEventSize must be a positive safe integer",
+        })
+      );
+      expect(() =>
+        http.items.watch.liveKey({
+          // @ts-expect-error runtime rejection for a non-boolean decoder flag
+          sseOptions: { dispatchEmptyNamedEvents: "yes" },
+        })
+      ).toThrow(
+        expect.objectContaining({
+          ...identity,
+          code: "InvalidSseOptions",
+          message: "sseOptions.dispatchEmptyNamedEvents must be a boolean",
+        })
+      );
+      expect(() =>
+        http.items.watch.streamedOptions({
+          maxChunks: 0,
+          sseOptions: { maxEventSize: 0 },
+        })
+      ).toThrow(expect.objectContaining({ code: "InvalidMaxChunks" }));
+      expect(() =>
+        http.items.read.queryOptions({
+          // @ts-expect-error runtime rejection for a local query hash
+          queryHash: "local",
+        })
+      ).toThrow(
+        expect.objectContaining({
+          _tag: "EffectHttpApiQueryConfigError",
+          apiId: "cached-views",
+          groupId: "items",
+          endpoint: "read",
+          method: "GET",
+          code: "UnsupportedQueryHash",
+          message: "queryHash must be configured through QueryClient defaults",
+        })
+      );
+    })
+);
+
 it.effect("dispatches empty named SSE events only when requested", () =>
   Effect.gen(function* dispatchesEmptyNamedEvents() {
     const eventApi = HttpApi.make("empty-named-events").add(

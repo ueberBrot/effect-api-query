@@ -1,7 +1,7 @@
 import { Exit, Predicate } from "effect";
 import type { Cause } from "effect";
 
-import type { BufferedOperation, UnaryQueryOperation } from "./operation";
+import type { BufferedOperation } from "./operation";
 import type { RunPromiseExit, RuntimeInput } from "./types";
 
 export const resolveRuntime = <R>(
@@ -25,15 +25,15 @@ export const resolveRuntime = <R>(
   );
 };
 
-export const executeBuffered = async <
-  Operation extends UnaryQueryOperation | "metadata",
->(
+export const executeBuffered = async <Operation extends string>(
   description: {
     readonly invoke: BufferedOperation["invoke"];
-    readonly executionError: (
-      operation: Operation,
-      cause: Cause.Cause<unknown>
-    ) => Error;
+    readonly errors: {
+      readonly execution: (
+        operation: Operation,
+        cause: Cause.Cause<unknown>
+      ) => Error;
+    };
   },
   operation: Operation,
 
@@ -52,7 +52,7 @@ export const executeBuffered = async <
   );
 
   if (Exit.isFailure(exit)) {
-    throw description.executionError(operation, exit.cause);
+    throw description.errors.execution(operation, exit.cause);
   }
 
   return operation !== "call" &&

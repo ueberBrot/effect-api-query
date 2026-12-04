@@ -10,6 +10,12 @@ import {
   Stream,
 } from "effect";
 
+import type {
+  OperationErrors,
+  StreamingOperation,
+  StreamPreparation,
+  StreamQueryOperation,
+} from "./operation";
 import { validateStreamHash } from "./stream-hash-index";
 import {
   streamLiveSnapshots,
@@ -84,14 +90,11 @@ export const clearStreamPolicy = (options: StreamPolicyFields): void => {
   }
 };
 
-export const prepareStreamPolicy = (
+const prepareStreamPolicy = (
   // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type
   options: Record<string, unknown>,
-  operation: "live" | "streamed",
-  invalid: (
-    code: "InvalidMaxChunks" | "InvalidRefetchMode",
-    message: string
-  ) => Error
+  operation: StreamQueryOperation,
+  invalid: OperationErrors["config"]
 ) => {
   let policy: StreamQueryPolicy;
   if (operation === "streamed") {
@@ -168,12 +171,11 @@ export const prepareStreamPolicy = (
   };
 };
 
-export interface MakeStreamQueryOptions {
+interface MakeStreamQueryOptions {
   readonly policy: StreamQueryPolicy;
+  readonly operation: StreamQueryOperation;
   readonly source: Stream.Stream<unknown, unknown, unknown>;
-  readonly executionError: (cause: Cause.Cause<unknown>) => Error;
-  readonly unsupportedHash: () => Error;
-  readonly emptyError?: (() => Error) | undefined;
+  readonly errors: OperationErrors;
   readonly runPromiseExit: RunPromiseExit<unknown>;
 }
 
@@ -296,16 +298,22 @@ const streamQueryIterable = <A>(
   },
 });
 
-export const makeStreamQuery = ({
+const makeStreamQuery = ({
   policy,
+  operation,
   source,
-  executionError,
-  unsupportedHash,
-  emptyError,
+  errors,
   runPromiseExit,
 }: MakeStreamQueryOptions) => {
+  const executionError = (cause: Cause.Cause<unknown>) =>
+    errors.execution(operation, cause);
   const validateHash = (context: QueryFunctionContext) =>
-    validateStreamHash(context, unsupportedHash);
+    validateStreamHash(context, () =>
+      errors.config(
+        "UnsupportedQueryHash",
+        "Stream queries require consistent QueryClient hashing"
+      )
+    );
   const guardedStream = (signal: AbortSignal) =>
     Stream.unwrap(
       Effect.gen(function* consumeStream() {
@@ -366,7 +374,7 @@ export const makeStreamQuery = ({
         await openStream(
           streamLiveSnapshots(guardedStream(context.signal), policy.coalesceMs),
           context.signal,
-          emptyError
+          errors.emptyStream
         ),
         null,
         // oxlint-disable-next-line anti-slop/no-unknown-parameters
@@ -431,5 +439,34 @@ export const makeStreamQuery = ({
       }
     );
     return reset && !emitted ? [] : result;
+  };
+};
+
+export const prepareStream = (
+  { errors, stream }: StreamingOperation,
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type
+  options: Record<string, unknown>,
+  operation: StreamQueryOperation
+): StreamPreparation => {
+  const { sseOptions } = options;
+  const { policy, history } = prepareStreamPolicy(
+    options,
+    operation,
+    errors.config
+  );
+  const source = stream(sseOptions);
+  return {
+    identity:
+      history === undefined && source.identity === undefined
+        ? []
+        : [Object.freeze({ ...history, ...source.identity })],
+    makeQuery: (input, runPromiseExit, requestOptions) =>
+      makeStreamQuery({
+        policy,
+        operation,
+        source: source.open(input, requestOptions),
+        errors,
+        runPromiseExit,
+      }),
   };
 };
