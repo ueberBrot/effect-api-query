@@ -42,7 +42,7 @@ skills:
       - Set retry to retryExecutionError() on the QueryClient so declared errors show at once and transient transport failures retry; extend the rule with isRetryableFailure inside shouldRetry.
       - Send HTTP credentials through layerClientSecurity and fail the credential Effect with the middleware's declared clientError when no user is signed in, so no request is sent and the query fails with a typed error.
       - Replace a Layer-owned tree on a tenant switch or logout by creating the new tree first, switching consumers, waiting until the old tree has no pending mutations, disposing the old tree, then removing its cache entries.
-      - Show the latest stream value with recent history from one accumulated view, and keep staleTime off live and streamed views.
+      - Show the latest stream value with recent history from one accumulated streamed query, and keep staleTime off live and streamed views.
       - Write one entity optimistically with its generated exact key and serialize overlapping writes to it with a mutation scope ID.
       - Pass a ready client instead of a Layer when the application already owns the client in a Scope, runtime, or query owner, and release it after cleanup.
       - Import query owners, prepared input, stream recovery and snapshots, event consumers, descriptors, Reactivity invalidation, Schema sharing, view prefixes, partial filters, queryEffects, and hand-written hydration codecs from the advanced subpath.
