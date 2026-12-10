@@ -304,11 +304,16 @@ const createInfiniteBuilders = (
   return { infiniteKey, infiniteOptions };
 };
 
+interface LeafRunners {
+  readonly query: RunPromiseExit<unknown>;
+  readonly call: RunPromiseExit<unknown>;
+  readonly mutation: RunPromiseExit<unknown>;
+}
+
 const createBufferedBuilders = (
   description: UnaryOperation | MutationOperation,
   operationKey: readonly JsonValue[],
-  runPromiseExit: RunPromiseExit<unknown>,
-  mutationRunner: RunPromiseExit<unknown>,
+  runners: LeafRunners,
   owner?: PreparedInputOwner
 ) => {
   const mutationKey = freezeKey([...operationKey, "mutation"]);
@@ -330,7 +335,7 @@ const createBufferedBuilders = (
       description,
       "call",
       input,
-      runPromiseExit,
+      runners.call,
       requestOptions,
       argument?.signal
     );
@@ -355,7 +360,7 @@ const createBufferedBuilders = (
           description,
           "mutation",
           variables,
-          mutationRunner,
+          runners.mutation,
           requestOptions
         ),
       mutationKey,
@@ -373,9 +378,9 @@ const createUnaryBuilders = (
   description: UnaryOperation,
   operationKey: readonly JsonValue[],
   owner: PreparedInputOwner,
-  runPromiseExit: RunPromiseExit<unknown>,
-  mutationRunner: RunPromiseExit<unknown>
+  runners: LeafRunners
 ) => {
+  const runPromiseExit = runners.query;
   const queryOperationKey = freezeKey([...operationKey, "query"]);
   const query = createQueryBuilders(
     description,
@@ -420,13 +425,7 @@ const createUnaryBuilders = (
   return {
     queryFilter: createLeafFilter(description, operationKey, owner),
     ...createInfiniteBuilders(description, operationKey, owner, runPromiseExit),
-    ...createBufferedBuilders(
-      description,
-      operationKey,
-      runPromiseExit,
-      mutationRunner,
-      owner
-    ),
+    ...createBufferedBuilders(description, operationKey, runners, owner),
     queryKey: query.key,
     queryOptions: query.options,
     ...(metadataQuery === undefined
@@ -553,7 +552,7 @@ const insertLeaf = (
   prefix: readonly JsonValue[],
   description: OperationDescription,
   keyEncoder: RuntimeKeyEncoder | undefined,
-  runPromiseExit: RunPromiseExit<unknown>
+  source: TreeSource
 ) => {
   const { path: segments } = description;
   const operationKey = utilityOperationKey(prefix, segments);
@@ -586,16 +585,16 @@ const insertLeaf = (
   }
   const leafKey = () => operationKey;
   let inputOwner: PreparedInputOwner | undefined;
-  const buildLeaf = (leafRunner: RunPromiseExit<unknown>): GeneratedLeaf => {
+  const buildLeaf = (wrapRunner?: RunnerWrapper): GeneratedLeaf => {
+    const runners: LeafRunners = {
+      query: wrapRunner?.(source.runner) ?? source.runner,
+      call: wrapRunner?.(source.drainRunner) ?? source.drainRunner,
+      mutation: source.drainRunner,
+    };
     if (description.kind === "Mutation") {
       return Object.freeze({
         key: leafKey,
-        ...createBufferedBuilders(
-          description,
-          operationKey,
-          leafRunner,
-          runPromiseExit
-        ),
+        ...createBufferedBuilders(description, operationKey, runners),
       });
     }
     if (inputOwner === undefined) {
@@ -608,22 +607,14 @@ const insertLeaf = (
             description,
             operationKey,
             inputOwner,
-            leafRunner
+            runners.query
           )
-        : createUnaryBuilders(
-            description,
-            operationKey,
-            inputOwner,
-            leafRunner,
-            runPromiseExit
-          );
+        : createUnaryBuilders(description, operationKey, inputOwner, runners);
     return Object.freeze({ key: leafKey, ...builders });
   };
   let base: GeneratedLeaf | undefined;
   const rebuild = (wrapRunner?: RunnerWrapper) =>
-    wrapRunner === undefined
-      ? (base ??= buildLeaf(runPromiseExit))
-      : buildLeaf(wrapRunner(runPromiseExit));
+    wrapRunner === undefined ? (base ??= buildLeaf()) : buildLeaf(wrapRunner);
   Object.defineProperty(
     branch.node,
     leafName,
@@ -631,27 +622,26 @@ const insertLeaf = (
   );
 };
 
+type TreeSource = Pick<
+  ClientSource<unknown>,
+  "runner" | "drainRunner" | "dispose"
+>;
+
 const createTree = (
   prefix: readonly JsonValue[],
   operations: readonly OperationDescription[],
   keyEncoders: ReadonlyMap<string, RuntimeKeyEncoder>,
-  runPromiseExit: RunPromiseExit<unknown>,
-  dispose: (() => Promise<void>) | undefined
+  source: TreeSource
 ) => {
   const tree = buildBranch(prefix);
+  const { dispose } = source;
   if (dispose !== undefined) {
     tree.node["dispose"] = dispose;
     Object.defineProperty(tree.node, Symbol.asyncDispose, { value: dispose });
   }
 
   for (const operation of operations) {
-    insertLeaf(
-      tree,
-      prefix,
-      operation,
-      keyEncoders.get(operation.id),
-      runPromiseExit
-    );
+    insertLeaf(tree, prefix, operation, keyEncoders.get(operation.id), source);
   }
   return freezeBranch(tree);
 };
@@ -662,7 +652,7 @@ export const createUtilityTree = (
     readonly prefixOptions: KeyPrefixInput;
     readonly keyNamespace: readonly string[];
     readonly keyEncoders: ReadonlyMap<string, unknown>;
-    readonly source: Pick<ClientSource<unknown>, "runner" | "dispose">;
+    readonly source: TreeSource;
     readonly errors: TreeErrors;
   }
 ): Record<string, unknown> => {
@@ -697,7 +687,6 @@ export const createUtilityTree = (
     prefix,
     operations,
     normalizeKeyEncoders(operations, options.keyEncoders, options.errors),
-    options.source.runner,
-    dispose
+    options.source
   );
 };

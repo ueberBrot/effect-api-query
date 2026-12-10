@@ -1,6 +1,6 @@
 # Let factories own a Layer-built client
 
-Status: Accepted. Partially amends [ADR 0007](0007-keep-the-core-factory-lifecycle-neutral.md) and [ADR 0044](0044-simplify-factory-setup-and-owner-tracking.md). Extends [ADR 0050](0050-direct-leaf-execution-and-shared-error-handling.md).
+Status: Accepted. Partially amends [ADR 0007](0007-keep-the-core-factory-lifecycle-neutral.md) and [ADR 0044](0044-simplify-factory-setup-and-owner-tracking.md). Extends [ADR 0050](0050-direct-leaf-execution-and-shared-error-handling.md). Disposal amended by [ADR 0065](0065-drain-layer-owned-trees-on-dispose.md).
 
 ## Context
 

@@ -1,16 +1,19 @@
 import {
   Cause,
   Context,
+  Deferred,
   Effect,
+  Exit,
   Layer,
   ManagedRuntime,
   Option,
+  Predicate,
   Scope,
   Stream,
 } from "effect";
 
 import { resolveRuntime } from "./runtime";
-import type { RunPromiseExit, RuntimeInput } from "./types";
+import type { DisposeOptions, RunPromiseExit, RuntimeInput } from "./types";
 
 export interface ClientSource<BuildError> {
   readonly bindEffect: <Args extends readonly unknown[], A, E, R>(
@@ -22,7 +25,8 @@ export interface ClientSource<BuildError> {
     prepare: (client: unknown) => (...args: Args) => Stream.Stream<A, E, R>
   ) => (...args: Args) => Stream.Stream<A, E | BuildError, R>;
   readonly runner: RunPromiseExit<unknown>;
-  readonly dispose: (() => Promise<void>) | undefined;
+  readonly drainRunner: RunPromiseExit<unknown>;
+  readonly dispose: ((options?: DisposeOptions) => Promise<void>) | undefined;
 }
 
 export interface ClientSourceOptions<LayerError> {
@@ -51,6 +55,7 @@ interface BuiltClient {
 interface Generation<BuildError> {
   readonly runtime: ManagedRuntime.ManagedRuntime<never, BuildError>;
   readonly acquire: Effect.Effect<BuiltClient, BuildError>;
+  readonly isBuilt: () => boolean;
 }
 
 const resolveRunner = (
@@ -76,6 +81,7 @@ const readySource = (
     return (...args) => Stream.suspend(() => invoke(...args));
   },
   runner: resolveRunner(runtime),
+  drainRunner: resolveRunner(runtime),
   dispose: undefined,
 });
 
@@ -95,6 +101,34 @@ const perBuild = <Invoker>(
   };
 };
 
+const linkSignals = (
+  controller: AbortController,
+  signals: readonly (AbortSignal | undefined)[]
+) => {
+  const abort = () => {
+    controller.abort();
+  };
+  for (const signal of signals) {
+    if (signal?.aborted === true) {
+      abort();
+    }
+    signal?.addEventListener("abort", abort, { once: true });
+  }
+  return () => {
+    for (const signal of signals) {
+      signal?.removeEventListener("abort", abort);
+    }
+  };
+};
+
+const disposeTimeout = (options: DisposeOptions | undefined) => {
+  const timeout = options?.timeout;
+  if (timeout !== undefined && !(Predicate.isNumber(timeout) && timeout >= 0)) {
+    throw new TypeError("timeout must be a nonnegative number of milliseconds");
+  }
+  return timeout;
+};
+
 const layerSource = <LayerError, Identifier, Service, MakeError>(
   layer: Layer.Layer<never, LayerError>,
   setup: ClientSetup<Identifier, Service, MakeError>
@@ -105,6 +139,7 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
   }
   const start = (): Generation<LayerError | MakeError> => {
     const runtime = ManagedRuntime.make(layer);
+    let built = false;
     const build = runtime.contextEffect.pipe(
       Effect.flatMap((context) =>
         Option.match(Context.getOption(context, setup.service), {
@@ -115,14 +150,27 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
               Effect.map((client): BuiltClient => ({ client, context }))
             ),
         })
+      ),
+      Effect.tap(() =>
+        Effect.sync(() => {
+          built = true;
+        })
       )
     );
-    return { runtime, acquire: Effect.runSync(Effect.cached(build)) };
+    return {
+      runtime,
+      acquire: Effect.runSync(Effect.cached(build)),
+      isBuilt: () => built,
+    };
   };
   let disposed = false;
   let disposal: Promise<void> | undefined;
   let current = start();
   const retiring = new Set<Promise<void>>();
+  const draining = new Set<Promise<unknown>>();
+  const closing = new AbortController();
+  const forcing = new AbortController();
+  const streamsClosed = Deferred.makeUnsafe<never>();
   const retire = async (failed: Generation<LayerError | MakeError>) => {
     if (!disposed && current === failed) {
       current = start();
@@ -136,8 +184,32 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
     }
   };
   const closeAll = async () => {
+    closing.abort();
+    Deferred.doneUnsafe(streamsClosed, Exit.interrupt());
+    if (current.isBuilt()) {
+      await Promise.allSettled(draining);
+    }
     await Promise.all([current.runtime.dispose(), ...retiring]);
   };
+  const run = resolveRunner(undefined);
+  const runLinked =
+    (control: AbortSignal, track: boolean): RunPromiseExit<unknown> =>
+    // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
+    async (effect, options) => {
+      const controller = new AbortController();
+      const unlink = linkSignals(controller, [control, options?.signal]);
+      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
+      const execution = run(effect, { signal: controller.signal });
+      if (track) {
+        draining.add(execution);
+      }
+      try {
+        return await execution;
+      } finally {
+        draining.delete(execution);
+        unlink();
+      }
+    };
   const acquire = Effect.suspend(() => {
     if (disposed) {
       return Effect.die(setup.disposed());
@@ -174,13 +246,25 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
               )
             )
           )
-        );
+        ).pipe(Stream.interruptWhen(Deferred.await(streamsClosed)));
     },
-    runner: resolveRunner(undefined),
-    dispose: async () => {
+    runner: runLinked(closing.signal, false),
+    drainRunner: runLinked(forcing.signal, true),
+    dispose: async (options) => {
+      const timeout = disposeTimeout(options);
       disposed = true;
       disposal ??= closeAll();
-      await disposal;
+      const deadline =
+        timeout === undefined
+          ? undefined
+          : setTimeout(() => {
+              forcing.abort();
+            }, timeout);
+      try {
+        await disposal;
+      } finally {
+        clearTimeout(deadline);
+      }
     },
   };
 };

@@ -874,10 +874,23 @@ export type ContainsRedacted<A, Seen = never> = A extends object
             : false
   : false;
 
+/** Options for disposing a Layer-owned utility tree. */
+export interface DisposeOptions {
+  /**
+   * Milliseconds to wait for in-flight mutations and direct calls before
+   * interrupting them. Without a timeout, `dispose` waits until they finish.
+   */
+  readonly timeout?: number | undefined;
+}
+
 /** A utility tree that owns the runtime and client built from its Layer. */
 export type LayerOwnedUtils<Utils> = Utils & {
-  /** Closes the runtime, the client, and every resource the Layer acquired. */
-  readonly dispose: () => Promise<void>;
+  /**
+   * Rejects new executions, interrupts running queries and streams, waits for
+   * in-flight mutations and direct calls, then closes the runtime, the client,
+   * and every resource the Layer acquired.
+   */
+  readonly dispose: (options?: DisposeOptions) => Promise<void>;
   /** Calls `dispose`, so `await using` releases the tree when its scope exits. */
   readonly [Symbol.asyncDispose]: () => Promise<void>;
 };

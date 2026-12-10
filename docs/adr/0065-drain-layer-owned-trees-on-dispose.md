@@ -1,0 +1,28 @@
+# Drain Layer-owned trees on dispose
+
+Status: Accepted. Amends the disposal behavior of [ADR 0060](0060-let-factories-own-a-layer-built-client.md). The rest of ADR 0060 remains accepted.
+
+## Context
+
+ADR 0060's `dispose` closes the runtime at once, so execution started before `dispose` can observe closed transport. Applications had to cancel queries and wait for mutations themselves before they disposed a tree. Coding agents often skipped that step or wrote fragile `try`/`finally` cleanup. A mutation that the server applied could then fail on the client.
+
+## Decision
+
+`dispose` on a Layer-owned tree runs these steps:
+
+1. Reject new executions with `UtilsDisposed`.
+2. Interrupt running query, infinite, metadata, live, and streamed executions that this tree started.
+3. Wait for in-flight mutations and `call` executions that this tree started.
+4. Close the runtime, the client, and every Layer resource.
+
+The tree classifies an execution by the builder that started it, not by whether the caller passed an `AbortSignal`. A `call` with a signal still drains. Effects that the caller runs from `effect` are not tracked; they observe the closed runtime as before.
+
+A dispose during the first build skips step 3 and closes the runtime at once, as in ADR 0060. No execution has a client yet, so nothing can drain. Repeated calls share one outcome.
+
+The wait has no default bound. `dispose({ timeout })` interrupts mutations and calls that are still running after `timeout` milliseconds. Each call can pass its own timeout, so a later call can shorten the wait that an earlier call started.
+
+## Consequences
+
+`await rpc.dispose()` and `await using` release a tree without losing a mutation that is already in flight. Interrupted queries fail with an interrupt-only Cause; streams stop the same way.
+
+A fixed default bound would interrupt legitimate slow work, such as an upload, and no value fits every transport. Without a bound, a mutation on a stalled connection can keep `dispose` pending until the transport gives up. Server shutdown and tests that need a deadline pass `timeout`.

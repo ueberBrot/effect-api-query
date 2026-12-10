@@ -69,6 +69,7 @@ export type {
   EffectRpcQueryKeyErrorCode,
 } from "./rpc/errors";
 export type {
+  DisposeOptions,
   JsonValue,
   KeyPrefix,
   OptionalKeyPrefix,
