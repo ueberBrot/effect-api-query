@@ -1,10 +1,13 @@
 # HTTP setup and rules
 
-Start with the app's whole HttpApi declaration and a Layer that provides `HttpClient.HttpClient`. To run this example, serve the same API at `http://localhost:3000`. The module creates the tree once and exports functions that read data and metadata, rename a user, and upload a file.
+To run this example, serve the same API at `http://localhost:3000`. The module creates the tree once and exports functions that read data and metadata, rename a user, and upload a file.
 
 ```ts
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
-import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";
+import {
+  createHttpApiQueryUtils,
+  retryExecutionError,
+} from "@ueberbrot/effect-api-query";
 import { Schema } from "effect";
 import { FetchHttpClient, Multipart } from "effect/http";
 import {
@@ -48,7 +51,9 @@ export const http = createHttpApiQueryUtils(AppApi, {
   layer: FetchHttpClient.layer,
 });
 
-export const queryClient = new QueryClient();
+export const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: retryExecutionError() } },
+});
 
 export async function loadUser(id: number) {
   const input = { params: { id } };
@@ -90,11 +95,80 @@ export async function uploadNotes(id: number, notes: string) {
 }
 ```
 
-Keep `http` and `queryClient` for the app's lifetime. App code does not call `http.dispose()`. A script, a test, or a server process that ends calls it once after its last request, as [SKILL.md](../SKILL.md) describes.
+Keep `http` and `queryClient` for the app's lifetime. Call `http.dispose()` only where [SKILL.md](../SKILL.md) lists, such as once after a script's, test's, or ending server's last request.
 
-The Layer also provides client middleware and the services that the Schemas need. Use `transformClient` to change the `HttpClient`, for example to add headers, and `transformResponse` to wrap each response Effect. Put every group the backend serves in one `HttpApi` and create one tree for it.
+Use `transformClient` to change the `HttpClient`, for example to add headers, and `transformResponse` to wrap each response Effect.
 
-If the app already owns an HttpApiClient, pass `client` and an optional `runtime` instead of `layer`. Pass a ManagedRuntime when the client, encoder, or decoder needs services. That tree has no `dispose`, so release the client and runtime after cleanup. The SSE and NDJSON examples below use this form.
+If the app owns an HttpApiClient, pass `client` and an optional `runtime` instead of `layer`. Pass a ManagedRuntime when the client, encoder, or decoder needs services. Drain the tree before you release the client and runtime. The SSE and NDJSON examples below use this form.
+
+## Authenticate requests
+
+For a declared security scheme, merge `HttpApiMiddleware.layerClientSecurity(Auth, "bearer", credential)` into the Layer. The credential Effect runs before each request and encodes the credential where the scheme declares it, so a new token applies to the next request. When the token belongs to a different user, cached data still belongs to the previous user: switch trees as in the owner-switch recipe in [cache workflows](cache-workflows.md). TypeScript rejects a Layer that lacks required client middleware. Keep tokens out of `keyPrefix` and input, because both enter the cache key.
+
+Declare a `clientError` on the middleware and fail the credential Effect with it when no user is signed in. The client then sends no request, the query fails with that typed error, and `retryExecutionError()` leaves it alone.
+
+```ts
+import { useQuery } from "@tanstack/react-query";
+import {
+  createHttpApiQueryUtils,
+  getDeclaredError,
+} from "@ueberbrot/effect-api-query";
+import { Effect, Layer, Redacted, Schema } from "effect";
+import { FetchHttpClient } from "effect/http";
+import {
+  HttpApi,
+  HttpApiEndpoint,
+  HttpApiGroup,
+  HttpApiMiddleware,
+  HttpApiSecurity,
+} from "effect/http-api";
+
+export class SignedOut extends Schema.TaggedError<SignedOut>()(
+  "SignedOut",
+  {}
+) {}
+
+export class Auth extends HttpApiMiddleware.Service<
+  Auth,
+  { clientError: SignedOut }
+>()("Auth", {
+  requiredForClient: true,
+  security: { bearer: HttpApiSecurity.bearer },
+}) {}
+
+export const AccountApi = HttpApi.make("account").add(
+  HttpApiGroup.make("me")
+    .add(
+      HttpApiEndpoint.get("get", "/me", {
+        success: Schema.Struct({ name: Schema.String }),
+      })
+    )
+    .middleware(Auth)
+);
+
+const AuthClient = HttpApiMiddleware.layerClientSecurity(
+  Auth,
+  "bearer",
+  Effect.suspend(() => {
+    const token = sessionStorage.getItem("token");
+    return token === null
+      ? Effect.fail(new SignedOut())
+      : Effect.succeed(Redacted.make(token));
+  })
+);
+
+export const account = createHttpApiQueryUtils(AccountApi, {
+  baseUrl: "http://localhost:3000",
+  layer: Layer.merge(FetchHttpClient.layer, AuthClient),
+});
+
+export function useAccount() {
+  const me = useQuery(account.me.get.queryOptions());
+  return { me, signedOut: getDeclaredError(me.error)?._tag === "SignedOut" };
+}
+```
+
+Show the sign-in screen while `signedOut` is `true`. After sign-in, refetch or invalidate the failed queries. To keep a screen from querying while signed out, pass `skipToken` as its input instead.
 
 ## Tree and request semantics
 
@@ -108,7 +182,7 @@ Buffered endpoints without multipart support queries, pagination, and mutations.
 
 With `success: []`, ordinary and infinite queries cache `null`, metadata contains `data: null`, and mutations return the decoded `undefined`.
 
-For one SSE or NDJSON success, use `streamedOptions` for ordered history or `liveOptions` for the latest value. Each view has its own key and preserves decoded header wrappers. Set `maxChunks` for accumulated history or inherit it through policy. For SSE, place `sseOptions` beside `input` or set [leaf policy defaults](cache-workflows.md#assemble-contract-associated-policies). Match local overrides when building keys. A live stream that completes before its first value raises `EffectHttpApiQueryEmptyStreamError`. An abort follows native cancellation. Live queries convert a whole `undefined` to `null`.
+For one SSE or NDJSON success, use `streamedOptions` for an accumulated streamed query or `liveOptions` for a live query. Each view has its own key and preserves decoded header wrappers. Set `maxChunks` for accumulated history or inherit it through policy. For SSE, place `sseOptions` beside `input` or set [leaf policy defaults](cache-workflows.md#assemble-contract-associated-policies). Match local overrides when building keys. A live stream that completes before its first value raises `EffectHttpApiQueryEmptyStreamError`. An abort follows native cancellation. Live queries convert a whole `undefined` to `null`.
 
 Use the Effect client directly for raw bytes, HTTP upgrades, mixed buffered and streamed successes, or streaming request payloads. The factory omits those endpoints, streamed successes with multipart inputs, and groups with no supported endpoints.
 
@@ -126,7 +200,7 @@ Select public headers before persistence or hydration. Raw header strings have n
 
 ## Consume decoded SSE
 
-Pass decoder options beside the request. The function takes a ready client and returns separate history and latest-value views. With a Layer-owned tree, call the same builders on the module-level tree.
+The function takes a ready client and returns a separate accumulated streamed query and live query. With a Layer-owned tree, call the same builders on the module-level tree.
 
 ```ts
 import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";
@@ -216,9 +290,7 @@ Pass the options to native Query consumers. A record `{"id":"1"}` decodes to `{ 
 
 ## Multipart mutations
 
-To call the example's `users.upload`, build `FormData` and pass it as `payload` with the other declared request parts when you call `mutate`.
-
-The client receives the original `FormData`. Mutation types and failures follow the ordinary contract. Leave these endpoints out of `keyEncoders` because their variables and files stay out of keys.
+The example's `users.upload` shows the call: pass `FormData` as `payload` with the other declared request parts. The client receives the original `FormData`. Mutation types and failures follow the ordinary contract. These endpoints need no `keyEncoders` entry, because their variables and files never enter keys.
 
 ## Key encoding
 
@@ -226,8 +298,8 @@ Default encoding uses the HTTP parse options for each labeled request part. It o
 
 Configure `keyEncoders: { groupId: { endpointId: encoder } }`, including for a top-level group. The encoder receives the complete decoded request. For queries, supply one for encoding services, opaque middleware, `Schema.Redacted` or `HttpApi.RedactedNames` input, or multiple payload alternatives. Runtime validation also requires an encoder when TypeScript merges alternatives that share one decoded type. For binary values, project to JSON, for example an array of bytes.
 
-Return strict JSON synchronously. Preserve body and content-type differences that affect results. Supply execution services separately through the Layer or the runner. Keep credentials in middleware and safe identity in the prefix.
+Return strict JSON synchronously. Preserve body and content-type differences that affect results. Supply execution services separately through the Layer or the runner. Keep credentials in middleware and a safe identity in the prefix.
 
 See [HTTP factory](https://ueberbrot.github.io/effect-api-query/reference/http-factory/) for endpoint support and [HTTP builders](https://ueberbrot.github.io/effect-api-query/reference/http-builders/) for shapes and failures.
 
-Keep captured request values unchanged, including nested values. A frozen key does not freeze the request. Build new options for new input. Preparation errors throw before execution. For repeated inputs, see [prepared input](query-patterns.md#prepare-a-reused-input).
+Preparation errors throw before execution. For repeated inputs, see [prepared input](query-patterns.md#prepare-a-reused-input).

@@ -2,7 +2,7 @@ import { hashKey } from "@tanstack/query-core";
 import type { QueryKey } from "@tanstack/query-core";
 import { Array as EffectArray, Order, Predicate } from "effect";
 
-import { generatedViewKeyLimit } from "./utility-key";
+import { generatedViewKeyLimit } from "./key-layout";
 
 type PrimitiveSegment = string | number | boolean;
 

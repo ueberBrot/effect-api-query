@@ -17,7 +17,8 @@ skills:
     packages:
       - "@ueberbrot/effect-api-query"
     covers:
-      - Layer-owned utility trees built synchronously at module level from whole backend contracts, with first-execution client builds and restricted dispose
+      - Layer-owned utility trees built synchronously at module level from whole backend contracts, with first-execution client builds and a restricted dispose that drains the tree's executions and supports await using
+      - QueryClient retry defaults that retry only transient transport failures and show declared errors at once
       - Specialist tools imported from the advanced subpath
       - RPC construction, explicit prepared inputs, and canonical identity
       - Direct execution on unary RPC and buffered HTTP leaves, plus shared classification of execution failures
@@ -35,8 +36,14 @@ skills:
       - Loader selections with explicit input codecs and owner validation
       - Native QueryClientProvider setup without a library provider, optional React owner context for per-user caches and owner swaps, Next.js App Router transfer, Suspense recovery, reactive accessors, and host boundaries
       - Plain declared-error reads and Promise snapshot helpers for service-free registries
+      - HTTP client security middleware with a declared client error for signed-out users, and per-request server trees that carry a user's token
     tasks:
-      - Create one Layer-owned utility tree per backend contract at module level. Merge RPC domain groups or add every HTTP group to one HttpApi. Call dispose only in tests, at server shutdown or the end of a per-request tree, on tree replacement, and in HMR cleanup.
+      - Create one Layer-owned utility tree per backend contract at module level. Merge RPC domain groups or add every HTTP group to one HttpApi. Call dispose only in tests, at server shutdown or the end of a per-request tree, on tree replacement, and in HMR cleanup. Rely on dispose to drain the tree's queries, streams, mutations, and calls; pass timeoutMs at server shutdown; use await using for scripts, tests, and per-request trees.
+      - Set retry to retryExecutionError() on the QueryClient so declared errors show at once and transient transport failures retry; extend the rule with isRetryableFailure inside shouldRetry.
+      - Send HTTP credentials through layerClientSecurity and fail the credential Effect with the middleware's declared clientError when no user is signed in, so no request is sent and the query fails with a typed error.
+      - Replace a Layer-owned tree on a tenant switch or logout by creating the new tree first, switching consumers, waiting until the old tree has no pending mutations, disposing the old tree, then removing its cache entries.
+      - Show the latest stream value with recent history from one accumulated streamed query, and keep staleTime off live and streamed views.
+      - Write one entity optimistically with its generated exact key and serialize overlapping writes to it with a mutation scope ID.
       - Pass a ready client instead of a Layer when the application already owns the client in a Scope, runtime, or query owner, and release it after cleanup.
       - Import query owners, prepared input, stream recovery and snapshots, event consumers, descriptors, Reactivity invalidation, Schema sharing, view prefixes, partial filters, queryEffects, and hand-written hydration codecs from the advanced subpath.
       - Read a single declared failure with getDeclaredError and name its union with InferDeclaredError.
@@ -54,7 +61,7 @@ skills:
       - Match single tagged failures and bound native retries without flattening composite Causes.
       - Apply native defaults and scoped policies without losing call-site selection, conditional input, or explicitly undefined seed behavior; compose mutation callbacks or intercept native execution attempts.
       - Reuse equivalent immutable decoded records and nested containers with a schema-specific structuralSharing policy while preserving metadata freezing and generated types.
-      - Capture open streams and drain queries, preparation, and accepted writes before request disposal.
+      - Capture open streams and drain queries, preparation, and accepted writes before request disposal. Create a per-request Layer-owned tree for a handler that sends the user's token and dehydrate with a registry from the reading tree's contract and keyPrefix.
       - Derive registries from matching contracts, override unsupported schemas and broad object schemas without an explicit JSON codec, and hydrate selected views into their decoded cache representation. Use cached HTTP metadata status to select declared successes. Preserve nested union members with overlapping JSON encodings and distinct undefined stream elements. Set view overrides directly on configuration objects.
       - Exclude retained errors and fetch failure reasons from successful queries in public snapshots.
       - Preserve neighboring writes and originating ownership during mutation overlap.
@@ -106,11 +113,102 @@ skills:
         source: src/advanced.ts
         priority: HIGH
         status: active
+      - mistake: Build query options from unvalidated user input during render
+        mechanism: Builders encode the cache key at the call. A rejected payload, failed Schema check, or bad key value throws EffectRpcQueryKeyError or EffectHttpApiQueryKeyError synchronously, so the error reaches the nearest error boundary instead of query.error.
+        wrong_pattern: "useQuery(rpc.users.search.queryOptions({ input: { term: draft } })) while the user is still typing an invalid term."
+        correct_pattern: Validate the draft first and pass input skipToken until it is valid.
+        source: apps/docs/src/content/docs/guides/handle-failures.md
+        priority: MEDIUM
+        status: active
+      - mistake: Expect hydration to accept Schema.Unknown through Effect's implicit JSON fallback
+        mechanism: Hydration rejects Unknown, ObjectKeyword, and opaque declarations without their own encoding. Effect 4.2 derives the same codec for the implicit fallback and an explicit Schema.Json encoding, so the check reads the source schema.
+        wrong_pattern: "success: Schema.Struct({ value: Schema.Unknown })"
+        correct_pattern: "success: Schema.Struct({ value: Schema.Json.pipe(Schema.decodeTo(Schema.Unknown)) }), or a custom codec override."
+        source: docs/adr/0064-move-effect-support-to-4-2.md
+        priority: MEDIUM
+        status: active
       - mistake: Keep using a Layer-owned tree after dispose
         mechanism: Dispose closes the runtime for good. Every later execution fails with a UtilsDisposed configuration defect; only a failed Layer build is retried.
         wrong_pattern: Dispose the shared tree on logout and keep rendering components that read it.
         correct_pattern: Create the replacement tree before disposing the old one, and switch components to the new tree.
         source: docs/adr/0060-let-factories-own-a-layer-built-client.md
+        priority: MEDIUM
+        status: active
+      - mistake: Reuse a tenant prefix across tree switches
+        mechanism: The switch removes entries under the old tree's prefix after it drains. When the new tree has the same prefix, as after switching back to a tenant or switching twice before the first drain ends, that removal deletes the newer tree's entries and cancels its fetches.
+        wrong_pattern: 'keyPrefix: ["tenant", tenantId]'
+        correct_pattern: 'keyPrefix: ["tenant", tenantId, (generation += 1)]'
+        source: apps/docs/src/content/docs/guides/switch-cache-owners.md
+        priority: MEDIUM
+        status: active
+      - mistake: Keep the cache after a different user signs in
+        mechanism: layerClientSecurity reads the new token before the next request, but cached results stay under the same keys and still show the previous user's data.
+        wrong_pattern: Swap the stored token and keep the same tree and keys.
+        correct_pattern: Switch to a new tree with the new user's safe identity in keyPrefix, as in the owner-switch recipe.
+        source: apps/docs/src/content/docs/getting-started/http-quick-start.md
+        priority: MEDIUM
+        status: active
+      - mistake: Hand-roll a drain before disposing a Layer-owned tree
+        mechanism: ADR 0065 makes dispose reject new executions, interrupt the tree's queries and streams, and wait for its started mutations and calls before it closes the runtime. Extra cancellation code duplicates that drain and can interrupt work dispose would let finish.
+        wrong_pattern: "await queryClient.cancelQueries(); await rpc.dispose()"
+        correct_pattern: "await rpc.dispose({ timeoutMs: 5000 }), or await using rpc = createRpcQueryUtils(AppRpcs, { layer })"
+        source: docs/adr/0065-drain-layer-owned-trees-on-dispose.md
+        priority: HIGH
+        status: active
+      - mistake: Dispose a Layer-owned tree while TanStack still holds accepted mutations
+        mechanism: dispose drains only executions whose mutationFn or call already started. A mutation queued behind the same scope.id, paused offline, or still in onMutate reaches the disposed tree later and fails with UtilsDisposed.
+        wrong_pattern: "showTree(next); await previous.dispose()"
+        correct_pattern: "showTree(next); wait until queryClient.isMutating({ mutationKey: previous.key() }) is 0; await previous.dispose()"
+        source: docs/adr/0065-drain-layer-owned-trees-on-dispose.md
+        priority: HIGH
+        status: active
+      - mistake: Expect isRetryableFailure to retry an RPC gateway error page
+        mechanism: Effect's RPC HTTP protocol decodes the body without checking the status, so a 502 or 503 HTML or empty body fails as RpcClientDefect without the status, and defects are not retried.
+        wrong_pattern: "RpcClient.layerProtocolHttp({ url }) behind a gateway, relying on retryExecutionError() for 502 and 503"
+        correct_pattern: "RpcClient.layerProtocolHttp({ url }).pipe(Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk), Layer.provide([...]))"
+        source: src/core/declared-error.ts
+        priority: MEDIUM
+        status: active
+      - mistake: Keep TanStack's default retry for contract queries
+        mechanism: TanStack retries every failed browser query three times, so a declared error such as NotFound shows only after the retries.
+        wrong_pattern: new QueryClient()
+        correct_pattern: "new QueryClient({ defaultOptions: { queries: { retry: retryExecutionError() } } })"
+        source: src/core/declared-error.ts
+        priority: HIGH
+        status: active
+      - mistake: Send an empty credential when no user is signed in
+        mechanism: A credential Effect that succeeds with an empty token still sends the request, and the server's rejection arrives as a transport or status failure instead of a typed client error.
+        wrong_pattern: "Effect.sync(() => Redacted.make(sessionStorage.getItem('token') ?? ''))"
+        correct_pattern: Declare clientError on the middleware and fail the credential Effect with it when the token is missing.
+        source: tests/types/docs-http-auth.ts
+        priority: MEDIUM
+        status: active
+      - mistake: Observe the live and streamed views of one stream on one screen
+        mechanism: Each view has its own cache entry and execution, so the screen opens two streams.
+        wrong_pattern: "useQuery(leaf.liveOptions()) beside useQuery(leaf.streamedOptions({ maxChunks: 20 }))"
+        correct_pattern: "One streamedOptions with maxChunks and select: (events) => ({ latest: events.at(-1), recent: events })"
+        source: apps/docs/src/content/docs/guides/streaming.md
+        priority: MEDIUM
+        status: active
+      - mistake: Inherit staleTime on live or streamed views
+        mechanism: QueryClient defaultOptions and root prefix defaults reach every view. A stream view that remounts within staleTime shows cached data and does not reconnect, so it misses the events in between.
+        wrong_pattern: "queryClient.setQueryDefaults(rpc.key(), { staleTime: 30_000 }) with a live view of the same tree"
+        correct_pattern: "configureUtils(leaf, { live: { staleTime: 0 }, streamed: { staleTime: 0 } })"
+        source: tests/core/streamed-query-stale-time.test.ts
+        priority: HIGH
+        status: active
+      - mistake: Write an optimistic value through a filter
+        mechanism: setQueriesData with a filter can match entries of other shapes, so its updater receives unknown data and loses the generated type check.
+        wrong_pattern: "queryClient.setQueriesData(rpc.users.queryFilter(), (user) => ...)"
+        correct_pattern: "queryClient.setQueryData(rpc.users.get.queryKey({ input: { id } }), { ...previous, name }) with scope: { id: `users.rename:${id}` }"
+        source: tests/types/docs-optimistic-writes.ts
+        priority: MEDIUM
+        status: active
+      - mistake: Hydrate with a registry built for another keyPrefix
+        mechanism: A registry recognizes only the keys of the tree whose contract and prefix built it. dehydrateQueries leaves other queries out, and hydrateQueries rejects with HydrationCodecError code UnknownQuery.
+        wrong_pattern: createContractHydrationRegistry(AppApi) for a tree created with keyPrefix ["tenant", id]
+        correct_pattern: createContractHydrationRegistry(AppApi, { keyPrefix }) with the reading tree's prefix
+        source: apps/docs/src/content/docs/guides/hydrate-unary-data.md
         priority: MEDIUM
         status: active
       - mistake: Pass a registry with service-dependent codecs to the Promise snapshot helpers
@@ -267,7 +365,7 @@ skills:
       - mistake: Dispose resources after native cancellation alone
         mechanism: Query settlement can precede local finalization. Accepted writes and preparation can still need the runtime.
         wrong_pattern: await queryClient.cancelQueries(); await runtime.dispose()
-        correct_pattern: await acceptedWorkDrain; await runtime.dispose()
+        correct_pattern: await acceptedWorkDrain; await runtime.dispose() for a ready client or application runtime; a Layer-owned tree drains its own executions in dispose
         source: examples/tanstack-start/src/lib/application.ts
         priority: HIGH
         status: active
@@ -345,7 +443,7 @@ skills:
         mechanism: Call-site callbacks replace policy callbacks by default, and shared callbacks cannot assume the local optimistic context's shape.
         wrong_pattern: "configured.write.mutationOptions({ onSuccess: localSuccess })"
         correct_pattern: Opt into shared-before-local composition and keep onMutate at the call site.
-        source: tests/query-policy.test.ts
+        source: tests/core/policy.test.ts
         priority: HIGH
         status: active
       - mistake: Rely on Suspense cancellation for open streams

@@ -1,5 +1,6 @@
 import { Effect, Exit, Layer, ManagedRuntime, Scope } from "effect";
 import { FetchHttpClient } from "effect/http";
+import type { HttpClient } from "effect/http";
 import type { RpcClientError, RpcGroup } from "effect/rpc";
 import { RpcClient, RpcSerialization } from "effect/rpc";
 
@@ -25,6 +26,20 @@ export const makeExampleFetchLayer = (fetch?: typeof globalThis.fetch) =>
     : FetchHttpClient.layer.pipe(
         Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch))
       );
+
+export const startExampleHttpClient = async <Client, E>(
+  makeClient: Effect.Effect<Client, E, HttpClient.HttpClient>,
+  fetch?: typeof globalThis.fetch
+) => {
+  const runtime = ManagedRuntime.make(makeExampleFetchLayer(fetch));
+  try {
+    const client = await runtime.runPromise(makeClient);
+    return { client, runtime };
+  } catch (error) {
+    await runtime.dispose();
+    throw error;
+  }
+};
 
 export const makeExampleRpcClient = Effect.fn(
   "ExampleRpc.makeExampleRpcClient"

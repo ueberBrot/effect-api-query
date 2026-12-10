@@ -2,9 +2,9 @@ import type { InvalidateQueryFilters, QueryKey } from "@tanstack/query-core";
 
 import { canonicalize } from "./canonical-key";
 import type { InferInput, QueryView, SupportedQueryView } from "./inference";
+import { entryKey, viewPrefix } from "./key-layout";
 import type { PreparedInput } from "./prepared-input";
 import type { JsonValue } from "./types";
-import { viewPrefix } from "./view-prefix";
 
 /** Native query filters with identity supplied by the generated leaf and view. */
 export type QueryFilterOptions = Omit<InvalidateQueryFilters, "queryKey"> & {
@@ -62,6 +62,6 @@ export const createQueryFilter = <
   const prefix = viewPrefix(leaf, view);
   return (input, options) => ({
     ...options,
-    queryKey: Object.freeze([...prefix, canonicalize(encode(input))]),
+    queryKey: entryKey(prefix, [canonicalize(encode(input))], []),
   });
 };

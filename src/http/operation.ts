@@ -4,16 +4,14 @@ import type { HttpApi } from "effect/http-api";
 
 import type { ClientSource } from "../core/client-source";
 import { isCallback } from "../core/configure";
-import {
-  freezeMetadata,
-  prepareMetadataExecution,
-} from "../core/metadata-query";
+import { freezeMetadata } from "../core/metadata-query";
 import type {
   MutationOperation,
   StreamingOperation,
   TreeErrors,
   UnaryOperation,
 } from "../core/operation";
+import { httpContractEndpoints } from "./contract";
 import {
   EffectHttpApiQueryConfigError,
   EffectHttpApiQueryEmptyStreamError,
@@ -26,10 +24,10 @@ import type {
 } from "./errors";
 import { createHttpRequest } from "./request";
 import type { HttpRequestDescription } from "./request";
-import { createHttpStreamSource } from "./streamed-query";
+import { createHttpStreamSource, endpointStream } from "./streamed-query";
 import type { HttpSseDecoderOptions } from "./types";
 
-type HttpOperation = (
+export type HttpOperation = (
   | UnaryOperation
   | MutationOperation
   | StreamingOperation
@@ -40,18 +38,17 @@ type HttpOperation = (
 type ResponseMode = "decoded-only" | "decoded-and-response";
 
 export interface CompiledHttpOperations {
-  readonly operations: readonly (
-    | UnaryOperation
-    | MutationOperation
-    | StreamingOperation
-  )[];
-  readonly errors: TreeErrors;
+  readonly operations: readonly HttpOperation[];
+  readonly errors: TreeErrors<HttpOperation>;
   readonly keyEncoders: ReadonlyMap<string, unknown>;
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters
+  readonly checkClient: (client: unknown) => void;
 }
 
 interface HttpEndpointDescription {
   readonly identity: HttpApiEndpointIdentity;
   readonly topLevel: boolean;
+  readonly path: readonly string[];
   readonly request: HttpRequestDescription;
 }
 
@@ -68,24 +65,22 @@ const describeHttpEndpoints = (
     return cached;
   }
   const descriptions: HttpEndpointDescription[] = [];
-  for (const group of Object.values(api.groups)) {
-    for (const endpoint of Object.values(group.endpoints)) {
-      const identity = {
-        apiId: api.identifier,
-        groupId: group.identifier,
-        endpoint: endpoint.identifier,
-        method: endpoint.method,
-      };
-      const request = createHttpRequest(endpoint, identity, [
-        api.annotations,
-        group.annotations,
-        endpoint.annotations,
-      ]);
-      if (request === undefined) {
-        continue;
-      }
-      descriptions.push({ identity, topLevel: group.topLevel, request });
+  for (const { group, endpoint, path } of httpContractEndpoints(api)) {
+    const identity = {
+      apiId: api.identifier,
+      groupId: group.identifier,
+      endpoint: endpoint.identifier,
+      method: endpoint.method,
+    };
+    const request = createHttpRequest(endpoint, identity, [
+      api.annotations,
+      group.annotations,
+      endpoint.annotations,
+    ]);
+    if (request === undefined) {
+      continue;
     }
+    descriptions.push({ identity, topLevel: group.topLevel, path, request });
   }
   if (
     descriptions.every(
@@ -121,66 +116,76 @@ const endpointTarget = (
   return Predicate.hasProperty(client, groupId) ? client[groupId] : undefined;
 };
 
+const endpointMethod = (
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters
+  client: unknown,
+  { identity, topLevel }: HttpEndpointDescription
+) => {
+  const target = endpointTarget(client, topLevel, identity.groupId);
+  const method = Predicate.hasProperty(target, identity.endpoint)
+    ? target[identity.endpoint]
+    : undefined;
+  if (!isCallback(method)) {
+    throw new EffectHttpApiQueryConfigError(
+      "InvalidHttpClient",
+      `HTTP client is missing a function for endpoint ${identity.endpoint}`,
+      identity
+    );
+  }
+  return { target, method };
+};
+
+const endpointCall = (
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters
+  client: unknown,
+  description: HttpEndpointDescription
+) => {
+  const { identity, request } = description;
+  let resolved: ReturnType<typeof endpointMethod> | undefined;
+  return (
+    // oxlint-disable-next-line anti-slop/no-unknown-parameters
+    requestInput: unknown,
+    responseMode: ResponseMode,
+    sseOptions?: HttpSseDecoderOptions
+  ) => {
+    resolved ??= endpointMethod(client, description);
+    const decodedRequest = {
+      responseMode,
+      ...(sseOptions === undefined ? undefined : { sseOptions }),
+      ...(Predicate.isObject(requestInput)
+        ? Object.fromEntries(
+            request.parts.flatMap((part) =>
+              part in requestInput ? [[part, requestInput[part]]] : []
+            )
+          )
+        : undefined),
+    };
+    // oxlint-disable-next-line anti-slop/no-reflect-apply
+    const result = Reflect.apply(resolved.method, resolved.target, [
+      decodedRequest,
+    ]);
+    if (!Effect.isEffect(result)) {
+      throw new TypeError(
+        `HTTP client endpoint ${identity.endpoint} must return an Effect`
+      );
+    }
+    // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+    return result;
+  };
+};
+
 const extractHttpEndpoints = (
-  api: HttpApi.Top,
+  descriptions: readonly HttpEndpointDescription[],
   source: ClientSource<unknown>
 ): readonly HttpOperation[] => {
   const operations: HttpOperation[] = [];
-  for (const { identity, topLevel, request } of describeHttpEndpoints(api)) {
-    const invokeOn = (
-      // oxlint-disable-next-line anti-slop/no-unknown-parameters
-      target: unknown,
-      // oxlint-disable-next-line anti-slop/no-unknown-parameters
-      requestInput: unknown,
-      responseMode: ResponseMode,
-      sseOptions?: HttpSseDecoderOptions
-    ) => {
-      const method = Predicate.hasProperty(target, identity.endpoint)
-        ? target[identity.endpoint]
-        : undefined;
-      if (!isCallback(method)) {
-        throw new TypeError(
-          `Missing HTTP client endpoint ${identity.endpoint}`
-        );
-      }
-      const decodedRequest = {
-        responseMode,
-        ...(sseOptions === undefined ? undefined : { sseOptions }),
-        ...(Predicate.isObject(requestInput)
-          ? Object.fromEntries(
-              request.parts.flatMap((part) =>
-                part in requestInput ? [[part, requestInput[part]]] : []
-              )
-            )
-          : undefined),
-      };
-      // oxlint-disable-next-line anti-slop/no-reflect-apply
-      const result = Reflect.apply(method, target, [decodedRequest]);
-      if (!Effect.isEffect(result)) {
-        throw new TypeError(
-          `HTTP client endpoint ${identity.endpoint} must return an Effect`
-        );
-      }
-      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-      return result;
-    };
-    const invoke = source.bindEffect((client) => {
-      const target = endpointTarget(client, topLevel, identity.groupId);
-      return (
-        // oxlint-disable-next-line anti-slop/no-unknown-parameters
-        requestInput: unknown,
-        responseMode: ResponseMode,
-        sseOptions?: HttpSseDecoderOptions
-        // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-      ) => invokeOn(target, requestInput, responseMode, sseOptions);
-    });
+  for (const description of descriptions) {
+    const { identity, path, request } = description;
     const errors = httpOperationErrors(identity);
     const common = {
       identity,
       id: JSON.stringify([identity.groupId, identity.endpoint]),
-      path: topLevel
-        ? [identity.endpoint]
-        : [identity.groupId, identity.endpoint],
+      path,
       errors,
       takeOptions: () => null,
     };
@@ -191,13 +196,26 @@ const extractHttpEndpoints = (
         kind: "Streaming",
         stream: createHttpStreamSource(
           errors.config,
-          request.stream,
-          (requestInput, sseOptions) =>
-            // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-            invoke(requestInput, "decoded-only", sseOptions)
+          source.bindStream((client) => {
+            const call = endpointCall(client, description);
+            return (
+              // oxlint-disable-next-line anti-slop/no-unknown-parameters
+              requestInput: unknown,
+              sseOptions: HttpSseDecoderOptions | undefined
+            ) =>
+              endpointStream(
+                request.stream,
+                // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+                call(requestInput, "decoded-only", sseOptions)
+              );
+          }),
+          request.stream
         ),
       });
     } else {
+      const invoke = source.bindEffect((client) =>
+        endpointCall(client, description)
+      );
       operations.push({
         ...common,
         ...request,
@@ -205,45 +223,33 @@ const extractHttpEndpoints = (
         invoke: (requestInput) => invoke(requestInput, "decoded-only"),
         ...(request.kind === "Unary"
           ? {
-              prepareMetadata: (
-                options,
-                runPromiseExit,
-                requestOptions,
-                skipped
-              ) =>
-                prepareMetadataExecution(
-                  {
-                    // oxlint-disable-next-line anti-slop/no-unknown-parameters
-                    invoke: (requestInput: unknown) =>
-                      Effect.map(
-                        // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-                        invoke(requestInput, "decoded-and-response"),
-                        (result) => {
-                          const [data, response] = EffectArray.isArray(result)
-                            ? result
-                            : [];
-                          if (
-                            !Predicate.hasProperty(response, "status") ||
-                            !Predicate.hasProperty(response, "headers")
-                          ) {
-                            throw new TypeError(
-                              `HTTP client endpoint ${identity.endpoint} must return its decoded value and response`
-                            );
-                          }
-                          return freezeMetadata({
-                            data: data === undefined ? null : data,
-                            status: response.status,
-                            headers: response.headers,
-                          });
-                        }
-                      ),
-                    errors,
-                  },
-                  options,
-                  runPromiseExit,
-                  requestOptions,
-                  skipped
-                ),
+              metadata: {
+                // oxlint-disable-next-line anti-slop/no-unknown-parameters
+                invoke: (requestInput: unknown) =>
+                  Effect.map(
+                    // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+                    invoke(requestInput, "decoded-and-response"),
+                    (result) => {
+                      const [data, response] = EffectArray.isArray(result)
+                        ? result
+                        : [];
+                      if (
+                        !Predicate.hasProperty(response, "status") ||
+                        !Predicate.hasProperty(response, "headers")
+                      ) {
+                        throw new TypeError(
+                          `HTTP client endpoint ${identity.endpoint} must return its decoded value and response`
+                        );
+                      }
+                      return freezeMetadata({
+                        data: data === undefined ? null : data,
+                        status: response.status,
+                        headers: response.headers,
+                      });
+                    }
+                  ),
+                errors,
+              },
             }
           : undefined),
       });
@@ -252,55 +258,37 @@ const extractHttpEndpoints = (
   return operations;
 };
 
-const httpTreeErrors = (
-  api: HttpApi.Top,
-  operations: readonly HttpOperation[]
-): TreeErrors => {
-  let identities: Map<string, HttpApiEndpointIdentity> | undefined;
-  const identity = (id: string) => {
-    if (identities === undefined) {
-      identities = new Map();
-      for (const operation of operations) {
-        identities.set(operation.id, operation.identity);
-      }
-    }
-    return identities.get(id) ?? { apiId: api.identifier };
-  };
-  return {
-    invalidPrefix: (reason, cause) =>
-      new EffectHttpApiQueryConfigError(
-        "InvalidKeyPrefix",
-        reason === "Shape"
-          ? "keyPrefix must be a non-empty readonly tuple of JSON-safe values"
-          : "keyPrefix must contain only JSON-safe values",
-        { apiId: api.identifier, cause }
-      ),
-    invalidPath: (id) =>
-      new EffectHttpApiQueryConfigError(
-        "InvalidEndpointPath",
-        `HTTP endpoint ${id} cannot be projected into a utility path`,
-        identity(id)
-      ),
-    pathCollision: (id, path, relation) =>
-      new EffectHttpApiQueryConfigError(
-        "EndpointPathCollision",
-        `HTTP endpoint ${id} ${relation} utility path ${JSON.stringify(path)}`,
-        { ...identity(id), path }
-      ),
-    unknownEncoder: (id) =>
-      new EffectHttpApiQueryConfigError(
-        "UnknownKeyEncoder",
-        `No query-enabled HTTP endpoint exists for key encoder ${id}`,
-        identity(id)
-      ),
-    missingEncoder: (id) =>
-      new EffectHttpApiQueryConfigError(
-        "MissingKeyEncoder",
-        `HTTP endpoint ${id} requires a safe custom key encoder`,
-        identity(id)
-      ),
-  };
-};
+const httpTreeErrors = (api: HttpApi.Top): TreeErrors<HttpOperation> => ({
+  invalidPrefix: (message, cause) =>
+    new EffectHttpApiQueryConfigError("InvalidKeyPrefix", message, {
+      apiId: api.identifier,
+      cause,
+    }),
+  invalidPath: ({ id, identity }) =>
+    new EffectHttpApiQueryConfigError(
+      "InvalidEndpointPath",
+      `HTTP endpoint ${id} cannot be projected into a utility path`,
+      identity
+    ),
+  pathCollision: ({ id, identity }, path, relation) =>
+    new EffectHttpApiQueryConfigError(
+      "EndpointPathCollision",
+      `HTTP endpoint ${id} ${relation} utility path ${JSON.stringify(path)}`,
+      { ...identity, path }
+    ),
+  unknownEncoder: (id, operation) =>
+    new EffectHttpApiQueryConfigError(
+      "UnknownKeyEncoder",
+      `No query-enabled HTTP endpoint exists for key encoder ${id}`,
+      operation?.identity ?? { apiId: api.identifier }
+    ),
+  missingEncoder: ({ id, identity }) =>
+    new EffectHttpApiQueryConfigError(
+      "MissingKeyEncoder",
+      `HTTP endpoint ${id} requires a safe custom key encoder`,
+      identity
+    ),
+});
 
 export const compileHttpOperations = (
   api: HttpApi.Top,
@@ -308,8 +296,9 @@ export const compileHttpOperations = (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
   suppliedEncoders: unknown
 ): CompiledHttpOperations => {
-  const operations = extractHttpEndpoints(api, source);
-  const errors = httpTreeErrors(api, operations);
+  const descriptions = describeHttpEndpoints(api);
+  const operations = extractHttpEndpoints(descriptions, source);
+  const errors = httpTreeErrors(api);
   const keyEncoders = new Map<string, unknown>();
   if (Predicate.isObject(suppliedEncoders)) {
     const entries = Object.entries(suppliedEncoders);
@@ -335,5 +324,21 @@ export const compileHttpOperations = (
       }
     }
   }
-  return { operations, errors, keyEncoders };
+  return {
+    operations,
+    errors,
+    keyEncoders,
+    checkClient: (client) => {
+      if (!Predicate.isObject(client)) {
+        throw new EffectHttpApiQueryConfigError(
+          "InvalidHttpClient",
+          "HTTP client must be a ready HttpApiClient",
+          { apiId: api.identifier }
+        );
+      }
+      for (const description of descriptions) {
+        endpointMethod(client, description);
+      }
+    },
+  };
 };

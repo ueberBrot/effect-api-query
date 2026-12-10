@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { HttpStatus } from "effect/http";
 
 import {
   exampleTest as test,
@@ -71,6 +72,21 @@ test.describe("plain Vite React application", () => {
     expect(pageErrors).toStrictEqual([]);
     expect(cleanupReports).toHaveLength(1);
     await expect(page.locator("#root")).toBeEmpty();
+  });
+
+  test("keeps the application running when the page enters the back-forward cache", async ({
+    page,
+  }) => {
+    await expect(
+      page.getByText("Edsger Dijkstra", { exact: true })
+    ).toBeVisible();
+    await page.evaluate(() => {
+      globalThis.dispatchEvent(
+        new PageTransitionEvent("pagehide", { persisted: true })
+      );
+    });
+    await page.getByRole("button", { name: "Read cached directory" }).click();
+    await expect(page.getByText("Cached directory: 12 users")).toBeVisible();
   });
 
   test("loads and accumulates infinite-query pages", async ({ page }) => {
@@ -182,7 +198,9 @@ test.describe("plain Vite React application", () => {
       attempts.push(performance.now());
       await (statusAvailable
         ? route.continue()
-        : route.fulfill({ status: 503 }));
+        : route.fulfill({
+            status: HttpStatus.fromLiteral("ServiceUnavailable"),
+          }));
     });
 
     const command = page.getByRole("region", {

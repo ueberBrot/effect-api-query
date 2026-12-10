@@ -7,6 +7,7 @@ import {
 } from "@effect-api-query/server/web-handler";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
+import { HttpStatus } from "effect/http";
 import { TestClock } from "effect/testing";
 
 const streamingRequest = (
@@ -35,7 +36,9 @@ describe("example RPC request body limit", () => {
               })
             )
         );
-        expect(failedResponse.status).toBe(400);
+        expect(failedResponse.status).toBe(
+          HttpStatus.fromLiteral("BadRequest")
+        );
 
         // @effect-diagnostics-next-line abortControllerInEffect:off
         const controller = new AbortController();
@@ -55,7 +58,7 @@ describe("example RPC request body limit", () => {
         );
         controller.abort();
         expect((yield* Effect.promise(async () => await response)).status).toBe(
-          400
+          HttpStatus.fromLiteral("BadRequest")
         );
         expect(cancelled).toBe(true);
       })
@@ -74,7 +77,11 @@ describe("example RPC request body limit", () => {
               })
             )
         );
-        expect(response.status).toBe(size > 1024 * 1024 ? 413 : 200);
+        expect(response.status).toBe(
+          size > 1024 * 1024
+            ? HttpStatus.fromLiteral("PayloadTooLarge")
+            : HttpStatus.fromLiteral("OK")
+        );
         yield* Effect.promise(async () => await response.arrayBuffer());
       }
     })
@@ -114,7 +121,7 @@ describe("example RPC request body limit", () => {
               })
             )
         );
-        expect(response.status).toBe(200);
+        expect(response.status).toBe(HttpStatus.fromLiteral("OK"));
         yield* Effect.promise(async () => await response.arrayBuffer());
       })
   );
@@ -147,7 +154,9 @@ describe("example RPC request body limit", () => {
                 })
               )
           );
-          expect(response.status).toBe(413);
+          expect(response.status).toBe(
+            HttpStatus.fromLiteral("PayloadTooLarge")
+          );
           expect(cancelled).toBe(true);
         }
       })
@@ -170,7 +179,7 @@ describe("verified demo write sessions", () => {
             })
           )
       );
-      expect(issued.status).toBe(204);
+      expect(issued.status).toBe(HttpStatus.fromLiteral("NoContent"));
       const cookie = issued.headers.get("set-cookie");
       expect(cookie).toMatch(
         /; HttpOnly; SameSite=Strict; Max-Age=3600; Secure$/u
@@ -207,13 +216,13 @@ describe("verified demo write sessions", () => {
             )
         );
       const crossOrigin = yield* remove(first, "https://other.example.test");
-      expect(crossOrigin.status).toBe(401);
+      expect(crossOrigin.status).toBe(HttpStatus.fromLiteral("Unauthorized"));
       const authorized = yield* remove(first, origin);
-      expect(authorized.status).toBe(204);
+      expect(authorized.status).toBe(HttpStatus.fromLiteral("NoContent"));
 
       yield* TestClock.adjust("1 hour");
       const expired = yield* remove(second, origin);
-      expect(expired.status).toBe(401);
+      expect(expired.status).toBe(HttpStatus.fromLiteral("Unauthorized"));
     })
   );
 });

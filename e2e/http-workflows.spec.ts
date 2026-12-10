@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { HttpStatus } from "effect/http";
 
 import {
   enableDemoWrites,
@@ -91,12 +92,16 @@ for (const application of [
       const write = async (title: string) =>
         await page.request.post(document, { data: { title }, headers });
       const deniedDocument = await write("Anonymous title");
-      expect(deniedDocument.status()).toBe(401);
+      expect(deniedDocument.status()).toBe(
+        HttpStatus.fromLiteral("Unauthorized")
+      );
       const deniedReadings = await page.request.post(readings, {
         data: { room: "lab" },
         headers: { origin: exampleUrl },
       });
-      expect(deniedReadings.status()).toBe(401);
+      expect(deniedReadings.status()).toBe(
+        HttpStatus.fromLiteral("Unauthorized")
+      );
       const afterDenial = await page.request.get(document);
       expect(afterDenial.headers()["etag"]).toBe(etag);
 
@@ -106,9 +111,12 @@ for (const application of [
         write("Second title"),
       ]);
       const statuses = writes.map((response) => response.status());
-      expect(statuses).toContain(200);
-      expect(statuses).toContain(412);
-      const conflict = writes.find((response) => response.status() === 412);
+      expect(statuses).toContain(HttpStatus.fromLiteral("OK"));
+      expect(statuses).toContain(HttpStatus.fromLiteral("PreconditionFailed"));
+      const conflict = writes.find(
+        (response) =>
+          response.status() === HttpStatus.fromLiteral("PreconditionFailed")
+      );
       expect(await conflict?.json()).toMatchObject({
         currentEtag: '"document-2"',
       });

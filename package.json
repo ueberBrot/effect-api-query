@@ -60,21 +60,21 @@
   },
   "scripts": {
     "changeset": "changeset",
-    "prepare": "vp config --no-agent && effect-tsgo tsrs@0.25.0-ts7.1.0-beta --version",
+    "prepare": "vp config --no-agent && effect-tsgo tsrs@7.1.0-beta.tsrs4 --version",
     "version-packages": "node scripts/version-packages.mts"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
     "@changesets/changelog-github": "1.0.1",
-    "@changesets/cli": "3.0.3",
-    "@changesets/config": "4.0.1",
-    "@changesets/read": "1.0.1",
+    "@changesets/cli": "3.1.0",
+    "@changesets/config": "4.1.0",
+    "@changesets/read": "1.1.0",
     "@effect-api-query/contracts": "workspace:*",
     "@effect/platform-node": "catalog:",
-    "@effect/tsgo": "0.69.0",
-    "@effect/vitest": "4.1.4",
-    "@playwright/test": "1.65.1",
-    "@shadcn/lint": "0.2.3",
+    "@effect/tsgo": "0.74.3",
+    "@effect/vitest": "4.2.0",
+    "@playwright/test": "1.65.2",
+    "@shadcn/lint": "0.2.5",
     "@tanstack/intent": "0.5.6",
     "@tanstack/query-core": "catalog:",
     "@tanstack/react-query": "catalog:",
@@ -82,11 +82,11 @@
     "@tanstack/react-router-ssr-query": "catalog:",
     "@tanstack/react-start": "catalog:",
     "@testing-library/react": "catalog:",
-    "@types/node": "24.19.2",
+    "@types/node": "24.19.4",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "effect": "catalog:",
-    "fallow": "3.43.0",
+    "fallow": "3.52.0",
     "jsdom": "catalog:",
     "publint": "0.3.25",
     "react": "catalog:",
@@ -94,7 +94,7 @@
     "tsx": "catalog:",
     "typescript": "catalog:",
     "typescript-5.9": "npm:typescript@5.9.3",
-    "ultracite": "8.2.0",
+    "ultracite": "8.3.1",
     "unplugin-unused": "0.6.0",
     "vite": "catalog:",
     "vite-plus": "catalog:",
@@ -102,9 +102,9 @@
     "yaml": "2.9.1"
   },
   "peerDependencies": {
-    "@tanstack/query-core": ">=5.107.1 <6",
-    "@tanstack/react-query": ">=5.107.1 <6",
-    "effect": ">=4.1.4 <4.2.0",
+    "@tanstack/query-core": ">=5.108.4 <6",
+    "@tanstack/react-query": ">=5.108.4 <6",
+    "effect": ">=4.2.0 <4.3.0",
     "react": "^18 || ^19"
   },
   "peerDependenciesMeta": {
@@ -115,5 +115,5 @@
       "optional": true
     }
   },
-  "packageManager": "pnpm@12.15.0"
+  "packageManager": "pnpm@12.26.0"
 }

@@ -39,6 +39,10 @@
       "file": "examples/tanstack-start/src/router.tsx",
       "exports": ["getRouter"],
     },
+    {
+      "file": "examples/vite-react/src/lib/application.ts",
+      "exports": ["prepareViteReactApplication", "ViteReactApplicationClients"],
+    },
   ],
 
   "duplicates": {
@@ -62,6 +66,8 @@
     "react",
     "typescript-5.9",
     "unplugin-unused",
+    // Tool scripts parse workspace YAML, and tests read workflow files with it.
+    "yaml",
   ],
 
   "health": {
@@ -87,6 +93,13 @@
     {
       "files": ["src/index.ts", "src/advanced.ts", "src/react/index.tsx"],
       "rules": { "unused-types": "off" },
+    },
+    {
+      "files": [
+        "tests/types/docs-hydration-rich.ts",
+        "tests/types/docs-hydration-views.ts",
+      ],
+      "rules": { "unused-class-members": "off" },
     },
   ],
 }

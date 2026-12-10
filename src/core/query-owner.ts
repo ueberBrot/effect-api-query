@@ -15,6 +15,7 @@ import type { RuntimeOptions } from "./configure";
 import { getExecutionCause } from "./declared-error";
 import { materializeLeaf, queryBuilders, readLeafRecipe } from "./leaf-recipe";
 import type { GeneratedLeaf, LeafOwner } from "./leaf-recipe";
+import { linkRunner } from "./linked-abort";
 import { resolveRuntime } from "./runtime";
 import type { RunPromiseExit, RuntimeInput } from "./types";
 import { isUtilityNode, mapUtilityChildren } from "./utility-node";
@@ -36,32 +37,24 @@ const drainAcceptedWork = async (
     completions.push(result);
   }
   const settled = await Promise.allSettled(completions);
-  const failures: unknown[] = [];
-  const wrappedCauses = new Map<Cause.Cause<unknown>, number>();
-  const failedExits: Cause.Cause<unknown>[] = [];
+  const failures = new Set<unknown>();
+  const wrappedCauses = new Set<Cause.Cause<unknown>>();
   for (const [index, work] of accepted.entries()) {
     const outcome = settled[index];
-    if (work.failedExit !== undefined) {
-      failedExits.push(work.failedExit);
-    }
-    if (outcome?.status !== "rejected" || work.cancelled) {
-      continue;
-    }
-    failures.push(outcome.reason);
-    const cause = getExecutionCause(outcome.reason);
-    if (cause !== undefined) {
-      wrappedCauses.set(cause, (wrappedCauses.get(cause) ?? 0) + 1);
+    if (outcome?.status === "rejected" && !work.cancelled) {
+      failures.add(outcome.reason);
+      const cause = getExecutionCause(outcome.reason);
+      if (cause !== undefined) {
+        wrappedCauses.add(cause);
+      }
     }
   }
-  for (const cause of failedExits) {
-    const wrapped = wrappedCauses.get(cause) ?? 0;
-    if (wrapped === 0) {
-      failures.push(cause);
-    } else {
-      wrappedCauses.set(cause, wrapped - 1);
+  for (const { failedExit } of accepted) {
+    if (failedExit !== undefined && !wrappedCauses.has(failedExit)) {
+      failures.add(failedExit);
     }
   }
-  return failures;
+  return [...failures];
 };
 
 const failedExitCause = <A, E>(exit: Exit.Exit<A, E>) =>
@@ -140,7 +133,7 @@ export const acquireQueryOwner = async <A>(
   const ownerToken = Symbol("QueryOwner");
   const releases: (() => void | Promise<void>)[] = [];
   const pending = new Set<PendingWork>();
-  const queries = new Set<AbortController>();
+  const retiring = new AbortController();
   const queryClient = new QueryClient({
     ...cacheConfig,
     queryCache: new QueryCache({ ...cacheConfig?.queryCache?.config }),
@@ -193,6 +186,7 @@ export const acquireQueryOwner = async <A>(
   };
   const wrapRunner: QueryOwner<A>["wrapRunner"] = (input, wrapOptions) => {
     const runner = resolveRuntime(input);
+    const linked = linkRunner(runner, retiring.signal);
     const interruptOnRetire = wrapOptions?.interruptOnRetire;
     return async (effect, options) =>
       track(
@@ -207,21 +201,7 @@ export const acquireQueryOwner = async <A>(
                 : { signal: options.signal }
             );
           }
-          const controller = new AbortController();
-          const abort = () => {
-            controller.abort();
-          };
-          queries.add(controller);
-          options?.signal?.addEventListener("abort", abort, { once: true });
-          if (options?.signal?.aborted === true) {
-            controller.abort();
-          }
-          try {
-            return await runner(effect, { signal: controller.signal });
-          } finally {
-            queries.delete(controller);
-            options?.signal?.removeEventListener("abort", abort);
-          }
+          return await linked(effect, options);
         },
         undefined,
         failedExitCause
@@ -321,9 +301,7 @@ export const acquireQueryOwner = async <A>(
     disposal = (async () => {
       await Promise.resolve();
       const failures: unknown[] = [];
-      for (const controller of queries) {
-        controller.abort();
-      }
+      retiring.abort();
       try {
         await queryClient.cancelQueries();
       } catch (error) {

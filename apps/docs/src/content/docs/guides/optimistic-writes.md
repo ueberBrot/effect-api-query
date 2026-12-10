@@ -18,6 +18,39 @@ A French response belongs under a French detail key. An RPC detail query that us
 
 Pass generated keys to `getQueryData` and `setQueryData` to keep the types. Let QueryClient hash them with its configured defaults.
 
+## Write one entity optimistically
+
+Write the optimistic value with the generated exact key, such as `rpc.users.get.queryKey({ input: { id } })`. `setQueryData` then checks the value against the cached data type. `setQueriesData` with a filter can match entries with different shapes, so its updater gets `unknown` data.
+
+Two edits of one user can overlap. Give the mutation TanStack's `scope` option with an ID for that user. Mutations with the same `scope.id` send their requests one after another, in the order they started. `onMutate` still runs at once, so each edit shows immediately. A mutation that waits in this queue has not started its request. If you dispose of a Layer-owned tree while edits wait, they fail with `UtilsDisposed`. Wait for them first, as in [switch a Layer-owned tree](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree).
+
+This `users.rename` RPC takes `{ id, name }` and returns the user. Build the options for one user, and pass `{ id, name }` to `mutate`.
+
+```ts
+const renameUser = (id: number) => {
+  const queryKey = rpc.users.get.queryKey({ input: { id } });
+  return rpc.users.rename.mutationOptions({
+    scope: { id: `users.rename:${id}` },
+    onMutate: async ({ name }) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData(queryKey);
+      if (previous !== undefined) {
+        queryClient.setQueryData(queryKey, { ...previous, name });
+      }
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous !== undefined) {
+        queryClient.setQueryData(queryKey, context.previous);
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  });
+};
+```
+
+If the request fails, `onError` restores the saved value. `onSettled` marks the key stale, so the cache shows the server state after the last write. For lists and infinite pages, use the workflow below.
+
 ## Apply and reconcile an optimistic write
 
 The example uses these steps for each write.
@@ -55,4 +88,4 @@ Return the original owner's commit, rollback, and settlement actions from `onMut
 
 A native MutationObserver can replace callbacks while a mutation is pending. Carry the original transaction in `onMutate`. Remount mutation consumers when you replace the owner. If options change while `onMutate` awaits cancellation, the observer can replace the mutation function before it starts.
 
-Wait for accepted mutation functions before releasing their clients. The example uses `networkMode: 'always'` and `retry: false` to avoid paused work. It leaves native mutation scope queues unused. An accepted server write can continue after cache retirement.
+Wait for accepted mutation functions before releasing their clients. The example uses `networkMode: 'always'` and `retry: false` to avoid paused work. It tracks overlapping writes itself, so it does not use the `scope` option of TanStack Query. An accepted server write can continue after cache retirement.

@@ -4,6 +4,7 @@ import { HttpApi, HttpApiClient } from "effect/http-api";
 
 import { makeClientSource, provideLayerContext } from "../core/client-source";
 import type { CheckedConfiguration } from "../core/configure-utils";
+import { httpKeyNamespace } from "../core/key-layout";
 import type {
   KeyPrefix,
   OptionalKeyPrefix,
@@ -100,18 +101,19 @@ export function createHttpApiQueryUtils(
         { apiId: api.identifier }
       ),
   });
-  const { operations, errors, keyEncoders } = compileHttpOperations(
-    api,
-    source,
-    options.keyEncoders
-  );
-  return createUtilityTree(operations, {
+  const { operations, errors, keyEncoders, checkClient } =
+    compileHttpOperations(api, source, options.keyEncoders);
+  const tree = createUtilityTree(operations, {
     prefixOptions: options,
-    keyNamespace: ["http", api.identifier],
+    keyNamespace: httpKeyNamespace(api.identifier),
     keyEncoders,
     source,
     errors,
   });
+  if (options.layer === undefined) {
+    checkClient(options.client);
+  }
+  return tree;
 }
 
 /** Checks a reusable policy map against an HTTP API without acquiring a client. */

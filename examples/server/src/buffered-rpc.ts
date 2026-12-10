@@ -4,7 +4,7 @@ import { Buffer } from "node:buffer";
 import { exampleRpcGroup } from "@effect-api-query/contracts";
 import { Effect, Stream } from "effect";
 import type { Scope } from "effect";
-import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpServerRequest, HttpServerResponse, HttpStatus } from "effect/http";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 
 const maxBufferedRpcOperations = 16;
@@ -53,7 +53,9 @@ const exceedsOperationLimit = (body: string): boolean => {
 };
 
 const rejected = (reason: string) =>
-  HttpServerResponse.text(reason, { status: 413 });
+  HttpServerResponse.text(reason, {
+    status: HttpStatus.fromLiteral("PayloadTooLarge"),
+  });
 
 type RpcHttpEffect = Effect.Effect<
   HttpServerResponse.HttpServerResponse,

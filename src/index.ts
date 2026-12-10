@@ -69,6 +69,7 @@ export type {
   EffectRpcQueryKeyErrorCode,
 } from "./rpc/errors";
 export type {
+  DisposeOptions,
   JsonValue,
   KeyPrefix,
   OptionalKeyPrefix,
@@ -103,6 +104,7 @@ export {
   getDeclaredError,
   getExecutionCause,
   isEffectApiQueryError,
+  isRetryableFailure,
   matchDeclaredError,
   retryExecutionError,
 } from "./core/declared-error";

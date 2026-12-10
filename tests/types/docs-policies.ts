@@ -91,6 +91,11 @@ const configured = configureUtils(rpc, {
   },
 });
 
+const diagnostics = configureUtils(rpc.diagnostics.stream, {
+  live: { staleTime: 0 },
+  streamed: { staleTime: 0 },
+});
+
 const createUser = configureUtils(rpc.users.create, {
   mutation: {
     onSuccess: async (created) => {
@@ -144,3 +149,4 @@ const cachedUser = queryClient.getQueryData(selectedOptions.queryKey);
 type CreateUserInput = InferInput<typeof rpc.users.create>;
 type CreatedUser = InferMutationData<typeof rpc.users.create>;
 type CreateUserError = InferMutationError<typeof rpc.users.create>;
+void diagnostics;

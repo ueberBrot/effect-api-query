@@ -2,7 +2,6 @@ import { ok } from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
-  cpSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -20,6 +19,7 @@ import { currentCompiler } from "./compiler.mts";
 import { capture, run } from "./lib/exec.mts";
 import {
   packageName,
+  installLibraryBuild,
   prepareConsumer,
   repositoryRoot,
   writeReport,
@@ -66,18 +66,17 @@ const measure = async (
   consumer: (typeof consumers)[keyof typeof consumers],
   externalPeers: boolean
 ) => {
-  const imports =
-    consumer.factory +
-    (consumer === consumers.hydration
-      ? ", createHydrationRegistry, queryViewCodec"
-      : "");
+  const advancedImports =
+    consumer === consumers.hydration
+      ? `import { createHydrationRegistry, queryViewCodec } from "${packageName}/advanced";\n`
+      : "";
   writeFileSync(
     entry,
     `import { Schema } from "effect";
 import { QueryClient, dehydrate, hydrate } from "@tanstack/query-core";
 ${consumer.imports}
-import { ${imports} } from "${packageName}";
-const Value = Schema.Struct({ id: Schema.Int, label: Schema.String });
+import { ${consumer.factory} } from "${packageName}";
+${advancedImports}const Value = Schema.Struct({ id: Schema.Int, label: Schema.String });
 ${consumer.declaration}
 export { contract };
 export const create = client => {
@@ -148,6 +147,10 @@ try {
     path.join(mainSource, "node_modules"),
     "junction"
   );
+  copyFileSync(
+    path.join(repositoryRoot, "scripts", "compiler.mts"),
+    path.join(mainSource, "scripts", "compiler.mts")
+  );
   execFileSync("vp", ["pack"], {
     cwd: mainSource,
     stdio: ["ignore", process.stderr, "inherit"],
@@ -156,19 +159,7 @@ try {
   const currentDirectory = path.join(directory, "current");
   const mainDirectory = path.join(directory, "main");
   const context = prepareConsumer(currentDirectory);
-  const mainPackage = path.join(mainDirectory, "node_modules", packageName);
-  mkdirSync(mainPackage, { recursive: true });
-  copyFileSync(
-    path.join(mainSource, "package.json"),
-    path.join(mainPackage, "package.json")
-  );
-  cpSync(path.join(mainSource, "dist"), path.join(mainPackage, "dist"), {
-    recursive: true,
-  });
-  copyFileSync(
-    path.join(currentDirectory, "package.json"),
-    path.join(mainDirectory, "package.json")
-  );
+  installLibraryBuild(mainDirectory, mainSource);
 
   const comparisons = await Promise.allSettled(
     Object.entries(consumers).flatMap(([name, consumer]) =>

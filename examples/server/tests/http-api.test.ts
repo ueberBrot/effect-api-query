@@ -12,7 +12,7 @@ import { startExampleRpcServer } from "@effect-api-query/server";
 import { makeExampleWebHandler } from "@effect-api-query/server/web-handler";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Exit, Fiber, Layer, Schema, Scope } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, HttpStatus } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 
 import { startExampleServerFixture } from "./fixtures/example-server.ts";
@@ -34,7 +34,7 @@ describe("example HTTP API", () => {
               body: JSON.stringify({ name: "Grace Hopper" }),
             })
         );
-        expect(created.status).toBe(200);
+        expect(created.status).toBe(HttpStatus.fromLiteral("OK"));
         const createdJson: unknown = yield* Effect.promise(async () => {
           const json: unknown = await created.json();
           return json;
@@ -61,7 +61,10 @@ describe("example HTTP API", () => {
         expect({
           status: removed.status,
           body: yield* Effect.promise(async () => await removed.text()),
-        }).toStrictEqual({ status: 204, body: "" });
+        }).toStrictEqual({
+          status: HttpStatus.fromLiteral("NoContent"),
+          body: "",
+        });
         expect(yield* Effect.flip(rpc["users.get"]({ id: 13 }))).toBe(
           "user-not-found"
         );
@@ -240,7 +243,7 @@ describe("example HTTP API", () => {
           const response = yield* Effect.promise(
             async () => await handler(new Request(`http://localhost${path}`))
           );
-          expect(response.status).toBe(404);
+          expect(response.status).toBe(HttpStatus.fromLiteral("NotFound"));
         }
         const oversized = yield* Effect.promise(
           async () =>
@@ -252,7 +255,9 @@ describe("example HTTP API", () => {
               })
             )
         );
-        expect(oversized.status).toBe(413);
+        expect(oversized.status).toBe(
+          HttpStatus.fromLiteral("PayloadTooLarge")
+        );
         const invalid = yield* Effect.promise(
           async () =>
             await handler(
@@ -261,7 +266,7 @@ describe("example HTTP API", () => {
               )
             )
         );
-        expect(invalid.status).toBe(400);
+        expect(invalid.status).toBe(HttpStatus.fromLiteral("BadRequest"));
       })
   );
 
@@ -293,7 +298,7 @@ describe("example HTTP API", () => {
         }).toStrictEqual({
           methods: "GET,POST,DELETE,OPTIONS",
           origin,
-          status: 204,
+          status: HttpStatus.fromLiteral("NoContent"),
           vary: "Origin",
         });
         expect(http.headers.get("access-control-allow-headers")).toContain(
@@ -318,7 +323,7 @@ describe("example HTTP API", () => {
           headers: "authorization,baggage,content-type,traceparent,tracestate",
           methods: "POST,OPTIONS",
           origin: otherAllowedOrigin,
-          status: 204,
+          status: HttpStatus.fromLiteral("NoContent"),
         });
         for (const requestOrigin of [origin, `${origin}0`, undefined]) {
           const expectedOrigin = requestOrigin === origin ? origin : null;
@@ -327,7 +332,7 @@ describe("example HTTP API", () => {
           const response = yield* Effect.promise(
             async () => await fetch(`${server.httpApiUrl}/users`, { headers })
           );
-          expect(response.status).toBe(200);
+          expect(response.status).toBe(HttpStatus.fromLiteral("OK"));
           expect(response.headers.get("access-control-allow-origin")).toBe(
             expectedOrigin
           );
@@ -354,7 +359,7 @@ describe("example HTTP API", () => {
         }).toStrictEqual({
           headers: null,
           origin: null,
-          status: 204,
+          status: HttpStatus.fromLiteral("NoContent"),
           vary: "Origin",
         });
       })
@@ -418,7 +423,7 @@ describe("example HTTP API", () => {
         async () =>
           await session.fetch(`${server.url}/api/diagnostics/operations/unused`)
       );
-      expect(response.status).toBe(404);
+      expect(response.status).toBe(HttpStatus.fromLiteral("NotFound"));
     })
   );
 

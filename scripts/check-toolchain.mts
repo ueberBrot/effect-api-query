@@ -1,8 +1,11 @@
 import { ok } from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { Schema } from "effect";
+import { parse } from "yaml";
 
 import {
   compilerCommand,
@@ -11,7 +14,56 @@ import {
 } from "./compiler.mts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-mkdirSync(path.join(root, ".artifacts"), { recursive: true });
+const vitePlus = Schema.decodeSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      version: Schema.String,
+      dependencies: Schema.Struct({
+        vite: Schema.String,
+        vitest: Schema.String,
+      }),
+    })
+  )
+)(
+  readFileSync(path.join(root, "node_modules/vite-plus/package.json"), "utf-8")
+);
+const { catalog } = Schema.decodeUnknownSync(
+  Schema.Struct({
+    catalog: Schema.Struct({
+      vite: Schema.String,
+      "vite-plus": Schema.String,
+      vitest: Schema.String,
+    }),
+  })
+)(parse(readFileSync(path.join(root, "pnpm-workspace.yaml"), "utf-8")));
+for (const [name, expected] of [
+  ["vite-plus", vitePlus.version],
+  ["vite", vitePlus.dependencies.vite],
+  ["vitest", vitePlus.dependencies.vitest],
+] as const) {
+  ok(
+    catalog[name] === expected,
+    `Catalog ${name} is ${catalog[name]}, but vite-plus ${vitePlus.version} uses ${expected}. Run pnpm dlx --package=vite-plus@<version> vp migrate --no-interactive.`
+  );
+}
+const { scripts } = Schema.decodeSync(
+  Schema.fromJsonString(
+    Schema.Struct({ scripts: Schema.Struct({ prepare: Schema.String }) })
+  )
+)(readFileSync(path.join(root, "package.json"), "utf-8"));
+const compilerInstall = `tsrs@${currentCompiler.engineVersion}`;
+for (const [name, content] of [
+  ["package.json prepare", scripts.prepare],
+  [
+    ".devcontainer/setup.sh",
+    readFileSync(path.join(root, ".devcontainer/setup.sh"), "utf-8"),
+  ],
+] as const) {
+  ok(
+    content.includes(compilerInstall),
+    `${name} must install ${compilerInstall} from scripts/compiler.mts.`
+  );
+}
 const directory = mkdtempSync(path.join(root, "scripts/toolchain-"));
 const source = path.join(directory, "consumer.mts");
 const config = path.join(directory, "tsconfig.json");
@@ -30,8 +82,10 @@ try {
   const version = check([...compilerCommand(root, "current"), "--version"]);
   ok(
     version.status === 0 &&
-      version.output.includes("7.1.0-beta+effect-tsgo.0.69.0") &&
-      version.output.includes("tsrs 0.25.0"),
+      version.output.includes(
+        `${currentCompiler.languageVersion}+effect-tsgo.${currentCompiler.packageVersion}`
+      ) &&
+      version.output.includes(`tsrs ${currentCompiler.engineVersion}`),
     version.output
   );
   const declarationCompiler = spawnSync(compilerExecutable(), ["--version"], {

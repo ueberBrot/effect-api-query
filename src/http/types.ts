@@ -1,4 +1,3 @@
-import type { DataTag } from "@tanstack/query-core";
 import type { Brand, Effect, Layer, Schema, Stream, Types } from "effect";
 import type { Sse } from "effect/encoding";
 import type { HttpClient, HttpClientError } from "effect/http";
@@ -11,6 +10,11 @@ import type {
   HttpApiSchema,
 } from "effect/http-api";
 
+import type {
+  HttpKeyNamespace,
+  UtilityOperationKey,
+  UtilityRootKey,
+} from "../core/key-layout";
 import type { PreparedInput } from "../core/prepared-input";
 import type {
   BranchQueryFilter,
@@ -30,14 +34,15 @@ import type {
   KeyPrefixOption,
   MutationBuilder,
   OptionalKeyPrefix,
+  PolicyKeyBuilder,
   QueryData,
   RequiredAdapterKeys,
   RunnerRequirement,
   StreamedPolicyOptions,
   LivePolicyOptions,
   utilityPaths,
+  ViewQueryKey,
 } from "../core/types";
-import type { UtilityOperationKey, UtilityRootKey } from "../core/utility-key";
 import type {
   EffectHttpApiQueryConfigError,
   EffectHttpApiQueryEmptyStreamError,
@@ -134,6 +139,10 @@ export type HasRequest<Endpoint extends HttpApiEndpoint.ConstraintRequest> = [
   ? false
   : true;
 
+export type InputlessEndpoint<
+  Endpoint extends HttpApiEndpoint.ConstraintRequest,
+> = HasRequest<Endpoint> extends false ? true : false;
+
 export type RequestFields<Endpoint extends HttpApiEndpoint.ConstraintRequest> =
   Omit<
     Exclude<
@@ -190,14 +199,13 @@ export type MethodSignatures<
 > = Method extends (...args: infer Args) => infer Result
   ? SeenMethod<(...args: Args) => Result, Seen> extends true
     ? never
-    :
-        | ((...args: Args) => MethodResult<Method, Endpoint, Result>)
-        | MethodSignatures<
-            ((...args: Args) => Result) & Partial & Method,
-            Endpoint,
-            Partial & ((...args: Args) => Result),
-            [...Seen, (...args: Args) => Result]
-          >
+    : | ((...args: Args) => MethodResult<Method, Endpoint, Result>)
+      | MethodSignatures<
+          ((...args: Args) => Result) & Partial & Method,
+          Endpoint,
+          Partial & ((...args: Args) => Result),
+          [...Seen, (...args: Args) => Result]
+        >
   : never;
 export type MethodResult<
   Method,
@@ -387,15 +395,14 @@ export type ExposedClientServices<Api extends HttpApi.Constraint, Client> =
 export type Root<
   Api extends HttpApi.Constraint,
   Prefix extends readonly JsonValue[],
-> = UtilityRootKey<Prefix, readonly ["http", ApiIdentifier<Api>]>;
+> = UtilityRootKey<Prefix, HttpKeyNamespace<ApiIdentifier<Api>>>;
 export type ConcreteKey<
   Endpoint extends HttpApiEndpoint.ConstraintRequest,
   Key extends readonly JsonValue[],
   ClientError,
-> = DataTag<
-  HasRequest<Endpoint> extends false
-    ? readonly [...Key, "query"]
-    : readonly [...Key, "query", unknown],
+> = ViewQueryKey<
+  readonly [...Key, "query"],
+  InputlessEndpoint<Endpoint>,
   QueryData<Success<Endpoint>>,
   Failure<ClientError>
 >;
@@ -410,7 +417,7 @@ export type QueryBuilder<
   ConcreteKey<Endpoint, Key, ClientError>,
   readonly [...Key, "query"],
   unknown,
-  HasRequest<Endpoint> extends false ? true : false
+  InputlessEndpoint<Endpoint>
 >;
 
 export type MetadataData<Endpoint extends HttpApiEndpoint.ConstraintRequest> = {
@@ -423,10 +430,9 @@ export type ConcreteMetadataKey<
   Endpoint extends HttpApiEndpoint.ConstraintRequest,
   Key extends readonly JsonValue[],
   ClientError,
-> = DataTag<
-  HasRequest<Endpoint> extends false
-    ? readonly [...Key, "metadata"]
-    : readonly [...Key, "metadata", unknown],
+> = ViewQueryKey<
+  readonly [...Key, "metadata"],
+  InputlessEndpoint<Endpoint>,
   MetadataData<Endpoint>,
   Failure<ClientError>
 >;
@@ -442,7 +448,7 @@ export type MetadataBuilder<
   ConcreteMetadataKey<Endpoint, Key, ClientError>,
   readonly [...Key, "metadata"],
   unknown,
-  HasRequest<Endpoint> extends false ? true : false
+  InputlessEndpoint<Endpoint>
 >;
 
 export type ConcreteInfiniteKey<
@@ -456,7 +462,7 @@ export type ConcreteInfiniteKey<
   Failure<ClientError>,
   readonly [...Key, "infinite"],
   PageParam,
-  HasRequest<Endpoint> extends false ? true : false
+  InputlessEndpoint<Endpoint>
 >;
 
 export type InfiniteBuilder<
@@ -469,7 +475,7 @@ export type InfiniteBuilder<
   Failure<ClientError>,
   readonly [...Key, "infinite"],
   unknown,
-  HasRequest<Endpoint> extends false ? true : false
+  InputlessEndpoint<Endpoint>
 >;
 
 export type DirectRequest<Endpoint extends HttpApiEndpoint.ConstraintRequest> =
@@ -486,16 +492,13 @@ export type MutationLeaf<
   /** Runs the endpoint through the leaf's runtime and returns decoded success. */
   readonly call: DirectCall<
     DirectRequest<Endpoint>,
-    HasRequest<Endpoint> extends false ? true : false,
+    InputlessEndpoint<Endpoint>,
     Success<Endpoint>
   >;
 
   /** Returns the decoded-only client Effect with its original errors and services. */
   readonly effect: (
-    ...args: DirectArgs<
-      DirectRequest<Endpoint>,
-      HasRequest<Endpoint> extends false ? true : false
-    >
+    ...args: DirectArgs<DirectRequest<Endpoint>, InputlessEndpoint<Endpoint>>
   ) => Effect.Effect<Success<Endpoint>, ClientError, Services>;
 
   readonly key: () => Key;
@@ -521,19 +524,19 @@ export type BufferedLeaf<
         /** Builds native filters for this buffered HTTP endpoint. */
         readonly queryFilter: LeafQueryFilter<
           Request<Endpoint>,
-          HasRequest<Endpoint> extends false ? true : false,
+          InputlessEndpoint<Endpoint>,
           "query" | "infinite" | "metadata"
         >;
         readonly queryKey: KeyBuilder<
           Request<Endpoint>,
           ConcreteKey<Endpoint, Key, ClientError>,
-          HasRequest<Endpoint> extends false ? true : false
+          InputlessEndpoint<Endpoint>
         >;
         readonly queryOptions: QueryBuilder<Endpoint, Key, ClientError>;
         readonly metadataKey: KeyBuilder<
           Request<Endpoint>,
           ConcreteMetadataKey<Endpoint, Key, MetadataClientError>,
-          HasRequest<Endpoint> extends false ? true : false
+          InputlessEndpoint<Endpoint>
         >;
         readonly metadataOptions: MetadataBuilder<
           Endpoint,
@@ -543,7 +546,7 @@ export type BufferedLeaf<
         readonly infiniteKey: KeyBuilder<
           Request<Endpoint>,
           ConcreteInfiniteKey<Endpoint, Key, ClientError>,
-          HasRequest<Endpoint> extends false ? true : false
+          InputlessEndpoint<Endpoint>
         >;
         readonly infiniteOptions: InfiniteBuilder<Endpoint, Key, ClientError>;
       });
@@ -584,12 +587,12 @@ export type StreamedKey<
   Endpoint extends HttpApiEndpoint.ConstraintRequest,
   Key extends readonly JsonValue[],
   ClientError,
-> = DataTag<
-  HasRequest<Endpoint> extends false
-    ? readonly [...Key, "streamed", unknown]
-    : readonly [...Key, "streamed", unknown, unknown],
+> = ViewQueryKey<
+  readonly [...Key, "streamed"],
+  InputlessEndpoint<Endpoint>,
   readonly StreamChunk<Success<Endpoint>>[],
-  HttpStreamQueryError<Endpoint, ClientError>
+  HttpStreamQueryError<Endpoint, ClientError>,
+  [unknown]
 >;
 
 export type StreamedLeaf<
@@ -602,7 +605,7 @@ export type StreamedLeaf<
   /** Builds native filters for this streaming HTTP endpoint. */
   readonly queryFilter: LeafQueryFilter<
     Request<Endpoint>,
-    HasRequest<Endpoint> extends false ? true : false,
+    InputlessEndpoint<Endpoint>,
     "live" | "streamed",
     {
       readonly live: HttpDecoderPolicy<Endpoint> & LivePolicyOptions;
@@ -610,15 +613,12 @@ export type StreamedLeaf<
     }
   >;
 
-  readonly streamedKey: HasRequest<Endpoint> extends false
-    ? (
-        policy: HttpStreamPolicy<Endpoint>
-      ) => StreamedKey<Endpoint, Key, ClientError>
-    : (
-        options: {
-          readonly input: Request<Endpoint> | PreparedInput<Request<Endpoint>>;
-        } & HttpStreamPolicy<Endpoint>
-      ) => StreamedKey<Endpoint, Key, ClientError>;
+  readonly streamedKey: PolicyKeyBuilder<
+    Request<Endpoint>,
+    StreamedKey<Endpoint, Key, ClientError>,
+    InputlessEndpoint<Endpoint>,
+    HttpStreamPolicy<Endpoint>
+  >;
   readonly streamedOptions: UnaryQueryBuilder<
     Request<Endpoint>,
     readonly StreamChunk<Success<Endpoint>>[],
@@ -626,7 +626,7 @@ export type StreamedLeaf<
     StreamedKey<Endpoint, Key, ClientError>,
     readonly [...Key, "streamed"],
     HttpStreamPolicy<Endpoint>,
-    HasRequest<Endpoint> extends false ? true : false
+    InputlessEndpoint<Endpoint>
   >;
 };
 
@@ -641,12 +641,12 @@ export type LiveKey<
   Endpoint extends HttpApiEndpoint.ConstraintRequest,
   Key extends readonly JsonValue[],
   ClientError,
-> = DataTag<
-  HasRequest<Endpoint> extends false
-    ? readonly [...Key, "live", unknown]
-    : readonly [...Key, "live", unknown, unknown],
+> = ViewQueryKey<
+  readonly [...Key, "live"],
+  InputlessEndpoint<Endpoint>,
   QueryData<StreamChunk<Success<Endpoint>>>,
-  LiveFailure<Endpoint, ClientError>
+  LiveFailure<Endpoint, ClientError>,
+  [unknown]
 >;
 
 export type LiveLeaf<
@@ -654,16 +654,12 @@ export type LiveLeaf<
   Key extends readonly JsonValue[],
   ClientError,
 > = {
-  readonly liveKey: HasRequest<Endpoint> extends false
-    ? (
-        policy?: HttpDecoderPolicy<Endpoint> & LivePolicyOptions
-      ) => LiveKey<Endpoint, Key, ClientError>
-    : (
-        options: {
-          readonly input: Request<Endpoint> | PreparedInput<Request<Endpoint>>;
-        } & HttpDecoderPolicy<Endpoint> &
-          LivePolicyOptions
-      ) => LiveKey<Endpoint, Key, ClientError>;
+  readonly liveKey: PolicyKeyBuilder<
+    Request<Endpoint>,
+    LiveKey<Endpoint, Key, ClientError>,
+    InputlessEndpoint<Endpoint>,
+    HttpDecoderPolicy<Endpoint> & LivePolicyOptions
+  >;
   readonly liveOptions: UnaryQueryBuilder<
     Request<Endpoint>,
     QueryData<StreamChunk<Success<Endpoint>>>,
@@ -671,7 +667,7 @@ export type LiveLeaf<
     LiveKey<Endpoint, Key, ClientError>,
     readonly [...Key, "live"],
     HttpDecoderPolicy<Endpoint> & LivePolicyOptions,
-    HasRequest<Endpoint> extends false ? true : false
+    InputlessEndpoint<Endpoint>
   >;
 };
 
@@ -733,9 +729,8 @@ export type HttpApiPathsFromGroups<SupportedGroup> =
   SupportedGroup extends HttpApiGroup.Constraint
     ? SupportedGroup extends { readonly topLevel: true }
       ? HttpGroupPaths<SupportedGroup>
-      :
-          | SupportedGroup["identifier"]
-          | `${SupportedGroup["identifier"]}.${HttpGroupPaths<SupportedGroup>}`
+      : | SupportedGroup["identifier"]
+        | `${SupportedGroup["identifier"]}.${HttpGroupPaths<SupportedGroup>}`
     : never;
 
 export type GroupTree<
@@ -944,14 +939,12 @@ export type ExecutionServices<Value> =
 export type ClientServices<Api extends HttpApi.Constraint, Client> =
   Supported<Endpoints<Groups<Api>>> extends infer SupportedEndpoints
     ? StandardClientParts<Api, Client> extends readonly [infer _E, infer R]
-      ?
-          | HttpApiEndpoint.ClientServices<SupportedEndpoints>
-          | HttpApiEndpoint.ErrorServicesDecode<SupportedEndpoints>
-          | ([SupportedEndpoints] extends [never] ? never : R)
-      :
-          | HttpApiEndpoint.ClientServices<SupportedEndpoints>
-          | HttpApiEndpoint.ErrorServicesDecode<SupportedEndpoints>
-          | ExposedClientServices<Api, Client>
+      ? | HttpApiEndpoint.ClientServices<SupportedEndpoints>
+        | HttpApiEndpoint.ErrorServicesDecode<SupportedEndpoints>
+        | ([SupportedEndpoints] extends [never] ? never : R)
+      : | HttpApiEndpoint.ClientServices<SupportedEndpoints>
+        | HttpApiEndpoint.ErrorServicesDecode<SupportedEndpoints>
+        | ExposedClientServices<Api, Client>
     : never;
 export type RunnerOption<
   Api extends HttpApi.Constraint,

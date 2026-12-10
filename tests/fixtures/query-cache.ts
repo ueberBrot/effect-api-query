@@ -1,5 +1,16 @@
-import type { QueryClient } from "@tanstack/query-core";
+import { QueryClient } from "@tanstack/query-core";
+import type { QueryClientConfig } from "@tanstack/query-core";
 import { Deferred, Effect, Exit } from "effect";
+import { vi } from "vite-plus/test";
+
+export const makeQueryClient = (config?: QueryClientConfig) =>
+  Effect.acquireRelease(
+    Effect.sync(() => new QueryClient(config)),
+    (queryClient) =>
+      Effect.sync(() => {
+        queryClient.clear();
+      })
+  );
 
 export const waitForQueryState = Effect.fnUntraced(function* waitForQueryState(
   queryClient: QueryClient,
@@ -18,3 +29,22 @@ export const waitForQueryState = Effect.fnUntraced(function* waitForQueryState(
   observe();
   yield* Deferred.await(ready).pipe(Effect.timeout("5 seconds"));
 }, Effect.scoped);
+
+export const trackSnapshotSubscriptions = (queryClient: QueryClient) => {
+  const cache = queryClient.getQueryCache();
+  const originalSubscribe = cache.subscribe.bind(cache);
+  const subscribe = vi.spyOn(cache, "subscribe");
+  return {
+    subscribe,
+    capture: () => {
+      const callback = vi.fn<Parameters<typeof originalSubscribe>[0]>();
+      const unsubscribe = vi.fn<() => void>();
+      subscribe.mockImplementationOnce((listener) => {
+        callback.mockImplementation(listener);
+        unsubscribe.mockImplementation(originalSubscribe(callback));
+        return unsubscribe;
+      });
+      return { callback, unsubscribe };
+    },
+  };
+};

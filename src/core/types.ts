@@ -84,9 +84,8 @@ export type ParentPrefixes<
   Path extends string,
   Prefix extends string = "",
 > = Path extends `${infer Head}.${infer Tail}`
-  ?
-      | (Prefix extends "" ? Head : `${Prefix}.${Head}`)
-      | ParentPrefixes<Tail, Prefix extends "" ? Head : `${Prefix}.${Head}`>
+  ? | (Prefix extends "" ? Head : `${Prefix}.${Head}`)
+    | ParentPrefixes<Tail, Prefix extends "" ? Head : `${Prefix}.${Head}`>
   : never;
 
 export type PathsFromTags<Tags extends string> = Tags | ParentPrefixes<Tags>;
@@ -97,6 +96,26 @@ export type KeyBuilder<Input, Key, Inputless extends boolean> = [
 ] extends [true]
   ? () => Key
   : (options: { readonly input: Input | PreparedInput<Input> }) => Key;
+
+export type PolicyKeyBuilder<Input, Key, Inputless extends boolean, Policy> = [
+  Inputless,
+] extends [true]
+  ? (...policy: BuilderArguments<Policy, Policy>) => Key
+  : (options: { readonly input: Input | PreparedInput<Input> } & Policy) => Key;
+
+export type ViewQueryKey<
+  OperationKey extends readonly JsonValue[],
+  Inputless extends boolean,
+  Data,
+  Error,
+  PolicySlots extends readonly unknown[] = [],
+> = DataTag<
+  [Inputless] extends [true]
+    ? readonly [...OperationKey, ...PolicySlots]
+    : readonly [...OperationKey, unknown, ...PolicySlots],
+  Data,
+  Error
+>;
 
 export type DirectArgs<
   Input,
@@ -224,6 +243,10 @@ export type InputQueryOptions<
       : QueryOptions<Data, Error, Selected, Key>;
 
 export type KeysOfUnion<Value> = Value extends unknown ? keyof Value : never;
+
+export type ExactKeys<Actual, Allowed extends PropertyKey> = {
+  readonly [Key in Exclude<KeysOfUnion<NonNullable<Actual>>, Allowed>]: never;
+};
 
 export type UnionProperty<
   Value,
@@ -533,11 +556,7 @@ export type InfiniteQueryKey<
   OperationKey extends readonly JsonValue[],
   PageParam = unknown,
   Inputless extends boolean = void extends Input ? true : false,
-> = DataTag<
-  Inputless extends true ? OperationKey : readonly [...OperationKey, unknown],
-  InfiniteData<Data, PageParam>,
-  Error
->;
+> = ViewQueryKey<OperationKey, Inputless, InfiniteData<Data, PageParam>, Error>;
 
 export type MappedInfiniteInput<
   Input,
@@ -875,8 +894,25 @@ export type ContainsRedacted<A, Seen = never> = A extends object
             : false
   : false;
 
+/** Options for disposing a Layer-owned utility tree. */
+export interface DisposeOptions {
+  /**
+   * Milliseconds to wait for in-flight mutations and direct calls before
+   * interrupting them. Omit it or pass `Infinity` to wait until they finish.
+   * Accepts 0 to 2147483647. The deadline only starts the interruption:
+   * finalizers and Layer release can still take longer.
+   */
+  readonly timeoutMs?: number | undefined;
+}
+
 /** A utility tree that owns the runtime and client built from its Layer. */
 export type LayerOwnedUtils<Utils> = Utils & {
-  /** Closes the runtime, the client, and every resource the Layer acquired. */
-  readonly dispose: () => Promise<void>;
+  /**
+   * Rejects new executions, interrupts running queries and streams, waits for
+   * in-flight mutations and direct calls, then closes the runtime, the client,
+   * and every resource the Layer acquired.
+   */
+  readonly dispose: (options?: DisposeOptions) => Promise<void>;
+  /** Calls `dispose`, so `await using` releases the tree when its scope exits. */
+  readonly [Symbol.asyncDispose]: () => Promise<void>;
 };

@@ -10,27 +10,14 @@ import {
 import type { CommandPayload } from "@effect-api-query/contracts";
 import type { ExampleRpcClient } from "@effect-api-query/contracts/client";
 import type { QueryClientConfig } from "@tanstack/query-core";
+import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import { Deferred, Effect, Exit, Layer, Queue, Scope, Stream } from "effect";
 import { HttpServer } from "effect/http";
 import { HttpApiBuilder, HttpApiTest } from "effect/http-api";
 import { RpcTest } from "effect/rpc";
-import type { RpcClientError } from "effect/rpc";
 
-import {
-  createHttpApiQueryUtils,
-  createRpcQueryUtils,
-} from "#effect-api-query";
-import { acquireQueryOwner } from "#effect-api-query/advanced";
-
+import { prepareViteReactApplication } from "../../examples/vite-react/src/lib/application.ts";
 import type { ViteReactApplication } from "../../examples/vite-react/src/lib/application.ts";
-import {
-  makeOwnerCache,
-  ownerKeyPrefix,
-} from "../../examples/vite-react/src/lib/owner-cache.ts";
-import {
-  makeUsersInvalidator,
-  makeUserWrites,
-} from "../../examples/vite-react/src/lib/user-writes.ts";
 
 export interface CreateRequest {
   readonly name: string;
@@ -74,7 +61,6 @@ export const makeControlledUserWrites = Effect.fnUntraced(
           cacheConfig
         )
     );
-    const { queryClient } = lifecycle;
     const scope = yield* Scope.make();
     const run = Effect.runPromiseWith(yield* Effect.context());
     const creates = yield* Queue.unbounded<CreateRequest>();
@@ -259,69 +245,20 @@ export const makeControlledUserWrites = Effect.fnUntraced(
       ),
       Scope.provide(scope)
     );
-    const identity = {
-      tenantId: "example-team",
-      userId: "example-user",
-      sessionGeneration: 1,
-      permissionGeneration: 1,
-    };
-    const keyPrefix = ownerKeyPrefix(identity);
-    const rpcQuery = createRpcQueryUtils<
-      typeof exampleRpcGroup,
-      ReturnType<typeof ownerKeyPrefix>,
-      RpcClientError.RpcClientError
-    >(exampleRpcGroup, {
-      client: rpcClient,
-      keyPrefix,
+    const assembled = prepareViteReactApplication({})(lifecycle, {
+      rpc: { client: rpcClient, runtime: Effect.runPromiseExit },
+      http: { client: httpClient, runtime: Effect.runPromiseExit },
     });
-    const httpQuery = createHttpApiQueryUtils(exampleHttpApi, {
-      client: httpClient,
-      keyPrefix,
-    });
-    const owner = makeOwnerCache({
-      identity,
-      lifecycle,
-      directoryKeys: {
-        rpc: rpcQuery.users.list.queryKey(),
-        http: httpQuery.users.list.queryKey(),
-      },
-    });
-    const { isActive, runMutation, persistDirectory, trackMutationOptions } =
-      owner;
-    const invalidateUsers = makeUsersInvalidator({
-      queryClient,
-      rpcQuery,
-      httpQuery,
-      isActive,
-    });
-    const userWrites = makeUserWrites({
-      queryClient,
-      rpcQuery,
-      httpQuery,
-      isActive,
-      invalidateUsers,
-      trackMutationOptions,
-    });
-    const dispose = async () => {
-      try {
-        await owner.retire();
-      } finally {
-        await run(Scope.close(scope, Exit.void));
-      }
-    };
     return {
       application: {
-        queryClient,
-        rpcQuery,
-        httpQuery,
-        userWrites,
-        identity: owner.identity,
-        persistDirectory,
-        trackMutationOptions,
-        isActive,
-        runMutation,
-        invalidateUsers,
-        dispose,
+        ...assembled,
+        dispose: async () => {
+          try {
+            await assembled.dispose();
+          } finally {
+            await run(Scope.close(scope, Exit.void));
+          }
+        },
       },
       nextCreate: async () => await run(Queue.take(creates)),
       nextDelete: async () => await run(Queue.take(deletes)),
@@ -333,7 +270,7 @@ export const makeControlledUserWrites = Effect.fnUntraced(
         users = data;
       },
       retire: () => {
-        void owner.retire();
+        void assembled.dispose();
       },
     };
   }

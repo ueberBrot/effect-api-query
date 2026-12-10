@@ -2,7 +2,7 @@ import { Exit } from "effect";
 import type { Effect } from "effect";
 import type { Rpc, RpcClient, RpcGroup } from "effect/rpc";
 
-import type { RunPromiseExit } from "../../src/index.ts";
+import type { RunPromiseExit } from "#effect-api-query";
 
 export const fakeFlatClient = <Rpcs extends Rpc.Any>(
   _group: RpcGroup.RpcGroup<Rpcs>,

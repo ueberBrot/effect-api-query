@@ -10,14 +10,16 @@ import {
 } from "effect";
 import { HttpApiSchema } from "effect/http-api";
 import type { HttpApi } from "effect/http-api";
-import { Rpc, RpcSchema } from "effect/rpc";
-import type { RpcGroup } from "effect/rpc";
+import { RpcSchema } from "effect/rpc";
+import type { Rpc, RpcGroup } from "effect/rpc";
 
+import { httpContractEndpoints } from "../http/contract";
 import {
   classifyHttpEndpoint,
   groupBufferedSuccessesByStatus,
 } from "../http/endpoint";
 import type { QueryableHttpEndpoint } from "../http/endpoint";
+import { isRpcGroup, rpcContractOperations } from "../rpc/contract";
 import type {
   HttpContractDecodingServices,
   HttpContractEncodingServices,
@@ -33,13 +35,35 @@ import {
 } from "./hydration";
 import type { CompiledHydrationCodec, HydrationRegistry } from "./hydration";
 import type { QueryView } from "./inference";
+import {
+  httpKeyNamespace,
+  rpcKeyNamespace,
+  utilityOperationKey,
+  utilityRootKey,
+  viewKey,
+} from "./key-layout";
 import { freezeMetadata } from "./metadata-query";
+import {
+  assertJsonEncodable,
+  deriveJsonCodec,
+  rejectRedacted,
+  unencodableSchema,
+} from "./schema-json-codec";
 import type { JsonValue } from "./types";
-import { utilityOperationKey, utilityRootKey } from "./utility-key";
 import {
   normalizeUtilityKeyPrefix,
   validateUtilityPaths,
 } from "./utility-path";
+
+function mapOrSame<A>(
+  items: EffectArray.NonEmptyReadonlyArray<A>,
+  f: (item: A) => A
+): EffectArray.NonEmptyReadonlyArray<A>;
+function mapOrSame<A>(items: readonly A[], f: (item: A) => A): readonly A[];
+function mapOrSame<A>(items: readonly A[], f: (item: A) => A): readonly A[] {
+  const mapped = items.map(f);
+  return mapped.every((item, index) => item === items[index]) ? items : mapped;
+}
 
 const rpcAllowedViews = new Set(["query", "live", "streamed"]);
 const httpAllowedViews = new Set(["query", "metadata", "live", "streamed"]);
@@ -65,16 +89,8 @@ const normalizeKeyPrefix = (
 ): readonly JsonValue[] =>
   normalizeUtilityKeyPrefix(
     options,
-    (reason, cause) =>
-      new HydrationCodecError(
-        "InvalidKeyPrefix",
-        reason === "Shape"
-          ? undefined
-          : {
-              message: "keyPrefix must contain only JSON-safe values",
-              cause,
-            }
-      )
+    (message, cause) =>
+      new HydrationCodecError("InvalidKeyPrefix", { message, cause })
   );
 
 interface ValidatedViews {
@@ -189,185 +205,6 @@ const isWithHeadersValue = (
 ): value is HttpApiSchema.withHeaders<unknown, unknown> =>
   Predicate.hasProperty(value, HttpApiSchema.WithHeadersValueTypeId);
 
-const hasRepresentation = (ast: SchemaAST.AST, id: string): boolean => {
-  const representation = ast.annotations?.["representation"];
-  return (
-    Predicate.hasProperty(representation, "id") && representation.id === id
-  );
-};
-
-const isOpaqueDeclaration = (ast: SchemaAST.AST): boolean =>
-  SchemaAST.isDeclaration(ast) &&
-  !Predicate.isFunction(ast.annotations?.["toCodecJson"]) &&
-  !Predicate.isFunction(ast.annotations?.["toCodec"]);
-
-const isImplicitJsonLink = (
-  link: SchemaAST.Link,
-  schema: Schema.Top
-): boolean => {
-  const fallback = Schema.toCodecJson(schema).ast.encoding?.[0];
-  return (
-    fallback !== undefined &&
-    link.to.annotations === fallback.to.annotations &&
-    link.transformation === fallback.transformation &&
-    (!SchemaAST.isUnion(fallback.to) ||
-      (SchemaAST.isUnion(link.to) && link.to.types === fallback.to.types))
-  );
-};
-
-const isUnencodableAst = (
-  ast: SchemaAST.AST,
-  seen: Set<SchemaAST.AST>
-): boolean => {
-  if (seen.has(ast)) {
-    return false;
-  }
-  seen.add(ast);
-  if (hasRepresentation(ast, "effect/schema/Redacted")) {
-    return true;
-  }
-  if (ast.encoding !== undefined) {
-    const [firstLink] = ast.encoding;
-    if (
-      SchemaAST.isObjectKeyword(ast) &&
-      isImplicitJsonLink(firstLink, Schema.ObjectKeyword)
-    ) {
-      return true;
-    }
-    if (
-      (isOpaqueDeclaration(ast) || SchemaAST.isUnknown(ast)) &&
-      (isImplicitJsonLink(firstLink, Schema.Unknown) ||
-        SchemaAST.isUnknown(firstLink.to) ||
-        firstLink.to._tag === "Any")
-    ) {
-      return true;
-    }
-    return ast.encoding.some((link) => isUnencodableAst(link.to, seen));
-  }
-  return isUnencodableBodyAst(ast, seen);
-};
-
-const unencodableTags = new Set<SchemaAST.AST["_tag"]>([
-  "Any",
-  "BigInt",
-  "Symbol",
-  "UniqueSymbol",
-]);
-
-const isUnencodableBodyAst = (
-  ast: SchemaAST.AST,
-  seen: Set<SchemaAST.AST>
-): boolean => {
-  if (unencodableTags.has(ast._tag) || isOpaqueDeclaration(ast)) {
-    return true;
-  }
-  if (SchemaAST.isLiteral(ast)) {
-    return (
-      !Predicate.isString(ast.literal) &&
-      !Predicate.isNumber(ast.literal) &&
-      !Predicate.isBoolean(ast.literal)
-    );
-  }
-  if (SchemaAST.isArrays(ast)) {
-    return (
-      ast.elements.some((element) => isUnencodableAst(element, seen)) ||
-      ast.rest.some((rest) => isUnencodableAst(rest, seen))
-    );
-  }
-  if (SchemaAST.isObjects(ast)) {
-    return (
-      ast.propertySignatures.some(
-        (property) =>
-          !Predicate.isString(property.name) ||
-          isUnencodableAst(property.type, seen)
-      ) ||
-      ast.indexSignatures.some(
-        (signature) =>
-          isUnencodableAst(signature.parameter, seen) ||
-          isUnencodableAst(signature.type, seen)
-      )
-    );
-  }
-  if (SchemaAST.isUnion(ast)) {
-    return ast.types.some((member) => isUnencodableAst(member, seen));
-  }
-  if (SchemaAST.isSuspend(ast)) {
-    return isUnencodableAst(ast.thunk(), seen);
-  }
-  return false;
-};
-
-const containsRedactedAst = (
-  ast: SchemaAST.AST,
-  seen: Set<SchemaAST.AST>
-): boolean => {
-  if (seen.has(ast)) {
-    return false;
-  }
-  seen.add(ast);
-  if (hasRepresentation(ast, "effect/schema/Redacted")) {
-    return true;
-  }
-  if (
-    ast.encoding !== undefined &&
-    ast.encoding.some((link) => containsRedactedAst(link.to, seen))
-  ) {
-    return true;
-  }
-  if (
-    SchemaAST.isDeclaration(ast) &&
-    ast.typeParameters.some((param) => containsRedactedAst(param, seen))
-  ) {
-    return true;
-  }
-  if (SchemaAST.isArrays(ast)) {
-    return (
-      ast.elements.some((element) => containsRedactedAst(element, seen)) ||
-      ast.rest.some((rest) => containsRedactedAst(rest, seen))
-    );
-  }
-  if (SchemaAST.isObjects(ast)) {
-    return (
-      ast.propertySignatures.some((property) =>
-        containsRedactedAst(property.type, seen)
-      ) ||
-      ast.indexSignatures.some(
-        (signature) =>
-          containsRedactedAst(signature.parameter, seen) ||
-          containsRedactedAst(signature.type, seen)
-      )
-    );
-  }
-  if (SchemaAST.isUnion(ast)) {
-    return ast.types.some((member) => containsRedactedAst(member, seen));
-  }
-  if (SchemaAST.isSuspend(ast)) {
-    try {
-      return containsRedactedAst(ast.thunk(), seen);
-    } catch {
-      return true;
-    }
-  }
-  return false;
-};
-
-const assertEncodable = (
-  schema: Schema.Top,
-  path: string,
-  view: QueryView
-): void => {
-  if (
-    containsRedactedAst(schema.ast, new Set()) ||
-    isUnencodableAst(schema.ast, new Set())
-  ) {
-    throw new HydrationCodecError("UnencodableSchema", {
-      path,
-      view,
-      message: `Schema for "${path}" (${view}) is not JSON-encodable; provide a custom codec override or disable it with false`,
-    });
-  }
-};
-
 const acceptsTag = (
   ast: SchemaAST.AST,
   tags: ReadonlySet<SchemaAST.AST["_tag"]>,
@@ -397,40 +234,6 @@ const acceptsUndefined = (ast: SchemaAST.AST): boolean =>
 
 const acceptsNull = (ast: SchemaAST.AST): boolean =>
   acceptsTag(ast, nullTags, new Set());
-
-const toJsonCodecSafe = (
-  schema: Schema.Top,
-  path: string,
-  view: QueryView
-): Schema.Top => {
-  try {
-    return Schema.toCodecJson(schema);
-  } catch (error) {
-    throw new HydrationCodecError("UnencodableSchema", {
-      path,
-      view,
-      message: `Schema for "${path}" (${view}) cannot be converted to a JSON codec`,
-      cause: error,
-    });
-  }
-};
-
-const deriveJsonCodec = (
-  schema: Schema.Top,
-  path: string,
-  view: QueryView
-): Schema.Top => {
-  if (containsRedactedAst(schema.ast, new Set())) {
-    throw new HydrationCodecError("UnencodableSchema", {
-      path,
-      view,
-      message: `Schema for "${path}" (${view}) is not JSON-encodable; provide a custom codec override or disable it with false`,
-    });
-  }
-  const derived = toJsonCodecSafe(schema, path, view);
-  assertEncodable(derived, path, view);
-  return derived;
-};
 
 const stripTopLevelUndefined = (
   ast: SchemaAST.AST
@@ -529,16 +332,13 @@ const protectUnion = (codec: Schema.Top): Schema.Top => {
             });
       }
       if (SchemaAST.isObjects(ast)) {
-        const properties = SchemaAST.mapOrSame(
-          ast.propertySignatures,
-          (property) => {
-            const type = preserveUnionMembers(property.type);
-            return type === property.type
-              ? property
-              : new SchemaAST.PropertySignature(property.name, type);
-          }
-        );
-        const indexes = SchemaAST.mapOrSame(ast.indexSignatures, (index) => {
+        const properties = mapOrSame(ast.propertySignatures, (property) => {
+          const type = preserveUnionMembers(property.type);
+          return type === property.type
+            ? property
+            : new SchemaAST.PropertySignature(property.name, type);
+        });
+        const indexes = mapOrSame(ast.indexSignatures, (index) => {
           const type = preserveUnionMembers(index.type);
           return type === index.type
             ? index
@@ -558,11 +358,8 @@ const protectUnion = (codec: Schema.Top): Schema.Top => {
             );
       }
       if (SchemaAST.isArrays(ast)) {
-        const elements = SchemaAST.mapOrSame(
-          ast.elements,
-          preserveUnionMembers
-        );
-        const rest = SchemaAST.mapOrSame(ast.rest, preserveUnionMembers);
+        const elements = mapOrSame(ast.elements, preserveUnionMembers);
+        const rest = mapOrSame(ast.rest, preserveUnionMembers);
         return elements === ast.elements && rest === ast.rest
           ? ast
           : new SchemaAST.Arrays(
@@ -739,6 +536,20 @@ const wrapWithHeaders = (
     )
   );
 
+const isImplicitJsonLink = (
+  link: SchemaAST.Link,
+  schema: Schema.Top
+): boolean => {
+  const fallback = Schema.toCodecJson(schema).ast.encoding?.[0];
+  return (
+    fallback !== undefined &&
+    link.to.annotations === fallback.to.annotations &&
+    link.transformation === fallback.transformation &&
+    (!SchemaAST.isUnion(fallback.to) ||
+      (SchemaAST.isUnion(link.to) && link.to.types === fallback.to.types))
+  );
+};
+
 const isTerminalVoidAst = (ast: SchemaAST.AST): boolean => {
   if (!SchemaAST.isVoid(ast)) {
     return false;
@@ -769,7 +580,7 @@ const stripBodylessTransport = (ast: SchemaAST.AST): SchemaAST.AST => {
     return SchemaAST.toType(ast);
   }
   if (ast.encoding !== undefined) {
-    const encoding = SchemaAST.mapOrSame(ast.encoding, (link) => {
+    const encoding = mapOrSame(ast.encoding, (link) => {
       const target = stripBodylessTransport(link.to);
       return target === link.to
         ? link
@@ -781,7 +592,7 @@ const stripBodylessTransport = (ast: SchemaAST.AST): SchemaAST.AST => {
       : copyCodecAst(ast, { encoding });
   }
   if (SchemaAST.isUnion(ast)) {
-    const members = SchemaAST.mapOrSame(ast.types, stripBodylessTransport);
+    const members = mapOrSame(ast.types, stripBodylessTransport);
     return members === ast.types
       ? ast
       : new SchemaAST.Union(
@@ -811,13 +622,7 @@ const deriveBufferedMemberCodec = (
   path: string,
   view: QueryView
 ): Schema.Top => {
-  if (containsRedactedAst(schema.ast, new Set())) {
-    throw new HydrationCodecError("UnencodableSchema", {
-      path,
-      view,
-      message: `Schema for "${path}" (${view}) is not JSON-encodable; provide a custom codec override or disable it with false`,
-    });
-  }
+  rejectRedacted(schema, path, view);
   if (HttpApiSchema.isWithHeaders(schema)) {
     return wrapWithHeaders(
       deriveBufferedMemberCodec(schema.schema, path, view),
@@ -899,15 +704,11 @@ const deriveHttpStreamChunk = (
     Schema.isSchema(stream.events.fields["data"].to)
   ) {
     const dataCodec = stream.events.fields["data"].to;
-    assertEncodable(dataCodec, path, view);
+    assertJsonEncodable(dataCodec, path, view);
     return dataCodec;
   }
   if (!Schema.isSchema(stream.events)) {
-    throw new HydrationCodecError("UnencodableSchema", {
-      path,
-      view,
-      message: `Schema for "${path}" (${view}) is not JSON-encodable; provide a custom codec override or disable it with false`,
-    });
+    throw unencodableSchema(path, view);
   }
   return deriveJsonCodec(stream.events, path, view);
 };
@@ -1075,7 +876,7 @@ const collectOperationCodecs = (
   const register = (view: QueryView, schema: Schema.Top) => {
     codecs.push(
       compileHydrationCodec(
-        Object.freeze([...operationPrefix, view]),
+        viewKey(operationPrefix, view),
         asCodec(schema),
         view === "metadata" ? { postDecode: freezeMetadata } : undefined
       )
@@ -1151,55 +952,32 @@ const rpcCodecDerivations = (
   };
 };
 
-const buildRpcContractRegistry = (
-  group: RpcGroup.Any,
-  options: Record<string, unknown> | undefined
+interface ContractRegistryOperation {
+  readonly name: string;
+  readonly path: readonly string[];
+  readonly derive: () => CodecDerivations;
+}
+
+const buildContractRegistry = (
+  options: Record<string, unknown> | undefined,
+  contract: {
+    readonly allowedViews: ReadonlySet<string>;
+    readonly namespace: readonly string[];
+    readonly operations: () => readonly ContractRegistryOperation[];
+  }
 ): HydrationRegistry<unknown, unknown> => {
   const keyPrefix = normalizeKeyPrefix(options);
-  const views = validateViews(options, rpcAllowedViews);
+  const views = validateViews(options, contract.allowedViews);
   const paths = readPathsOption(options);
-
-  const operations: {
-    readonly name: string;
-    readonly path: readonly string[];
-    readonly rpc: Rpc.AnyWithProps;
-  }[] = [];
-
-  if (
-    !Predicate.hasProperty(group, "requests") ||
-    !Predicate.isMap(group.requests)
-  ) {
-    throw new TypeError("Expected an Effect RPC group with a request map");
-  }
-
-  for (const value of group.requests.values()) {
-    if (!Rpc.isRpc(value)) {
-      throw new TypeError("Expected an Effect RPC declaration");
-    }
-    const rawTag: unknown = value._tag;
-    if (!Predicate.isString(rawTag)) {
-      throw new TypeError("Expected an Effect RPC declaration");
-    }
-    operations.push({
-      name: rawTag,
-      path: rawTag.split("."),
-      rpc: value,
-    });
-  }
+  const operations = contract.operations();
 
   validateSegments(operations);
-
-  const knownPaths = new Set(operations.map((op) => op.name));
-  for (const path of Object.getOwnPropertyNames(paths)) {
-    if (!knownPaths.has(path)) {
-      throw new HydrationCodecError("UnknownPath", { path });
-    }
-  }
+  validateContractPaths(operations, paths);
 
   const codecs: CompiledHydrationCodec[] = [];
-  const rootPrefix = utilityRootKey(keyPrefix, ["rpc"]);
+  const rootPrefix = utilityRootKey(keyPrefix, contract.namespace);
 
-  for (const { name: path, path: segments, rpc } of operations) {
+  for (const { name: path, path: segments, derive } of operations) {
     const config = resolvePathConfigObject(path, readOwn(paths, path));
     if (config === false) {
       continue;
@@ -1210,12 +988,27 @@ const buildRpcContractRegistry = (
       path,
       config,
       views,
-      rpcCodecDerivations(rpc, path)
+      derive()
     );
   }
 
   return buildHydrationRegistry(codecs);
 };
+
+const buildRpcContractRegistry = (
+  group: RpcGroup.RpcGroup<Rpc.Any>,
+  options: Record<string, unknown> | undefined
+): HydrationRegistry<unknown, unknown> =>
+  buildContractRegistry(options, {
+    allowedViews: rpcAllowedViews,
+    namespace: rpcKeyNamespace,
+    operations: () =>
+      rpcContractOperations(group).map(({ tag, path, rpc }) => ({
+        name: tag,
+        path,
+        derive: () => rpcCodecDerivations(rpc, tag),
+      })),
+  });
 
 const httpCodecDerivations = (
   classified: QueryableHttpEndpoint,
@@ -1239,7 +1032,7 @@ const httpCodecDerivations = (
             : makeMetadataCodec(customQuery, allowedHeaders),
       };
 
-const validateHttpPaths = (
+const validateContractPaths = (
   operations: readonly { readonly name: string }[],
   paths: Record<string, unknown>
 ): void => {
@@ -1247,21 +1040,16 @@ const validateHttpPaths = (
   for (const { name: path } of operations) {
     pathCounts.set(path, (pathCounts.get(path) ?? 0) + 1);
   }
-  const ambiguousPaths = new Set<string>();
-  for (const [path, count] of pathCounts) {
-    if (count > 1) {
-      ambiguousPaths.add(path);
-    }
-  }
   for (const path of Object.getOwnPropertyNames(paths)) {
-    if (ambiguousPaths.has(path)) {
+    const count = pathCounts.get(path);
+    if (count === undefined) {
+      throw new HydrationCodecError("UnknownPath", { path });
+    }
+    if (count > 1) {
       throw new HydrationCodecError("InvalidContractPath", {
         path,
         message: `HTTP hydration path "${path}" is ambiguous across dotted group and endpoint identifiers`,
       });
-    }
-    if (!pathCounts.has(path)) {
-      throw new HydrationCodecError("UnknownPath", { path });
     }
   }
 };
@@ -1269,69 +1057,30 @@ const validateHttpPaths = (
 const buildHttpContractRegistry = (
   api: HttpApi.Top,
   options: Record<string, unknown> | undefined
-): HydrationRegistry<unknown, unknown> => {
-  const keyPrefix = normalizeKeyPrefix(options);
-  const views = validateViews(options, httpAllowedViews);
-  const paths = readPathsOption(options);
-
-  const operations: {
-    readonly name: string;
-    readonly path: readonly string[];
-    readonly classified: QueryableHttpEndpoint;
-  }[] = [];
-
-  for (const group of Object.values(api.groups)) {
-    for (const endpoint of Object.values(group.endpoints)) {
-      const classified = classifyHttpEndpoint(endpoint);
-      if (
-        classified === undefined ||
-        classified.kind === "Mutation" ||
-        classified.kind === "ContradictoryMultipart"
-      ) {
-        continue;
-      }
-      const segments = group.topLevel
-        ? [endpoint.identifier]
-        : [group.identifier, endpoint.identifier];
-      const path = group.topLevel
-        ? endpoint.identifier
-        : `${group.identifier}.${endpoint.identifier}`;
-      operations.push({
-        name: path,
-        path: segments,
-        classified,
-      });
-    }
-  }
-
-  validateSegments(operations);
-  validateHttpPaths(operations, paths);
-
-  const codecs: CompiledHydrationCodec[] = [];
-  const rootPrefix = utilityRootKey(keyPrefix, ["http", api.identifier]);
-
-  for (const { name: path, path: segments, classified } of operations) {
-    const config = resolvePathConfigObject(path, readOwn(paths, path));
-    if (config === false) {
-      continue;
-    }
-    collectOperationCodecs(
-      codecs,
-      utilityOperationKey(rootPrefix, segments),
-      path,
-      config,
-      views,
-      httpCodecDerivations(classified, path)
-    );
-  }
-
-  return buildHydrationRegistry(codecs);
-};
-
-const isRpcGroup = (
-  value: RpcGroup.Any | HttpApi.Constraint
-): value is RpcGroup.Any =>
-  Predicate.hasProperty(value, "requests") && Predicate.isMap(value.requests);
+): HydrationRegistry<unknown, unknown> =>
+  buildContractRegistry(options, {
+    allowedViews: httpAllowedViews,
+    namespace: httpKeyNamespace(api.identifier),
+    operations: () =>
+      httpContractEndpoints(api).flatMap(({ endpoint, path }) => {
+        const classified = classifyHttpEndpoint(endpoint);
+        if (
+          classified === undefined ||
+          classified.kind === "Mutation" ||
+          classified.kind === "ContradictoryMultipart"
+        ) {
+          return [];
+        }
+        const name = path.join(".");
+        return [
+          {
+            name,
+            path,
+            derive: () => httpCodecDerivations(classified, name),
+          },
+        ];
+      }),
+  });
 
 const isHttpApi = (
   value: RpcGroup.Any | HttpApi.Constraint

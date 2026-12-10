@@ -1,10 +1,11 @@
 import { directoryLimits } from "@effect-api-query/contracts";
-import { MutationObserver, onlineManager } from "@tanstack/react-query";
+import { MutationObserver } from "@tanstack/react-query";
 import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import { Deferred, Effect } from "effect";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { makeOwnerCache, ownerKeyPrefix } from "../src/lib/owner-cache.ts";
+import { makeMemoryStorage } from "./fixtures/memory-storage.ts";
 
 const identity = {
   tenantId: "team-a",
@@ -13,22 +14,8 @@ const identity = {
   permissionGeneration: 7,
 };
 
-const makeStorage = () => {
-  const values = new Map<string, string>();
-  return {
-    getItem: (key: string) => values.get(key) ?? null,
-    removeItem: (key: string) => {
-      values.delete(key);
-    },
-    setItem: (key: string, value: string) => {
-      values.set(key, value);
-    },
-    values,
-  };
-};
-
 const makeCache = async (
-  storage: ReturnType<typeof makeStorage>,
+  storage: ReturnType<typeof makeMemoryStorage>,
   owner = identity
 ) => {
   const prefix = ownerKeyPrefix(owner);
@@ -50,34 +37,8 @@ const makeCache = async (
 };
 
 describe("application private cache owner", () => {
-  it("attempts accepted native writes without leaving an offline queue on owner handoff", async () => {
-    const owner = await makeCache(makeStorage());
-    const { queryClient } = owner;
-    const mutation = new MutationObserver(
-      queryClient,
-      owner.trackMutationOptions({
-        mutationFn: async () => await Promise.resolve(4),
-      })
-    );
-    onlineManager.setOnline(false);
-    const result = mutation.mutate();
-    try {
-      await vi.waitFor(() => {
-        expect(mutation.getCurrentResult().status).toBe("success");
-      });
-      await expect(result).resolves.toBe(4);
-      await owner.retire();
-      expect(queryClient.getMutationCache().getAll()).toHaveLength(0);
-    } finally {
-      onlineManager.setOnline(true);
-      await queryClient.resumePausedMutations();
-      await result;
-      await owner.retire();
-    }
-  });
-
-  it("drains an accepted native mutation and rejects new native work after retirement", async () => {
-    const stored = makeStorage();
+  it("removes the saved directory while a write is pending", async () => {
+    const stored = makeMemoryStorage();
     const owner = await makeCache(stored);
     const { queryClient } = owner;
     queryClient.setQueryData(
@@ -88,35 +49,26 @@ describe("application private cache owner", () => {
     expect(stored.values.size).toBe(1);
     const entered = Deferred.makeUnsafe<boolean>();
     const release = Deferred.makeUnsafe<number>();
-    const mutation = new MutationObserver(
-      queryClient,
-      owner.trackMutationOptions({
-        mutationFn: async () => {
-          await Effect.runPromise(Deferred.succeed(entered, true));
-          return await Effect.runPromise(Deferred.await(release));
-        },
-      })
-    );
+    const mutation = new MutationObserver(queryClient, {
+      mutationFn: async () => {
+        await Effect.runPromise(Deferred.succeed(entered, true));
+        return await Effect.runPromise(Deferred.await(release));
+      },
+    });
     const result = mutation.mutate();
     await Effect.runPromise(Deferred.await(entered));
     owner.persistDirectory();
     expect(stored.values.size).toBe(0);
-    const retiring = owner.retire();
     await Effect.runPromise(Deferred.succeed(release, 4));
     await expect(result).resolves.toBe(4);
-    await retiring;
-    const late = new MutationObserver(
-      queryClient,
-      owner.trackMutationOptions({
-        mutationFn: async () => await Promise.resolve(5),
-      })
-    );
-    await expect(late.mutate()).rejects.toThrow("Owner is inactive");
-    queryClient.clear();
+    owner.persistDirectory();
+    expect(stored.values.size).toBe(1);
+    await owner.retire();
+    expect(stored.values.size).toBe(0);
   });
 
   it("preserves an explicit reload snapshot while retiring its old in-memory owner", async () => {
-    const storage = makeStorage();
+    const storage = makeMemoryStorage();
     const owner = await makeCache(storage);
     const { queryClient } = owner;
     const key = [...ownerKeyPrefix(identity), "rpc", "users", "list", "query"];
@@ -147,7 +99,7 @@ describe("application private cache owner", () => {
   });
 
   it("restores only the bounded preview from an older full-directory snapshot", async () => {
-    const storage = makeStorage();
+    const storage = makeMemoryStorage();
     const owner = await makeCache(storage);
     const key = [...ownerKeyPrefix(identity), "rpc", "users", "list", "query"];
     const rows = Array.from(
@@ -183,7 +135,7 @@ describe("application private cache owner", () => {
   });
 
   it("restores only validated directory DTOs for the same owner and compatible busters", async () => {
-    const storage = makeStorage();
+    const storage = makeMemoryStorage();
     const original = await makeCache(storage);
     const { queryClient: server } = original;
     const key = [...ownerKeyPrefix(identity), "rpc", "users", "list", "query"];

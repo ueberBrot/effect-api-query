@@ -1,19 +1,27 @@
+import { QueryClient } from "@tanstack/query-core";
 import {
   configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
   getExecutionCause,
+  isRetryableFailure,
   retryExecutionError,
 } from "@ueberbrot/effect-api-query";
-import { Cause, Result, Schema } from "effect";
-import { HttpClientError } from "effect/http";
+import { Cause, Layer, Result, Schema } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientError } from "effect/http";
 import {
   HttpApi,
   HttpApiClient,
   HttpApiEndpoint,
   HttpApiGroup,
 } from "effect/http-api";
-import { Rpc, RpcClient, RpcClientError, RpcGroup } from "effect/rpc";
+import {
+  Rpc,
+  RpcClient,
+  RpcClientError,
+  RpcGroup,
+  RpcSerialization,
+} from "effect/rpc";
 class NotFound extends Schema.TaggedError<
   NotFound,
   {
@@ -45,6 +53,20 @@ const readApi = HttpApi.make("profile-api").add(
       error: ReadError,
     })
   )
+);
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: retryExecutionError() } },
+});
+const retryLater = retryExecutionError({
+  maxRetries: 2,
+  shouldRetry: (failure) =>
+    Schema.is(RetryLater)(failure) || isRetryableFailure(failure),
+});
+const protocol = RpcClient.layerProtocolHttp({
+  url: "http://localhost:3000/rpc",
+}).pipe(
+  Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk),
+  Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer])
 );
 const retryPolicy = (isTransient: (failure: unknown) => boolean) => ({
   retry: retryExecutionError({
@@ -98,3 +120,7 @@ const httpReadOptions = (client: HttpApiClient.ForApi<typeof readApi>) => {
   });
   return read.queryOptions();
 };
+
+void queryClient;
+void retryLater;
+void protocol;

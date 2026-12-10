@@ -1,13 +1,27 @@
 import { hashKey, skipToken } from "@tanstack/query-core";
+import type { QueryKey } from "@tanstack/query-core";
 import { Predicate } from "effect";
 
 import { createBranchFilter } from "./branch-filter";
 import type { FilterPath } from "./branch-filter";
-import type { ClientSource } from "./client-source";
+import type { ClientSource, LeafRunners } from "./client-source";
 import { isCallback } from "./configure";
 import type { QueryView } from "./inference";
+import {
+  branchKey,
+  entryKey,
+  entrySlotIndexes,
+  utilityOperationKey,
+  utilityRootKey,
+  viewKey,
+} from "./key-layout";
 import { materializeLeaf } from "./leaf-recipe";
-import type { GeneratedLeaf, RunnerWrapper } from "./leaf-recipe";
+import type {
+  GeneratedLeaf,
+  RunnerWrapper,
+  StreamDefaults,
+} from "./leaf-recipe";
+import { prepareMetadataExecution } from "./metadata-query";
 import type {
   BufferedOperation,
   MutationOperation,
@@ -19,6 +33,7 @@ import type {
   UnaryOperation,
 } from "./operation";
 import {
+  isPreparedInput,
   prepareQueryInput,
   readPreparedInput,
   registerInputOwner,
@@ -33,7 +48,6 @@ import type {
   RunPromiseExit,
   StreamedPolicyOptions,
 } from "./types";
-import { utilityOperationKey, utilityRootKey } from "./utility-key";
 import { defineLazyLeafDescriptor } from "./utility-node";
 import {
   normalizeUtilityKeyPrefix,
@@ -46,29 +60,21 @@ interface PreparedQuery {
   readonly key: readonly JsonValue[];
 }
 
-const freezeKey = (parts: JsonValue[]) => Object.freeze(parts);
-
 const prepareQuery = (
   owner: PreparedInputOwner,
   input: unknown,
-  operationKey: readonly JsonValue[],
+  view: readonly JsonValue[],
   identity: readonly JsonValue[] = []
 ): PreparedQuery => {
   const reused = readPreparedInput(owner, input);
   if (owner.input._tag === "Inputless") {
-    return {
-      input: undefined,
-      key:
-        identity.length === 0
-          ? operationKey
-          : freezeKey([...operationKey, ...identity]),
-    };
+    return { input: undefined, key: entryKey(view, [], identity) };
   }
   const prepared =
     reused ?? prepareQueryInput(owner.input, input, owner.encoder);
   return {
     input: prepared.input,
-    key: freezeKey([...operationKey, prepared.keyValue, ...identity]),
+    key: entryKey(view, [prepared.keyValue], identity),
   };
 };
 
@@ -82,7 +88,7 @@ type LeafFilterOptions = QueryFilterOptions &
 
 const matchLeafSegments = (
   filter: QueryFilter,
-  inputIndex: number,
+  view: QueryKey,
   inputless: boolean,
   hasInput: boolean,
   identity: readonly JsonValue[] | undefined
@@ -93,9 +99,12 @@ const matchLeafSegments = (
     }
     return filter;
   }
+  const { input: inputIndex, policy: identityIndex } = entrySlotIndexes(
+    view,
+    inputless
+  );
   const inputHash =
     hasInput && !inputless ? hashKey([filter.queryKey[inputIndex]]) : undefined;
-  const identityIndex = inputless ? inputIndex : inputIndex + 1;
   const identityHash = identity && hashKey(identity);
   if (inputHash === undefined && identityHash === undefined) {
     return filter;
@@ -115,18 +124,16 @@ const createLeafFilter =
   (
     description: UnaryOperation | StreamingOperation,
     operationKey: readonly JsonValue[],
-    owner: PreparedInputOwner
+    owner: PreparedInputOwner,
+    defaults?: StreamDefaults
   ) =>
-  (
-    argument: LeafFilterOptions = {},
-    defaults?: Partial<Record<"live" | "streamed", Record<string, unknown>>>
-  ): QueryFilter => {
+  (argument: LeafFilterOptions = {}): QueryFilter => {
     const { view, input, ...filterOptions } = argument;
     if (view === undefined) {
       return { ...filterOptions, queryKey: operationKey };
     }
 
-    const prefix = freezeKey([...operationKey, view]);
+    const prefix = viewKey(operationKey, view);
     const inputless = description.input._tag === "Inputless";
     const hasInput = Object.hasOwn(argument, "input");
     const { identity, options } =
@@ -139,13 +146,13 @@ const createLeafFilter =
             view
           )
         : { identity: undefined, options: filterOptions };
-    let queryKey = prefix;
+    let queryKey: readonly JsonValue[] = prefix;
     if (hasInput || (inputless && identity)) {
       queryKey = prepareQuery(owner, input, prefix, identity).key;
     }
     return matchLeafSegments(
       { ...options, queryKey },
-      prefix.length,
+      prefix,
       inputless,
       hasInput,
       identity
@@ -248,7 +255,7 @@ const createInfiniteBuilders = (
   owner: PreparedInputOwner,
   runPromiseExit: RunPromiseExit<unknown>
 ) => {
-  const infiniteOperationKey = freezeKey([...operationKey, "infinite"]);
+  const infiniteOperationKey = viewKey(operationKey, "infinite");
 
   const infiniteKey =
     owner.input._tag === "Inputless"
@@ -271,7 +278,17 @@ const createInfiniteBuilders = (
     if (!isCallback(inputForPage)) {
       throw new TypeError("Infinite query input must be a page input function");
     }
-    const initialInput = inputForPage(initialPageParam);
+    // oxlint-disable-next-line anti-slop/no-unknown-parameters
+    const pageInputFor = (pageParam: unknown) => {
+      const pageInput = inputForPage(pageParam);
+      if (isPreparedInput(pageInput)) {
+        throw new TypeError(
+          "Infinite query input must return input values, not prepared tokens"
+        );
+      }
+      return pageInput;
+    };
+    const initialInput = pageInputFor(initialPageParam);
     const prepared = prepareQuery(owner, initialInput, infiniteOperationKey);
 
     return finalizeQueryOptions(
@@ -284,7 +301,7 @@ const createInfiniteBuilders = (
         readonly pageParam?: unknown;
         readonly signal: AbortSignal;
       }) => {
-        const pageRequest = inputForPage(pageParam);
+        const pageRequest = pageInputFor(pageParam);
         const executionInput =
           description.input._tag === "Input"
             ? description.input.pageInput(pageRequest)
@@ -307,11 +324,10 @@ const createInfiniteBuilders = (
 const createBufferedBuilders = (
   description: UnaryOperation | MutationOperation,
   operationKey: readonly JsonValue[],
-  runPromiseExit: RunPromiseExit<unknown>,
-  mutationRunner: RunPromiseExit<unknown>,
+  runners: LeafRunners,
   owner?: PreparedInputOwner
 ) => {
-  const mutationKey = freezeKey([...operationKey, "mutation"]);
+  const mutationKey = viewKey(operationKey, "mutation");
 
   const prepareDirect = (argument: Record<string, unknown> = {}) => {
     const options = { ...argument };
@@ -330,7 +346,7 @@ const createBufferedBuilders = (
       description,
       "call",
       input,
-      runPromiseExit,
+      runners.call,
       requestOptions,
       argument?.signal
     );
@@ -355,7 +371,7 @@ const createBufferedBuilders = (
           description,
           "mutation",
           variables,
-          mutationRunner,
+          runners.mutation,
           requestOptions
         ),
       mutationKey,
@@ -373,10 +389,10 @@ const createUnaryBuilders = (
   description: UnaryOperation,
   operationKey: readonly JsonValue[],
   owner: PreparedInputOwner,
-  runPromiseExit: RunPromiseExit<unknown>,
-  mutationRunner: RunPromiseExit<unknown>
+  runners: LeafRunners
 ) => {
-  const queryOperationKey = freezeKey([...operationKey, "query"]);
+  const runPromiseExit = runners.query;
+  const queryOperationKey = viewKey(operationKey, "query");
   const query = createQueryBuilders(
     description,
     queryOperationKey,
@@ -397,18 +413,19 @@ const createUnaryBuilders = (
           ),
     })
   );
-  const { prepareMetadata } = description;
+  const { metadata } = description;
   const metadataQuery =
-    prepareMetadata === undefined
+    metadata === undefined
       ? undefined
       : createQueryBuilders(
           description,
-          freezeKey([...operationKey, "metadata"]),
+          viewKey(operationKey, "metadata"),
           owner,
           (options, requestOptions, input) => ({
             identity: [],
             options,
-            makeQuery: prepareMetadata(
+            makeQuery: prepareMetadataExecution(
+              metadata,
               options,
               runPromiseExit,
               requestOptions,
@@ -420,13 +437,7 @@ const createUnaryBuilders = (
   return {
     queryFilter: createLeafFilter(description, operationKey, owner),
     ...createInfiniteBuilders(description, operationKey, owner, runPromiseExit),
-    ...createBufferedBuilders(
-      description,
-      operationKey,
-      runPromiseExit,
-      mutationRunner,
-      owner
-    ),
+    ...createBufferedBuilders(description, operationKey, runners, owner),
     queryKey: query.key,
     queryOptions: query.options,
     ...(metadataQuery === undefined
@@ -442,12 +453,13 @@ const createStreamingBuilders = (
   description: StreamingOperation,
   operationKey: readonly JsonValue[],
   owner: PreparedInputOwner,
-  runPromiseExit: RunPromiseExit<unknown>
+  runPromiseExit: RunPromiseExit<unknown>,
+  defaults: StreamDefaults | undefined
 ) => {
   const createView = (operation: "live" | "streamed") =>
     createQueryBuilders(
       description,
-      freezeKey([...operationKey, operation]),
+      viewKey(operationKey, operation),
       owner,
       (options, requestOptions) => {
         const {
@@ -462,13 +474,18 @@ const createStreamingBuilders = (
             makeQuery(input, runPromiseExit, requestOptions),
         };
       },
-      (options) => prepareStream(description, options, operation).identity
+      (options) =>
+        prepareStream(
+          description,
+          { ...defaults?.[operation], ...options },
+          operation
+        ).identity
     );
   const live = createView("live");
   const streamed = createView("streamed");
 
   return {
-    queryFilter: createLeafFilter(description, operationKey, owner),
+    queryFilter: createLeafFilter(description, operationKey, owner, defaults),
     liveKey: live.key,
     liveOptions: live.options,
     streamedKey: streamed.key,
@@ -476,31 +493,40 @@ const createStreamingBuilders = (
   };
 };
 
-const normalizeKeyEncoders = (
-  operations: readonly OperationDescription[],
+const normalizeKeyEncoders = <Operation extends OperationDescription>(
+  operations: readonly Operation[],
   suppliedEncoders: ReadonlyMap<string, unknown>,
-  errors: TreeErrors
+  errors: TreeErrors<Operation>
 ): ReadonlyMap<string, RuntimeKeyEncoder> => {
-  const requiresEncoderById = new Map<string, boolean>();
+  const encodable = new Map<
+    string,
+    { readonly operation: Operation; readonly required: boolean }
+  >();
   for (const operation of operations) {
     if (operation.kind !== "Mutation" && operation.input._tag === "Input") {
-      requiresEncoderById.set(operation.id, operation.input.requiresEncoder);
+      encodable.set(operation.id, {
+        operation,
+        required: operation.input.requiresEncoder,
+      });
     }
   }
   for (const [id, encoder] of suppliedEncoders) {
     if (encoder === undefined) {
       continue;
     }
-    if (!requiresEncoderById.has(id)) {
-      throw errors.unknownEncoder(id);
+    if (!encodable.has(id)) {
+      throw errors.unknownEncoder(
+        id,
+        operations.find((operation) => operation.id === id)
+      );
     }
     if (!isCallback(encoder)) {
       throw new TypeError("Key encoders must be functions");
     }
   }
-  for (const [id, required] of requiresEncoderById) {
+  for (const [id, { operation, required }] of encodable) {
     if (required && !isCallback(suppliedEncoders.get(id))) {
-      throw errors.missingEncoder(id);
+      throw errors.missingEncoder(operation);
     }
   }
   const keyEncoders = new Map<string, RuntimeKeyEncoder>();
@@ -543,7 +569,7 @@ const operationViews = (
   if (operation.kind === "Streaming") {
     return ["live", "streamed"];
   }
-  return operation.prepareMetadata === undefined
+  return operation.metadata === undefined
     ? ["query", "infinite"]
     : ["query", "infinite", "metadata"];
 };
@@ -553,7 +579,7 @@ const insertLeaf = (
   prefix: readonly JsonValue[],
   description: OperationDescription,
   keyEncoder: RuntimeKeyEncoder | undefined,
-  runPromiseExit: RunPromiseExit<unknown>
+  source: TreeSource
 ) => {
   const { path: segments } = description;
   const operationKey = utilityOperationKey(prefix, segments);
@@ -570,9 +596,7 @@ const insertLeaf = (
     }
     let child = branch.children.get(segment);
     if (child === undefined) {
-      child = buildBranch(
-        freezeKey([...prefix, ...segments.slice(0, index + 1)])
-      );
+      child = buildBranch(branchKey(prefix, segments.slice(0, index + 1)));
       branch.children.set(segment, child);
       branch.node[segment] = child.node;
     }
@@ -586,16 +610,15 @@ const insertLeaf = (
   }
   const leafKey = () => operationKey;
   let inputOwner: PreparedInputOwner | undefined;
-  const buildLeaf = (leafRunner: RunPromiseExit<unknown>): GeneratedLeaf => {
+  const buildLeaf = (
+    wrapRunner?: RunnerWrapper,
+    streamDefaults?: StreamDefaults
+  ): GeneratedLeaf => {
+    const runners = source.leafRunners(wrapRunner);
     if (description.kind === "Mutation") {
       return Object.freeze({
         key: leafKey,
-        ...createBufferedBuilders(
-          description,
-          operationKey,
-          leafRunner,
-          runPromiseExit
-        ),
+        ...createBufferedBuilders(description, operationKey, runners),
       });
     }
     if (inputOwner === undefined) {
@@ -608,22 +631,20 @@ const insertLeaf = (
             description,
             operationKey,
             inputOwner,
-            leafRunner
+            runners.query,
+            streamDefaults
           )
-        : createUnaryBuilders(
-            description,
-            operationKey,
-            inputOwner,
-            leafRunner,
-            runPromiseExit
-          );
+        : createUnaryBuilders(description, operationKey, inputOwner, runners);
     return Object.freeze({ key: leafKey, ...builders });
   };
   let base: GeneratedLeaf | undefined;
-  const rebuild = (wrapRunner?: RunnerWrapper) =>
-    wrapRunner === undefined
-      ? (base ??= buildLeaf(runPromiseExit))
-      : buildLeaf(wrapRunner(runPromiseExit));
+  const rebuild = (
+    wrapRunner?: RunnerWrapper,
+    streamDefaults?: StreamDefaults
+  ) =>
+    wrapRunner === undefined && streamDefaults === undefined
+      ? (base ??= buildLeaf())
+      : buildLeaf(wrapRunner, streamDefaults);
   Object.defineProperty(
     branch.node,
     leafName,
@@ -631,38 +652,35 @@ const insertLeaf = (
   );
 };
 
+export type TreeSource = Pick<ClientSource<unknown>, "leafRunners" | "dispose">;
+
 const createTree = (
   prefix: readonly JsonValue[],
   operations: readonly OperationDescription[],
   keyEncoders: ReadonlyMap<string, RuntimeKeyEncoder>,
-  runPromiseExit: RunPromiseExit<unknown>,
-  dispose: (() => Promise<void>) | undefined
+  source: TreeSource
 ) => {
   const tree = buildBranch(prefix);
+  const { dispose } = source;
   if (dispose !== undefined) {
     tree.node["dispose"] = dispose;
+    Object.defineProperty(tree.node, Symbol.asyncDispose, { value: dispose });
   }
 
   for (const operation of operations) {
-    insertLeaf(
-      tree,
-      prefix,
-      operation,
-      keyEncoders.get(operation.id),
-      runPromiseExit
-    );
+    insertLeaf(tree, prefix, operation, keyEncoders.get(operation.id), source);
   }
   return freezeBranch(tree);
 };
 
-export const createUtilityTree = (
-  operations: readonly OperationDescription[],
+export const createUtilityTree = <Operation extends OperationDescription>(
+  operations: readonly Operation[],
   options: {
     readonly prefixOptions: KeyPrefixInput;
     readonly keyNamespace: readonly string[];
     readonly keyEncoders: ReadonlyMap<string, unknown>;
-    readonly source: Pick<ClientSource<unknown>, "runner" | "dispose">;
-    readonly errors: TreeErrors;
+    readonly source: TreeSource;
+    readonly errors: TreeErrors<Operation>;
   }
 ): Record<string, unknown> => {
   const prefix = utilityRootKey(
@@ -672,11 +690,11 @@ export const createUtilityTree = (
     ),
     options.keyNamespace
   );
-  validateUtilityPaths(operations, ({ id }, issue, segments) =>
+  validateUtilityPaths(operations, (operation, issue, segments) =>
     issue === "invalid"
-      ? options.errors.invalidPath(id)
+      ? options.errors.invalidPath(operation)
       : options.errors.pathCollision(
-          id,
+          operation,
           segments,
           issue === "duplicate" ? "duplicates" : "collides with"
         )
@@ -685,18 +703,13 @@ export const createUtilityTree = (
   if (dispose !== undefined) {
     const owned = operations.find(({ path }) => path[0] === "dispose");
     if (owned !== undefined) {
-      throw options.errors.pathCollision(
-        owned.id,
-        ["dispose"],
-        "collides with"
-      );
+      throw options.errors.pathCollision(owned, ["dispose"], "collides with");
     }
   }
   return createTree(
     prefix,
     operations,
     normalizeKeyEncoders(operations, options.keyEncoders, options.errors),
-    options.source.runner,
-    dispose
+    options.source
   );
 };

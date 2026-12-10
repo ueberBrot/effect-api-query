@@ -4,10 +4,20 @@ import path from "node:path";
 export const currentCompiler = {
   engine: "tsrs",
   package: "@effect/tsgo",
-  packageVersion: "0.69.0",
-  engineVersion: "0.25.0-ts7.1.0-beta",
+  packageVersion: "0.74.3",
+  engineVersion: "7.1.0-beta.tsrs4",
   languageVersion: "7.1.0-beta",
 } as const;
+
+export const minimumCompiler = {
+  package: "typescript-5.9",
+  languageVersion: "5.9.3",
+} as const;
+
+export const compilerLabel = (compiler: "current" | "minimum") =>
+  compiler === "current"
+    ? `current ${JSON.stringify(currentCompiler)}`
+    : `minimum TypeScript ${minimumCompiler.languageVersion}`;
 
 export const compilerExecutable = () => {
   const require = createRequire(
@@ -36,4 +46,4 @@ export const compilerCommand = (
         path.join(root, "node_modules/@effect/tsgo/dist/effect-tsgo.cjs"),
         `tsrs@${currentCompiler.engineVersion}`,
       ]
-    : [path.join(root, "node_modules/typescript-5.9/bin/tsc")];
+    : [path.join(root, "node_modules", minimumCompiler.package, "bin/tsc")];

@@ -59,7 +59,7 @@ const Wrapped = HttpApiEndpoint.get("wrapped", "/wrapped", {
 const Mixed = HttpApiEndpoint.get("mixed", "/mixed", {
   success: [
     HttpApiSchema.StreamSse({ data: Schema.Finite }),
-    Schema.String.pipe(HttpApiSchema.status(201)),
+    Schema.String.pipe(HttpApiSchema.status("Created")),
   ],
 });
 const Bytes = HttpApiEndpoint.get("bytes", "/bytes", {

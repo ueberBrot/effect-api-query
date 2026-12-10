@@ -53,14 +53,16 @@ export const prepareQueryInput = (
   }
 };
 
+// oxlint-disable-next-line anti-slop/no-unknown-parameters
+export const isPreparedInput = (value: unknown) =>
+  Predicate.isObject(value) && values.has(value);
+
 export const registerInputOwner = (
   key: () => QueryKey,
   owner: PreparedInputOwner
 ) => {
   owners.set(key, owner);
 };
-
-export const inputKind = (key: () => QueryKey) => owners.get(key)?.input._tag;
 
 export const readPreparedInput = (
   owner: PreparedInputOwner | undefined,
@@ -92,7 +94,7 @@ export const prepareInput = <Leaf extends { readonly key: () => QueryKey }>(
 
 /** Descriptor rebinding creates a fresh token owned only by the receiving leaf. */
 export const descriptorInput = <Input>(key: () => QueryKey, input: Input) => {
-  if (Predicate.isObject(input) && values.has(input)) {
+  if (isPreparedInput(input)) {
     throw new TypeError(
       "Descriptors require input values, not prepared tokens"
     );

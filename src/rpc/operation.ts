@@ -1,6 +1,6 @@
 import { Effect, Predicate, SchemaAST, Stream } from "effect";
-import type { RpcGroup } from "effect/rpc";
-import { Rpc, RpcSchema } from "effect/rpc";
+import type { Rpc, RpcGroup } from "effect/rpc";
+import { RpcSchema } from "effect/rpc";
 
 import type { ClientSource } from "../core/client-source";
 import { isCallback } from "../core/configure";
@@ -11,6 +11,8 @@ import type {
   TreeErrors,
 } from "../core/operation";
 import { createSchemaKeyEncoding } from "../core/schema-key";
+import { rpcContractOperations } from "./contract";
+import type { RpcContractOperation } from "./contract";
 import {
   EffectRpcQueryConfigError,
   EffectRpcQueryEmptyStreamError,
@@ -38,12 +40,25 @@ const compileRpcInput = (definition: RpcRequest): OperationInput => {
     return { _tag: "Inputless" };
   }
   const keyEncoding = createSchemaKeyEncoding(payloadSchema);
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters
+  const construct = (input: unknown) => {
+    try {
+      return payloadSchema.make(input);
+    } catch (error) {
+      throw new EffectRpcQueryKeyError(
+        "PayloadConstructionFailed",
+        rpcTag,
+        `Could not construct the payload for RPC ${rpcTag}`,
+        error
+      );
+    }
+  };
 
   return {
     _tag: "Input",
     requiresEncoder: keyEncoding.requiresEncoder,
     cacheable: keyEncoding.cacheable,
-    pageInput: (input) => payloadSchema.make(input),
+    pageInput: construct,
     invalidKey: (cause) =>
       new EffectRpcQueryKeyError(
         "InvalidKeyValue",
@@ -52,17 +67,7 @@ const compileRpcInput = (definition: RpcRequest): OperationInput => {
         cause
       ),
     prepare: (input, encoder) => {
-      let normalized: unknown;
-      try {
-        normalized = payloadSchema.make(input);
-      } catch (error) {
-        throw new EffectRpcQueryKeyError(
-          "PayloadConstructionFailed",
-          rpcTag,
-          `Could not construct the payload for RPC ${rpcTag}`,
-          error
-        );
-      }
+      const normalized = construct(input);
       let keyValue: unknown;
       try {
         keyValue = encoder
@@ -149,38 +154,29 @@ const rpcOperationErrors = (rpcTag: string): OperationErrors => ({
 });
 
 const describeRpc = (
-  definition: RpcRequest,
+  { tag: rpcTag, path, rpc: definition }: RpcContractOperation,
   source: ClientSource<unknown>
 ): OperationDescription => {
-  const rpcTag = definition._tag;
   const identity = {
     id: rpcTag,
-    path: rpcTag.split("."),
+    path,
     input: createRpcInput(definition),
     errors: rpcOperationErrors(rpcTag),
     takeOptions: takeRpcOptions,
   };
   if (!RpcSchema.isStreamSchema(definition.successSchema)) {
-    const invoke = source.bindEffect((client) =>
-      createRpcInvoker(rpcTag, client, Effect.isEffect)
-    );
     return {
       ...identity,
       kind: "Unary",
-      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-      invoke: (input, options) => invoke(input, options),
+      invoke: source.bindEffect((client) =>
+        createRpcInvoker(rpcTag, client, Effect.isEffect)
+      ),
     };
   }
-  const invoke = source.bindStream((client) =>
-    createRpcInvoker(rpcTag, client, Stream.isStream)
-  );
   const stream = {
-    open: (
-      // oxlint-disable-next-line anti-slop/no-unknown-parameters
-      input: unknown,
-      // oxlint-disable-next-line anti-slop/no-unknown-parameters
-      options: unknown
-    ) => Stream.suspend(() => invoke(input, options)),
+    open: source.bindStream((client) =>
+      createRpcInvoker(rpcTag, client, Stream.isStream)
+    ),
   };
   return {
     ...identity,
@@ -188,11 +184,6 @@ const describeRpc = (
     stream: () => stream,
   };
 };
-
-export const isRpcGroup = (
-  group: RpcGroup.Any
-): group is RpcGroup.RpcGroup<Rpc.Any> =>
-  Predicate.hasProperty(group, "requests") && Predicate.isMap(group.requests);
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters
 export const checkRpcClient = (client: unknown) => {
@@ -208,29 +199,20 @@ export const extractRpcs = (
   group: RpcGroup.RpcGroup<Rpc.Any>,
   source: ClientSource<unknown>
 ): readonly OperationDescription[] =>
-  Array.from(group.requests.values(), (value) => {
-    if (!Rpc.isRpc(value)) {
-      throw new TypeError("Expected an Effect RPC declaration");
-    }
-    return describeRpc(value, source);
-  });
+  rpcContractOperations(group).map((operation) =>
+    describeRpc(operation, source)
+  );
 
 export const rpcTreeErrors: TreeErrors = {
-  invalidPrefix: (reason, cause) =>
-    new EffectRpcQueryConfigError(
-      "InvalidKeyPrefix",
-      reason === "Shape"
-        ? "keyPrefix must be a non-empty readonly tuple of JSON-safe values"
-        : "keyPrefix must contain only JSON-safe values",
-      { cause }
-    ),
-  invalidPath: (rpcTag) =>
+  invalidPrefix: (message, cause) =>
+    new EffectRpcQueryConfigError("InvalidKeyPrefix", message, { cause }),
+  invalidPath: ({ id: rpcTag }) =>
     new EffectRpcQueryConfigError(
       "InvalidRpcPath",
       `RPC tag ${rpcTag} cannot be projected into a utility path`,
       { rpcTag }
     ),
-  pathCollision: (rpcTag, segments, relation) => {
+  pathCollision: ({ id: rpcTag }, segments, relation) => {
     const path = segments.join(".");
     return new EffectRpcQueryConfigError(
       "RpcPathCollision",
@@ -244,7 +226,7 @@ export const rpcTreeErrors: TreeErrors = {
       `No payload-bearing RPC exists for key encoder ${rpcTag}`,
       { rpcTag }
     ),
-  missingEncoder: (rpcTag) =>
+  missingEncoder: ({ id: rpcTag }) =>
     new EffectRpcQueryConfigError(
       "MissingKeyEncoder",
       `RPC ${rpcTag} requires a safe custom key encoder`,

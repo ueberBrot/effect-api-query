@@ -48,6 +48,8 @@ These terms describe how the package builds TanStack Query utilities from Effect
 
 **Layer-owned utility tree**: An RPC or HTTP utility tree that a factory builds from a Layer. It builds its client on first execution and releases the client and Layer resources through `dispose`. _Avoid_: Managed client, owned client
 
+**Drain**: Letting started work finish before resources are released. `dispose` on a Layer-owned utility tree rejects new executions, interrupts the queries and streams that the tree started, waits for its mutations and `call` executions that already started, and then closes the runtime, the client, and the Layer resources. _Avoid_: Flush, immediate close
+
 **Ready HTTP API client**: An acquired Effect HttpApiClient. The caller owns its transport, middleware, runtime, and resource lifetime. _Avoid_: URL client, client factory, owned client
 
 **RPC execution error**: An `Error` that the package produces when an RPC Effect returns a failed `Exit`. It identifies the RPC and operation. It preserves the complete Effect `Cause` without retaining the input. _Avoid_: Catch-all adapter error, configuration error

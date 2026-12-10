@@ -1,22 +1,22 @@
 import { startExampleRpcServer } from "@effect-api-query/server";
 import { MutationObserver, QueryObserver } from "@tanstack/react-query";
-import { Cause, Effect, Exit, Scope } from "effect";
+import { Cause, Effect } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
-import { startExampleServerFixture } from "../../server/tests/fixtures/example-server.ts";
+import {
+  startExampleServerFixture,
+  startScoped,
+} from "../../server/tests/fixtures/example-server.ts";
 import { openOperationSession } from "../../server/tests/fixtures/operation-session.ts";
 import { startViteReactApplication } from "../src/lib/application.ts";
 import type { ViteReactApplication } from "../src/lib/application.ts";
 
 describe("Cancellable commands", () => {
   it("drains an accepted command before replacing its owner and preserves completed work", async () => {
-    const serverScope = await Effect.runPromise(Scope.make());
+    await using server = await startScoped(startExampleRpcServer());
     let previous: ViteReactApplication | undefined;
     let current: ViteReactApplication | undefined;
     try {
-      const server = await Effect.runPromise(
-        startExampleRpcServer().pipe(Scope.provide(serverScope))
-      );
       const session = await openOperationSession(server.url);
       previous = await startViteReactApplication({
         rpcUrl: server.rpcUrl,
@@ -26,19 +26,17 @@ describe("Cancellable commands", () => {
       const input = { operationId: "owner-handoff", steps: 10 };
       const start = new MutationObserver(
         captured.queryClient,
-        captured.trackMutationOptions(
-          captured.rpcQuery.commands.start.mutationOptions({
-            onSettled: async () => {
-              if (captured.isActive()) {
-                await captured.queryClient.invalidateQueries({
-                  queryKey: captured.rpcQuery.commands.status.queryKey({
-                    input,
-                  }),
-                });
-              }
-            },
-          })
-        )
+        captured.rpcQuery.commands.start.mutationOptions({
+          onSettled: async () => {
+            if (captured.isActive()) {
+              await captured.queryClient.invalidateQueries({
+                queryKey: captured.rpcQuery.commands.status.queryKey({
+                  input,
+                }),
+              });
+            }
+          },
+        })
       );
       const accepted = start.mutate(input);
       const statusOptions = captured.rpcQuery.commands.status.queryOptions({
@@ -75,6 +73,9 @@ describe("Cancellable commands", () => {
         queries: [],
         mutations: [],
       });
+      await expect(start.mutate(input)).rejects.toThrow(
+        "Query owner is retired"
+      );
 
       current = await startViteReactApplication({
         rpcUrl: server.rpcUrl,
@@ -83,9 +84,7 @@ describe("Cancellable commands", () => {
       });
       const replacementStart = new MutationObserver(
         current.queryClient,
-        current.trackMutationOptions(
-          current.rpcQuery.commands.start.mutationOptions()
-        )
+        current.rpcQuery.commands.start.mutationOptions()
       );
       expect({
         mutation: replacementStart.getCurrentResult().status,
@@ -97,15 +96,11 @@ describe("Cancellable commands", () => {
     } finally {
       await previous?.dispose();
       await current?.dispose();
-      await Effect.runPromise(Scope.close(serverScope, Exit.void));
     }
   });
 
   it("cancels a pending command, reconciles cached progress, and isolates another command", async () => {
-    const scope = await Effect.runPromise(Scope.make());
-    const server = await Effect.runPromise(
-      startExampleRpcServer().pipe(Scope.provide(scope))
-    );
+    await using server = await startScoped(startExampleRpcServer());
     const session = await openOperationSession(server.url);
     const application = await startViteReactApplication({
       rpcUrl: server.rpcUrl,
@@ -196,15 +191,12 @@ describe("Cancellable commands", () => {
     } finally {
       unsubscribe();
       await application.dispose();
-      await Effect.runPromise(Scope.close(scope, Exit.void));
     }
   });
 
   it("keeps command IDs idempotent across early cancellation, completion, and reset", async () => {
-    const scope = await Effect.runPromise(Scope.make());
-    const { server, reset } = await Effect.runPromise(
-      startExampleServerFixture().pipe(Scope.provide(scope))
-    );
+    await using fixture = await startScoped(startExampleServerFixture());
+    const { server, reset } = fixture;
     const session = await openOperationSession(server.url);
     const application = await startViteReactApplication({
       rpcUrl: server.rpcUrl,
@@ -256,15 +248,12 @@ describe("Cancellable commands", () => {
       });
     } finally {
       await application.dispose();
-      await Effect.runPromise(Scope.close(scope, Exit.void));
     }
   });
 
   it("resets running commands before allowing their operation IDs to be reused", async () => {
-    const scope = await Effect.runPromise(Scope.make());
-    const { server, reset } = await Effect.runPromise(
-      startExampleServerFixture().pipe(Scope.provide(scope))
-    );
+    await using fixture = await startScoped(startExampleServerFixture());
+    const { server, reset } = fixture;
     const session = await openOperationSession(server.url);
     const application = await startViteReactApplication({
       rpcUrl: server.rpcUrl,
@@ -301,7 +290,6 @@ describe("Cancellable commands", () => {
       );
     } finally {
       await application.dispose();
-      await Effect.runPromise(Scope.close(scope, Exit.void));
     }
   });
 });

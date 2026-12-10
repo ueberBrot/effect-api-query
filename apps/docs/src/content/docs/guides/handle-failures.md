@@ -30,6 +30,16 @@ The return type is the union of typed failures for that leaf. It includes declar
 type UserFailure = InferDeclaredError<typeof rpc.users.get>;
 ```
 
+## Decide whether a retry can help
+
+Import `isRetryableFailure` from `@ueberbrot/effect-api-query`. Pass it the failure from `getDeclaredError`. It returns `true` for RPC and HTTP transport failures, such as a lost connection or a timeout, and for HTTP status 408, 429, 500, 502, 503, and 504. It returns `false` for declared errors, such as `NotFound`. Over RPC, a gateway error page fails as a defect. See [retry gateway errors over RPC](/effect-api-query/guides/retry-queries/#retry-gateway-errors-over-rpc).
+
+```ts
+const canRetry = failure !== undefined && isRetryableFailure(failure);
+```
+
+Show a retry button only when `canRetry` is `true`. A defect or an interruption gives `undefined` from `getDeclaredError`, so `canRetry` is `false`. To retry queries automatically with the same rule, set `retry: retryExecutionError()` on the QueryClient. See [retry queries](/effect-api-query/guides/retry-queries/#retry-only-transient-failures).
+
 ## Inspect the complete Cause
 
 When an RPC returns a failed `Exit`, the query rejects with `EffectRpcQueryError`. Read the RPC tag, operation, and original Effect `Cause` from the error.
@@ -58,6 +68,14 @@ The error class tells you which stage failed.
 - `EffectRpcQueryEmptyStreamError` means a live stream ended before its first value.
 
 A runner that rejects without returning an `Exit` passes its rejection through. See [error codes](/effect-api-query/reference/errors/) for metadata, or [retry queries](/effect-api-query/guides/retry-queries/) to decide which failures to retry.
+
+## Invalid input throws before the query starts
+
+`queryOptions`, `queryKey`, and the other builders turn the input into a cache key when you call them. If that fails, the builder throws `EffectRpcQueryKeyError` or `EffectHttpApiQueryKeyError` at once. For example, a payload class or a Schema check rejects the input.
+
+An infinite query builds the first page's input this way. It builds each later page's input when Query Core fetches that page. If the RPC constructor rejects a later page's input, the fetch fails with the same `EffectRpcQueryKeyError` and the code `PayloadConstructionFailed`, and the error appears in `query.error`.
+
+In a component, the builder runs during render. The error therefore goes to the nearest error boundary, not to `query.error`. While user input is incomplete or invalid, pass `skipToken` as the input. See [conditional queries](/effect-api-query/guides/conditional-queries/).
 
 ## Inspect HTTP failures
 

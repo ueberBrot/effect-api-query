@@ -2,7 +2,7 @@
 
 ## Register native defaults and filters
 
-Build the QueryClient and utilities once per owner. Register global defaults, then prefixes from broad to specific. TanStack merges them in registration order. Omit a field to inherit it. Explicit `initialData: undefined` clears an inherited seed. `staleTime: 0` overrides freshness. Keep selection and input at the call site.
+Build the QueryClient and utilities once per owner and reuse them across renders. Register global defaults, then prefixes from broad to specific. TanStack merges them in registration order. Omit a field to inherit it. Explicit `initialData: undefined` clears an inherited seed. `staleTime: 0` overrides freshness. Keep selection and input at the call site.
 
 ```ts
 import { QueryClient } from "@tanstack/query-core";
@@ -61,13 +61,13 @@ export function userCache(
 }
 ```
 
+Hooks, observers, and `queryClient.query` apply selection. The cache retains decoded data. Set hashing through QueryClient global or prefix defaults and keep it stable. Per-call hashes are rejected. Streams fail with `UnsupportedQueryHash` if a default hash or cached identity conflicts. Retire the cache before changing hashing. Mutation keys and defaults are separate.
+
 Use `createQueryFilter` from the advanced subpath to bind a leaf and view to a projection into the actual key shape. By default, the projection takes the leaf's input. Annotate its parameter for a scalar or partial input. Return strict JSON. The helper copies and freezes it without running the constructor or filling defaults.
 
-`everyLocale` matches the encoded string ID for all locales. The concrete key fills in `locale: 'en'`. Match the output of the active encoder. Default HTTP keys keep request labels and lowercase headers. If an encoder returns only a scalar, use a broad prefix or exact key.
+`everyLocale` matches the encoded string ID for all locales. The exact key fills in `locale: 'en'`. Match the output of the active encoder. Default HTTP keys keep request labels and lowercase headers. If an encoder returns only a scalar, use a broad prefix or exact key.
 
-Use generated filters with native `invalidateQueries` or `cancelQueries`. The complete caller key prefix occupies one versioned segment, so roots and branches match the full namespace even when the original tuple contains objects or arrays. Use each tree’s filter for cross-adapter invalidation. Invalidation marks matching entries stale and refetches active matches by default. A view prefix covers every input and policy in that view. It is frozen and has no DataTag. Use exact generated keys for typed reads and writes. Stream keys include policy.
-
-Hooks, observers, and `queryClient.query` apply selection. The cache retains decoded data. Set hashing through QueryClient global or prefix defaults and keep it stable. Per-call hashes are rejected. Streams fail with `UnsupportedQueryHash` if a default hash or cached identity conflicts. Retire the cache before changing hashing. Mutation keys and defaults are separate.
+Use generated filters with native `invalidateQueries` or `cancelQueries`. The complete caller key prefix occupies one versioned segment, so roots and branches match the full namespace even when the original tuple contains objects or arrays. A view prefix covers every input and policy in that view. It is frozen and has no DataTag. Stream keys include policy.
 
 Pass `userReads` directly to `queryClient.invalidateQueries`. Root and branch filters use paths without constructing lazy leaves. Omit `exact` to include descendants. Within a branch, a view with no matching leaves selects nothing.
 
@@ -83,7 +83,7 @@ Use `leaf.effect({ input })` to compose the client's Effect. In a Layer-owned tr
 
 ## Classify execution failures
 
-Use `getDeclaredError(error)` to read the single typed failure, or `undefined`, and narrow it as a discriminated union. It accepts `null`, so pass `query.error` directly. `InferDeclaredError<typeof leaf>` names the union, including client, Layer, and typed transport errors.
+Narrow the result of `getDeclaredError(query.error)` (see [SKILL.md](../SKILL.md#handle-failures-and-cleanup)) as a discriminated union. `InferDeclaredError<typeof leaf>` includes client, Layer, and typed transport errors.
 
 In this fragment, `user` is a query result for an RPC that declares a tagged `NotFound` error with an `id` field.
 
@@ -98,7 +98,27 @@ if (failure?._tag === "NotFound") {
 
 In Effect code, use `findDeclaredError(error, tag)` to get an Effect Option for one tagged failure. Use `matchDeclaredError(error, handlers, orElse)` to handle selected tags. The fallback receives the original error for unmatched tags, defects, interruptions, composite Causes, and other errors.
 
-Pass `retryExecutionError({ shouldRetry, maxRetries })` as the TanStack `retry` predicate. `shouldRetry` receives the single typed failure and the zero-based failure count. The default limit is three retries. The predicate stops on defects, interrupts, composite Causes, and unwrapped errors.
+Pass `retryExecutionError({ shouldRetry, maxRetries })` as the TanStack `retry` predicate. `shouldRetry` receives the single typed failure and the zero-based failure count. Omit it to use `isRetryableFailure`, which accepts RPC and HTTP transport failures, timeouts, and HTTP 408, 429, 500, 502, 503, and 504 responses (the set of `HttpClient.isTransientResponse`), and rejects declared errors and other statuses such as 501. The default limit is three retries. The predicate stops on defects, interrupts, composite Causes, and unwrapped errors.
+
+To retry a declared error of your own as well, keep the transient rule inside `shouldRetry`. In this fragment, `RetryLater` is a tagged error that the contract declares.
+
+```ts
+import {
+  isRetryableFailure,
+  retryExecutionError,
+} from "@ueberbrot/effect-api-query";
+import { Schema } from "effect";
+
+const retry = retryExecutionError({
+  maxRetries: 2,
+  shouldRetry: (failure) =>
+    Schema.is(RetryLater)(failure) || isRetryableFailure(failure),
+});
+```
+
+To show a retry button, pass the result of `getDeclaredError` to `isRetryableFailure`.
+
+RPC over HTTP ignores the HTTP status, so a gateway 502 with an HTML body fails as an `RpcClientDefect` and is never retried. To retry it, filter statuses on the protocol's HTTP client: `RpcClient.layerProtocolHttp({ url }).pipe(Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk), Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]))`. Keep `Layer.updateService`: the `transformClient` option rejects `filterStatusOk` because it adds an error type. Declared errors arrive with status 200 and stay unchanged.
 
 ## Assemble contract-associated policies
 
@@ -114,7 +134,7 @@ For the full example, see [defaults and policies](https://ueberbrot.github.io/ef
 
 Put view options beside `interceptors`. Mutations also accept `callbacks`. Use `paths` for descendants, such as `"users.get"` on the tree or `"get"` on the users branch. Configure a leaf directly when two HTTP nodes produce the same joined path. `configureUtils` returns frozen copies with the same keys and prepared-input owner.
 
-Configure once per owner and reuse across renders. Frozen subtrees can be shared when their settings stay the same. Empty policy and interceptor lists add nothing. Explicit undefined settings and callback modes still affect merging.
+Frozen subtrees can be shared when their settings stay the same. Empty policy and interceptor lists add nothing. Explicit undefined settings and callback modes still affect merging.
 
 This factory shares freshness and invalidates the affected reads after a mutation.
 
@@ -194,23 +214,15 @@ export function authorizedRename(
 }
 ```
 
-Leaf callbacks get the view's data and error types, or the mutation's result and variables. Use `QueryPolicy<typeof leaf, View>` or `MutationPolicy<typeof leaf>` for reusable policies. Shared tree and branch callbacks get `unknown` because their leaves can differ.
-
 Defaults apply from QueryClient to tree, branch, leaf, and call site. Keep input, selection, initial and placeholder data, page mapping, adapter controls, and optimistic context local. Set history controls in `streamed` to share them between options and keys.
 
-More specific mutation callbacks replace broader callbacks by default. Set `mutation.callbacks: "compose"` to run the shared callback first, then the narrower one. This applies to `onSuccess`, `onError`, and `onSettled`. A rejection stops the pair and follows TanStack's error handling. Define `onMutate` at the call site to retain its result type.
+Leaf callbacks get the view's data and error types, or the mutation's result and variables. Use `QueryPolicy<typeof leaf, View>` or `MutationPolicy<typeof leaf>` for reusable policies. Shared tree and branch callbacks get `unknown` because their leaves can differ.
 
-A scope's composed callbacks remain active if a narrower scope uses replacement.
+More specific mutation callbacks replace broader callbacks by default. Set `mutation.callbacks: "compose"` to run the shared callback first, then the narrower one. This applies to `onSuccess`, `onError`, and `onSettled`. A rejection stops the pair and follows TanStack's error handling. Define `onMutate` at the call site to retain its result type. A scope's composed callbacks remain active if a narrower scope uses replacement. An explicit JavaScript `undefined` callback override clears that callback's composed defaults. At one mutation scope, later callbacks replace earlier ones. The latest supplied mode applies to the merged policy.
 
-An explicit JavaScript `undefined` callback override clears that callback's composed defaults.
+Interceptors wrap every execution attempt, including retries. They run tree, branch, then leaf, with the first entry outermost. Call `next` at most once. For pagination it returns one page. Mutation interceptors also receive input, and a direct call has no native context. Forward the query signal. Skipped queries stay disabled. Repeated calls keep scope order. At the same scope, later policies win and earlier interceptors stay outermost.
 
-Interceptors wrap every execution attempt, including retries. They run tree, branch, then leaf, with the first entry outermost. Call `next` at most once. For pagination it returns one page. Mutation interceptors also receive input, and a direct call has no native context. Forward the query signal. Skipped queries stay disabled.
-
-Repeated calls keep scope order. At the same scope, later policies win and earlier interceptors stay outermost.
-
-At one mutation scope, later callbacks replace earlier ones. The latest supplied mode applies to the merged policy. Configured trees still fit consumers of the original type.
-
-Use `satisfies UtilsConfiguration<typeof tree>` to keep literal settings such as required retention in the type.
+Configured trees still fit consumers of the original type. Use `satisfies UtilsConfiguration<typeof tree>` to keep literal settings such as required retention in the type.
 
 Type-check a call with selection, conditional input, or local optimistic context. For bounded typed retries, use the [retry recipe](https://ueberbrot.github.io/effect-api-query/guides/retry-queries/).
 
@@ -221,6 +233,37 @@ Keep native sharing by default. For immutable decoded class instances, dates, or
 The helper compares array positions and keeps whole class instances. Equivalent values reuse the previous reference. For unknown fields that need reference equality, use `Schema.overrideToEquivalence(() => Equivalence.strictEqual())`. Keep compared data unchanged. Plain objects and dense arrays need enumerable string data properties for Schema validation. Shared acyclic references are valid. Incoming cycles through supported containers throw before validation or equivalence. Both callbacks must run synchronously without services.
 
 The same callback works inside a metadata envelope. Fetched envelopes and raw headers stay frozen. Initial, manual, hydrated, and selected values keep their usual ownership. Check references through an observer or `getQueryData`. Measure both equal and changed data.
+
+## Write one entity optimistically
+
+Write the optimistic value with the generated exact key, such as `rpc.users.get.queryKey({ input: { id } })`, so `setQueryData` checks it against the cached data type. A filter in `setQueriesData` can match entries of other shapes, so its updater receives `unknown`. Give the mutation TanStack's `scope` with one ID per entity: mutations with the same `scope.id` send their requests one after another in start order, while each `onMutate` still runs at once. A queued edit has not started `mutationFn`, so a Layer-owned `dispose()` would fail it with `UtilsDisposed`; wait for queued edits as in [Switch a Layer-owned tree](#switch-a-layer-owned-tree) first.
+
+In this fragment, `users.rename` takes `{ id, name }` and returns the user, and `users.get` reads one user. Build the options for one user and pass `{ id, name }` to `mutate`.
+
+```ts
+const renameUser = (id: number) => {
+  const queryKey = rpc.users.get.queryKey({ input: { id } });
+  return rpc.users.rename.mutationOptions({
+    scope: { id: `users.rename:${id}` },
+    onMutate: async ({ name }) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData(queryKey);
+      if (previous !== undefined) {
+        queryClient.setQueryData(queryKey, { ...previous, name });
+      }
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous !== undefined) {
+        queryClient.setQueryData(queryKey, context.previous);
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  });
+};
+```
+
+`onError` restores the saved value, and `onSettled` refreshes the key so the cache shows the server state after the last write. For lists, infinite pages, and writes that outlive an owner, use the workflow below.
 
 ## Coordinate overlapping optimistic writes
 
@@ -245,7 +288,7 @@ A cursor records local acceptance of an invalidation request. Replay ordered eve
 
 ## Replace an owner in order
 
-Use safe identities in `keyPrefix`, including tenant, user, backend, session, or permission generation if they affect data. Keep credentials out of keys. To replace a Layer-owned tree after logout or a tenant switch, cancel its queries, wait for accepted work, await `dispose()`, then create the new tree. Capture and unmount the old owner, stop admission, cancel queries, and wait for accepted mutations and local cleanup. Release resources before acquiring and mounting a replacement.
+Put a safe identity in `keyPrefix` for each of tenant, user, backend, session, or permission generation that affects data. Keep credentials out of keys. To replace a Layer-owned tree after logout or a tenant switch, [create the new tree first](#switch-a-layer-owned-tree). To replace a query owner or a ready client, work in this order: capture and unmount the old owner, drain it, release its resources, then create, acquire, and mount the replacement.
 
 Remount consumers even when identity stays the same because hooks can retain the old QueryClient. Guard late commit, rollback, and settlement callbacks.
 
@@ -259,11 +302,60 @@ Finish resource cleanup even if storage fails. Handle disposal rejections from e
 
 See [cache filters](https://ueberbrot.github.io/effect-api-query/guides/cache-filters/), [optimistic writes](https://ueberbrot.github.io/effect-api-query/guides/optimistic-writes/), [owner replacement](https://ueberbrot.github.io/effect-api-query/guides/switch-cache-owners/), and [event refresh](https://ueberbrot.github.io/effect-api-query/guides/refresh-from-events/) for complete examples.
 
+### Switch a Layer-owned tree
+
+Replace the tree in this order, so consumers always hold a tree that accepts executions and old mutations can finish while the new screen works:
+
+1. Create the new tree with the new safe identity and a new generation number in `keyPrefix`, or give it its own QueryClient.
+2. Switch consumers to the new tree.
+3. Wait until `queryClient.isMutating({ mutationKey: previous.key() })` is 0.
+4. Await `dispose()` on the old tree.
+5. Remove the old entries with `removeQueries({ queryKey: previous.key() })`, or call `clear()` on the old QueryClient.
+
+`AppRpcs` and `protocol` come from [RPC setup](rpc.md). Replace `showTree` with the code that hands the tree to consumers, such as React state or context.
+
+```ts
+let generation = 0;
+
+const makeRpc = (tenantId: string) =>
+  createRpcQueryUtils(AppRpcs, {
+    layer: protocol,
+    keyPrefix: ["tenant", tenantId, (generation += 1)],
+  });
+
+let current = makeRpc("acme");
+
+const mutationsSettled = async (mutationKey: QueryKey) => {
+  const mutations = queryClient.getMutationCache();
+  while (queryClient.isMutating({ mutationKey }) > 0) {
+    await new Promise<void>((resolve) => {
+      const unsubscribe = mutations.subscribe(() => {
+        unsubscribe();
+        resolve();
+      });
+    });
+  }
+};
+
+const switchTenant = async (tenantId: string) => {
+  const previous = current;
+  current = makeRpc(tenantId);
+  showTree(current);
+  await mutationsSettled(previous.key());
+  await previous.dispose();
+  queryClient.removeQueries({ queryKey: previous.key() });
+};
+```
+
+The generation counter keeps every tree's prefix unique: switching back to a tenant, or switching twice before the first drain ends, would otherwise make step 5 remove the newer tree's entries. Step 3 exists because `dispose()` drains only executions whose `mutationFn` already started. TanStack holds an accepted mutation before that while it queues behind the same `scope.id`, pauses offline, or awaits `onMutate`; disposing first makes it fail with `UtilsDisposed`. `isMutating` counts these as pending, and a mutation paused offline keeps the wait open until it runs. With a separate QueryClient per tree, wait on the old QueryClient without a filter.
+
+For a logout, use an anonymous identity in `keyPrefix`. In React, give the provider subtree a new `key` when the QueryClient changes. A late mutation callback can still write under the old prefix, so guard late callbacks as described above. If each user needs a separate QueryClient, client, and resources, use a [query owner](#opt-in-to-query-owner-setup).
+
 ## Compose cache operations in Effect
 
 Import `queryEffects`, `QueryClientService`, and `QueryClientOperationError` from `@ueberbrot/effect-api-query/advanced`. Provide the existing QueryClient as `QueryClientService` with `Effect.provideService` or a Layer. With a query owner, provide `owner.queryClient` and pass utility trees through `owner.trackUtils` so retirement drains query work.
 
-Use `query` or `infiniteQuery` with generated options. Both apply `select` to the result and cache the decoded data. Set `staleTime: "static"` to reuse existing data. Use `prefetch` or `prefetchInfinite` to warm the cache without surfacing query failures. For the first publication from an open stream, use `streamSnapshot` with an idle, unobserved key.
+Use `query` or `infiniteQuery` with generated options; hand-written infinite options need `getNextPageParam`. Both apply `select` to the result and cache the decoded data. Set `staleTime: "static"` to reuse existing data. Use `prefetch` or `prefetchInfinite` to warm the cache without surfacing query failures. For the first publication from an open stream, use `streamSnapshot` with an idle, unobserved key.
 
 Pass exact keys to `getData`, `getState`, and `setData`. Write immutably and return `undefined` to skip a write. Use generated or native filters with `isFetching`, `invalidate`, `refetch`, `cancel`, `remove`, and `reset`. These operations keep native QueryClient behavior, including `throwOnError` on refetch.
 
@@ -277,9 +369,9 @@ Use `acquireQueryOwner` from `@ueberbrot/effect-api-query/advanced` to create in
 
 Call `setup.trackUtils(utils)` or `owner.trackUtils(utils)` once. This tracks the leaf runner, full query functions including stream pulls, and generated mutation functions. Apply `configureUtils` in either order. Use `owner.wrapRunner(runtime)` for custom execution outside the tree, and pass `{ interruptOnRetire: true }` when a custom Effect should interrupt on owner retirement without a caller `AbortSignal`. See [React setup](https://ueberbrot.github.io/effect-api-query/guides/react-query/) and [retirement](https://ueberbrot.github.io/effect-api-query/guides/switch-cache-owners/#opt-in-owner-helper).
 
-Use `owner.runMutation(() => mutation.mutateAsync(input))` to wait for the request and awaited callbacks. `trackUtils` drains an accepted mutation attempt through its interceptors. Use `networkMode: "always"` and `retry: false` for immediate attempts. Offline queues need an app policy. A custom `wrapRunner` call that starts after retirement rejects.
+Use `owner.runMutation(() => mutation.mutateAsync(input))` to wait for the request and awaited callbacks. `trackUtils` drains an accepted mutation attempt through its interceptors; disposal reports an error that both registrations see once. Use `networkMode: "always"` and `retry: false` for immediate attempts. Offline queues need an app policy. A custom `wrapRunner` call that starts after retirement rejects.
 
-Use `owner.commit` for synchronous late writes and `isActive()` for other side effects. Unmount, dispose, then acquire and mount the replacement. Disposal stops admission, cancels queries, waits for tracked work, clears caches, and releases acquired resources. Repeated calls share the result. It reports pending failures and attempts all releases. Borrowed resources stay open. A stalled finalizer delays disposal.
+Use `owner.commit` for synchronous late writes and `isActive()` for other side effects. Unmount, dispose, then acquire and mount the replacement. Disposal drains the owner (stops admission, cancels queries, and awaits tracked work), clears caches, and releases acquired resources. Repeated calls share the result. It reports pending failures and attempts all releases. Borrowed resources stay open. A stalled finalizer delays disposal.
 
 For custom work tracked with `runQuery`, forward the native signal. Disposal ignores ordinary interruption of cancelled work. Typed failures and finalizer defects still surface.
 

@@ -42,7 +42,7 @@ export async function captureUpdates(
 
 Use accumulated or live options for RPC, SSE, or NDJSON. The default `fresh` mode starts a new attempt even if initial or cached data exists. `append` includes prior history. A `replace` refetch publishes on completion. Use `mode: 'cached'` to reuse successful data without starting work. Without a success, it starts fresh. Native selection and defaults still apply.
 
-Reserve an idle, unobserved exact key for fresh capture. Keep same-key writes, observers, and concurrent fetches away until it settles. Other keys keep running. Configure hashing on QueryClient.
+Reserve an idle, unobserved exact key for fresh capture. Keep same-key writes, observers, and concurrent fetches away until it settles. Other keys keep running.
 
 Abort and `timeoutMs` end the wait for data. Before settlement, the helper still waits for local cleanup. Await any remote acknowledgement separately. Dispose resources after capture settles.
 
@@ -97,7 +97,7 @@ export const hydrateProfile = (queryClient: QueryClient, json: string): void =>
 
 Reserve this prefix for unary `Profile` data. Both clients must declare that result. Use a snapshot from your matching encoder. Run only service-free, synchronous codecs in native callbacks.
 
-If a codec uses services or asynchronous work, await all encoding before publishing the snapshot. Decode all entries before a single native `hydrate` call. A failed decode keeps the destination cache untouched. Supply services through the owning runtime. Keep Effects and Promises out of query data.
+If a codec uses services or asynchronous work, await all encoding before publishing the snapshot. Decode all entries before a single native `hydrate` call. A failed decode keeps the destination cache untouched. Supply services through the owning runtime. Query data holds resolved values: run Effects and await Promises before a value reaches the cache.
 
 Choose the codec for the full cached shape.
 
@@ -113,7 +113,7 @@ Use a tagged codec for `undefined` history elements so JSON distinguishes them f
 
 ## Derive query-view codecs and prepare the native snapshot
 
-Call `createContractHydrationRegistry(contract)` without a client. Pass the same contract as the utility tree. If the tree uses a `keyPrefix`, supply the same tuple to the registry. One registry covers one tree. Combine RPC and HTTP registries and manual codecs with `createHydrationRegistry` from `@ueberbrot/effect-api-query/advanced`.
+Call `createContractHydrationRegistry(contract)` without a client. Use the contract and `keyPrefix` of the tree that reads the cache, because a registry recognizes only that tree's keys. With another prefix, `dehydrateQueries` leaves the queries out, and `hydrateQueries` rejects with a `HydrationCodecError` whose code is `UnknownQuery`. One registry covers one tree. Combine RPC and HTTP registries and manual codecs with `createHydrationRegistry` from `@ueberbrot/effect-api-query/advanced`.
 
 If every codec is synchronous and service-free, use the Promise helpers from the root entry point. This is the default for contract-derived registries.
 
@@ -145,11 +145,15 @@ export const receiveSnapshot = (queryClient: QueryClient, json: string) =>
   hydrateQueries(queryClient, registry, JSON.parse(json));
 ```
 
-The derived codec sends `joined` as an ISO string and restores a `Date` in the browser. `dehydrateQueries(queryClient, registry)` keeps successful, settled queries that the registry recognizes, leaves out mutations and queries that are still fetching, and encodes each value. `hydrateQueries(queryClient, registry, state)` decodes every entry before one native `hydrate` call. A failure rejects with the squashed Cause and leaves the cache unchanged. Await `hydrateQueries` before the first query reads the cache. If a codec needs services, run `registry.encodeQueries` and `registry.decodeQueries` with your runtime instead.
+The derived codec sends `joined` as an ISO string and restores a `Date` in the browser. `dehydrateQueries(queryClient, registry)` returns a `Promise<DehydratedState>`. It keeps successful, settled queries that the registry recognizes, leaves out mutations and queries that are still fetching, and encodes each value. `hydrateQueries(queryClient, registry, state)` returns a `Promise<void>` and decodes every entry before one native `hydrate` call. A failure rejects with the squashed Cause and leaves the cache unchanged. Await `hydrateQueries` before the first query reads the cache. If a codec needs services, run `registry.encodeQueries` and `registry.decodeQueries` with your runtime instead.
 
-Derivation covers buffered queries, live values, and accumulated history by default. HTTP metadata hydration is opt-in so unfiltered server-only response headers never enter snapshots by default: pass `views: { metadata: { headers: ["etag"] } }` (or `headers: []` for status and data only), a per-path `paths[path].metadata: { headers: [...] }`, or a custom `metadata` codec. Derivation preserves decoded header wrappers, `HttpApiSchema.asNoContent` cached decoded values, overlapping union members in objects and arrays, and distinct `undefined` and `null` stream elements. For endpoints with several success statuses, HTTP metadata uses the cached status to select the corresponding schemas. Hydration filters raw headers to the allowlist and rebuilds a frozen metadata envelope. Buffered HTTP query data has no status, so derivation prefers a success schema that accepts all cached fields. Use matching package versions and contract declarations on both sides of the snapshot. When upgrading from the original flat prefix format, bump the persisted TanStack cache buster and discard old snapshots. Restore application-owned DTOs with current generated keys only if the stored identity is explicit.
+Derivation covers buffered queries, live values, and accumulated history by default. Derivation preserves decoded header wrappers, `HttpApiSchema.asNoContent` cached decoded values, overlapping union members in objects and arrays, and distinct `undefined` and `null` stream elements. Buffered HTTP query data has no status, so derivation prefers a success schema that accepts all cached fields.
 
-Add `paths["users.page"].infinite: { pageParam: Cursor }` for infinite data. A custom query codec supplies the default metadata data and infinite page codec. Set `views` or path settings directly on the configuration objects to opt out with `false`. Use `Schema.Json` for JSON values. Supply a JSON codec or opt out for unrestricted `Schema.Any`, `Schema.Unknown`, `Schema.ObjectKeyword`, opaque schemas, or `Redacted` schemas (including nested `Redacted` inside `Option`, structs, unions, arrays, or `Schema.suspend`).
+HTTP metadata hydration is opt-in so unfiltered server-only response headers never enter snapshots by default: pass `views: { metadata: { headers: ["etag"] } }` (or `headers: []` for status and data only), a per-path `paths[path].metadata: { headers: [...] }`, or a custom `metadata` codec. Hydration filters raw headers to the allowlist and rebuilds a frozen metadata envelope. For endpoints with several success statuses, HTTP metadata uses the cached status to select the corresponding schemas.
+
+Use matching package versions and contract declarations on both sides of the snapshot. For the upgrade from the original flat key format, see [SKILL.md](../SKILL.md#build-the-options). Restore application-owned DTOs with current generated keys only if the stored identity is explicit.
+
+Add `paths["users.page"].infinite: { pageParam: Cursor }` for infinite data. A custom query codec supplies the default metadata data and infinite page codec. Set `views` or path settings directly on the configuration objects to opt out with `false`. Use `Schema.Json` for JSON values; its decoded type is `Schema.Json`. Encode a `Schema.Unknown` field explicitly as `Schema.Json.pipe(Schema.decodeTo(Schema.Unknown))`; its decoded type is `unknown`. An `HttpApiSchema.encodeToWithHeaders` success is derived from its decoded type, because Effect builds it with `Schema.toType`; such a success with a `Schema.Unknown` field needs a codec override. Supply a JSON codec or opt out for unrestricted `Schema.Any`, `Schema.Unknown`, `Schema.ObjectKeyword`, opaque schemas, or `Redacted` schemas (including nested `Redacted` inside `Option`, structs, unions, arrays, or `Schema.suspend`).
 
 ### Register a custom view
 
@@ -187,9 +191,75 @@ For public snapshots, select successful queries and require both `state.error` a
 
 For a shared directory, fetch a bounded first page in the loader and let the browser request later pages. Bound field lengths in the contract and enforce storage capacity and write quotas in the shared write path. Successful queries can still contain too much data for a snapshot.
 
+## Create a tree for each server request
+
+A server handler that calls the API with the user's token creates its own tree, Layer, and QueryClient, so one user never sees another user's data. Keep the token out of module scope. A module-level registry is safe because it holds no user data. The contract declares bearer security as in [HTTP authentication](http.md#authenticate-requests). Replace `readSessionToken` with your session lookup.
+
+```ts
+import { QueryClient } from "@tanstack/query-core";
+import {
+  createContractHydrationRegistry,
+  createHttpApiQueryUtils,
+  dehydrateQueries,
+} from "@ueberbrot/effect-api-query";
+import { Effect, Layer, Redacted, Schema } from "effect";
+import { FetchHttpClient, HttpStatus } from "effect/http";
+import {
+  HttpApi,
+  HttpApiEndpoint,
+  HttpApiGroup,
+  HttpApiMiddleware,
+  HttpApiSecurity,
+} from "effect/http-api";
+
+class Auth extends HttpApiMiddleware.Service<Auth>()("Auth", {
+  requiredForClient: true,
+  security: { bearer: HttpApiSecurity.bearer },
+}) {}
+
+const AccountApi = HttpApi.make("account").add(
+  HttpApiGroup.make("me")
+    .add(
+      HttpApiEndpoint.get("get", "/me", {
+        success: Schema.Struct({ name: Schema.String }),
+      })
+    )
+    .middleware(Auth)
+);
+
+const registry = createContractHydrationRegistry(AccountApi);
+
+export const renderAccount = async (request: Request) => {
+  const token = readSessionToken(request);
+  if (token === undefined) {
+    return new Response(null, {
+      status: HttpStatus.fromLiteral("Unauthorized"),
+    });
+  }
+  await using http = createHttpApiQueryUtils(AccountApi, {
+    baseUrl: "http://localhost:3000",
+    layer: Layer.merge(
+      FetchHttpClient.layer,
+      HttpApiMiddleware.layerClientSecurity(
+        Auth,
+        "bearer",
+        Effect.succeed(Redacted.make(token))
+      )
+    ),
+  });
+  const queryClient = new QueryClient();
+  await queryClient.prefetchQuery(http.me.get.queryOptions());
+  return Response.json(await dehydrateQueries(queryClient, registry));
+};
+
+declare const readSessionToken: (request: Request) => string | undefined;
+```
+
+When the handler returns or throws, `await using` disposes of the tree, which drains its executions and closes its client. The browser restores the snapshot with `hydrateQueries` and a registry from the same contract and `keyPrefix`.
+
 ## Drain request work before disposal
 
-On request completion or abort, stop accepting work. Abort preparation and captures, then cancel queries. Await accepted mutations, preparation, and local finalizers before clearing the private cache and closing the client. Canceling native queries alone can finish too early.
+On request completion or abort, abort preparation and stream captures and await them. A Layer-owned request tree drains its own executions in `dispose()`. With a ready client, also cancel queries and await accepted mutations and local cleanup before you close the client. Then clear the private cache.
 
 When adding persistence to Start, compose the example's persister so it still tracks query and iterator cleanup.
 

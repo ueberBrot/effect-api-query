@@ -50,12 +50,17 @@ Install React, React DOM, and `@tanstack/react-query`. Save this code as `api.ts
 
 ```ts
 import { QueryClient } from "@tanstack/react-query";
-import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";
+import {
+  createHttpApiQueryUtils,
+  retryExecutionError,
+} from "@ueberbrot/effect-api-query";
 import { FetchHttpClient } from "effect/http";
 
 import { AppApi } from "./http-contract.ts";
 
-export const queryClient = new QueryClient();
+export const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: retryExecutionError() } },
+});
 
 export const http = createHttpApiQueryUtils(AppApi, {
   baseUrl: "http://localhost:3000",
@@ -66,6 +71,8 @@ export const http = createHttpApiQueryUtils(AppApi, {
 Pass the whole HttpApi that the server serves, not one group. Each group and endpoint becomes a nested leaf, such as `http.users.get` and `http.orders.list`. The tree builds each leaf on first access, so a large contract costs little. Create a separate tree only for a separate API or service.
 
 `FetchHttpClient.layer` provides the `HttpClient` that sends the requests. The factory does not connect yet, so `queryClient` and `http` can live at module level. The first query builds the Layer and the HttpApiClient.
+
+`retryExecutionError()` tells TanStack Query which failed queries to retry. It retries a transport failure, such as a lost connection or a timeout, up to three times. A declared error, such as `NotFound`, shows at once, because another attempt gets the same answer. See [retry queries](/effect-api-query/guides/retry-queries/).
 
 ## Show a user
 
@@ -119,6 +126,78 @@ createRoot(element).render(
 The tree lives as long as the page, so you do not close it. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose) for the cases that need cleanup.
 
 Use a `keyPrefix` that includes a safe user or tenant identifier if the response depends on that identity. Keep credentials out of the key. [Cache keys and filters](/effect-api-query/guides/cache-filters/) shows how to target cached results.
+
+## Authenticate requests
+
+If your `HttpApi` declares security middleware, the client must send a credential. Add `HttpApiMiddleware.layerClientSecurity` to the same Layer. It reads the credential before each request and sends it where the security scheme says. In this example, the scheme is a bearer token. Each request therefore gets an `Authorization: Bearer <token>` header.
+
+```ts
+import {
+  createHttpApiQueryUtils,
+  getDeclaredError,
+} from "@ueberbrot/effect-api-query";
+import { Effect, Layer, Redacted, Schema } from "effect";
+import { FetchHttpClient } from "effect/http";
+import {
+  HttpApi,
+  HttpApiEndpoint,
+  HttpApiGroup,
+  HttpApiMiddleware,
+  HttpApiSecurity,
+} from "effect/http-api";
+
+class SignedOut extends Schema.TaggedError<SignedOut>()("SignedOut", {}) {}
+
+class Auth extends HttpApiMiddleware.Service<
+  Auth,
+  { clientError: SignedOut }
+>()("Auth", {
+  requiredForClient: true,
+  security: { bearer: HttpApiSecurity.bearer },
+}) {}
+
+const AccountApi = HttpApi.make("account").add(
+  HttpApiGroup.make("me")
+    .add(
+      HttpApiEndpoint.get("get", "/me", {
+        success: Schema.Struct({ name: Schema.String }),
+      })
+    )
+    .middleware(Auth)
+);
+
+const AuthClient = HttpApiMiddleware.layerClientSecurity(
+  Auth,
+  "bearer",
+  Effect.suspend(() => {
+    const token = sessionStorage.getItem("token");
+    return token === null
+      ? Effect.fail(new SignedOut())
+      : Effect.succeed(Redacted.make(token));
+  })
+);
+
+const http = createHttpApiQueryUtils(AccountApi, {
+  baseUrl: "http://localhost:3000",
+  layer: Layer.merge(FetchHttpClient.layer, AuthClient),
+});
+```
+
+The example reads the token from `sessionStorage`. Replace that with the place where your app keeps its token. The credential Effect runs before each request, so a new token applies to the next request. If a different user signs in, the cache still holds the data of the previous user. Switch to a new tree as described in [switch cache owners](/effect-api-query/guides/switch-cache-owners/). If the Layer does not include the client middleware, TypeScript reports an error. Keep tokens out of `keyPrefix` and out of the query input, because both become part of the cache key.
+
+### Handle a signed-out user
+
+The middleware declares `SignedOut` as its `clientError`. The credential Effect fails with that error when no user is signed in. The client then sends no request, and the query fails with the typed `SignedOut` error. `retryExecutionError()` does not retry it.
+
+Read the failure with `getDeclaredError`. Here `me` is the result of `useQuery(http.me.get.queryOptions())`.
+
+```ts
+if (getDeclaredError(me.error)?._tag === "SignedOut") {
+  showSignIn();
+}
+```
+
+After the user signs in, the next request reads the new token. Refetch or invalidate the failed queries. If a screen must not query at all while no user is signed in, pass `skipToken` as the input instead. See [conditional queries](/effect-api-query/guides/conditional-queries/).
 
 If your app already acquires an HttpApiClient and a runtime, pass them instead of a Layer. See [use a ready client](/effect-api-query/concepts/client-lifecycle/#use-a-ready-client).
 

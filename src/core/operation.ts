@@ -73,12 +73,7 @@ export interface MetadataOperation {
 export interface UnaryOperation extends BufferedOperation {
   readonly kind: "Unary";
   readonly input: OperationInput;
-  readonly prepareMetadata?: (
-    options: Record<string, unknown>,
-    runPromiseExit: RunPromiseExit<unknown>,
-    requestOptions: unknown,
-    skipped: boolean
-  ) => (input: unknown) => QueryFunction;
+  readonly metadata?: MetadataOperation;
 }
 
 export interface MutationOperation extends BufferedOperation {
@@ -120,14 +115,16 @@ export type OperationDescription =
   | MutationOperation
   | StreamingOperation;
 
-export interface TreeErrors {
-  readonly invalidPrefix: (reason: "Shape" | "Value", cause?: unknown) => Error;
-  readonly invalidPath: (id: string) => Error;
+export interface TreeErrors<
+  Operation extends OperationIdentity = OperationIdentity,
+> {
+  readonly invalidPrefix: (message: string, cause?: unknown) => Error;
+  readonly invalidPath: (operation: Operation) => Error;
   readonly pathCollision: (
-    id: string,
+    operation: Operation,
     path: readonly string[],
     relation: "collides with" | "duplicates"
   ) => Error;
-  readonly unknownEncoder: (id: string) => Error;
-  readonly missingEncoder: (id: string) => Error;
+  readonly unknownEncoder: (id: string, operation?: Operation) => Error;
+  readonly missingEncoder: (operation: Operation) => Error;
 }

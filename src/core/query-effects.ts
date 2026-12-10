@@ -28,9 +28,10 @@ import type {
   StreamSnapshotQueryOptions,
 } from "./stream-snapshot";
 
-type ExecutableOptions<Options extends { queryFn?: unknown }> = Options & {
-  readonly queryFn?: Exclude<Options["queryFn"], SkipToken>;
-};
+export type ExecutableOptions<Options extends { queryFn?: unknown }> =
+  Options & {
+    readonly queryFn?: Exclude<Options["queryFn"], SkipToken>;
+  };
 
 const QueryClientServiceBase =
   /* @__PURE__ */
@@ -65,7 +66,7 @@ export class QueryClientOperationError extends QueryClientOperationErrorBase {
 
 const wrapError = (cause: unknown) => new QueryClientOperationError(cause);
 
-type CacheEffect<A> = Effect.Effect<
+export type CacheEffect<A> = Effect.Effect<
   A,
   QueryClientOperationError,
   QueryClientService

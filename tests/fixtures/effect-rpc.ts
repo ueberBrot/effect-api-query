@@ -1,7 +1,11 @@
 import { Effect, Schema, Stream } from "effect";
 import { Rpc, RpcGroup, RpcTest } from "effect/rpc";
+import type { RpcClient } from "effect/rpc";
 
-const GetUser = Rpc.make("users.get", {
+import { createRpcQueryUtils } from "#effect-api-query";
+import type { KeyPrefix } from "#effect-api-query";
+
+export const GetUser = Rpc.make("users.get", {
   payload: {
     id: Schema.Finite,
     locale: Schema.String.pipe(
@@ -42,8 +46,6 @@ const handlers = group.of({
       name: "Ada",
     }),
 });
-const handlersLayer = group.toLayer(handlers);
-
 export const makeRpcTestClient = Effect.fn("TestRpc.makeRpcTestClient")(
   function* makeRpcTestClient<
     Rpcs extends Rpc.Any,
@@ -66,10 +68,34 @@ export const makeObjectRpcTestClient = Effect.fn(
   );
 });
 
-export const makeClient = Effect.fn("TestRpc.makeClient")(
-  function* makeClient() {
-    return yield* RpcTest.makeClient(group, { flatten: true }).pipe(
-      Effect.provide(handlersLayer)
-    );
-  }
+export type GroupHandlers = {
+  readonly [
+    Current in RpcGroup.Rpcs<typeof group> as Current["_tag"]
+  ]: Rpc.ToHandlerFn<Current, never>;
+};
+
+export const makeClient = (overrides: Partial<GroupHandlers> = {}) =>
+  makeRpcTestClient(group, { ...handlers, ...overrides });
+
+export const makeObjectClient = (overrides: Partial<GroupHandlers> = {}) =>
+  makeObjectRpcTestClient(group, { ...handlers, ...overrides });
+
+export const watchGroup = RpcGroup.make(
+  Rpc.make("watch", { success: Schema.Int, stream: true })
 );
+
+export const makeWatchUtils = Effect.fnUntraced(function* makeWatchUtils(
+  watch: () => Stream.Stream<number>,
+  keyPrefix: KeyPrefix
+) {
+  const client = yield* makeRpcTestClient(watchGroup, { watch });
+  return createRpcQueryUtils(watchGroup, { client, keyPrefix });
+});
+
+export const makeUnusedRpcClient =
+  <Group extends RpcGroup.Any>(
+    _group: Group
+  ): RpcClient.RpcClient.Flat<RpcGroup.Rpcs<Group>> =>
+  () => {
+    throw new Error("Key preparation tests must not execute RPCs");
+  };

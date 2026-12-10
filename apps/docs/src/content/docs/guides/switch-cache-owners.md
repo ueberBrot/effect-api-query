@@ -5,6 +5,59 @@ description: Isolate private queries, pending writes, and persisted directory da
 
 If data varies by tenant, user, session, or permissions, include safe values for those identities in the key prefix. Use a new permission generation when access changes. Keep bearer credentials out of keys and storage names. The server still authorizes requests.
 
+## Switch a Layer-owned tree
+
+On a tenant switch or a logout, replace the tree in this order:
+
+1. Create the new tree. Put the safe identity of the new tenant or user and a new generation number in `keyPrefix`, or give the new tree its own QueryClient.
+2. Switch the consumers to the new tree.
+3. Wait until the old tree has no pending mutations.
+4. Await `dispose()` on the old tree. It interrupts the old queries and waits for the old mutations that already run.
+5. Remove the old cache entries.
+
+`protocol` is the Layer from the [RPC quick start](/effect-api-query/getting-started/quick-start/#create-the-utilities). Replace `showTree` with the code that gives the tree to your consumers, such as React state or context. Import the `QueryKey` type from your TanStack Query package.
+
+```ts
+let generation = 0;
+
+const makeRpc = (tenantId: string) =>
+  createRpcQueryUtils(AppRpcs, {
+    layer: protocol,
+    keyPrefix: ["tenant", tenantId, (generation += 1)],
+  });
+
+let current = makeRpc("acme");
+
+const mutationsSettled = async (mutationKey: QueryKey) => {
+  const mutations = queryClient.getMutationCache();
+  while (queryClient.isMutating({ mutationKey }) > 0) {
+    await new Promise<void>((resolve) => {
+      const unsubscribe = mutations.subscribe(() => {
+        unsubscribe();
+        resolve();
+      });
+    });
+  }
+};
+
+const switchTenant = async (tenantId: string) => {
+  const previous = current;
+  current = makeRpc(tenantId);
+  showTree(current);
+  await mutationsSettled(previous.key());
+  await previous.dispose();
+  queryClient.removeQueries({ queryKey: previous.key() });
+};
+```
+
+`dispose()` waits only for a mutation whose request already started. TanStack Query can accept a mutation and start its request later. A mutation waits behind an earlier mutation with the same `scope.id`, and a mutation pauses while the device is offline. If you dispose of the tree before these mutations start, they fail with `UtilsDisposed`. So `mutationsSettled` waits until `queryClient.isMutating` finds no pending mutation under the old prefix. A paused mutation keeps the switch waiting until the device is online again and the mutation finishes.
+
+Create the new tree first, so consumers always have a tree that accepts executions. If you dispose of the old tree first, a render in between starts queries on a disposed tree. Those queries fail with `UtilsDisposed`. The new order also lets an old mutation finish while the new screen already works.
+
+The generation number gives every tree its own prefix, even when the user switches back to the same tenant. So step 5 never removes the entries of a newer tree. `previous.key()` matches only the entries under the old prefix. If the new tree has its own QueryClient, wait for the mutations of the old QueryClient, and call `clear()` on it instead. In React, give the provider subtree a new `key` when the QueryClient changes. A late mutation callback can still write under the old prefix, so guard it as in [capture one owner](#capture-one-owner).
+
+For a logout, use the same steps with an anonymous identity in `keyPrefix`. If each user needs a separate QueryClient, client, and resources, use the [query owner helper](#opt-in-owner-helper).
+
 ## Capture one owner
 
 Capture the app returned by [`startViteReactApplication(options)`](https://github.com/ueberBrot/effect-api-query/blob/main/examples/vite-react/src/lib/application.ts), its utility trees, and its QueryClient.
@@ -31,21 +84,19 @@ const invalidateUsers = async () => {
 ```
 
 ```ts
-const createUser = owner.trackMutationOptions(
-  rpc.users.create.mutationOptions({
-    onSuccess: async (user) => {
-      if (!owner.isActive()) {
-        return;
-      }
-      queryClient.setQueryData(
-        rpc.users.get.queryKey({ input: { id: user.id, locale: user.locale } }),
-        user
-      );
-      await invalidateUsers();
-    },
-    onSettled: invalidateUsers,
-  })
-);
+const createUser = rpc.users.create.mutationOptions({
+  onSuccess: async (user) => {
+    if (!owner.isActive()) {
+      return;
+    }
+    queryClient.setQueryData(
+      rpc.users.get.queryKey({ input: { id: user.id, locale: user.locale } }),
+      user
+    );
+    await invalidateUsers();
+  },
+  onSettled: invalidateUsers,
+});
 ```
 
 The success callback checks the original owner before seeding a query. Use the same guard after each `await`, including rollback and settlement. A late callback must use the owner it captured when the mutation began.
@@ -60,7 +111,7 @@ MutationObserver can replace callbacks on a pending mutation. Capture the origin
 
 Retirement marks the owner inactive and removes its saved snapshot. It cancels queries, drains local stream cleanup and accepted mutation requests, clears caches, then releases the HTTP runtime and RPC Scope. Wait for local cleanup before creating replacements. `cancelQueries()` can settle before finalizers finish. Wait for a separate server acknowledgement if you need one.
 
-The example uses `networkMode: 'always'` and `retry: false` to start writes immediately. `runMutation` in the example tracks requests that have started and rejects new requests after retirement. Accepted server writes can still finish. Keep guards in `onSuccess` and `onSettled` because callbacks can run after the request drain.
+The example sets `networkMode: 'always'` and `retry: false` as mutation defaults to start writes immediately. Its trees are registered with `trackUtils`, so each generated `mutationFn` is tracked once it starts and rejects after retirement. Do not wrap it in another tracker. Accepted server writes can still finish. Keep guards in `onSuccess` and `onSettled` because callbacks can run after the request drain.
 
 A hanging request or finalizer delays the handoff. Define an explicit shutdown policy before using serial or paused mutation queues.
 
@@ -88,7 +139,7 @@ Track the full native promise with `owner.runMutation(() => mutation.mutateAsync
 
 Use `owner.commit(cache => { /* synchronous cache update */ })` for late cache writes. It targets the original cache and skips retired owners. Use `isActive()` for invalidation, persistence, and other side effects. Keep detached work guarded as well. Remount providers on replacement and include safe user or tenant identity in keys and storage.
 
-Disposal reports pending Promise failures and non-interruption-only Effect Causes observed while draining. Original callers also receive their failures. Already settled failures are not replayed. Releases run even if the drain fails. Release failures are collected in an AggregateError, including with a startup failure. A repeated disposal returns the original failure. A stalled promise or finalizer can delay cleanup indefinitely.
+Disposal reports pending Promise failures and non-interruption-only Effect Causes observed while draining. It reports each failure once, even when `owner.runMutation` wraps a tracked `mutationFn` that fails with the same error. Original callers also receive their failures. Already settled failures are not replayed. Releases run even if the drain fails. Release failures are collected in an AggregateError, including with a startup failure. A repeated disposal returns the original failure. A stalled promise or finalizer can delay cleanup indefinitely.
 
 For server work, use an [explicit cancellation protocol](/effect-api-query/guides/cancellation/#request-server-cancellation-explicitly). Wait for an application acknowledgement if you need remote completion. You can also let a [Layer-owned tree](/effect-api-query/concepts/client-lifecycle/#let-the-tree-own-the-client) manage the client, or manage the client lifetime yourself with a ready client.
 

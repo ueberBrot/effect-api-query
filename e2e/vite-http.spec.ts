@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Request } from "@playwright/test";
 import { Deferred, Effect } from "effect";
+import { HttpStatus } from "effect/http";
 
 import {
   enableDemoWrites,
@@ -125,7 +126,7 @@ test.describe("Vite React HTTP API example", () => {
       .getByRole("button", { name: "Delete HTTP RPC pioneer", exact: true })
       .click();
     const deletionResponse = await deletion;
-    expect(deletionResponse.status()).toBe(204);
+    expect(deletionResponse.status()).toBe(HttpStatus.fromLiteral("NoContent"));
     await expect(http.getByText("HTTP delete result: undefined")).toBeVisible();
     await expect(page.getByText("RPC pioneer", { exact: true })).toHaveCount(0);
     await expect(

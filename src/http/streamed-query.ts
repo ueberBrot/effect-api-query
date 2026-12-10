@@ -44,15 +44,47 @@ const decoderOptions = (
   });
 };
 
+export const endpointStream = (
+  stream: "StreamSse" | "StreamNdjson",
+  response: Effect.Effect<unknown, unknown, unknown>
+) =>
+  Stream.unwrap(
+    // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+    response.pipe(
+      Effect.map((value) => {
+        if (
+          Predicate.hasProperty(value, "body") &&
+          Predicate.hasProperty(value, "headers") &&
+          Stream.isStream(value.body)
+        ) {
+          return value.body.pipe(
+            Stream.map((body) =>
+              HttpApiSchema.withHeaders({
+                body,
+                headers: value.headers,
+              })
+            )
+          );
+        }
+        if (!Stream.isStream(value)) {
+          throw new TypeError(
+            `HTTP ${stream === "StreamSse" ? "SSE" : "NDJSON"} clients must return a Stream`
+          );
+        }
+        return value;
+      })
+    )
+  );
+
 export const createHttpStreamSource =
   (
     config: HttpConfigError,
-    stream: "StreamSse" | "StreamNdjson",
-    invoke: (
+    open: (
       // oxlint-disable-next-line anti-slop/no-unknown-parameters
       input: unknown,
       sseOptions: HttpSseDecoderOptions | undefined
-    ) => Effect.Effect<unknown, unknown, unknown>
+    ) => Stream.Stream<unknown, unknown, unknown>,
+    stream: "StreamSse" | "StreamNdjson"
   ): StreamingOperation["stream"] =>
   (decoder) => {
     const sseOptions =
@@ -66,33 +98,6 @@ export const createHttpStreamSource =
           ? { dispatchEmptyNamedEvents: true }
           : undefined),
       },
-      open: (input) =>
-        Stream.unwrap(
-          // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-          Effect.suspend(() => invoke(input, sseOptions)).pipe(
-            Effect.map((response) => {
-              if (
-                Predicate.hasProperty(response, "body") &&
-                Predicate.hasProperty(response, "headers") &&
-                Stream.isStream(response.body)
-              ) {
-                return response.body.pipe(
-                  Stream.map((body) =>
-                    HttpApiSchema.withHeaders({
-                      body,
-                      headers: response.headers,
-                    })
-                  )
-                );
-              }
-              if (!Stream.isStream(response)) {
-                throw new TypeError(
-                  `HTTP ${stream === "StreamSse" ? "SSE" : "NDJSON"} clients must return a Stream`
-                );
-              }
-              return response;
-            })
-          )
-        ),
+      open: (input) => open(input, sseOptions),
     };
   };

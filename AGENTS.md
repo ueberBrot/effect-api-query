@@ -16,6 +16,10 @@ When triaging issues, use [the five triage roles](docs/agents/triage-labels.md).
 
 Before creating tracked documentation or reports, follow [file placement](docs/agents/domain.md#file-placement).
 
+### Property tests
+
+Before writing or changing `it.prop` or `it.effect.prop` tests, read [property tests](docs/agents/property-tests.md).
+
 ### Domain docs
 
 Before exploring the codebase, read [the domain documentation guide](docs/agents/domain.md) for `GLOSSARY.md` vocabulary and relevant ADRs.

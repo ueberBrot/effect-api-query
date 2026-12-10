@@ -1,7 +1,7 @@
+import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { EffectErrorDetails } from "../components/effect-error-details.tsx";
 import { PageLayout, Panel } from "../components/page-layout.tsx";
 
 const FailurePage = () => {
@@ -20,7 +20,7 @@ const FailurePage = () => {
               Refetching in the browser…
             </p>
           ) : null}
-          <EffectErrorDetails error={failure.error} />
+          <EffectErrorDetails className="mt-4" error={failure.error} />
         </Panel>
       </div>
     </PageLayout>

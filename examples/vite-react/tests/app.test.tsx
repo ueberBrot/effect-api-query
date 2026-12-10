@@ -15,7 +15,10 @@ import { Deferred, Effect, Exit, Scope } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { makeControlledUserWrites } from "../../../tests/fixtures/optimistic-users.ts";
-import { startExampleServerFixture } from "../../server/tests/fixtures/example-server.ts";
+import {
+  startExampleServerFixture,
+  startScoped,
+} from "../../server/tests/fixtures/example-server.ts";
 import { ViteReactExample } from "../src/app.tsx";
 import { CommandsSection } from "../src/components/sections/commands-section.tsx";
 import { HttpSection } from "../src/components/sections/http-section.tsx";
@@ -233,14 +236,12 @@ describe("featured user", () => {
 
 describe("HTTP user selection", () => {
   it("keeps the selected replacement when a previous revision's delete settles", async () => {
-    const scope = Scope.makeUnsafe();
+    await using fixture = await startScoped(startExampleServerFixture());
+    const { server, seed, writeToken } = fixture;
     const deleted = Deferred.makeUnsafe<boolean>();
     const release = Deferred.makeUnsafe<boolean>();
     let application: ViteReactApplication | undefined;
     try {
-      const { server, seed, writeToken } = await Effect.runPromise(
-        startExampleServerFixture().pipe(Scope.provide(scope))
-      );
       const owned = await startViteReactApplication({
         rpcUrl: server.rpcUrl,
         fetch: async (input, init) => {
@@ -298,7 +299,6 @@ describe("HTTP user selection", () => {
       Deferred.doneUnsafe(release, Effect.succeed(true));
       cleanup();
       await application?.dispose();
-      await Effect.runPromise(Scope.close(scope, Exit.void));
     }
   });
 });

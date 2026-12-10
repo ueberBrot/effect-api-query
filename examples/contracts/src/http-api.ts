@@ -29,7 +29,9 @@ import {
   UserWriteInput,
 } from "./contracts.ts";
 
-const unauthorized = ExampleAuthorizationError.pipe(HttpApiSchema.status(401));
+const unauthorized = ExampleAuthorizationError.pipe(
+  HttpApiSchema.status("Unauthorized")
+);
 
 export class ExampleHttpAuthorization extends HttpApiMiddleware.Service<ExampleHttpAuthorization>()(
   "@effect-api-query/contracts/ExampleHttpAuthorization",
@@ -37,9 +39,9 @@ export class ExampleHttpAuthorization extends HttpApiMiddleware.Service<ExampleH
 ) {}
 
 const missingUser = Schema.Literal("user-not-found").pipe(
-  HttpApiSchema.status(404)
+  HttpApiSchema.status("NotFound")
 );
-const invalidUser = InvalidUserInput.pipe(HttpApiSchema.status(400));
+const invalidUser = InvalidUserInput.pipe(HttpApiSchema.status("BadRequest"));
 
 const users = HttpApiGroup.make("users").add(
   HttpApiEndpoint.get("list", "/users", { success: DirectoryFirstPage }),
@@ -54,8 +56,8 @@ const users = HttpApiGroup.make("users").add(
     success: User,
     error: [
       invalidUser,
-      DirectoryCapacityExceeded.pipe(HttpApiSchema.status(409)),
-      DirectoryWriteQuotaExceeded.pipe(HttpApiSchema.status(429)),
+      DirectoryCapacityExceeded.pipe(HttpApiSchema.status("Conflict")),
+      DirectoryWriteQuotaExceeded.pipe(HttpApiSchema.status("TooManyRequests")),
     ],
   }),
   HttpApiEndpoint.delete("delete", "/users/:id", {
@@ -70,12 +72,14 @@ const users = HttpApiGroup.make("users").add(
   })
 );
 
-const invalidOperation = InvalidOperationInput.pipe(HttpApiSchema.status(400));
+const invalidOperation = InvalidOperationInput.pipe(
+  HttpApiSchema.status("BadRequest")
+);
 
 const diagnostics = HttpApiGroup.make("diagnostics").add(
   HttpApiEndpoint.get("fail", "/diagnostics/fail", {
     success: Schema.Never,
-    error: DiagnosticFailure.pipe(HttpApiSchema.status(422)),
+    error: DiagnosticFailure.pipe(HttpApiSchema.status("UnprocessableEntity")),
   }),
   HttpApiEndpoint.post("slow", "/diagnostics/slow", {
     query: {
@@ -86,7 +90,9 @@ const diagnostics = HttpApiGroup.make("diagnostics").add(
     error: [
       unauthorized,
       invalidOperation,
-      OperationCapacityExceeded.pipe(HttpApiSchema.status(503)),
+      OperationCapacityExceeded.pipe(
+        HttpApiSchema.status("ServiceUnavailable")
+      ),
     ],
   }),
   HttpApiEndpoint.get(
@@ -98,7 +104,7 @@ const diagnostics = HttpApiGroup.make("diagnostics").add(
       error: [
         unauthorized,
         invalidOperation,
-        OperationNotFound.pipe(HttpApiSchema.status(404)),
+        OperationNotFound.pipe(HttpApiSchema.status("NotFound")),
       ],
     }
   ),

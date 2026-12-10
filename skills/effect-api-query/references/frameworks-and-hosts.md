@@ -4,7 +4,7 @@ Use the [integration overview](https://ueberbrot.github.io/effect-api-query/inte
 
 ## Rebuild captured options from reactive input
 
-Create the Layer-owned utility tree and the QueryClient at module level. Give the framework's native Query provider that QueryClient. Call builders inside the framework's reactive options computation so changes create fresh input, key, and query function. Pass mutation variables when the mutation runs.
+Give the framework's native Query provider the module-level QueryClient. Call builders inside the framework's reactive options computation so changes create fresh input, key, and query function. Pass mutation variables when the mutation runs.
 
 | Framework | Native options construction |
 | --- | --- |
@@ -77,11 +77,21 @@ Let the builder and hook infer data and errors. For Vue, set `enabled` to a bool
 
 In the tested versions, Solid query and infinite hooks accept a defined seed or no seed. Vue accepts a possibly undefined initializer. Its computed overload can return optional data even with a defined seed. Use `initialData: undefined` to clear an inherited seed. With `skipToken` and defined initial data, Angular returns optional data and Svelte returns defined data. Both accept possibly undefined initializers and return optional data then.
 
-For Svelte, set `module: 'ESNext'` and `moduleResolution: 'Bundler'` for its `.svelte` declarations. In Angular, register `provideTanStackQuery(queryClient)` and call query hooks inside an injection context. Results are signals such as `data()`.
+For Svelte, set `module: 'ESNext'` and `moduleResolution: 'Bundler'` for its `.svelte` declarations. In Angular, import from `@tanstack/angular-query`, register `provideTanStackQuery(() => new QueryClient())`, and call query hooks inside an injection context. Results are signals such as `data()`.
 
-When the last ordinary observer leaves, TanStack can cancel an abort-aware query. Keep the client alive through local finalizers. To switch owners, follow [cache workflows](cache-workflows.md#replace-an-owner-in-order).
+When the last ordinary observer leaves, TanStack can cancel an abort-aware query. Keep the client alive through local cleanup. To switch owners, follow [cache workflows](cache-workflows.md#replace-an-owner-in-order).
 
 ## Mount a provider and recover Suspense
+
+In React 18 or 19, render TanStack's `QueryClientProvider` with the module-level QueryClient, and let components call native hooks such as `useQuery(http.users.get.queryOptions({ input }))`. See the [minimal React app](https://ueberbrot.github.io/effect-api-query/guides/react-query/#build-a-minimal-app).
+
+Use the `@ueberbrot/effect-api-query/react` subpath only for per-user caches and owner swaps. Start an owner with `acquireQueryOwner` from `@ueberbrot/effect-api-query/advanced`, then expose it with `createQueryUtilsContext`, `QueryOwnerProvider`, or `useQueryOwner`. The subpath uses optional React and React Query peers. The provider's QueryClient boundary remounts observers when the client changes. If the host already provides the cache, set `provideQueryClient={false}`. App code calls `owner.dispose()` on retirement. Strict Mode and Activity effect cleanup do not retire the owner. See [per-user caches and owner swaps](https://ueberbrot.github.io/effect-api-query/guides/react-query/#per-user-caches-and-owner-swaps). If one QueryClient serves every user, clear it on sign-out or put the user's safe identity in `keyPrefix` instead.
+
+For Next.js App Router, share one module-level tree and contract registry between Server and Client Components. Give each server render its own QueryClient and keep one in the browser. Prefetch in a Server Component, send `dehydrateQueries` output, and restore it with `hydrateQueries` before the client reads the cache. Keep per-user credentials out of a module-level server tree's Layer; for the user's token, use a [per-request tree](hydration-and-ssr.md#create-a-tree-for-each-server-request). See [Next.js App Router](https://ueberbrot.github.io/effect-api-query/guides/nextjs/).
+
+Wrap the React error boundary and Suspense in `QueryErrorResetBoundary`. On retry, reset both error states. If a background refetch fails while data exists, the screen can still render that data. Show the error locally after fetching stops, or explicitly throw it for boundary recovery.
+
+For independent reads, pass generated options to `useSuspenseQueries` to start them together. Use ordinary hooks or observers if cancellation matters. Suspense hooks reject skipped options. See [Suspense recovery](https://ueberbrot.github.io/effect-api-query/guides/suspense-and-recovery/).
 
 Run the [HTTP workflows](https://ueberbrot.github.io/effect-api-query/examples/http-workflows/) for typed errors, uploads, stream sharing, and recovery. Start's browser workflow uses a separate owner from server rendering. Its featured-user loader transfers a selection that the browser rebinds before reading the cache.
 
@@ -89,15 +99,17 @@ Use the Vite proxy for same-origin access to the standalone API. For direct cros
 
 To enable user deletion and shared workflow writes in the runnable demos, set `EXAMPLE_WRITE_TOKEN` on the server and enter it under **Demo write access** on the same origin. The server verifies the credential and issues a short-lived HttpOnly session.
 
-In React 18 or 19, render TanStack's `QueryClientProvider` with the module-level QueryClient. Components call native hooks such as `useQuery(http.users.get.queryOptions({ input }))`. The library needs no provider. Never call the tree's `dispose()` from a component or an effect cleanup. See the [minimal React app](https://ueberbrot.github.io/effect-api-query/guides/react-query/#build-a-minimal-app).
+## Dispose during hot reload
 
-Use the `@ueberbrot/effect-api-query/react` subpath only for per-user caches and owner swaps. Start an owner with `acquireQueryOwner` from `@ueberbrot/effect-api-query/advanced`, then expose it with `createQueryUtilsContext`, `QueryOwnerProvider`, or `useQueryOwner`. The subpath uses optional React and React Query peers. The provider's QueryClient boundary remounts observers when the client changes. If the host already provides the cache, set `provideQueryClient={false}`. App code calls `owner.dispose()` on retirement. Strict Mode and Activity effect cleanup do not retire the owner. See [per-user caches and owner swaps](https://ueberbrot.github.io/effect-api-query/guides/react-query/#per-user-caches-and-owner-swaps). If one QueryClient serves every user, clear it on sign-out or put a safe user identifier in `keyPrefix` instead.
+In a Vite app, dispose of the module-level tree when Vite replaces its module, so the old client closes before the new module loads.
 
-For Next.js App Router, share one module-level tree and contract registry between Server and Client Components. Give each server render its own QueryClient and keep one in the browser. Prefetch in a Server Component, send `dehydrateQueries` output, and restore it with `hydrateQueries` before the client reads the cache. Keep per-user credentials out of a server tree's Layer. See [Next.js App Router](https://ueberbrot.github.io/effect-api-query/guides/nextjs/).
+```ts no-check
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => rpc.dispose());
+}
+```
 
-Wrap the React error boundary and Suspense in `QueryErrorResetBoundary`. On retry, reset both error states. If a background refetch fails while data exists, the screen can still render that data. Show the error locally after fetching stops, or explicitly throw it for boundary recovery.
-
-For independent reads, pass generated options to `useSuspenseQueries` to start them together. Use ordinary hooks or observers if cancellation matters. Suspense hooks reject skipped options. See [Suspense recovery](https://ueberbrot.github.io/effect-api-query/guides/suspense-and-recovery/).
+TypeScript knows `import.meta.hot` only with the Vite client types: add `"vite/client"` to `types` in `tsconfig.json`, or add `/// <reference types="vite/client" />` to a `.d.ts` file.
 
 ## Match application dependencies
 
@@ -118,7 +130,7 @@ Choose the transport your application already owns.
 - HTTP RPC needs a protocol Layer with matching serialization, or a ready client in a live Scope. Follow [RPC setup](rpc.md).
 - With a shared WebSocket, unary and stream requests keep distinct keys and cancellation. Retire the old owner before replacing connections. Set reconnect, backoff, authentication, and replay in the app. Wait for a server acknowledgement if you need proof of cleanup.
 - Server-local RPC can use public decoded messages inside the request Scope. Server-owned services define authority. Use a schema-aware protocol when wire validation or codec effects matter.
-- A module-level server tree can serve many requests if its Layer holds no per-user credentials. Give each request its own QueryClient. A browser window or dedicated worker owns its client, runtime, Scope, and cache. Configure cross-host transport, authentication, and synchronization separately. Wait for worker cleanup before termination.
+- A module-level server tree can serve many requests if its Layer holds no per-user credentials. Give each request its own QueryClient. If a request sends the user's token, create a [tree for that request](hydration-and-ssr.md#create-a-tree-for-each-server-request). A browser window or dedicated worker owns its client, runtime, Scope, and cache. Configure cross-host transport, authentication, and synchronization separately. Wait for worker cleanup before termination.
 
 The app supplies transport batching, platform services, and providers. Execution guards use same-realm `instanceof`. Across realms, transfer a safe error DTO.
 

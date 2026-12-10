@@ -1,5 +1,6 @@
 import type { User } from "@effect-api-query/contracts";
 import { ActionButton } from "@effect-api-query/shared/ui/action-button.tsx";
+import { ConditionalUserQuery } from "@effect-api-query/shared/ui/conditional-user-query.tsx";
 import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
 import { PagedUserDeleteButton } from "@effect-api-query/shared/ui/paged-user-delete-button.tsx";
 import {
@@ -12,7 +13,6 @@ import { Component, Suspense, useState } from "react";
 import type { ReactNode } from "react";
 
 import type { ViteReactApplication } from "../../lib/application.ts";
-import { ConditionalUserQuery } from "../conditional-user-query.tsx";
 import { UserList } from "../users/user-list.tsx";
 
 const PAGE_SIZE = 4;
@@ -273,7 +273,7 @@ export const QueriesSection = ({
             <p className="text-muted-foreground mt-4 text-sm">Loading users…</p>
           ) : null}
           {users.error === null ? null : (
-            <EffectErrorDetails error={users.error} />
+            <EffectErrorDetails className="mt-4" error={users.error} />
           )}
           <div className="mt-4">
             <UserList

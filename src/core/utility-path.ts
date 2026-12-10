@@ -15,12 +15,14 @@ export const normalizeUtilityKeyPrefix = (
   }
   const { keyPrefix } = options;
   if (!Array.isArray(keyPrefix) || keyPrefix.length === 0) {
-    throw invalid("Shape");
+    throw invalid(
+      "keyPrefix must be a non-empty readonly tuple of JSON-safe values"
+    );
   }
   try {
     return canonicalizeArray(keyPrefix);
   } catch (error) {
-    throw invalid("Value", error);
+    throw invalid("keyPrefix must contain only JSON-safe values", error);
   }
 };
 

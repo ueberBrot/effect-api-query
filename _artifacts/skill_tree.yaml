@@ -1,6 +1,6 @@
 library:
   name: "@ueberbrot/effect-api-query"
-  version: 0.10.0
+  version: 0.11.0
 generated_from:
   domain_map: _artifacts/domain_map.yaml
   skill_spec: _artifacts/skill_spec.md
@@ -16,7 +16,7 @@ skills:
       - references/cache-workflows.md
       - references/hydration-and-ssr.md
       - references/frameworks-and-hosts.md
-    description: "Use when integrating Effect RPC or HttpApi with TanStack Query through effect-api-query. Covers typed reads, writes, pagination, streams, cache filters and policies, and server-to-browser hydration. Use it to diagnose failures, cancellation, client lifetime, or reactive framework options."
+    description: "Effect RPC or HttpApi with TanStack Query through @ueberbrot/effect-api-query. Use when connecting a contract to TanStack Query; building reads, writes, pages, or streams; filtering, invalidating, or configuring the cache; hydrating server data in the browser; or diagnosing failures, cancellation, client lifetime, or reactive framework options."
     sources:
       - "**/examples/contracts/src/*.ts"
       - "**/examples/shared/http-workflows/*.ts*"
@@ -44,15 +44,13 @@ skills:
       - "**/examples/vite-react/src/components/users/user-list.tsx"
       - "**/examples/vite-react/src/components/users/create-user-form.tsx"
       - "**/examples/vite-react/src/components/sections/mutations-section.tsx"
-      - "**/examples/shared/ui/effect-error-details.tsx"
-      - "**/examples/shared/ui/paged-user-delete-button.tsx"
+      - "**/examples/shared/ui/*.tsx"
       - "**/examples/vite-react/tests/*.ts*"
       - "**/examples/tanstack-start/src/lib/*.ts"
       - "**/examples/tanstack-start/src/router.tsx"
       - "**/examples/tanstack-start/src/routes/__root.tsx"
       - "**/examples/tanstack-start/src/routes/http.tsx"
       - "**/examples/tanstack-start/src/routes/index.tsx"
-      - "**/examples/tanstack-start/src/components/effect-error-details.tsx"
       - "**/examples/tanstack-start/tests/*.ts*"
       - "**/examples/server/src/*.ts"
       - "**/examples/server/tests/**/*.ts"
@@ -88,6 +86,8 @@ skills:
       - docs/adr/0060-*.md
       - docs/adr/0061-*.md
       - docs/adr/0062-*.md
+      - docs/adr/0064-*.md
+      - docs/adr/0065-*.md
       - apps/docs/astro.config.mts
       - "**/apps/docs/src/content/docs/**/*.md"
       - "**/apps/docs/src/content/docs/**/*.mdx"

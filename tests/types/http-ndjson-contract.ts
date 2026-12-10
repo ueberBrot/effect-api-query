@@ -77,7 +77,7 @@ const Mixed = HttpApiEndpoint.get("mixed", "/mixed", {
   success: [
     HttpApiSchema.StreamNdjson({ schema: Record }),
     HttpApiSchema.StreamSse({ data: Schema.String }).pipe(
-      HttpApiSchema.status(201)
+      HttpApiSchema.status("Created")
     ),
   ],
 });
@@ -85,7 +85,7 @@ const Multiple = HttpApiEndpoint.get("multiple", "/multiple", {
   success: [
     HttpApiSchema.StreamNdjson({ schema: Schema.String }),
     HttpApiSchema.StreamNdjson({ schema: Schema.Finite }).pipe(
-      HttpApiSchema.status(201)
+      HttpApiSchema.status("Created")
     ),
   ],
 });

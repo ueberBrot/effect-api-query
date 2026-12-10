@@ -1,14 +1,14 @@
 ---
 name: effect-api-query
 description: >-
-  Use when integrating Effect RPC or HttpApi with TanStack Query through effect-api-query. Covers typed reads, writes, pagination, streams, cache filters and policies, and server-to-browser hydration. Use it to diagnose failures, cancellation, client lifetime, or reactive framework options.
+  Effect RPC or HttpApi with TanStack Query through @ueberbrot/effect-api-query. Use when connecting a contract to TanStack Query; building reads, writes, pages, or streams; filtering, invalidating, or configuring the cache; hydrating server data in the browser; or diagnosing failures, cancellation, client lifetime, or reactive framework options.
 license: ISC
 metadata:
   purpose: >-
     Derive typed TanStack Query keys and options from Effect RPC and HTTP contracts through a Layer-owned utility tree or a ready client, preserving cache identity, typed filters and execution policies, decoded query views, registered hydration codecs, stream recovery, native framework behavior, and explicit resource lifetime.
   type: core
   library: "@ueberbrot/effect-api-query"
-  library_version: "0.10.0"
+  library_version: "0.11.0"
 sources:
   - "**/examples/contracts/src/*.ts"
   - "**/examples/shared/http-workflows/*.ts*"
@@ -36,15 +36,13 @@ sources:
   - "**/examples/vite-react/src/components/users/user-list.tsx"
   - "**/examples/vite-react/src/components/users/create-user-form.tsx"
   - "**/examples/vite-react/src/components/sections/mutations-section.tsx"
-  - "**/examples/shared/ui/effect-error-details.tsx"
-  - "**/examples/shared/ui/paged-user-delete-button.tsx"
+  - "**/examples/shared/ui/*.tsx"
   - "**/examples/vite-react/tests/*.ts*"
   - "**/examples/tanstack-start/src/lib/*.ts"
   - "**/examples/tanstack-start/src/router.tsx"
   - "**/examples/tanstack-start/src/routes/__root.tsx"
   - "**/examples/tanstack-start/src/routes/http.tsx"
   - "**/examples/tanstack-start/src/routes/index.tsx"
-  - "**/examples/tanstack-start/src/components/effect-error-details.tsx"
   - "**/examples/tanstack-start/tests/*.ts*"
   - "**/examples/server/src/*.ts"
   - "**/examples/server/tests/**/*.ts"
@@ -80,6 +78,8 @@ sources:
   - "docs/adr/0060-*.md"
   - "docs/adr/0061-*.md"
   - "docs/adr/0062-*.md"
+  - "docs/adr/0064-*.md"
+  - "docs/adr/0065-*.md"
   - "apps/docs/astro.config.mts"
   - "**/apps/docs/src/content/docs/**/*.md"
   - "**/apps/docs/src/content/docs/**/*.mdx"
@@ -89,22 +89,36 @@ sources:
 
 ## Set up the client
 
-1. Read the installed package manifest for the version and peer ranges. If you are choosing dependencies or connecting a framework, router, or worker, read [frameworks and hosts](references/frameworks-and-hosts.md).
-2. Create a Layer-owned utility tree at module level. Pass the whole contract that the backend serves: merge RPC domain groups with `UsersRpcs.merge(OrdersRpcs)`, or add every group to one `HttpApi`. Dotted RPC tags and HTTP groups become nested leaves, such as `rpc.users.get` and `http.orders.list`. Create another tree only for another endpoint or service.
+The installed package manifest gives the version and peer ranges. To choose dependencies or connect a framework, router, or worker, read [frameworks and hosts](references/frameworks-and-hosts.md).
 
-   | Contract | Factory call | The Layer provides | Setup |
-   | --- | --- | --- | --- |
-   | Effect RPC group | `createRpcQueryUtils(AppRpcs, { layer })` | `RpcClient.Protocol`, client middleware, payload Schema services | [RPC](references/rpc.md) |
-   | Effect HttpApi | `createHttpApiQueryUtils(AppApi, { layer, baseUrl })` | `HttpClient.HttpClient`, client middleware, Schema services | [HTTP](references/http.md) |
+Import the factories from `@ueberbrot/effect-api-query` and create one Layer-owned utility tree at module level, with the QueryClient beside it. Pass the whole contract that the backend serves: merge RPC domain groups with `UsersRpcs.merge(OrdersRpcs)`, or add every group to one `HttpApi`. Dotted RPC tags and HTTP groups become nested leaves, such as `rpc.users.get` and `http.orders.list`. Create another tree only for another endpoint or service. Keep contract identifiers literal.
 
-3. Import the factories from `@ueberbrot/effect-api-query`. Keep contract identifiers literal. Create the QueryClient beside the tree. In React, render only TanStack's `QueryClientProvider`; the library needs no provider.
-4. If you need a key namespace, supply a non-empty JSON tuple as `keyPrefix`. Include safe values for any tenant, user, or backend identity that changes results. Keep credentials in the Layer or client.
+Create the QueryClient with `defaultOptions: { queries: { retry: retryExecutionError() } }`. In the browser, TanStack retries every failed query three times by default; `retryExecutionError()` retries only transient transport failures, so a declared error such as `NotFound` shows at once. To retry your own errors as well, call `isRetryableFailure` inside `shouldRetry` ([execution failures](references/cache-workflows.md#classify-execution-failures)).
+
+| Contract | Factory call | The Layer provides | Setup |
+| --- | --- | --- | --- |
+| Effect RPC group | `createRpcQueryUtils(AppRpcs, { layer })` | `RpcClient.Protocol`, client middleware, payload Schema services | [RPC](references/rpc.md) |
+| Effect HttpApi | `createHttpApiQueryUtils(AppApi, { layer, baseUrl })` | `HttpClient.HttpClient`, client middleware, Schema services | [HTTP](references/http.md) |
+
+In React, render only TanStack's `QueryClientProvider`; the library needs no provider. For a key namespace, pass a non-empty JSON tuple as `keyPrefix`. Put a safe identity (a non-secret tenant, user, or backend identifier) in it for anything that changes results. Credentials belong in the Layer or client.
 
 The factory call is synchronous and does not connect. The first execution builds the Layer and the client; later executions share them. Every operation, including `call` and `effect`, receives the Layer context, so the Effect from an RPC `effect()` needs no services.
 
-The root of a Layer-owned tree has `dispose(): Promise<void>`, typed as `LayerOwnedUtils`. It closes the runtime, the client, and every Layer resource. Call it only in tests, at server shutdown or the end of a per-request tree, when you replace the tree after logout or a tenant switch, and in `import.meta.hot.dispose`. Never call it from a component or an effect cleanup, because React can run cleanups and remount. Configured copies share the same `dispose`.
+The root of a Layer-owned tree, typed as `LayerOwnedUtils`, has `dispose(options?): Promise<void>` and `Symbol.asyncDispose`. `dispose()` [drains](#handle-failures-and-cleanup) the tree by itself: it rejects new executions, interrupts the queries and streams the tree started, waits for its mutations and `call` executions whose `mutationFn` or `call` already started, then closes the runtime, the client, and every Layer resource. `dispose({ timeoutMs })` interrupts mutations and calls still running after `timeoutMs` milliseconds; it accepts 0 to 2147483647 or `Infinity` (no limit) and rejects other values with `TypeError`. The deadline starts interruption only: finalizers and Layer release can run past it. Repeated calls share one outcome, and configured copies share the same `dispose`. The QueryClient stays as it is, so unmount consumers first and clear a cache you will not reuse.
 
-If the app already owns a client in a Scope, a ManagedRuntime, or a query owner, pass `client` instead of `layer`. Pass a ManagedRuntime with a `never` layer error as `runtime` if execution needs services. If you pass a runner function, forward its `signal`. That tree has no `dispose`; the app releases the client. Passing `layer` with `client` or `runtime` is a type error and throws `TypeError`.
+Dispose a Layer-owned tree only when its owner ends, with the matching recipe:
+
+| Owner that ends | Recipe |
+| --- | --- |
+| Test or script | `await using rpc = createRpcQueryUtils(AppRpcs, { layer })`, or `await rpc.dispose()` in `afterEach` |
+| Server request that sends the user's token | [Per-request tree](references/hydration-and-ssr.md#create-a-tree-for-each-server-request) |
+| Server process | `await rpc.dispose({ timeoutMs })` at shutdown |
+| Tenant or signed-in user | [Switch a Layer-owned tree](references/cache-workflows.md#switch-a-layer-owned-tree), creating the new tree first |
+| Vite module on hot reload | [Hot reload](references/frameworks-and-hosts.md#dispose-during-hot-reload) |
+
+`await using` needs TypeScript 5.2 or later and the `esnext.disposable` lib or `@types/node`. React can run effect cleanups and remount, and a disposed tree stays disposed, so keep `dispose` out of components and effect cleanups.
+
+If the app already owns a client in a Scope, a ManagedRuntime, or a query owner, pass `client` instead of `layer`. Pass a ManagedRuntime with a `never` layer error as `runtime` if execution needs services. If you pass a runner function, forward its `signal`. That tree has no `dispose`; drain it, then the app releases the client. Passing `layer` with `client` or `runtime` is a type error and throws `TypeError`.
 
 Import specialist tools from `@ueberbrot/effect-api-query/advanced`: `acquireQueryOwner`, `prepareInput`, `recoverStream`, `consumeEvents`, `runQueryEvents`, `queryEffects`, `QueryClientService`, `QueryClientOperationError`, `createQueryDescriptor`, `QueryDescriptorError`, `bindReactivityInvalidation`, `schemaStructuralSharing`, `fetchStreamSnapshot`, `viewPrefix`, `createQueryFilter`, `createHydrationRegistry`, `queryViewCodec`, `infiniteQueryCodec`, `hydrationCallbacks`, and their option and result types. The root entry point does not export them.
 
@@ -116,22 +130,23 @@ Import specialist tools from `@ueberbrot/effect-api-query/advanced`: `acquireQue
 | Run a write | `mutationOptions` | `useMutation` or `MutationObserver`. Pass variables to `mutate`. |
 | Load pages | `infiniteOptions` | `useInfiniteQuery` or `queryClient.infiniteQuery` |
 | Read HTTP status and headers with data | `metadataOptions` | Ordinary query hook or observer |
-| Keep ordered stream history | `streamedOptions` | Ordinary query hook or observer |
-| Keep the latest stream value | `liveOptions` | Ordinary query hook or observer |
+| Keep ordered stream history (accumulated streamed query) | `streamedOptions` | Ordinary query hook or observer |
+| Keep the latest stream value (live query) | `liveOptions` | Ordinary query hook or observer |
 
-Unary RPC and buffered HTTP without multipart support reads, writes, and pages. Buffered multipart HTTP takes `FormData` in a mutation or direct call. Streaming RPC and supported HTTP SSE or NDJSON expose both stream views. Pass `{ input, ... }` to input-bearing key and option builders. Omit `input` for operations that take none. Set `maxChunks` to a positive safe integer or `"unbounded"` for accumulated history.
+Unary RPC and buffered HTTP without multipart support reads, writes, and pages. Buffered multipart HTTP takes `FormData` in a mutation or direct call. Streaming RPC and supported HTTP SSE or NDJSON support both accumulated streamed queries and live queries. Pass `{ input, ... }` to input-bearing key and option builders. Omit `input` for operations that take none. Set `maxChunks` to a positive safe integer or `"unbounded"` for accumulated history.
 
-- Keep captured inputs unchanged. Mutating input can send a different request under the old key. Build new options when input changes.
-- Pass native settings to the builder and use the returned key and function together. Use a generated concrete key for typed cache reads and writes. Set hashing on QueryClient before use and keep it stable.
-- After writes, choose which reads to invalidate. Native invalidation marks entries stale and refetches active matches by default. Use each tree’s generated filter when a write affects both adapters. Bump persisted key versions when upgrading from the original flat key format.
-
-Read the reference for the task at hand.
+- Keep captured inputs, including nested values, unchanged. The library freezes the encoded key but not the input, so a mutated input can send a different request under the old key. Build new options when input changes.
+- Pass native settings to the builder and use the returned key and function together. Use the generated exact key for typed cache reads and writes, including [optimistic writes](references/cache-workflows.md#write-one-entity-optimistically). Set hashing on QueryClient before use and keep it stable.
+- For a stream, observe one view per screen: each view runs its own execution. For the latest value with history, read the last element of one `streamedOptions` result. Keep `staleTime` off `live` and `streamed` views ([why and how](references/query-patterns.md#keep-staletime-off-stream-views)). Read [stream views](references/query-patterns.md#choose-a-stream-view) for both recipes.
+- After writes, choose which reads to invalidate. Use each tree’s generated filter when a write affects both adapters.
+- When upgrading from the original flat key format, bump persisted key versions and the persisted TanStack cache buster, and discard old snapshots.
 
 | If you need to | Read |
 | --- | --- |
 | Infer types, wait for input, page, prepare input, batch or recover streams, or trace cleanup | [Query patterns](references/query-patterns.md) |
 | Run a leaf directly, classify execution errors, manage cache policies, compose cache operations in Effect, bind Reactivity to invalidation, or retire an owner | [Cache workflows](references/cache-workflows.md) |
 | Capture a stream for server rendering, register codecs, hydrate, or transfer a loader selection | [Hydration and SSR](references/hydration-and-ssr.md) |
+| Send HTTP credentials or handle a signed-out user | [HTTP authentication](references/http.md#authenticate-requests) |
 | Rebuild reactive options, mount providers, use Suspense, or choose transport and versions | [Frameworks and hosts](references/frameworks-and-hosts.md) |
 
 ## Handle failures and cleanup
@@ -140,8 +155,8 @@ Read the reference for the task at hand.
 - Read a contract-declared failure with `getDeclaredError(query.error)`. It accepts `null` and returns the single typed failure, or `undefined` for other errors, defects, interruptions, and composite Causes. Name the union with `InferDeclaredError<typeof leaf>`.
 - Use `isEffectApiQueryError` for failed Effect Exits from either adapter and `getExecutionCause` to read the original Cause. Runner rejections without an Exit pass through.
 - A Layer that fails to build rejects every execution with the Layer error in the Cause, and its type joins the error union. The tree releases the failed build, and the next execution builds the Layer again. After `dispose()`, executions fail with a `UtilsDisposed` configuration defect. A Layer that lacks the protocol or `HttpClient` at runtime fails with an `InvalidRpcClient` or `InvalidHttpClient` configuration defect.
-- Before disposal, stop consumers, cancel queries, and wait for local stream cleanup, pending preparation, and accepted mutations. Native cancellation can settle before finalizers finish. Use an application command protocol to stop server work.
+- To drain a tree or owner, stop consumers and new work, cancel its queries, then await accepted mutations, pending preparation, and local cleanup (the stream finalizers that run in this process). `dispose()` on a query owner drains the work it tracks, as `dispose()` on a Layer-owned tree does. Drain by hand before you release a ready client, and for work no tree tracks: Effects you run from `effect()`, stream captures, and snapshot preparation. Native cancellation can settle before finalizers finish. Use an application command protocol to stop server work.
 
-## Verify before handoff
+## Done when
 
-Type-check one call against the installed package with strict settings, and exercise its result and cache behavior. If you changed identity or lifetime, confirm that entries stay separate and disposal completes cleanly.
+One call type-checks against the installed package under strict settings, and its result and cache behavior work at runtime. If you changed key identity or lifetime, entries stay separate, `dispose()` resolves, and no mounted consumer fails with `UtilsDisposed`.

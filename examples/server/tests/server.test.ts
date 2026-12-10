@@ -23,7 +23,7 @@ import {
   Scope,
   Stream,
 } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, HttpStatus } from "effect/http";
 import { RpcClient } from "effect/rpc";
 
 import { VerifiedCaller } from "../src/caller.ts";
@@ -125,12 +125,12 @@ describe("example RPC server", () => {
               request.write(" ".repeat(1024 * 1024 + 1));
             })
         );
-        expect(status).toBe(413);
+        expect(status).toBe(HttpStatus.fromLiteral("PayloadTooLarge"));
         expect(
           (yield* Effect.promise(
             async () => await fetch(`${server.url}/health`)
           )).status
-        ).toBe(200);
+        ).toBe(HttpStatus.fromLiteral("OK"));
       })
   );
 
@@ -199,7 +199,10 @@ describe("example RPC server", () => {
           cacheControl:
             scenario === "declared overflow" ? "no-store" : undefined,
           continues: scenario === "declared overflow" ? 0 : 1,
-          status: scenario === "accepted" ? 200 : 413,
+          status:
+            scenario === "accepted"
+              ? HttpStatus.fromLiteral("OK")
+              : HttpStatus.fromLiteral("PayloadTooLarge"),
         });
       })
     );
@@ -211,10 +214,13 @@ describe("example RPC server", () => {
       Effect.gen(function* rejectMalformedTargets() {
         const server = yield* startExampleRpcServer();
         for (const [path, expectedStatus] of [
-          ["//[", 404],
-          ["//localhost/rpc", 404],
-          ["http://[", 400],
-          ["http://user:password@localhost/rpc", 400],
+          ["//[", HttpStatus.fromLiteral("NotFound")],
+          ["//localhost/rpc", HttpStatus.fromLiteral("NotFound")],
+          ["http://[", HttpStatus.fromLiteral("BadRequest")],
+          [
+            "http://user:password@localhost/rpc",
+            HttpStatus.fromLiteral("BadRequest"),
+          ],
         ] as const) {
           const status = yield* Effect.promise(
             async () =>
@@ -246,7 +252,7 @@ describe("example RPC server", () => {
           (yield* Effect.promise(
             async () => await fetch(`${server.url}/health`)
           )).status
-        ).toBe(200);
+        ).toBe(HttpStatus.fromLiteral("OK"));
         const client = yield* makeExampleRpcClient(server.rpcUrl);
         // oxlint-disable-next-line unicorn/no-useless-undefined
         expect(yield* client["users.list"](undefined)).toHaveLength(12);
@@ -260,7 +266,7 @@ describe("example RPC server", () => {
       const readiness = yield* Effect.promise(
         async () => await fetch(`${server.url}/health`)
       );
-      expect(readiness.status).toBe(200);
+      expect(readiness.status).toBe(HttpStatus.fromLiteral("OK"));
       const healthJson: unknown = yield* Effect.promise(async () => {
         const json: unknown = await readiness.json();
         return json;
@@ -274,7 +280,7 @@ describe("example RPC server", () => {
       const missing = yield* Effect.promise(
         async () => await fetch(`${server.url}/missing`)
       );
-      expect(missing.status).toBe(404);
+      expect(missing.status).toBe(HttpStatus.fromLiteral("NotFound"));
     })
   );
 
@@ -289,7 +295,7 @@ describe("example RPC server", () => {
       const response = yield* Effect.promise(
         async () => await fetch(`${server.url}/health`)
       );
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(HttpStatus.fromLiteral("OK"));
     })
   );
 
@@ -309,7 +315,7 @@ describe("example RPC server", () => {
               method: "OPTIONS",
             })
         );
-        expect(preflight.status).toBe(204);
+        expect(preflight.status).toBe(HttpStatus.fromLiteral("NoContent"));
         expect(preflight.headers.get("access-control-allow-origin")).toBeNull();
         expect(
           preflight.headers.get("access-control-allow-methods")
@@ -319,7 +325,7 @@ describe("example RPC server", () => {
         async () =>
           await fetch(`${server.httpApiUrl}/users`, { headers: { origin } })
       );
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(HttpStatus.fromLiteral("OK"));
       expect(response.headers.get("access-control-allow-origin")).toBeNull();
     })
   );
@@ -359,7 +365,7 @@ describe("example RPC server", () => {
 
       const expectedAnnotations: unknown = expect.objectContaining({
         "http.method": "POST",
-        "http.status": 200,
+        "http.status": HttpStatus.fromLiteral("OK"),
         "http.url": "/rpc/",
       });
       expect(entries).toContainEqual({
@@ -639,7 +645,7 @@ describe("example RPC server", () => {
       expect(
         (yield* Effect.promise(async () => await fetch(`${server.url}/health`)))
           .status
-      ).toBe(200);
+      ).toBe(HttpStatus.fromLiteral("OK"));
       yield* Scope.close(scope, Exit.void);
       yield* Effect.promise(async () => {
         await expect(fetch(`${server.url}/health`)).rejects.toThrow(
@@ -667,7 +673,7 @@ describe("example RPC server", () => {
         (yield* Effect.promise(
           async () => await fetch(`${replacement.url}/health`)
         )).status
-      ).toBe(200);
+      ).toBe(HttpStatus.fromLiteral("OK"));
     })
   );
 

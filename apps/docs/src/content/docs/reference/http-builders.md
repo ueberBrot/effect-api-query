@@ -86,7 +86,7 @@ The runner supplies stream services and receives the query abort signal. Cancell
 
 The first event publishes immediately. Later events publish by batch. Completion or failure flushes pending values, except that `replace` publishes only on success. Cancellation discards pending values. Set a deadline if a quiet stream must publish a partial batch. Invalid size or deadline throws `RangeError` before execution, even for skipped input. The builder strips the controls from native options.
 
-Pass the same decoder and history settings to `streamedKey({ input, ...policy })` or `streamedKey(policy)` if inputless. Set `maxChunks` explicitly or inherit it through `configureUtils`. Omitted batch size and size one share a key. Nondefault sizes and explicit deadlines have distinct keys. Endpoint prefixes match all policies. Resume headers declared on the endpoint affect request identity. Decoder controls belong to view policy.
+Pass the same decoder and history settings to `streamedKey({ input, ...policy })` or `streamedKey(policy)` if inputless. Set `maxChunks` explicitly or inherit it through `configureUtils`. Omitted batch size and size one share a key, with or without a deadline. Nondefault sizes have distinct keys, and so do their explicit deadlines. Endpoint prefixes match all policies. Resume headers declared on the endpoint affect request identity. Decoder controls belong to view policy.
 
 Set NDJSON's `maxElementBytes` on `HttpApiSchema.StreamNdjson`. Effect frames and decodes the stream, including any declared header wrapper. Only SSE takes `sseOptions`. Streaming endpoints have no metadata view.
 

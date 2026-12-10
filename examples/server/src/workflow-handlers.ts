@@ -11,8 +11,9 @@ import {
 } from "@effect-api-query/contracts";
 import { Effect, FileSystem, Layer, Ref, Schema, Stream } from "effect";
 import {
-  HttpServerResponse,
   HttpServerRespondable,
+  HttpServerResponse,
+  HttpStatus,
   Multipart,
 } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
@@ -131,7 +132,9 @@ const uploads = HttpApiBuilder.group(workflowsApi, "uploads", (handlers) =>
         Effect.catch((error) =>
           HttpServerRespondable.toResponseOrElse(
             error,
-            HttpServerResponse.empty({ status: 500 })
+            HttpServerResponse.empty({
+              status: HttpStatus.fromLiteral("InternalServerError"),
+            })
           )
         )
       );

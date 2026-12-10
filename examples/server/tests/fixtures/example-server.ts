@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { startExampleRpcServer } from "@effect-api-query/server";
-import { Context, Effect, Layer, Scope } from "effect";
+import { Context, Effect, Exit, Layer, Scope } from "effect";
 
 import { ExampleDomain } from "../../src/domain.ts";
 
@@ -30,3 +30,19 @@ export const startExampleServerFixture = Effect.fn("startExampleServerFixture")(
     };
   }
 );
+
+export const startScoped = async <A extends object, E>(
+  start: Effect.Effect<A, E, Scope.Scope>
+): Promise<A & AsyncDisposable> => {
+  const scope = await Effect.runPromise(Scope.make());
+  const close = async () => {
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+  };
+  try {
+    const value = await Effect.runPromise(start.pipe(Scope.provide(scope)));
+    return { ...value, [Symbol.asyncDispose]: close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+};

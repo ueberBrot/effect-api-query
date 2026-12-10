@@ -19,7 +19,8 @@ Import these values and types from `@ueberbrot/effect-api-query`.
 | --- | --- |
 | `createRpcQueryUtils` | Builds the RPC utility tree from a Layer or a ready client. |
 | `createHttpApiQueryUtils` | Builds the HTTP utility tree from a Layer or a ready client. |
-| `LayerOwnedUtils` | A utility tree with `dispose()`, returned by the Layer form. |
+| `LayerOwnedUtils` | A utility tree with `dispose()` and `Symbol.asyncDispose`, returned by the Layer form. |
+| `DisposeOptions` | The `timeoutMs` after which `dispose()` interrupts mutations and calls that still run. |
 | `CreateRpcQueryUtilsLayerOptions`, `RpcLayerClientOptions` | Option types for the RPC Layer form. |
 | `CreateHttpApiQueryUtilsLayerOptions`, `HttpApiLayerClientOptions` | Option types for the HTTP Layer form. |
 | `CreateRpcQueryUtilsOptions` | Option type for the RPC factory. |
@@ -37,7 +38,8 @@ Import these values and types from `@ueberbrot/effect-api-query`.
 | `getDeclaredError` | Returns the single typed failure of an execution error, or `undefined`. |
 | `isEffectApiQueryError`, `getExecutionCause` | Recognize either execution wrapper and read its original Cause. |
 | `findDeclaredError`, `matchDeclaredError` | Select or handle one tagged failure in an execution error. |
-| `retryExecutionError`, `RetryExecutionErrorOptions` | Build a bounded Query retry predicate for single typed failures. |
+| `retryExecutionError`, `RetryExecutionErrorOptions` | Build a bounded Query retry predicate for single typed failures. Without arguments, it retries only transient failures. |
+| `isRetryableFailure` | Return `true` for a transport failure, a timeout, or HTTP status 408, 429, 500, 502, 503, or 504. |
 | `createContractHydrationRegistry` | Derive hydration codecs from an RPC group or HttpApi without a client. |
 | `dehydrateQueries`, `hydrateQueries` | Encode and decode a snapshot with a registry whose codecs need no services. |
 | `HydrationCodec`, `HydrationRegistry`, `HydrationRegistryEntry`, `HydrationCodecError`, `HydrationCodecErrorCode` | Type codec registration, snapshot preparation, and registration failures. |
@@ -97,6 +99,13 @@ Use `UnaryRpcOptions` for local headers and Context. `StreamingRpcOptions` adds 
 ## React subpath
 
 Import `createQueryUtilsContext`, `QueryOwnerProvider`, and `useQueryOwner` from `@ueberbrot/effect-api-query/react`. They pass a query owner to components. An app with a module-level tree needs only `QueryClientProvider` from TanStack Query. See [per-user caches and owner swaps](/effect-api-query/guides/react-query/#per-user-caches-and-owner-swaps).
+
+| Export | Purpose |
+| --- | --- |
+| `QueryOwnerProvider`, `QueryOwnerProviderProps` | Passes a caller-owned query owner to components. Set `provideQueryClient: false` when an outer host already provides the QueryClient. |
+| `useQueryOwner` | Reads the nearest query owner. |
+| `createQueryUtilsContext`, `QueryUtilsContext` | Creates a typed `Provider` and `useQueryUtils` pair for one utility tree or resource bundle. |
+| `QueryUtilsProviderProps` | Props of that `Provider`: either an `owner`, or `utils` with an optional `client`. |
 
 ## fetchStreamSnapshot
 

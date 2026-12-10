@@ -1,3 +1,6 @@
+import { ActionButton } from "@effect-api-query/shared/ui/action-button.tsx";
+import { ConditionalUserQuery } from "@effect-api-query/shared/ui/conditional-user-query.tsx";
+import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
 import {
   useInfiniteQuery,
   useMutation,
@@ -6,9 +9,6 @@ import {
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { ActionButton } from "../components/action-button.tsx";
-import { ConditionalUserQuery } from "../components/conditional-user-query.tsx";
-import { EffectErrorDetails } from "../components/effect-error-details.tsx";
 import { PageLayout, Panel } from "../components/page-layout.tsx";
 import type { TanStackStartApplication } from "../lib/application.ts";
 
@@ -150,7 +150,7 @@ const UsersPage = () => {
           {addGrace.isSuccess ? (
             <p className="mt-4 text-sm">Added user {addGrace.data.name}.</p>
           ) : null}
-          <EffectErrorDetails error={addGrace.error} />
+          <EffectErrorDetails className="mt-4" error={addGrace.error} />
         </Panel>
 
         <Panel title="Infinite query: four users at a time">

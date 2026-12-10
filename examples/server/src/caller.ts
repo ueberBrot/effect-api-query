@@ -13,7 +13,7 @@ import {
 } from "@effect-api-query/contracts";
 import { Context, Effect, Option, Schema } from "effect";
 import type { Clock } from "effect";
-import { Cookies } from "effect/http";
+import { Cookies, HttpStatus } from "effect/http";
 
 export interface Caller {
   readonly writerId: string | null;
@@ -131,7 +131,6 @@ export const makeCallerVerifier = (
     ) {
       return anonymousCaller;
     }
-    // @effect-diagnostics-next-line unstableApiUsage:off
     const cookies = Cookies.parseHeader(request.headers.get("cookie") ?? "");
     const writerId = readSession(cookies, writeCookie);
     return {
@@ -154,9 +153,11 @@ export const makeCallerVerifier = (
       !sameOrigin(request) ||
       (scope === "write" && !verifyBearer(request))
     ) {
-      return new Response(null, { headers, status: 401 });
+      return new Response(null, {
+        headers,
+        status: HttpStatus.fromLiteral("Unauthorized"),
+      });
     }
-    // @effect-diagnostics-next-line unstableApiUsage:off
     const cookies = Cookies.parseHeader(request.headers.get("cookie") ?? "");
     const id =
       scope === "operations"
@@ -164,7 +165,7 @@ export const makeCallerVerifier = (
         : randomUUID();
     const session = `${id}.${nowSeconds() + sessionLifetimeSeconds}`;
     return new Response(null, {
-      status: 204,
+      status: HttpStatus.fromLiteral("NoContent"),
       headers: {
         ...headers,
         "set-cookie": `${name}=${session}.${sign(name, session)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${sessionLifetimeSeconds}${secure ? "; Secure" : ""}`,

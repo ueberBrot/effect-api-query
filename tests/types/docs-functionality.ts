@@ -61,7 +61,7 @@ const api = HttpApi.make("docs-users").add(
       payload: Schema.Struct({ name: Schema.String }),
       success: User,
       error: Schema.Literal("precondition-failed").pipe(
-        HttpApiSchema.status(412)
+        HttpApiSchema.status("PreconditionFailed")
       ),
     }),
     HttpApiEndpoint.get("page", "/users/page", {
@@ -188,6 +188,14 @@ function observeStreams() {
     | undefined;
   queryClient.getQueryData(latest.queryKey) satisfies string | undefined;
   queryClient.getQueryData(latestSse.queryKey) satisfies string | undefined;
+
+  const feed = rpc.diagnostics.stream.streamedOptions({
+    maxChunks: 20,
+    select: (events) => ({ latest: events.at(-1), recent: events }),
+  });
+  const freshLatest = rpc.diagnostics.stream.liveOptions({ staleTime: 0 });
+  void feed;
+  void freshLatest;
 }
 
 async function readMetadata() {

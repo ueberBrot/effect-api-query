@@ -1,7 +1,6 @@
 import path from "node:path";
 
 import { strict as effectStrict } from "@effect/tsgo/oxlint-presets";
-import { Predicate } from "effect";
 import ultraciteOxfmt from "ultracite/oxfmt";
 import ultraciteAntiSlop from "ultracite/oxlint/anti-slop";
 import ultraciteCore from "ultracite/oxlint/core";
@@ -12,8 +11,11 @@ import ultraciteVitest from "ultracite/oxlint/vitest";
 import { defineConfig } from "vite-plus";
 import type { OxlintConfig } from "vite-plus/lint";
 
-import { compilerExecutable } from "./scripts/compiler.mts";
+import { compilerExecutable, currentCompiler } from "./scripts/compiler.mts";
+import tsconfig from "./tsconfig.json" with { type: "json" };
 
+const tsrs = `tsrs@${currentCompiler.engineVersion}`;
+const tsrsLint = `--tsrs-lint=${currentCompiler.engineVersion}`;
 const ignoredPaths = [
   ".agents/**",
   ".artifacts/**",
@@ -30,6 +32,12 @@ const ignoredPaths = [
   "test-results/**",
 ];
 
+const unstableApiFiles = tsconfig.compilerOptions.plugins
+  .flatMap((plugin) => plugin.overrides)
+  .filter(
+    (override) => override.options.diagnosticSeverity.unstableApiUsage === "off"
+  )
+  .flatMap((override) => override.include);
 const testFiles = ["tests/**/*.test.{ts,tsx}", "examples/**/*.test.{ts,tsx}"];
 const effectTestBlocks = [
   "it.effect",
@@ -39,10 +47,8 @@ const effectTestBlocks = [
   "it.effect.each",
   "it.live.each",
 ];
+const propertyTestBlocks = ["it.prop", "it.effect.prop"];
 const applicationBuildTasks = ["vite-react-build", "tanstack-start-build"];
-const importSorting = Predicate.isBoolean(ultraciteOxfmt.sortImports)
-  ? {}
-  : (ultraciteOxfmt.sortImports ?? {});
 
 const vitestPreset: OxlintConfig = {
   ...ultraciteVitest,
@@ -58,7 +64,10 @@ const vitestPreset: OxlintConfig = {
       "vitest/no-standalone-expect": [
         "error",
         {
-          additionalTestBlockFunctions: effectTestBlocks,
+          additionalTestBlockFunctions: [
+            ...effectTestBlocks,
+            ...propertyTestBlocks,
+          ],
         },
       ],
       "vitest/prefer-strict-boolean-matchers": "error",
@@ -73,9 +82,8 @@ export default defineConfig({
     ...ultraciteOxfmt,
     ignorePatterns: [...(ultraciteOxfmt.ignorePatterns ?? []), ...ignoredPaths],
     sortImports: {
-      ...importSorting,
+      ...ultraciteOxfmt.sortImports,
       customGroups: [
-        ...(importSorting.customGroups ?? []),
         {
           groupName: "effect-api-query",
           elementNamePattern: ["#effect-api-query", "#effect-api-query/**"],
@@ -287,106 +295,7 @@ export default defineConfig({
         },
       },
       {
-        files: [
-          "src/core/reactivity-invalidation.ts",
-          "examples/contracts/src/client.ts",
-          "examples/contracts/src/contracts.ts",
-          "examples/contracts/src/http-api.ts",
-          "examples/contracts/src/workflows.ts",
-          "examples/server/src/workflow-handlers.ts",
-          "examples/vite-react/tests/http-workflows.test.ts",
-          "examples/shared/http-workflows/application.ts",
-          "examples/shared/http-workflows/recovery.ts",
-          "examples/server/src/http-handlers.ts",
-          "examples/server/src/main.ts",
-          "examples/server/src/server-local-rpc.ts",
-          "examples/server/src/server.ts",
-          "examples/server/src/web-handler.ts",
-          "examples/server/tests/fixtures/websocket-server.ts",
-          "examples/server/tests/http-api.test.ts",
-          "examples/server/tests/rpc-transport-overhead.test.ts",
-          "examples/server/tests/rpc-websocket-consumer.test.ts",
-          "examples/server/tests/server.test.ts",
-          "examples/server/tests/web-handler.test.ts",
-          "examples/tanstack-start/src/lib/application.ts",
-          "examples/tanstack-start/tests/server-render.test.tsx",
-          "examples/vite-react/src/lib/application.ts",
-          "scripts/measure-construction.mts",
-          "scripts/measure-structural-sharing.mts",
-          "scripts/measure-streams.mts",
-          "tests/utility-configuration.test.ts",
-          "tests/lazy-leaves-and-unified-keys.test.ts",
-          "tests/configuration-composition.test.ts",
-          "src/core/contract-hydration.ts",
-          "src/core/contract-hydration-types.ts",
-          "src/http/create-utils.ts",
-          "src/http/operation.ts",
-          "src/http/endpoint.ts",
-          "src/http/request.ts",
-          "src/http/streamed-query.ts",
-          "src/http/types.ts",
-          "src/rpc/create-utils.ts",
-          "src/rpc/operation.ts",
-          "src/rpc/types.ts",
-          "tests/cache-recipes.test.ts",
-          "tests/contract-reuse.test.ts",
-          "tests/create-http-api-query-utils.test.ts",
-          "tests/create-rpc-query-utils-configuration.test.ts",
-          "tests/create-rpc-query-utils-execution.test.ts",
-          "tests/create-rpc-query-utils-keys.test.ts",
-          "tests/create-rpc-query-utils-request-options.test.ts",
-          "tests/create-rpc-query-utils-server-local.test.ts",
-          "tests/create-rpc-query-utils-stream-baseline.test.ts",
-          "tests/create-rpc-query-utils-structural-sharing.test.ts",
-          "tests/create-rpc-query-utils-stream-cache.test.ts",
-          "tests/create-rpc-query-utils-stream-hashing.test.ts",
-          "tests/create-rpc-query-utils-stream-publication.test.ts",
-          "tests/create-rpc-query-utils-streaming.test.ts",
-          "tests/create-rpc-query-utils.test.ts",
-          "tests/execution-interceptor.test.ts",
-          "tests/fixtures/docs-websocket-use.ts",
-          "tests/fixtures/effect-rpc.ts",
-          "tests/fixtures/http-client.ts",
-          "tests/fixtures/optimistic-users.ts",
-          "tests/fixtures/rpc-transport-queries.ts",
-          "tests/fixtures/socket-client.ts",
-          "tests/fixtures/user-events.ts",
-          "tests/fixtures/websocket-checks.ts",
-          "tests/http-cached-views.test.ts",
-          "tests/http-execution.test.ts",
-          "tests/http-hydration.test.ts",
-          "tests/http-live-query.test.ts",
-          "tests/http-metadata-options.test.ts",
-          "tests/http-multipart.test.ts",
-          "tests/http-ndjson-query.test.ts",
-          "tests/http-query-options.test.ts",
-          "tests/http-structural-sharing.test.ts",
-          "tests/http-semantic-keys.test.ts",
-          "tests/http-transport-cancellation.test.ts",
-          "tests/contract-hydration.test.ts",
-          "tests/hydration-codecs.test.ts",
-          "tests/query-filter.test.ts",
-          "tests/query-usability.test.ts",
-          "tests/skills/query-usability/fixture.ts",
-          "tests/skills/query-usability/grade.test.ts",
-          "tests/query-policy.test.ts",
-          "tests/query-effects.test.ts",
-          "tests/reactivity-invalidation.test.ts",
-          "tests/query-descriptor.test.ts",
-          "tests/integrated-workflows.test.ts",
-          "examples/shared/query-effects.ts",
-          "examples/shared/query-events.ts",
-          "examples/shared/application-policy.ts",
-          "tests/query-view-prefix.test.ts",
-          "tests/publication-deadline.test.ts",
-          "tests/stream-publication.test.ts",
-          "tests/live-coalescing.test.ts",
-          "tests/stream-recovery.test.ts",
-          "tests/stream-snapshot.test.ts",
-          "tests/layer-setup.test.ts",
-          "tests/hydration-snapshot.test.ts",
-          "tests/fixtures/fake-clients.ts",
-        ],
+        files: unstableApiFiles,
         rules: { "effecttsgo/unstable-api-usage": "off" },
       },
       {
@@ -394,15 +303,15 @@ export default defineConfig({
         rules: { "eslint/max-classes-per-file": ["error", 4] },
       },
       {
-        files: ["tests/create-rpc-query-utils-configuration.test.ts"],
+        files: ["tests/rpc/create-utils-configuration.test.ts"],
         rules: { "eslint/max-classes-per-file": ["error", 2] },
       },
       {
-        files: ["tests/create-rpc-query-utils-server-local.test.ts"],
+        files: ["tests/rpc/create-utils-server-local.test.ts"],
         rules: { "eslint/max-classes-per-file": ["error", 3] },
       },
       {
-        files: ["tests/http-execution.test.ts"],
+        files: ["tests/http/execution.test.ts"],
         rules: { "eslint/max-classes-per-file": ["error", 4] },
       },
     ],
@@ -420,6 +329,7 @@ export default defineConfig({
       "tests/**/*.test.tsx",
     ],
     passWithNoTests: true,
+    setupFiles: ["tests/setup/arbitrary-seed.ts"],
   },
   pack: {
     attw: {
@@ -472,7 +382,7 @@ export default defineConfig({
   run: {
     tasks: {
       check: {
-        command: "effect-tsgo --tsrs-lint=0.25.0-ts7.1.0-beta vp check",
+        command: `effect-tsgo ${tsrsLint} vp check`,
         dependsOn: ["pack", "docs-sync", "repository-check"],
         cache: {
           output: [],
@@ -485,15 +395,14 @@ export default defineConfig({
         },
       },
       lint: {
-        command: "effect-tsgo --tsrs-lint=0.25.0-ts7.1.0-beta vp lint",
+        command: `effect-tsgo ${tsrsLint} vp lint`,
         dependsOn: ["pack", "docs-sync", "repository-check"],
         cache: {
           output: [],
         },
       },
       typecheck: {
-        command:
-          "effect-tsgo --tsrs-lint=0.25.0-ts7.1.0-beta vp check --no-fmt",
+        command: `effect-tsgo ${tsrsLint} vp check --no-fmt`,
         dependsOn: ["pack", "docs-sync", "repository-check"],
         cache: {
           output: [],
@@ -535,7 +444,7 @@ export default defineConfig({
         cache: false,
       },
       "effect-check": {
-        command: "effect-tsgo tsrs@0.25.0-ts7.1.0-beta --project tsconfig.json",
+        command: `effect-tsgo ${tsrs} --project tsconfig.json`,
         dependsOn: ["pack"],
         cache: {
           output: [],
@@ -569,7 +478,7 @@ export default defineConfig({
         command: "vp test",
         dependsOn: ["pack", "api-types", "server-local-types"],
         cache: {
-          env: ["RPC_TRANSPORT_MEASURE", "STREAM_MEASURE"],
+          env: ["ARBITRARY_SEED", "RPC_TRANSPORT_MEASURE", "STREAM_MEASURE"],
           output: [],
         },
       },
@@ -608,7 +517,7 @@ export default defineConfig({
       },
       "api-types": {
         command: [
-          "effect-tsgo tsrs@0.25.0-ts7.1.0-beta --project tests/types/tsconfig.json",
+          `effect-tsgo ${tsrs} --project tests/types/tsconfig.json`,
           "node node_modules/typescript-5.9/bin/tsc --project tests/types/tsconfig.json",
         ],
         dependsOn: ["pack"],
@@ -616,7 +525,7 @@ export default defineConfig({
       },
       "server-local-types": {
         command: [
-          "effect-tsgo tsrs@0.25.0-ts7.1.0-beta --project tests/fixtures/tsconfig.server-local.json",
+          `effect-tsgo ${tsrs} --project tests/fixtures/tsconfig.server-local.json`,
           "node node_modules/typescript-5.9/bin/tsc --project tests/fixtures/tsconfig.server-local.json",
         ],
         cache: {
@@ -709,7 +618,7 @@ export default defineConfig({
       },
       "docs-check": {
         command: [
-          "vp test -- tests/docs-examples.test.ts",
+          "vp test -- tests/tooling/docs-examples.test.ts",
           "vp run --filter @effect-api-query/docs check",
         ],
         cache: {

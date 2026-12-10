@@ -3,6 +3,7 @@ import { createServer, request as nodeRequest } from "node:http";
 import { expect } from "@playwright/test";
 import type { Page, Request } from "@playwright/test";
 import { Schema } from "effect";
+import { HttpStatus } from "effect/http";
 
 import {
   enableDemoWrites,
@@ -114,7 +115,7 @@ test("deleting the featured user updates cached navigation and a document reload
     0
   );
   const response = await page.reload();
-  expect(response?.status()).toBe(404);
+  expect(response?.status()).toBe(HttpStatus.fromLiteral("NotFound"));
   await expect(missing).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ada Lovelace" })).toHaveCount(
     0
@@ -158,7 +159,7 @@ test("Start rejects an oversized upload before the sender ends the request", asy
     request.once("error", reject);
     request.write(" ".repeat(1024 * 1024 + 1));
   });
-  expect(status).toBe(413);
+  expect(status).toBe(HttpStatus.fromLiteral("PayloadTooLarge"));
 });
 
 test("SSR keeps its RPC destination independent of incoming host headers", async ({
@@ -168,7 +169,7 @@ test("SSR keeps its RPC destination independent of incoming host headers", async
   let redirectedRequests = 0;
   const destination = createServer((_request, response) => {
     redirectedRequests += 1;
-    response.writeHead(500).end();
+    response.writeHead(HttpStatus.fromLiteral("InternalServerError")).end();
   });
   // oxlint-disable-next-line promise/avoid-new
   await new Promise<void>((resolve) => {

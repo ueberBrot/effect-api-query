@@ -36,6 +36,7 @@ import type {
   HttpClientError,
   HttpClientResponse,
 } from "effect/http";
+import { HttpStatus } from "effect/http";
 import {
   HttpApi,
   HttpApiClient,
@@ -1541,7 +1542,7 @@ const metadataCache = queryClient.getQueryData(getUser.metadataKey({ input }));
 true satisfies Assert<Equal<typeof metadataCache, UserMetadata | undefined>>;
 const initialMetadata = {
   data: { id: 1, name: "Ada" },
-  status: 200,
+  status: HttpStatus.fromLiteral("OK"),
   headers: { etag: "v1" },
 };
 const definedMetadata = useQuery(
@@ -1600,7 +1601,7 @@ true satisfies Assert<
 >;
 if (metadataCache !== undefined) {
   // @ts-expect-error Metadata snapshots have readonly status.
-  metadataCache.status = 201;
+  metadataCache.status = HttpStatus.fromLiteral("Created");
   // @ts-expect-error Metadata headers form a readonly string snapshot.
   metadataCache.headers["etag"] = "other";
 }

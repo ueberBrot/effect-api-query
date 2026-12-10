@@ -10,6 +10,7 @@ import {
   HttpMiddleware,
   HttpRouter,
   HttpServer,
+  HttpStatus,
 } from "effect/http";
 
 import { makeBufferedRpcHttpEffect } from "./buffered-rpc.ts";
@@ -62,7 +63,9 @@ const readRequestBody = async (
       }
       if (chunk.value.byteLength > maxRequestBodyBytes - length) {
         cancel();
-        return new Response(null, { status: 413 });
+        return new Response(null, {
+          status: HttpStatus.fromLiteral("PayloadTooLarge"),
+        });
       }
       const required = length + chunk.value.byteLength;
       if (required > body.byteLength) {
@@ -79,7 +82,7 @@ const readRequestBody = async (
     }
   } catch {
     cancel();
-    return new Response(null, { status: 400 });
+    return new Response(null, { status: HttpStatus.fromLiteral("BadRequest") });
   } finally {
     request.signal.removeEventListener("abort", cancel);
     reader.releaseLock();
@@ -188,7 +191,7 @@ const makeHostWebHandler = Effect.fn("ExampleServer.makeHostWebHandler")(
         }
         return response;
       }
-      return new Response(null, { status: 404 });
+      return new Response(null, { status: HttpStatus.fromLiteral("NotFound") });
     };
 
     const issueWriteSession = withRequestBodyLimit(callers.issueWriteSession);

@@ -1,11 +1,13 @@
 import { startExampleRpcServer } from "@effect-api-query/server";
-import { MutationObserver } from "@tanstack/react-query";
+import { MutationObserver, onlineManager } from "@tanstack/react-query";
 import { configureUtils } from "@ueberbrot/effect-api-query";
-import { Deferred, Effect, Exit, Scope } from "effect";
+import { Deferred, Effect } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { startScoped } from "../../server/tests/fixtures/example-server.ts";
 import { startViteReactApplication } from "../src/lib/application.ts";
 import type { ViteReactApplication } from "../src/lib/application.ts";
+import { makeMemoryStorage } from "./fixtures/memory-storage.ts";
 
 const identity = {
   tenantId: "example-team",
@@ -14,28 +16,11 @@ const identity = {
   permissionGeneration: 1,
 };
 
-const storage = () => {
-  const values = new Map<string, string>();
-  return {
-    getItem: (key: string) => values.get(key) ?? null,
-    removeItem: (key: string) => {
-      values.delete(key);
-    },
-    setItem: (key: string, value: string) => {
-      values.set(key, value);
-    },
-    values,
-  };
-};
-
 describe("existing Vite application owner handoff", () => {
   it("captures the original identity before acquiring clients", async () => {
-    const serverScope = await Effect.runPromise(Scope.make());
+    await using server = await startScoped(startExampleRpcServer());
     let application: ViteReactApplication | undefined;
     try {
-      const server = await Effect.runPromise(
-        startExampleRpcServer().pipe(Scope.provide(serverScope))
-      );
       const callerIdentity = { ...identity };
       const starting = startViteReactApplication({
         rpcUrl: server.rpcUrl,
@@ -56,20 +41,40 @@ describe("existing Vite application owner handoff", () => {
       expect(application.httpQuery.key()[0]).toBe(expectedNamespace);
     } finally {
       await application?.dispose();
-      await Effect.runPromise(Scope.close(serverScope, Exit.void));
+    }
+  });
+
+  it("attempts an accepted write while offline instead of queueing it across the handoff", async () => {
+    await using server = await startScoped(startExampleRpcServer());
+    let application: ViteReactApplication | undefined;
+    onlineManager.setOnline(false);
+    try {
+      application = await startViteReactApplication({
+        rpcUrl: server.rpcUrl,
+        identity,
+      });
+      const { queryClient } = application;
+      const mutation = new MutationObserver(
+        queryClient,
+        application.rpcQuery.users.create.mutationOptions()
+      );
+      const created = await mutation.mutate({ name: "Written offline" });
+      expect(created.name).toBe("Written offline");
+      await application.dispose();
+      expect(queryClient.getMutationCache().getAll()).toHaveLength(0);
+    } finally {
+      onlineManager.setOnline(true);
+      await application?.dispose();
     }
   });
 
   it("reports concurrent persistence-removal failures after cleaning its captured owner", async () => {
-    const serverScope = await Effect.runPromise(Scope.make());
-    const persisted = storage();
+    await using server = await startScoped(startExampleRpcServer());
+    const persisted = makeMemoryStorage();
     const removalFailure = new Error("Storage removal failed");
     let removalFails = false;
     let application: ViteReactApplication | undefined;
     try {
-      const server = await Effect.runPromise(
-        startExampleRpcServer().pipe(Scope.provide(serverScope))
-      );
       application = await startViteReactApplication({
         rpcUrl: server.rpcUrl,
         identity,
@@ -100,21 +105,17 @@ describe("existing Vite application owner handoff", () => {
     } finally {
       removalFails = false;
       await application?.dispose().catch(() => null);
-      await Effect.runPromise(Scope.close(serverScope, Exit.void));
     }
   });
 
   it("isolates delayed mutation callbacks while preserving the completed server write", async () => {
-    const serverScope = await Effect.runPromise(Scope.make());
+    await using server = await startScoped(startExampleRpcServer());
     const callbackEntered = Deferred.makeUnsafe<boolean>();
     const releaseCallback = Deferred.makeUnsafe<boolean>();
-    const persisted = storage();
+    const persisted = makeMemoryStorage();
     let previous: ViteReactApplication | undefined;
     let current: ViteReactApplication | undefined;
     try {
-      const server = await Effect.runPromise(
-        startExampleRpcServer().pipe(Scope.provide(serverScope))
-      );
       previous = await startViteReactApplication({
         rpcUrl: server.rpcUrl,
         identity,
@@ -137,13 +138,8 @@ describe("existing Vite application owner handoff", () => {
           }),
         }).toStrictEqual({ snapshots: 1, fetching: 1 });
       });
-      const writeOptions = captured.rpcQuery.users.create.mutationOptions();
       const mutation = new MutationObserver(captured.queryClient, {
-        ...writeOptions,
-        mutationFn: async (input) =>
-          await captured.runMutation(
-            async () => await writeOptions.mutationFn(input)
-          ),
+        ...captured.rpcQuery.users.create.mutationOptions(),
         onSuccess: async (user) => {
           await Effect.runPromise(Deferred.succeed(callbackEntered, true));
           await Effect.runPromise(Deferred.await(releaseCallback));
@@ -213,19 +209,15 @@ describe("existing Vite application owner handoff", () => {
       await Effect.runPromise(Deferred.succeed(releaseCallback, true));
       await previous?.dispose();
       await current?.dispose();
-      await Effect.runPromise(Scope.close(serverScope, Exit.void));
     }
   });
 
   it("drains in-flight HTTP metadata queries and blocks post-retirement metadata reads", async () => {
-    const serverScope = await Effect.runPromise(Scope.make());
+    await using server = await startScoped(startExampleRpcServer());
     const entered = Deferred.makeUnsafe<boolean>();
     const release = Deferred.makeUnsafe<boolean>();
     let application: ViteReactApplication | undefined;
     try {
-      const server = await Effect.runPromise(
-        startExampleRpcServer().pipe(Scope.provide(serverScope))
-      );
       application = await startViteReactApplication({
         rpcUrl: server.rpcUrl,
         identity,
@@ -281,7 +273,6 @@ describe("existing Vite application owner handoff", () => {
     } finally {
       await Effect.runPromise(Deferred.succeed(release, true));
       await application?.dispose();
-      await Effect.runPromise(Scope.close(serverScope, Exit.void));
     }
   });
 });

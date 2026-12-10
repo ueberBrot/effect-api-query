@@ -59,4 +59,4 @@ const uploaded = await uploadFile.mutate({ params: { id: 1 }, payload });
 
 The ready client encodes the request and returns decoded success. A buffered multipart alternative makes the endpoint mutation-only. Variables and files stay out of the cache key. The factory rejects `keyEncoders` entries for these endpoints. It omits endpoints with streaming successes or streaming multipart alternatives.
 
-See the [HTTP factory](/effect-api-query/reference/http-factory/) for supported request shapes and the [multipart test](https://github.com/ueberBrot/effect-api-query/blob/main/tests/http-multipart.test.ts) for a complete example.
+See the [HTTP factory](/effect-api-query/reference/http-factory/) for supported request shapes and the [multipart test](https://github.com/ueberBrot/effect-api-query/blob/main/tests/http/multipart.test.ts) for a complete example.

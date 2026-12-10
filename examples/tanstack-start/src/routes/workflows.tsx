@@ -4,13 +4,13 @@ import {
 } from "@effect-api-query/shared/http-workflows/app.tsx";
 import { startHttpWorkflows } from "@effect-api-query/shared/http-workflows/application.ts";
 import type { HttpWorkflows } from "@effect-api-query/shared/http-workflows/application.ts";
+import { onPermanentPageHide } from "@effect-api-query/shared/pagehide.ts";
+import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
 import { createFileRoute } from "@tanstack/react-router";
 import { Result, Schema } from "effect";
 import { useEffect, useState } from "react";
 
-import { EffectErrorDetails } from "../components/effect-error-details.tsx";
 import { reportCleanupFailure } from "../lib/application.ts";
-import { onPermanentPageHide } from "../lib/pagehide.ts";
 
 const WorkflowsPage = () => {
   const { example } = Route.useSearch();
@@ -52,7 +52,7 @@ const WorkflowsPage = () => {
   return application === undefined ? (
     <main className="p-8">
       <p>Opening HTTP workflows…</p>
-      <EffectErrorDetails error={error} />
+      <EffectErrorDetails className="mt-4" error={error} />
     </main>
   ) : (
     <HttpWorkflowsExample

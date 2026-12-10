@@ -1,5 +1,8 @@
 import { QueryClient } from "@tanstack/react-query";
-import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
+import {
+  createRpcQueryUtils,
+  retryExecutionError,
+} from "@ueberbrot/effect-api-query";
 import { Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { RpcClient, RpcSerialization } from "effect/rpc";
@@ -10,6 +13,8 @@ const protocol = RpcClient.layerProtocolHttp({
   url: "http://localhost:3000/rpc",
 }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]));
 
-export const queryClient = new QueryClient();
+export const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: retryExecutionError() } },
+});
 
 export const rpc = createRpcQueryUtils(AppRpcs, { layer: protocol });

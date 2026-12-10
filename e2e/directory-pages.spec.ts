@@ -1,5 +1,6 @@
 import { directoryLimits } from "@effect-api-query/contracts";
 import { expect } from "@playwright/test";
+import { HttpStatus } from "effect/http";
 
 import {
   enableDemoWrites,
@@ -120,7 +121,7 @@ for (const exampleHost of ["start", "standalone"] as const) {
       const deleted = await deletion;
       const missing = await page.request.get(`${exampleUrl}/api/users/18`);
       expect(deleted.ok()).toBe(true);
-      expect(missing.status()).toBe(404);
+      expect(missing.status()).toBe(HttpStatus.fromLiteral("NotFound"));
       await expect(page.getByText("HTTP: 17 of 17 loaded")).toBeVisible();
       await expect(page.getByText(lastName, { exact: false })).toHaveCount(0);
       if (exampleHost === "standalone") {
@@ -137,7 +138,7 @@ for (const exampleHost of ["start", "standalone"] as const) {
           `${exampleUrl}/api/users/17`
         );
         expect(httpDeleted.ok()).toBe(true);
-        expect(httpMissing.status()).toBe(404);
+        expect(httpMissing.status()).toBe(HttpStatus.fromLiteral("NotFound"));
         await expect(page.getByText("HTTP: 16 of 16 loaded")).toBeVisible();
       }
     });
