@@ -23,9 +23,9 @@ import {
 } from "#effect-api-query";
 import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
-import { captureFailure } from "./fixtures/async.ts";
-import { makeStubHttpClient } from "./fixtures/http-client";
-import { makeQueryClient, waitForQueryState } from "./fixtures/query-cache.ts";
+import { captureFailure } from "../fixtures/async.ts";
+import { makeStubHttpClient } from "../fixtures/http-client";
+import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache.ts";
 
 const Record = Schema.Struct({ id: Schema.FiniteFromString });
 class RecordScale extends Context.Service<

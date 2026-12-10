@@ -24,9 +24,9 @@ import {
 } from "#effect-api-query";
 import { createQueryFilter, prepareInput } from "#effect-api-query/advanced";
 
-import { makeRpcTestClient, makeUnusedRpcClient } from "./fixtures/effect-rpc";
-import { makeUnusedHttpClient } from "./fixtures/http-client";
-import { makeQueryClient } from "./fixtures/query-cache";
+import { makeRpcTestClient, makeUnusedRpcClient } from "../fixtures/effect-rpc";
+import { makeUnusedHttpClient } from "../fixtures/http-client";
+import { makeQueryClient } from "../fixtures/query-cache";
 
 const ReadLocalized = Rpc.make("read", {
   payload: {

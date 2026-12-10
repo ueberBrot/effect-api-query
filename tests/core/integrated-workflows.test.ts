@@ -19,7 +19,7 @@ import {
   schemaStructuralSharing,
 } from "#effect-api-query/advanced";
 
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
+import { makeRpcTestClient } from "../fixtures/effect-rpc";
 
 it.effect(
   "composes loader selection, policy, sharing and recovered updates in independent owners",

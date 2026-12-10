@@ -9,8 +9,8 @@ import {
   skipToken,
 } from "#effect-api-query";
 
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
-import { makeQueryClient } from "./fixtures/query-cache";
+import { makeRpcTestClient } from "../fixtures/effect-rpc";
+import { makeQueryClient } from "../fixtures/query-cache";
 
 it.effect(
   "runs query interceptors for native retry attempts without changing keys or skipToken",

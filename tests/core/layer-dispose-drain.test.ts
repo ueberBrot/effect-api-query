@@ -15,9 +15,9 @@ import {
   getExecutionCause,
 } from "#effect-api-query";
 
-import { captureFailure, dieDefect } from "./fixtures/async";
-import { fetchLayer, serveRpc } from "./fixtures/in-process-server";
-import type { InProcessServer } from "./fixtures/in-process-server";
+import { captureFailure, dieDefect } from "../fixtures/async";
+import { fetchLayer, serveRpc } from "../fixtures/in-process-server";
+import type { InProcessServer } from "../fixtures/in-process-server";
 
 const accountsRpc = RpcGroup.make(
   Rpc.make("accounts.read", {

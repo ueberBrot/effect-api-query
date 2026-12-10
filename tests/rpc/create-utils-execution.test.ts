@@ -18,10 +18,10 @@ import {
 import type { RunPromiseExit, EffectRpcQueryKeyError } from "#effect-api-query";
 import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
-import { captureFailure } from "./fixtures/async";
-import { group, makeClient, makeRpcTestClient } from "./fixtures/effect-rpc";
-import { fakeFlatClient } from "./fixtures/fake-clients";
-import { makeQueryClient } from "./fixtures/query-cache";
+import { captureFailure } from "../fixtures/async";
+import { group, makeClient, makeRpcTestClient } from "../fixtures/effect-rpc";
+import { fakeFlatClient } from "../fixtures/fake-clients";
+import { makeQueryClient } from "../fixtures/query-cache";
 
 describe("createRpcQueryUtils execution boundaries", () => {
   it("reports a client result that is not an Effect as an execution failure", async () => {

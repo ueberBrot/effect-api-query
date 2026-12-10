@@ -180,7 +180,7 @@ skills:
         mechanism: QueryClient defaultOptions and root prefix defaults reach every view. A stream view that remounts within staleTime shows cached data and does not reconnect, so it misses the events in between.
         wrong_pattern: "queryClient.setQueryDefaults(rpc.key(), { staleTime: 30_000 }) with a live view of the same tree"
         correct_pattern: "configureUtils(leaf, { live: { staleTime: 0 }, streamed: { staleTime: 0 } })"
-        source: tests/stream-stale-time.test.ts
+        source: tests/core/streamed-query-stale-time.test.ts
         priority: HIGH
         status: active
       - mistake: Write an optimistic value through a filter
@@ -429,7 +429,7 @@ skills:
         mechanism: Call-site callbacks replace policy callbacks by default, and shared callbacks cannot assume the local optimistic context's shape.
         wrong_pattern: "configured.write.mutationOptions({ onSuccess: localSuccess })"
         correct_pattern: Opt into shared-before-local composition and keep onMutate at the call site.
-        source: tests/query-policy.test.ts
+        source: tests/core/policy.test.ts
         priority: HIGH
         status: active
       - mistake: Rely on Suspense cancellation for open streams

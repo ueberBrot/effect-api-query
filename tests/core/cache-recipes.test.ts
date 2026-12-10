@@ -25,12 +25,12 @@ import type {
   EffectRpcQueryError,
 } from "#effect-api-query";
 
-import { captureFailure } from "./fixtures/async.ts";
-import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
-import { makeControlledUserWrites } from "./fixtures/optimistic-users.ts";
-import { makeQueryClient } from "./fixtures/query-cache";
-import { makeUserEventConsumer } from "./fixtures/user-events.ts";
-import { Profile } from "./types/docs-hydration-rich.ts";
+import { captureFailure } from "../fixtures/async.ts";
+import { makeRpcTestClient } from "../fixtures/effect-rpc.ts";
+import { makeControlledUserWrites } from "../fixtures/optimistic-users.ts";
+import { makeQueryClient } from "../fixtures/query-cache";
+import { makeUserEventConsumer } from "../fixtures/user-events.ts";
+import { Profile } from "../types/docs-hydration-rich.ts";
 import {
   Cursor,
   HistoryElement,
@@ -39,7 +39,7 @@ import {
   ProfilePage,
   SnapshotDecoding,
   SnapshotEncoding,
-} from "./types/docs-hydration-views.ts";
+} from "../types/docs-hydration-views.ts";
 
 describe("cache recipes", () => {
   test("refreshes event cursors once and defers gaps until an overlapping write settles", async () => {

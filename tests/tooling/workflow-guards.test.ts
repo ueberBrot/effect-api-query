@@ -16,14 +16,14 @@ import path from "node:path";
 import { Predicate } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 
-import manifest from "../package.json" with { type: "json" };
-import { currentCompiler } from "../scripts/compiler.mts";
-import { fixtureGitEnvironment } from "./fixtures/git-environment";
-import { readWorkflow, workflowValue } from "./fixtures/workflow";
+import manifest from "../../package.json" with { type: "json" };
+import { currentCompiler } from "../../scripts/compiler.mts";
+import { fixtureGitEnvironment } from "../fixtures/git-environment";
+import { readWorkflow, workflowValue } from "../fixtures/workflow";
 
 const script = path.resolve(
   import.meta.dirname,
-  "../scripts/check-workflow.mts"
+  "../../scripts/check-workflow.mts"
 );
 const destination = "owner/repo";
 const topic = "feature/topic";
@@ -193,16 +193,16 @@ describe("repository workflow guards", () => {
       mkdirSync(path.join(cwd, "scripts/lib"), { recursive: true });
       cpSync(script, path.join(cwd, "scripts/check-workflow.mts"));
       cpSync(
-        path.resolve(import.meta.dirname, "../scripts/lib/exec.mts"),
+        path.resolve(import.meta.dirname, "../../scripts/lib/exec.mts"),
         path.join(cwd, "scripts/lib/exec.mts")
       );
       symlinkSync(
-        path.resolve(import.meta.dirname, "../node_modules"),
+        path.resolve(import.meta.dirname, "../../node_modules"),
         path.join(cwd, "node_modules")
       );
       const result = spawnSync(
         "sh",
-        [path.resolve(import.meta.dirname, "../.vite-hooks/pre-commit")],
+        [path.resolve(import.meta.dirname, "../../.vite-hooks/pre-commit")],
         {
           cwd,
           encoding: "utf-8",
@@ -299,7 +299,7 @@ describe("repository workflow guards", () => {
           .split("\n")
           .filter(Boolean)
       ).toStrictEqual([
-        "test -- tests/skills-maintenance.test.ts tests/workflow-guards.test.ts",
+        "test -- tests/tooling/skills-maintenance.test.ts tests/tooling/workflow-guards.test.ts",
         "run effect-compatibility",
       ]);
     });
@@ -376,7 +376,7 @@ describe("repository workflow guards", () => {
 
 describe("example import ownership", () => {
   it("rejects cross-app private imports while accepting the shared package", () => {
-    const repository = path.resolve(import.meta.dirname, "..");
+    const repository = path.resolve(import.meta.dirname, "../..");
     for (const [host, source, forbidden] of [
       [
         "tanstack-start",

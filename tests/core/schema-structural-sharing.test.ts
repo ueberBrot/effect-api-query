@@ -4,7 +4,7 @@ import { Schema, Option } from "effect";
 
 import { schemaStructuralSharing } from "#effect-api-query/advanced";
 
-import { Reading, Snapshot } from "./types/docs-structural-sharing";
+import { Reading, Snapshot } from "../types/docs-structural-sharing";
 
 const reading = (id: number) =>
   new Reading({

@@ -9,13 +9,13 @@ import type {
   JsonValue,
 } from "#effect-api-query";
 
-import { captureThrown } from "./fixtures/async";
+import { captureThrown } from "../fixtures/async";
 import {
   group,
   makeClient,
   makeRpcTestClient,
   makeUnusedRpcClient,
-} from "./fixtures/effect-rpc";
+} from "../fixtures/effect-rpc";
 
 describe("createRpcQueryUtils configuration", () => {
   it("rejects a key prefix when a getter removes a later enumerated property", () => {

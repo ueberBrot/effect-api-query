@@ -19,9 +19,9 @@ import {
 } from "#effect-api-query";
 import { consumeEvents, prepareInput } from "#effect-api-query/advanced";
 
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
-import { makeStubHttpClient } from "./fixtures/http-client";
-import { makeQueryClient } from "./fixtures/query-cache";
+import { makeRpcTestClient } from "../fixtures/effect-rpc";
+import { makeStubHttpClient } from "../fixtures/http-client";
+import { makeQueryClient } from "../fixtures/query-cache";
 
 const group = RpcGroup.make(
   Rpc.make("users.read", { payload: { id: Schema.Int }, success: Schema.Int }),

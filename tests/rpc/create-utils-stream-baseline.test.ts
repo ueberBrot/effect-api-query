@@ -21,8 +21,8 @@ import { afterAll } from "vite-plus/test";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 
-import { decodeUtf8 } from "./fixtures/decode-utf8.ts";
-import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
+import { decodeUtf8 } from "../fixtures/decode-utf8.ts";
+import { makeRpcTestClient } from "../fixtures/effect-rpc.ts";
 
 const SampleSchema = Schema.Struct({
   version: Schema.Finite,
@@ -256,7 +256,7 @@ const manifestVersion = Effect.fnUntraced(function* manifestVersion(
     decodeUtf8(
       yield* fs.readFile(
         yield* path.fromFileUrl(
-          new URL(`../node_modules/${name}/package.json`, import.meta.url)
+          new URL(`../../node_modules/${name}/package.json`, import.meta.url)
         )
       )
     )
@@ -268,7 +268,7 @@ const context = Effect.fnUntraced(function* context() {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const directory = yield* path.fromFileUrl(
-    new URL("../src/", import.meta.url)
+    new URL("../../src/", import.meta.url)
   );
   const sources = EffectArray.sort(
     (yield* fs.readDirectory(directory, { recursive: true })).filter((source) =>

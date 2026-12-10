@@ -9,10 +9,10 @@ import {
   runQueryEvents,
 } from "#effect-api-query/advanced";
 
-import { directory } from "../examples/shared/query-effects";
-import { acquireDirectoryEvents } from "../examples/shared/query-events";
-import { gate } from "./fixtures/async";
-import { makeObjectRpcTestClient } from "./fixtures/effect-rpc";
+import { directory } from "../../examples/shared/query-effects";
+import { acquireDirectoryEvents } from "../../examples/shared/query-events";
+import { gate } from "../fixtures/async";
+import { makeObjectRpcTestClient } from "../fixtures/effect-rpc";
 
 describe("owner event consumption", () => {
   it("applies ordered recovered events sequentially to the owner's native cache without retaining history", async () => {

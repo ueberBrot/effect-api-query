@@ -34,12 +34,12 @@ import {
 import {
   makeRpcTestClient,
   makeUnusedRpcClient,
-} from "./fixtures/effect-rpc.ts";
-import { makeStubHttpClient } from "./fixtures/http-client";
-import { roundTripJson } from "./fixtures/hydration";
-import { makeQueryClient } from "./fixtures/query-cache";
-import { Profile } from "./types/docs-hydration-rich.ts";
-import { Cursor, HistoryElement } from "./types/docs-hydration-views.ts";
+} from "../fixtures/effect-rpc.ts";
+import { makeStubHttpClient } from "../fixtures/http-client";
+import { roundTripJson } from "../fixtures/hydration";
+import { makeQueryClient } from "../fixtures/query-cache";
+import { Profile } from "../types/docs-hydration-rich.ts";
+import { Cursor, HistoryElement } from "../types/docs-hydration-views.ts";
 
 const profile = new Profile({
   name: "Ada",

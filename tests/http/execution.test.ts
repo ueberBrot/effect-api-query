@@ -29,8 +29,8 @@ import {
 import type { RunPromiseExit } from "#effect-api-query";
 import { prepareInput } from "#effect-api-query/advanced";
 
-import { captureFailure } from "./fixtures/async";
-import { makeStubHttpClient } from "./fixtures/http-client";
+import { captureFailure } from "../fixtures/async";
+import { makeStubHttpClient } from "../fixtures/http-client";
 
 const BufferedApi = HttpApi.make("buffered").add(
   HttpApiGroup.make("responses").add(

@@ -28,8 +28,8 @@ import {
   makeClient,
   makeObjectClient,
   makeRpcTestClient,
-} from "./fixtures/effect-rpc";
-import { makeQueryClient } from "./fixtures/query-cache";
+} from "../fixtures/effect-rpc";
+import { makeQueryClient } from "../fixtures/query-cache";
 
 describe(createRpcQueryUtils, () => {
   it.effect(

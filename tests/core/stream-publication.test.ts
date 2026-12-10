@@ -14,15 +14,15 @@ import {
   createRpcQueryUtils,
 } from "#effect-api-query";
 
-import { captureFailure } from "./fixtures/async";
+import { captureFailure } from "../fixtures/async";
 import {
   makeRpcTestClient,
   makeUnusedRpcClient,
   makeWatchUtils,
   watchGroup,
-} from "./fixtures/effect-rpc";
-import { makeStubHttpClient } from "./fixtures/http-client";
-import { makeQueryClient, waitForQueryState } from "./fixtures/query-cache";
+} from "../fixtures/effect-rpc";
+import { makeStubHttpClient } from "../fixtures/http-client";
+import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache";
 
 describe.each(["rpc", "http"] as const)("publication adapter %s", (adapter) => {
   it.effect(

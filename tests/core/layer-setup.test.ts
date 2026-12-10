@@ -30,9 +30,9 @@ import {
 } from "#effect-api-query";
 import { acquireQueryOwner } from "#effect-api-query/advanced";
 
-import { captureFailure, dieDefect } from "./fixtures/async";
-import { fetchLayer, serveRpc } from "./fixtures/in-process-server";
-import { AccountApi, Auth } from "./types/docs-account-contract.ts";
+import { captureFailure, dieDefect } from "../fixtures/async";
+import { fetchLayer, serveRpc } from "../fixtures/in-process-server";
+import { AccountApi, Auth } from "../types/docs-account-contract.ts";
 
 const Missing = Schema.TaggedStruct("Missing", { id: Schema.Int });
 

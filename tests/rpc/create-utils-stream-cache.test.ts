@@ -6,8 +6,8 @@ import { expect } from "vite-plus/test";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 
-import { makeRpcTestClient, makeWatchUtils } from "./fixtures/effect-rpc.ts";
-import { makeQueryClient, waitForQueryState } from "./fixtures/query-cache.ts";
+import { makeRpcTestClient, makeWatchUtils } from "../fixtures/effect-rpc.ts";
+import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache.ts";
 
 const ReplayValues = Rpc.make("watch", {
   payload: { values: Schema.Array(Schema.Int) },

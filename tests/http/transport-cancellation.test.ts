@@ -15,8 +15,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { createHttpApiQueryUtils } from "#effect-api-query";
 import type { RunPromiseExit } from "#effect-api-query";
 
-import { captureFailure } from "./fixtures/async";
-import { makeQueryClient } from "./fixtures/query-cache";
+import { captureFailure } from "../fixtures/async";
+import { makeQueryClient } from "../fixtures/query-cache";
 
 const Api = HttpApi.make("transport").add(
   HttpApiGroup.make("pages").add(

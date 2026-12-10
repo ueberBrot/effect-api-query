@@ -19,8 +19,8 @@ import {
   createRpcQueryUtils,
 } from "#effect-api-query";
 
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
-import { makeQueryClient } from "./fixtures/query-cache";
+import { makeRpcTestClient } from "../fixtures/effect-rpc";
+import { makeQueryClient } from "../fixtures/query-cache";
 
 const around =
   (calls: string[], label: string) =>

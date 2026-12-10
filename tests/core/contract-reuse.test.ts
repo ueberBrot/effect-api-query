@@ -10,11 +10,11 @@ import {
 } from "#effect-api-query";
 import type { RunPromiseExit } from "#effect-api-query";
 
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
+import { makeRpcTestClient } from "../fixtures/effect-rpc";
 import {
   makeStubHttpClient,
   makeUnusedHttpClient,
-} from "./fixtures/http-client";
+} from "../fixtures/http-client";
 
 it.effect(
   "shares RPC declaration analysis without reusing clients, runners or key encoders",

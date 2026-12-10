@@ -18,8 +18,8 @@ import {
 } from "#effect-api-query";
 import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
-import { makeUnusedHttpClient } from "./fixtures/http-client";
+import { makeRpcTestClient } from "../fixtures/effect-rpc";
+import { makeUnusedHttpClient } from "../fixtures/http-client";
 
 const rpcContract = RpcGroup.make(
   Rpc.make("users.get", {

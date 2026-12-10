@@ -32,11 +32,11 @@ import {
 } from "#effect-api-query";
 import { acquireQueryOwner } from "#effect-api-query/advanced";
 
-import { captureFailure } from "./fixtures/async";
+import { captureFailure } from "../fixtures/async";
 import {
   makeStubHttpClient,
   makeUnusedHttpClient,
-} from "./fixtures/http-client";
+} from "../fixtures/http-client";
 
 const Api = HttpApi.make("test").add(
   HttpApiGroup.make("users").add(

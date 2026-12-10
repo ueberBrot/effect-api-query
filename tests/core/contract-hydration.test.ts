@@ -37,19 +37,19 @@ import {
   queryViewCodec,
 } from "#effect-api-query/advanced";
 
-import { captureThrown } from "./fixtures/async.ts";
+import { captureThrown } from "../fixtures/async.ts";
 import {
   makeRpcTestClient,
   makeUnusedRpcClient,
-} from "./fixtures/effect-rpc.ts";
+} from "../fixtures/effect-rpc.ts";
 import {
   makeStubHttpClient,
   makeUnusedHttpClient,
-} from "./fixtures/http-client.ts";
-import { parseSnapshot, roundTripJson } from "./fixtures/hydration.ts";
-import { makeQueryClient } from "./fixtures/query-cache";
-import { Profile } from "./types/docs-hydration-rich.ts";
-import { Cursor } from "./types/docs-hydration-views.ts";
+} from "../fixtures/http-client.ts";
+import { parseSnapshot, roundTripJson } from "../fixtures/hydration.ts";
+import { makeQueryClient } from "../fixtures/query-cache";
+import { Profile } from "../types/docs-hydration-rich.ts";
+import { Cursor } from "../types/docs-hydration-views.ts";
 
 const profile = new Profile({
   name: "Ada",

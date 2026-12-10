@@ -5,7 +5,7 @@ import { Rpc, RpcGroup } from "effect/rpc";
 
 import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
 
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
+import { makeRpcTestClient } from "../fixtures/effect-rpc";
 
 it.effect(
   "reuses typed query defaults while allowing call-site policy overrides",

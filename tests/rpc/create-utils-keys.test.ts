@@ -11,14 +11,14 @@ import {
 import type { EffectRpcQueryConfigError, JsonValue } from "#effect-api-query";
 import { createQueryFilter, viewPrefix } from "#effect-api-query/advanced";
 
-import { captureThrown } from "./fixtures/async";
+import { captureThrown } from "../fixtures/async";
 import {
   GetUser,
   group,
   makeClient,
   makeRpcTestClient,
   makeUnusedRpcClient,
-} from "./fixtures/effect-rpc";
+} from "../fixtures/effect-rpc";
 
 const ReadJson = Rpc.make("json.read", { payload: { value: Schema.Json } });
 const jsonGroup = RpcGroup.make(ReadJson);

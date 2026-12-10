@@ -7,7 +7,7 @@ import { Rpc, RpcGroup } from "effect/rpc";
 import { createRpcQueryUtils } from "#effect-api-query";
 import type { UnaryRpcOptions, StreamingRpcOptions } from "#effect-api-query";
 
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
+import { makeRpcTestClient } from "../fixtures/effect-rpc";
 
 const group = RpcGroup.make(
   Rpc.make("read", { payload: { page: Schema.Int }, success: Schema.String }),

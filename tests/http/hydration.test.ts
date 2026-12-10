@@ -15,8 +15,8 @@ import { expect } from "vite-plus/test";
 import { createHttpApiQueryUtils } from "#effect-api-query";
 import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
-import { trackSnapshotSubscriptions } from "./fixtures/query-cache";
-import { Profile } from "./types/docs-hydration-rich.ts";
+import { trackSnapshotSubscriptions } from "../fixtures/query-cache";
+import { Profile } from "../types/docs-hydration-rich.ts";
 import {
   ArchivedProfile,
   HistoryElement,
@@ -24,7 +24,7 @@ import {
   prepareViewSnapshot,
   SnapshotDecoding,
   SnapshotEncoding,
-} from "./types/docs-hydration-views.ts";
+} from "../types/docs-hydration-views.ts";
 
 it.effect(
   "hydrates buffered and metadata views and refetches an alternate declared success",

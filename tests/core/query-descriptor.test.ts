@@ -18,9 +18,9 @@ import {
   fetchStreamSnapshot,
 } from "#effect-api-query/advanced";
 
-import { makeRpcTestClient, makeWatchUtils } from "./fixtures/effect-rpc";
-import { makeUnusedHttpClient } from "./fixtures/http-client";
-import { makeQueryClient } from "./fixtures/query-cache";
+import { makeRpcTestClient, makeWatchUtils } from "../fixtures/effect-rpc";
+import { makeUnusedHttpClient } from "../fixtures/http-client";
+import { makeQueryClient } from "../fixtures/query-cache";
 
 it.effect("reuses a loader selection across independent hydrated owners", () =>
   Effect.gen(function* hydrateIndependentOwners() {

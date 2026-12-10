@@ -18,13 +18,13 @@ import {
 } from "#effect-api-query";
 import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
-import { captureFailure } from "./fixtures/async";
-import { group, makeClient, makeRpcTestClient } from "./fixtures/effect-rpc";
+import { captureFailure } from "../fixtures/async";
+import { group, makeClient, makeRpcTestClient } from "../fixtures/effect-rpc";
 import {
   makeStubHttpClient,
   makeUnusedHttpClient,
-} from "./fixtures/http-client";
-import { makeQueryClient } from "./fixtures/query-cache";
+} from "../fixtures/http-client";
+import { makeQueryClient } from "../fixtures/query-cache";
 
 it.effect("applies root, branch, leaf, and local query defaults in order", () =>
   Effect.gen(function* appliesDefaults() {

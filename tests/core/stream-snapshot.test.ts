@@ -8,14 +8,14 @@ import { describe, expect, it as test, vi } from "vite-plus/test";
 import { createRpcQueryUtils, isEffectRpcQueryError } from "#effect-api-query";
 import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
-import { captureFailure } from "./fixtures/async.ts";
-import { makeWatchUtils, watchGroup } from "./fixtures/effect-rpc.ts";
-import { fakeFlatClient } from "./fixtures/fake-clients.ts";
+import { captureFailure } from "../fixtures/async.ts";
+import { makeWatchUtils, watchGroup } from "../fixtures/effect-rpc.ts";
+import { fakeFlatClient } from "../fixtures/fake-clients.ts";
 import {
   finalizerStyles,
   releaseDefects,
   withFinalizer,
-} from "./fixtures/stream-finalizers";
+} from "../fixtures/stream-finalizers";
 
 const trackSnapshotSubscription = (queryClient: QueryClient) => {
   const cache = queryClient.getQueryCache();

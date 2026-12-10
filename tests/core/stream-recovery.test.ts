@@ -18,15 +18,15 @@ import { createRpcQueryUtils, isEffectRpcQueryError } from "#effect-api-query";
 import { recoverStream } from "#effect-api-query/advanced";
 import type { StreamConnectionState } from "#effect-api-query/advanced";
 
-import { captureFailure } from "./fixtures/async";
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
-import { fakeFlatClient } from "./fixtures/fake-clients";
-import { makeQueryClient } from "./fixtures/query-cache";
+import { captureFailure } from "../fixtures/async";
+import { makeRpcTestClient } from "../fixtures/effect-rpc";
+import { fakeFlatClient } from "../fixtures/fake-clients";
+import { makeQueryClient } from "../fixtures/query-cache";
 import {
   finalizerStyles,
   releaseDefects,
   withFinalizer,
-} from "./fixtures/stream-finalizers";
+} from "../fixtures/stream-finalizers";
 
 it.effect(
   "closes each recovery attempt before reconnecting and closes the active attempt when the consumer stops",

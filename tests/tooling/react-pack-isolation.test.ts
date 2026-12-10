@@ -11,7 +11,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 
-const distDir = fileURLToPath(new URL("../dist", import.meta.url));
+const distDir = fileURLToPath(new URL("../../dist", import.meta.url));
 
 const firstLine = (content: string) => content.split(/\r?\n/u, 1)[0] ?? "";
 

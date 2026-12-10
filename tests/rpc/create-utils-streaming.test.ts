@@ -37,19 +37,19 @@ import {
   isEffectRpcQueryError,
 } from "#effect-api-query";
 
-import { captureFailure } from "./fixtures/async";
+import { captureFailure } from "../fixtures/async";
 import {
   makeRpcTestClient,
   makeWatchUtils,
   watchGroup,
-} from "./fixtures/effect-rpc";
-import { fakeFlatClient, fakeRunner } from "./fixtures/fake-clients";
-import { makeQueryClient } from "./fixtures/query-cache";
+} from "../fixtures/effect-rpc";
+import { fakeFlatClient, fakeRunner } from "../fixtures/fake-clients";
+import { makeQueryClient } from "../fixtures/query-cache";
 import {
   finalizerStyles,
   releaseDefects,
   withFinalizer,
-} from "./fixtures/stream-finalizers";
+} from "../fixtures/stream-finalizers";
 
 describe("createRpcQueryUtils streaming execution", () => {
   it.effect(

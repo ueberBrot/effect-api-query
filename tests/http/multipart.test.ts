@@ -17,7 +17,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { createHttpApiQueryUtils } from "#effect-api-query";
 
-import { makeUnusedHttpClient } from "./fixtures/http-client";
+import { makeUnusedHttpClient } from "../fixtures/http-client";
 
 const UploadResult = Schema.Struct({
   url: Schema.String,

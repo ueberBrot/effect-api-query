@@ -15,14 +15,14 @@ import { HttpStatus } from "effect/http";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { isScalar, visit } from "yaml";
 
-import { capture } from "../scripts/lib/exec.mts";
-import { resolveDocsRelease } from "../scripts/resolve-docs-release.mts";
-import type { DocsReleaseAdapters } from "../scripts/resolve-docs-release.mts";
+import { capture } from "../../scripts/lib/exec.mts";
+import { resolveDocsRelease } from "../../scripts/resolve-docs-release.mts";
+import type { DocsReleaseAdapters } from "../../scripts/resolve-docs-release.mts";
 import {
   readWorkflow,
   workflowSteps,
   workflowValue,
-} from "./fixtures/workflow";
+} from "../fixtures/workflow";
 
 const name = "@ueberbrot/effect-api-query";
 const encodedName = "@ueberbrot%2feffect-api-query";
@@ -296,7 +296,7 @@ const runVersionVerifier = (json?: string) => {
       writeFileSync(nodePath.join(dist, "package-version.json"), json);
     }
     copyFileSync(
-      new URL("../scripts/verify-docs-version.mts", import.meta.url),
+      new URL("../../scripts/verify-docs-version.mts", import.meta.url),
       verifier
     );
     return spawnSync(process.execPath, [verifier], {
@@ -552,7 +552,7 @@ describe("manual documentation revision", () => {
         "apps/docs/public/package-version.js",
         "apps/docs/astro.config.mts",
         "apps/docs/tsconfig.json",
-        "tests/docs-examples.test.ts",
+        "tests/tooling/docs-examples.test.ts",
         "tests/types/docs-quick-start.ts",
       ])
     ).resolves.toStrictEqual({ revision: docs, version });
@@ -561,7 +561,7 @@ describe("manual documentation revision", () => {
   it("rejects an unreviewed docs-ref branch even when changed paths match the allowlist", async () => {
     await expect(
       resolveManual(
-        ["apps/docs/astro.config.mts", "tests/docs-examples.test.ts"],
+        ["apps/docs/astro.config.mts", "tests/tooling/docs-examples.test.ts"],
         { firstParents: [release] }
       )
     ).rejects.toThrow("first-parent history");

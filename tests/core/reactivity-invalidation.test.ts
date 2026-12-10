@@ -9,7 +9,7 @@ import {
   QueryClientService,
 } from "#effect-api-query/advanced";
 
-import { group, makeClient } from "./fixtures/effect-rpc";
+import { group, makeClient } from "../fixtures/effect-rpc";
 
 it.effect(
   "maps array and record keys to colocated filters with key prefix isolation",

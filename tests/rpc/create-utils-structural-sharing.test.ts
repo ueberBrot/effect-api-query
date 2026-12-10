@@ -6,13 +6,13 @@ import { describe } from "vite-plus/test";
 
 import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
 
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
-import { makeQueryClient } from "./fixtures/query-cache";
+import { makeRpcTestClient } from "../fixtures/effect-rpc";
+import { makeQueryClient } from "../fixtures/query-cache";
 import {
   Reading,
   shareSnapshot,
   Snapshot,
-} from "./types/docs-structural-sharing";
+} from "../types/docs-structural-sharing";
 
 const snapshot = (
   revision: number,

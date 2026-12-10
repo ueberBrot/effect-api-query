@@ -5,8 +5,8 @@ import { Rpc, RpcGroup } from "effect/rpc";
 import { createRpcQueryUtils } from "#effect-api-query";
 import { viewPrefix } from "#effect-api-query/advanced";
 
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
-import { makeQueryClient } from "./fixtures/query-cache";
+import { makeRpcTestClient } from "../fixtures/effect-rpc";
+import { makeQueryClient } from "../fixtures/query-cache";
 
 it.effect(
   "invalidates every ordinary input while keeping infinite data fresh",

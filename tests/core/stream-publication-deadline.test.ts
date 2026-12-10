@@ -19,7 +19,7 @@ import {
   streamPublicationBatches,
 } from "#effect-api-query/core/stream-publication";
 
-import { makeRpcTestClient, watchGroup } from "./fixtures/effect-rpc";
+import { makeRpcTestClient, watchGroup } from "../fixtures/effect-rpc";
 
 describe("publication deadlines with TestClock", () => {
   it.effect(

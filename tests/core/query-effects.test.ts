@@ -20,13 +20,16 @@ import {
   QueryClientOperationError,
 } from "#effect-api-query/advanced";
 
-import { directory, directoryEffects } from "../examples/shared/query-effects";
+import {
+  directory,
+  directoryEffects,
+} from "../../examples/shared/query-effects";
 import {
   makeObjectRpcTestClient,
   makeRpcTestClient,
   watchGroup,
-} from "./fixtures/effect-rpc";
-import { makeQueryClient, waitForQueryState } from "./fixtures/query-cache";
+} from "../fixtures/effect-rpc";
+import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache";
 
 it.effect(
   "shares queried data with direct QueryClient consumers and typed updates",

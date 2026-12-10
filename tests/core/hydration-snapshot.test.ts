@@ -12,9 +12,9 @@ import {
   hydrateQueries,
 } from "#effect-api-query";
 
-import { captureFailure } from "./fixtures/async";
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
-import { Profile } from "./types/docs-hydration-rich";
+import { captureFailure } from "../fixtures/async";
+import { makeRpcTestClient } from "../fixtures/effect-rpc";
+import { Profile } from "../types/docs-hydration-rich";
 
 const group = RpcGroup.make(
   Rpc.make("profile.read", {

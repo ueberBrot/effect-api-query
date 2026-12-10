@@ -5,8 +5,8 @@ import { Rpc, RpcGroup } from "effect/rpc";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
-import { waitForQueryState } from "./fixtures/query-cache";
+import { makeRpcTestClient } from "../fixtures/effect-rpc";
+import { waitForQueryState } from "../fixtures/query-cache";
 
 const group = RpcGroup.make(
   Rpc.make("users.watch", { success: Schema.Int, stream: true })

@@ -4,8 +4,8 @@ import { Rpc, RpcGroup } from "effect/rpc";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
-import { makeQueryClient } from "./fixtures/query-cache";
+import { makeRpcTestClient } from "../fixtures/effect-rpc";
+import { makeQueryClient } from "../fixtures/query-cache";
 
 it.live("appends decoded values without mutating seeded sparse history", () =>
   Effect.scoped(

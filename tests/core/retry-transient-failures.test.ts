@@ -30,9 +30,9 @@ import {
   retryExecutionError,
 } from "#effect-api-query";
 
-import { captureFailure } from "./fixtures/async";
-import { fetchLayer, serveRpc } from "./fixtures/in-process-server";
-import type { FetchHandler as Reply } from "./fixtures/in-process-server";
+import { captureFailure } from "../fixtures/async";
+import { fetchLayer, serveRpc } from "../fixtures/in-process-server";
+import type { FetchHandler as Reply } from "../fixtures/in-process-server";
 
 const NotFound = Schema.TaggedStruct("NotFound", { id: Schema.Int });
 

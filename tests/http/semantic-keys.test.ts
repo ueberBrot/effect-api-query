@@ -36,7 +36,7 @@ import {
 } from "#effect-api-query";
 import type { JsonValue } from "#effect-api-query";
 
-import { makeUnusedHttpClient } from "./fixtures/http-client";
+import { makeUnusedHttpClient } from "../fixtures/http-client";
 
 const expectMissingEncoder = (build: () => void) => {
   expect(build).toThrow(expect.objectContaining({ code: "MissingKeyEncoder" }));

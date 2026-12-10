@@ -18,8 +18,8 @@ import {
   EffectHttpApiQueryEmptyStreamError,
 } from "#effect-api-query";
 
-import { captureFailure } from "./fixtures/async";
-import { makeQueryClient } from "./fixtures/query-cache";
+import { captureFailure } from "../fixtures/async";
+import { makeQueryClient } from "../fixtures/query-cache";
 
 const api = HttpApi.make("empty-live").add(
   HttpApiGroup.make("events").add(

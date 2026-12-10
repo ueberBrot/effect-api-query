@@ -26,9 +26,9 @@ import {
   skipToken,
 } from "#effect-api-query";
 
-import { captureFailure } from "./fixtures/async.ts";
-import { makeStubHttpClient } from "./fixtures/http-client";
-import { makeQueryClient, waitForQueryState } from "./fixtures/query-cache.ts";
+import { captureFailure } from "../fixtures/async.ts";
+import { makeStubHttpClient } from "../fixtures/http-client";
+import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache.ts";
 
 const UndefinedValue = Schema.Null.pipe(
   Schema.decodeTo(

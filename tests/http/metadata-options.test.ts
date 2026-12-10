@@ -18,8 +18,8 @@ import { describe, expect } from "vite-plus/test";
 
 import { configureUtils, createHttpApiQueryUtils } from "#effect-api-query";
 
-import { makeStubHttpClient } from "./fixtures/http-client";
-import { makeQueryClient, waitForQueryState } from "./fixtures/query-cache.ts";
+import { makeStubHttpClient } from "../fixtures/http-client";
+import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache.ts";
 
 const api = HttpApi.make("metadata-options").add(
   HttpApiGroup.make("documents").add(

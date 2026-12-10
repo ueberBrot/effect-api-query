@@ -356,7 +356,7 @@ const permittedDocumentationPath = (path: string): boolean => {
     /^apps\/docs\/(?:src|public)\/.+$/u.test(path) ||
     path === "apps/docs/astro.config.mts" ||
     path === "apps/docs/tsconfig.json" ||
-    path === "tests/docs-examples.test.ts" ||
+    path === "tests/tooling/docs-examples.test.ts" ||
     /^tests\/types\/docs-[^/]+\.(?:ts|tsx)$/u.test(path)
   );
 };
@@ -530,7 +530,7 @@ const resolveManualDocsRelease = async (
     revision,
     "--",
     "apps/docs",
-    "tests/docs-examples.test.ts",
+    "tests/tooling/docs-examples.test.ts",
     "tests/types",
   ]).split("\0");
   if (

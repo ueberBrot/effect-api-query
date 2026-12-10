@@ -2,12 +2,12 @@ import path from "node:path";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import noCommentsPlugin from "../scripts/oxlint-no-comments.mts";
+import noCommentsPlugin from "../../scripts/oxlint-no-comments.mts";
 import type {
   NoCommentsOptions,
   RuleReport,
   SourceLocation,
-} from "../scripts/oxlint-no-comments.mts";
+} from "../../scripts/oxlint-no-comments.mts";
 
 interface FakeComment {
   readonly type: "Line" | "Block";

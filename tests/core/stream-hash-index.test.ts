@@ -18,10 +18,10 @@ import { expect, vi } from "vite-plus/test";
 
 import { createHttpApiQueryUtils } from "#effect-api-query";
 
-import { captureFailure } from "./fixtures/async";
-import { makeWatchUtils } from "./fixtures/effect-rpc.ts";
-import { makeStubHttpClient } from "./fixtures/http-client";
-import { makeQueryClient } from "./fixtures/query-cache";
+import { captureFailure } from "../fixtures/async";
+import { makeWatchUtils } from "../fixtures/effect-rpc.ts";
+import { makeStubHttpClient } from "../fixtures/http-client";
+import { makeQueryClient } from "../fixtures/query-cache";
 
 const cases = (["global", "prefix"] as const).flatMap((hashing) =>
   (["native", "custom"] as const).flatMap((initialHash) =>

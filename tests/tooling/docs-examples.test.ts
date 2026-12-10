@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import ts from "typescript-5.9";
 import { describe, expect, it } from "vite-plus/test";
 
-import { decodeUtf8 } from "./fixtures/decode-utf8.ts";
+import { decodeUtf8 } from "../fixtures/decode-utf8.ts";
 
 const syntaxNodes = (
   source: string,
@@ -52,7 +52,7 @@ const syntaxNodes = (
   return result;
 };
 
-const docsRoot = new URL("../apps/docs/src/content/docs/", import.meta.url);
+const docsRoot = new URL("../../apps/docs/src/content/docs/", import.meta.url);
 
 const typeScriptExcerpts = (markdown: string) => [
   ...markdown.matchAll(/^```(?<language>ts|tsx)\n(?<source>[\s\S]*?)^```/gmu),
@@ -227,7 +227,7 @@ describe("documentation excerpts", () => {
       const markdown = decodeUtf8(
         readFileSync(
           page === "README.md"
-            ? new URL("../README.md", import.meta.url)
+            ? new URL("../../README.md", import.meta.url)
             : new URL(`${page}.md`, docsRoot)
         )
       );
@@ -242,7 +242,7 @@ describe("documentation excerpts", () => {
           ? fixture
           : `${fixture}.ts`;
         const source = decodeUtf8(
-          readFileSync(new URL(`../${fixturePath}`, import.meta.url))
+          readFileSync(new URL(`../../${fixturePath}`, import.meta.url))
         );
         sources.push(
           syntaxNodes(

@@ -6,8 +6,8 @@ import { TestClock } from "effect/testing";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 
-import { makeRpcTestClient, watchGroup } from "./fixtures/effect-rpc";
-import { waitForQueryState } from "./fixtures/query-cache";
+import { makeRpcTestClient, watchGroup } from "../fixtures/effect-rpc";
+import { waitForQueryState } from "../fixtures/query-cache";
 
 it.effect(
   "flushes the latest pending snapshot at a fixed deadline and preserves slower snapshots",

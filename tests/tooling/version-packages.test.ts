@@ -16,7 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import {
   fixtureGitEnvironment,
   makeGitSandbox,
-} from "./fixtures/git-environment";
+} from "../fixtures/git-environment";
 
 const fixtureEnv = fixtureGitEnvironment();
 const {

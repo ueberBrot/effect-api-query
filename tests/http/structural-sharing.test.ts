@@ -5,11 +5,11 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
 import { configureUtils, createHttpApiQueryUtils } from "#effect-api-query";
 
-import { makeStubHttpClient } from "./fixtures/http-client";
+import { makeStubHttpClient } from "../fixtures/http-client";
 import {
   shareMetadataSnapshot,
   Snapshot,
-} from "./types/docs-structural-sharing";
+} from "../types/docs-structural-sharing";
 
 const api = HttpApi.make("rich-sharing").add(
   HttpApiGroup.make("readings").add(
