@@ -134,6 +134,7 @@ Unary RPC and buffered HTTP without multipart support reads, writes, and pages. 
 | Infer types, wait for input, page, prepare input, batch or recover streams, or trace cleanup | [Query patterns](references/query-patterns.md) |
 | Run a leaf directly, classify execution errors, manage cache policies, compose cache operations in Effect, bind Reactivity to invalidation, or retire an owner | [Cache workflows](references/cache-workflows.md) |
 | Capture a stream for server rendering, register codecs, hydrate, or transfer a loader selection | [Hydration and SSR](references/hydration-and-ssr.md) |
+| Send HTTP credentials or handle a signed-out user | [HTTP authentication](references/http.md#authenticate-requests) |
 | Rebuild reactive options, mount providers, use Suspense, or choose transport and versions | [Frameworks and hosts](references/frameworks-and-hosts.md) |
 
 ## Handle failures and cleanup

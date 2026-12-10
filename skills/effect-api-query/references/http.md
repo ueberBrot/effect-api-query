@@ -97,9 +97,78 @@ export async function uploadNotes(id: number, notes: string) {
 
 Keep `http` and `queryClient` for the app's lifetime. Call `http.dispose()` only where [SKILL.md](../SKILL.md) lists, such as once after a script's, test's, or ending server's last request.
 
-For a declared security scheme, merge `HttpApiMiddleware.layerClientSecurity(Auth, "bearer", credential)` into the Layer. It encodes the credential where the scheme declares it. TypeScript rejects a Layer that lacks required client middleware. Use `transformClient` to change the `HttpClient`, for example to add headers, and `transformResponse` to wrap each response Effect.
+Use `transformClient` to change the `HttpClient`, for example to add headers, and `transformResponse` to wrap each response Effect.
 
 If the app owns an HttpApiClient, pass `client` and an optional `runtime` instead of `layer`. Pass a ManagedRuntime when the client, encoder, or decoder needs services. Drain the tree before you release the client and runtime. The SSE and NDJSON examples below use this form.
+
+## Authenticate requests
+
+For a declared security scheme, merge `HttpApiMiddleware.layerClientSecurity(Auth, "bearer", credential)` into the Layer. The credential Effect runs before each request and encodes the credential where the scheme declares it, so a new token applies to the next request. TypeScript rejects a Layer that lacks required client middleware. Keep tokens out of `keyPrefix` and input, because both enter the cache key.
+
+Declare a `clientError` on the middleware and fail the credential Effect with it when no user is signed in. The client then sends no request, the query fails with that typed error, and `retryExecutionError()` leaves it alone.
+
+```ts
+import { useQuery } from "@tanstack/react-query";
+import {
+  createHttpApiQueryUtils,
+  getDeclaredError,
+} from "@ueberbrot/effect-api-query";
+import { Effect, Layer, Redacted, Schema } from "effect";
+import { FetchHttpClient } from "effect/http";
+import {
+  HttpApi,
+  HttpApiEndpoint,
+  HttpApiGroup,
+  HttpApiMiddleware,
+  HttpApiSecurity,
+} from "effect/http-api";
+
+export class SignedOut extends Schema.TaggedError<SignedOut>()(
+  "SignedOut",
+  {}
+) {}
+
+export class Auth extends HttpApiMiddleware.Service<
+  Auth,
+  { clientError: SignedOut }
+>()("Auth", {
+  requiredForClient: true,
+  security: { bearer: HttpApiSecurity.bearer },
+}) {}
+
+export const AccountApi = HttpApi.make("account").add(
+  HttpApiGroup.make("me")
+    .add(
+      HttpApiEndpoint.get("get", "/me", {
+        success: Schema.Struct({ name: Schema.String }),
+      })
+    )
+    .middleware(Auth)
+);
+
+const AuthClient = HttpApiMiddleware.layerClientSecurity(
+  Auth,
+  "bearer",
+  Effect.suspend(() => {
+    const token = sessionStorage.getItem("token");
+    return token === null
+      ? Effect.fail(new SignedOut())
+      : Effect.succeed(Redacted.make(token));
+  })
+);
+
+export const account = createHttpApiQueryUtils(AccountApi, {
+  baseUrl: "http://localhost:3000",
+  layer: Layer.merge(FetchHttpClient.layer, AuthClient),
+});
+
+export function useAccount() {
+  const me = useQuery(account.me.get.queryOptions());
+  return { me, signedOut: getDeclaredError(me.error)?._tag === "SignedOut" };
+}
+```
+
+Show the sign-in screen while `signedOut` is `true`. After sign-in, refetch or invalidate the failed queries. To keep a screen from querying while signed out, pass `skipToken` as its input instead.
 
 ## Tree and request semantics
 
