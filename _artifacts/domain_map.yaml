@@ -135,11 +135,25 @@ skills:
         priority: MEDIUM
         status: active
       - mistake: Hand-roll a drain before disposing a Layer-owned tree
-        mechanism: ADR 0065 makes dispose reject new executions, interrupt the tree's queries and streams, and wait for its mutations and calls before it closes the runtime. Extra cancellation and waiting code duplicates that drain and can interrupt work dispose would let finish.
-        wrong_pattern: "await queryClient.cancelQueries(); await Promise.all(pendingMutations); await rpc.dispose()"
+        mechanism: ADR 0065 makes dispose reject new executions, interrupt the tree's queries and streams, and wait for its started mutations and calls before it closes the runtime. Extra cancellation code duplicates that drain and can interrupt work dispose would let finish.
+        wrong_pattern: "await queryClient.cancelQueries(); await rpc.dispose()"
         correct_pattern: "await rpc.dispose({ timeoutMs: 5000 }), or await using rpc = createRpcQueryUtils(AppRpcs, { layer })"
         source: docs/adr/0065-drain-layer-owned-trees-on-dispose.md
         priority: HIGH
+        status: active
+      - mistake: Dispose a Layer-owned tree while TanStack still holds accepted mutations
+        mechanism: dispose drains only executions whose mutationFn or call already started. A mutation queued behind the same scope.id, paused offline, or still in onMutate reaches the disposed tree later and fails with UtilsDisposed.
+        wrong_pattern: "showTree(next); await previous.dispose()"
+        correct_pattern: "showTree(next); wait until queryClient.isMutating({ mutationKey: previous.key() }) is 0; await previous.dispose()"
+        source: docs/adr/0065-drain-layer-owned-trees-on-dispose.md
+        priority: HIGH
+        status: active
+      - mistake: Expect isRetryableFailure to retry an RPC gateway error page
+        mechanism: Effect's RPC HTTP protocol decodes the body without checking the status, so a 502 or 503 HTML or empty body fails as RpcClientDefect without the status, and defects are not retried.
+        wrong_pattern: "RpcClient.layerProtocolHttp({ url }) behind a gateway, relying on retryExecutionError() for 502 and 503"
+        correct_pattern: "RpcClient.layerProtocolHttp({ url }).pipe(Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk), Layer.provide([...]))"
+        source: src/core/declared-error.ts
+        priority: MEDIUM
         status: active
       - mistake: Keep TanStack's default retry for contract queries
         mechanism: TanStack retries every failed browser query three times, so a declared error such as NotFound shows only after the retries.
