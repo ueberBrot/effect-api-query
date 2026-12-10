@@ -24,6 +24,18 @@ const getQueryClientKey = (client: QueryClient): number => {
   return token;
 };
 
+const provideKeyedQueryClient = (
+  client: QueryClient | undefined,
+  children: ReactNode
+): ReactNode =>
+  client === undefined ? (
+    children
+  ) : (
+    <QueryClientProvider client={client} key={getQueryClientKey(client)}>
+      {children}
+    </QueryClientProvider>
+  );
+
 const QueryOwnerContext = createContext<
   QueryOwner<unknown> | typeof missingQueryOwner
 >(missingQueryOwner);
@@ -94,24 +106,14 @@ export const QueryOwnerProvider = ({
   children,
   owner,
   provideQueryClient = true,
-}: QueryOwnerProviderProps): ReactElement => {
-  const content = provideQueryClient ? (
-    <QueryClientProvider
-      client={owner.queryClient}
-      key={getQueryClientKey(owner.queryClient)}
-    >
-      {children}
-    </QueryClientProvider>
-  ) : (
-    children
-  );
-
-  return (
-    <QueryOwnerContext.Provider value={owner}>
-      {content}
-    </QueryOwnerContext.Provider>
-  );
-};
+}: QueryOwnerProviderProps): ReactElement => (
+  <QueryOwnerContext.Provider value={owner}>
+    {provideKeyedQueryClient(
+      provideQueryClient ? owner.queryClient : undefined,
+      children
+    )}
+  </QueryOwnerContext.Provider>
+);
 
 /**
  * Reads the current `QueryOwner` from the nearest {@link QueryOwnerProvider}
@@ -157,21 +159,9 @@ export const createQueryUtilsContext = <Utils,>(options?: {
       );
     }
 
-    const content =
-      props.client === undefined ? (
-        props.children
-      ) : (
-        <QueryClientProvider
-          client={props.client}
-          key={getQueryClientKey(props.client)}
-        >
-          {props.children}
-        </QueryClientProvider>
-      );
-
     return (
       <UtilsContext.Provider value={props.utils}>
-        {content}
+        {provideKeyedQueryClient(props.client, props.children)}
       </UtilsContext.Provider>
     );
   };
