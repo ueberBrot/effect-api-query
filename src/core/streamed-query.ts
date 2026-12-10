@@ -1,4 +1,9 @@
-import type { QueryFunctionContext } from "@tanstack/query-core";
+import type {
+  InitialDataFunction,
+  QueryFunctionContext,
+  QueryOptions,
+  QueryState,
+} from "@tanstack/query-core";
 import {
   Cause,
   Effect,
@@ -294,6 +299,37 @@ const streamQueryIterable = <A>(
   },
 });
 
+const restartedFetchState = {
+  dataUpdateCount: 0,
+  error: null,
+  errorUpdateCount: 0,
+  errorUpdatedAt: 0,
+  fetchFailureCount: 0,
+  fetchFailureReason: null,
+  fetchMeta: null,
+  fetchStatus: "fetching",
+  isInvalidated: false,
+} satisfies Partial<QueryState>;
+
+const isInitialDataFunction = <TData>(
+  initialData: TData | InitialDataFunction<TData>
+): initialData is InitialDataFunction<TData> =>
+  Predicate.isFunction(initialData);
+
+const initialLiveState = <TData>({
+  initialData,
+  initialDataUpdatedAt,
+}: QueryOptions<TData, Error, TData>): Partial<QueryState<TData>> => {
+  const data = isInitialDataFunction(initialData) ? initialData() : initialData;
+  if (data === undefined) {
+    return { data, dataUpdatedAt: 0, status: "pending" };
+  }
+  const updatedAt = Predicate.isFunction(initialDataUpdatedAt)
+    ? initialDataUpdatedAt()
+    : initialDataUpdatedAt;
+  return { data, dataUpdatedAt: updatedAt ?? Date.now(), status: "success" };
+};
+
 const makeStreamQuery = ({
   policy,
   operation,
@@ -363,7 +399,10 @@ const makeStreamQuery = ({
     return async (context: QueryFunctionContext) => {
       const query = validateHash(context);
       if (query?.isFetched() === true) {
-        query.setState({ ...query.resetState, fetchStatus: "fetching" });
+        query.setState({
+          ...restartedFetchState,
+          ...initialLiveState(query.options),
+        });
       }
       return await consumeQueryStream(
         context,
@@ -388,10 +427,9 @@ const makeStreamQuery = ({
     const reset = refetchMode === "reset" && isRefetch;
     if (reset) {
       query.setState({
-        ...query.resetState,
+        ...restartedFetchState,
         data: undefined,
         dataUpdatedAt: 0,
-        fetchStatus: "fetching",
         status: "pending",
       });
     }
