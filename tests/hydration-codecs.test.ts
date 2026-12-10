@@ -36,6 +36,7 @@ import {
   makeUnusedRpcClient,
 } from "./fixtures/effect-rpc.ts";
 import { makeStubHttpClient } from "./fixtures/http-client";
+import { roundTripJson } from "./fixtures/hydration";
 import { makeQueryClient } from "./fixtures/query-cache";
 import { Profile } from "./types/docs-hydration-rich.ts";
 import { Cursor, HistoryElement } from "./types/docs-hydration-views.ts";
@@ -79,15 +80,7 @@ it.effect.prop(
       const profileKey = propertyRpc.read.queryKey({ input: { id } });
       server.setQueryData(profileKey, generated);
       server.setQueryData(propertyHistoryKey, history);
-      const snapshot = dehydrate(server);
-      const queries = yield* propertyRegistry.encodeQueries(snapshot.queries);
-      const json = JSON.stringify({ ...snapshot, queries });
-      // oxlint-disable-next-line typescript/no-unsafe-assignment
-      const wire: typeof snapshot = JSON.parse(json);
-      hydrate(browser, {
-        ...wire,
-        queries: yield* propertyRegistry.decodeQueries(wire.queries),
-      });
+      yield* roundTripJson(propertyRegistry, server, browser);
       expect({
         profile: browser.getQueryData(profileKey),
         history: browser.getQueryData(propertyHistoryKey),
@@ -197,17 +190,7 @@ it.effect(
       yield* Effect.promise(
         async () => await server.query(rpc.watch.liveOptions())
       );
-      const snapshot = dehydrate(server, {
-        shouldDehydrateMutation: () => false,
-        shouldDehydrateQuery: (query) =>
-          query.state.status === "success" && registry.matches(query.queryKey),
-      });
-      const queries = yield* registry.encodeQueries(snapshot.queries);
-      const json = JSON.stringify({ ...snapshot, queries });
-      // oxlint-disable-next-line typescript/no-unsafe-assignment
-      const wire: typeof snapshot = JSON.parse(json);
-      const prepared = yield* registry.decodeQueries(wire.queries);
-      hydrate(browser, { ...wire, queries: prepared });
+      yield* roundTripJson(registry, server, browser);
       const restored = browser.getQueryData(ordinary.queryKey);
       const restoredPages = browser.getQueryData(pages.queryKey);
       const history = browser.getQueryData(
@@ -301,17 +284,7 @@ it.effect(
       const browser = yield* makeQueryClient();
       const options = http.profiles.read.metadataOptions();
       yield* Effect.promise(async () => await server.query(options));
-      const snapshot = dehydrate(server, {
-        shouldDehydrateMutation: () => false,
-      });
-      const queries = yield* registry.encodeQueries(snapshot.queries);
-      const json = JSON.stringify({ ...snapshot, queries });
-      // oxlint-disable-next-line typescript/no-unsafe-assignment
-      const wire: typeof snapshot = JSON.parse(json);
-      hydrate(browser, {
-        ...wire,
-        queries: yield* registry.decodeQueries(wire.queries),
-      });
+      yield* roundTripJson(registry, server, browser);
       const metadata = browser.getQueryData(options.queryKey);
       expect(metadata?.data.body).toBeInstanceOf(Profile);
       expect(metadata?.data.headers["x-version"]).toBe(7);

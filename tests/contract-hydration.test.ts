@@ -42,6 +42,7 @@ import {
   makeStubHttpClient,
   makeUnusedHttpClient,
 } from "./fixtures/http-client.ts";
+import { parseSnapshot, roundTripJson } from "./fixtures/hydration.ts";
 import { makeQueryClient } from "./fixtures/query-cache";
 import { Profile } from "./types/docs-hydration-rich.ts";
 import { Cursor } from "./types/docs-hydration-views.ts";
@@ -57,29 +58,6 @@ const DiagnosticEvent = Schema.Struct({
 });
 const diagnosticEvent = DiagnosticEvent.make({
   __effectApiQueryHydration: "undefined",
-});
-
-const parseSnapshot = (json: string) => {
-  // oxlint-disable-next-line typescript/no-unsafe-assignment
-  const wire: ReturnType<typeof dehydrate> = JSON.parse(json);
-  return wire;
-};
-
-const roundTripJson = Effect.fnUntraced(function* roundTripJson(
-  registry: HydrationRegistry,
-  server: QueryClient,
-  browser: QueryClient
-) {
-  const snapshot = dehydrate(server, {
-    shouldDehydrateMutation: () => false,
-    shouldDehydrateQuery: (query) =>
-      query.state.status === "success" && registry.matches(query.queryKey),
-  });
-  const encoded = yield* registry.encodeQueries(snapshot.queries);
-  const json = JSON.stringify({ ...snapshot, queries: encoded });
-  const wire = parseSnapshot(json);
-  const decoded = yield* registry.decodeQueries(wire.queries);
-  hydrate(browser, { ...wire, queries: decoded });
 });
 
 class DecodeSvc extends Context.Service<DecodeSvc, { readonly tag: string }>()(
