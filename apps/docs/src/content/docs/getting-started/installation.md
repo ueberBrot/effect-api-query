@@ -20,3 +20,26 @@ pnpm add @tanstack/react-query
 ```
 
 Follow the [HTTP quick start](/effect-api-query/getting-started/http-quick-start/) or the [RPC quick start](/effect-api-query/getting-started/quick-start/).
+
+## Add the agent skill
+
+The npm package ships a usage skill for coding agents in `skills/effect-api-query`. To install it from GitHub, use the Skills CLI.
+
+```sh
+npx skills add ueberBrot/effect-api-query --full-depth --skill effect-api-query
+```
+
+To load the skill that matches your installed version, run `npx @tanstack/intent@latest install` and enable `@ueberbrot/effect-api-query`.
+
+### Use the skill in OpenAI Codex
+
+Codex finds skills in `.agents/skills/<name>/` in your repository and in `$HOME/.agents/skills` for your user. It scans `.agents/skills` in each folder from the working directory up to the repository root. It does not read `node_modules`.
+
+Link the skill from the installed package into your repository. Run these commands in the repository root.
+
+```sh
+mkdir -p .agents/skills
+ln -s ../../node_modules/@ueberbrot/effect-api-query/skills/effect-api-query .agents/skills/effect-api-query
+```
+
+Codex follows the link, so the skill always matches the installed package. The link works only after you install dependencies. To commit the skill instead, copy it with `cp -R node_modules/@ueberbrot/effect-api-query/skills/effect-api-query .agents/skills/`. Copy it again after each update of the package.

@@ -61,3 +61,5 @@ The npm package includes the same skill. Run `npx @tanstack/intent@latest instal
 ```sh
 npx @tanstack/intent@latest load @ueberbrot/effect-api-query#effect-api-query
 ```
+
+OpenAI Codex does not read `node_modules`. Link or copy the skill to `.agents/skills/effect-api-query` in your repository. See [use the skill in OpenAI Codex](https://ueberbrot.github.io/effect-api-query/getting-started/installation/#use-the-skill-in-openai-codex).
