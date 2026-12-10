@@ -24,6 +24,9 @@ export interface ClientSource<BuildError> {
     // oxlint-disable-next-line anti-slop/no-unknown-parameters
     prepare: (client: unknown) => (...args: Args) => Stream.Stream<A, E, R>
   ) => (...args: Args) => Stream.Stream<A, E | BuildError, R>;
+  readonly untilDisposed: <A, E, R>(
+    stream: Stream.Stream<A, E, R>
+  ) => Stream.Stream<A, E, R>;
   readonly interruptOnDisposeRunner: RunPromiseExit<unknown>;
   readonly awaitOnDisposeRunner: RunPromiseExit<unknown>;
   readonly dispose: ((options?: DisposeOptions) => Promise<void>) | undefined;
@@ -82,6 +85,7 @@ const readySource = (
       const invoke = prepare(client);
       return (...args) => Stream.suspend(() => invoke(...args));
     },
+    untilDisposed: (stream) => stream,
     interruptOnDisposeRunner: runner,
     awaitOnDisposeRunner: runner,
     dispose: undefined,
@@ -262,8 +266,10 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
               )
             )
           )
-        ).pipe(Stream.interruptWhen(Deferred.await(streamsClosed)));
+        );
     },
+    untilDisposed: (stream) =>
+      stream.pipe(Stream.interruptWhen(Deferred.await(streamsClosed))),
     interruptOnDisposeRunner: runLinked("interrupt"),
     awaitOnDisposeRunner: runLinked("await"),
     dispose: async (options) => {

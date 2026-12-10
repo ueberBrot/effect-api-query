@@ -2,6 +2,12 @@ import { MutationObserver, QueryClient } from "@tanstack/query-core";
 import { Cause, Deferred, Effect, Exit, Layer, Schema, Stream } from "effect";
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
 import {
+  HttpApi,
+  HttpApiEndpoint,
+  HttpApiGroup,
+  HttpApiSchema,
+} from "effect/http-api";
+import {
   Rpc,
   RpcClient,
   RpcGroup,
@@ -10,7 +16,11 @@ import {
 } from "effect/rpc";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { createRpcQueryUtils, getExecutionCause } from "#effect-api-query";
+import {
+  createHttpApiQueryUtils,
+  createRpcQueryUtils,
+  getExecutionCause,
+} from "#effect-api-query";
 
 import { captureFailure } from "./fixtures/async";
 
@@ -100,6 +110,36 @@ const makeUtils = (server: ReturnType<typeof makeServer>, events: string[]) =>
         Effect.acquireRelease(Effect.void, () =>
           Effect.sync(() => events.push("closed"))
         )
+      )
+    ),
+  });
+
+const eventsApi = HttpApi.make("dispose-events").add(
+  HttpApiGroup.make("accounts").add(
+    HttpApiEndpoint.get("watch", "/watch", {
+      success: HttpApiSchema.StreamSse({ data: Schema.Finite }),
+    })
+  )
+);
+
+const makeHttpUtils = (gate: Gate) =>
+  createHttpApiQueryUtils(eventsApi, {
+    baseUrl: "http://test.local",
+    layer: FetchHttpClient.layer.pipe(
+      Layer.provide(
+        Layer.succeed(FetchHttpClient.Fetch, async () => {
+          const body = new ReadableStream<Uint8Array>({
+            start: (controller) => {
+              controller.enqueue(new TextEncoder().encode("data: 1\n\n"));
+              Effect.runSync(enter(gate));
+            },
+          });
+          return await Promise.resolve(
+            new Response(body, {
+              headers: { "content-type": "text/event-stream" },
+            })
+          );
+        })
       )
     ),
   });
@@ -233,4 +273,28 @@ describe("draining dispose", () => {
     const cause = getExecutionCause(await watch);
     expect(cause !== undefined && Cause.hasInterruptsOnly(cause)).toBe(true);
   });
+
+  it.each(["live", "streamed"] as const)(
+    "interrupts a running HTTP %s stream",
+    async (view) => {
+      const gate = makeGate();
+      const http = makeHttpUtils(gate);
+      const queryClient = new QueryClient();
+      const watch = captureFailure(
+        view === "live"
+          ? queryClient.query({
+              ...http.accounts.watch.liveOptions(),
+              retry: false,
+            })
+          : queryClient.query({
+              ...http.accounts.watch.streamedOptions({ maxChunks: 10 }),
+              retry: false,
+            })
+      );
+      await awaitEntered(gate);
+      await http.dispose();
+      const cause = getExecutionCause(await watch);
+      expect(cause !== undefined && Cause.hasInterruptsOnly(cause)).toBe(true);
+    }
+  );
 });
