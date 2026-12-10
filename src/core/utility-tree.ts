@@ -652,7 +652,10 @@ export const createUtilityTree = (
     readonly prefixOptions: KeyPrefixInput;
     readonly keyNamespace: readonly string[];
     readonly keyEncoders: ReadonlyMap<string, unknown>;
-    readonly source: TreeSource;
+    readonly source: Pick<
+      ClientSource<unknown>,
+      "runner" | "drainRunner" | "dispose"
+    >;
     readonly errors: TreeErrors;
   }
 ): Record<string, unknown> => {
