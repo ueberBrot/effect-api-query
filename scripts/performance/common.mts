@@ -74,22 +74,25 @@ export const performanceContext = (
     .digest("hex"),
 });
 
-export const prepareConsumer = (directory: string) => {
+export const installLibraryBuild = (directory: string, sourceRoot: string) => {
   const library = path.join(directory, "node_modules", packageName);
   mkdirSync(library, { recursive: true });
   copyFileSync(
-    path.join(repositoryRoot, "package.json"),
+    path.join(sourceRoot, "package.json"),
     path.join(library, "package.json")
   );
-  cpSync(path.join(repositoryRoot, "dist"), path.join(library, "dist"), {
+  cpSync(path.join(sourceRoot, "dist"), path.join(library, "dist"), {
     recursive: true,
   });
   writeFileSync(
     path.join(directory, "package.json"),
     JSON.stringify({ private: true, type: "module" })
   );
-  return performanceContext(path.join(library, "dist"));
+  return path.join(library, "dist");
 };
+
+export const prepareConsumer = (directory: string) =>
+  performanceContext(installLibraryBuild(directory, repositoryRoot));
 
 export interface PerformanceReport<Measurement, Workload> {
   readonly context: ReturnType<typeof performanceContext> & {

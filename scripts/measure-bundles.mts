@@ -1,8 +1,6 @@
 import { ok } from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
-  copyFileSync,
-  cpSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -20,6 +18,7 @@ import { currentCompiler } from "./compiler.mts";
 import { capture, run } from "./lib/exec.mts";
 import {
   packageName,
+  installLibraryBuild,
   prepareConsumer,
   repositoryRoot,
   writeReport,
@@ -156,19 +155,7 @@ try {
   const currentDirectory = path.join(directory, "current");
   const mainDirectory = path.join(directory, "main");
   const context = prepareConsumer(currentDirectory);
-  const mainPackage = path.join(mainDirectory, "node_modules", packageName);
-  mkdirSync(mainPackage, { recursive: true });
-  copyFileSync(
-    path.join(mainSource, "package.json"),
-    path.join(mainPackage, "package.json")
-  );
-  cpSync(path.join(mainSource, "dist"), path.join(mainPackage, "dist"), {
-    recursive: true,
-  });
-  copyFileSync(
-    path.join(currentDirectory, "package.json"),
-    path.join(mainDirectory, "package.json")
-  );
+  installLibraryBuild(mainDirectory, mainSource);
 
   const comparisons = await Promise.allSettled(
     Object.entries(consumers).flatMap(([name, consumer]) =>
