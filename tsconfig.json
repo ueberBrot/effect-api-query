@@ -106,6 +106,7 @@
               "tests/fixtures/fake-clients.ts",
               "tests/setup/arbitrary-seed.ts",
               "tests/schema-structural-sharing.test.ts",
+              "tests/stream-publication-scope.test.ts",
               "tests/types/**/*.ts",
               "tests/types/**/*.tsx"
             ],

@@ -1,9 +1,56 @@
-import { Deferred, Effect, Exit, Fiber, Scope, Stream } from "effect";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "@effect/vitest";
+import { Deferred, Effect, Exit, Fiber, Schema, Scope, Stream } from "effect";
 
-import { streamPublicationBatches } from "#effect-api-query/core/stream-publication";
+import {
+  streamLiveSnapshots,
+  streamPublicationBatches,
+} from "#effect-api-query/core/stream-publication";
+
+const Size = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 }));
+const Deadline = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: 1000 })
+);
+
+const expectedBatches = (
+  values: readonly number[],
+  batchSize: number
+): readonly (readonly number[])[] => {
+  const batches: (readonly number[])[] = [];
+  for (let start = 1; start < values.length; start += batchSize) {
+    batches.push(values.slice(start, start + batchSize));
+  }
+  return values.length === 0 ? [] : [values.slice(0, 1), ...batches];
+};
+
+const isSubsequence = (
+  values: readonly number[],
+  source: readonly number[]
+): boolean => {
+  let position = 0;
+  for (const value of source) {
+    if (position < values.length && values[position] === value) {
+      position += 1;
+    }
+  }
+  return position === values.length;
+};
 
 describe(streamPublicationBatches, () => {
+  it.effect.prop(
+    "publishes the first value alone and then full batches in source order",
+    { values: Schema.Array(Schema.Int), batchSize: Size, chunkSize: Size },
+    ({ values, batchSize, chunkSize }) =>
+      Effect.gen(function* publishesOrderedBatches() {
+        const batches = yield* Stream.runCollect(
+          streamPublicationBatches(
+            Stream.fromIterable(values).pipe(Stream.rechunk(chunkSize)),
+            batchSize
+          )
+        );
+        expect(batches).toStrictEqual(expectedBatches(values, batchSize));
+      })
+  );
+
   it("interrupts an in-flight no-deadline publication pull when its scope closes", async () => {
     await Effect.runPromise(
       Effect.gen(function* interruptsPullOnScopeClose() {
@@ -31,4 +78,33 @@ describe(streamPublicationBatches, () => {
       })
     );
   });
+});
+
+describe(streamLiveSnapshots, () => {
+  it.effect.prop(
+    "publishes the first and last snapshot and only source snapshots in order",
+    {
+      values: Schema.NonEmptyArray(Schema.Int),
+      coalesceMs: Deadline,
+      chunkSize: Size,
+    },
+    ({ values, coalesceMs, chunkSize }) =>
+      Effect.gen(function* coalescesInOrder() {
+        const snapshots = yield* Stream.runCollect(
+          streamLiveSnapshots(
+            Stream.fromIterable(values).pipe(Stream.rechunk(chunkSize)),
+            coalesceMs
+          )
+        );
+        expect({
+          first: snapshots[0],
+          last: snapshots.at(-1),
+          subsequence: isSubsequence(snapshots, values),
+        }).toStrictEqual({
+          first: values[0],
+          last: values.at(-1),
+          subsequence: true,
+        });
+      })
+  );
 });

@@ -391,6 +391,7 @@ export default defineConfig({
           "tests/fixtures/fake-clients.ts",
           "tests/setup/arbitrary-seed.ts",
           "tests/schema-structural-sharing.test.ts",
+          "tests/stream-publication-scope.test.ts",
         ],
         rules: { "effecttsgo/unstable-api-usage": "off" },
       },
