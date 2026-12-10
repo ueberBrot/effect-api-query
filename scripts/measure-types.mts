@@ -293,7 +293,6 @@ const configurationFixture = (
 const artifacts = path.join(repositoryRoot, ".artifacts", "performance");
 mkdirSync(artifacts, { recursive: true });
 const directory = mkdtempSync(path.join(artifacts, "types-"));
-const context = prepareConsumer(directory);
 const measurements: {
   compiler: string;
   version: string;
@@ -312,6 +311,7 @@ const measurements: {
   diagnostics: CompilerDiagnostics;
 }[] = [];
 try {
+  const context = prepareConsumer(directory);
   for (const compiler of compilers.filter((entry) =>
     selectedCompilers.includes(entry.name)
   )) {
