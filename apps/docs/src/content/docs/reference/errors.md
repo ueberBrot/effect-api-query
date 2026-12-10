@@ -22,7 +22,7 @@ The error can also expose `rpcTag`, `path`, and an underlying `cause`.
 
 ## `EffectRpcQueryKeyError`
 
-An RPC key preparation failure throws before execution. The error exposes `rpcTag`, `cause`, and a code.
+An RPC key preparation failure throws before execution. The error exposes `rpcTag`, `cause`, and a code. A later infinite query page whose input the RPC constructor rejects fails its fetch with `PayloadConstructionFailed`.
 
 - `PayloadConstructionFailed`
 - `PayloadEncodingFailed`

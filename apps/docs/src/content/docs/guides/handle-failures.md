@@ -73,6 +73,8 @@ A runner that rejects without returning an `Exit` passes its rejection through. 
 
 `queryOptions`, `queryKey`, and the other builders turn the input into a cache key when you call them. If that fails, the builder throws `EffectRpcQueryKeyError` or `EffectHttpApiQueryKeyError` at once. For example, a payload class or a Schema check rejects the input.
 
+An infinite query builds the first page's input this way. It builds each later page's input when Query Core fetches that page. If the RPC constructor rejects a later page's input, the fetch fails with the same `EffectRpcQueryKeyError` and the code `PayloadConstructionFailed`, and the error appears in `query.error`.
+
 In a component, the builder runs during render. The error therefore goes to the nearest error boundary, not to `query.error`. While user input is incomplete or invalid, pass `skipToken` as the input. See [conditional queries](/effect-api-query/guides/conditional-queries/).
 
 ## Inspect HTTP failures
