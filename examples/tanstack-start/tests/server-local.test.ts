@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 
 import { createMemoryHistory } from "@tanstack/react-router";
-import { Effect, Exit, Scope } from "effect";
+import { Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { makeExampleHost } from "../../server/src/web-handler.ts";
+import { startScoped } from "../../server/tests/fixtures/example-server.ts";
 import { openOperationSession } from "../../server/tests/fixtures/operation-session.ts";
 import type { TanStackStartApplication } from "../src/lib/application.ts";
 import { startServerApplication } from "../src/lib/server-application.ts";
@@ -12,7 +13,6 @@ import { createTanStackStartRouter } from "../src/router.tsx";
 
 describe("Start request-local execution", () => {
   const applications: TanStackStartApplication[] = [];
-  const scope = Scope.makeUnsafe();
 
   afterEach(async () => {
     await Promise.all(
@@ -24,10 +24,7 @@ describe("Start request-local execution", () => {
   });
 
   it("rejects RPC page inputs that cannot advance through the directory", async () => {
-    const ownerScope = Scope.makeUnsafe();
-    const host = await Effect.runPromise(
-      makeExampleHost().pipe(Scope.provide(ownerScope))
-    );
+    await using host = await startScoped(makeExampleHost());
     const application = await startServerApplication({
       host,
     });
@@ -62,7 +59,6 @@ describe("Start request-local execution", () => {
       expect(application.queryClient.getQueryCache().getAll()).toHaveLength(2);
     } finally {
       await application.dispose();
-      await Effect.runPromise(Scope.close(ownerScope, Exit.void));
     }
   });
 
@@ -75,9 +71,7 @@ describe("Start request-local execution", () => {
       })
     );
     const writeToken = randomUUID();
-    const host = await Effect.runPromise(
-      makeExampleHost(writeToken).pipe(Scope.provide(scope))
-    );
+    await using host = await startScoped(makeExampleHost(writeToken));
     try {
       const allowed = await startServerApplication({
         host,
@@ -138,15 +132,11 @@ describe("Start request-local execution", () => {
           await dispose();
         })
       );
-      await Effect.runPromise(Scope.close(scope, Exit.void));
     }
   });
 
   it("settles an aborted capture before releasing its request clients", async () => {
-    const ownerScope = Scope.makeUnsafe();
-    const host = await Effect.runPromise(
-      makeExampleHost().pipe(Scope.provide(ownerScope))
-    );
+    await using host = await startScoped(makeExampleHost());
     const events: string[] = [];
     const application = await startServerApplication({
       host: {
@@ -194,15 +184,11 @@ describe("Start request-local execution", () => {
       expect(application.queryClient.getQueryCache().getAll()).toHaveLength(0);
     } finally {
       await application.dispose();
-      await Effect.runPromise(Scope.close(ownerScope, Exit.void));
     }
   });
 
   it("finishes interrupted local work while another request remains usable", async () => {
-    const ownerScope = Scope.makeUnsafe();
-    const host = await Effect.runPromise(
-      makeExampleHost().pipe(Scope.provide(ownerScope))
-    );
+    await using host = await startScoped(makeExampleHost());
     const abort = new AbortController();
     const session = await openOperationSession(
       "http://localhost",
@@ -259,15 +245,11 @@ describe("Start request-local execution", () => {
       ).resolves.toHaveLength(12);
     } finally {
       await Promise.all([first.dispose(), second.dispose()]);
-      await Effect.runPromise(Scope.close(ownerScope, Exit.void));
     }
   });
 
   it("isolates omitted diagnostic IDs and forwards the verified session to local HTTP", async () => {
-    const hostScope = Scope.makeUnsafe();
-    const host = await Effect.runPromise(
-      makeExampleHost().pipe(Scope.provide(hostScope))
-    );
+    await using host = await startScoped(makeExampleHost());
     const origin = "http://localhost";
     const [session, otherSession] = await Promise.all([
       openOperationSession(origin, host.handleRequest),
@@ -292,15 +274,11 @@ describe("Start request-local execution", () => {
       ).resolves.toStrictEqual({ started: 1, interrupted: 0, completed: 1 });
     } finally {
       await Promise.all([owner.dispose(), other.dispose()]);
-      await Effect.runPromise(Scope.close(hostScope, Exit.void));
     }
   });
 
   it("reports aborted request cleanup failures and preserves explicit disposal rejection", async () => {
-    const ownerScope = Scope.makeUnsafe();
-    const host = await Effect.runPromise(
-      makeExampleHost().pipe(Scope.provide(ownerScope))
-    );
+    await using host = await startScoped(makeExampleHost());
     const abort = new AbortController();
     const failure = new Error("Request resource finalizer failed");
     // oxlint-disable-next-line unicorn/no-useless-undefined
@@ -330,7 +308,6 @@ describe("Start request-local execution", () => {
       );
     } finally {
       log.mockRestore();
-      await Effect.runPromise(Scope.close(ownerScope, Exit.void));
     }
   });
 });

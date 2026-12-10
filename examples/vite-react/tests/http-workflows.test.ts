@@ -8,19 +8,18 @@ import { recoveredEvents } from "@effect-api-query/shared/http-workflows/recover
 import { shareReadings } from "@effect-api-query/shared/http-workflows/sharing.ts";
 import { MutationObserver } from "@tanstack/query-core";
 import { findDeclaredError } from "@ueberbrot/effect-api-query";
-import { Cause, Deferred, Effect, Exit, Option, Result, Scope } from "effect";
+import { Cause, Deferred, Effect, Option, Result } from "effect";
 import { describe, expect, it } from "vite-plus/test";
+
+import { startScoped } from "../../server/tests/fixtures/example-server.ts";
 
 const withApplication = async (
   run: (application: HttpWorkflows, baseUrl: string) => Promise<void>
 ) => {
-  const scope = await Effect.runPromise(Scope.make());
+  const writeToken = randomUUID();
+  await using server = await startScoped(startExampleRpcServer({ writeToken }));
   let application: HttpWorkflows | undefined;
   try {
-    const writeToken = randomUUID();
-    const server = await Effect.runPromise(
-      startExampleRpcServer({ writeToken }).pipe(Scope.provide(scope))
-    );
     application = await startHttpWorkflows(server.url, async (input, init) => {
       const request = new Request(input, init);
       if (new URL(request.url).origin === server.url) {
@@ -30,11 +29,7 @@ const withApplication = async (
     });
     await run(application, server.url);
   } finally {
-    try {
-      await application?.dispose();
-    } finally {
-      await Effect.runPromise(Scope.close(scope, Exit.void));
-    }
+    await application?.dispose();
   }
 };
 

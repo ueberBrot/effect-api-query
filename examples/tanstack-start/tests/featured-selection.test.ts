@@ -1,10 +1,11 @@
 import { User } from "@effect-api-query/contracts";
 import { dehydrate } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { Effect, Exit, Scope } from "effect";
+import { Effect } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { makeExampleHost } from "../../server/src/web-handler.ts";
+import { startScoped } from "../../server/tests/fixtures/example-server.ts";
 import { featuredUserDescriptor } from "../src/lib/featured-user.ts";
 import { startServerApplication } from "../src/lib/server-application.ts";
 import { makeSnapshotPreparation } from "../src/lib/snapshot-preparation.ts";
@@ -12,10 +13,7 @@ import { createTanStackStartRouter } from "../src/router.tsx";
 
 describe("featured user loader", () => {
   it("rebinds the featured loader selection to a hydrated browser cache without fetching", async () => {
-    const scope = Scope.makeUnsafe();
-    const host = await Effect.runPromise(
-      makeExampleHost().pipe(Scope.provide(scope))
-    );
+    await using host = await startScoped(makeExampleHost());
     const server = await startServerApplication({
       host,
     });
@@ -84,7 +82,6 @@ describe("featured user loader", () => {
       vi.unstubAllGlobals();
       await browser.dispose();
       await server.dispose();
-      await Effect.runPromise(Scope.close(scope, Exit.void));
     }
   });
 });

@@ -15,6 +15,7 @@ import {
 } from "vite-plus/test";
 
 import { makeExampleHost } from "../../server/src/web-handler.ts";
+import { startScoped } from "../../server/tests/fixtures/example-server.ts";
 import { openOperationSession } from "../../server/tests/fixtures/operation-session.ts";
 import { startTanStackStartApplication } from "../src/lib/application.ts";
 import type { TanStackStartApplication } from "../src/lib/application.ts";
@@ -107,13 +108,10 @@ describe("TanStack Start application ownership", () => {
 
 describe("TanStack Start HTTP request ownership", () => {
   it("isolates authorization, cache identity, and disposal between server requests", async () => {
-    const scope = Scope.makeUnsafe();
+    const writeToken = randomUUID();
+    await using host = await startScoped(makeExampleHost(writeToken));
     const applications: TanStackStartApplication[] = [];
     try {
-      const writeToken = randomUUID();
-      const host = await Effect.runPromise(
-        makeExampleHost(writeToken).pipe(Scope.provide(scope))
-      );
       const authorized = await startServerApplication({
         host,
         identity: "authorized-reader",
@@ -174,7 +172,6 @@ describe("TanStack Start HTTP request ownership", () => {
           await dispose();
         })
       );
-      await Effect.runPromise(Scope.close(scope, Exit.void));
     }
   });
 });

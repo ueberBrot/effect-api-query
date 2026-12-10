@@ -9,9 +9,9 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { Effect, Exit, Scope } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { startScoped } from "../../server/tests/fixtures/example-server.ts";
 import { openOperationSession } from "../../server/tests/fixtures/operation-session.ts";
 import { ViteReactExample } from "../src/app.tsx";
 import { startViteReactApplication } from "../src/lib/application.ts";
@@ -21,13 +21,10 @@ describe("React consumers at the application owner boundary", () => {
   it.each([1, 2])(
     "remounts native observers when replacing owner clients at permission generation %s",
     async (permissionGeneration) => {
-      const serverScope = await Effect.runPromise(Scope.make());
+      await using server = await startScoped(startExampleRpcServer());
       let previous: ViteReactApplication | undefined;
       let current: ViteReactApplication | undefined;
       try {
-        const server = await Effect.runPromise(
-          startExampleRpcServer().pipe(Scope.provide(serverScope))
-        );
         const session = await openOperationSession(server.url);
         previous = await startViteReactApplication({
           rpcUrl: server.rpcUrl,
@@ -81,7 +78,6 @@ describe("React consumers at the application owner boundary", () => {
         cleanup();
         await previous?.dispose();
         await current?.dispose();
-        await Effect.runPromise(Scope.close(serverScope, Exit.void));
       }
     }
   );

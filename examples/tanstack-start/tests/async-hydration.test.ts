@@ -2,10 +2,11 @@ import { User } from "@effect-api-query/contracts";
 import type { DehydratedState } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { attachRouterServerSsrUtils } from "@tanstack/react-start/server";
-import { Deferred, Effect, Exit, Schema, Scope } from "effect";
+import { Deferred, Effect, Schema } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { makeExampleHost } from "../../server/src/web-handler.ts";
+import { startScoped } from "../../server/tests/fixtures/example-server.ts";
 import { startServerApplication } from "../src/lib/server-application.ts";
 import { createTanStackStartRouter } from "../src/router.tsx";
 
@@ -18,14 +19,11 @@ interface RouterSnapshot {
 
 describe("Start snapshot preparation", () => {
   it("finishes application encoding before publication and decoding before native hydration", async () => {
-    const scope = Scope.makeUnsafe();
+    await using host = await startScoped(makeExampleHost());
     const encodingStarted = Deferred.makeUnsafe<boolean>();
     const decodingStarted = Deferred.makeUnsafe<boolean>();
     const encode = Deferred.makeUnsafe<boolean>();
     const decode = Deferred.makeUnsafe<boolean>();
-    const host = await Effect.runPromise(
-      makeExampleHost().pipe(Scope.provide(scope))
-    );
     const server = await startServerApplication({
       host,
     });
@@ -116,15 +114,11 @@ describe("Start snapshot preparation", () => {
     } finally {
       vi.unstubAllGlobals();
       await Promise.all([server.dispose(), browser.dispose()]);
-      await Effect.runPromise(Scope.close(scope, Exit.void));
     }
   });
 
   it("rejects malformed later data before hydrating any earlier query", async () => {
-    const scope = Scope.makeUnsafe();
-    const host = await Effect.runPromise(
-      makeExampleHost().pipe(Scope.provide(scope))
-    );
+    await using host = await startScoped(makeExampleHost());
     const server = await startServerApplication({
       host,
     });
@@ -177,15 +171,11 @@ describe("Start snapshot preparation", () => {
     } finally {
       vi.unstubAllGlobals();
       await Promise.all([server.dispose(), browser.dispose()]);
-      await Effect.runPromise(Scope.close(scope, Exit.void));
     }
   });
 
   it("interrupts codec preparation and finishes its finalizers before releasing request clients", async () => {
-    const scope = Scope.makeUnsafe();
-    const host = await Effect.runPromise(
-      makeExampleHost().pipe(Scope.provide(scope))
-    );
+    await using host = await startScoped(makeExampleHost());
     const started = Deferred.makeUnsafe<boolean>();
     const permit = Deferred.makeUnsafe<boolean>();
     const events: string[] = [];
@@ -244,7 +234,6 @@ describe("Start snapshot preparation", () => {
       await Effect.runPromise(Deferred.succeed(permit, true));
       await publishing;
       await application.dispose();
-      await Effect.runPromise(Scope.close(scope, Exit.void));
     }
   });
 });
