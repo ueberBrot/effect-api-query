@@ -1,4 +1,6 @@
 import { directoryLimits } from "@effect-api-query/contracts";
+import { ActionButton } from "@effect-api-query/shared/ui/action-button.tsx";
+import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
 import { PagedUserDeleteButton } from "@effect-api-query/shared/ui/paged-user-delete-button.tsx";
 import {
   describeSlowQueryCancellation,
@@ -14,8 +16,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import type { SubmitEvent } from "react";
 
-import { ActionButton } from "../components/action-button.tsx";
-import { EffectErrorDetails } from "../components/effect-error-details.tsx";
 import { PageLayout } from "../components/page-layout.tsx";
 import type { TanStackStartApplication } from "../lib/application.ts";
 

@@ -1,3 +1,5 @@
+import { ActionButton } from "@effect-api-query/shared/ui/action-button.tsx";
+import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
 import {
   describeSlowQueryCancellation,
   useSlowQueryCancellation,
@@ -5,8 +7,6 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ActionButton } from "../components/action-button.tsx";
-import { EffectErrorDetails } from "../components/effect-error-details.tsx";
 import { PageLayout, Panel } from "../components/page-layout.tsx";
 
 const DiagnosticsPage = () => {

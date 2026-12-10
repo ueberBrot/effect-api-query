@@ -1,7 +1,7 @@
+import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { EffectErrorDetails } from "../components/effect-error-details.tsx";
 import { PageLayout, Panel } from "../components/page-layout.tsx";
 
 const FailurePage = () => {
