@@ -26,9 +26,6 @@ export interface ClientSource<BuildError> {
     // oxlint-disable-next-line anti-slop/no-unknown-parameters
     prepare: (client: unknown) => (...args: Args) => Stream.Stream<A, E, R>
   ) => (...args: Args) => Stream.Stream<A, E | BuildError, R>;
-  readonly untilDisposed: <A, E, R>(
-    stream: Stream.Stream<A, E, R>
-  ) => Stream.Stream<A, E, R>;
   readonly leafRunners: (wrap?: RunnerWrapper) => LeafRunners;
   readonly dispose: ((options?: DisposeOptions) => Promise<void>) | undefined;
 }
@@ -108,7 +105,6 @@ const readySource = (
       const invoke = prepare(client);
       return (...args) => Stream.suspend(() => invoke(...args));
     },
-    untilDisposed: (stream) => stream,
     leafRunners: classifyRunners(runner, runner),
     dispose: undefined,
   };
@@ -263,10 +259,8 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
               )
             )
           )
-        );
+        ).pipe(Stream.interruptWhen(Deferred.await(streamsClosed)));
     },
-    untilDisposed: (stream) =>
-      stream.pipe(Stream.interruptWhen(Deferred.await(streamsClosed))),
     leafRunners: classifyRunners(
       runLinked({ stop: closing.signal }),
       runLinked({ stop: forcing.signal, drain: draining })

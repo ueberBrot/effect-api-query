@@ -27,7 +27,7 @@ import type {
 } from "./errors";
 import { createHttpRequest } from "./request";
 import type { HttpRequestDescription } from "./request";
-import { createHttpStreamSource } from "./streamed-query";
+import { createHttpStreamSource, endpointStream } from "./streamed-query";
 import type { HttpSseDecoderOptions } from "./types";
 
 type HttpOperation = (
@@ -142,6 +142,45 @@ const endpointMethod = (
   return { target, method };
 };
 
+const endpointCall = (
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters
+  client: unknown,
+  description: HttpEndpointDescription
+) => {
+  const { identity, request } = description;
+  let resolved: ReturnType<typeof endpointMethod> | undefined;
+  return (
+    // oxlint-disable-next-line anti-slop/no-unknown-parameters
+    requestInput: unknown,
+    responseMode: ResponseMode,
+    sseOptions?: HttpSseDecoderOptions
+  ) => {
+    resolved ??= endpointMethod(client, description);
+    const decodedRequest = {
+      responseMode,
+      ...(sseOptions === undefined ? undefined : { sseOptions }),
+      ...(Predicate.isObject(requestInput)
+        ? Object.fromEntries(
+            request.parts.flatMap((part) =>
+              part in requestInput ? [[part, requestInput[part]]] : []
+            )
+          )
+        : undefined),
+    };
+    // oxlint-disable-next-line anti-slop/no-reflect-apply
+    const result = Reflect.apply(resolved.method, resolved.target, [
+      decodedRequest,
+    ]);
+    if (!Effect.isEffect(result)) {
+      throw new TypeError(
+        `HTTP client endpoint ${identity.endpoint} must return an Effect`
+      );
+    }
+    // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+    return result;
+  };
+};
+
 const extractHttpEndpoints = (
   descriptions: readonly HttpEndpointDescription[],
   source: ClientSource<unknown>
@@ -150,39 +189,6 @@ const extractHttpEndpoints = (
   for (const description of descriptions) {
     const { identity, path, request } = description;
     const errors = httpOperationErrors(identity);
-    const invoke = source.bindEffect((client) => {
-      let resolved: ReturnType<typeof endpointMethod> | undefined;
-      return (
-        // oxlint-disable-next-line anti-slop/no-unknown-parameters
-        requestInput: unknown,
-        responseMode: ResponseMode,
-        sseOptions?: HttpSseDecoderOptions
-      ) => {
-        resolved ??= endpointMethod(client, description);
-        const decodedRequest = {
-          responseMode,
-          ...(sseOptions === undefined ? undefined : { sseOptions }),
-          ...(Predicate.isObject(requestInput)
-            ? Object.fromEntries(
-                request.parts.flatMap((part) =>
-                  part in requestInput ? [[part, requestInput[part]]] : []
-                )
-              )
-            : undefined),
-        };
-        // oxlint-disable-next-line anti-slop/no-reflect-apply
-        const result = Reflect.apply(resolved.method, resolved.target, [
-          decodedRequest,
-        ]);
-        if (!Effect.isEffect(result)) {
-          throw new TypeError(
-            `HTTP client endpoint ${identity.endpoint} must return an Effect`
-          );
-        }
-        // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-        return result;
-      };
-    });
     const common = {
       identity,
       id: JSON.stringify([identity.groupId, identity.endpoint]),
@@ -197,13 +203,26 @@ const extractHttpEndpoints = (
         kind: "Streaming",
         stream: createHttpStreamSource(
           errors.config,
-          request.stream,
-          (requestInput, sseOptions) =>
-            // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-            invoke(requestInput, "decoded-only", sseOptions)
+          source.bindStream((client) => {
+            const call = endpointCall(client, description);
+            return (
+              // oxlint-disable-next-line anti-slop/no-unknown-parameters
+              requestInput: unknown,
+              sseOptions: HttpSseDecoderOptions | undefined
+            ) =>
+              endpointStream(
+                request.stream,
+                // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+                call(requestInput, "decoded-only", sseOptions)
+              );
+          }),
+          request.stream
         ),
       });
     } else {
+      const invoke = source.bindEffect((client) =>
+        endpointCall(client, description)
+      );
       operations.push({
         ...common,
         ...request,

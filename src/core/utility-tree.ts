@@ -436,30 +436,13 @@ const createUnaryBuilders = (
   };
 };
 
-const closeOnDispose = (
-  operation: StreamingOperation,
-  untilDisposed: TreeSource["untilDisposed"]
-): StreamingOperation => ({
-  ...operation,
-  stream: (sseOptions) => {
-    const source = operation.stream(sseOptions);
-    return {
-      ...source,
-      open: (input, requestOptions) =>
-        untilDisposed(source.open(input, requestOptions)),
-    };
-  },
-});
-
 const createStreamingBuilders = (
-  streaming: StreamingOperation,
+  description: StreamingOperation,
   operationKey: readonly JsonValue[],
   owner: PreparedInputOwner,
   runPromiseExit: RunPromiseExit<unknown>,
-  untilDisposed: TreeSource["untilDisposed"],
   defaults: StreamDefaults | undefined
 ) => {
-  const description = closeOnDispose(streaming, untilDisposed);
   const createView = (operation: "live" | "streamed") =>
     createQueryBuilders(
       description,
@@ -627,7 +610,6 @@ const insertLeaf = (
             operationKey,
             inputOwner,
             runners.query,
-            source.untilDisposed,
             streamDefaults
           )
         : createUnaryBuilders(description, operationKey, inputOwner, runners);
@@ -648,10 +630,7 @@ const insertLeaf = (
   );
 };
 
-export type TreeSource = Pick<
-  ClientSource<unknown>,
-  "untilDisposed" | "leafRunners" | "dispose"
->;
+export type TreeSource = Pick<ClientSource<unknown>, "leafRunners" | "dispose">;
 
 const createTree = (
   prefix: readonly JsonValue[],
