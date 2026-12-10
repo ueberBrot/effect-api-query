@@ -46,6 +46,24 @@ for (const [name, expected] of [
     `Catalog ${name} is ${catalog[name]}, but vite-plus ${vitePlus.version} uses ${expected}. Run pnpm dlx --package=vite-plus@<version> vp migrate --no-interactive.`
   );
 }
+const { scripts } = Schema.decodeSync(
+  Schema.fromJsonString(
+    Schema.Struct({ scripts: Schema.Struct({ prepare: Schema.String }) })
+  )
+)(readFileSync(path.join(root, "package.json"), "utf-8"));
+const compilerInstall = `tsrs@${currentCompiler.engineVersion}`;
+for (const [name, content] of [
+  ["package.json prepare", scripts.prepare],
+  [
+    ".devcontainer/setup.sh",
+    readFileSync(path.join(root, ".devcontainer/setup.sh"), "utf-8"),
+  ],
+] as const) {
+  ok(
+    content.includes(compilerInstall),
+    `${name} must install ${compilerInstall} from scripts/compiler.mts.`
+  );
+}
 const directory = mkdtempSync(path.join(root, "scripts/toolchain-"));
 const source = path.join(directory, "consumer.mts");
 const config = path.join(directory, "tsconfig.json");
