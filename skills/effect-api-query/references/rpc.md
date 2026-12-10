@@ -62,7 +62,7 @@ TypeScript rejects a Layer that lacks `RpcClient.Protocol`, any client middlewar
 
 ## Pass a ready client
 
-If the app owns the client in its own Scope, pass it as `client` and release the Scope after queries, local stream cleanup, and accepted mutations finish.
+If the app owns the client in its own Scope, pass it as `client`. Drain the tree before you release the Scope.
 
 ```ts
 import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
@@ -98,7 +98,7 @@ export const acquireScopedRpc = async () => {
 
 ## Tree and payload semantics
 
-The Layer form builds a tag-keyed client. A ready client can be tag-keyed from `RpcClient.make(group)` or an existing flat client. Factories validate paths and object-client methods up front and build each frozen leaf on first access. Dotted tags become nested paths, so `users.get` becomes `rpc.users.get`. Use brackets for a segment with a hyphen. The factory rejects colliding paths and reserved names. In the Layer form, a top-level path named `dispose` collides with the root method.
+A Layer-owned tree builds a tag-keyed client. A ready client can be tag-keyed from `RpcClient.make(group)` or an existing flat client. Factories validate paths and object-client methods up front and build each frozen leaf on first access. Dotted tags become nested paths, so `users.get` becomes `rpc.users.get`. Use brackets for a segment with a hyphen. The factory rejects colliding paths and reserved names. In a Layer-owned tree, a top-level path named `dispose` collides with the root method.
 
 Pass payload constructor input. Preparation applies Schema defaults before it builds the key. If the locale defaults to `'en'`, omitted and explicit English values match the same query. The client constructs the normalized payload again during execution. Use a query-stable Schema so both constructions have the same encoded meaning.
 
@@ -122,8 +122,8 @@ Use the original literal tag as the key, for example `'secrets.read'`. The encod
 
 Return a strict `JsonValue` synchronously. Use finite numbers, strings, booleans, null, dense arrays, and plain objects with defined values. Encode or project dates and bytes first. Undefined entries, cycles, and unsafe property names fail.
 
-Preserve every difference that changes a result. Use safe identifiers for secrets. Execution still uses the original input and the services from the Layer or runtime.
+Preserve every difference that changes a result. Represent each secret by a safe identity. Execution still uses the original input and the services from the Layer or runtime.
 
 See [RPC builders](https://ueberbrot.github.io/effect-api-query/reference/generated-builders/).
 
-Reuse the tree within one owner. Factories can reuse declaration analysis, but each tree binds its own client, runner, prefix, and encoders. A Layer-owned tree builds exactly one client.
+Factories can reuse declaration analysis, but each tree binds its own client, runner, prefix, and encoders. A Layer-owned tree builds exactly one client.

@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "7bc5865975ef2e82e690e9008e32f51bcde9561d4682bf64808d2bf00f3925d7",
+      "fingerprint": "676c1418ac8aa44fb69cb710a3fcefaf95a45be6d0b71bc68db580c08d418db5",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "3cf37638fe917611178d60cc3c520535c388b4ab60f84d93f456adabff6644b4",
@@ -242,13 +242,13 @@
         "scripts/verify-docs-version.mts": "58f63de6f871726a5bef8b70d1de7fad591374c52823e3cf60a160a9f37541e8",
         "scripts/verify-packed-consumer.mts": null,
         "scripts/version-packages.mts": "9111d806ff39aa4de6d485ec72a0a9bc5f7feb4bd8694a3e7187c7cd6abf9c54",
-        "skills/effect-api-query/SKILL.md": "4361762fbbdd59c12a71d0292043b71437993f0c911d22aa0a42408044797246",
-        "skills/effect-api-query/references/cache-workflows.md": "f3a5a10b7337fe6babb07a44ab371d398be644d82f02f19474d2c79519de0303",
-        "skills/effect-api-query/references/frameworks-and-hosts.md": "eb11e9d1da6e08e59b21d097ac715d4e9388a87f3d56d55431aa2dc894a2253e",
-        "skills/effect-api-query/references/http.md": "d5bd9740e0d70119a39cb3d46c0dba7b859a4f7f931eaf7025115e6ae051e992",
-        "skills/effect-api-query/references/hydration-and-ssr.md": "58f11e9432706c5453d03ca1a1cc2772fe6f65d2c70448b14da4987bd890f6ab",
-        "skills/effect-api-query/references/query-patterns.md": "e4cc7cacbd9a4d4ac318b6d61cc32079a2a15c6a5d23832dedb11416d1e2593f",
-        "skills/effect-api-query/references/rpc.md": "da21c7b8a29c260b567ea8951aa1ab5f951f26e2a5a0d48ac0da2b7f1f574837",
+        "skills/effect-api-query/SKILL.md": "c39af83697363f09dc7720b3f713722f94d70520e0388f1d3d5cf331e3df5e50",
+        "skills/effect-api-query/references/cache-workflows.md": "5fc28a8e0b846f9e67e325e8bc92dedd5ff7ace0bfc5d0217dc0990160c714de",
+        "skills/effect-api-query/references/frameworks-and-hosts.md": "7d5c7efab83a834fabe0db9f214c0f5b8bc4309e6a9c723729c1938f2c6c4d94",
+        "skills/effect-api-query/references/http.md": "fd32fd0e095837e34e0b4d297b127c030958b3c47c7ea69fb8c5e7c80e0633f8",
+        "skills/effect-api-query/references/hydration-and-ssr.md": "8620b74e0864457f6cca441f90c7b4c5d31fb0b968c3c67b1b5d88327ae4160f",
+        "skills/effect-api-query/references/query-patterns.md": "f101dc762afa94898c8c891f44c2a4846a7fad1de3eef7ba9f27407143bbf6c7",
+        "skills/effect-api-query/references/rpc.md": "1a946cea79bdb15f9104e1b4790577038fece404651b456d29d8b92379d12c95",
         "src/advanced.ts": "3109fc7a07807a419d4ffbc70bc11b3efdab5f8462cf48e2d5de9822f3d17822",
         "src/core/branch-filter.ts": "637d444aa1b6cfb39b82b316cff15e82442f9c2846145694c540682252415b5f",
         "src/core/canonical-key.ts": "4e30aa106e26d34e36a129cf7302b069882677e75584f194c387c23042064414",
@@ -471,21 +471,21 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "b28314d29fd269c8295a8ab9e3441fa5489fa04d",
+      "head": "0dae488b90a0c2431e70964065dd98a559d214ac",
       "outcome": "updated",
-      "reason": "Applied Anthropic's prompt-audit procedure (claude-api shared/prompt-audit.md) to SKILL.md and all six references: removed cross-file duplicates in favor of single sources in SKILL.md, restated TanStack defaults, two shouted Never rules (rephrased with their reasons), an order-free setup step list (now prose, table kept), and the verify-before-handoff ritual (now Done-when completion criteria). skill_spec.md records the batch. No library fact, code sample, link target, anchor, frontmatter field or safety guardrail changed. Evidence: vp run skills-check passes; intent validate passes; tests/skills-maintenance.test.ts and tests/docs-release.test.ts 102 tests pass; words 11599 -> 11333.",
+      "reason": "Writing-for-agents pass on SKILL.md and all six references: leading words drain, safe identity, exact key, accumulated view, live view and local cleanup are defined once in SKILL.md and replace restated sequences in the references; description rewritten as a front-loaded activation pointer naming each branch once (purpose, library_version and sources unchanged); prohibitions rephrased as positive targets except credential, redaction and snapshot guardrails; co-location regrouping in cache-workflows, query-patterns, hydration-and-ssr and frameworks-and-hosts. skill_spec.md records the batch. No library fact, code sample, link target or anchor changed. Evidence: vp run skills-check passes; intent validate passes; tests/skills-maintenance.test.ts and tests/docs-release.test.ts 102 tests pass; git diff --check clean.",
       "evidence": [
-        "Changed: skills/effect-api-query/SKILL.md, skills/effect-api-query/references/cache-workflows.md, skills/effect-api-query/references/frameworks-and-hosts.md, skills/effect-api-query/references/http.md, skills/effect-api-query/references/hydration-and-ssr.md, skills/effect-api-query/references/query-patterns.md, skills/effect-api-query/references/rpc.md at b28314d29fd269c8295a8ab9e3441fa5489fa04d"
+        "Changed: skills/effect-api-query/SKILL.md, skills/effect-api-query/references/cache-workflows.md, skills/effect-api-query/references/frameworks-and-hosts.md, skills/effect-api-query/references/http.md, skills/effect-api-query/references/hydration-and-ssr.md, skills/effect-api-query/references/query-patterns.md, skills/effect-api-query/references/rpc.md at 0dae488b90a0c2431e70964065dd98a559d214ac"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "1edfbeac4b9a020cbd3595125a3d03714356b43165ccb84d372066cbd72527cf",
+      "fingerprint": "ef2d7c30da04a55ed92af83016ed18679a4d3201f9dec9f83c1ab050a85d10ed",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "3cf37638fe917611178d60cc3c520535c388b4ab60f84d93f456adabff6644b4",
         "_artifacts/domain_map.yaml": "f7779a0fd7853ee634e6a8a88e537bcf3bbc7e6e640629dbc2122de041c18d23",
-        "_artifacts/skill_spec.md": "0082c03e168c78a69d9392f270296b7a73e83aa9965faca13e56a013dbe7d61c",
-        "_artifacts/skill_tree.yaml": "520625e206e706945d991243a7ce54976df8dc9e5b65259e88b98a5d33e1ca70",
+        "_artifacts/skill_spec.md": "48cd542cdc2cb215cd7afaa071da64f1bfd38a2aacdee4ee80ec9840aca9ac63",
+        "_artifacts/skill_tree.yaml": "06cda72f33a5a3f68ed45149a93301ef66fb2f9f8c106d1443a30211d3d53268",
         "apps/docs/astro.config.mts": "cdca223eff49b220a428b9a0e97f89b0a1c7ce76a20dfb332a036f1008e3adc0",
         "apps/docs/src/content/docs/concepts/client-lifecycle.md": "cceffa275853b6c96f91657770e5ea770ba45a33ef411be7cde8dd70770302a5",
         "apps/docs/src/content/docs/concepts/data-normalization.md": "742d428e16998d9a36caca902dcee5759c750db6b1ba75cad93f113c60542545",
@@ -721,13 +721,13 @@
         "scripts/verify-docs-version.mts": "58f63de6f871726a5bef8b70d1de7fad591374c52823e3cf60a160a9f37541e8",
         "scripts/verify-packed-consumer.mts": null,
         "scripts/version-packages.mts": "9111d806ff39aa4de6d485ec72a0a9bc5f7feb4bd8694a3e7187c7cd6abf9c54",
-        "skills/effect-api-query/SKILL.md": "4361762fbbdd59c12a71d0292043b71437993f0c911d22aa0a42408044797246",
-        "skills/effect-api-query/references/cache-workflows.md": "f3a5a10b7337fe6babb07a44ab371d398be644d82f02f19474d2c79519de0303",
-        "skills/effect-api-query/references/frameworks-and-hosts.md": "eb11e9d1da6e08e59b21d097ac715d4e9388a87f3d56d55431aa2dc894a2253e",
-        "skills/effect-api-query/references/http.md": "d5bd9740e0d70119a39cb3d46c0dba7b859a4f7f931eaf7025115e6ae051e992",
-        "skills/effect-api-query/references/hydration-and-ssr.md": "58f11e9432706c5453d03ca1a1cc2772fe6f65d2c70448b14da4987bd890f6ab",
-        "skills/effect-api-query/references/query-patterns.md": "e4cc7cacbd9a4d4ac318b6d61cc32079a2a15c6a5d23832dedb11416d1e2593f",
-        "skills/effect-api-query/references/rpc.md": "da21c7b8a29c260b567ea8951aa1ab5f951f26e2a5a0d48ac0da2b7f1f574837",
+        "skills/effect-api-query/SKILL.md": "c39af83697363f09dc7720b3f713722f94d70520e0388f1d3d5cf331e3df5e50",
+        "skills/effect-api-query/references/cache-workflows.md": "5fc28a8e0b846f9e67e325e8bc92dedd5ff7ace0bfc5d0217dc0990160c714de",
+        "skills/effect-api-query/references/frameworks-and-hosts.md": "7d5c7efab83a834fabe0db9f214c0f5b8bc4309e6a9c723729c1938f2c6c4d94",
+        "skills/effect-api-query/references/http.md": "fd32fd0e095837e34e0b4d297b127c030958b3c47c7ea69fb8c5e7c80e0633f8",
+        "skills/effect-api-query/references/hydration-and-ssr.md": "8620b74e0864457f6cca441f90c7b4c5d31fb0b968c3c67b1b5d88327ae4160f",
+        "skills/effect-api-query/references/query-patterns.md": "f101dc762afa94898c8c891f44c2a4846a7fad1de3eef7ba9f27407143bbf6c7",
+        "skills/effect-api-query/references/rpc.md": "1a946cea79bdb15f9104e1b4790577038fece404651b456d29d8b92379d12c95",
         "src/advanced.ts": "3109fc7a07807a419d4ffbc70bc11b3efdab5f8462cf48e2d5de9822f3d17822",
         "src/core/branch-filter.ts": "637d444aa1b6cfb39b82b316cff15e82442f9c2846145694c540682252415b5f",
         "src/core/canonical-key.ts": "4e30aa106e26d34e36a129cf7302b069882677e75584f194c387c23042064414",
@@ -950,11 +950,11 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "b28314d29fd269c8295a8ab9e3441fa5489fa04d",
+      "head": "0dae488b90a0c2431e70964065dd98a559d214ac",
       "outcome": "updated",
-      "reason": "Applied Anthropic's prompt-audit procedure (claude-api shared/prompt-audit.md) to SKILL.md and all six references: removed cross-file duplicates in favor of single sources in SKILL.md, restated TanStack defaults, two shouted Never rules (rephrased with their reasons), an order-free setup step list (now prose, table kept), and the verify-before-handoff ritual (now Done-when completion criteria). skill_spec.md records the batch. No library fact, code sample, link target, anchor, frontmatter field or safety guardrail changed. Evidence: vp run skills-check passes; intent validate passes; tests/skills-maintenance.test.ts and tests/docs-release.test.ts 102 tests pass; words 11599 -> 11333.",
+      "reason": "Writing-for-agents pass on SKILL.md and all six references: leading words drain, safe identity, exact key, accumulated view, live view and local cleanup are defined once in SKILL.md and replace restated sequences in the references; description rewritten as a front-loaded activation pointer naming each branch once (purpose, library_version and sources unchanged); prohibitions rephrased as positive targets except credential, redaction and snapshot guardrails; co-location regrouping in cache-workflows, query-patterns, hydration-and-ssr and frameworks-and-hosts. skill_spec.md records the batch. No library fact, code sample, link target or anchor changed. Evidence: vp run skills-check passes; intent validate passes; tests/skills-maintenance.test.ts and tests/docs-release.test.ts 102 tests pass; git diff --check clean.",
       "evidence": [
-        "Changed: _artifacts/skill_spec.md, skills/effect-api-query/SKILL.md, skills/effect-api-query/references/cache-workflows.md, skills/effect-api-query/references/frameworks-and-hosts.md, skills/effect-api-query/references/http.md, skills/effect-api-query/references/hydration-and-ssr.md, skills/effect-api-query/references/query-patterns.md, skills/effect-api-query/references/rpc.md at b28314d29fd269c8295a8ab9e3441fa5489fa04d"
+        "Changed: _artifacts/skill_spec.md, _artifacts/skill_tree.yaml, skills/effect-api-query/SKILL.md, skills/effect-api-query/references/cache-workflows.md, skills/effect-api-query/references/frameworks-and-hosts.md, skills/effect-api-query/references/http.md, skills/effect-api-query/references/hydration-and-ssr.md, skills/effect-api-query/references/query-patterns.md, skills/effect-api-query/references/rpc.md at 0dae488b90a0c2431e70964065dd98a559d214ac"
       ]
     },
     "source:vite.config.ts": {

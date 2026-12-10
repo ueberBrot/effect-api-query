@@ -94,7 +94,7 @@ Keep `http` and `queryClient` for the app's lifetime. Call `http.dispose()` only
 
 For a declared security scheme, merge `HttpApiMiddleware.layerClientSecurity(Auth, "bearer", credential)` into the Layer. It encodes the credential where the scheme declares it. TypeScript rejects a Layer that lacks required client middleware. Use `transformClient` to change the `HttpClient`, for example to add headers, and `transformResponse` to wrap each response Effect.
 
-If the app owns an HttpApiClient, pass `client` and an optional `runtime` instead of `layer`. Pass a ManagedRuntime when the client, encoder, or decoder needs services. Release the client and runtime after cleanup. The SSE and NDJSON examples below use this form.
+If the app owns an HttpApiClient, pass `client` and an optional `runtime` instead of `layer`. Pass a ManagedRuntime when the client, encoder, or decoder needs services. Drain the tree before you release the client and runtime. The SSE and NDJSON examples below use this form.
 
 ## Tree and request semantics
 
@@ -108,7 +108,7 @@ Buffered endpoints without multipart support queries, pagination, and mutations.
 
 With `success: []`, ordinary and infinite queries cache `null`, metadata contains `data: null`, and mutations return the decoded `undefined`.
 
-For one SSE or NDJSON success, use `streamedOptions` for ordered history or `liveOptions` for the latest value. Each view has its own key and preserves decoded header wrappers. Set `maxChunks` for accumulated history or inherit it through policy. For SSE, place `sseOptions` beside `input` or set [leaf policy defaults](cache-workflows.md#assemble-contract-associated-policies). Match local overrides when building keys. A live stream that completes before its first value raises `EffectHttpApiQueryEmptyStreamError`. An abort follows native cancellation. Live queries convert a whole `undefined` to `null`.
+For one SSE or NDJSON success, use `streamedOptions` for the accumulated view or `liveOptions` for the live view. Each view has its own key and preserves decoded header wrappers. Set `maxChunks` for accumulated history or inherit it through policy. For SSE, place `sseOptions` beside `input` or set [leaf policy defaults](cache-workflows.md#assemble-contract-associated-policies). Match local overrides when building keys. A live stream that completes before its first value raises `EffectHttpApiQueryEmptyStreamError`. An abort follows native cancellation. Live queries convert a whole `undefined` to `null`.
 
 Use the Effect client directly for raw bytes, HTTP upgrades, mixed buffered and streamed successes, or streaming request payloads. The factory omits those endpoints, streamed successes with multipart inputs, and groups with no supported endpoints.
 
@@ -126,7 +126,7 @@ Select public headers before persistence or hydration. Raw header strings have n
 
 ## Consume decoded SSE
 
-Pass decoder options beside the request. The function takes a ready client and returns separate history and latest-value views. With a Layer-owned tree, call the same builders on the module-level tree.
+The function takes a ready client and returns separate accumulated and live views. With a Layer-owned tree, call the same builders on the module-level tree.
 
 ```ts
 import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";
@@ -216,7 +216,7 @@ Pass the options to native Query consumers. A record `{"id":"1"}` decodes to `{ 
 
 ## Multipart mutations
 
-The example's `users.upload` shows the call: pass `FormData` as `payload` with the other declared request parts. The client receives the original `FormData`. Mutation types and failures follow the ordinary contract. Leave these endpoints out of `keyEncoders` because their variables and files stay out of keys.
+The example's `users.upload` shows the call: pass `FormData` as `payload` with the other declared request parts. The client receives the original `FormData`. Mutation types and failures follow the ordinary contract. These endpoints need no `keyEncoders` entry, because their variables and files never enter keys.
 
 ## Key encoding
 
@@ -224,7 +224,7 @@ Default encoding uses the HTTP parse options for each labeled request part. It o
 
 Configure `keyEncoders: { groupId: { endpointId: encoder } }`, including for a top-level group. The encoder receives the complete decoded request. For queries, supply one for encoding services, opaque middleware, `Schema.Redacted` or `HttpApi.RedactedNames` input, or multiple payload alternatives. Runtime validation also requires an encoder when TypeScript merges alternatives that share one decoded type. For binary values, project to JSON, for example an array of bytes.
 
-Return strict JSON synchronously. Preserve body and content-type differences that affect results. Supply execution services separately through the Layer or the runner. Keep credentials in middleware and safe identity in the prefix.
+Return strict JSON synchronously. Preserve body and content-type differences that affect results. Supply execution services separately through the Layer or the runner. Keep credentials in middleware and a safe identity in the prefix.
 
 See [HTTP factory](https://ueberbrot.github.io/effect-api-query/reference/http-factory/) for endpoint support and [HTTP builders](https://ueberbrot.github.io/effect-api-query/reference/http-builders/) for shapes and failures.
 

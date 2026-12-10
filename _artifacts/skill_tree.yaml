@@ -16,7 +16,7 @@ skills:
       - references/cache-workflows.md
       - references/hydration-and-ssr.md
       - references/frameworks-and-hosts.md
-    description: "Use when integrating Effect RPC or HttpApi with TanStack Query through effect-api-query. Covers typed reads, writes, pagination, streams, cache filters and policies, and server-to-browser hydration. Use it to diagnose failures, cancellation, client lifetime, or reactive framework options."
+    description: "Effect RPC or HttpApi with TanStack Query through @ueberbrot/effect-api-query. Use when connecting a contract to TanStack Query; building reads, writes, pages, or streams; filtering, invalidating, or configuring the cache; hydrating server data in the browser; or diagnosing failures, cancellation, client lifetime, or reactive framework options."
     sources:
       - "**/examples/contracts/src/*.ts"
       - "**/examples/shared/http-workflows/*.ts*"

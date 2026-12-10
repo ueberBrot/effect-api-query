@@ -2,7 +2,7 @@
 
 ## Register native defaults and filters
 
-Build the QueryClient and utilities once per owner. Register global defaults, then prefixes from broad to specific. TanStack merges them in registration order. Omit a field to inherit it. Explicit `initialData: undefined` clears an inherited seed. `staleTime: 0` overrides freshness. Keep selection and input at the call site.
+Build the QueryClient and utilities once per owner and reuse them across renders. Register global defaults, then prefixes from broad to specific. TanStack merges them in registration order. Omit a field to inherit it. Explicit `initialData: undefined` clears an inherited seed. `staleTime: 0` overrides freshness. Keep selection and input at the call site.
 
 ```ts
 import { QueryClient } from "@tanstack/query-core";
@@ -61,13 +61,13 @@ export function userCache(
 }
 ```
 
+Hooks, observers, and `queryClient.query` apply selection. The cache retains decoded data. Set hashing through QueryClient global or prefix defaults and keep it stable. Per-call hashes are rejected. Streams fail with `UnsupportedQueryHash` if a default hash or cached identity conflicts. Retire the cache before changing hashing. Mutation keys and defaults are separate.
+
 Use `createQueryFilter` from the advanced subpath to bind a leaf and view to a projection into the actual key shape. By default, the projection takes the leaf's input. Annotate its parameter for a scalar or partial input. Return strict JSON. The helper copies and freezes it without running the constructor or filling defaults.
 
-`everyLocale` matches the encoded string ID for all locales. The concrete key fills in `locale: 'en'`. Match the output of the active encoder. Default HTTP keys keep request labels and lowercase headers. If an encoder returns only a scalar, use a broad prefix or exact key.
+`everyLocale` matches the encoded string ID for all locales. The exact key fills in `locale: 'en'`. Match the output of the active encoder. Default HTTP keys keep request labels and lowercase headers. If an encoder returns only a scalar, use a broad prefix or exact key.
 
-Use generated filters with native `invalidateQueries` or `cancelQueries`. The complete caller key prefix occupies one versioned segment, so roots and branches match the full namespace even when the original tuple contains objects or arrays. A view prefix covers every input and policy in that view. It is frozen and has no DataTag. Use exact generated keys for typed reads and writes. Stream keys include policy.
-
-Hooks, observers, and `queryClient.query` apply selection. The cache retains decoded data. Set hashing through QueryClient global or prefix defaults and keep it stable. Per-call hashes are rejected. Streams fail with `UnsupportedQueryHash` if a default hash or cached identity conflicts. Retire the cache before changing hashing. Mutation keys and defaults are separate.
+Use generated filters with native `invalidateQueries` or `cancelQueries`. The complete caller key prefix occupies one versioned segment, so roots and branches match the full namespace even when the original tuple contains objects or arrays. A view prefix covers every input and policy in that view. It is frozen and has no DataTag. Stream keys include policy.
 
 Pass `userReads` directly to `queryClient.invalidateQueries`. Root and branch filters use paths without constructing lazy leaves. Omit `exact` to include descendants. Within a branch, a view with no matching leaves selects nothing.
 
@@ -114,7 +114,7 @@ For the full example, see [defaults and policies](https://ueberbrot.github.io/ef
 
 Put view options beside `interceptors`. Mutations also accept `callbacks`. Use `paths` for descendants, such as `"users.get"` on the tree or `"get"` on the users branch. Configure a leaf directly when two HTTP nodes produce the same joined path. `configureUtils` returns frozen copies with the same keys and prepared-input owner.
 
-Configure once per owner and reuse across renders. Frozen subtrees can be shared when their settings stay the same. Empty policy and interceptor lists add nothing. Explicit undefined settings and callback modes still affect merging.
+Frozen subtrees can be shared when their settings stay the same. Empty policy and interceptor lists add nothing. Explicit undefined settings and callback modes still affect merging.
 
 This factory shares freshness and invalidates the affected reads after a mutation.
 
@@ -194,19 +194,15 @@ export function authorizedRename(
 }
 ```
 
-Leaf callbacks get the view's data and error types, or the mutation's result and variables. Use `QueryPolicy<typeof leaf, View>` or `MutationPolicy<typeof leaf>` for reusable policies. Shared tree and branch callbacks get `unknown` because their leaves can differ.
-
 Defaults apply from QueryClient to tree, branch, leaf, and call site. Keep input, selection, initial and placeholder data, page mapping, adapter controls, and optimistic context local. Set history controls in `streamed` to share them between options and keys.
 
-More specific mutation callbacks replace broader callbacks by default. Set `mutation.callbacks: "compose"` to run the shared callback first, then the narrower one. This applies to `onSuccess`, `onError`, and `onSettled`. A rejection stops the pair and follows TanStack's error handling. Define `onMutate` at the call site to retain its result type. A scope's composed callbacks remain active if a narrower scope uses replacement. An explicit JavaScript `undefined` callback override clears that callback's composed defaults.
+Leaf callbacks get the view's data and error types, or the mutation's result and variables. Use `QueryPolicy<typeof leaf, View>` or `MutationPolicy<typeof leaf>` for reusable policies. Shared tree and branch callbacks get `unknown` because their leaves can differ.
 
-Interceptors wrap every execution attempt, including retries. They run tree, branch, then leaf, with the first entry outermost. Call `next` at most once. For pagination it returns one page. Mutation interceptors also receive input, and a direct call has no native context. Forward the query signal. Skipped queries stay disabled.
+More specific mutation callbacks replace broader callbacks by default. Set `mutation.callbacks: "compose"` to run the shared callback first, then the narrower one. This applies to `onSuccess`, `onError`, and `onSettled`. A rejection stops the pair and follows TanStack's error handling. Define `onMutate` at the call site to retain its result type. A scope's composed callbacks remain active if a narrower scope uses replacement. An explicit JavaScript `undefined` callback override clears that callback's composed defaults. At one mutation scope, later callbacks replace earlier ones. The latest supplied mode applies to the merged policy.
 
-Repeated calls keep scope order. At the same scope, later policies win and earlier interceptors stay outermost.
+Interceptors wrap every execution attempt, including retries. They run tree, branch, then leaf, with the first entry outermost. Call `next` at most once. For pagination it returns one page. Mutation interceptors also receive input, and a direct call has no native context. Forward the query signal. Skipped queries stay disabled. Repeated calls keep scope order. At the same scope, later policies win and earlier interceptors stay outermost.
 
-At one mutation scope, later callbacks replace earlier ones. The latest supplied mode applies to the merged policy. Configured trees still fit consumers of the original type.
-
-Use `satisfies UtilsConfiguration<typeof tree>` to keep literal settings such as required retention in the type.
+Configured trees still fit consumers of the original type. Use `satisfies UtilsConfiguration<typeof tree>` to keep literal settings such as required retention in the type.
 
 Type-check a call with selection, conditional input, or local optimistic context. For bounded typed retries, use the [retry recipe](https://ueberbrot.github.io/effect-api-query/guides/retry-queries/).
 
@@ -241,7 +237,7 @@ A cursor records local acceptance of an invalidation request. Replay ordered eve
 
 ## Replace an owner in order
 
-Use safe identities in `keyPrefix`, including tenant, user, backend, session, or permission generation if they affect data. Keep credentials out of keys. To replace an owner after logout or a tenant switch, work in this order: capture and unmount the old owner, stop admission, cancel its queries, wait for accepted mutations and local cleanup, release its resources (await `dispose()` for a Layer-owned tree), then create, acquire, and mount the replacement.
+Put a safe identity in `keyPrefix` for each of tenant, user, backend, session, or permission generation that affects data. Keep credentials out of keys. To replace an owner after logout or a tenant switch, work in this order: capture and unmount the old owner, drain it, release its resources (await `dispose()` for a Layer-owned tree), then create, acquire, and mount the replacement.
 
 Remount consumers even when identity stays the same because hooks can retain the old QueryClient. Guard late commit, rollback, and settlement callbacks.
 
@@ -275,7 +271,7 @@ Call `setup.trackUtils(utils)` or `owner.trackUtils(utils)` once. This tracks th
 
 Use `owner.runMutation(() => mutation.mutateAsync(input))` to wait for the request and awaited callbacks. `trackUtils` drains an accepted mutation attempt through its interceptors. Use `networkMode: "always"` and `retry: false` for immediate attempts. Offline queues need an app policy. A custom `wrapRunner` call that starts after retirement rejects.
 
-Use `owner.commit` for synchronous late writes and `isActive()` for other side effects. Unmount, dispose, then acquire and mount the replacement. Disposal stops admission, cancels queries, waits for tracked work, clears caches, and releases acquired resources. Repeated calls share the result. It reports pending failures and attempts all releases. Borrowed resources stay open. A stalled finalizer delays disposal.
+Use `owner.commit` for synchronous late writes and `isActive()` for other side effects. Unmount, dispose, then acquire and mount the replacement. Disposal drains the owner (stops admission, cancels queries, and awaits tracked work), clears caches, and releases acquired resources. Repeated calls share the result. It reports pending failures and attempts all releases. Borrowed resources stay open. A stalled finalizer delays disposal.
 
 For custom work tracked with `runQuery`, forward the native signal. Disposal ignores ordinary interruption of cancelled work. Typed failures and finalizer defects still surface.
 

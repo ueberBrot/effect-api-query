@@ -73,7 +73,7 @@ export function useUser(id: number | undefined) {
 }
 ```
 
-HTTP uses the same pattern with decoded input. Query, metadata, streamed, and live builders retain native options when skipped. Keep the sentinel out of key builders, mutations, and inputless operations. Supply real input before manual refetch. Use ordinary hooks because Suspense and prefetch-only hooks reject skipped options.
+HTTP uses the same pattern with decoded input. Query, metadata, streamed, and live builders retain native options when skipped. Use the sentinel only as the `input` of an options builder for an operation that takes input. Supply real input before manual refetch. Use ordinary hooks because Suspense and prefetch-only hooks reject skipped options.
 
 ## Infinite queries
 
@@ -150,7 +150,7 @@ export function eventOptions(
 }
 ```
 
-History and latest values have separate keys. Observing both starts two executions.
+The accumulated and live views have separate keys. Observing both starts two executions.
 
 Set `maxChunks` directly for each key and options builder, or configure `streamed`. Different retention bounds and refetch modes use distinct entries. Unbounded retention with reset keeps the original unlimited-history key.
 
@@ -164,23 +164,15 @@ Choose a refetch mode for accumulated history.
 
 Set `publicationBatchSize` to a positive safe integer. The first event publishes immediately. Later values publish in order by batch. Completion or failure flushes a partial batch, except that `replace` publishes only on success. Cancellation discards pending events. Set `publicationMaxWaitMs` from 1 to 2,147,483,647 to flush a quiet batch from its oldest pending event. Omit it for count-only batching. Explicit deadlines and sizes above one change the key.
 
-Use `coalesceMs` only when each live emission is complete state. Use a whole number from 1 to 2,147,483,647 milliseconds. Each fetch publishes the first value immediately. The next value starts a fixed timer and subsequent values replace the pending snapshot. Completion or failure flushes it. Cancellation drops it and clears the timer. Scheduling can delay publication.
+Use `coalesceMs` only when each live emission is complete state. Use a whole number from 1 to 2,147,483,647 milliseconds. Each fetch publishes the first value immediately. The next value starts a fixed timer and subsequent values replace the pending snapshot. Completion or failure flushes it. Cancellation drops it and clears the timer. Scheduling can delay publication. Pass matching policy to `liveKey({ input, coalesceMs })` or `liveKey({ coalesceMs })` if inputless. Set `live.coalesceMs` to share this across keys and options. Omit the local value to inherit it. Pass `coalesceMs: undefined` to clear it. Explicit deadlines change the key. Pass the same local `sseOptions` for keys and options.
 
-Pass matching policy to `liveKey({ input, coalesceMs })` or `liveKey({ coalesceMs })` if inputless. Set `live.coalesceMs` to share this across keys and options. Omit the local value to inherit it. Pass `coalesceMs: undefined` to clear it. Explicit deadlines change the key. Pass the same local `sseOptions` for keys and options.
+An empty unseeded accumulated stream resolves to `[]`. An empty append keeps existing history. Empty reset and replace finish with `[]`. A live stream that completes before its first value raises the adapter's empty-stream error. Aborting before the first value follows native cancellation. Live keys, selectors, and initial data use the `null`-normalized type described in [type inference](#reuse-inferred-operation-types).
 
-An empty unseeded accumulated stream resolves to `[]`. An empty append keeps existing history. Empty reset and replace finish with `[]`. A live stream that completes before its first value raises the adapter's empty-stream error. Aborting before the first value follows native cancellation.
+The first publication makes an initial fetch successful while fetching continues. Ordinary cancellation closes the iterator and interrupts Effect. See [frameworks and hosts](frameworks-and-hosts.md) for Suspense limits. Imperative queries wait for stream completion. Hooks and observers see intermediate values. For server rendering, use [stream capture](hydration-and-ssr.md#capture-an-open-stream) to get a finite result and wait for local cleanup.
 
-Live keys, selectors, and initial data use the `null`-normalized type described in [type inference](#reuse-inferred-operation-types).
+The adapter publishes through public Query Core cache operations. Native reads, writes, observers, and sharing policies address the same entry. Structural sharing can reuse references while writes still notify the cache. Each publication uses a new array. Keep the values unchanged. The history bound counts elements after publication. An oversized seed can remain until new data publishes. Set byte and transport limits separately.
 
-The adapter publishes through public Query Core cache operations. Native reads, writes, observers, and sharing policies address the same entry.
-
-The first publication makes an initial fetch successful while fetching continues. Ordinary cancellation closes the iterator and interrupts Effect. See [frameworks and hosts](frameworks-and-hosts.md) for Suspense limits.
-
-Imperative queries wait for stream completion. Hooks and observers see intermediate values. For server rendering, use [stream capture](hydration-and-ssr.md#capture-an-open-stream) to get a finite result and wait for cleanup.
-
-The history bound counts elements after publication. An oversized seed can remain until new data publishes. Each publication uses a new array. Keep the values unchanged. Set byte and transport limits separately.
-
-Structural sharing can reuse references while writes still notify the cache. For complete state, use a live query. For ordered changes, use history. To change the producer's rate or sample events, transform the application stream.
+For complete state, use the live view. For ordered changes, use the accumulated view. To change the producer's rate or sample events, transform the application stream.
 
 ## Recover an application-owned stream
 
@@ -190,7 +182,7 @@ For opaque or structured cursors, supply `initialCursor` and `cursorPolicy: { ac
 
 `retryDelay(cause, attempt)` receives the full Cause after cleanup and a one-based retry count. Return `undefined` to stop with that Cause. Pair `isReplayExpired` with `onReplayExpired` to refresh state and return a matching cursor. `onGap` runs before accepting a jump. `onState` reports local state. Keep authentication, replay storage, and acknowledgements in the app.
 
-A refetch can start while the previous stream cleans up. Coordinate exclusive resources in the app and keep the client and runtime alive until finalizers finish.
+A refetch can start while the previous stream cleans up. Coordinate exclusive resources in the app and keep the client and runtime alive until local cleanup finishes.
 
 ## Trace stream consumption and cleanup
 
@@ -206,7 +198,7 @@ See [RPC builders](https://ueberbrot.github.io/effect-api-query/reference/genera
 
 For a reused input, call `prepareInput(leaf, input)` from `@ueberbrot/effect-api-query/advanced`. Pass the handle to the same leaf's query keys or ordinary, metadata, live, and streamed options. For HTTP, supply decoded request parts. Keep retained inputs unchanged. Build a fresh handle if request values change.
 
-Configured copies of a leaf share its handle owner. Other leaves and factory instances reject the handle. Use raw inputs for mutations and infinite page mappers. `InferInput` also describes raw input. Use hydration codecs to transfer data.
+Configured copies of a leaf share its handle owner. Other leaves and utility trees reject the handle. Use raw inputs for mutations and infinite page mappers. `InferInput` also describes raw input. Use hydration codecs to transfer data.
 
 ## Consume events without cache history
 
