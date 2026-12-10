@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "2e1372d82a82f12211d7a38e18a001e24a5fa0e70f0e0716c9b4837a0078f673",
+      "fingerprint": "c18d6c10013942b4e6dd28c3221674ae024e65a0f7dd7ce7329bd14ba75a2652",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "1ef9771c6e93568bf5dd9b826916603e9f2a80c82f784fac80bf88c8485b82bb",
@@ -399,7 +399,7 @@
         "tests/types/application-policy-contract.ts": "fe5415c2545424c3ad88126cdb51a4219f04beb80ba69f15b905bed6ffb8b96b",
         "tests/types/contract-hydration-contract.ts": "405dd639938c114d964b6208095baea3107c5085ad9dac652a756f8be481f865",
         "tests/types/docs-account-contract.ts": "fd40f86d7466bc6336a18cb95ee9bf6e85b2a7e5934e01d40af689224353eec4",
-        "tests/types/docs-client-lifecycle.ts": "c3ee9ab82670de38cfc268b8eefe451300669dd96736319aabf1fbf0adc8da7d",
+        "tests/types/docs-client-lifecycle.ts": "58bf0520b2ad80bf2fa98da90d159e258f434875540af1dbb4379d3f3234ffd7",
         "tests/types/docs-functionality.ts": "6eec6a122fe1b50a69f643cef1a79899aec2135305d10be9aba3c20b49365766",
         "tests/types/docs-handle-failures-log.ts": "5eb1823deec09ef8ff686c5720961f1ff40f499d081030bb48d78245f5805140",
         "tests/types/docs-handle-failures.ts": "0734e8fb68ac131a9f2001edbf56ad15ff60c5c8e1428afe93a1766cecbc1251",
@@ -488,16 +488,15 @@
         "tests/workflow-guards.test.ts": "c58c7a724833005d0518ba3e13fd7e73f8da3abca0474e356399e769bb650cb6",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "8e94736204a1474929cc8f38aa99c7ae2bb815da",
+      "head": "f3ef539a5cb4e16363f5188f79a44b7b77b17db8",
       "outcome": "no-change",
-      "reason": "This pass only restructures test infrastructure: shared fixtures under tests/fixtures (in-process server, stub and unused clients, scoped QueryClient, watch contract, git sandbox, hydration round trip, stream finalizer styles), an await-using example server fixture, and four seeded property tests. src/, public signatures, keys, codecs, and documented behavior are unchanged, so the shipped guidance stays accurate.",
+      "reason": "tests/types/docs-client-lifecycle.ts now loads the real Vite client types with a reference directive instead of declaring its own ImportMeta.hot, which conflicted under effect-check (TS2717). The docs excerpt and shipped guidance are unchanged. Evidence: vp run effect-check, api-types and check pass; docs-examples 29 pass.",
       "evidence": [
-        "git diff 7c9cf1f..HEAD -- src is empty",
-        "vp test --run passes 1206 tests, up from 1202, with no test removed"
+        "Changed: tests/types/docs-client-lifecycle.ts at f3ef539a5cb4e16363f5188f79a44b7b77b17db8"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "956326572ca783a61aeffaf6a2ff5c307b80595d8bdf0f3ffebddc4a09145181",
+      "fingerprint": "e808c2bab7a558fc00582f58031bc4f99dab0f18b815abefae398db7f0fd48c9",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "1ef9771c6e93568bf5dd9b826916603e9f2a80c82f784fac80bf88c8485b82bb",
@@ -896,7 +895,7 @@
         "tests/types/application-policy-contract.ts": "fe5415c2545424c3ad88126cdb51a4219f04beb80ba69f15b905bed6ffb8b96b",
         "tests/types/contract-hydration-contract.ts": "405dd639938c114d964b6208095baea3107c5085ad9dac652a756f8be481f865",
         "tests/types/docs-account-contract.ts": "fd40f86d7466bc6336a18cb95ee9bf6e85b2a7e5934e01d40af689224353eec4",
-        "tests/types/docs-client-lifecycle.ts": "c3ee9ab82670de38cfc268b8eefe451300669dd96736319aabf1fbf0adc8da7d",
+        "tests/types/docs-client-lifecycle.ts": "58bf0520b2ad80bf2fa98da90d159e258f434875540af1dbb4379d3f3234ffd7",
         "tests/types/docs-functionality.ts": "6eec6a122fe1b50a69f643cef1a79899aec2135305d10be9aba3c20b49365766",
         "tests/types/docs-handle-failures-log.ts": "5eb1823deec09ef8ff686c5720961f1ff40f499d081030bb48d78245f5805140",
         "tests/types/docs-handle-failures.ts": "0734e8fb68ac131a9f2001edbf56ad15ff60c5c8e1428afe93a1766cecbc1251",
@@ -985,10 +984,12 @@
         "tests/workflow-guards.test.ts": "c58c7a724833005d0518ba3e13fd7e73f8da3abca0474e356399e769bb650cb6",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "8e94736204a1474929cc8f38aa99c7ae2bb815da",
+      "head": "f3ef539a5cb4e16363f5188f79a44b7b77b17db8",
       "outcome": "no-change",
-      "reason": "No consumer concept, task, or failure mode changed. The domain map, skill spec, and skill tree describe library behavior, and this pass touches only tests, examples tests, and test configuration.",
-      "evidence": ["git diff 7c9cf1f..HEAD -- src _artifacts skills is empty"]
+      "reason": "tests/types/docs-client-lifecycle.ts now loads the real Vite client types with a reference directive instead of declaring its own ImportMeta.hot, which conflicted under effect-check (TS2717). The docs excerpt and shipped guidance are unchanged. Evidence: vp run effect-check, api-types and check pass; docs-examples 29 pass.",
+      "evidence": [
+        "Changed: tests/types/docs-client-lifecycle.ts at f3ef539a5cb4e16363f5188f79a44b7b77b17db8"
+      ]
     },
     "source:vite.config.ts": {
       "fingerprint": "536096c3287dda21e8e734d7d6d997f14e94e230e30c770be949449414e405bc",
