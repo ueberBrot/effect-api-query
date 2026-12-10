@@ -1,22 +1,14 @@
-import { execFileSync, spawnSync } from "node:child_process";
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, readFileSync } from "node:fs";
 import nodePath from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { fixtureGitEnvironment } from "./fixtures/git-environment";
+import {
+  fixtureGitEnvironment,
+  makeGitSandbox,
+} from "./fixtures/git-environment";
 
-const repository = nodePath.resolve(import.meta.dirname, "..");
-const fixture = mkdtempSync(nodePath.join(tmpdir(), "skills-maintenance-"));
 const workflow = ".github/workflows/ci.yml";
 const reviewState = ".intent/review-state.json";
 const skill = "skills/maintenance-fixture/SKILL.md";
@@ -27,14 +19,18 @@ const environment = (overrides: NodeJS.ProcessEnv = {}) => ({
   INTENT_REVIEW_BASE: "",
   ...overrides,
 });
-const run = (cwd: string, command: string, args: string[]) =>
-  execFileSync(command, args, {
-    cwd,
-    encoding: "utf-8",
-    env: environment(),
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-const git = (cwd: string, ...args: string[]) => run(cwd, "git", args);
+const {
+  repository,
+  fixture,
+  run,
+  git,
+  read,
+  write,
+  commit,
+  init,
+  withCheckout,
+  dispose,
+} = makeGitSandbox("skills-maintenance", environment());
 const intent = (cwd: string, ...args: string[]) =>
   run(cwd, "vp", ["exec", "intent", "maintainer", ...args]);
 const check = (cwd: string, env: NodeJS.ProcessEnv = {}) =>
@@ -43,15 +39,6 @@ const check = (cwd: string, env: NodeJS.ProcessEnv = {}) =>
     encoding: "utf-8",
     env: environment(env),
   });
-const read = (cwd: string, file: string) =>
-  readFileSync(nodePath.join(cwd, file), "utf-8");
-const write = (cwd: string, file: string, content: string) => {
-  writeFileSync(nodePath.join(cwd, file), content);
-};
-const commit = (cwd: string) => {
-  git(cwd, "add", ".");
-  git(cwd, "-c", "core.hooksPath=/dev/null", "commit", "-m", "Fixture");
-};
 const changeWorkflow = (cwd: string) => {
   write(
     cwd,
@@ -60,33 +47,10 @@ const changeWorkflow = (cwd: string) => {
   );
   commit(cwd);
 };
-const withCheckout = (test: (cwd: string) => void) => {
-  const cwd = mkdtempSync(nodePath.join(tmpdir(), "skills-maintenance-case-"));
-  try {
-    git(cwd, "clone", "--shared", fixture, ".");
-    git(cwd, "config", "user.name", "Maintenance test");
-    git(cwd, "config", "user.email", "maintenance-test@example.invalid");
-    symlinkSync(
-      nodePath.join(repository, "node_modules"),
-      nodePath.join(cwd, "node_modules")
-    );
-    test(cwd);
-  } finally {
-    rmSync(cwd, { recursive: true, force: true });
-  }
-};
-
 describe("Intent maintenance validation", () => {
   beforeAll(() => {
-    git(fixture, "init", "--initial-branch=main");
-    git(fixture, "config", "user.name", "Maintenance test");
-    git(fixture, "config", "user.email", "maintenance-test@example.invalid");
+    init();
     git(fixture, "config", "core.hooksPath", "/dev/null");
-    symlinkSync(
-      nodePath.join(repository, "node_modules"),
-      nodePath.join(fixture, "node_modules")
-    );
-    write(fixture, ".gitignore", "node_modules\n.vite\n");
     write(
       fixture,
       "package.json",
@@ -173,9 +137,7 @@ describe("Intent maintenance validation", () => {
     intent(fixture, "check");
   }, 30_000);
 
-  afterAll(() => {
-    rmSync(fixture, { recursive: true, force: true });
-  });
+  afterAll(dispose);
 
   it("rejects an unreviewed CI-only change and passes after an explicit reasoned review", () => {
     withCheckout((cwd) => {

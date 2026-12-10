@@ -1,46 +1,38 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
-  readFileSync,
   rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import nodePath from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { fixtureGitEnvironment } from "./fixtures/git-environment";
+import {
+  fixtureGitEnvironment,
+  makeGitSandbox,
+} from "./fixtures/git-environment";
 
-const repository = nodePath.resolve(import.meta.dirname, "..");
-const fixture = mkdtempSync(nodePath.join(tmpdir(), "version-packages-"));
 const fixtureEnv = fixtureGitEnvironment();
-const run = (cwd: string, command: string, args: string[]) =>
-  execFileSync(command, args, {
-    cwd,
-    env: fixtureEnv,
-    encoding: "utf-8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-const git = (cwd: string, ...args: string[]) => run(cwd, "git", args);
+const {
+  repository,
+  fixture,
+  run,
+  git,
+  read,
+  write,
+  commit,
+  init,
+  withCheckout,
+  dispose,
+} = makeGitSandbox("version-packages", fixtureEnv);
 const intent = (cwd: string, ...args: string[]) =>
   run(cwd, "vp", ["exec", "intent", "maintainer", ...args]);
-const commit = (cwd: string) => {
-  git(cwd, "add", ".");
-  git(cwd, "-c", "core.hooksPath=/dev/null", "commit", "-m", "Fixture");
-};
-const write = (cwd: string, file: string, content: string) => {
-  writeFileSync(nodePath.join(cwd, file), content);
-};
-const read = (cwd: string, file: string) =>
-  readFileSync(nodePath.join(cwd, file), "utf-8");
-
 const version = (cwd: string, env?: NodeJS.ProcessEnv) =>
   env
     ? spawnSync("node", ["scripts/version-packages.mts"], {
@@ -72,32 +64,9 @@ const withCommand = (cwd: string, command: "git" | "vp", script: string) => {
   };
 };
 
-const withCheckout = (test: (cwd: string) => void) => {
-  const cwd = mkdtempSync(nodePath.join(tmpdir(), "version-packages-case-"));
-  try {
-    git(cwd, "clone", "--shared", fixture, ".");
-    git(cwd, "config", "user.name", "Release test");
-    git(cwd, "config", "user.email", "release-test@example.invalid");
-    symlinkSync(
-      nodePath.join(repository, "node_modules"),
-      nodePath.join(cwd, "node_modules")
-    );
-    test(cwd);
-  } finally {
-    rmSync(cwd, { recursive: true, force: true });
-  }
-};
-
 describe("Changesets Intent review integration", () => {
   beforeAll(() => {
-    git(fixture, "init", "--initial-branch=main");
-    git(fixture, "config", "user.name", "Release test");
-    git(fixture, "config", "user.email", "release-test@example.invalid");
-    symlinkSync(
-      nodePath.join(repository, "node_modules"),
-      nodePath.join(fixture, "node_modules")
-    );
-    write(fixture, ".gitignore", "node_modules\n.vite\n");
+    init();
     const script = /"version-packages":\s*"(?<script>[^"]+)"/u.exec(
       read(repository, "package.json")
     )?.groups?.["script"];
@@ -215,9 +184,7 @@ describe("Changesets Intent review integration", () => {
     intent(fixture, "check");
   }, 30_000);
 
-  afterAll(() => {
-    rmSync(fixture, { recursive: true, force: true });
-  });
+  afterAll(dispose);
 
   it("records the generated release before and after committing, with explicit and default bases", () => {
     withCheckout((cwd) => {
