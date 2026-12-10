@@ -2,6 +2,7 @@
 import { makeExampleWebHandler } from "@effect-api-query/server/web-handler";
 import { describe, expect, it } from "@effect/vitest";
 import { Deferred, Effect, Layer, Schema } from "effect";
+import { HttpStatus } from "effect/http";
 
 import { ExampleDomain } from "../src/domain.ts";
 
@@ -65,14 +66,14 @@ describe("example buffered RPC limits", () => {
         const refused = yield* Effect.promise(
           async () => await handle(postRpc(batch))
         );
-        expect(refused.status).toBe(413);
+        expect(refused.status).toBe(HttpStatus.fromLiteral("PayloadTooLarge"));
         expect(calls).toBe(0);
 
         const allowed = yield* Effect.promise(
           async () =>
             await handle(postRpc(batch.slice(0, maxBufferedRpcOperations)))
         );
-        expect(allowed.status).toBe(200);
+        expect(allowed.status).toBe(HttpStatus.fromLiteral("OK"));
         const replies = yield* readReplies(allowed);
         expect(replies).toHaveLength(maxBufferedRpcOperations);
         expect(calls).toBe(maxBufferedRpcOperations);
@@ -109,7 +110,7 @@ describe("example buffered RPC limits", () => {
         const send = Effect.promise(async () => await handle(postRpc(batch)));
 
         const initial = yield* send;
-        expect(initial.status).toBe(200);
+        expect(initial.status).toBe(HttpStatus.fromLiteral("OK"));
         const baseline = yield* Effect.promise(
           async () => await initial.arrayBuffer()
         );
@@ -121,7 +122,7 @@ describe("example buffered RPC limits", () => {
         const secondReplyPadding = fill + "a".repeat(remainder);
         padding = [fill, secondReplyPadding];
         const exact = yield* send;
-        expect(exact.status).toBe(200);
+        expect(exact.status).toBe(HttpStatus.fromLiteral("OK"));
         const bytes = yield* Effect.promise(
           async () => await exact.clone().arrayBuffer()
         );
@@ -134,7 +135,7 @@ describe("example buffered RPC limits", () => {
         );
         const message = yield* Effect.promise(async () => await refused.text());
         expect({ status: refused.status, message }).toStrictEqual({
-          status: 413,
+          status: HttpStatus.fromLiteral("PayloadTooLarge"),
           message: "RPC response exceeds the byte limit",
         });
       })
@@ -182,13 +183,13 @@ describe("example buffered RPC limits", () => {
               ])
             )
         );
-        expect(received.status).toBe(413);
+        expect(received.status).toBe(HttpStatus.fromLiteral("PayloadTooLarge"));
         yield* Deferred.await(finished);
 
         const subsequent = yield* Effect.promise(
           async () => await handle(postRpc(rpc(2, "diagnostics.ping")))
         );
-        expect(subsequent.status).toBe(200);
+        expect(subsequent.status).toBe(HttpStatus.fromLiteral("OK"));
         const replies = yield* readReplies(subsequent);
         expect(replies).toStrictEqual([
           {

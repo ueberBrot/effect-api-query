@@ -4,6 +4,7 @@ import { startExampleRpcServer } from "@effect-api-query/server";
 import { makeExampleHost } from "@effect-api-query/server/web-handler";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Exit, Fiber } from "effect";
+import { HttpStatus } from "effect/http";
 import { TestClock } from "effect/testing";
 
 import { openOperationSession } from "./fixtures/operation-session.ts";
@@ -136,7 +137,7 @@ describe("example operation ownership", () => {
         }).toStrictEqual({
           status: "operation-not-found",
           cancel: "operation-not-found",
-          http: 404,
+          http: HttpStatus.fromLiteral("NotFound"),
           cacheControl: "no-store",
         });
 
@@ -199,7 +200,7 @@ describe("example operation ownership", () => {
           );
           return response.status;
         });
-        expect(deleteStatus).toBe(401);
+        expect(deleteStatus).toBe(HttpStatus.fromLiteral("Unauthorized"));
 
         yield* TestClock.adjust("30 minutes");
         const renewed = yield* Effect.promise(

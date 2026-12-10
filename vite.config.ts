@@ -301,6 +301,8 @@ export default defineConfig({
           "examples/server/src/server-local-rpc.ts",
           "examples/server/src/server.ts",
           "examples/server/src/web-handler.ts",
+          "examples/server/src/caller.ts",
+          "examples/server/tests/fixtures/operation-session.ts",
           "examples/server/tests/fixtures/websocket-server.ts",
           "examples/server/tests/http-api.test.ts",
           "examples/server/tests/rpc-transport-overhead.test.ts",

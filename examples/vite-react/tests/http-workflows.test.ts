@@ -9,6 +9,7 @@ import { shareReadings } from "@effect-api-query/shared/http-workflows/sharing.t
 import { MutationObserver } from "@tanstack/query-core";
 import { findDeclaredError } from "@ueberbrot/effect-api-query";
 import { Cause, Deferred, Effect, Option, Result } from "effect";
+import { HttpStatus } from "effect/http";
 import { describe, expect, it } from "vite-plus/test";
 
 import { startScoped } from "../../server/tests/fixtures/example-server.ts";
@@ -163,7 +164,7 @@ describe("runnable HTTP workflows", () => {
         method: "POST",
         body: oversized,
       });
-      expect(response.status).toBe(413);
+      expect(response.status).toBe(HttpStatus.fromLiteral("PayloadTooLarge"));
     });
   });
 

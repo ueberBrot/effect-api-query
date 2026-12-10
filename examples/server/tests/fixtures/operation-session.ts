@@ -1,4 +1,5 @@
 import { operationSessionPath } from "@effect-api-query/contracts";
+import { HttpStatus } from "effect/http";
 
 export const openOperationSession = async (
   origin: string,
@@ -16,7 +17,10 @@ export const openOperationSession = async (
     })
   );
   const session = response.headers.get("set-cookie")?.split(";")[0];
-  if (response.status !== 204 || session === undefined) {
+  if (
+    response.status !== HttpStatus.fromLiteral("NoContent") ||
+    session === undefined
+  ) {
     throw new Error("Expected an operation session");
   }
   const sessionFetch: typeof fetch = async (input, init) => {

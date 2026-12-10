@@ -4,6 +4,7 @@ import { makeExampleRpcClient } from "@effect-api-query/contracts/client";
 import { makeExampleHost } from "@effect-api-query/server/web-handler";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Exit, Fiber, Option, Schema, Scope } from "effect";
+import { HttpStatus } from "effect/http";
 import { TestClock } from "effect/testing";
 
 import { VerifiedCaller } from "../src/caller.ts";
@@ -400,7 +401,7 @@ describe("example operation limits", () => {
           longHttpId: 400,
           longPathId: 404,
           valid: 200,
-          status: 200,
+          status: HttpStatus.fromLiteral("OK"),
         });
 
         const attempts = [];
@@ -429,7 +430,7 @@ describe("example operation limits", () => {
             network["diagnostics.slow"]({ durationMs: 0 })
           ),
         }).toStrictEqual({
-          status: 503,
+          status: HttpStatus.fromLiteral("ServiceUnavailable"),
           cacheControl: "no-store",
           rpc: "operation-capacity-exceeded",
         });

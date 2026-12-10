@@ -4,7 +4,12 @@ import { isIPv6 } from "node:net";
 import { NodeHttpServer } from "@effect/platform-node";
 import { Effect, Option, Schema } from "effect";
 import type { Layer } from "effect";
-import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
+import {
+  HttpEffect,
+  HttpServerRequest,
+  HttpServerResponse,
+  HttpStatus,
+} from "effect/http";
 
 import type { ExampleDomain } from "./domain.ts";
 import { makeExampleWebHandler, maxRequestBodyBytes } from "./web-handler.ts";
@@ -127,7 +132,9 @@ export const startExampleRpcServer = Effect.fn(
         url.value.username !== "" ||
         url.value.password !== ""
       ) {
-        return HttpServerResponse.empty({ status: 400 });
+        return HttpServerResponse.empty({
+          status: HttpStatus.fromLiteral("BadRequest"),
+        });
       }
       const path = url.value.pathname;
       const isRpcPath = path === "/rpc" || path === "/rpc/";
@@ -140,11 +147,13 @@ export const startExampleRpcServer = Effect.fn(
       if (request.method === "OPTIONS" && (isRpcPath || isHttpPath)) {
         return HttpServerResponse.empty({
           headers: corsHeaders(allowedOrigins, origin, isHttpPath) ?? {},
-          status: 204,
+          status: HttpStatus.fromLiteral("NoContent"),
         });
       }
       if (!(request.method === "POST" && isRpcPath) && !isHttpPath) {
-        return HttpServerResponse.empty({ status: 404 });
+        return HttpServerResponse.empty({
+          status: HttpStatus.fromLiteral("NotFound"),
+        });
       }
 
       const response =
@@ -153,7 +162,7 @@ export const startExampleRpcServer = Effect.fn(
         Number(request.headers["content-length"]) > maxRequestBodyBytes
           ? HttpServerResponse.empty({
               headers: { "cache-control": "no-store" },
-              status: 413,
+              status: HttpStatus.fromLiteral("PayloadTooLarge"),
             })
           : yield* api;
       const headers = corsHeaders(

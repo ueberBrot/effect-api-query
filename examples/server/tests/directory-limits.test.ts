@@ -3,7 +3,7 @@ import { directoryLimits, exampleHttpApi } from "@effect-api-query/contracts";
 import { makeExampleRpcClient } from "@effect-api-query/contracts/client";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Exit } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, HttpStatus } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { TestClock } from "effect/testing";
 
@@ -175,7 +175,7 @@ describe("example directory limits", () => {
               body: JSON.stringify(invalid),
             })
         );
-        expect(response.status).toBe(400);
+        expect(response.status).toBe(HttpStatus.fromLiteral("BadRequest"));
       }
       expect(yield* http.users.list()).toHaveLength(12);
       expect(yield* http.users.create({ payload: longestUser })).toMatchObject(

@@ -81,8 +81,8 @@ export const workflowsApi = HttpApi.make("WorkflowsApi")
         payload: Schema.Struct({ title: Schema.String }),
         success: Document,
         error: [
-          RevisionConflict.pipe(HttpApiSchema.status(412)),
-          TitleRejected.pipe(HttpApiSchema.status(422)),
+          RevisionConflict.pipe(HttpApiSchema.status("PreconditionFailed")),
+          TitleRejected.pipe(HttpApiSchema.status("UnprocessableEntity")),
         ],
       }).middleware(ExampleHttpAuthorization)
     ),
