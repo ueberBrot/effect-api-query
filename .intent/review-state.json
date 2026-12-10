@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "9e4105f3683bb275b385a04ee67a85f1af8fd7c0e6fd2a3c9554ae9d6ed666b1",
+      "fingerprint": "872e974a3aef8665ae0bcac39e24414cc4066f2411554c3c4f611546d473acc4",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "3cf37638fe917611178d60cc3c520535c388b4ab60f84d93f456adabff6644b4",
@@ -32,7 +32,7 @@
         "apps/docs/src/content/docs/guides/handle-failures.md": "03c93eb5a07b3b15d0f1d1339d1e1c9159493319e72a3daf3a498e6683cb39cd",
         "apps/docs/src/content/docs/guides/http-metadata.md": "e07f1aab249005e6c4008c47ee90f0c73590513610cde475348fb5a98deb7147",
         "apps/docs/src/content/docs/guides/http-queries-and-mutations.md": "8a8b390f98a016b1266b8a89d6724be26133834ac5532cc3a354ac6ac81f547d",
-        "apps/docs/src/content/docs/guides/hydrate-query-views.md": "1044de32664a92ad7ff306309985d3f57406765986eb0298c5c83f77068ee9e7",
+        "apps/docs/src/content/docs/guides/hydrate-query-views.md": "038cf0abbb1139c939b0a9439b747924e589b4a6cd5db57d53b323c38d12c5de",
         "apps/docs/src/content/docs/guides/hydrate-unary-data.md": "3223a2d8d48fb8535ac8a293dc77fd898d176df750ecca5eb53cad5a3767b0ad",
         "apps/docs/src/content/docs/guides/loader-descriptors.md": "a99846a7d3371a5d1319bef71550c2663d988087f0fe11a98f341ebed014e67e",
         "apps/docs/src/content/docs/guides/mutations.md": "46841822ce1b757903a6aa12d3bd4e7e61ec7fd006c95fe08a4f8a0e207caecb",
@@ -246,7 +246,7 @@
         "skills/effect-api-query/references/cache-workflows.md": "68c79d3ebdc647297b660848dc4bebd26ef899e129fdb6ba52e3c51597e4ee6c",
         "skills/effect-api-query/references/frameworks-and-hosts.md": "c03a2b373c934f9f811ce643eecf1f868511065e05a4b97c3d98ea61e97189d0",
         "skills/effect-api-query/references/http.md": "3a063066c4d15ed7ede811e0d01a4375c3534c1830c935f2aae36c443bb3e519",
-        "skills/effect-api-query/references/hydration-and-ssr.md": "8abd781b39bdec1edc959a260a0a889999a28a96d22cb357d4be3bdf541da925",
+        "skills/effect-api-query/references/hydration-and-ssr.md": "28e72c540033df7ea10831f7fa874d371af82d7bb817ee0989df6c578c039881",
         "skills/effect-api-query/references/query-patterns.md": "05827e2f9cfca822e21de062b41f4b583b691a1f096190a0bd0ecc8cbb057508",
         "skills/effect-api-query/references/rpc.md": "d5e18546bdeae7a19a855b0c56a883fda950e5067377a280e75c5070570d3d8a",
         "src/advanced.ts": "3109fc7a07807a419d4ffbc70bc11b3efdab5f8462cf48e2d5de9822f3d17822",
@@ -471,17 +471,17 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "d7947f9dfde50e6e2bee16fee1440c7953276f86",
+      "head": "2347edf11c8a8a3c87e8c8e3a332269fbc08c7a9",
       "outcome": "updated",
-      "reason": "Query Core 5.108.1 requires getNextPageParam for infinite execution and the peer floor is now 5.108.4; references/cache-workflows.md now says hand-written infinite options for queryEffects need getNextPageParam. Generated infinite options already carry it. Hydration of JSON strings whose encoding passes through Schema.Unknown is accepted again, which matches the hydration reference.",
+      "reason": "references/hydration-and-ssr.md now states that an HttpApiSchema.encodeToWithHeaders success is derived from its decoded type, because Effect builds that schema with Schema.toType(self) and drops field encodings; a Schema.Unknown field there needs a codec override.",
       "evidence": [
-        "tests/query-effects.test.ts prefetchInfinite case passes getNextPageParam",
-        "tests/contract-hydration.test.ts: derives a JSON string whose encoding passes through Schema.Unknown (red before the fix, green after)",
-        "vp run check passes; vp test 89 files / 1151 tests pass; vp run effect-compatibility passes Effect 4.2.0 with Query Core 5.108.4 under TSRS 7.1.0-beta.tsrs4 and TypeScript 5.9.3; api-types, fallow, docs-check and skills-check pass"
+        "node_modules/effect/src/http-api/HttpApiSchema.ts:1256 decodeTo(Schema.toType(self))",
+        "probe: Struct({ value: Schema.Json.pipe(Schema.decodeTo(Schema.Unknown)) }).pipe(encodeToWithHeaders(...)) has no field encoding on its type node",
+        "tests/docs-examples.test.ts 26 pass; vp run check passes; vp test 1151 pass"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "fc1b8d6e020dee6b6376fcf66c80f90cb703d7533517c478b3ae235745b477a8",
+      "fingerprint": "fbe425c62097609aa137b9edc3cb5221be64ebf00ab62d8aaf76218fcfa3dc61",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "3cf37638fe917611178d60cc3c520535c388b4ab60f84d93f456adabff6644b4",
@@ -513,7 +513,7 @@
         "apps/docs/src/content/docs/guides/handle-failures.md": "03c93eb5a07b3b15d0f1d1339d1e1c9159493319e72a3daf3a498e6683cb39cd",
         "apps/docs/src/content/docs/guides/http-metadata.md": "e07f1aab249005e6c4008c47ee90f0c73590513610cde475348fb5a98deb7147",
         "apps/docs/src/content/docs/guides/http-queries-and-mutations.md": "8a8b390f98a016b1266b8a89d6724be26133834ac5532cc3a354ac6ac81f547d",
-        "apps/docs/src/content/docs/guides/hydrate-query-views.md": "1044de32664a92ad7ff306309985d3f57406765986eb0298c5c83f77068ee9e7",
+        "apps/docs/src/content/docs/guides/hydrate-query-views.md": "038cf0abbb1139c939b0a9439b747924e589b4a6cd5db57d53b323c38d12c5de",
         "apps/docs/src/content/docs/guides/hydrate-unary-data.md": "3223a2d8d48fb8535ac8a293dc77fd898d176df750ecca5eb53cad5a3767b0ad",
         "apps/docs/src/content/docs/guides/loader-descriptors.md": "a99846a7d3371a5d1319bef71550c2663d988087f0fe11a98f341ebed014e67e",
         "apps/docs/src/content/docs/guides/mutations.md": "46841822ce1b757903a6aa12d3bd4e7e61ec7fd006c95fe08a4f8a0e207caecb",
@@ -727,7 +727,7 @@
         "skills/effect-api-query/references/cache-workflows.md": "68c79d3ebdc647297b660848dc4bebd26ef899e129fdb6ba52e3c51597e4ee6c",
         "skills/effect-api-query/references/frameworks-and-hosts.md": "c03a2b373c934f9f811ce643eecf1f868511065e05a4b97c3d98ea61e97189d0",
         "skills/effect-api-query/references/http.md": "3a063066c4d15ed7ede811e0d01a4375c3534c1830c935f2aae36c443bb3e519",
-        "skills/effect-api-query/references/hydration-and-ssr.md": "8abd781b39bdec1edc959a260a0a889999a28a96d22cb357d4be3bdf541da925",
+        "skills/effect-api-query/references/hydration-and-ssr.md": "28e72c540033df7ea10831f7fa874d371af82d7bb817ee0989df6c578c039881",
         "skills/effect-api-query/references/query-patterns.md": "05827e2f9cfca822e21de062b41f4b583b691a1f096190a0bd0ecc8cbb057508",
         "skills/effect-api-query/references/rpc.md": "d5e18546bdeae7a19a855b0c56a883fda950e5067377a280e75c5070570d3d8a",
         "src/advanced.ts": "3109fc7a07807a419d4ffbc70bc11b3efdab5f8462cf48e2d5de9822f3d17822",
@@ -952,14 +952,13 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "d7947f9dfde50e6e2bee16fee1440c7953276f86",
+      "head": "2347edf11c8a8a3c87e8c8e3a332269fbc08c7a9",
       "outcome": "no-change",
-      "reason": "The domain map failure mode for the implicit JSON fallback, the skill spec batch entry, and the skill tree mappings stay accurate: the fallback check still reads the source schema, now following the serialized end of each encoding chain.",
+      "reason": "The domain map failure mode for the implicit JSON fallback, the skill spec entry, and the skill tree stay accurate; the encodeToWithHeaders behavior predates this batch and only its documentation changed.",
       "evidence": [
         "_artifacts/domain_map.yaml",
         "_artifacts/skill_spec.md",
-        "_artifacts/skill_tree.yaml",
-        "vp run check passes; vp test 89 files / 1151 tests pass; vp run effect-compatibility passes Effect 4.2.0 with Query Core 5.108.4 under TSRS 7.1.0-beta.tsrs4 and TypeScript 5.9.3; api-types, fallow, docs-check and skills-check pass"
+        "_artifacts/skill_tree.yaml"
       ]
     },
     "source:vite.config.ts": {
