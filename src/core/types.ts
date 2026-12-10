@@ -97,6 +97,26 @@ export type KeyBuilder<Input, Key, Inputless extends boolean> = [
   ? () => Key
   : (options: { readonly input: Input | PreparedInput<Input> }) => Key;
 
+export type PolicyKeyBuilder<Input, Key, Inputless extends boolean, Policy> = [
+  Inputless,
+] extends [true]
+  ? (...policy: BuilderArguments<Policy, Policy>) => Key
+  : (options: { readonly input: Input | PreparedInput<Input> } & Policy) => Key;
+
+export type ViewQueryKey<
+  OperationKey extends readonly JsonValue[],
+  Inputless extends boolean,
+  Data,
+  Error,
+  PolicySlots extends readonly unknown[] = [],
+> = DataTag<
+  [Inputless] extends [true]
+    ? readonly [...OperationKey, ...PolicySlots]
+    : readonly [...OperationKey, unknown, ...PolicySlots],
+  Data,
+  Error
+>;
+
 export type DirectArgs<
   Input,
   Inputless extends boolean,
@@ -536,11 +556,7 @@ export type InfiniteQueryKey<
   OperationKey extends readonly JsonValue[],
   PageParam = unknown,
   Inputless extends boolean = void extends Input ? true : false,
-> = DataTag<
-  Inputless extends true ? OperationKey : readonly [...OperationKey, unknown],
-  InfiniteData<Data, PageParam>,
-  Error
->;
+> = ViewQueryKey<OperationKey, Inputless, InfiniteData<Data, PageParam>, Error>;
 
 export type MappedInfiniteInput<
   Input,

@@ -1,4 +1,4 @@
-import type { DataTag, QueryKey } from "@tanstack/query-core";
+import type { QueryKey } from "@tanstack/query-core";
 import type {
   Context,
   Effect,
@@ -35,12 +35,14 @@ import type {
   KeyPrefixOption,
   OptionalKeyPrefix,
   PathsFromTags,
+  PolicyKeyBuilder,
   QueryData,
   RunnerRequirement,
   MutationBuilder,
   StreamedPolicyOptions,
   LivePolicyOptions,
   utilityPaths,
+  ViewQueryKey,
 } from "../core/types";
 import type {
   EffectRpcQueryConfigError,
@@ -177,10 +179,9 @@ export type ConcreteQueryKey<
   Prefix extends readonly JsonValue[],
   R extends Rpc.Any,
   ClientError,
-> = DataTag<
-  PayloadlessRpc<R> extends true
-    ? QueryOperationKey<Prefix, R>
-    : readonly [...QueryOperationKey<Prefix, R>, unknown],
+> = ViewQueryKey<
+  QueryOperationKey<Prefix, R>,
+  PayloadlessRpc<R>,
   QueryData<Rpc.Success<R>>,
   EffectRpcQueryError<RpcFailure<R, ClientError>>
 >;
@@ -257,24 +258,24 @@ export type ConcreteStreamedKey<
   Prefix extends readonly JsonValue[],
   R extends Rpc.Any,
   ClientError,
-> = DataTag<
-  PayloadlessRpc<R> extends true
-    ? readonly [...StreamedOperationKey<Prefix, R>, unknown]
-    : readonly [...StreamedOperationKey<Prefix, R>, unknown, unknown],
+> = ViewQueryKey<
+  StreamedOperationKey<Prefix, R>,
+  PayloadlessRpc<R>,
   StreamedData<R>,
-  RpcStreamQueryError<R, ClientError>
+  RpcStreamQueryError<R, ClientError>,
+  [unknown]
 >;
 
 export type ConcreteLiveKey<
   Prefix extends readonly JsonValue[],
   R extends Rpc.Any,
   ClientError,
-> = DataTag<
-  PayloadlessRpc<R> extends true
-    ? readonly [...LiveOperationKey<Prefix, R>, unknown?]
-    : readonly [...LiveOperationKey<Prefix, R>, unknown, unknown?],
+> = ViewQueryKey<
+  LiveOperationKey<Prefix, R>,
+  PayloadlessRpc<R>,
   QueryData<Rpc.SuccessChunk<R>>,
-  RpcLiveError<R, ClientError>
+  RpcLiveError<R, ClientError>,
+  [unknown?]
 >;
 
 export type StreamingQueryBuilder<
@@ -323,28 +324,6 @@ export type LiveOptionsBuilder<
   PayloadlessRpc<R>
 >;
 
-export type StreamKeyBuilder<R extends Rpc.Any, Key> =
-  PayloadlessRpc<R> extends true
-    ? (policy?: LivePolicyOptions) => Key
-    : (
-        options: {
-          readonly input:
-            | Rpc.PayloadConstructor<R>
-            | PreparedInput<Rpc.PayloadConstructor<R>>;
-        } & LivePolicyOptions
-      ) => Key;
-
-export type StreamedKeyBuilder<R extends Rpc.Any, Key> =
-  PayloadlessRpc<R> extends true
-    ? (policy: StreamedPolicyOptions) => Key
-    : (
-        options: {
-          readonly input:
-            | Rpc.PayloadConstructor<R>
-            | PreparedInput<Rpc.PayloadConstructor<R>>;
-        } & StreamedPolicyOptions
-      ) => Key;
-
 /** The key and option builders exposed at one streaming RPC path. */
 export interface RpcStreamLeaf<
   R extends Rpc.Any,
@@ -366,17 +345,21 @@ export interface RpcStreamLeaf<
   >;
 
   /** Builds a semantic key for the latest-value view of the stream. */
-  readonly liveKey: StreamKeyBuilder<
-    R,
-    ConcreteLiveKey<Prefix, R, ClientError>
+  readonly liveKey: PolicyKeyBuilder<
+    Rpc.PayloadConstructor<R>,
+    ConcreteLiveKey<Prefix, R, ClientError>,
+    PayloadlessRpc<R>,
+    LivePolicyOptions
   >;
 
   readonly liveOptions: LiveOptionsBuilder<R, Prefix, ClientError>;
 
   /** Builds a semantic key for the accumulated view of the stream. */
-  readonly streamedKey: StreamedKeyBuilder<
-    R,
-    ConcreteStreamedKey<Prefix, R, ClientError>
+  readonly streamedKey: PolicyKeyBuilder<
+    Rpc.PayloadConstructor<R>,
+    ConcreteStreamedKey<Prefix, R, ClientError>,
+    PayloadlessRpc<R>,
+    StreamedPolicyOptions
   >;
 
   /** Builds accumulated streamed-query options with Query Core refetch semantics. */
