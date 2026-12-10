@@ -202,9 +202,24 @@ describe("createRpcQueryUtils semantic key properties", () => {
 
   it.prop(
     "gives payloads the same query key exactly when their normalized values are equal",
-    { left: GetUser.payloadSchema, right: GetUser.payloadSchema },
-    ({ left, right }) => {
-      const key = (input: typeof left) =>
+    {
+      left: GetUser.payloadSchema,
+      other: GetUser.payloadSchema,
+      relation: Schema.Literals(["copy", "toggleDefault", "reorder", "other"]),
+    },
+    ({ left, other, relation }) => {
+      type Payload = typeof left;
+      const toggleDefault = ({ id, locale }: Payload): Payload =>
+        locale === undefined ? { id, locale: "en" } : { id };
+      const reorder = ({ id, locale }: Payload): Payload =>
+        locale === undefined ? { id } : { locale, id };
+      const right = {
+        copy: { ...left },
+        toggleDefault: toggleDefault(left),
+        reorder: reorder(left),
+        other,
+      }[relation];
+      const key = (input: Payload) =>
         hashKey(keyUtils.users.get.queryKey({ input }));
       const normalized = { id: left.id, locale: left.locale ?? "en" };
       const equal =
