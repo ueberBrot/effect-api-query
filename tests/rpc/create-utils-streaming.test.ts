@@ -392,6 +392,65 @@ describe("createRpcQueryUtils streaming execution", () => {
     })
   );
 
+  it.effect("restores live initial data while a live refetch waits", () =>
+    Effect.gen(function* restoreLiveInitialData() {
+      const started = yield* Deferred.make<boolean>();
+      const release = yield* Deferred.make<boolean>();
+      const Watch = Rpc.make("events.watch", {
+        success: Schema.String,
+        stream: true,
+      });
+      const group = RpcGroup.make(Watch);
+      let refetch = false;
+      const client = yield* makeRpcTestClient(group, {
+        "events.watch": () =>
+          refetch
+            ? Stream.fromEffect(
+                Deferred.succeed(started, true).pipe(
+                  Effect.andThen(Deferred.await(release)),
+                  Effect.as("second")
+                )
+              )
+            : Stream.make("first"),
+      });
+      const options = createRpcQueryUtils(group, {
+        client,
+      }).events.watch.liveOptions({
+        initialData: () => "seed",
+        initialDataUpdatedAt: 5,
+        refetchOnMount: false,
+        retry: false,
+      });
+      const queryClient = new QueryClient();
+      const observer = new QueryObserver(queryClient, options);
+      const stop = observer.subscribe(() => {});
+      try {
+        yield* Effect.promise(async () => await observer.refetch());
+        expect(queryClient.getQueryData(options.queryKey)).toBe("first");
+        refetch = true;
+        const pending = observer.refetch();
+        yield* Deferred.await(started);
+        const state = queryClient.getQueryState(options.queryKey);
+        expect(state).toMatchObject({
+          data: "seed",
+          dataUpdatedAt: 5,
+          dataUpdateCount: 0,
+          error: null,
+          fetchFailureCount: 0,
+          fetchStatus: "fetching",
+          isInvalidated: false,
+          status: "success",
+        });
+        yield* Deferred.succeed(release, true);
+        const settled = yield* Effect.promise(async () => await pending);
+        expect(settled.data).toBe("second");
+      } finally {
+        stop();
+        queryClient.clear();
+      }
+    })
+  );
+
   it.effect(
     "rejects invalid retention bounds synchronously, including skipped queries",
     () =>
