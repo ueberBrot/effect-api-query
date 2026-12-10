@@ -60,8 +60,6 @@ export const registerInputOwner = (
   owners.set(key, owner);
 };
 
-export const inputKind = (key: () => QueryKey) => owners.get(key)?.input._tag;
-
 export const readPreparedInput = (
   owner: PreparedInputOwner | undefined,
   input: PreparedValue["input"]

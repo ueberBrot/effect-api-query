@@ -7,7 +7,11 @@ import type { ClientSource, LeafRunners } from "./client-source";
 import { isCallback } from "./configure";
 import type { QueryView } from "./inference";
 import { materializeLeaf } from "./leaf-recipe";
-import type { GeneratedLeaf, RunnerWrapper } from "./leaf-recipe";
+import type {
+  GeneratedLeaf,
+  RunnerWrapper,
+  StreamDefaults,
+} from "./leaf-recipe";
 import type {
   BufferedOperation,
   MutationOperation,
@@ -115,12 +119,10 @@ const createLeafFilter =
   (
     description: UnaryOperation | StreamingOperation,
     operationKey: readonly JsonValue[],
-    owner: PreparedInputOwner
+    owner: PreparedInputOwner,
+    defaults?: StreamDefaults
   ) =>
-  (
-    argument: LeafFilterOptions = {},
-    defaults?: Partial<Record<"live" | "streamed", Record<string, unknown>>>
-  ): QueryFilter => {
+  (argument: LeafFilterOptions = {}): QueryFilter => {
     const { view, input, ...filterOptions } = argument;
     if (view === undefined) {
       return { ...filterOptions, queryKey: operationKey };
@@ -451,7 +453,8 @@ const createStreamingBuilders = (
   operationKey: readonly JsonValue[],
   owner: PreparedInputOwner,
   runPromiseExit: RunPromiseExit<unknown>,
-  untilDisposed: TreeSource["untilDisposed"]
+  untilDisposed: TreeSource["untilDisposed"],
+  defaults: StreamDefaults | undefined
 ) => {
   const description = closeOnDispose(streaming, untilDisposed);
   const createView = (operation: "live" | "streamed") =>
@@ -472,13 +475,18 @@ const createStreamingBuilders = (
             makeQuery(input, runPromiseExit, requestOptions),
         };
       },
-      (options) => prepareStream(description, options, operation).identity
+      (options) =>
+        prepareStream(
+          description,
+          { ...defaults?.[operation], ...options },
+          operation
+        ).identity
     );
   const live = createView("live");
   const streamed = createView("streamed");
 
   return {
-    queryFilter: createLeafFilter(description, operationKey, owner),
+    queryFilter: createLeafFilter(description, operationKey, owner, defaults),
     liveKey: live.key,
     liveOptions: live.options,
     streamedKey: streamed.key,
@@ -596,7 +604,10 @@ const insertLeaf = (
   }
   const leafKey = () => operationKey;
   let inputOwner: PreparedInputOwner | undefined;
-  const buildLeaf = (wrapRunner?: RunnerWrapper): GeneratedLeaf => {
+  const buildLeaf = (
+    wrapRunner?: RunnerWrapper,
+    streamDefaults?: StreamDefaults
+  ): GeneratedLeaf => {
     const runners = source.leafRunners(wrapRunner);
     if (description.kind === "Mutation") {
       return Object.freeze({
@@ -615,14 +626,20 @@ const insertLeaf = (
             operationKey,
             inputOwner,
             runners.query,
-            source.untilDisposed
+            source.untilDisposed,
+            streamDefaults
           )
         : createUnaryBuilders(description, operationKey, inputOwner, runners);
     return Object.freeze({ key: leafKey, ...builders });
   };
   let base: GeneratedLeaf | undefined;
-  const rebuild = (wrapRunner?: RunnerWrapper) =>
-    wrapRunner === undefined ? (base ??= buildLeaf()) : buildLeaf(wrapRunner);
+  const rebuild = (
+    wrapRunner?: RunnerWrapper,
+    streamDefaults?: StreamDefaults
+  ) =>
+    wrapRunner === undefined && streamDefaults === undefined
+      ? (base ??= buildLeaf())
+      : buildLeaf(wrapRunner, streamDefaults);
   Object.defineProperty(
     branch.node,
     leafName,
