@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "35cab7848dc4f3034f71862451c29af1b70925ab7ddcb08d1bdb7f2a517c026a",
+      "fingerprint": "6b77b93ea9c72157cceb12cbeb97caf3979b2e70f74e3dbae19b0776038251f5",
       "snapshot": {
         "GLOSSARY.md": "bb37eb4daa3cdc194f933af1a7c9b790d5fe8fa25a008ea8d856d2fe017dbfbf",
         "README.md": "084f1453a3ca57083dd45686e1fa9b69dfcf87d6db7676c20dabca801d5a76ad",
@@ -17,14 +17,12 @@
         "apps/docs/src/content/docs/examples.md": "77f6904260f592759f3ef946c2b65d6ffa391275e93d16b6c9304be992f317ad",
         "apps/docs/src/content/docs/examples/cancellable-commands.md": "759e702c2cd34e13d27ef28879bea41488da6f6be8f95ef8ccb6c35adf26781a",
         "apps/docs/src/content/docs/examples/http-workflows.md": "0b259f91c3616f33691d85b94b83fd0c43329a8414ca0c672e9034f78032c40a",
-        "apps/docs/src/content/docs/getting-started/compatibility-and-stability.md": null,
         "apps/docs/src/content/docs/getting-started/feature-support.md": "b526b618e4c2537f10d95dc027b312673996d0bfb0659fdfa31d0e188c5553de",
         "apps/docs/src/content/docs/getting-started/http-quick-start.md": "9139ed2bb6117489457eb3c889fadec37045452d070b57409cce11a6ad4f294f",
         "apps/docs/src/content/docs/getting-started/installation.md": "a8bc13133e1f707cb4c42a62ac5a420f5e0b7eaf658538c04693ff1cfeb76f0f",
         "apps/docs/src/content/docs/getting-started/quick-start.md": "949c914e5ba8a86d6897123fa9a22c393d1bb6b90e4fcdfbb386ced9854b6457",
         "apps/docs/src/content/docs/guides/angular-query.md": "d0288cac88876737787ec7a05a6de8413a133d0deffae2a17bec52c4e4b52a2e",
         "apps/docs/src/content/docs/guides/cache-filters.md": "70aa1e3b920e970033db89bf6cb97bd83e86dff3727ae5e289f46ef2961b7602",
-        "apps/docs/src/content/docs/guides/cache-management.md": null,
         "apps/docs/src/content/docs/guides/cancellation.md": "a81bee4250161714fa784d674867395373663969ca53f1a3f8dc7e31a90712b9",
         "apps/docs/src/content/docs/guides/choose-stream-history.md": "0a60a74aa292f93bf8d18a8826a6343a7541d27435f1c80d263bda77046dc4f7",
         "apps/docs/src/content/docs/guides/conditional-queries.md": "10944f3122935d93c8447f8d0fd3d9805fabea2e9c13739a51feae71e473db73",
@@ -222,7 +220,7 @@
         "examples/vite-react/tests/suspense-recovery.test.tsx": "8d10142e7cc8809f80d9d7f1edba04a6a5eca0f4b955139e1bf13a517a160ca0",
         "examples/vite-react/tests/user-writes.test.ts": "fde08586436bcd4973ae8fe9b5bd117131d1a0a66574f9fcbd38a248310b701a",
         "examples/vite-react/vite.config.ts": "68b64cb963fcb1fa90330d04519202729d9e692229d25f81a26c14a3733362d9",
-        "package.json": "cf5642457b4180134af3a220eb3fa3d0f918bb05e91b45c20407a314bd955e43",
+        "package.json": "42af401d471f2f3ff2dd99a7eb1ddea15ed907e87f561ed5ba70844e4df0313a",
         "pnpm-workspace.yaml": "790ee1808de3ec71037aa50f59554dcf0b4571c1a16be0551a86b89a114dc602",
         "scripts/check-changesets.mts": "f6873750bad442963f37471471a1ceada69ebf3593d9993586a73bce269e5edb",
         "scripts/check-effect-compatibility.mts": "8d6a2bfa07aba0362e6b9b4bb98882f0f08272d2331f5834d861e7423a03dd1a",
@@ -239,9 +237,7 @@
         "scripts/performance/budgets.mts": "cb5dc2965cdb56a96111d2e1c85865188bdd5b6ecf76768bcdf641adb4da38be",
         "scripts/performance/common.mts": "6813d8a6d6cfff994e964e0ef4c6bd82df883f150dcd5a646c5819d59caf2390",
         "scripts/resolve-docs-release.mts": "ae2c10575701517de52cbbc672183111824ec267bd53c4fc3549c73b1dec3672",
-        "scripts/verify-docs-examples.mts": null,
         "scripts/verify-docs-version.mts": "58f63de6f871726a5bef8b70d1de7fad591374c52823e3cf60a160a9f37541e8",
-        "scripts/verify-packed-consumer.mts": null,
         "scripts/version-packages.mts": "9111d806ff39aa4de6d485ec72a0a9bc5f7feb4bd8694a3e7187c7cd6abf9c54",
         "skills/effect-api-query/SKILL.md": "0c41968c6c97e761fa5ed3edbf6833165e73830aeb274daaf957751b5746c915",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
@@ -307,7 +303,6 @@
         "src/rpc/create-utils.ts": "add946dce61518af6739a5d541bb3ba06985c5c280eb6fe48824a3c56a5d139c",
         "src/rpc/errors.ts": "73f31c3e63f166c60126cf0c7b0f767d2d8e537cfb8735fcc58fd45a1d9c0e50",
         "src/rpc/operation.ts": "bf7ac0fa1eb8cb70e1110340e1efe19aac6235ffc75417e60557d3b439b40400",
-        "src/rpc/streamed-query.ts": null,
         "src/rpc/types.ts": "7e02e484084bc8a39006186284975fb282ecc7f801d48d174bae110f5b19e9ed",
         "tests/core/cache-recipes.test.ts": "6feba6c1d387ab176080a4c792f3aa199b4e3e1505d382f22849ecc1345bb1e7",
         "tests/core/configure-utils-composition.test.ts": "b4941c4290f164c5d2045a1629a0993488d191d14bbfa70a544f31eb848c1d57",
@@ -341,13 +336,6 @@
         "tests/core/stream-recovery.test.ts": "46256d8b8e9ed990af16b26bbcc636d8200e1dec7deea40a027db3310c5c4101",
         "tests/core/stream-snapshot.test.ts": "477c1f289c3fe99f684fec8dc7c808808481a989ea3db9d0a819b866285277ed",
         "tests/core/streamed-query-stale-time.test.ts": "d0a83605af805772591a1b9936fcd6a6c46185464f67c9996ff6ca214b27c360",
-        "tests/create-http-api-query-utils.test.ts": null,
-        "tests/create-rpc-query-utils-configuration.test.ts": null,
-        "tests/create-rpc-query-utils-execution.test.ts": null,
-        "tests/create-rpc-query-utils-keys.test.ts": null,
-        "tests/create-rpc-query-utils-request-options.test.ts": null,
-        "tests/create-rpc-query-utils-streaming.test.ts": null,
-        "tests/create-rpc-query-utils.test.ts": null,
         "tests/fixtures/async.ts": "fa755079afea071610ffacec502aec2d282886ca2685c31f5f733e4e2be8bafe",
         "tests/fixtures/decode-utf8.ts": "f0441c8aa2553ce2c1dccff7cac1bbaec2cdc668916278c7a0efff90482ace61",
         "tests/fixtures/docs-websocket-use.ts": "962d392c231a8b181b2f3c6c9238c9f14bfc5495042d22ab677d5150944b134a",
@@ -376,11 +364,6 @@
         "tests/framework-consumers/svelte.ts": "652f8d97d781803239ca667497768077167fffaabec851d5a076f692c376223c",
         "tests/framework-consumers/vue-docs.ts": "0488f2481affda436f2988f51dcf038e99598e4035b4a1ea165c8e421009d324",
         "tests/framework-consumers/vue.ts": "e23859e5fe8f8e24a55d8e782dd2880d1a6d88859bdf40ff7b60e8b0c150ab50",
-        "tests/http-execution.test.ts": null,
-        "tests/http-multipart.test.ts": null,
-        "tests/http-query-options.test.ts": null,
-        "tests/http-semantic-keys.test.ts": null,
-        "tests/http-transport-cancellation.test.ts": null,
         "tests/http/cached-views.test.ts": "ddf9ac2e14ae1ac6a8785a2dd04c3e9e3be60b68a7a1d620fa06a312bc36eaf7",
         "tests/http/create-utils.test.ts": "f19f7d6232c653aa101b79bfddb0fc3012e801eca417e2bcab57570c1d66ae91",
         "tests/http/execution.test.ts": "b1ce65eeceddcbd620556ca1de79e14ce56792c0a56de856b7d331d11776eee4",
@@ -509,15 +492,18 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "f386017a2f953b536ca00fcc8fd180f3caca4f59",
+      "head": "29e8ca037ac59942cbcfae367842c2789f66cbd8",
       "outcome": "no-change",
-      "reason": "Only the guard test's timeout changed; no skill guidance or planning record depends on it.",
+      "reason": "Only the package version changed. Shipped guidance and all three planning records retain their reviewed tasks, source mappings, and behavior.",
       "evidence": [
-        "Changed: tests/tooling/no-internal-apis.test.ts at f386017a2f953b536ca00fcc8fd180f3caca4f59"
+        "Before versioning: intent maintainer check passed at 29e8ca037ac59942cbcfae367842c2789f66cbd8.",
+        "changeset version and vp fmt generated 0.10.0 -> 0.11.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: package.json."
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "c8c0094314a403c7c80ad01385356870cf8d15086f9e41c1b718e8dceb8f0442",
+      "fingerprint": "ce2d773faf50effc2c6b39144f4cf585f2507672b8f08579b3ee341a128721ed",
       "snapshot": {
         "GLOSSARY.md": "bb37eb4daa3cdc194f933af1a7c9b790d5fe8fa25a008ea8d856d2fe017dbfbf",
         "README.md": "084f1453a3ca57083dd45686e1fa9b69dfcf87d6db7676c20dabca801d5a76ad",
@@ -534,14 +520,12 @@
         "apps/docs/src/content/docs/examples.md": "77f6904260f592759f3ef946c2b65d6ffa391275e93d16b6c9304be992f317ad",
         "apps/docs/src/content/docs/examples/cancellable-commands.md": "759e702c2cd34e13d27ef28879bea41488da6f6be8f95ef8ccb6c35adf26781a",
         "apps/docs/src/content/docs/examples/http-workflows.md": "0b259f91c3616f33691d85b94b83fd0c43329a8414ca0c672e9034f78032c40a",
-        "apps/docs/src/content/docs/getting-started/compatibility-and-stability.md": null,
         "apps/docs/src/content/docs/getting-started/feature-support.md": "b526b618e4c2537f10d95dc027b312673996d0bfb0659fdfa31d0e188c5553de",
         "apps/docs/src/content/docs/getting-started/http-quick-start.md": "9139ed2bb6117489457eb3c889fadec37045452d070b57409cce11a6ad4f294f",
         "apps/docs/src/content/docs/getting-started/installation.md": "a8bc13133e1f707cb4c42a62ac5a420f5e0b7eaf658538c04693ff1cfeb76f0f",
         "apps/docs/src/content/docs/getting-started/quick-start.md": "949c914e5ba8a86d6897123fa9a22c393d1bb6b90e4fcdfbb386ced9854b6457",
         "apps/docs/src/content/docs/guides/angular-query.md": "d0288cac88876737787ec7a05a6de8413a133d0deffae2a17bec52c4e4b52a2e",
         "apps/docs/src/content/docs/guides/cache-filters.md": "70aa1e3b920e970033db89bf6cb97bd83e86dff3727ae5e289f46ef2961b7602",
-        "apps/docs/src/content/docs/guides/cache-management.md": null,
         "apps/docs/src/content/docs/guides/cancellation.md": "a81bee4250161714fa784d674867395373663969ca53f1a3f8dc7e31a90712b9",
         "apps/docs/src/content/docs/guides/choose-stream-history.md": "0a60a74aa292f93bf8d18a8826a6343a7541d27435f1c80d263bda77046dc4f7",
         "apps/docs/src/content/docs/guides/conditional-queries.md": "10944f3122935d93c8447f8d0fd3d9805fabea2e9c13739a51feae71e473db73",
@@ -739,7 +723,7 @@
         "examples/vite-react/tests/suspense-recovery.test.tsx": "8d10142e7cc8809f80d9d7f1edba04a6a5eca0f4b955139e1bf13a517a160ca0",
         "examples/vite-react/tests/user-writes.test.ts": "fde08586436bcd4973ae8fe9b5bd117131d1a0a66574f9fcbd38a248310b701a",
         "examples/vite-react/vite.config.ts": "68b64cb963fcb1fa90330d04519202729d9e692229d25f81a26c14a3733362d9",
-        "package.json": "cf5642457b4180134af3a220eb3fa3d0f918bb05e91b45c20407a314bd955e43",
+        "package.json": "42af401d471f2f3ff2dd99a7eb1ddea15ed907e87f561ed5ba70844e4df0313a",
         "pnpm-workspace.yaml": "790ee1808de3ec71037aa50f59554dcf0b4571c1a16be0551a86b89a114dc602",
         "scripts/check-changesets.mts": "f6873750bad442963f37471471a1ceada69ebf3593d9993586a73bce269e5edb",
         "scripts/check-effect-compatibility.mts": "8d6a2bfa07aba0362e6b9b4bb98882f0f08272d2331f5834d861e7423a03dd1a",
@@ -756,9 +740,7 @@
         "scripts/performance/budgets.mts": "cb5dc2965cdb56a96111d2e1c85865188bdd5b6ecf76768bcdf641adb4da38be",
         "scripts/performance/common.mts": "6813d8a6d6cfff994e964e0ef4c6bd82df883f150dcd5a646c5819d59caf2390",
         "scripts/resolve-docs-release.mts": "ae2c10575701517de52cbbc672183111824ec267bd53c4fc3549c73b1dec3672",
-        "scripts/verify-docs-examples.mts": null,
         "scripts/verify-docs-version.mts": "58f63de6f871726a5bef8b70d1de7fad591374c52823e3cf60a160a9f37541e8",
-        "scripts/verify-packed-consumer.mts": null,
         "scripts/version-packages.mts": "9111d806ff39aa4de6d485ec72a0a9bc5f7feb4bd8694a3e7187c7cd6abf9c54",
         "skills/effect-api-query/SKILL.md": "0c41968c6c97e761fa5ed3edbf6833165e73830aeb274daaf957751b5746c915",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
@@ -824,7 +806,6 @@
         "src/rpc/create-utils.ts": "add946dce61518af6739a5d541bb3ba06985c5c280eb6fe48824a3c56a5d139c",
         "src/rpc/errors.ts": "73f31c3e63f166c60126cf0c7b0f767d2d8e537cfb8735fcc58fd45a1d9c0e50",
         "src/rpc/operation.ts": "bf7ac0fa1eb8cb70e1110340e1efe19aac6235ffc75417e60557d3b439b40400",
-        "src/rpc/streamed-query.ts": null,
         "src/rpc/types.ts": "7e02e484084bc8a39006186284975fb282ecc7f801d48d174bae110f5b19e9ed",
         "tests/core/cache-recipes.test.ts": "6feba6c1d387ab176080a4c792f3aa199b4e3e1505d382f22849ecc1345bb1e7",
         "tests/core/configure-utils-composition.test.ts": "b4941c4290f164c5d2045a1629a0993488d191d14bbfa70a544f31eb848c1d57",
@@ -858,13 +839,6 @@
         "tests/core/stream-recovery.test.ts": "46256d8b8e9ed990af16b26bbcc636d8200e1dec7deea40a027db3310c5c4101",
         "tests/core/stream-snapshot.test.ts": "477c1f289c3fe99f684fec8dc7c808808481a989ea3db9d0a819b866285277ed",
         "tests/core/streamed-query-stale-time.test.ts": "d0a83605af805772591a1b9936fcd6a6c46185464f67c9996ff6ca214b27c360",
-        "tests/create-http-api-query-utils.test.ts": null,
-        "tests/create-rpc-query-utils-configuration.test.ts": null,
-        "tests/create-rpc-query-utils-execution.test.ts": null,
-        "tests/create-rpc-query-utils-keys.test.ts": null,
-        "tests/create-rpc-query-utils-request-options.test.ts": null,
-        "tests/create-rpc-query-utils-streaming.test.ts": null,
-        "tests/create-rpc-query-utils.test.ts": null,
         "tests/fixtures/async.ts": "fa755079afea071610ffacec502aec2d282886ca2685c31f5f733e4e2be8bafe",
         "tests/fixtures/decode-utf8.ts": "f0441c8aa2553ce2c1dccff7cac1bbaec2cdc668916278c7a0efff90482ace61",
         "tests/fixtures/docs-websocket-use.ts": "962d392c231a8b181b2f3c6c9238c9f14bfc5495042d22ab677d5150944b134a",
@@ -893,11 +867,6 @@
         "tests/framework-consumers/svelte.ts": "652f8d97d781803239ca667497768077167fffaabec851d5a076f692c376223c",
         "tests/framework-consumers/vue-docs.ts": "0488f2481affda436f2988f51dcf038e99598e4035b4a1ea165c8e421009d324",
         "tests/framework-consumers/vue.ts": "e23859e5fe8f8e24a55d8e782dd2880d1a6d88859bdf40ff7b60e8b0c150ab50",
-        "tests/http-execution.test.ts": null,
-        "tests/http-multipart.test.ts": null,
-        "tests/http-query-options.test.ts": null,
-        "tests/http-semantic-keys.test.ts": null,
-        "tests/http-transport-cancellation.test.ts": null,
         "tests/http/cached-views.test.ts": "ddf9ac2e14ae1ac6a8785a2dd04c3e9e3be60b68a7a1d620fa06a312bc36eaf7",
         "tests/http/create-utils.test.ts": "f19f7d6232c653aa101b79bfddb0fc3012e801eca417e2bcab57570c1d66ae91",
         "tests/http/execution.test.ts": "b1ce65eeceddcbd620556ca1de79e14ce56792c0a56de856b7d331d11776eee4",
@@ -1026,11 +995,14 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "f386017a2f953b536ca00fcc8fd180f3caca4f59",
+      "head": "29e8ca037ac59942cbcfae367842c2789f66cbd8",
       "outcome": "no-change",
-      "reason": "Only the guard test's timeout changed; no skill guidance or planning record depends on it.",
+      "reason": "Only the package version changed. Shipped guidance and all three planning records retain their reviewed tasks, source mappings, and behavior.",
       "evidence": [
-        "Changed: tests/tooling/no-internal-apis.test.ts at f386017a2f953b536ca00fcc8fd180f3caca4f59"
+        "Before versioning: intent maintainer check passed at 29e8ca037ac59942cbcfae367842c2789f66cbd8.",
+        "changeset version and vp fmt generated 0.10.0 -> 0.11.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: package.json."
       ]
     },
     "source:vite.config.ts": {
@@ -2153,16 +2125,16 @@
       ]
     },
     "source:CHANGELOG.md": {
-      "fingerprint": "c1e4e3888fa4a8baba2046855b7d6e125d91946d401a36a5f3790173e9779473",
+      "fingerprint": "569a2734032437cf62e3a00a2e7099a082af9404423d8ca061b93bad65305562",
       "snapshot": {
-        "CHANGELOG.md": "c8a7bf88aed287590a1a550cdab1c5651096abe0b5f8ddf9a189096860648fa7"
+        "CHANGELOG.md": "1d09bc68a8f9308620a047c20d00511acc60850e83ef9162bf77733f839f027c"
       },
-      "head": "0c7877a17ac8131b152ded3f160371a6ad99597c",
+      "head": "29e8ca037ac59942cbcfae367842c2789f66cbd8",
       "outcome": "no-change",
       "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        "Before versioning: intent maintainer check passed at 0c7877a17ac8131b152ded3f160371a6ad99597c.",
-        "changeset version and vp fmt generated 0.9.0 -> 0.10.0.",
+        "Before versioning: intent maintainer check passed at 29e8ca037ac59942cbcfae367842c2789f66cbd8.",
+        "changeset version and vp fmt generated 0.10.0 -> 0.11.0.",
         "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
         "Scoped generated changes: CHANGELOG.md."
       ]
@@ -5352,89 +5324,108 @@
       ]
     },
     "source:.changeset/effect-42-support.md": {
-      "fingerprint": "70234ba44eafce20acc0669eb4d99d96129c098f3e595b0701db587154d2f04b",
+      "fingerprint": "8e358a0d13b5785b42999b98e34e273b655e4837556912ae1b4aa5ef81c50ca4",
       "snapshot": {
-        ".changeset/effect-42-support.md": "5dedc34a19afcbb5139e69f04c924eac8ffc594fd414deb84a0ab19aa5125fdd"
+        ".changeset/effect-42-support.md": null
       },
-      "head": "031292455d0454b1175b6be99d1d1be32913a24a",
+      "head": "29e8ca037ac59942cbcfae367842c2789f66cbd8",
       "outcome": "no-change",
-      "reason": "The changeset only records the peer range and the hydration fix for the release notes. The skill reads peer ranges from the installed manifest, and the hydration reference already names the explicit encoding.",
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        ".changeset/effect-42-support.md",
-        "skills/effect-api-query/SKILL.md step 1 reads the installed package manifest for peer ranges"
+        "Before versioning: intent maintainer check passed at 29e8ca037ac59942cbcfae367842c2789f66cbd8.",
+        "changeset version and vp fmt generated 0.10.0 -> 0.11.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/effect-42-support.md."
       ]
     },
     "source:.changeset/explicit-json-hydration-codecs.md": {
-      "fingerprint": "67c53081b46d1857e082d02795d58205d8304fe86b82212377dd311e2e26a175",
+      "fingerprint": "d5733dc0f1c3d80ab3b3df9b403e0881810ac1418b8144cc5ed339e82ab9b7c5",
       "snapshot": {
-        ".changeset/explicit-json-hydration-codecs.md": "deaafcb167d76d43aa9ba9231cbdb08220376a819569e9d82cacc260a0675059"
+        ".changeset/explicit-json-hydration-codecs.md": null
       },
-      "head": "031292455d0454b1175b6be99d1d1be32913a24a",
+      "head": "29e8ca037ac59942cbcfae367842c2789f66cbd8",
       "outcome": "no-change",
-      "reason": "The changeset only records the peer range and the hydration fix for the release notes. The skill reads peer ranges from the installed manifest, and the hydration reference already names the explicit encoding.",
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        ".changeset/explicit-json-hydration-codecs.md",
-        "skills/effect-api-query/SKILL.md step 1 reads the installed package manifest for peer ranges"
+        "Before versioning: intent maintainer check passed at 29e8ca037ac59942cbcfae367842c2789f66cbd8.",
+        "changeset version and vp fmt generated 0.10.0 -> 0.11.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/explicit-json-hydration-codecs.md."
       ]
     },
     "source:.changeset/query-core-5-108.md": {
-      "fingerprint": "49f4e3a4f35cb68f26d3f3826266072aab4e16db42f87529521e24c4ce1adb0e",
+      "fingerprint": "676305c112ed5488979e98fb7772dcdd3b384021e6bdc758d0c9a9d837181fa8",
       "snapshot": {
-        ".changeset/query-core-5-108.md": "bb31aa550f985393905c2aaeef22e1c5d7e6c7daa3e8e5d005e566b4db0273e0"
+        ".changeset/query-core-5-108.md": null
       },
-      "head": "91a65cc36083bf60e4a8368f74c296e77c367896",
+      "head": "29e8ca037ac59942cbcfae367842c2789f66cbd8",
       "outcome": "no-change",
-      "reason": "The changeset now records only the Query Core and React Query peer floor after the getNextPageParam sentence moved to its own changeset. Peer ranges are read from package.json; no guidance change.",
-      "evidence": [".changeset/query-core-5-108.md", "package.json"]
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
+      "evidence": [
+        "Before versioning: intent maintainer check passed at 29e8ca037ac59942cbcfae367842c2789f66cbd8.",
+        "changeset version and vp fmt generated 0.10.0 -> 0.11.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/query-core-5-108.md."
+      ]
     },
     "source:.changeset/await-using-layer-owned-trees.md": {
-      "fingerprint": "2d39921a2d13103d419067908ae871422f3f0cdaa836f6aade410a91a419ac5b",
+      "fingerprint": "2a9d2b5df6bd09bbce0e48ca993f1a959e0d502022a37d1a9c121ecda93740fb",
       "snapshot": {
-        ".changeset/await-using-layer-owned-trees.md": "ad5396dba6995e772825d9576cd5ad759ca650ddc7804bbebb3bbb5e22c6be72"
+        ".changeset/await-using-layer-owned-trees.md": null
       },
-      "head": "e3c09efdea0a8d8bbd57f7c6826befd39a5c2c31",
+      "head": "29e8ca037ac59942cbcfae367842c2789f66cbd8",
       "outcome": "no-change",
-      "reason": "Release note for Symbol.asyncDispose on Layer-owned trees. It adds no behavior beyond src/core/utility-tree.ts and types.ts, which the skill already covers in the updated dispose paragraph and owner table (await using). Changesets are consumed into CHANGELOG.md at release, so mapping them as skill sources would only reopen reviews.",
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        "Changeset text compared with SKILL.md Set up the client section after commit c099830; src/core/types.ts LayerOwnedUtils declares [Symbol.asyncDispose]."
+        "Before versioning: intent maintainer check passed at 29e8ca037ac59942cbcfae367842c2789f66cbd8.",
+        "changeset version and vp fmt generated 0.10.0 -> 0.11.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/await-using-layer-owned-trees.md."
       ]
     },
     "source:.changeset/drain-layer-owned-dispose.md": {
-      "fingerprint": "cfbf08fa3c3751da78fbeac4c5e5d621f1e1e7235cf622d05b5846ebf92f2d5f",
+      "fingerprint": "a65ddeaaaaf16d3f6aaecb8df671c759f0e619c086a466ab917334f930bcb092",
       "snapshot": {
-        ".changeset/drain-layer-owned-dispose.md": "aa394f1d5fa5311b97bbe5c1cafafad8c0c471e6f443df833f7d1e5e2992186a"
+        ".changeset/drain-layer-owned-dispose.md": null
       },
-      "head": "91a65cc36083bf60e4a8368f74c296e77c367896",
+      "head": "29e8ca037ac59942cbcfae367842c2789f66cbd8",
       "outcome": "no-change",
-      "reason": "Release note restating the timeoutMs rename, Infinity handling, TypeError range, and that the deadline only starts interruption. The skill already carries these rules from src/core/client-source.ts and ADR 0065; the changeset adds no guidance.",
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        ".changeset/drain-layer-owned-dispose.md",
-        "skills/effect-api-query/SKILL.md"
+        "Before versioning: intent maintainer check passed at 29e8ca037ac59942cbcfae367842c2789f66cbd8.",
+        "changeset version and vp fmt generated 0.10.0 -> 0.11.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/drain-layer-owned-dispose.md."
       ]
     },
     "source:.changeset/retry-transient-failures.md": {
-      "fingerprint": "95f3974f3ae8c2783aff468a12ba2aa1e826645ce91bc20b912b9c372beac6bf",
+      "fingerprint": "9f6023f4fc20dc682e39acbe9344d02deaf3694bc881fdc97d0dbbd3ccfcd020",
       "snapshot": {
-        ".changeset/retry-transient-failures.md": "6db43da4a6fc6c519bf8836a9bee48ada1f88c49994366570fda27b27bd7f209"
+        ".changeset/retry-transient-failures.md": null
       },
-      "head": "3b6b8d51e9514ff440d2446eae6e8e50e52559f3",
+      "head": "29e8ca037ac59942cbcfae367842c2789f66cbd8",
       "outcome": "no-change",
-      "reason": "The unreleased changeset now says that timeouts include a Cause.TimeoutError from Effect.timeout and that the rule follows HttpClient.isTransientError; the skill and cache reference already describe timeouts as retryable, so guidance stays accurate.",
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        "vp test --run: 92 files, 1218 tests passed (examples included); vp run check, effect-check, api-types, framework-types (TS 7 tsrs and TS 5.9), fallow, docs-check (35 excerpt tests), effect-compatibility (29 files, 543 tests), toolchain-check and skills-check passed; intent validate skills passed. tests/core/retry-transient-failures.test.ts failed before the timeout fix (1 call instead of 4) and passes after; tests/http/create-utils.test.ts failed before the path-error ordering fix and passes after. Fresh consumer-agent discovery was not run in this task."
+        "Before versioning: intent maintainer check passed at 29e8ca037ac59942cbcfae367842c2789f66cbd8.",
+        "changeset version and vp fmt generated 0.10.0 -> 0.11.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/retry-transient-failures.md."
       ]
     },
     "source:.changeset/infinite-get-next-page-param.md": {
-      "fingerprint": "4f9a72d0a9ebb76582b1bb69356f09f351f24d188cc3b7eb105f06eebdcd7997",
+      "fingerprint": "18cea5c6713443c57a68833cd9a06bee11c694840d8678b6e9dd0fb6a3495dc7",
       "snapshot": {
-        ".changeset/infinite-get-next-page-param.md": "466f16c8bc17b2b6d034a4d4b9618f8e92f28504be05d911cef31ca8ec84bed7"
+        ".changeset/infinite-get-next-page-param.md": null
       },
-      "head": "91a65cc36083bf60e4a8368f74c296e77c367896",
+      "head": "29e8ca037ac59942cbcfae367842c2789f66cbd8",
       "outcome": "no-change",
-      "reason": "New changeset split out of query-core-5-108.md; it only records that queryEffects.infiniteQuery and prefetchInfinite require getNextPageParam, which the skill's existing guidance already reflects. No guidance change.",
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        ".changeset/infinite-get-next-page-param.md",
-        ".changeset/query-core-5-108.md"
+        "Before versioning: intent maintainer check passed at 29e8ca037ac59942cbcfae367842c2789f66cbd8.",
+        "changeset version and vp fmt generated 0.10.0 -> 0.11.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/infinite-get-next-page-param.md."
       ]
     },
     "source:docs/agents/property-tests.md": {
@@ -5450,14 +5441,19 @@
       ]
     },
     "source:.changeset/stop-http-streams-on-dispose.md": {
-      "fingerprint": "9c50c35f5d8424c6f4cdc5a8c8031438bb708bd5d2bb78919d829105714527e1",
+      "fingerprint": "359fb915177dbc2b5415bb17c0aeae6a9255b397a48e12849423f36ae9237f54",
       "snapshot": {
-        ".changeset/stop-http-streams-on-dispose.md": "f2e4705fded63a7744ada6968528a9d31cae03b60c1f2295bf6af5b35fb84c67"
+        ".changeset/stop-http-streams-on-dispose.md": null
       },
-      "head": "e57a3cc234996272443ac46f3f5338ac0b5ee3ea",
+      "head": "29e8ca037ac59942cbcfae367842c2789f66cbd8",
       "outcome": "no-change",
-      "reason": "Release note for the HTTP stream dispose fix. It describes behavior the shipped skill already states for every Layer-owned tree, so no guidance changes.",
-      "evidence": ["skills/effect-api-query/SKILL.md:109"]
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
+      "evidence": [
+        "Before versioning: intent maintainer check passed at 29e8ca037ac59942cbcfae367842c2789f66cbd8.",
+        "changeset version and vp fmt generated 0.10.0 -> 0.11.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/stop-http-streams-on-dispose.md."
+      ]
     },
     "source:examples/vite-react/tests/fixtures/memory-storage.ts": {
       "fingerprint": "b9557001ab8e644123e893687a2930e0fbd58be13089685e12e942298aa21d60",
@@ -5472,28 +5468,33 @@
       ]
     },
     "source:.changeset/infinite-page-payload-errors.md": {
-      "fingerprint": "e38ff90fac89ea4664e5a4e3289ec1ce251a3abcc14fb274e90c01a5c36c2265",
+      "fingerprint": "04bc2e8b280e69e3f041870064ff91ace962ad2672b9d8102f6a05b8dc5aa3c5",
       "snapshot": {
-        ".changeset/infinite-page-payload-errors.md": "bb9e1bc4fcbca01f536a67492f8e7829a97fe0b098318385cf24ed106f247219"
+        ".changeset/infinite-page-payload-errors.md": null
       },
-      "head": "6a57823b4024e092780bae73fcb24892074eec63",
+      "head": "29e8ca037ac59942cbcfae367842c2789f66cbd8",
       "outcome": "no-change",
-      "reason": "The patch changeset describes the later infinite page key error fix that the RPC reference already documents; it adds no guidance of its own.",
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        "Added: .changeset/infinite-page-payload-errors.md at 052093b",
-        "vp run check passes"
+        "Before versioning: intent maintainer check passed at 29e8ca037ac59942cbcfae367842c2789f66cbd8.",
+        "changeset version and vp fmt generated 0.10.0 -> 0.11.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/infinite-page-payload-errors.md."
       ]
     },
     "source:.changeset/batch-one-deadline-key.md": {
-      "fingerprint": "bc5986b1b3c3f7f89081e2fc71dbac8d19832f034d8078529fce6750dd5c4048",
+      "fingerprint": "53b7c55edbd1aee3292abd406c7a803154f21b0935fba12fc359abd5103080f1",
       "snapshot": {
-        ".changeset/batch-one-deadline-key.md": "adc0826cd226c47b74cfce59468d3c5cb82f434c4cb2966c41477613897a11f4"
+        ".changeset/batch-one-deadline-key.md": null
       },
-      "head": "e1b5c0be9e25c5f3fd9285c970fb6c00a2a703ac",
+      "head": "29e8ca037ac59942cbcfae367842c2789f66cbd8",
       "outcome": "no-change",
-      "reason": "The changeset restates the streamed key change for the changelog and the persisted-cache discard note; the shipped skill already carries the guidance through query-patterns.md.",
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        ".changeset/batch-one-deadline-key.md; skills/effect-api-query/references/query-patterns.md"
+        "Before versioning: intent maintainer check passed at 29e8ca037ac59942cbcfae367842c2789f66cbd8.",
+        "changeset version and vp fmt generated 0.10.0 -> 0.11.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/batch-one-deadline-key.md."
       ]
     },
     "source:scripts/lib/packed-consumer.mts": {
@@ -5509,15 +5510,18 @@
       ]
     },
     "source:.changeset/validate-http-ready-clients.md": {
-      "fingerprint": "ab7574795f6a011c40b878741a176c9acceee6c9b7ea93893071f4d9aadf91bc",
+      "fingerprint": "a12af424bf69991a40d8c8c9b4869fd1ee0f1a04ed223b2e0d43b3f7227566e9",
       "snapshot": {
-        ".changeset/validate-http-ready-clients.md": "2ddb08e6e3e9e12e9bd51bf3804f01145b58d1c0f2599a0d35761177ca14e467"
+        ".changeset/validate-http-ready-clients.md": null
       },
-      "head": "9c85f6e89e0a20b5d37ebc605904eb6a7809f65a",
+      "head": "29e8ca037ac59942cbcfae367842c2789f66cbd8",
       "outcome": "no-change",
-      "reason": "The changeset states the HTTP ready-client construction check for the changelog; it restates behavior the errors reference documents and that the skill does not cover.",
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        "src/http/create-utils.ts; tests/create-http-api-query-utils.test.ts. Checks: vp run check after each commit; vp test --run (92 files, 1212 tests); example tests (29 files, 231 tests); api-types, effect-check, framework-types, fallow, docs-check, effect-compatibility (543 packed-consumer tests), skills-check, vite-react-build, tanstack-start-build, e2e:chromium (64 passed)."
+        "Before versioning: intent maintainer check passed at 29e8ca037ac59942cbcfae367842c2789f66cbd8.",
+        "changeset version and vp fmt generated 0.10.0 -> 0.11.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/validate-http-ready-clients.md."
       ]
     },
     "source:examples/shared/ui/conditional-user-query.tsx": {
@@ -5557,37 +5561,49 @@
       ]
     },
     "source:.changeset/infinite-input-prepared-tokens.md": {
-      "fingerprint": "3f3416663dc58d9929a61d6751d32cd39406790273ba931c484b149ec4aa4c13",
+      "fingerprint": "c7bee3d45639783e46032f4f35070ad5fe4b367567af03e2f1a1eb0644f0e8d9",
       "snapshot": {
-        ".changeset/infinite-input-prepared-tokens.md": "1c3ad8cd6f0b182af6f8c3ed076650d7d2182b5673b04774591bf0dc2bc6c8cd"
+        ".changeset/infinite-input-prepared-tokens.md": null
       },
-      "head": "1c3c750bcab3e3274c6c0485850e68c8cc1e382f",
-      "outcome": "out-of-scope",
-      "reason": "The changeset restates the infinite page input fix for the changelog; the query-patterns reference carries the guidance.",
+      "head": "29e8ca037ac59942cbcfae367842c2789f66cbd8",
+      "outcome": "no-change",
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
       "evidence": [
-        ".changeset/infinite-input-prepared-tokens.md",
-        "skills/effect-api-query/references/query-patterns.md"
+        "Before versioning: intent maintainer check passed at 29e8ca037ac59942cbcfae367842c2789f66cbd8.",
+        "changeset version and vp fmt generated 0.10.0 -> 0.11.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/infinite-input-prepared-tokens.md."
       ]
     },
     "source:.changeset/owner-dispose-reports-once.md": {
-      "fingerprint": "7cbb3abe552f5451a17b2770df8de8a8a3d4ce1304f124c83e125513e0cd6efa",
+      "fingerprint": "eb6a0e75df3ea1fe16f699f7c1a8e5574dab37a2daed8b09abca0adbae4c92ac",
       "snapshot": {
-        ".changeset/owner-dispose-reports-once.md": "e0386c2dc55b7caaf500dff1df2ac14a6be85d4b6584e7a708fda217c61d0d31"
+        ".changeset/owner-dispose-reports-once.md": null
       },
-      "head": "debd9a01b875a48e9ebe6189e0f740116f42d213",
+      "head": "29e8ca037ac59942cbcfae367842c2789f66cbd8",
       "outcome": "no-change",
-      "reason": "Patch changeset restating the owner disposal fix for the changelog; the cache-workflows reference already carries the guidance.",
-      "evidence": ["329c60e"]
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
+      "evidence": [
+        "Before versioning: intent maintainer check passed at 29e8ca037ac59942cbcfae367842c2789f66cbd8.",
+        "changeset version and vp fmt generated 0.10.0 -> 0.11.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/owner-dispose-reports-once.md."
+      ]
     },
     "source:.changeset/public-stream-restart-state.md": {
-      "fingerprint": "a97ca5a25d7c6ed91939f16791ac781d6d02d23ee52f4d889a7206c5b52118f5",
+      "fingerprint": "8b879a8eb4154cf9cb311766cf0f85e307257bf82fadb855a54246273e68a0c0",
       "snapshot": {
-        ".changeset/public-stream-restart-state.md": "35156bc619fa295ed9e235d55d9f6d454f5fafdfb64c0d86ac3422f5ca3e4fb2"
+        ".changeset/public-stream-restart-state.md": null
       },
-      "head": "4dec2c1471618f5b6fc9649206510a5fdb133726",
-      "outcome": "out-of-scope",
-      "reason": "Maintainer rule and changelog entry; the shipped skill does not teach dependency internals.",
-      "evidence": [".changeset/public-stream-restart-state.md"]
+      "head": "29e8ca037ac59942cbcfae367842c2789f66cbd8",
+      "outcome": "no-change",
+      "reason": "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged.",
+      "evidence": [
+        "Before versioning: intent maintainer check passed at 29e8ca037ac59942cbcfae367842c2789f66cbd8.",
+        "changeset version and vp fmt generated 0.10.0 -> 0.11.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: .changeset/public-stream-restart-state.md."
+      ]
     },
     "source:docs/adr/0066-use-only-public-dependency-apis.md": {
       "fingerprint": "1039a5d2e0dfb0a3e1100edc5677a32e4348448a4719a591e4b784439bb086a6",

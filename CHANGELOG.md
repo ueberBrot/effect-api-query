@@ -1,5 +1,41 @@
 # effect-api-query
 
+## 0.11.0
+
+### Minor Changes
+
+- [#282](https://github.com/ueberBrot/effect-api-query/pull/282) [`02e6615`](https://github.com/ueberBrot/effect-api-query/commit/02e6615ef9a9dae3948e23f6cbf5908c6593f405) - Layer-owned utility trees and their configured copies implement `Symbol.asyncDispose`, so `await using rpc = createRpcQueryUtils(contract, { layer })` calls `dispose()` when the scope exits.
+
+- [#282](https://github.com/ueberBrot/effect-api-query/pull/282) [`02e6615`](https://github.com/ueberBrot/effect-api-query/commit/02e6615ef9a9dae3948e23f6cbf5908c6593f405) - Streamed keys no longer include `publicationMaxWaitMs` when the effective `publicationBatchSize` is one. A batch size of one publishes every event immediately, so the deadline has no effect, and options that differ only by it now share one cache entry. Leaf filters and configured defaults follow the same key.
+
+  Discard persisted TanStack caches and serialized SSR state that contain streamed keys with a deadline and a batch size of one, or upgrade their storage version or buster. Deploy matching versions on both sides of SSR.
+
+- [#282](https://github.com/ueberBrot/effect-api-query/pull/282) [`02e6615`](https://github.com/ueberBrot/effect-api-query/commit/02e6615ef9a9dae3948e23f6cbf5908c6593f405) - `dispose()` on a Layer-owned utility tree now interrupts running queries and streams and waits for in-flight mutations and direct calls before it closes the runtime. Pass `dispose({ timeoutMs })` to interrupt mutations and calls that are still running after that many milliseconds. `timeoutMs` accepts 0 to 2147483647 or `Infinity`, which means no limit; other values reject with a `TypeError`. The deadline only starts the interruption, so finalizers and Layer release can make `dispose` take longer.
+
+- [#282](https://github.com/ueberBrot/effect-api-query/pull/282) [`02e6615`](https://github.com/ueberBrot/effect-api-query/commit/02e6615ef9a9dae3948e23f6cbf5908c6593f405) - Require Effect `>=4.2.0 <4.3.0`.
+
+- [#282](https://github.com/ueberBrot/effect-api-query/pull/282) [`02e6615`](https://github.com/ueberBrot/effect-api-query/commit/02e6615ef9a9dae3948e23f6cbf5908c6593f405) - Like Query Core, `queryEffects.infiniteQuery` and `queryEffects.prefetchInfinite` now require `getNextPageParam`.
+
+- [#282](https://github.com/ueberBrot/effect-api-query/pull/282) [`02e6615`](https://github.com/ueberBrot/effect-api-query/commit/02e6615ef9a9dae3948e23f6cbf5908c6593f405) - Require TanStack Query Core `>=5.108.4 <6` and, for the `./react` subpath, React Query `>=5.108.4 <6`.
+
+- [#282](https://github.com/ueberBrot/effect-api-query/pull/282) [`02e6615`](https://github.com/ueberBrot/effect-api-query/commit/02e6615ef9a9dae3948e23f6cbf5908c6593f405) - Add `isRetryableFailure`, which accepts RPC and HTTP transport failures, timeouts such as a `Cause.TimeoutError` from `Effect.timeout`, and HTTP 408, 429, 500, 502, 503, and 504 responses, like Effect's `HttpClient.isTransientError` and `HttpClient.isTransientResponse`. It rejects declared errors, defects, and other statuses, such as 501. RPC over HTTP reports a gateway error page as an `RpcClientDefect`; add `HttpClient.filterStatusOk` to the protocol's HTTP client to retry it. `retryExecutionError()` now uses it when you omit `shouldRetry`, so `retry: retryExecutionError()` retries only transient failures, up to three times.
+
+- [#282](https://github.com/ueberBrot/effect-api-query/pull/282) [`02e6615`](https://github.com/ueberBrot/effect-api-query/commit/02e6615ef9a9dae3948e23f6cbf5908c6593f405) - `createHttpApiQueryUtils` now checks a ready client when it builds the tree, as `createRpcQueryUtils` does. A client that is not an object, or that lacks a function for a generated endpoint, throws `EffectHttpApiQueryConfigError` with code `InvalidHttpClient` and the endpoint identity. Before, the tree was built and every execution of the endpoint rejected with an `EffectHttpApiQueryError` whose Cause held a `TypeError` defect. Clients from `HttpApiClient.make` are unaffected. Contract path errors such as `EndpointPathCollision` are still reported first.
+
+### Patch Changes
+
+- [#282](https://github.com/ueberBrot/effect-api-query/pull/282) [`02e6615`](https://github.com/ueberBrot/effect-api-query/commit/02e6615ef9a9dae3948e23f6cbf5908c6593f405) - Keep accepting explicitly JSON-encoded `Schema.Unknown`, `Schema.ObjectKeyword`, and opaque `Schema.declare` fields in `createContractHydrationRegistry` on Effect 4.2, such as `Schema.Json.pipe(Schema.decodeTo(Schema.Unknown))`. Fields that rely on Effect's implicit JSON fallback still throw `HydrationCodecError` with code `UnencodableSchema`.
+
+- [#282](https://github.com/ueberBrot/effect-api-query/pull/282) [`02e6615`](https://github.com/ueberBrot/effect-api-query/commit/02e6615ef9a9dae3948e23f6cbf5908c6593f405) - An infinite query page input that returns a prepared input token now fails with a `TypeError`. Before, the key used the prepared value while the request used the token, so an HTTP page request was sent without its request parts.
+
+- [#282](https://github.com/ueberBrot/effect-api-query/pull/282) [`02e6615`](https://github.com/ueberBrot/effect-api-query/commit/02e6615ef9a9dae3948e23f6cbf5908c6593f405) - When an RPC payload constructor rejects the input for a later infinite query page, the page fetch now fails with `EffectRpcQueryKeyError` and the code `PayloadConstructionFailed`, which names the RPC. Before, it failed with the raw Schema error. The first page already failed this way.
+
+- [#282](https://github.com/ueberBrot/effect-api-query/pull/282) [`02e6615`](https://github.com/ueberBrot/effect-api-query/commit/02e6615ef9a9dae3948e23f6cbf5908c6593f405) - `QueryOwner.dispose()` reports a failure once when `owner.runMutation` wraps a tracked `mutationFn` that rejects with the same error.
+
+- [#282](https://github.com/ueberBrot/effect-api-query/pull/282) [`02e6615`](https://github.com/ueberBrot/effect-api-query/commit/02e6615ef9a9dae3948e23f6cbf5908c6593f405) - Live and reset stream refetches no longer read Query Core's internal `Query.resetState`. A live refetch now restores `initialData` from the query options.
+
+- [#282](https://github.com/ueberBrot/effect-api-query/pull/282) [`02e6615`](https://github.com/ueberBrot/effect-api-query/commit/02e6615ef9a9dae3948e23f6cbf5908c6593f405) - `dispose()` on a Layer-owned HTTP utility tree now interrupts running SSE and NDJSON live and streamed queries, as it already did for RPC streams. Before, an HTTP stream kept its response open and the query never settled.
+
 ## 0.10.0
 
 ### Minor Changes
