@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "d3505c01919ac498d39e30fc3f41b9f9b26e2acd7f0c1a0438ed74d20e1480e2",
+      "fingerprint": "145cc29437109e374603962811c5c2c7f602097eb87421ce4efe3319f9b7e0fc",
       "snapshot": {
         "GLOSSARY.md": "bb37eb4daa3cdc194f933af1a7c9b790d5fe8fa25a008ea8d856d2fe017dbfbf",
         "README.md": "084f1453a3ca57083dd45686e1fa9b69dfcf87d6db7676c20dabca801d5a76ad",
@@ -259,7 +259,7 @@
         "src/core/configure.ts": "137e5fcf12aa8bbc50fc0d3f4a3261aa95773cf085591a4835b84c36739ab9a1",
         "src/core/consume-events.ts": "648144582c4bdbf4a9cb0d35ddc54327abbefc654f2d37b6154232bcd09a1752",
         "src/core/contract-hydration-types.ts": "38f22cc9f91a6428b795a7062c8d3c068fb973f80bb9246831e2f166dfe16aef",
-        "src/core/contract-hydration.ts": "1f15decabdb3f5a77e1fe2532c737c66c0a05f975e1f8e0fe7e24246f33c9e2a",
+        "src/core/contract-hydration.ts": "4fafe35cd6cf7b57f509164530ce966c4698020c1bf4529031f0d54b3d534cd4",
         "src/core/declared-error.ts": "8f2203ab4549000d2ce4f73f1d4856bd5a48e1735af4a66fe3cd7849edec1ee8",
         "src/core/hydration-snapshot.ts": "9e036d51b79d455290960bcc522159ea3a0eb9f76849da41df4214653f999fc6",
         "src/core/hydration.ts": "05de8dfd8b259937e2a11ae5166574ef7cede10f04045db754465c6382ed3638",
@@ -288,7 +288,7 @@
         "src/core/stream-pull.ts": "9b7957b4487ddcdce2183f55c6f08e6cddee011c5d5e5b8c7b72ec839a7e3c42",
         "src/core/stream-recovery.ts": "3e18902069a6388e23668ca7639d1c4308f98ce097c23daf4d12b562c0e9c664",
         "src/core/stream-snapshot.ts": "0e2fc754d8b19065f577a152f64f5b35c5429ac196662b2db8534eb33c3cb037",
-        "src/core/streamed-query.ts": "4bf76a6b78892cff6ef94f5e28d651abfd5683b2e0ecf0a5ba3a4ff04c3fcc91",
+        "src/core/streamed-query.ts": "fccf48ee0f978d12156255f3632942b4521ab3e5c04f7ba3720cd6e4f9e2c17b",
         "src/core/types.ts": "17c77c71edc4b84e9a8963469d3b4ca0b3675064d9cd7e6353af71c1d1b04f34",
         "src/core/utility-node.ts": "9b91067ca85dff10aaddbc8a75df1df934ff4b9d9183eb05a4ac338738687a65",
         "src/core/utility-path.ts": "132d01eea98d16a5ea0de2a5b7003e33099affe22f572486e7ad9e02bf4b0158",
@@ -402,7 +402,7 @@
         "tests/rpc/create-utils-stream-baseline.test.ts": "5e7b95a140aee5e26686754b06b7e900fa1b2d39f1f27190b5cfe1bf807b2d16",
         "tests/rpc/create-utils-stream-cache.test.ts": "37e44d0848b48efda30ef9996b169ca657deabac5641eff14f0703f3836498e1",
         "tests/rpc/create-utils-stream-publication.test.ts": "f455d70cf9bf63bd1a3a7a83e095ae65c091ee1cbad519f6dbef17b01851cd0c",
-        "tests/rpc/create-utils-streaming.test.ts": "3bbb4a591685d8e11ea627a65f2522a173cf31591308209a40096acfbb9d26e4",
+        "tests/rpc/create-utils-streaming.test.ts": "4eeae8946e0ccfb2026f720f474fd45b49e109d0bc44f4695cb8e3b036220514",
         "tests/rpc/create-utils-structural-sharing.test.ts": "52e8c6ce5d09bd3af494030b722f47308bcaf1780e652af5e1c5215e8666622b",
         "tests/rpc/create-utils-websocket.test.ts": "7013411552a562e98afdfa25adbb82541b56c639248a6d4a889a502af2d0deb1",
         "tests/rpc/create-utils.test.ts": "336b2013ee12992ff9071bb063a5f2a996d6c9230aa96c6e027d29951a7e6554",
@@ -413,6 +413,7 @@
         "tests/tooling/docs-examples.test.ts": "f22007f262cc244dfc1bbc96b27835f093f0998d0a6a4cc8a888c8bb144f4fbc",
         "tests/tooling/docs-release.test.ts": "99e79f164232b82ea46b683062b2ff78fb5f1a8a390549404f4da3a29de739e5",
         "tests/tooling/no-comments-rule.test.ts": "7a79fb222434102ea58b485e6198a009b2fb425ffd283426777694c3081344c1",
+        "tests/tooling/no-internal-apis.test.ts": "da7e6b7eef8a23e3c14b56881a7280bb7031965aed665dd16dbfa59c198045b7",
         "tests/tooling/public-exports.test.ts": "243236e1fb10d45f3a818d29e270d663ae80a8ff367efd0e42e3af3bc9e619c5",
         "tests/tooling/react-pack-isolation.test.ts": "797100ecc94b5e508d20afafbe9c0bb218a21cc6707bb3319c8b9116a6ae8dba",
         "tests/tooling/skills-maintenance.test.ts": "1c6a806f8021c58c225ec39d546746355904a5ea0ccc89eafad298e7fcf2ddd5",
@@ -508,15 +509,13 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "31015fdfa4cb022c21e69a9c1a5c0165e6fb6074",
+      "head": "4dec2c1471618f5b6fc9649206510a5fdb133726",
       "outcome": "no-change",
-      "reason": "The Vite example now passes generated mutationOptions directly because trackUtils already tracks each generated mutationFn; the shipped skill already teaches trackUtils plus owner.runMutation around the full mutate promise and never taught the removed example wrapper. hydrateQueries/dehydrateQueries keep the squashed-Cause rejection the hydration reference states (Effect.runPromise squashes the same way). The HTTP request key walk change keeps every key and error code. The public-exports page only names existing React types. No skill statement changed meaning.",
-      "evidence": [
-        "8f3c399, 59fc669, 5838b6c, 31015fd on feat/effect-4-2-and-dx; vp test --run 93 files, 1221 tests passed (vite-react 101); vp run check, effect-check, api-types, framework-types, fallow, docs-check, effect-compatibility (29 files, 544 tests), bundle-baseline, type-baseline, skills-check passed; vp run vite-react-build passed; chromium e2e vite-react, vite-http, directory-pages 19 passed. Fresh consumer-agent discovery unverified."
-      ]
+      "reason": "No skill guidance depends on the replaced internal APIs.",
+      "evidence": ["src/core/streamed-query.ts"]
     },
     "planning:_artifacts": {
-      "fingerprint": "3b2dc49dc73dd86d50b4f0a3f671b217b4dff6f84b87ca15b24e2a89e6315027",
+      "fingerprint": "82cef4f706f08a0a22c4dbeace873b5c20722bdb1991afda0e39f7a640d0b53d",
       "snapshot": {
         "GLOSSARY.md": "bb37eb4daa3cdc194f933af1a7c9b790d5fe8fa25a008ea8d856d2fe017dbfbf",
         "README.md": "084f1453a3ca57083dd45686e1fa9b69dfcf87d6db7676c20dabca801d5a76ad",
@@ -775,7 +774,7 @@
         "src/core/configure.ts": "137e5fcf12aa8bbc50fc0d3f4a3261aa95773cf085591a4835b84c36739ab9a1",
         "src/core/consume-events.ts": "648144582c4bdbf4a9cb0d35ddc54327abbefc654f2d37b6154232bcd09a1752",
         "src/core/contract-hydration-types.ts": "38f22cc9f91a6428b795a7062c8d3c068fb973f80bb9246831e2f166dfe16aef",
-        "src/core/contract-hydration.ts": "1f15decabdb3f5a77e1fe2532c737c66c0a05f975e1f8e0fe7e24246f33c9e2a",
+        "src/core/contract-hydration.ts": "4fafe35cd6cf7b57f509164530ce966c4698020c1bf4529031f0d54b3d534cd4",
         "src/core/declared-error.ts": "8f2203ab4549000d2ce4f73f1d4856bd5a48e1735af4a66fe3cd7849edec1ee8",
         "src/core/hydration-snapshot.ts": "9e036d51b79d455290960bcc522159ea3a0eb9f76849da41df4214653f999fc6",
         "src/core/hydration.ts": "05de8dfd8b259937e2a11ae5166574ef7cede10f04045db754465c6382ed3638",
@@ -804,7 +803,7 @@
         "src/core/stream-pull.ts": "9b7957b4487ddcdce2183f55c6f08e6cddee011c5d5e5b8c7b72ec839a7e3c42",
         "src/core/stream-recovery.ts": "3e18902069a6388e23668ca7639d1c4308f98ce097c23daf4d12b562c0e9c664",
         "src/core/stream-snapshot.ts": "0e2fc754d8b19065f577a152f64f5b35c5429ac196662b2db8534eb33c3cb037",
-        "src/core/streamed-query.ts": "4bf76a6b78892cff6ef94f5e28d651abfd5683b2e0ecf0a5ba3a4ff04c3fcc91",
+        "src/core/streamed-query.ts": "fccf48ee0f978d12156255f3632942b4521ab3e5c04f7ba3720cd6e4f9e2c17b",
         "src/core/types.ts": "17c77c71edc4b84e9a8963469d3b4ca0b3675064d9cd7e6353af71c1d1b04f34",
         "src/core/utility-node.ts": "9b91067ca85dff10aaddbc8a75df1df934ff4b9d9183eb05a4ac338738687a65",
         "src/core/utility-path.ts": "132d01eea98d16a5ea0de2a5b7003e33099affe22f572486e7ad9e02bf4b0158",
@@ -918,7 +917,7 @@
         "tests/rpc/create-utils-stream-baseline.test.ts": "5e7b95a140aee5e26686754b06b7e900fa1b2d39f1f27190b5cfe1bf807b2d16",
         "tests/rpc/create-utils-stream-cache.test.ts": "37e44d0848b48efda30ef9996b169ca657deabac5641eff14f0703f3836498e1",
         "tests/rpc/create-utils-stream-publication.test.ts": "f455d70cf9bf63bd1a3a7a83e095ae65c091ee1cbad519f6dbef17b01851cd0c",
-        "tests/rpc/create-utils-streaming.test.ts": "3bbb4a591685d8e11ea627a65f2522a173cf31591308209a40096acfbb9d26e4",
+        "tests/rpc/create-utils-streaming.test.ts": "4eeae8946e0ccfb2026f720f474fd45b49e109d0bc44f4695cb8e3b036220514",
         "tests/rpc/create-utils-structural-sharing.test.ts": "52e8c6ce5d09bd3af494030b722f47308bcaf1780e652af5e1c5215e8666622b",
         "tests/rpc/create-utils-websocket.test.ts": "7013411552a562e98afdfa25adbb82541b56c639248a6d4a889a502af2d0deb1",
         "tests/rpc/create-utils.test.ts": "336b2013ee12992ff9071bb063a5f2a996d6c9230aa96c6e027d29951a7e6554",
@@ -929,6 +928,7 @@
         "tests/tooling/docs-examples.test.ts": "f22007f262cc244dfc1bbc96b27835f093f0998d0a6a4cc8a888c8bb144f4fbc",
         "tests/tooling/docs-release.test.ts": "99e79f164232b82ea46b683062b2ff78fb5f1a8a390549404f4da3a29de739e5",
         "tests/tooling/no-comments-rule.test.ts": "7a79fb222434102ea58b485e6198a009b2fb425ffd283426777694c3081344c1",
+        "tests/tooling/no-internal-apis.test.ts": "da7e6b7eef8a23e3c14b56881a7280bb7031965aed665dd16dbfa59c198045b7",
         "tests/tooling/public-exports.test.ts": "243236e1fb10d45f3a818d29e270d663ae80a8ff367efd0e42e3af3bc9e619c5",
         "tests/tooling/react-pack-isolation.test.ts": "797100ecc94b5e508d20afafbe9c0bb218a21cc6707bb3319c8b9116a6ae8dba",
         "tests/tooling/skills-maintenance.test.ts": "1c6a806f8021c58c225ec39d546746355904a5ea0ccc89eafad298e7fcf2ddd5",
@@ -1024,11 +1024,12 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "31015fdfa4cb022c21e69a9c1a5c0165e6fb6074",
+      "head": "4dec2c1471618f5b6fc9649206510a5fdb133726",
       "outcome": "no-change",
-      "reason": "No skill guidance changed, so skill_spec.md needs no pass entry; domain_map.yaml and skill_tree.yaml stay accurate because the changes sit in the existing cache-workflow, hydration and HTTP key tasks and their mapped sources.",
+      "reason": "Stream restarts and AST mapping now use public APIs with the same consumer-visible behavior apart from initialData being re-read on a live refetch; no task, failure mode, or skill tree entry depends on Query Core or Effect internals.",
       "evidence": [
-        "_artifacts/domain_map.yaml, _artifacts/skill_spec.md, _artifacts/skill_tree.yaml reviewed; vp run skills-check passed."
+        "src/core/streamed-query.ts",
+        "tests/rpc/create-utils-streaming.test.ts"
       ]
     },
     "source:vite.config.ts": {
@@ -5576,6 +5577,26 @@
       "outcome": "no-change",
       "reason": "Patch changeset restating the owner disposal fix for the changelog; the cache-workflows reference already carries the guidance.",
       "evidence": ["329c60e"]
+    },
+    "source:.changeset/public-stream-restart-state.md": {
+      "fingerprint": "a97ca5a25d7c6ed91939f16791ac781d6d02d23ee52f4d889a7206c5b52118f5",
+      "snapshot": {
+        ".changeset/public-stream-restart-state.md": "35156bc619fa295ed9e235d55d9f6d454f5fafdfb64c0d86ac3422f5ca3e4fb2"
+      },
+      "head": "4dec2c1471618f5b6fc9649206510a5fdb133726",
+      "outcome": "out-of-scope",
+      "reason": "Maintainer rule and changelog entry; the shipped skill does not teach dependency internals.",
+      "evidence": [".changeset/public-stream-restart-state.md"]
+    },
+    "source:docs/adr/0066-use-only-public-dependency-apis.md": {
+      "fingerprint": "1039a5d2e0dfb0a3e1100edc5677a32e4348448a4719a591e4b784439bb086a6",
+      "snapshot": {
+        "docs/adr/0066-use-only-public-dependency-apis.md": "ac998d869ac46d6b2dee7e21f2ae42ddd52a1aa43102b804ac8cd96d7a48f9f3"
+      },
+      "head": "4dec2c1471618f5b6fc9649206510a5fdb133726",
+      "outcome": "out-of-scope",
+      "reason": "Maintainer rule and changelog entry; the shipped skill does not teach dependency internals.",
+      "evidence": ["docs/adr/0066-use-only-public-dependency-apis.md"]
     }
   }
 }
