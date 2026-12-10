@@ -5,6 +5,7 @@ import { Deferred, Effect } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { makeOwnerCache, ownerKeyPrefix } from "../src/lib/owner-cache.ts";
+import { makeMemoryStorage } from "./fixtures/memory-storage.ts";
 
 const identity = {
   tenantId: "team-a",
@@ -13,22 +14,8 @@ const identity = {
   permissionGeneration: 7,
 };
 
-const makeStorage = () => {
-  const values = new Map<string, string>();
-  return {
-    getItem: (key: string) => values.get(key) ?? null,
-    removeItem: (key: string) => {
-      values.delete(key);
-    },
-    setItem: (key: string, value: string) => {
-      values.set(key, value);
-    },
-    values,
-  };
-};
-
 const makeCache = async (
-  storage: ReturnType<typeof makeStorage>,
+  storage: ReturnType<typeof makeMemoryStorage>,
   owner = identity
 ) => {
   const prefix = ownerKeyPrefix(owner);
@@ -51,7 +38,7 @@ const makeCache = async (
 
 describe("application private cache owner", () => {
   it("attempts accepted native writes without leaving an offline queue on owner handoff", async () => {
-    const owner = await makeCache(makeStorage());
+    const owner = await makeCache(makeMemoryStorage());
     const { queryClient } = owner;
     const mutation = new MutationObserver(
       queryClient,
@@ -77,7 +64,7 @@ describe("application private cache owner", () => {
   });
 
   it("drains an accepted native mutation and rejects new native work after retirement", async () => {
-    const stored = makeStorage();
+    const stored = makeMemoryStorage();
     const owner = await makeCache(stored);
     const { queryClient } = owner;
     queryClient.setQueryData(
@@ -116,7 +103,7 @@ describe("application private cache owner", () => {
   });
 
   it("preserves an explicit reload snapshot while retiring its old in-memory owner", async () => {
-    const storage = makeStorage();
+    const storage = makeMemoryStorage();
     const owner = await makeCache(storage);
     const { queryClient } = owner;
     const key = [...ownerKeyPrefix(identity), "rpc", "users", "list", "query"];
@@ -147,7 +134,7 @@ describe("application private cache owner", () => {
   });
 
   it("restores only the bounded preview from an older full-directory snapshot", async () => {
-    const storage = makeStorage();
+    const storage = makeMemoryStorage();
     const owner = await makeCache(storage);
     const key = [...ownerKeyPrefix(identity), "rpc", "users", "list", "query"];
     const rows = Array.from(
@@ -183,7 +170,7 @@ describe("application private cache owner", () => {
   });
 
   it("restores only validated directory DTOs for the same owner and compatible busters", async () => {
-    const storage = makeStorage();
+    const storage = makeMemoryStorage();
     const original = await makeCache(storage);
     const { queryClient: server } = original;
     const key = [...ownerKeyPrefix(identity), "rpc", "users", "list", "query"];

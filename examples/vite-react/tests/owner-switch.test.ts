@@ -7,26 +7,13 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { startScoped } from "../../server/tests/fixtures/example-server.ts";
 import { startViteReactApplication } from "../src/lib/application.ts";
 import type { ViteReactApplication } from "../src/lib/application.ts";
+import { makeMemoryStorage } from "./fixtures/memory-storage.ts";
 
 const identity = {
   tenantId: "example-team",
   userId: "example-user",
   sessionGeneration: 1,
   permissionGeneration: 1,
-};
-
-const storage = () => {
-  const values = new Map<string, string>();
-  return {
-    getItem: (key: string) => values.get(key) ?? null,
-    removeItem: (key: string) => {
-      values.delete(key);
-    },
-    setItem: (key: string, value: string) => {
-      values.set(key, value);
-    },
-    values,
-  };
 };
 
 describe("existing Vite application owner handoff", () => {
@@ -59,7 +46,7 @@ describe("existing Vite application owner handoff", () => {
 
   it("reports concurrent persistence-removal failures after cleaning its captured owner", async () => {
     await using server = await startScoped(startExampleRpcServer());
-    const persisted = storage();
+    const persisted = makeMemoryStorage();
     const removalFailure = new Error("Storage removal failed");
     let removalFails = false;
     let application: ViteReactApplication | undefined;
@@ -101,7 +88,7 @@ describe("existing Vite application owner handoff", () => {
     await using server = await startScoped(startExampleRpcServer());
     const callbackEntered = Deferred.makeUnsafe<boolean>();
     const releaseCallback = Deferred.makeUnsafe<boolean>();
-    const persisted = storage();
+    const persisted = makeMemoryStorage();
     let previous: ViteReactApplication | undefined;
     let current: ViteReactApplication | undefined;
     try {
