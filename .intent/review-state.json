@@ -5404,6 +5404,18 @@
         ".changeset/infinite-get-next-page-param.md",
         ".changeset/query-core-5-108.md"
       ]
+    },
+    "source:docs/agents/property-tests.md": {
+      "fingerprint": "35d0e8508bd74ef1d8f7b14de4b5c131da4c6cbbc8db59e27dab9f709dab21d4",
+      "snapshot": {
+        "docs/agents/property-tests.md": "00cf26618c7b82c0e4b28e53e61677682e264166034d467dc662dfff00e0c5d9"
+      },
+      "head": "ff92f6d794ffb11594732e92a0a64a57e6c7a82c",
+      "outcome": "no-change",
+      "reason": "docs/agents/property-tests.md is contributor guidance for writing property tests in this repository (seed, Schema-based inputs, runs, overrides). It does not describe library behavior and is outside the shipped skill's scope.",
+      "evidence": [
+        "Changed: docs/agents/property-tests.md at ff92f6d794ffb11594732e92a0a64a57e6c7a82c"
+      ]
     }
   }
 }
