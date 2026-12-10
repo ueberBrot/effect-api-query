@@ -24,8 +24,8 @@ export interface ClientSource<BuildError> {
     // oxlint-disable-next-line anti-slop/no-unknown-parameters
     prepare: (client: unknown) => (...args: Args) => Stream.Stream<A, E, R>
   ) => (...args: Args) => Stream.Stream<A, E | BuildError, R>;
-  readonly runner: RunPromiseExit<unknown>;
-  readonly drainRunner: RunPromiseExit<unknown>;
+  readonly interruptOnDisposeRunner: RunPromiseExit<unknown>;
+  readonly awaitOnDisposeRunner: RunPromiseExit<unknown>;
   readonly dispose: ((options?: DisposeOptions) => Promise<void>) | undefined;
 }
 
@@ -71,19 +71,22 @@ const readySource = (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
   client: unknown,
   runtime: RuntimeInput | undefined
-): ClientSource<never> => ({
-  bindEffect: (prepare) => {
-    const invoke = prepare(client);
-    return (...args) => Effect.suspend(() => invoke(...args));
-  },
-  bindStream: (prepare) => {
-    const invoke = prepare(client);
-    return (...args) => Stream.suspend(() => invoke(...args));
-  },
-  runner: resolveRunner(runtime),
-  drainRunner: resolveRunner(runtime),
-  dispose: undefined,
-});
+): ClientSource<never> => {
+  const runner = resolveRunner(runtime);
+  return {
+    bindEffect: (prepare) => {
+      const invoke = prepare(client);
+      return (...args) => Effect.suspend(() => invoke(...args));
+    },
+    bindStream: (prepare) => {
+      const invoke = prepare(client);
+      return (...args) => Stream.suspend(() => invoke(...args));
+    },
+    interruptOnDisposeRunner: runner,
+    awaitOnDisposeRunner: runner,
+    dispose: undefined,
+  };
+};
 
 const perBuild = <Invoker>(
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
@@ -202,15 +205,17 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
     await Promise.all([current.runtime.dispose(), ...retiring]);
   };
   const run = resolveRunner(undefined);
-  const runLinked =
-    (control: AbortSignal, track: boolean): RunPromiseExit<unknown> =>
+  const runLinked = (
+    onDispose: "interrupt" | "await"
+  ): RunPromiseExit<unknown> => {
+    const control = onDispose === "interrupt" ? closing.signal : forcing.signal;
     // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
-    async (effect, options) => {
+    return async (effect, options) => {
       const controller = new AbortController();
       const unlink = linkSignals(controller, [control, options?.signal]);
       // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
       const execution = run(effect, { signal: controller.signal });
-      if (track) {
+      if (onDispose === "await") {
         draining.add(execution);
       }
       try {
@@ -220,6 +225,7 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
         unlink();
       }
     };
+  };
   const acquire = Effect.suspend(() => {
     if (disposed) {
       return Effect.die(setup.disposed());
@@ -258,8 +264,8 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
           )
         ).pipe(Stream.interruptWhen(Deferred.await(streamsClosed)));
     },
-    runner: runLinked(closing.signal, false),
-    drainRunner: runLinked(forcing.signal, true),
+    interruptOnDisposeRunner: runLinked("interrupt"),
+    awaitOnDisposeRunner: runLinked("await"),
     dispose: async (options) => {
       const deadlineMs = disposeDeadlineMs(options);
       disposed = true;

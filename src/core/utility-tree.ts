@@ -587,9 +587,13 @@ const insertLeaf = (
   let inputOwner: PreparedInputOwner | undefined;
   const buildLeaf = (wrapRunner?: RunnerWrapper): GeneratedLeaf => {
     const runners: LeafRunners = {
-      query: wrapRunner?.(source.runner) ?? source.runner,
-      call: wrapRunner?.(source.drainRunner) ?? source.drainRunner,
-      mutation: source.drainRunner,
+      query:
+        wrapRunner?.(source.interruptOnDisposeRunner) ??
+        source.interruptOnDisposeRunner,
+      call:
+        wrapRunner?.(source.awaitOnDisposeRunner) ??
+        source.awaitOnDisposeRunner,
+      mutation: source.awaitOnDisposeRunner,
     };
     if (description.kind === "Mutation") {
       return Object.freeze({
@@ -622,9 +626,9 @@ const insertLeaf = (
   );
 };
 
-type TreeSource = Pick<
+export type TreeSource = Pick<
   ClientSource<unknown>,
-  "runner" | "drainRunner" | "dispose"
+  "interruptOnDisposeRunner" | "awaitOnDisposeRunner" | "dispose"
 >;
 
 const createTree = (
@@ -652,10 +656,7 @@ export const createUtilityTree = (
     readonly prefixOptions: KeyPrefixInput;
     readonly keyNamespace: readonly string[];
     readonly keyEncoders: ReadonlyMap<string, unknown>;
-    readonly source: Pick<
-      ClientSource<unknown>,
-      "runner" | "drainRunner" | "dispose"
-    >;
+    readonly source: TreeSource;
     readonly errors: TreeErrors;
   }
 ): Record<string, unknown> => {
