@@ -2,7 +2,7 @@ import { directoryLimits } from "@effect-api-query/contracts";
 import type { User } from "@effect-api-query/contracts";
 import { ActionButton } from "@effect-api-query/shared/ui/action-button.tsx";
 import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
-import { PagedUserDeleteButton } from "@effect-api-query/shared/ui/paged-user-delete-button.tsx";
+import { HttpUserPages } from "@effect-api-query/shared/ui/http-user-pages.tsx";
 import {
   describeSlowQueryCancellation,
   useSlowQueryCancellation,
@@ -150,71 +150,27 @@ const HttpPagination = ({
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     })
   );
-  const loaded =
-    pages.data?.pages.reduce((count, page) => count + page.users.length, 0) ??
-    0;
-
   return (
-    <div className="border-border bg-background space-y-4 border p-5">
-      <h3 className="text-xl font-bold">HTTP pagination</h3>
-      <p>
-        HTTP: {String(loaded)} of {String(pages.data?.pages[0]?.total ?? 0)}{" "}
-        loaded
-      </p>
-      <ol className="grid gap-3">
-        {pages.data?.pages.map((page, index) => (
-          <li
-            key={pages.data.pageParams[index]}
-            className="border-border-strong border p-3"
-          >
-            <p>
-              HTTP page {String(index + 1)}: {String(page.users.length)} users
-            </p>
-            <ul className="text-muted-foreground grid gap-1 text-sm">
-              {page.users.map((user) => (
-                <li
-                  className="flex items-center justify-between gap-3"
-                  key={user.id}
-                >
-                  <span>
-                    User {user.id}: {user.name}
-                  </span>
-                  <PagedUserDeleteButton
-                    user={user}
-                    previewIds={previewIds}
-                    transport="http"
-                    disabled={deleteUser.isPending}
-                    onDelete={({ id, revision }) => {
-                      deleteUser.mutate(
-                        {
-                          params: { id },
-                          query: { revision },
-                        },
-                        {
-                          onSuccess: () => {
-                            onDeleted(user);
-                          },
-                        }
-                      );
-                    }}
-                  />
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ol>
-      <ActionButton
-        disabled={!pages.hasNextPage || pages.isFetchingNextPage}
-        onClick={() => {
-          void pages.fetchNextPage();
-        }}
-        type="button"
-      >
-        Load next HTTP page
-      </ActionButton>
-      <EffectErrorDetails error={pages.error ?? deleteUser.error} />
-    </div>
+    <HttpUserPages
+      heading={<h3 className="text-xl font-bold">HTTP pagination</h3>}
+      pages={pages}
+      previewIds={previewIds}
+      deleting={deleteUser.isPending}
+      deleteError={deleteUser.error}
+      onDelete={(user) => {
+        deleteUser.mutate(
+          {
+            params: { id: user.id },
+            query: { revision: user.revision },
+          },
+          {
+            onSuccess: () => {
+              onDeleted(user);
+            },
+          }
+        );
+      }}
+    />
   );
 };
 
