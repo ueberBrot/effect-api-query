@@ -62,6 +62,8 @@
     "react",
     "typescript-5.9",
     "unplugin-unused",
+    // Tool scripts parse workspace YAML, and tests read workflow files with it.
+    "yaml",
   ],
 
   "health": {
