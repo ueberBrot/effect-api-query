@@ -1,6 +1,7 @@
 import { ok } from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -65,18 +66,17 @@ const measure = async (
   consumer: (typeof consumers)[keyof typeof consumers],
   externalPeers: boolean
 ) => {
-  const imports =
-    consumer.factory +
-    (consumer === consumers.hydration
-      ? ", createHydrationRegistry, queryViewCodec"
-      : "");
+  const advancedImports =
+    consumer === consumers.hydration
+      ? `import { createHydrationRegistry, queryViewCodec } from "${packageName}/advanced";\n`
+      : "";
   writeFileSync(
     entry,
     `import { Schema } from "effect";
 import { QueryClient, dehydrate, hydrate } from "@tanstack/query-core";
 ${consumer.imports}
-import { ${imports} } from "${packageName}";
-const Value = Schema.Struct({ id: Schema.Int, label: Schema.String });
+import { ${consumer.factory} } from "${packageName}";
+${advancedImports}const Value = Schema.Struct({ id: Schema.Int, label: Schema.String });
 ${consumer.declaration}
 export { contract };
 export const create = client => {
@@ -146,6 +146,10 @@ try {
     path.join(repositoryRoot, "node_modules"),
     path.join(mainSource, "node_modules"),
     "junction"
+  );
+  copyFileSync(
+    path.join(repositoryRoot, "scripts", "compiler.mts"),
+    path.join(mainSource, "scripts", "compiler.mts")
   );
   execFileSync("vp", ["pack"], {
     cwd: mainSource,
