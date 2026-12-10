@@ -111,7 +111,7 @@ Supply time-dependent or random values explicitly.
 
 If a constructor increments `id`, input 1 can build a key for 2 and send a request for 3. Move the conversion to the handler of an RPC with a stable struct input. A key encoder or prepared input leaves client construction unchanged.
 
-Preparation errors throw synchronously, including from `prepareInput`. `PayloadConstructionFailed` identifies the RPC constructor. Schema encoding, custom encoding, and invalid JSON have separate key error codes. Execution errors arrive later as failed Exits.
+Preparation errors throw synchronously, including from `prepareInput`. `PayloadConstructionFailed` identifies the RPC constructor. When the constructor rejects the input for a later infinite page, that page fetch fails with the same error. Schema encoding, custom encoding, and invalid JSON have separate key error codes. Execution errors arrive later as failed Exits.
 
 Pass raw constructor input to a mutation. The client constructs it once at execution. A mutation key identifies the operation and skips variable encoding. Constructor-sensitive Schemas can still serve mutations.
 

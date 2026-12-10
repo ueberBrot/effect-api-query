@@ -40,12 +40,25 @@ const compileRpcInput = (definition: RpcRequest): OperationInput => {
     return { _tag: "Inputless" };
   }
   const keyEncoding = createSchemaKeyEncoding(payloadSchema);
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters
+  const construct = (input: unknown) => {
+    try {
+      return payloadSchema.make(input);
+    } catch (error) {
+      throw new EffectRpcQueryKeyError(
+        "PayloadConstructionFailed",
+        rpcTag,
+        `Could not construct the payload for RPC ${rpcTag}`,
+        error
+      );
+    }
+  };
 
   return {
     _tag: "Input",
     requiresEncoder: keyEncoding.requiresEncoder,
     cacheable: keyEncoding.cacheable,
-    pageInput: (input) => payloadSchema.make(input),
+    pageInput: construct,
     invalidKey: (cause) =>
       new EffectRpcQueryKeyError(
         "InvalidKeyValue",
@@ -54,17 +67,7 @@ const compileRpcInput = (definition: RpcRequest): OperationInput => {
         cause
       ),
     prepare: (input, encoder) => {
-      let normalized: unknown;
-      try {
-        normalized = payloadSchema.make(input);
-      } catch (error) {
-        throw new EffectRpcQueryKeyError(
-          "PayloadConstructionFailed",
-          rpcTag,
-          `Could not construct the payload for RPC ${rpcTag}`,
-          error
-        );
-      }
+      const normalized = construct(input);
       let keyValue: unknown;
       try {
         keyValue = encoder

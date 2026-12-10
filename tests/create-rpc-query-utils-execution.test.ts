@@ -553,6 +553,44 @@ describe("createRpcQueryUtils execution boundaries", () => {
       })
   );
 
+  it.effect(
+    "identifies the RPC when a later infinite page payload cannot be constructed",
+    () =>
+      Effect.gen(function* rejectLaterPagePayload() {
+        const Bounded = Rpc.make("pages.bounded", {
+          payload: { cursor: Schema.Int.check(Schema.isLessThan(1)) },
+          success: Schema.Struct({ cursor: Schema.Int }),
+        });
+        const boundedGroup = RpcGroup.make(Bounded);
+        const client = yield* makeRpcTestClient(boundedGroup, {
+          "pages.bounded": Effect.fn("TestRpc.pages.bounded")(
+            ({ cursor }: { readonly cursor: number }) =>
+              Effect.succeed({ cursor })
+          ),
+        });
+        const utils = createRpcQueryUtils(boundedGroup, { client });
+        const observer = new InfiniteQueryObserver(
+          new QueryClient(),
+          utils.pages.bounded.infiniteOptions({
+            getNextPageParam: (lastPage) => lastPage.cursor + 1,
+            initialPageParam: 0,
+            input: (cursor) => ({ cursor }),
+            retry: false,
+          })
+        );
+        yield* Effect.promise(async () => await observer.refetch());
+        const next = yield* Effect.promise(
+          async () => await observer.fetchNextPage()
+        );
+
+        expect(next.error).toMatchObject({
+          code: "PayloadConstructionFailed",
+          rpcTag: "pages.bounded",
+        });
+        expect(next.data?.pages).toStrictEqual([{ cursor: 0 }]);
+      })
+  );
+
   it.effect("interrupts default Effect execution when Query Core cancels", () =>
     Effect.gen(function* interruptDefaultQuery() {
       const Slow = Rpc.make("diagnostics.slow", { success: Schema.String });
