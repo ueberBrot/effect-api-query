@@ -15,7 +15,7 @@ const queryClient = new QueryClient({
 });
 ```
 
-Without arguments, `retryExecutionError()` uses `isRetryableFailure` and allows up to three retries. `isRetryableFailure(failure)` returns `true` for RPC and HTTP transport failures, such as a lost connection or a timeout. It also returns `true` for HTTP status 408, 429, 500, 502, 503, and 504, the same statuses that Effect retries. It returns `false` for other statuses, such as 501. It returns `false` for declared errors, such as `NotFound`. Defects and interruptions never reach it, so `retryExecutionError` never retries them.
+Without arguments, `retryExecutionError()` uses `isRetryableFailure` and allows up to three retries. `isRetryableFailure(failure)` returns `true` for RPC and HTTP transport failures, such as a lost connection or a timeout. It also returns `true` for HTTP status 408, 429, 500, 502, 503, and 504, the same statuses that Effect retries. It returns `false` for other statuses, such as 501. It returns `false` for declared errors, such as `NotFound`. `retryExecutionError` calls it only for a typed failure, so it never retries a defect or an interruption. A defect is an unexpected error, such as a bug. An interruption is a cancelled run.
 
 The package does not change the TanStack Query defaults. Your app opts in when it sets `retry`.
 

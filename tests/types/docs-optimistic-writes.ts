@@ -17,11 +17,11 @@ declare const client: RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof usersRpc>>;
 const rpc = createRpcQueryUtils(usersRpc, { client });
 const queryClient = new QueryClient();
 
-const renameUser = (id: number) =>
-  rpc.users.rename.mutationOptions({
+const renameUser = (id: number) => {
+  const queryKey = rpc.users.get.queryKey({ input: { id } });
+  return rpc.users.rename.mutationOptions({
     scope: { id: `users.rename:${id}` },
     onMutate: async ({ name }) => {
-      const queryKey = rpc.users.get.queryKey({ input: { id } });
       await queryClient.cancelQueries({ queryKey });
       const previous = queryClient.getQueryData(queryKey);
       if (previous !== undefined) {
@@ -31,16 +31,11 @@ const renameUser = (id: number) =>
     },
     onError: (_error, _variables, context) => {
       if (context?.previous !== undefined) {
-        queryClient.setQueryData(
-          rpc.users.get.queryKey({ input: { id } }),
-          context.previous
-        );
+        queryClient.setQueryData(queryKey, context.previous);
       }
     },
-    onSettled: () =>
-      queryClient.invalidateQueries({
-        queryKey: rpc.users.get.queryKey({ input: { id } }),
-      }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
+};
 
 void renameUser;

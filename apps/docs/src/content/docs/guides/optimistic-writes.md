@@ -27,11 +27,11 @@ Two edits of one user can overlap. Give the mutation TanStack's `scope` option w
 This `users.rename` RPC takes `{ id, name }` and returns the user. Build the options for one user, and pass `{ id, name }` to `mutate`.
 
 ```ts
-const renameUser = (id: number) =>
-  rpc.users.rename.mutationOptions({
+const renameUser = (id: number) => {
+  const queryKey = rpc.users.get.queryKey({ input: { id } });
+  return rpc.users.rename.mutationOptions({
     scope: { id: `users.rename:${id}` },
     onMutate: async ({ name }) => {
-      const queryKey = rpc.users.get.queryKey({ input: { id } });
       await queryClient.cancelQueries({ queryKey });
       const previous = queryClient.getQueryData(queryKey);
       if (previous !== undefined) {
@@ -41,17 +41,12 @@ const renameUser = (id: number) =>
     },
     onError: (_error, _variables, context) => {
       if (context?.previous !== undefined) {
-        queryClient.setQueryData(
-          rpc.users.get.queryKey({ input: { id } }),
-          context.previous
-        );
+        queryClient.setQueryData(queryKey, context.previous);
       }
     },
-    onSettled: () =>
-      queryClient.invalidateQueries({
-        queryKey: rpc.users.get.queryKey({ input: { id } }),
-      }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
+};
 ```
 
 If the request fails, `onError` restores the saved value. `onSettled` marks the key stale, so the cache shows the server state after the last write. For lists and infinite pages, use the workflow below.
@@ -93,4 +88,4 @@ Return the original owner's commit, rollback, and settlement actions from `onMut
 
 A native MutationObserver can replace callbacks while a mutation is pending. Carry the original transaction in `onMutate`. Remount mutation consumers when you replace the owner. If options change while `onMutate` awaits cancellation, the observer can replace the mutation function before it starts.
 
-Wait for accepted mutation functions before releasing their clients. The example uses `networkMode: 'always'` and `retry: false` to avoid paused work. It tracks overlapping writes itself, so it leaves native mutation scope queues unused. An accepted server write can continue after cache retirement.
+Wait for accepted mutation functions before releasing their clients. The example uses `networkMode: 'always'` and `retry: false` to avoid paused work. It tracks overlapping writes itself, so it does not use the `scope` option of TanStack Query. An accepted server write can continue after cache retirement.

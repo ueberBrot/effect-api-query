@@ -139,7 +139,7 @@ Unary RPC and buffered HTTP without multipart support reads, writes, and pages. 
 
 - Keep captured inputs, including nested values, unchanged. The library freezes the encoded key but not the input, so a mutated input can send a different request under the old key. Build new options when input changes.
 - Pass native settings to the builder and use the returned key and function together. Use the generated exact key for typed cache reads and writes, including [optimistic writes](references/cache-workflows.md#write-one-entity-optimistically). Set hashing on QueryClient before use and keep it stable.
-- For a stream, observe one view per screen: each view runs its own execution. For the latest value with history, read the last element of one `streamedOptions` result. Keep `staleTime` off `live` and `streamed` views, because a remount within `staleTime` skips reconnecting. Read [stream views](references/query-patterns.md#choose-a-stream-view) for both recipes.
+- For a stream, observe one view per screen: each view runs its own execution. For the latest value with history, read the last element of one `streamedOptions` result. Keep `staleTime` off `live` and `streamed` views ([why and how](references/query-patterns.md#keep-staletime-off-stream-views)). Read [stream views](references/query-patterns.md#choose-a-stream-view) for both recipes.
 - After writes, choose which reads to invalidate. Use each tree’s generated filter when a write affects both adapters.
 - When upgrading from the original flat key format, bump persisted key versions and the persisted TanStack cache buster, and discard old snapshots.
 

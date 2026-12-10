@@ -241,11 +241,11 @@ Write the optimistic value with the generated exact key, such as `rpc.users.get.
 In this fragment, `users.rename` takes `{ id, name }` and returns the user, and `users.get` reads one user. Build the options for one user and pass `{ id, name }` to `mutate`.
 
 ```ts
-const renameUser = (id: number) =>
-  rpc.users.rename.mutationOptions({
+const renameUser = (id: number) => {
+  const queryKey = rpc.users.get.queryKey({ input: { id } });
+  return rpc.users.rename.mutationOptions({
     scope: { id: `users.rename:${id}` },
     onMutate: async ({ name }) => {
-      const queryKey = rpc.users.get.queryKey({ input: { id } });
       await queryClient.cancelQueries({ queryKey });
       const previous = queryClient.getQueryData(queryKey);
       if (previous !== undefined) {
@@ -255,17 +255,12 @@ const renameUser = (id: number) =>
     },
     onError: (_error, _variables, context) => {
       if (context?.previous !== undefined) {
-        queryClient.setQueryData(
-          rpc.users.get.queryKey({ input: { id } }),
-          context.previous
-        );
+        queryClient.setQueryData(queryKey, context.previous);
       }
     },
-    onSettled: () =>
-      queryClient.invalidateQueries({
-        queryKey: rpc.users.get.queryKey({ input: { id } }),
-      }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
+};
 ```
 
 `onError` restores the saved value, and `onSettled` refreshes the key so the cache shows the server state after the last write. For lists, infinite pages, and writes that outlive an owner, use the workflow below.

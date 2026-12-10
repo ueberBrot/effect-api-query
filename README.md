@@ -17,7 +17,9 @@ Use Effect `>=4.2.0 <4.3.0` and Query Core `>=5.108.4 <6`. See [installation](ht
 With React, also install `@tanstack/react-query`. Start with `AppApi`, the whole HttpApi that your server serves, with a `users` group that defines `get`. Create the QueryClient and the utility tree at module level. Pass a Layer that provides the HTTP client. The tree builds the client on the first request.
 
 ```tsx
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: retryExecutionError() } },
+});
 const http = createHttpApiQueryUtils(AppApi, {
   baseUrl: "http://localhost:3000",
   layer: FetchHttpClient.layer,
@@ -37,7 +39,7 @@ const App = () => (
 );
 ```
 
-`QueryClientProvider` is the standard TanStack Query provider. effect-api-query needs no provider of its own. Without a framework, pass the same options to `queryClient.query`.
+`retryExecutionError()` retries a failed query only after a transport failure, such as a lost connection. A declared error shows at once. `QueryClientProvider` is the standard TanStack Query provider. effect-api-query needs no provider of its own. Without a framework, pass the same options to `queryClient.query`.
 
 For the complete files, follow the [HTTP quick start](https://ueberbrot.github.io/effect-api-query/getting-started/http-quick-start/) or the [RPC quick start](https://ueberbrot.github.io/effect-api-query/getting-started/quick-start/).
 
