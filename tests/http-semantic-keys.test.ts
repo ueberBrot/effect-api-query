@@ -1,3 +1,4 @@
+import { describe, it } from "@effect/vitest";
 import { dehydrate, QueryClient } from "@tanstack/query-core";
 import {
   Context,
@@ -27,7 +28,7 @@ import {
   HttpApiSchema,
   HttpApiTest,
 } from "effect/http-api";
-import { describe, expect, it } from "vite-plus/test";
+import { expect } from "vite-plus/test";
 
 import { createHttpApiQueryUtils } from "#effect-api-query";
 import type { JsonValue } from "#effect-api-query";
@@ -38,22 +39,34 @@ const expectMissingEncoder = (build: () => void) => {
   expect(build).toThrow(expect.objectContaining({ code: "MissingKeyEncoder" }));
 };
 
+const SavePayload = Schema.NullOr(
+  Schema.Struct({
+    nested: Schema.Struct({
+      absent: Schema.optional(Schema.String),
+      kept: Schema.Array(Schema.Finite),
+    }),
+  })
+);
 const api = HttpApi.make("keys").add(
   HttpApiGroup.make("requests").add(
     HttpApiEndpoint.post("save", "/save", {
       query: { filter: Schema.optional(Schema.String) },
       headers: Schema.Record(Schema.String, Schema.UndefinedOr(Schema.String)),
-      payload: Schema.NullOr(
-        Schema.Struct({
-          nested: Schema.Struct({
-            absent: Schema.optional(Schema.String),
-            kept: Schema.Array(Schema.Finite),
-          }),
-        })
-      ),
+      payload: SavePayload,
     })
   )
 );
+const HeaderName = Schema.String.check(Schema.isPattern(/^x-[a-z]{1,6}$/u));
+const encodePayload = Schema.encodeSync(Schema.toCodecJson(SavePayload));
+const parseJson = Schema.decodeSync(Schema.fromJsonString(Schema.Json));
+const wirePayload = (payload: typeof SavePayload.Type) =>
+  parseJson(JSON.stringify(encodePayload(payload)));
+const definedHeaders = (
+  headers: Readonly<Record<string, string | undefined>>
+) =>
+  Object.fromEntries(
+    Object.entries(headers).filter(([, value]) => value !== undefined)
+  );
 const utils = createHttpApiQueryUtils(api, {
   client: Effect.runSync(makeUnusedHttpClient(api)),
   keyPrefix: ["test"],
@@ -383,6 +396,32 @@ describe("HTTP semantic keys", () => {
       valueFrozen: true,
     });
   });
+
+  it.prop(
+    "keys requests by defined query and header members, lowercase header names, and the JSON wire payload",
+    {
+      filter: Schema.optional(Schema.String),
+      headers: Schema.Record(HeaderName, Schema.UndefinedOr(Schema.String)),
+      payload: SavePayload,
+      uppercase: Schema.Boolean,
+    },
+    ({ filter, headers, payload, uppercase }) => {
+      const sent = Object.fromEntries(
+        Object.entries(headers).map(([name, value]) => [
+          uppercase ? name.toUpperCase() : name,
+          value,
+        ])
+      );
+      const key = utils.requests.save.queryKey({
+        input: { query: { filter }, headers: sent, payload },
+      });
+      expect(key.at(-1)).toStrictEqual({
+        query: filter === undefined ? {} : { filter },
+        headers: definedHeaders(headers),
+        payload: wirePayload(payload),
+      });
+    }
+  );
 
   it("rejects conflicting case-insensitive headers before invocation", () => {
     expect(() =>
