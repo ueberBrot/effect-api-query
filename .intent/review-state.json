@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "e087f7e5b8e15b98cdaebef7f458d2b2e2c79427151c216588d2708a95ad4fc0",
+      "fingerprint": "775fbafca2d46769cd15e99ed9b9347112ce7f663b1b393e11c26cedc8c64f03",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "1ef9771c6e93568bf5dd9b826916603e9f2a80c82f784fac80bf88c8485b82bb",
@@ -26,7 +26,7 @@
         "apps/docs/src/content/docs/guides/cache-filters.md": "70aa1e3b920e970033db89bf6cb97bd83e86dff3727ae5e289f46ef2961b7602",
         "apps/docs/src/content/docs/guides/cache-management.md": null,
         "apps/docs/src/content/docs/guides/cancellation.md": "a81bee4250161714fa784d674867395373663969ca53f1a3f8dc7e31a90712b9",
-        "apps/docs/src/content/docs/guides/choose-stream-history.md": "4a770e610eadf79fabf8a39cd5b31257304bd06542de371b8771cb90bdf8176d",
+        "apps/docs/src/content/docs/guides/choose-stream-history.md": "0a60a74aa292f93bf8d18a8826a6343a7541d27435f1c80d263bda77046dc4f7",
         "apps/docs/src/content/docs/guides/conditional-queries.md": "10944f3122935d93c8447f8d0fd3d9805fabea2e9c13739a51feae71e473db73",
         "apps/docs/src/content/docs/guides/custom-key-encoders.md": "fc97cb9ca6a86a1bc1af14f51ca8fdd6c50a6fd8d45581a034d0a1484312ffd6",
         "apps/docs/src/content/docs/guides/handle-failures.md": "f8da4821122b7b5ffb5f0d960eb0772a307ec4633e94a4db6d8444d74bfecd7d",
@@ -63,8 +63,8 @@
         "apps/docs/src/content/docs/reference/compatibility-and-limits.md": "0fa68713d6ee96214f98fc1788d49b22f369ec914eadd90082a23ddb19e0631e",
         "apps/docs/src/content/docs/reference/errors.md": "18469c32dd546c8630cf09394ad1c9166ea7d68a2bed5914f9523604538fdb17",
         "apps/docs/src/content/docs/reference/factory.md": "41f0c2972c7207f347ab4160f3a8b3f8ebfe33b5357578613d2ad1a125773bab",
-        "apps/docs/src/content/docs/reference/generated-builders.md": "84a2c18a80b0c913739351dbf51f94387c057e6f5c4e3fbe88b87aca59f4b68e",
-        "apps/docs/src/content/docs/reference/http-builders.md": "325ccbbbe246ca3cdba09b968e21b0fbca7a44abccd86cfa74433430db7e053e",
+        "apps/docs/src/content/docs/reference/generated-builders.md": "80dbb0848041dfdbf19620d210b8ffb01adbaec190c162b1adfc47da7b299061",
+        "apps/docs/src/content/docs/reference/http-builders.md": "c672f12236e76df4906f998255f6bde2ad68d6b82ea0f319b77f3a6344d90df3",
         "apps/docs/src/content/docs/reference/http-factory.md": "406fc07e361f8af1202b920aeadb79b16d2c6436b5583739228d224319151efd",
         "apps/docs/src/content/docs/reference/performance.md": "f94dc3928109dedcf3817610ee4759c338cbe6217008304187157e6a567ab617",
         "apps/docs/src/content/docs/reference/public-exports.md": "ea0b5d5b02e2cc1c2be5044c48c199585607b20883de8b0826722dd4f716cb71",
@@ -126,7 +126,7 @@
         "e2e/http-workflows.spec.ts": "d9aa42e8958dca34d60a85202251f8d5204d12b2ee5508357f7a4254230393be",
         "e2e/tanstack-start-http.spec.ts": "6d99fdd3c5d6f181aa5c328473d613bea33cf05ec47417248bd5e7ccb953ec1c",
         "e2e/vite-http.spec.ts": "0e9ca44c1ee216509243c525eba8b21f033eb31fd61ebd7a61c2d5bb968291a4",
-        "e2e/vite-react.spec.ts": "223729566a348e57cc7bcc0844e5c127aa1ad90582de1afcb71bc36afdc97393",
+        "e2e/vite-react.spec.ts": "fee9c080866968df5a5b6000ad9e7eaa9a5a0132cb999dd70e28552e7f94d441",
         "examples/contracts/src/client.ts": "a3767b6be1427023b572e81404159c8059bbd30be781b23871006b0a1e9ec803",
         "examples/contracts/src/contracts.ts": "537c0abff0f0a8c7e71a0de56e3194a30027ae8929f8cb929adf1ba55f1cfa2e",
         "examples/contracts/src/http-api.ts": "51a348014b34ffd0c69e6f043d44274b9263bfccf21f288eb933aef5e42b4bd0",
@@ -163,7 +163,7 @@
         "examples/shared/demo-write-access.tsx": "10b3a02bff5790801d4260f60a1e302aad2a7c19aef5907bdbc1929e042e51b8",
         "examples/shared/error-description.ts": "09ee9c111be0e2660e3623d074092cd3b475e21a0582af2dbf57849bcf43d413",
         "examples/shared/http-workflows/app.tsx": "ce605fcef4be74425df9fd2c818a7c8f30923719d396e36a5039f8e12ee3b84c",
-        "examples/shared/http-workflows/application.ts": "48b9228d5d6d2370940bcc9ba5c44fd3f7a47427afa195a59011d2befac6bc44",
+        "examples/shared/http-workflows/application.ts": "070fe0a1246c576c48c7ffdb5da7460bf2d8ad73d5509fe1cf838cf348f870ce",
         "examples/shared/http-workflows/document.tsx": "bc8fc896fb4884d2b4be50ddacc0e8a268428ab7743e9dd37048e4dc6d360275",
         "examples/shared/http-workflows/events.tsx": "5d24c115015439fb6d8d0441b657a19966eba482002d6ca46327a0588f25bf7c",
         "examples/shared/http-workflows/readings.tsx": "45d343fe6c3676e888f99aa461a97531ef3ff7714a328b282b32be0cf28fcf25",
@@ -173,24 +173,24 @@
         "examples/shared/http-workflows/upload.tsx": "e6e307ae67c58d52a9d56e898b31cde8c384491abe46203da1e7cfc631572184",
         "examples/shared/operation-errors.ts": "5aae9fba90ae7a6fe88fc6be2e7de62bb79bb343071c2cfa45b3ef0f97a2c438",
         "examples/shared/operation-session.ts": "d42682bd8359d141303bb89be6a83456073a2d3c91087ce21514c58b945f241e",
+        "examples/shared/pagehide.ts": "c7087fa9d31767f2fe79ee5399eb76aef93234b7fc524b8f53f1c1aa805715d8",
         "examples/shared/query-effects.ts": "17bece1708137ad783a104736500e4c6bf6ad2b57d010bca744f09fb695a15da",
         "examples/shared/query-events.ts": "5d27891989e13b410ed6e1f02a012cdab6337c1c286a9f510a45bcf36644edec",
         "examples/shared/ui/effect-error-details.tsx": "13527eb9de23e517de0b66d6949f2e1f15e92b886d9feae312b1aa60b4e80c12",
         "examples/shared/ui/paged-user-delete-button.tsx": "e0881aa813f2a955b83cf308a78a4e60f8777ea92eb2c3a956a8cfd6a3641922",
         "examples/shared/use-slow-query-cancellation.ts": "79a99c2ac54e94899529196a07757a2c8d4cc73c13908152c45495579903107b",
-        "examples/tanstack-start/src/components/effect-error-details.tsx": "843d359788306199d2f206d445d512f2798dda9c1625d09650ac7a09a26c4a29",
+        "examples/tanstack-start/src/components/effect-error-details.tsx": null,
         "examples/tanstack-start/src/lib/api-server.ts": "3ab4000ee28dc8f73237b4508e0f0a0a1b1e4baf865ae501348487a978e19f23",
         "examples/tanstack-start/src/lib/application.ts": "93ca55af938de3a28d273a36b5dc6754e64357e4b6cc5277f322fd96fe7f3add",
         "examples/tanstack-start/src/lib/featured-user.ts": "890b74ad11e2a47dcb6de045ea83312d1315f57a6b734af42fb0a6d178a8e67c",
-        "examples/tanstack-start/src/lib/pagehide.ts": "c7087fa9d31767f2fe79ee5399eb76aef93234b7fc524b8f53f1c1aa805715d8",
         "examples/tanstack-start/src/lib/query-ssr.ts": "b33c5f09b2e546d49616ff487b610c4e80602980ce945e86bf6419b1afc2309a",
         "examples/tanstack-start/src/lib/server-application.ts": "6232bd35b1ceecac48a513948b1051b7906d1d2bfd9dc765bd52c286db794783",
         "examples/tanstack-start/src/lib/server-host.ts": "e1dee5bbc3b249188c05612acea6d561eca9b56cb01150a582d430cfe96a3160",
         "examples/tanstack-start/src/lib/snapshot-preparation.ts": "3dac1cc96c1f26434fdc58323e3f044449f185d7e5e45688631f7aa34b0ce60f",
-        "examples/tanstack-start/src/router.tsx": "3817954a4bee3dc266e172abbe820b2aeafc535180576d5683337026b6d69869",
+        "examples/tanstack-start/src/router.tsx": "383e77a86ffea15bbaa3799b0e0dcbf0ad8b884d5c1c6fba4da25ad908516a53",
         "examples/tanstack-start/src/routes/__root.tsx": "69dec466b32abda26d0d4f91e0e1702e35f3013e343f75c4aa07a05922a15c86",
-        "examples/tanstack-start/src/routes/http.tsx": "b417c8344fe51f7ea0cfaaabfbf77e43add3a3161533a285ff0e3f248561c70e",
-        "examples/tanstack-start/src/routes/index.tsx": "8774f23c3bad1fbcf04c010ceaceeec683cf8a1c60d777029f1477a41080ebc8",
+        "examples/tanstack-start/src/routes/http.tsx": "32c96d5d5ad61df13066b4bea7373f5bd4371e285e6120389917600a0df8ebd7",
+        "examples/tanstack-start/src/routes/index.tsx": "5cb42c05510bc017ad9bae2a74604212d9612df1b77b0cfddedb0c4b4d5bf91f",
         "examples/tanstack-start/tests/application.test.ts": "5bc2f39d068f6ae5b6f8c9929886dc2dff77a40a417f588ab2a8e45b89f5e63f",
         "examples/tanstack-start/tests/async-hydration.test.ts": "6631c35f3b384d5fdee3eeacbb7deb90c711df8c1289282d48516e8d5bcd1a82",
         "examples/tanstack-start/tests/client-navigation.test.tsx": "d1ee92c2c29383932dfc386c330ca947f482e6d9648a6298930e369e25c80c31",
@@ -208,7 +208,7 @@
         "examples/vite-react/src/lib/application.ts": "e3789cfe1ac47871fd823dcbe4d5bfb63ca7561e9643d1f301f6a74a535f99ec",
         "examples/vite-react/src/lib/owner-cache.ts": "05785f1ddb0488129bad626dc2c3d34b66171e18539df9ca37d0fd22b7b5a284",
         "examples/vite-react/src/lib/user-writes.ts": "fbedfae5140722bdff790272ac1d41da3c7641c45ff88d61fd327b4baefbc732",
-        "examples/vite-react/src/main.tsx": "71182240c700c2a87f8d5f3d4577974c43bb8aa9aaf71469d57d22694daff4d2",
+        "examples/vite-react/src/main.tsx": "1954258e9c1291d2fd0adac1d21a5fccf60d4960317b304a573fd791a2a83bda",
         "examples/vite-react/tests/app.test.tsx": "2d6ec1f06f045d63337238267296b607d0fbc62da0886167f9b0e3f43e855a28",
         "examples/vite-react/tests/commands-ui.test.tsx": "487eae2df931ab7eaab9eb215f4b751fddeaa53bfe19fa9a67f43793f19df11f",
         "examples/vite-react/tests/commands.test.ts": "650cf86db4163be39a92da445885728de158f4c6f8bbd2df98d5e7cc78c8ac2c",
@@ -225,16 +225,16 @@
         "package.json": "cf5642457b4180134af3a220eb3fa3d0f918bb05e91b45c20407a314bd955e43",
         "pnpm-workspace.yaml": "790ee1808de3ec71037aa50f59554dcf0b4571c1a16be0551a86b89a114dc602",
         "scripts/check-changesets.mts": "f6873750bad442963f37471471a1ceada69ebf3593d9993586a73bce269e5edb",
-        "scripts/check-effect-compatibility.mts": "7bb8d2d5b3e96292cd643ff7c2ecef09be70f85efcb5f15db934448fd15929c9",
-        "scripts/check-framework-consumers.mts": "fd6e99f4f9d854a0a738afd105094553e31472d525f7236693c235f8140dcad9",
-        "scripts/check-toolchain.mts": "950e89a53052f9605bfcfff6ab3db8ddd051f2adedad1638570a32c50408feab",
+        "scripts/check-effect-compatibility.mts": "68b9e537e0e7a54ae572bf0f2a212cb699b23557dafb612c43c4252bb3326274",
+        "scripts/check-framework-consumers.mts": "afc976c13a3eae3478d825ebe8257e4105ee9814f292cbed218cb408854b7ce1",
+        "scripts/check-toolchain.mts": "20e9c03b7cf9c7a649724ec51ce9dda7ce29b44fc57f4724b5774c1d2ba0c57d",
         "scripts/check-workflow.mts": "7628ba32f7321f5759c0180a5859fa478603704d8c6a7e2a22c643ef19d5808c",
-        "scripts/compiler.mts": "98cdc111c510aaeee49b4a9c775da223f9dca1153e1c4b266e06bf6c5b0f2cb1",
+        "scripts/compiler.mts": "770e095ed6d4493e58905c50f08657b079eab55292e2ae333e74ea470b7de70a",
         "scripts/measure-bundles.mts": "1825619af7f775a4e593e3198b0d521f7eadff0456b55c92a885ac455c0b1bcd",
         "scripts/measure-construction.mts": "adfd5eb4ba2451142ee8a29e2f69dc41aeda09373e2e47b21179487bd0808009",
         "scripts/measure-streams.mts": "342a94723ee8fc92083ee346a5d7e36f96440a32510c61fefb4f81c17b64f273",
         "scripts/measure-structural-sharing.mts": "fc8281a6ecbc48d20632c8088474380533aeec21da55409f25690281e5a77576",
-        "scripts/measure-types.mts": "ebff5074ce8a671033c428dc8280fe1c645dba1d235bd58a83c51467515210a4",
+        "scripts/measure-types.mts": "f025b3ed2b723083a125bd55189fe397c6e5a9ca49399734901603f85d18ab83",
         "scripts/oxlint-no-comments.mts": "5570144c3048bfbeac67243faf9ac214b3ffca5d0096228f62bc5360b714b1c3",
         "scripts/performance/budgets.mts": "cb5dc2965cdb56a96111d2e1c85865188bdd5b6ecf76768bcdf641adb4da38be",
         "scripts/performance/common.mts": "6ce0e1c018e08a442fcf787740d7ddd63457069ee932d28b04d8a1b41e136028",
@@ -249,34 +249,35 @@
         "skills/effect-api-query/references/frameworks-and-hosts.md": "70d559bdbb8f5cf28f182bfe837124877e7133894776adebed2c5287091ef477",
         "skills/effect-api-query/references/http.md": "0fa94fc80c2fd55a424397c77bc24091dca9f4fe8c8978e3eb8ebb2a85ecbec1",
         "skills/effect-api-query/references/hydration-and-ssr.md": "3b134321d96c26fe6be562e53a247c21cd9b98fac1ae99b0ea16e7651eca9c41",
-        "skills/effect-api-query/references/query-patterns.md": "9a418b36d7431199f1b568ea8516052d2b8e79b59046b146cc80cfd0c4d850ed",
+        "skills/effect-api-query/references/query-patterns.md": "153e90f6bba48b8e15442ea814799db4de23a227b741cfd3e5e326bfc24a6f89",
         "skills/effect-api-query/references/rpc.md": "982d8b39ea5d3f0bb52ea9e0cd104c9d11a40c0f5274c904cf2902a758860587",
-        "src/advanced.ts": "3109fc7a07807a419d4ffbc70bc11b3efdab5f8462cf48e2d5de9822f3d17822",
-        "src/core/branch-filter.ts": "637d444aa1b6cfb39b82b316cff15e82442f9c2846145694c540682252415b5f",
+        "src/advanced.ts": "b2ff27bf8ae0f96062539a224040c57eec429a8f0479a228f089f7d4241745c4",
+        "src/core/branch-filter.ts": "cc2de2186720dcf254efcd426b17c0a2ec03a7a908dbe930c39c054b1c57efd5",
         "src/core/canonical-key.ts": "4e30aa106e26d34e36a129cf7302b069882677e75584f194c387c23042064414",
         "src/core/client-source.ts": "f1de68e76d470f1946b7a3878f6e4c9d26b7b5b5817ba170afa18c694d6bfedd",
         "src/core/configure-utils.ts": "8e65425edd4b7030c64654bb3cdd45c43ae471f2256608bdde23fb87ce54cfa8",
         "src/core/configure.ts": "137e5fcf12aa8bbc50fc0d3f4a3261aa95773cf085591a4835b84c36739ab9a1",
         "src/core/consume-events.ts": "648144582c4bdbf4a9cb0d35ddc54327abbefc654f2d37b6154232bcd09a1752",
         "src/core/contract-hydration-types.ts": "adc592b6345b1fc6f7120055153f4e59d74ad50feff1e5d36199fdd6bbf5adbb",
-        "src/core/contract-hydration.ts": "7e887829c375091ad7535d026d849b5edd5496b92d78acf1c3e072f2ce7cb21c",
+        "src/core/contract-hydration.ts": "edcf502ec337b0868c8950bb00c06689c322c7c7c7e33ae35338dd81254d8bd2",
         "src/core/declared-error.ts": "2673c44e57acc5e714638ae8517ab00d20779c0e2d826d8fe684caae1d92d05d",
         "src/core/hydration-snapshot.ts": "953fa3b9e7debf1bfb74a256458894fa9fec9d0952e8c6da4448e6153aa203e6",
-        "src/core/hydration.ts": "ee91fcb8c6b3edf05eca2c36a7ca4166109932fbe789d643ea5702630694a187",
+        "src/core/hydration.ts": "05de8dfd8b259937e2a11ae5166574ef7cede10f04045db754465c6382ed3638",
         "src/core/inference.ts": "c48244550564a98666bf1ed7ed6748360742e2452afef187bc9ea5dea99b17b2",
         "src/core/interceptor.ts": "1bc8566c5669e1e797e8293b441a6ed175252a29c6eaa42999690cb835a5347f",
+        "src/core/key-layout.ts": "5cea9685aaac1ca48ed018160ad055b10a2feacc5ecf7fe854048789ce344a79",
         "src/core/leaf-recipe.ts": "52800ac53960bcc1f394d3cf2ac76ac612f91cbead9698a8ec1af35468ced38e",
         "src/core/linked-abort.ts": "8aa0142a72985e3c7967b57b1a9dc0955b424c4380f90996afbe7609fd509538",
         "src/core/metadata-query.ts": "46d7c9cbc5408e760985c49db3a002bb32796797add3f817cee96ba8a79b78c6",
         "src/core/operation.ts": "14dad521eb0cdfc37ee274f628d2347f532b3e6f0597a1c2ae30a6e620420d5c",
         "src/core/policy.ts": "ced3a6fdf1ab7e273eb518700a42d68b4823abdb1088fae6855424e4e479ded4",
         "src/core/prepared-input.ts": "45bee0e741d64d10f2d36c4a7ddee350e4d7bf0d3469183d6988b3e490f94c30",
-        "src/core/query-descriptor.ts": "03aebb726888954b063a928cfc94cb0b270ec2ce5569444968ae4282f8ae0a40",
+        "src/core/query-descriptor.ts": "868c701a2b9ec2c3fba2ecb8f3fc77b522ad24e34aefb7237258b83ef0397e90",
         "src/core/query-effects.ts": "9669d7463e4dc9e13948f355377a94b8021f2ee181a8c08ae976fec81c1d276c",
         "src/core/query-events.ts": "3ece1e499bdc178ffcab61fd46bf87f03018e98509826c4f383bb52f11df7174",
-        "src/core/query-filter.ts": "83848614ec7f7db8f188db40482bad14b46c08c40fc3b5f0325a8dbed98524b7",
+        "src/core/query-filter.ts": "18e7b62c6277c3222487e47b8955f2d1fc5e37a24a3b5b3bd7c7d10c05feb2a7",
         "src/core/query-owner.ts": "9ba65d4ab29a34246ef3af4760f8e924024df875452e8e207f0f3b551959296a",
-        "src/core/query-prefix-index.ts": "d50b1c96794fdaa6a8f9bbae08e6065431125231ed738f2f6eaa3e591f138281",
+        "src/core/query-prefix-index.ts": "92b71b8bdb1d0897d875b4e12ce0e8d9c9c5d1c2871e1c3733ac5129a862e726",
         "src/core/reactivity-invalidation.ts": "0f8465628e341e00cca4b65ea19ac75d6cfe1f344da092e4e89ec4dabda6976a",
         "src/core/runtime.ts": "d214bce7e4cfca3d4dde96a7da8dc40cc4fdca690e3cd137ad9bda0e6dbdb631",
         "src/core/schema-json-codec.ts": "4e85bbd66729dd8300cb20fccb85a1694fa7e14d31a41f84d85f7f24c0384f8c",
@@ -287,29 +288,27 @@
         "src/core/stream-pull.ts": "9b7957b4487ddcdce2183f55c6f08e6cddee011c5d5e5b8c7b72ec839a7e3c42",
         "src/core/stream-recovery.ts": "3e18902069a6388e23668ca7639d1c4308f98ce097c23daf4d12b562c0e9c664",
         "src/core/stream-snapshot.ts": "0e2fc754d8b19065f577a152f64f5b35c5429ac196662b2db8534eb33c3cb037",
-        "src/core/streamed-query.ts": "74a7f0dc7d0de8f6ed636d14a053687b43e3f5ed2d9e69a49e623478a58a2802",
+        "src/core/streamed-query.ts": "4bf76a6b78892cff6ef94f5e28d651abfd5683b2e0ecf0a5ba3a4ff04c3fcc91",
         "src/core/types.ts": "e78972de3ff266510fec254f186b749adde5dd9b2e8ea748055aefdf7e065817",
-        "src/core/utility-key.ts": "4598575b8ed11000db74a0e7fe273e65ff6c25c723fd8dec9514c3405e6704bf",
         "src/core/utility-node.ts": "9b91067ca85dff10aaddbc8a75df1df934ff4b9d9183eb05a4ac338738687a65",
         "src/core/utility-path.ts": "abc6a9f902a6dfec4bc928e9595a2a241151ca79560a2939d9f87ca6b83b5ef3",
-        "src/core/utility-tree.ts": "9c7045fefd70d189c0f4350c8f4b7f20b3b04da640dc0460db29e135b16d36dd",
-        "src/core/view-prefix.ts": "dfc0d74a07c8afe3f63952d59c29088ba4afb45e11a402ef8b72c5e2282cb063",
-        "src/http/contract.ts": "b6f217f60099b94b585402812ed797961d4e197a7e3bd05f0ba14f652db9f530",
-        "src/http/create-utils.ts": "6d5e2ab686dc778ba0a51063927c2c01a62782e66f58926567f6d84a492cb50f",
+        "src/core/utility-tree.ts": "ffef95511d0eb8e3c48959d4d14c61bd88c0994f811432fb6562f5096378b4f2",
+        "src/http/contract.ts": "91dea590023857c0a8285ddacc183afea58ecfd137a004739a0e2eda9a1f2be8",
+        "src/http/create-utils.ts": "193b4a6d8924147274d5bdac70062af7b6688ded266050d135c3568eab352125",
         "src/http/endpoint.ts": "101ffd12723b4ffed9a8176aee7b862ea11d00578d36563bcc57f7b5c842ac5f",
         "src/http/errors.ts": "f0ec7f294d9deb04c5d30db87e61338387e6149a94deb5f77b8cd13f7e8b0fcd",
         "src/http/operation.ts": "c2bc521ce911d18420ac4874be93982cdd9b7f0b7c9f76d226258532f0d8ad6c",
         "src/http/request.ts": "32e7e858f0f38ee3d7ffc43f40a5411bba729521c86c977c6caa8c1a405b27d1",
         "src/http/streamed-query.ts": "4b8fe959dfc3b98cea1a1580486e70b55129696699eb9e4d54bf7e6e129f24f9",
-        "src/http/types.ts": "28404cf458bcce5418bd950c218a6dbc9c2e5ecc0b83ca0990a601fc1097e104",
+        "src/http/types.ts": "40d999443ecc0f695d0ed14acc6007a5bea468018ced81fe8af49bbf5e3557c5",
         "src/index.ts": "01b5ff2c70c46858cf5f484f7d313c539376e2116ff11c8eb0acb6b464a56691",
         "src/react/index.tsx": "74817ac631b7b29872d69c6ec0e96af683ab211cc705c14a6489766e55ef5afb",
-        "src/rpc/contract.ts": "faa6b1c6b818da0b91d74c8650a3f7f094680dee8d771c502125a1343994f44d",
-        "src/rpc/create-utils.ts": "7448e651760748eabd5d53192bd802a0fd160ceaf6575d01c03e8b3c3eff28fd",
+        "src/rpc/contract.ts": "5e3fadb5940312a90dc632f6e947fae3e7bbcb1d513683ac2cd0b622ea975bce",
+        "src/rpc/create-utils.ts": "add946dce61518af6739a5d541bb3ba06985c5c280eb6fe48824a3c56a5d139c",
         "src/rpc/errors.ts": "73f31c3e63f166c60126cf0c7b0f767d2d8e537cfb8735fcc58fd45a1d9c0e50",
         "src/rpc/operation.ts": "037a407f97a5a702fe1990d9f8468b33dd7d4370e2f466ed574fd2eee6e29767",
         "src/rpc/streamed-query.ts": null,
-        "src/rpc/types.ts": "e47eae8b01f79f8a7ca086cbf635df4e4a9dc716bc8018667f3e20a85ccadcc5",
+        "src/rpc/types.ts": "68aa7f50d2a144fa6a2f2d84ed444c3446ab1f8d0c1acbc898ad4174b26363f4",
         "tests/cache-recipes.test.ts": "0ee58bdc7d6cd85feb1063f074cb4b3bc920f0a53d0d04e68ceaa4923e2cb86d",
         "tests/configuration-composition.test.ts": "8685a7fd0840c7269976f5aa9cc345187a1a7c856f18761e933e8ba124f266a7",
         "tests/contract-hydration.test.ts": "e56a2df4dc747a569a345e13a0eedfabf426c29bcf3df4bdd3b3d1343e735b1b",
@@ -317,7 +316,7 @@
         "tests/create-http-api-query-utils.test.ts": "9f384a5c54a6af2c9308e5e6965a8be0d4c3a9aaaf012dde8448cf618b8aa389",
         "tests/create-rpc-query-utils-configuration.test.ts": "425fee14403a2a2c1575a102710d804421e57d6ca009cf086c5bce437240eb9d",
         "tests/create-rpc-query-utils-execution.test.ts": "b90a09a3edc937be2a59c2cfcc6505146fd1426fbff7cfdb27528913fed5f0ea",
-        "tests/create-rpc-query-utils-keys.test.ts": "eced16e536ddcf253245d8e5eab48addd5909e5b2a466c370ee9a344257fb4c0",
+        "tests/create-rpc-query-utils-keys.test.ts": "2bffcfc0012f55dc26021fdcaf89345c702ab213067050debab5f818af31a63d",
         "tests/create-rpc-query-utils-request-options.test.ts": "741d08e1d515c726a9f37df77b1a34f1c01beec5bb802c6c49bbccf10e6b8dcd",
         "tests/create-rpc-query-utils-server-local.test.ts": "25fea3038360f04d39e44e0e148c10b4aaf5df0c780d2c613892b6472aa6d3d0",
         "tests/create-rpc-query-utils-stream-baseline.test.ts": "e9e1fb34f52b4872aaec592d69f871db3856e8c9920148547759777825e9368c",
@@ -361,7 +360,7 @@
         "tests/http-multipart.test.ts": "a35081c61b04dce9f96c86cfa290f2865f7a51876a0d32ea1e228d1f34053d7a",
         "tests/http-ndjson-query.test.ts": "b9277afe32d7da3b687643be69fe7283820e76e1c1be24e7ed87ac71d3785d19",
         "tests/http-query-options.test.ts": "12b7aff4db154b640aadaa7fbc5f17264848d700dca11c1858408850e6411abb",
-        "tests/http-semantic-keys.test.ts": "57e1be2f66483126212cbc8e76881de5c90f868b37d8375d349230e6720e574a",
+        "tests/http-semantic-keys.test.ts": "ca702ad495ac05bed5c22c05bcf5ff4a6be2b6b8f8145cb0ae3692d1c0b99f4b",
         "tests/http-structural-sharing.test.ts": "d7742129b29e09d57b69da6d40482dec0fd92b9d484640cfe135df7e4db63e3b",
         "tests/http-transport-cancellation.test.ts": "bab62d80941bf983c45a292f23c59c33472d9aabe5222fba39d83bb89c03d7bb",
         "tests/hydration-codecs.test.ts": "59d490d0e31aedc0c68e09371fdb85244b5e45f37de8ad234d9bb882f410d17d",
@@ -393,7 +392,7 @@
         "tests/skills/query-usability/grade.test.ts": "b4ce4b395a7f38bdc788f3d3268e0236bbe5827b153df9c0592165f0d81817cd",
         "tests/skills/query-usability/solution.ts": "3aa6797a7fb4a45c02ea1a48697c7dc8d055b762e80663ddcf4d761e8b9a0863",
         "tests/stream-publication-scope.test.ts": "46665b7c845f5eb3ea9c76f1ec2ff63b991d1d0fa0ac3bbe6dc5ee1a4bf08364",
-        "tests/stream-publication.test.ts": "f5ed5f5aa7a0a0c473cb4cbef79fc64dc6e9ee42feff3b31d20f83d087f40068",
+        "tests/stream-publication.test.ts": "8b2888887cf46b3b4fb63b036994be2dfadcfc08133f96e47f0b823ffcf3694a",
         "tests/stream-recovery.test.ts": "34d2b5dbbb63e5fb43856251ad387b23f763ec91fb30bdf47bea74e625399649",
         "tests/stream-snapshot.test.ts": "f9d242e048e4d2a32eb967f5afb3b3064afb7db8e81474415ac248f25f77421e",
         "tests/stream-stale-time.test.ts": "d8443ce0fb9f6cddb81ce33f980c3759a429612ad6d7cf948af60e20f9c16172",
@@ -489,22 +488,20 @@
         "tests/workflow-guards.test.ts": "c58c7a724833005d0518ba3e13fd7e73f8da3abca0474e356399e769bb650cb6",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "6a57823b4024e092780bae73fcb24892074eec63",
+      "head": "e1b5c0be9e25c5f3fd9285c970fb6c00a2a703ac",
       "outcome": "updated",
-      "reason": "A later infinite RPC page whose input the payload constructor rejects now fails its fetch with EffectRpcQueryKeyError PayloadConstructionFailed, naming the RPC, instead of the raw Schema error. references/rpc.md states this beside the other preparation errors, and the handle-failures guide and errors reference say the error reaches query.error. The other changes are internal refactors (shared signal linking, client-source-owned deferral, one leaf-shape test, stream identity defaults built into streaming leaves, one keyed QueryClient provider helper) with unchanged public behavior, so the rest of the skill stays accurate.",
+      "reason": "Streamed keys now omit publicationMaxWaitMs when the effective publicationBatchSize is one, because that size publishes every event immediately; query-patterns.md previously said every explicit deadline changes the key and now says a deadline changes it only with a batch size above one. The key layout move into src/core/key-layout.ts, the shared examples pagehide listener and UI, and the script changes keep every generated key and public API unchanged, so the rest of the guidance stays accurate.",
       "evidence": [
-        "Changed: skills/effect-api-query/references/rpc.md, apps/docs/src/content/docs/guides/handle-failures.md and reference/errors.md at 6a57823",
-        "Changed: src/rpc/operation.ts at 052093b; tests/create-rpc-query-utils-execution.test.ts checks the later page",
-        "vp test --run passes 1207 tests; vp run skills-check passes"
+        "src/core/streamed-query.ts accumulatedHistory; tests/stream-publication.test.ts \"keys a publication deadline only when batches can hold more than one event\"; key layout property tests in tests/create-rpc-query-utils-keys.test.ts and tests/http-semantic-keys.test.ts passed before and after the refactor. Checks: vp run check, vp test --run (1210 tests), example tests (230), api-types, effect-check, framework-types, effect-compatibility (543 packed-consumer tests), fallow, skills-check, docs-check, vite-react-build, tanstack-start-build, e2e:chromium. Fresh consumer-agent discovery is unverified."
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "bcec7487e9e7ac424e452204b0605f75d581bf06933061cf60942140de56fb11",
+      "fingerprint": "67fb578279b6626e20c6b9f2cb4639a5d0d4d766ffc16ab35b8afc4c1668d8b8",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "1ef9771c6e93568bf5dd9b826916603e9f2a80c82f784fac80bf88c8485b82bb",
         "_artifacts/domain_map.yaml": "7e009206b1ce2c98608d98afc53378a189ab54077979ac85a2dcf18c2fe18580",
-        "_artifacts/skill_spec.md": "0d8911ed5f7329899658d878d4ddca6fa0acb78d6adeb728e4a5a6320bb6ef29",
+        "_artifacts/skill_spec.md": "06993d3aefb6180d2366b6c12dc186bb62b045cb1fd04375c770cc6620162ad1",
         "_artifacts/skill_tree.yaml": "d8f4bc9d81ee90a1fcd06241f707a2d57ca6388cc57ed75f64b40955406c540b",
         "apps/docs/astro.config.mts": "cdca223eff49b220a428b9a0e97f89b0a1c7ce76a20dfb332a036f1008e3adc0",
         "apps/docs/src/content/docs/concepts/client-lifecycle.md": "571f65de8e01c80b430d18c6dbca5fb10dca7af3ed3d09d94962238664cd1f7e",
@@ -525,7 +522,7 @@
         "apps/docs/src/content/docs/guides/cache-filters.md": "70aa1e3b920e970033db89bf6cb97bd83e86dff3727ae5e289f46ef2961b7602",
         "apps/docs/src/content/docs/guides/cache-management.md": null,
         "apps/docs/src/content/docs/guides/cancellation.md": "a81bee4250161714fa784d674867395373663969ca53f1a3f8dc7e31a90712b9",
-        "apps/docs/src/content/docs/guides/choose-stream-history.md": "4a770e610eadf79fabf8a39cd5b31257304bd06542de371b8771cb90bdf8176d",
+        "apps/docs/src/content/docs/guides/choose-stream-history.md": "0a60a74aa292f93bf8d18a8826a6343a7541d27435f1c80d263bda77046dc4f7",
         "apps/docs/src/content/docs/guides/conditional-queries.md": "10944f3122935d93c8447f8d0fd3d9805fabea2e9c13739a51feae71e473db73",
         "apps/docs/src/content/docs/guides/custom-key-encoders.md": "fc97cb9ca6a86a1bc1af14f51ca8fdd6c50a6fd8d45581a034d0a1484312ffd6",
         "apps/docs/src/content/docs/guides/handle-failures.md": "f8da4821122b7b5ffb5f0d960eb0772a307ec4633e94a4db6d8444d74bfecd7d",
@@ -562,8 +559,8 @@
         "apps/docs/src/content/docs/reference/compatibility-and-limits.md": "0fa68713d6ee96214f98fc1788d49b22f369ec914eadd90082a23ddb19e0631e",
         "apps/docs/src/content/docs/reference/errors.md": "18469c32dd546c8630cf09394ad1c9166ea7d68a2bed5914f9523604538fdb17",
         "apps/docs/src/content/docs/reference/factory.md": "41f0c2972c7207f347ab4160f3a8b3f8ebfe33b5357578613d2ad1a125773bab",
-        "apps/docs/src/content/docs/reference/generated-builders.md": "84a2c18a80b0c913739351dbf51f94387c057e6f5c4e3fbe88b87aca59f4b68e",
-        "apps/docs/src/content/docs/reference/http-builders.md": "325ccbbbe246ca3cdba09b968e21b0fbca7a44abccd86cfa74433430db7e053e",
+        "apps/docs/src/content/docs/reference/generated-builders.md": "80dbb0848041dfdbf19620d210b8ffb01adbaec190c162b1adfc47da7b299061",
+        "apps/docs/src/content/docs/reference/http-builders.md": "c672f12236e76df4906f998255f6bde2ad68d6b82ea0f319b77f3a6344d90df3",
         "apps/docs/src/content/docs/reference/http-factory.md": "406fc07e361f8af1202b920aeadb79b16d2c6436b5583739228d224319151efd",
         "apps/docs/src/content/docs/reference/performance.md": "f94dc3928109dedcf3817610ee4759c338cbe6217008304187157e6a567ab617",
         "apps/docs/src/content/docs/reference/public-exports.md": "ea0b5d5b02e2cc1c2be5044c48c199585607b20883de8b0826722dd4f716cb71",
@@ -625,7 +622,7 @@
         "e2e/http-workflows.spec.ts": "d9aa42e8958dca34d60a85202251f8d5204d12b2ee5508357f7a4254230393be",
         "e2e/tanstack-start-http.spec.ts": "6d99fdd3c5d6f181aa5c328473d613bea33cf05ec47417248bd5e7ccb953ec1c",
         "e2e/vite-http.spec.ts": "0e9ca44c1ee216509243c525eba8b21f033eb31fd61ebd7a61c2d5bb968291a4",
-        "e2e/vite-react.spec.ts": "223729566a348e57cc7bcc0844e5c127aa1ad90582de1afcb71bc36afdc97393",
+        "e2e/vite-react.spec.ts": "fee9c080866968df5a5b6000ad9e7eaa9a5a0132cb999dd70e28552e7f94d441",
         "examples/contracts/src/client.ts": "a3767b6be1427023b572e81404159c8059bbd30be781b23871006b0a1e9ec803",
         "examples/contracts/src/contracts.ts": "537c0abff0f0a8c7e71a0de56e3194a30027ae8929f8cb929adf1ba55f1cfa2e",
         "examples/contracts/src/http-api.ts": "51a348014b34ffd0c69e6f043d44274b9263bfccf21f288eb933aef5e42b4bd0",
@@ -662,7 +659,7 @@
         "examples/shared/demo-write-access.tsx": "10b3a02bff5790801d4260f60a1e302aad2a7c19aef5907bdbc1929e042e51b8",
         "examples/shared/error-description.ts": "09ee9c111be0e2660e3623d074092cd3b475e21a0582af2dbf57849bcf43d413",
         "examples/shared/http-workflows/app.tsx": "ce605fcef4be74425df9fd2c818a7c8f30923719d396e36a5039f8e12ee3b84c",
-        "examples/shared/http-workflows/application.ts": "48b9228d5d6d2370940bcc9ba5c44fd3f7a47427afa195a59011d2befac6bc44",
+        "examples/shared/http-workflows/application.ts": "070fe0a1246c576c48c7ffdb5da7460bf2d8ad73d5509fe1cf838cf348f870ce",
         "examples/shared/http-workflows/document.tsx": "bc8fc896fb4884d2b4be50ddacc0e8a268428ab7743e9dd37048e4dc6d360275",
         "examples/shared/http-workflows/events.tsx": "5d24c115015439fb6d8d0441b657a19966eba482002d6ca46327a0588f25bf7c",
         "examples/shared/http-workflows/readings.tsx": "45d343fe6c3676e888f99aa461a97531ef3ff7714a328b282b32be0cf28fcf25",
@@ -672,24 +669,24 @@
         "examples/shared/http-workflows/upload.tsx": "e6e307ae67c58d52a9d56e898b31cde8c384491abe46203da1e7cfc631572184",
         "examples/shared/operation-errors.ts": "5aae9fba90ae7a6fe88fc6be2e7de62bb79bb343071c2cfa45b3ef0f97a2c438",
         "examples/shared/operation-session.ts": "d42682bd8359d141303bb89be6a83456073a2d3c91087ce21514c58b945f241e",
+        "examples/shared/pagehide.ts": "c7087fa9d31767f2fe79ee5399eb76aef93234b7fc524b8f53f1c1aa805715d8",
         "examples/shared/query-effects.ts": "17bece1708137ad783a104736500e4c6bf6ad2b57d010bca744f09fb695a15da",
         "examples/shared/query-events.ts": "5d27891989e13b410ed6e1f02a012cdab6337c1c286a9f510a45bcf36644edec",
         "examples/shared/ui/effect-error-details.tsx": "13527eb9de23e517de0b66d6949f2e1f15e92b886d9feae312b1aa60b4e80c12",
         "examples/shared/ui/paged-user-delete-button.tsx": "e0881aa813f2a955b83cf308a78a4e60f8777ea92eb2c3a956a8cfd6a3641922",
         "examples/shared/use-slow-query-cancellation.ts": "79a99c2ac54e94899529196a07757a2c8d4cc73c13908152c45495579903107b",
-        "examples/tanstack-start/src/components/effect-error-details.tsx": "843d359788306199d2f206d445d512f2798dda9c1625d09650ac7a09a26c4a29",
+        "examples/tanstack-start/src/components/effect-error-details.tsx": null,
         "examples/tanstack-start/src/lib/api-server.ts": "3ab4000ee28dc8f73237b4508e0f0a0a1b1e4baf865ae501348487a978e19f23",
         "examples/tanstack-start/src/lib/application.ts": "93ca55af938de3a28d273a36b5dc6754e64357e4b6cc5277f322fd96fe7f3add",
         "examples/tanstack-start/src/lib/featured-user.ts": "890b74ad11e2a47dcb6de045ea83312d1315f57a6b734af42fb0a6d178a8e67c",
-        "examples/tanstack-start/src/lib/pagehide.ts": "c7087fa9d31767f2fe79ee5399eb76aef93234b7fc524b8f53f1c1aa805715d8",
         "examples/tanstack-start/src/lib/query-ssr.ts": "b33c5f09b2e546d49616ff487b610c4e80602980ce945e86bf6419b1afc2309a",
         "examples/tanstack-start/src/lib/server-application.ts": "6232bd35b1ceecac48a513948b1051b7906d1d2bfd9dc765bd52c286db794783",
         "examples/tanstack-start/src/lib/server-host.ts": "e1dee5bbc3b249188c05612acea6d561eca9b56cb01150a582d430cfe96a3160",
         "examples/tanstack-start/src/lib/snapshot-preparation.ts": "3dac1cc96c1f26434fdc58323e3f044449f185d7e5e45688631f7aa34b0ce60f",
-        "examples/tanstack-start/src/router.tsx": "3817954a4bee3dc266e172abbe820b2aeafc535180576d5683337026b6d69869",
+        "examples/tanstack-start/src/router.tsx": "383e77a86ffea15bbaa3799b0e0dcbf0ad8b884d5c1c6fba4da25ad908516a53",
         "examples/tanstack-start/src/routes/__root.tsx": "69dec466b32abda26d0d4f91e0e1702e35f3013e343f75c4aa07a05922a15c86",
-        "examples/tanstack-start/src/routes/http.tsx": "b417c8344fe51f7ea0cfaaabfbf77e43add3a3161533a285ff0e3f248561c70e",
-        "examples/tanstack-start/src/routes/index.tsx": "8774f23c3bad1fbcf04c010ceaceeec683cf8a1c60d777029f1477a41080ebc8",
+        "examples/tanstack-start/src/routes/http.tsx": "32c96d5d5ad61df13066b4bea7373f5bd4371e285e6120389917600a0df8ebd7",
+        "examples/tanstack-start/src/routes/index.tsx": "5cb42c05510bc017ad9bae2a74604212d9612df1b77b0cfddedb0c4b4d5bf91f",
         "examples/tanstack-start/tests/application.test.ts": "5bc2f39d068f6ae5b6f8c9929886dc2dff77a40a417f588ab2a8e45b89f5e63f",
         "examples/tanstack-start/tests/async-hydration.test.ts": "6631c35f3b384d5fdee3eeacbb7deb90c711df8c1289282d48516e8d5bcd1a82",
         "examples/tanstack-start/tests/client-navigation.test.tsx": "d1ee92c2c29383932dfc386c330ca947f482e6d9648a6298930e369e25c80c31",
@@ -707,7 +704,7 @@
         "examples/vite-react/src/lib/application.ts": "e3789cfe1ac47871fd823dcbe4d5bfb63ca7561e9643d1f301f6a74a535f99ec",
         "examples/vite-react/src/lib/owner-cache.ts": "05785f1ddb0488129bad626dc2c3d34b66171e18539df9ca37d0fd22b7b5a284",
         "examples/vite-react/src/lib/user-writes.ts": "fbedfae5140722bdff790272ac1d41da3c7641c45ff88d61fd327b4baefbc732",
-        "examples/vite-react/src/main.tsx": "71182240c700c2a87f8d5f3d4577974c43bb8aa9aaf71469d57d22694daff4d2",
+        "examples/vite-react/src/main.tsx": "1954258e9c1291d2fd0adac1d21a5fccf60d4960317b304a573fd791a2a83bda",
         "examples/vite-react/tests/app.test.tsx": "2d6ec1f06f045d63337238267296b607d0fbc62da0886167f9b0e3f43e855a28",
         "examples/vite-react/tests/commands-ui.test.tsx": "487eae2df931ab7eaab9eb215f4b751fddeaa53bfe19fa9a67f43793f19df11f",
         "examples/vite-react/tests/commands.test.ts": "650cf86db4163be39a92da445885728de158f4c6f8bbd2df98d5e7cc78c8ac2c",
@@ -724,16 +721,16 @@
         "package.json": "cf5642457b4180134af3a220eb3fa3d0f918bb05e91b45c20407a314bd955e43",
         "pnpm-workspace.yaml": "790ee1808de3ec71037aa50f59554dcf0b4571c1a16be0551a86b89a114dc602",
         "scripts/check-changesets.mts": "f6873750bad442963f37471471a1ceada69ebf3593d9993586a73bce269e5edb",
-        "scripts/check-effect-compatibility.mts": "7bb8d2d5b3e96292cd643ff7c2ecef09be70f85efcb5f15db934448fd15929c9",
-        "scripts/check-framework-consumers.mts": "fd6e99f4f9d854a0a738afd105094553e31472d525f7236693c235f8140dcad9",
-        "scripts/check-toolchain.mts": "950e89a53052f9605bfcfff6ab3db8ddd051f2adedad1638570a32c50408feab",
+        "scripts/check-effect-compatibility.mts": "68b9e537e0e7a54ae572bf0f2a212cb699b23557dafb612c43c4252bb3326274",
+        "scripts/check-framework-consumers.mts": "afc976c13a3eae3478d825ebe8257e4105ee9814f292cbed218cb408854b7ce1",
+        "scripts/check-toolchain.mts": "20e9c03b7cf9c7a649724ec51ce9dda7ce29b44fc57f4724b5774c1d2ba0c57d",
         "scripts/check-workflow.mts": "7628ba32f7321f5759c0180a5859fa478603704d8c6a7e2a22c643ef19d5808c",
-        "scripts/compiler.mts": "98cdc111c510aaeee49b4a9c775da223f9dca1153e1c4b266e06bf6c5b0f2cb1",
+        "scripts/compiler.mts": "770e095ed6d4493e58905c50f08657b079eab55292e2ae333e74ea470b7de70a",
         "scripts/measure-bundles.mts": "1825619af7f775a4e593e3198b0d521f7eadff0456b55c92a885ac455c0b1bcd",
         "scripts/measure-construction.mts": "adfd5eb4ba2451142ee8a29e2f69dc41aeda09373e2e47b21179487bd0808009",
         "scripts/measure-streams.mts": "342a94723ee8fc92083ee346a5d7e36f96440a32510c61fefb4f81c17b64f273",
         "scripts/measure-structural-sharing.mts": "fc8281a6ecbc48d20632c8088474380533aeec21da55409f25690281e5a77576",
-        "scripts/measure-types.mts": "ebff5074ce8a671033c428dc8280fe1c645dba1d235bd58a83c51467515210a4",
+        "scripts/measure-types.mts": "f025b3ed2b723083a125bd55189fe397c6e5a9ca49399734901603f85d18ab83",
         "scripts/oxlint-no-comments.mts": "5570144c3048bfbeac67243faf9ac214b3ffca5d0096228f62bc5360b714b1c3",
         "scripts/performance/budgets.mts": "cb5dc2965cdb56a96111d2e1c85865188bdd5b6ecf76768bcdf641adb4da38be",
         "scripts/performance/common.mts": "6ce0e1c018e08a442fcf787740d7ddd63457069ee932d28b04d8a1b41e136028",
@@ -748,34 +745,35 @@
         "skills/effect-api-query/references/frameworks-and-hosts.md": "70d559bdbb8f5cf28f182bfe837124877e7133894776adebed2c5287091ef477",
         "skills/effect-api-query/references/http.md": "0fa94fc80c2fd55a424397c77bc24091dca9f4fe8c8978e3eb8ebb2a85ecbec1",
         "skills/effect-api-query/references/hydration-and-ssr.md": "3b134321d96c26fe6be562e53a247c21cd9b98fac1ae99b0ea16e7651eca9c41",
-        "skills/effect-api-query/references/query-patterns.md": "9a418b36d7431199f1b568ea8516052d2b8e79b59046b146cc80cfd0c4d850ed",
+        "skills/effect-api-query/references/query-patterns.md": "153e90f6bba48b8e15442ea814799db4de23a227b741cfd3e5e326bfc24a6f89",
         "skills/effect-api-query/references/rpc.md": "982d8b39ea5d3f0bb52ea9e0cd104c9d11a40c0f5274c904cf2902a758860587",
-        "src/advanced.ts": "3109fc7a07807a419d4ffbc70bc11b3efdab5f8462cf48e2d5de9822f3d17822",
-        "src/core/branch-filter.ts": "637d444aa1b6cfb39b82b316cff15e82442f9c2846145694c540682252415b5f",
+        "src/advanced.ts": "b2ff27bf8ae0f96062539a224040c57eec429a8f0479a228f089f7d4241745c4",
+        "src/core/branch-filter.ts": "cc2de2186720dcf254efcd426b17c0a2ec03a7a908dbe930c39c054b1c57efd5",
         "src/core/canonical-key.ts": "4e30aa106e26d34e36a129cf7302b069882677e75584f194c387c23042064414",
         "src/core/client-source.ts": "f1de68e76d470f1946b7a3878f6e4c9d26b7b5b5817ba170afa18c694d6bfedd",
         "src/core/configure-utils.ts": "8e65425edd4b7030c64654bb3cdd45c43ae471f2256608bdde23fb87ce54cfa8",
         "src/core/configure.ts": "137e5fcf12aa8bbc50fc0d3f4a3261aa95773cf085591a4835b84c36739ab9a1",
         "src/core/consume-events.ts": "648144582c4bdbf4a9cb0d35ddc54327abbefc654f2d37b6154232bcd09a1752",
         "src/core/contract-hydration-types.ts": "adc592b6345b1fc6f7120055153f4e59d74ad50feff1e5d36199fdd6bbf5adbb",
-        "src/core/contract-hydration.ts": "7e887829c375091ad7535d026d849b5edd5496b92d78acf1c3e072f2ce7cb21c",
+        "src/core/contract-hydration.ts": "edcf502ec337b0868c8950bb00c06689c322c7c7c7e33ae35338dd81254d8bd2",
         "src/core/declared-error.ts": "2673c44e57acc5e714638ae8517ab00d20779c0e2d826d8fe684caae1d92d05d",
         "src/core/hydration-snapshot.ts": "953fa3b9e7debf1bfb74a256458894fa9fec9d0952e8c6da4448e6153aa203e6",
-        "src/core/hydration.ts": "ee91fcb8c6b3edf05eca2c36a7ca4166109932fbe789d643ea5702630694a187",
+        "src/core/hydration.ts": "05de8dfd8b259937e2a11ae5166574ef7cede10f04045db754465c6382ed3638",
         "src/core/inference.ts": "c48244550564a98666bf1ed7ed6748360742e2452afef187bc9ea5dea99b17b2",
         "src/core/interceptor.ts": "1bc8566c5669e1e797e8293b441a6ed175252a29c6eaa42999690cb835a5347f",
+        "src/core/key-layout.ts": "5cea9685aaac1ca48ed018160ad055b10a2feacc5ecf7fe854048789ce344a79",
         "src/core/leaf-recipe.ts": "52800ac53960bcc1f394d3cf2ac76ac612f91cbead9698a8ec1af35468ced38e",
         "src/core/linked-abort.ts": "8aa0142a72985e3c7967b57b1a9dc0955b424c4380f90996afbe7609fd509538",
         "src/core/metadata-query.ts": "46d7c9cbc5408e760985c49db3a002bb32796797add3f817cee96ba8a79b78c6",
         "src/core/operation.ts": "14dad521eb0cdfc37ee274f628d2347f532b3e6f0597a1c2ae30a6e620420d5c",
         "src/core/policy.ts": "ced3a6fdf1ab7e273eb518700a42d68b4823abdb1088fae6855424e4e479ded4",
         "src/core/prepared-input.ts": "45bee0e741d64d10f2d36c4a7ddee350e4d7bf0d3469183d6988b3e490f94c30",
-        "src/core/query-descriptor.ts": "03aebb726888954b063a928cfc94cb0b270ec2ce5569444968ae4282f8ae0a40",
+        "src/core/query-descriptor.ts": "868c701a2b9ec2c3fba2ecb8f3fc77b522ad24e34aefb7237258b83ef0397e90",
         "src/core/query-effects.ts": "9669d7463e4dc9e13948f355377a94b8021f2ee181a8c08ae976fec81c1d276c",
         "src/core/query-events.ts": "3ece1e499bdc178ffcab61fd46bf87f03018e98509826c4f383bb52f11df7174",
-        "src/core/query-filter.ts": "83848614ec7f7db8f188db40482bad14b46c08c40fc3b5f0325a8dbed98524b7",
+        "src/core/query-filter.ts": "18e7b62c6277c3222487e47b8955f2d1fc5e37a24a3b5b3bd7c7d10c05feb2a7",
         "src/core/query-owner.ts": "9ba65d4ab29a34246ef3af4760f8e924024df875452e8e207f0f3b551959296a",
-        "src/core/query-prefix-index.ts": "d50b1c96794fdaa6a8f9bbae08e6065431125231ed738f2f6eaa3e591f138281",
+        "src/core/query-prefix-index.ts": "92b71b8bdb1d0897d875b4e12ce0e8d9c9c5d1c2871e1c3733ac5129a862e726",
         "src/core/reactivity-invalidation.ts": "0f8465628e341e00cca4b65ea19ac75d6cfe1f344da092e4e89ec4dabda6976a",
         "src/core/runtime.ts": "d214bce7e4cfca3d4dde96a7da8dc40cc4fdca690e3cd137ad9bda0e6dbdb631",
         "src/core/schema-json-codec.ts": "4e85bbd66729dd8300cb20fccb85a1694fa7e14d31a41f84d85f7f24c0384f8c",
@@ -786,29 +784,27 @@
         "src/core/stream-pull.ts": "9b7957b4487ddcdce2183f55c6f08e6cddee011c5d5e5b8c7b72ec839a7e3c42",
         "src/core/stream-recovery.ts": "3e18902069a6388e23668ca7639d1c4308f98ce097c23daf4d12b562c0e9c664",
         "src/core/stream-snapshot.ts": "0e2fc754d8b19065f577a152f64f5b35c5429ac196662b2db8534eb33c3cb037",
-        "src/core/streamed-query.ts": "74a7f0dc7d0de8f6ed636d14a053687b43e3f5ed2d9e69a49e623478a58a2802",
+        "src/core/streamed-query.ts": "4bf76a6b78892cff6ef94f5e28d651abfd5683b2e0ecf0a5ba3a4ff04c3fcc91",
         "src/core/types.ts": "e78972de3ff266510fec254f186b749adde5dd9b2e8ea748055aefdf7e065817",
-        "src/core/utility-key.ts": "4598575b8ed11000db74a0e7fe273e65ff6c25c723fd8dec9514c3405e6704bf",
         "src/core/utility-node.ts": "9b91067ca85dff10aaddbc8a75df1df934ff4b9d9183eb05a4ac338738687a65",
         "src/core/utility-path.ts": "abc6a9f902a6dfec4bc928e9595a2a241151ca79560a2939d9f87ca6b83b5ef3",
-        "src/core/utility-tree.ts": "9c7045fefd70d189c0f4350c8f4b7f20b3b04da640dc0460db29e135b16d36dd",
-        "src/core/view-prefix.ts": "dfc0d74a07c8afe3f63952d59c29088ba4afb45e11a402ef8b72c5e2282cb063",
-        "src/http/contract.ts": "b6f217f60099b94b585402812ed797961d4e197a7e3bd05f0ba14f652db9f530",
-        "src/http/create-utils.ts": "6d5e2ab686dc778ba0a51063927c2c01a62782e66f58926567f6d84a492cb50f",
+        "src/core/utility-tree.ts": "ffef95511d0eb8e3c48959d4d14c61bd88c0994f811432fb6562f5096378b4f2",
+        "src/http/contract.ts": "91dea590023857c0a8285ddacc183afea58ecfd137a004739a0e2eda9a1f2be8",
+        "src/http/create-utils.ts": "193b4a6d8924147274d5bdac70062af7b6688ded266050d135c3568eab352125",
         "src/http/endpoint.ts": "101ffd12723b4ffed9a8176aee7b862ea11d00578d36563bcc57f7b5c842ac5f",
         "src/http/errors.ts": "f0ec7f294d9deb04c5d30db87e61338387e6149a94deb5f77b8cd13f7e8b0fcd",
         "src/http/operation.ts": "c2bc521ce911d18420ac4874be93982cdd9b7f0b7c9f76d226258532f0d8ad6c",
         "src/http/request.ts": "32e7e858f0f38ee3d7ffc43f40a5411bba729521c86c977c6caa8c1a405b27d1",
         "src/http/streamed-query.ts": "4b8fe959dfc3b98cea1a1580486e70b55129696699eb9e4d54bf7e6e129f24f9",
-        "src/http/types.ts": "28404cf458bcce5418bd950c218a6dbc9c2e5ecc0b83ca0990a601fc1097e104",
+        "src/http/types.ts": "40d999443ecc0f695d0ed14acc6007a5bea468018ced81fe8af49bbf5e3557c5",
         "src/index.ts": "01b5ff2c70c46858cf5f484f7d313c539376e2116ff11c8eb0acb6b464a56691",
         "src/react/index.tsx": "74817ac631b7b29872d69c6ec0e96af683ab211cc705c14a6489766e55ef5afb",
-        "src/rpc/contract.ts": "faa6b1c6b818da0b91d74c8650a3f7f094680dee8d771c502125a1343994f44d",
-        "src/rpc/create-utils.ts": "7448e651760748eabd5d53192bd802a0fd160ceaf6575d01c03e8b3c3eff28fd",
+        "src/rpc/contract.ts": "5e3fadb5940312a90dc632f6e947fae3e7bbcb1d513683ac2cd0b622ea975bce",
+        "src/rpc/create-utils.ts": "add946dce61518af6739a5d541bb3ba06985c5c280eb6fe48824a3c56a5d139c",
         "src/rpc/errors.ts": "73f31c3e63f166c60126cf0c7b0f767d2d8e537cfb8735fcc58fd45a1d9c0e50",
         "src/rpc/operation.ts": "037a407f97a5a702fe1990d9f8468b33dd7d4370e2f466ed574fd2eee6e29767",
         "src/rpc/streamed-query.ts": null,
-        "src/rpc/types.ts": "e47eae8b01f79f8a7ca086cbf635df4e4a9dc716bc8018667f3e20a85ccadcc5",
+        "src/rpc/types.ts": "68aa7f50d2a144fa6a2f2d84ed444c3446ab1f8d0c1acbc898ad4174b26363f4",
         "tests/cache-recipes.test.ts": "0ee58bdc7d6cd85feb1063f074cb4b3bc920f0a53d0d04e68ceaa4923e2cb86d",
         "tests/configuration-composition.test.ts": "8685a7fd0840c7269976f5aa9cc345187a1a7c856f18761e933e8ba124f266a7",
         "tests/contract-hydration.test.ts": "e56a2df4dc747a569a345e13a0eedfabf426c29bcf3df4bdd3b3d1343e735b1b",
@@ -816,7 +812,7 @@
         "tests/create-http-api-query-utils.test.ts": "9f384a5c54a6af2c9308e5e6965a8be0d4c3a9aaaf012dde8448cf618b8aa389",
         "tests/create-rpc-query-utils-configuration.test.ts": "425fee14403a2a2c1575a102710d804421e57d6ca009cf086c5bce437240eb9d",
         "tests/create-rpc-query-utils-execution.test.ts": "b90a09a3edc937be2a59c2cfcc6505146fd1426fbff7cfdb27528913fed5f0ea",
-        "tests/create-rpc-query-utils-keys.test.ts": "eced16e536ddcf253245d8e5eab48addd5909e5b2a466c370ee9a344257fb4c0",
+        "tests/create-rpc-query-utils-keys.test.ts": "2bffcfc0012f55dc26021fdcaf89345c702ab213067050debab5f818af31a63d",
         "tests/create-rpc-query-utils-request-options.test.ts": "741d08e1d515c726a9f37df77b1a34f1c01beec5bb802c6c49bbccf10e6b8dcd",
         "tests/create-rpc-query-utils-server-local.test.ts": "25fea3038360f04d39e44e0e148c10b4aaf5df0c780d2c613892b6472aa6d3d0",
         "tests/create-rpc-query-utils-stream-baseline.test.ts": "e9e1fb34f52b4872aaec592d69f871db3856e8c9920148547759777825e9368c",
@@ -860,7 +856,7 @@
         "tests/http-multipart.test.ts": "a35081c61b04dce9f96c86cfa290f2865f7a51876a0d32ea1e228d1f34053d7a",
         "tests/http-ndjson-query.test.ts": "b9277afe32d7da3b687643be69fe7283820e76e1c1be24e7ed87ac71d3785d19",
         "tests/http-query-options.test.ts": "12b7aff4db154b640aadaa7fbc5f17264848d700dca11c1858408850e6411abb",
-        "tests/http-semantic-keys.test.ts": "57e1be2f66483126212cbc8e76881de5c90f868b37d8375d349230e6720e574a",
+        "tests/http-semantic-keys.test.ts": "ca702ad495ac05bed5c22c05bcf5ff4a6be2b6b8f8145cb0ae3692d1c0b99f4b",
         "tests/http-structural-sharing.test.ts": "d7742129b29e09d57b69da6d40482dec0fd92b9d484640cfe135df7e4db63e3b",
         "tests/http-transport-cancellation.test.ts": "bab62d80941bf983c45a292f23c59c33472d9aabe5222fba39d83bb89c03d7bb",
         "tests/hydration-codecs.test.ts": "59d490d0e31aedc0c68e09371fdb85244b5e45f37de8ad234d9bb882f410d17d",
@@ -892,7 +888,7 @@
         "tests/skills/query-usability/grade.test.ts": "b4ce4b395a7f38bdc788f3d3268e0236bbe5827b153df9c0592165f0d81817cd",
         "tests/skills/query-usability/solution.ts": "3aa6797a7fb4a45c02ea1a48697c7dc8d055b762e80663ddcf4d761e8b9a0863",
         "tests/stream-publication-scope.test.ts": "46665b7c845f5eb3ea9c76f1ec2ff63b991d1d0fa0ac3bbe6dc5ee1a4bf08364",
-        "tests/stream-publication.test.ts": "f5ed5f5aa7a0a0c473cb4cbef79fc64dc6e9ee42feff3b31d20f83d087f40068",
+        "tests/stream-publication.test.ts": "8b2888887cf46b3b4fb63b036994be2dfadcfc08133f96e47f0b823ffcf3694a",
         "tests/stream-recovery.test.ts": "34d2b5dbbb63e5fb43856251ad387b23f763ec91fb30bdf47bea74e625399649",
         "tests/stream-snapshot.test.ts": "f9d242e048e4d2a32eb967f5afb3b3064afb7db8e81474415ac248f25f77421e",
         "tests/stream-stale-time.test.ts": "d8443ce0fb9f6cddb81ce33f980c3759a429612ad6d7cf948af60e20f9c16172",
@@ -988,26 +984,23 @@
         "tests/workflow-guards.test.ts": "c58c7a724833005d0518ba3e13fd7e73f8da3abca0474e356399e769bb650cb6",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "6a57823b4024e092780bae73fcb24892074eec63",
+      "head": "e1b5c0be9e25c5f3fd9285c970fb6c00a2a703ac",
       "outcome": "updated",
-      "reason": "skill_spec.md records the later-page key error and the internal refactors of this pass. The domain map's synchronous key error entry describes first-page preparation, which is unchanged, and the skill tree's wildcard source mappings already cover the touched files, so both stay accurate.",
+      "reason": "skill_spec.md records the batch-size-one deadline key change and that the key layout and script changes are internal. domain_map.yaml has no entry that lists which stream options enter the key, and skill_tree.yaml source globs already cover src/core and the changed references, so both remain accurate.",
       "evidence": [
-        "Changed: _artifacts/skill_spec.md at 6a57823",
-        "domain_map.yaml and skill_tree.yaml reviewed; no change needed",
-        "vp run skills-check passes"
+        "_artifacts/skill_spec.md coverage entry \"Architecture pass 4\"; skill_tree.yaml and domain_map.yaml inspected. Checks: skills-check passed."
       ]
     },
     "source:vite.config.ts": {
-      "fingerprint": "e8edaf3cc41ff0a8669f5cbff7f245b6dea04b71c50ccdbd3f252cb12f0983c1",
+      "fingerprint": "63746e146c465f95201ee1355c32adaec77998108abeca7ca36aa15e78be8da3",
       "snapshot": {
-        "vite.config.ts": "82d138c8f2f60520bc155265fe755eac0a1eb4dd5fd0732839d881fb45fd74ec"
+        "vite.config.ts": "4eaf0ec5e533eed39ac723c62126ed32df70dea4c3f346fd166853ecdd21cff7"
       },
-      "head": "604be94727621dc632d86e9f7b2ec9ca297826f0",
+      "head": "e1b5c0be9e25c5f3fd9285c970fb6c00a2a703ac",
       "outcome": "no-change",
-      "reason": "The effecttsgo unstable-api-usage lint allowlist gains the test, example, and e2e files that now call HttpStatus.fromLiteral. Library behavior and guidance are unchanged.",
+      "reason": "Task commands now build the TSRS compiler argument from scripts/compiler.mts instead of repeating the version literal; the commands are unchanged and no allowlist changed.",
       "evidence": [
-        "Changed: vite.config.ts at 4ad27c4, 682851d and 5dac7a3",
-        "vp run check passes"
+        "vp run check, api-types, effect-check and toolchain-check passed."
       ]
     },
     "source:.github/workflows/release.yml": {
@@ -1841,15 +1834,15 @@
       ]
     },
     "source:examples/tanstack-start/src/components/action-button.tsx": {
-      "fingerprint": "c2e18ef4fd56d4e83cc88611043e6a3517ecde691843b80c41b5db090536f0de",
+      "fingerprint": "3727cc4acdb975c77b5c96ecb130992b0d9f251173b8a954d1040316950b17ec",
       "snapshot": {
-        "examples/tanstack-start/src/components/action-button.tsx": "44ab38ecfcde9a202eb6dfa409c4860e00535246d89c8685b583725ef102d84c"
+        "examples/tanstack-start/src/components/action-button.tsx": null
       },
-      "head": "0ea1465a605c80725da9e0a0a9686c86de5b6b82",
-      "outcome": "no-change",
-      "reason": "Preset formatting, typed seed construction and narrowed callback handling preserve the documented example workflows and application ownership. Existing framework/host guidance remains accurate.",
+      "head": "e1b5c0be9e25c5f3fd9285c970fb6c00a2a703ac",
+      "outcome": "out-of-scope",
+      "reason": "Example application wiring: TanStack Start now renders the shared ActionButton and EffectErrorDetails and imports the shared permanent-pagehide listener. Library behavior and shipped guidance are unchanged.",
       "evidence": [
-        "examples/tanstack-start/src/components/action-button.tsx diff reviewed; 599 runtime cases, both public compiler suites and both app builds pass."
+        "Example tests (230) and e2e:chromium passed; e2e/vite-react.spec.ts covers the back-forward cache case."
       ]
     },
     "source:examples/tanstack-start/src/components/navigation-link.tsx": {
@@ -1895,27 +1888,27 @@
       ]
     },
     "source:examples/tanstack-start/src/routes/failure.tsx": {
-      "fingerprint": "3b7ebb231d7ba085dc4e8c87f73b0d4960317941bf1214c4a339e844d78ee64d",
+      "fingerprint": "e4f0f404610cec989aa052142f27fca80f8b6cdab34ba4e638918e251e2ce71e",
       "snapshot": {
-        "examples/tanstack-start/src/routes/failure.tsx": "151cb567ff03786cd8412834ebd806f89b815ef6f5f7c455b0bb471aad75ca09"
+        "examples/tanstack-start/src/routes/failure.tsx": "f92a7b248632fddfae1e98c6faa4cf93c7671ce366551b86e07f43e9a8d28958"
       },
-      "head": "0ea1465a605c80725da9e0a0a9686c86de5b6b82",
-      "outcome": "no-change",
-      "reason": "Preset formatting, typed seed construction and narrowed callback handling preserve the documented example workflows and application ownership. Existing framework/host guidance remains accurate.",
+      "head": "e1b5c0be9e25c5f3fd9285c970fb6c00a2a703ac",
+      "outcome": "out-of-scope",
+      "reason": "Example application wiring: TanStack Start now renders the shared ActionButton and EffectErrorDetails and imports the shared permanent-pagehide listener. Library behavior and shipped guidance are unchanged.",
       "evidence": [
-        "examples/tanstack-start/src/routes/failure.tsx diff reviewed; 599 runtime cases, both public compiler suites and both app builds pass."
+        "Example tests (230) and e2e:chromium passed; e2e/vite-react.spec.ts covers the back-forward cache case."
       ]
     },
     "source:examples/tanstack-start/src/routes/http-failure.tsx": {
-      "fingerprint": "ffb8d93bdb3b6028850cd4fef7605dab625b6b656450c8682432367ceb891c48",
+      "fingerprint": "959e7be3dc81b7165d3ec1cc9b995a28421fafbb3cc1743bdb4ab53c302561fa",
       "snapshot": {
-        "examples/tanstack-start/src/routes/http-failure.tsx": "5065f13bedb6105ea45b8ca21842ecbc86fc142c9a59baff4eda028ed1a468fc"
+        "examples/tanstack-start/src/routes/http-failure.tsx": "b4c75ec69dbb46ad4d89a0f966f11836ab4497fa03263a0525233fa105935549"
       },
-      "head": "0ea1465a605c80725da9e0a0a9686c86de5b6b82",
-      "outcome": "no-change",
-      "reason": "Preset formatting, typed seed construction and narrowed callback handling preserve the documented example workflows and application ownership. Existing framework/host guidance remains accurate.",
+      "head": "e1b5c0be9e25c5f3fd9285c970fb6c00a2a703ac",
+      "outcome": "out-of-scope",
+      "reason": "Example application wiring: TanStack Start now renders the shared ActionButton and EffectErrorDetails and imports the shared permanent-pagehide listener. Library behavior and shipped guidance are unchanged.",
       "evidence": [
-        "examples/tanstack-start/src/routes/http-failure.tsx diff reviewed; 599 runtime cases, both public compiler suites and both app builds pass."
+        "Example tests (230) and e2e:chromium passed; e2e/vite-react.spec.ts covers the back-forward cache case."
       ]
     },
     "source:examples/tanstack-start/src/routes/http.tsx": {
@@ -2065,20 +2058,15 @@
       ]
     },
     "source:examples/tanstack-start/src/routes/diagnostics.tsx": {
-      "fingerprint": "c1844ed728631a4cdc80d3bdffea58bad9b7dbb6da7c851cc77b9062ceccdcb7",
+      "fingerprint": "72b507e90a19ba2aa359832ac27b12ae695bf69b0365b8d20d685464d85ed731",
       "snapshot": {
-        "examples/tanstack-start/src/routes/diagnostics.tsx": "0eee0472042b7ba761d088967c8e97aa68316931ccbb56201211de4593fe9e74"
+        "examples/tanstack-start/src/routes/diagnostics.tsx": "832c1c0bc0c0a4e689540c1f2d02098d487dda5d632a491f30f6ec9ebc1296f7"
       },
-      "head": "90ca0e6ac412cf97f62854b7e29d4438e2d6ffb0",
-      "outcome": "no-change",
-      "reason": "Inspected actual owned diff: host imports now name the private shared package, common stylesheet scanning follows shared ownership, exact lint/type path exceptions follow moved modules, the real toolchain command is a Fallow entry, and the existing minor changeset describes corrected registration. These implementation and tooling details require no additional shipped guidance.",
+      "head": "e1b5c0be9e25c5f3fd9285c970fb6c00a2a703ac",
+      "outcome": "out-of-scope",
+      "reason": "Example application wiring: TanStack Start now renders the shared ActionButton and EffectErrorDetails and imports the shared permanent-pagehide listener. Library behavior and shipped guidance are unchanged.",
       "evidence": [
-        "Source base 90ca0e6; actual src/core/query-owner.ts and examples/shared/http-workflows/application.ts diff; native public application and owner regressions.",
-        "architecture-raw-finalizer-red.log and architecture-same-turn-red.log reproduce prior failures; corresponding GREEN evidence and final 870 runtime tests pass.",
-        "Both pinned public/server compilers, strict 231-file checking/457-file formatting, package/ATTW/publint, native framework compilers, Effect diagnostics and toolchain rejection checks pass.",
-        "Both final production builds and docs checks pass; all four Fallow audits pass with clean development/production dead-code scans and no new suppressions/threshold changes.",
-        "150 browser cases passed before private workspace packaging; final 150-case browser rerun running. Eight packed peer pairs passed 403 cases each before internal type-export/consumer-fixture cleanup; final CI will rerun the matrix.",
-        "Fresh Astra architecture/fix source rechecks found no remaining actionable admission finding. No fresh consumer/discovery or GUI/platform claim; default yamllint retains repository line-length/document-start issues."
+        "Example tests (230) and e2e:chromium passed; e2e/vite-react.spec.ts covers the back-forward cache case."
       ]
     },
     "source:.changeset/README.md": {
@@ -2145,15 +2133,15 @@
       ]
     },
     "source:examples/tanstack-start/src/components/conditional-user-query.tsx": {
-      "fingerprint": "f150dbcf751720d11b6275f5343e56673dcd68ff7204c1d74740945da3739cda",
+      "fingerprint": "01bc5c86f2516580ea6162ad909d6606b642dd8e458d7e72d7d82ce6f61d4e3b",
       "snapshot": {
-        "examples/tanstack-start/src/components/conditional-user-query.tsx": "49bf719b8ba8db2c8b32d2674b2f7c5e5071346f8aab24f081de30a5013eacc1"
+        "examples/tanstack-start/src/components/conditional-user-query.tsx": "30dba233e25d1ad2f7be21628e1c2466b3f436eceb019a14e2c1c6375b3f0653"
       },
-      "head": "0ea1465a605c80725da9e0a0a9686c86de5b6b82",
-      "outcome": "no-change",
-      "reason": "Preset formatting, typed seed construction and narrowed callback handling preserve the documented example workflows and application ownership. Existing framework/host guidance remains accurate.",
+      "head": "e1b5c0be9e25c5f3fd9285c970fb6c00a2a703ac",
+      "outcome": "out-of-scope",
+      "reason": "Example application wiring: TanStack Start now renders the shared ActionButton and EffectErrorDetails and imports the shared permanent-pagehide listener. Library behavior and shipped guidance are unchanged.",
       "evidence": [
-        "examples/tanstack-start/src/components/conditional-user-query.tsx diff reviewed; 599 runtime cases, both public compiler suites and both app builds pass."
+        "Example tests (230) and e2e:chromium passed; e2e/vite-react.spec.ts covers the back-forward cache case."
       ]
     },
     "source:examples/vite-react/src/components/conditional-user-query.tsx": {
@@ -3611,15 +3599,15 @@
       ]
     },
     "source:examples/tanstack-start/src/routes/workflows.tsx": {
-      "fingerprint": "0c698aa6e4426dd56d79f5b57af62046cd34c93c3292c2af283e3bf255c6ff16",
+      "fingerprint": "2fc06995ca91a1a7cf195c72a3e9607abbe00aaabe0c8e0b25f432320b2e93c4",
       "snapshot": {
-        "examples/tanstack-start/src/routes/workflows.tsx": "2ec9df27aeecd4e89ed600a85391fdbdcad64b22880c1a6bc7b2d72f56578f35"
+        "examples/tanstack-start/src/routes/workflows.tsx": "8947a397a06e5b421439bbf02feabc62ea69db799898b95a2894117e3e24fa10"
       },
-      "head": "ee9b35db84db36a064f40ccccc6440cfeaf053a3",
-      "outcome": "no-change",
-      "reason": "The route preserves its browser workflow owner on persisted events and keeps permanent departure and component cleanup at the caller. The shared workflow application and its library guidance need no edits.",
+      "head": "e1b5c0be9e25c5f3fd9285c970fb6c00a2a703ac",
+      "outcome": "out-of-scope",
+      "reason": "Example application wiring: TanStack Start now renders the shared ActionButton and EffectErrorDetails and imports the shared permanent-pagehide listener. Library behavior and shipped guidance are unchanged.",
       "evidence": [
-        "All three browser engines completed a new workflow stream after the simulated restore and reported cancellation of an in-flight stream on permanent departure."
+        "Example tests (230) and e2e:chromium passed; e2e/vite-react.spec.ts covers the back-forward cache case."
       ]
     },
     "source:examples/shared/styles.css": {
@@ -5463,6 +5451,30 @@
       "evidence": [
         "Added: .changeset/infinite-page-payload-errors.md at 052093b",
         "vp run check passes"
+      ]
+    },
+    "source:.changeset/batch-one-deadline-key.md": {
+      "fingerprint": "bc5986b1b3c3f7f89081e2fc71dbac8d19832f034d8078529fce6750dd5c4048",
+      "snapshot": {
+        ".changeset/batch-one-deadline-key.md": "adc0826cd226c47b74cfce59468d3c5cb82f434c4cb2966c41477613897a11f4"
+      },
+      "head": "e1b5c0be9e25c5f3fd9285c970fb6c00a2a703ac",
+      "outcome": "no-change",
+      "reason": "The changeset restates the streamed key change for the changelog and the persisted-cache discard note; the shipped skill already carries the guidance through query-patterns.md.",
+      "evidence": [
+        ".changeset/batch-one-deadline-key.md; skills/effect-api-query/references/query-patterns.md"
+      ]
+    },
+    "source:scripts/lib/packed-consumer.mts": {
+      "fingerprint": "50b2f61938369f551c2cb7e1482fa58a4fd84be71c9336c96e4e445c4b3b40e1",
+      "snapshot": {
+        "scripts/lib/packed-consumer.mts": "7e59791cd931ce5c1061e5235612932028ea2a38895dca2ca26d4bd0d33898a9"
+      },
+      "head": "e1b5c0be9e25c5f3fd9285c970fb6c00a2a703ac",
+      "outcome": "out-of-scope",
+      "reason": "Repository tooling: the consumer checks share packing, pnpm install/add, module resolution and the compiler loop. No library behavior or consumer guidance changes.",
+      "evidence": [
+        "framework-types and effect-compatibility passed with the shared module."
       ]
     }
   }
