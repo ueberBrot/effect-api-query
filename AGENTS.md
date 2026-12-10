@@ -16,6 +16,10 @@ When triaging issues, use [the five triage roles](docs/agents/triage-labels.md).
 
 Before creating tracked documentation or reports, follow [file placement](docs/agents/domain.md#file-placement).
 
+### Property tests
+
+Before writing or changing `it.prop` or `it.effect.prop` tests, read [property tests](docs/agents/property-tests.md).
+
 ### Domain docs
 
 Before exploring the codebase, read [the domain documentation guide](docs/agents/domain.md) for `GLOSSARY.md` vocabulary and relevant ADRs.
@@ -25,9 +29,3 @@ Before exploring the codebase, read [the domain documentation guide](docs/agents
 Before writing any Effect code, read `node_modules/effect/AGENTS.md` completely and follow its links when required.
 
 If a particular Effect API or concept is not covered there, search the source in `node_modules/effect/src`.
-
-## Property tests
-
-Property tests (`it.prop` and `it.effect.prop` from `@effect/vitest`) run with the fixed seed in `tests/setup/arbitrary-seed.ts`, so failures reproduce. Generate inputs from the Schemas the test already uses, keep examples that pin a specific edge case or regression, and pass `{ arbitrary: { runs: 50 } }` to heavier properties. A test file that calls them needs the unstable-API overrides in `vite.config.ts` and `tsconfig.json` if it is not listed yet.
-
-To explore other inputs, run `ARBITRARY_SEED=<integer> vp test --run`. To replay a failure, pass the `Replay` token from its message as `{ arbitrary: { replay: "<token>" } }`.
