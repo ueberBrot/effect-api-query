@@ -24,7 +24,7 @@ Call `dispose()` only in these cases:
 
 - In tests, in `afterEach` or `afterAll`.
 - When a server shuts down, or at the end of a request if you [create a tree for each request](#create-a-tree-for-each-server-request).
-- When you replace a tree, for example after a logout or a [tenant switch](/effect-api-query/guides/switch-cache-owners/).
+- When you replace a tree, for example after a logout or a [tenant switch](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree).
 - In `import.meta.hot.dispose` during development, so hot reload does not keep old clients open. See [dispose during hot reload](#dispose-during-hot-reload).
 
 Never call `dispose()` from a component or a `useEffect` cleanup. React can run cleanups and mount components again, and the tree must stay usable.

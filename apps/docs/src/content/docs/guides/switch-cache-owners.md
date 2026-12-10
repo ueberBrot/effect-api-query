@@ -5,6 +5,41 @@ description: Isolate private queries, pending writes, and persisted directory da
 
 If data varies by tenant, user, session, or permissions, include safe values for those identities in the key prefix. Use a new permission generation when access changes. Keep bearer credentials out of keys and storage names. The server still authorizes requests.
 
+## Switch a Layer-owned tree
+
+On a tenant switch or a logout, replace the tree in this order:
+
+1. Create the new tree. Put the safe identity of the new tenant or user in `keyPrefix`, or give the new tree its own QueryClient.
+2. Switch the consumers to the new tree.
+3. Await `dispose()` on the old tree. It interrupts the old queries and waits for the old mutations.
+4. Remove the old cache entries.
+
+`protocol` is the Layer from the [RPC quick start](/effect-api-query/getting-started/quick-start/#create-the-utilities). Replace `showTree` with the code that gives the tree to your consumers, such as React state or context.
+
+```ts
+const makeRpc = (tenantId: string) =>
+  createRpcQueryUtils(AppRpcs, {
+    layer: protocol,
+    keyPrefix: ["tenant", tenantId],
+  });
+
+let current = makeRpc("acme");
+
+const switchTenant = async (tenantId: string) => {
+  const previous = current;
+  current = makeRpc(tenantId);
+  showTree(current);
+  await previous.dispose();
+  queryClient.removeQueries({ queryKey: previous.key() });
+};
+```
+
+Create the new tree first, so consumers always have a tree that accepts executions. If you dispose of the old tree first, a render in between starts queries on a disposed tree. Those queries fail with `UtilsDisposed`. The new order also lets an old mutation finish while the new screen already works.
+
+`previous.key()` matches only the entries under the old prefix. If the new tree has its own QueryClient, call `clear()` on the old QueryClient instead. In React, give the provider subtree a new `key` when the QueryClient changes. A late mutation callback can still write under the old prefix, so guard it as in [capture one owner](#capture-one-owner).
+
+For a logout, use the same steps with an anonymous identity in `keyPrefix`. If each user needs a separate QueryClient, client, and resources, use the [query owner helper](#opt-in-owner-helper).
+
 ## Capture one owner
 
 Capture the app returned by [`startViteReactApplication(options)`](https://github.com/ueberBrot/effect-api-query/blob/main/examples/vite-react/src/lib/application.ts), its utility trees, and its QueryClient.

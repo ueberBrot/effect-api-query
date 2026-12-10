@@ -145,6 +145,7 @@ describe("documentation excerpts", () => {
       "concepts/client-lifecycle",
       ["tests/types/docs-client-lifecycle", "tests/types/docs-request-handler"],
     ],
+    ["guides/switch-cache-owners", ["tests/types/docs-switch-cache-owners"]],
     ["guides/retry-queries", ["tests/types/docs-retry"]],
     [
       "guides/handle-failures",
