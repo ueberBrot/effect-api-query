@@ -11,8 +11,10 @@ import ultraciteVitest from "ultracite/oxlint/vitest";
 import { defineConfig } from "vite-plus";
 import type { OxlintConfig } from "vite-plus/lint";
 
-import { compilerExecutable } from "./scripts/compiler.mts";
+import { compilerExecutable, currentCompiler } from "./scripts/compiler.mts";
 
+const tsrs = `tsrs@${currentCompiler.engineVersion}`;
+const tsrsLint = `--tsrs-lint=${currentCompiler.engineVersion}`;
 const ignoredPaths = [
   ".agents/**",
   ".artifacts/**",
@@ -491,7 +493,7 @@ export default defineConfig({
   run: {
     tasks: {
       check: {
-        command: "effect-tsgo --tsrs-lint=7.1.0-beta.tsrs4 vp check",
+        command: `effect-tsgo ${tsrsLint} vp check`,
         dependsOn: ["pack", "docs-sync", "repository-check"],
         cache: {
           output: [],
@@ -504,14 +506,14 @@ export default defineConfig({
         },
       },
       lint: {
-        command: "effect-tsgo --tsrs-lint=7.1.0-beta.tsrs4 vp lint",
+        command: `effect-tsgo ${tsrsLint} vp lint`,
         dependsOn: ["pack", "docs-sync", "repository-check"],
         cache: {
           output: [],
         },
       },
       typecheck: {
-        command: "effect-tsgo --tsrs-lint=7.1.0-beta.tsrs4 vp check --no-fmt",
+        command: `effect-tsgo ${tsrsLint} vp check --no-fmt`,
         dependsOn: ["pack", "docs-sync", "repository-check"],
         cache: {
           output: [],
@@ -553,7 +555,7 @@ export default defineConfig({
         cache: false,
       },
       "effect-check": {
-        command: "effect-tsgo tsrs@7.1.0-beta.tsrs4 --project tsconfig.json",
+        command: `effect-tsgo ${tsrs} --project tsconfig.json`,
         dependsOn: ["pack"],
         cache: {
           output: [],
@@ -626,7 +628,7 @@ export default defineConfig({
       },
       "api-types": {
         command: [
-          "effect-tsgo tsrs@7.1.0-beta.tsrs4 --project tests/types/tsconfig.json",
+          `effect-tsgo ${tsrs} --project tests/types/tsconfig.json`,
           "node node_modules/typescript-5.9/bin/tsc --project tests/types/tsconfig.json",
         ],
         dependsOn: ["pack"],
@@ -634,7 +636,7 @@ export default defineConfig({
       },
       "server-local-types": {
         command: [
-          "effect-tsgo tsrs@7.1.0-beta.tsrs4 --project tests/fixtures/tsconfig.server-local.json",
+          `effect-tsgo ${tsrs} --project tests/fixtures/tsconfig.server-local.json`,
           "node node_modules/typescript-5.9/bin/tsc --project tests/fixtures/tsconfig.server-local.json",
         ],
         cache: {
