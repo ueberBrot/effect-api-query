@@ -37,6 +37,7 @@ const consumers = [
   "contract",
   "raw",
   "object-client",
+  "layer",
   "configured",
   "policy",
   "retention-root",
@@ -144,7 +145,8 @@ const contractFixture = (
   workload: Workload,
   count: number,
   mixed: boolean,
-  objectClient: boolean
+  objectClient: boolean,
+  layer: boolean
 ) => {
   if (workload.adapter === "rpc") {
     const operations = Array.from(
@@ -157,7 +159,7 @@ const contractFixture = (
         'Rpc.make("scale.events", { success: Schema.Int, stream: true }),';
     }
     return `const contract = RpcGroup.make(\n${operations.join("\n")}\n);
-declare const client: RpcClient.RpcClient${objectClient ? "" : ".Flat"}<RpcGroup.Rpcs<typeof contract>>;`;
+${layer ? "declare const layer: Layer.Layer<RpcClient.Protocol>;" : `declare const client: RpcClient.RpcClient${objectClient ? "" : ".Flat"}<RpcGroup.Rpcs<typeof contract>>;`}`;
   }
   const operations = Array.from(
     { length: count },
@@ -172,7 +174,7 @@ declare const client: RpcClient.RpcClient${objectClient ? "" : ".Flat"}<RpcGroup
   return `const endpoint = <const Name extends string>(name: Name) => HttpApiEndpoint.get(name, "/:id", { params: { id: Schema.Int }, success: Value });
 ${sse || mixed ? sseEndpoint : ""}
 const contract = HttpApi.make("type-baseline").add(HttpApiGroup.make("scale").add(\n${operations.join("\n")}\n));
-${httpClientDeclarations[workload.httpClient]}`;
+${layer ? "declare const layer: Layer.Layer<HttpClient.HttpClient>;" : httpClientDeclarations[workload.httpClient]}`;
 };
 
 const fixtureImports = (
@@ -181,7 +183,8 @@ const fixtureImports = (
   sse: boolean,
   overloaded: boolean
 ) => {
-  const effectImport = `import { Schema${overloaded ? ", type Effect, type Stream" : ""} } from "effect";`;
+  const layer = consumer === "layer";
+  const effectImport = `import { Schema${overloaded ? ", type Effect, type Stream" : ""}${layer ? ", type Layer" : ""} } from "effect";${layer && adapter === "http" ? '\nimport type { HttpClient } from "effect/http";' : ""}`;
   const contractImport =
     adapter === "rpc"
       ? 'import { Rpc, RpcGroup, type RpcClient } from "effect/rpc";'
@@ -205,6 +208,13 @@ const isConfiguredConsumer = (consumer: Consumer) =>
 const usesRetention = (consumer: Consumer) =>
   consumer === "retention-root" || consumer === "retention-path";
 
+const clientSource = (adapter: Workload["adapter"], consumer: Consumer) => {
+  if (consumer !== "layer") {
+    return "client";
+  }
+  return adapter === "http" ? 'layer, baseUrl: "/"' : "layer";
+};
+
 const fixture = (workload: Workload, count: number, consumer: Consumer) => {
   const { adapter } = workload;
   const sse = workload.adapter === "http" && workload.httpClient !== "buffered";
@@ -225,7 +235,8 @@ const fixture = (workload: Workload, count: number, consumer: Consumer) => {
     workload,
     count,
     mixed,
-    consumer === "object-client"
+    consumer === "object-client",
+    consumer === "layer"
   );
   if (consumer === "hydration-bare") {
     return `${imports}\n${success}\n${contract}\nconst registry = createContractHydrationRegistry(contract);\nexport { registry };\n`;
@@ -249,7 +260,8 @@ const fixture = (workload: Workload, count: number, consumer: Consumer) => {
   const runner = overloaded
     ? 'declare const runtime: RunPromiseExit<"acquisition-service" | "stream-service">;\n'
     : "";
-  const use = `${runner}const ${configured ? "raw" : "utils"} = ${factory}(contract, { client, keyPrefix: ["type-baseline"]${overloaded ? ", runtime" : ""} });
+  const source = clientSource(adapter, consumer);
+  const use = `${runner}const ${configured ? "raw" : "utils"} = ${factory}(contract, { ${source}, keyPrefix: ["type-baseline"]${overloaded ? ", runtime" : ""} });
 ${configuration}const options = utils.scale["read-${last}"].queryOptions({ input: ${adapter === "rpc" ? "{ id: 1 }" : "{ params: { id: 1 } }"}, select: value => value.label });
 const cached = new QueryClient().getQueryData(options.queryKey);
 const id: number | undefined = cached?.id;
@@ -309,6 +321,13 @@ try {
       for (const count of counts) {
         for (const consumer of selectedConsumers) {
           if (consumer === "object-client" && workload.adapter !== "rpc") {
+            continue;
+          }
+          if (
+            consumer === "layer" &&
+            workload.adapter === "http" &&
+            workload.httpClient !== "buffered"
+          ) {
             continue;
           }
           if (count < 2 && usesRetention(consumer)) {

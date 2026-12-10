@@ -120,6 +120,51 @@ The tree lives as long as the page, so you do not close it. See [when to call di
 
 Use a `keyPrefix` that includes a safe user or tenant identifier if the response depends on that identity. Keep credentials out of the key. [Cache keys and filters](/effect-api-query/guides/cache-filters/) shows how to target cached results.
 
+## Authenticate requests
+
+If your `HttpApi` declares security middleware, the client must send a credential. Add `HttpApiMiddleware.layerClientSecurity` to the same Layer. It reads the credential before each request and sends it where the security scheme says. In this example, the scheme is a bearer token. Each request therefore gets an `Authorization: Bearer <token>` header.
+
+```ts
+import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";
+import { Effect, Layer, Redacted, Schema } from "effect";
+import { FetchHttpClient } from "effect/http";
+import {
+  HttpApi,
+  HttpApiEndpoint,
+  HttpApiGroup,
+  HttpApiMiddleware,
+  HttpApiSecurity,
+} from "effect/http-api";
+
+class Auth extends HttpApiMiddleware.Service<Auth>()("Auth", {
+  requiredForClient: true,
+  security: { bearer: HttpApiSecurity.bearer },
+}) {}
+
+const AccountApi = HttpApi.make("account").add(
+  HttpApiGroup.make("me")
+    .add(
+      HttpApiEndpoint.get("get", "/me", {
+        success: Schema.Struct({ name: Schema.String }),
+      })
+    )
+    .middleware(Auth)
+);
+
+const AuthClient = HttpApiMiddleware.layerClientSecurity(
+  Auth,
+  "bearer",
+  Effect.sync(() => Redacted.make(sessionStorage.getItem("token") ?? ""))
+);
+
+const http = createHttpApiQueryUtils(AccountApi, {
+  baseUrl: "http://localhost:3000",
+  layer: Layer.merge(FetchHttpClient.layer, AuthClient),
+});
+```
+
+The credential Effect runs before each request, so a new token applies to the next request. If the Layer does not include the client middleware, TypeScript reports an error. Keep tokens out of `keyPrefix` and out of the query input, because both become part of the cache key.
+
 If your app already acquires an HttpApiClient and a runtime, pass them instead of a Layer. See [use a ready client](/effect-api-query/concepts/client-lifecycle/#use-a-ready-client).
 
 Continue with the [React guide](/effect-api-query/guides/react-query/), [your framework](/effect-api-query/integrations/), or a [mutation](/effect-api-query/guides/mutations/). If you reuse inputs or define Schema defaults, see [input handling](/effect-api-query/concepts/data-normalization/).

@@ -87,6 +87,7 @@ describe("documentation excerpts", () => {
         "tests/types/docs-http-quick-start-contract",
         "tests/types/docs-http-quick-start-api",
         "tests/types/docs-http-quick-start-app.tsx",
+        "tests/types/docs-http-auth",
         "tests/types/docs-http-quick-start",
       ],
     ],

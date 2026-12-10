@@ -1,6 +1,15 @@
 import { describe, expect, it } from "@effect/vitest";
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
-import { Cause, Deferred, Effect, Exit, Layer, Schema, Stream } from "effect";
+import {
+  Cause,
+  Deferred,
+  Effect,
+  Exit,
+  Layer,
+  Redacted,
+  Schema,
+  Stream,
+} from "effect";
 import {
   FetchHttpClient,
   HttpClient,
@@ -13,6 +22,8 @@ import {
   HttpApiBuilder,
   HttpApiEndpoint,
   HttpApiGroup,
+  HttpApiMiddleware,
+  HttpApiSecurity,
 } from "effect/http-api";
 import {
   Rpc,
@@ -251,6 +262,43 @@ describe("Layer-owned utility trees", () => {
       queryClient.clear();
       await http.dispose();
       await server.dispose();
+    }
+  });
+
+  it("sends declared security credentials from layerClientSecurity", async () => {
+    class Auth extends HttpApiMiddleware.Service<Auth>()("Auth", {
+      requiredForClient: true,
+      security: { bearer: HttpApiSecurity.bearer },
+    }) {}
+    const accountApi = HttpApi.make("account").add(
+      HttpApiGroup.make("me")
+        .add(
+          HttpApiEndpoint.get("get", "/me", {
+            success: Schema.Struct({ name: Schema.String }),
+          })
+        )
+        .middleware(Auth)
+    );
+    const authorization: (string | null)[] = [];
+    const http = createHttpApiQueryUtils(accountApi, {
+      baseUrl: "http://test.local",
+      layer: Layer.merge(
+        fetchLayer(async (request) => {
+          authorization.push(request.headers.get("authorization"));
+          return await Promise.resolve(Response.json({ name: "Ada" }));
+        }),
+        HttpApiMiddleware.layerClientSecurity(
+          Auth,
+          "bearer",
+          Effect.succeed(Redacted.make("token-1"))
+        )
+      ),
+    });
+    try {
+      await expect(http.me.get.call()).resolves.toStrictEqual({ name: "Ada" });
+      expect(authorization).toStrictEqual(["Bearer token-1"]);
+    } finally {
+      await http.dispose();
     }
   });
 

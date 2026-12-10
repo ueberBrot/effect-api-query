@@ -59,6 +59,12 @@ The error class tells you which stage failed.
 
 A runner that rejects without returning an `Exit` passes its rejection through. See [error codes](/effect-api-query/reference/errors/) for metadata, or [retry queries](/effect-api-query/guides/retry-queries/) to decide which failures to retry.
 
+## Invalid input throws before the query starts
+
+`queryOptions`, `queryKey`, and the other builders turn the input into a cache key when you call them. If that fails, the builder throws `EffectRpcQueryKeyError` or `EffectHttpApiQueryKeyError` at once. For example, a payload class or a Schema check rejects the input.
+
+In a component, the builder runs during render. The error therefore goes to the nearest error boundary, not to `query.error`. While user input is incomplete or invalid, pass `skipToken` as the input. See [conditional queries](/effect-api-query/guides/conditional-queries/).
+
 ## Inspect HTTP failures
 
 Identify HTTP execution errors with `isEffectHttpApiQueryError` from `@ueberbrot/effect-api-query`. Read `apiId`, `groupId`, `endpoint`, `method`, and `operation` from the error. Use `Cause.findError` to inspect endpoint, middleware, Schema, or transport failures. Use `Cause.hasDies` and `Cause.hasInterrupts` for defects and interruption. A Cause can include several reasons.

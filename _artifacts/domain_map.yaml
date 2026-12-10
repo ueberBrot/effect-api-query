@@ -106,6 +106,20 @@ skills:
         source: src/advanced.ts
         priority: HIGH
         status: active
+      - mistake: Build query options from unvalidated user input during render
+        mechanism: Builders encode the cache key at the call. A rejected payload, failed Schema check, or bad key value throws EffectRpcQueryKeyError or EffectHttpApiQueryKeyError synchronously, so the error reaches the nearest error boundary instead of query.error.
+        wrong_pattern: "useQuery(rpc.users.search.queryOptions({ input: { term: draft } })) while the user is still typing an invalid term."
+        correct_pattern: Validate the draft first and pass input skipToken until it is valid.
+        source: apps/docs/src/content/docs/guides/handle-failures.md
+        priority: MEDIUM
+        status: active
+      - mistake: Expect hydration to accept Schema.Unknown through Effect's implicit JSON fallback
+        mechanism: Hydration rejects Unknown, ObjectKeyword, and opaque declarations without their own encoding. Effect 4.2 derives the same codec for the implicit fallback and an explicit Schema.Json encoding, so the check reads the source schema.
+        wrong_pattern: "success: Schema.Struct({ value: Schema.Unknown })"
+        correct_pattern: "success: Schema.Struct({ value: Schema.Json.pipe(Schema.decodeTo(Schema.Unknown)) }), or a custom codec override."
+        source: docs/adr/0064-move-effect-support-to-4-2.md
+        priority: MEDIUM
+        status: active
       - mistake: Keep using a Layer-owned tree after dispose
         mechanism: Dispose closes the runtime for good. Every later execution fails with a UtilsDisposed configuration defect; only a failed Layer build is retried.
         wrong_pattern: Dispose the shared tree on logout and keep rendering components that read it.

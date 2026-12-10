@@ -92,7 +92,7 @@ export async function uploadNotes(id: number, notes: string) {
 
 Keep `http` and `queryClient` for the app's lifetime. App code does not call `http.dispose()`. A script, a test, or a server process that ends calls it once after its last request, as [SKILL.md](../SKILL.md) describes.
 
-The Layer also provides client middleware and the services that the Schemas need. Use `transformClient` to change the `HttpClient`, for example to add headers, and `transformResponse` to wrap each response Effect. Put every group the backend serves in one `HttpApi` and create one tree for it.
+The Layer also provides client middleware and the services that the Schemas need. For a declared security scheme, merge `HttpApiMiddleware.layerClientSecurity(Auth, "bearer", credential)` into the Layer. It encodes the credential where the scheme declares it. TypeScript rejects a Layer that lacks required client middleware. Use `transformClient` to change the `HttpClient`, for example to add headers, and `transformResponse` to wrap each response Effect. Put every group the backend serves in one `HttpApi` and create one tree for it.
 
 If the app already owns an HttpApiClient, pass `client` and an optional `runtime` instead of `layer`. Pass a ManagedRuntime when the client, encoder, or decoder needs services. That tree has no `dispose`, so release the client and runtime after cleanup. The SSE and NDJSON examples below use this form.
 

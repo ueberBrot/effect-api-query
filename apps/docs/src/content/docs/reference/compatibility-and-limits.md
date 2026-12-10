@@ -9,10 +9,10 @@ Use ESM, ES2022, and TypeScript with `strict: true`. The package declares Effect
 
 | Component | Declared requirement | Exact versions checked |
 | --- | --- | --- |
-| Effect | Library peer: `>=4.1.4 <4.2.0` | Coordinated runtime, testing, and Node platform packages: `4.1.4` |
-| Query Core | Library peer: `>=5.107.1 <6` | `5.107.1` |
-| TypeScript | Public declarations: 5.9 through reviewed 7.1 beta, with `strict: true` | `5.9.3` and Effect-enhanced TSRS `0.25.0` (TypeScript `7.1.0-beta`) |
-| React and React Query | Optional peers for `./react`: React `^18 \|\| ^19`, React Query `>=5.107.1 <6` | React `19.3.1`, React Query `5.107.1` |
+| Effect | Library peer: `>=4.2.0 <4.3.0` | Coordinated runtime, testing, and Node platform packages: `4.2.0` |
+| Query Core | Library peer: `>=5.107.1 <6` | `5.108.4` |
+| TypeScript | Public declarations: 5.9 through reviewed 7.1 beta, with `strict: true` | `5.9.3` and Effect-enhanced TSRS `7.1.0-beta.tsrs4` (TypeScript `7.1.0-beta`) |
+| React and React Query | Optional peers for `./react`: React `^18 \|\| ^19`, React Query `>=5.107.1 <6` | React `19.3.1`, React Query `5.108.4` |
 | Vue and Vue Query | Vue Query peer: Vue `^2.6.0 \|\| ^3.3.0` | Vue `3.5.44`, Vue Query `5.107.1` |
 | Solid and Solid Query | Solid Query peer: Solid `^1.6.0` | Solid `1.9.18`, Solid Query `5.107.1` |
 | Svelte and Svelte Query | Svelte Query peer: Svelte `^5.25.0` | Svelte `5.57.3`, Svelte Query `6.4.1` |

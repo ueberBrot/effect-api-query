@@ -27,6 +27,8 @@ See [type inference](https://ueberbrot.github.io/effect-api-query/reference/type
 
 If required input is missing, use `input: skipToken`. If input is valid and the query should run only on manual refetch, use `enabled: false`.
 
+Builders encode the key at the call. Input that a payload class or Schema check rejects throws `EffectRpcQueryKeyError` or `EffectHttpApiQueryKeyError` during render, so the error reaches the error boundary instead of `query.error`. Pass `skipToken` until user input is valid.
+
 This module creates the tree once, as in [RPC setup](rpc.md). Render the hook under TanStack's `QueryClientProvider`.
 
 ```ts
