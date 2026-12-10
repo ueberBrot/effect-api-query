@@ -1,0 +1,4 @@
+interface:
+  display_name: "Effect API Query"
+  short_description: "Typed TanStack Query options from Effect RPC and HttpApi contracts"
+  default_prompt: "Use $effect-api-query to connect this project's Effect RPC or HttpApi contract to TanStack Query: one module-level Layer-owned utility tree with a QueryClient that retries only transient failures, then typed query, mutation, page, or stream options passed to native hooks."
