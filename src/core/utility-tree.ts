@@ -32,6 +32,7 @@ import type {
   UnaryOperation,
 } from "./operation";
 import {
+  isPreparedInput,
   prepareQueryInput,
   readPreparedInput,
   registerInputOwner,
@@ -276,7 +277,17 @@ const createInfiniteBuilders = (
     if (!isCallback(inputForPage)) {
       throw new TypeError("Infinite query input must be a page input function");
     }
-    const initialInput = inputForPage(initialPageParam);
+    // oxlint-disable-next-line anti-slop/no-unknown-parameters
+    const pageInputFor = (pageParam: unknown) => {
+      const pageInput = inputForPage(pageParam);
+      if (isPreparedInput(pageInput)) {
+        throw new TypeError(
+          "Infinite query input must return input values, not prepared tokens"
+        );
+      }
+      return pageInput;
+    };
+    const initialInput = pageInputFor(initialPageParam);
     const prepared = prepareQuery(owner, initialInput, infiniteOperationKey);
 
     return finalizeQueryOptions(
@@ -289,7 +300,7 @@ const createInfiniteBuilders = (
         readonly pageParam?: unknown;
         readonly signal: AbortSignal;
       }) => {
-        const pageRequest = inputForPage(pageParam);
+        const pageRequest = pageInputFor(pageParam);
         const executionInput =
           description.input._tag === "Input"
             ? description.input.pageInput(pageRequest)

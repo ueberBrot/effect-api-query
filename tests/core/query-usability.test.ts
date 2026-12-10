@@ -1,5 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
-import { QueryClient, skipToken } from "@tanstack/query-core";
+import {
+  InfiniteQueryObserver,
+  QueryClient,
+  skipToken,
+} from "@tanstack/query-core";
 import { Cause, Effect, Exit, Option, Schema, Stream } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import { Rpc, RpcGroup } from "effect/rpc";
@@ -186,6 +190,47 @@ describe("query usability", () => {
               )
           )
         ).toStrictEqual([9]);
+      } finally {
+        queryClient.clear();
+      }
+    })
+  );
+  it.effect("rejects prepared tokens returned by infinite page inputs", () =>
+    Effect.gen(function* rejectsInfiniteTokens() {
+      const client = yield* makeRpcTestClient(group, handlers);
+      const rpc = createRpcQueryUtils(group, { client });
+      const token = prepareInput(rpc.users.read, { id: 7 });
+      const pages = {
+        initialPageParam: 0,
+        getNextPageParam: (_last: number, all: readonly number[]) =>
+          all.length < 2 ? all.length : undefined,
+      };
+      expect(() =>
+        rpc.users.read.infiniteOptions({
+          ...pages,
+          // @ts-expect-error Infinite page inputs return input values, not prepared tokens.
+          input: () => token,
+        })
+      ).toThrow("Infinite query input must return input values");
+      const queryClient = new QueryClient();
+      try {
+        const options = rpc.users.read.infiniteOptions({
+          ...pages,
+          // @ts-expect-error Infinite page inputs return input values, not prepared tokens.
+          input: (page: number) => (page === 0 ? { id: 1 } : token),
+        });
+        yield* Effect.promise(
+          async () => await queryClient.infiniteQuery(options)
+        );
+        const observer = new InfiniteQueryObserver(queryClient, options);
+        const next = yield* Effect.promise(
+          async () => await observer.fetchNextPage()
+        );
+        expect(next.error).toStrictEqual(
+          new TypeError(
+            "Infinite query input must return input values, not prepared tokens"
+          )
+        );
       } finally {
         queryClient.clear();
       }
