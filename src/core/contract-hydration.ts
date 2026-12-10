@@ -10,14 +10,20 @@ import {
 } from "effect";
 import { HttpApiSchema } from "effect/http-api";
 import type { HttpApi } from "effect/http-api";
-import { Rpc, RpcSchema } from "effect/rpc";
-import type { RpcGroup } from "effect/rpc";
+import { RpcSchema } from "effect/rpc";
+import type { Rpc, RpcGroup } from "effect/rpc";
 
+import { httpContractEndpoints, httpKeyNamespace } from "../http/contract";
 import {
   classifyHttpEndpoint,
   groupBufferedSuccessesByStatus,
 } from "../http/endpoint";
 import type { QueryableHttpEndpoint } from "../http/endpoint";
+import {
+  isRpcGroup,
+  rpcContractOperations,
+  rpcKeyNamespace,
+} from "../rpc/contract";
 import type {
   HttpContractDecodingServices,
   HttpContractEncodingServices,
@@ -1170,40 +1176,18 @@ const rpcCodecDerivations = (
 };
 
 const buildRpcContractRegistry = (
-  group: RpcGroup.Any,
+  group: RpcGroup.RpcGroup<Rpc.Any>,
   options: Record<string, unknown> | undefined
 ): HydrationRegistry<unknown, unknown> => {
   const keyPrefix = normalizeKeyPrefix(options);
   const views = validateViews(options, rpcAllowedViews);
   const paths = readPathsOption(options);
 
-  const operations: {
-    readonly name: string;
-    readonly path: readonly string[];
-    readonly rpc: Rpc.AnyWithProps;
-  }[] = [];
-
-  if (
-    !Predicate.hasProperty(group, "requests") ||
-    !Predicate.isMap(group.requests)
-  ) {
-    throw new TypeError("Expected an Effect RPC group with a request map");
-  }
-
-  for (const value of group.requests.values()) {
-    if (!Rpc.isRpc(value)) {
-      throw new TypeError("Expected an Effect RPC declaration");
-    }
-    const rawTag: unknown = value._tag;
-    if (!Predicate.isString(rawTag)) {
-      throw new TypeError("Expected an Effect RPC declaration");
-    }
-    operations.push({
-      name: rawTag,
-      path: rawTag.split("."),
-      rpc: value,
-    });
-  }
+  const operations = rpcContractOperations(group).map(({ tag, path, rpc }) => ({
+    name: tag,
+    path,
+    rpc,
+  }));
 
   validateSegments(operations);
 
@@ -1215,7 +1199,7 @@ const buildRpcContractRegistry = (
   }
 
   const codecs: CompiledHydrationCodec[] = [];
-  const rootPrefix = utilityRootKey(keyPrefix, ["rpc"]);
+  const rootPrefix = utilityRootKey(keyPrefix, rpcKeyNamespace);
 
   for (const { name: path, path: segments, rpc } of operations) {
     const config = resolvePathConfigObject(path, readOwn(paths, path));
@@ -1298,35 +1282,23 @@ const buildHttpContractRegistry = (
     readonly classified: QueryableHttpEndpoint;
   }[] = [];
 
-  for (const group of Object.values(api.groups)) {
-    for (const endpoint of Object.values(group.endpoints)) {
-      const classified = classifyHttpEndpoint(endpoint);
-      if (
-        classified === undefined ||
-        classified.kind === "Mutation" ||
-        classified.kind === "ContradictoryMultipart"
-      ) {
-        continue;
-      }
-      const segments = group.topLevel
-        ? [endpoint.identifier]
-        : [group.identifier, endpoint.identifier];
-      const path = group.topLevel
-        ? endpoint.identifier
-        : `${group.identifier}.${endpoint.identifier}`;
-      operations.push({
-        name: path,
-        path: segments,
-        classified,
-      });
+  for (const { endpoint, path } of httpContractEndpoints(api)) {
+    const classified = classifyHttpEndpoint(endpoint);
+    if (
+      classified === undefined ||
+      classified.kind === "Mutation" ||
+      classified.kind === "ContradictoryMultipart"
+    ) {
+      continue;
     }
+    operations.push({ name: path.join("."), path, classified });
   }
 
   validateSegments(operations);
   validateHttpPaths(operations, paths);
 
   const codecs: CompiledHydrationCodec[] = [];
-  const rootPrefix = utilityRootKey(keyPrefix, ["http", api.identifier]);
+  const rootPrefix = utilityRootKey(keyPrefix, httpKeyNamespace(api));
 
   for (const { name: path, path: segments, classified } of operations) {
     const config = resolvePathConfigObject(path, readOwn(paths, path));
@@ -1345,11 +1317,6 @@ const buildHttpContractRegistry = (
 
   return buildHydrationRegistry(codecs);
 };
-
-const isRpcGroup = (
-  value: RpcGroup.Any | HttpApi.Constraint
-): value is RpcGroup.Any =>
-  Predicate.hasProperty(value, "requests") && Predicate.isMap(value.requests);
 
 const isHttpApi = (
   value: RpcGroup.Any | HttpApi.Constraint

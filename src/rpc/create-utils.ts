@@ -13,13 +13,9 @@ import type {
   RuntimeInput,
 } from "../core/types";
 import { createUtilityTree } from "../core/utility-tree";
+import { isRpcGroup, rpcKeyNamespace } from "./contract";
 import { EffectRpcQueryConfigError } from "./errors";
-import {
-  checkRpcClient,
-  extractRpcs,
-  isRpcGroup,
-  rpcTreeErrors,
-} from "./operation";
+import { checkRpcClient, extractRpcs, rpcTreeErrors } from "./operation";
 import type {
   CreateRpcQueryUtilsClientOptions,
   CreateRpcQueryUtilsLayerOptions,
@@ -132,7 +128,7 @@ export function createRpcQueryUtils(
   const rpcs = extractRpcs(group, source);
   return createUtilityTree(rpcs, {
     prefixOptions: options,
-    keyNamespace: ["rpc"],
+    keyNamespace: rpcKeyNamespace,
     keyEncoders: new Map(Object.entries(options.keyEncoders ?? {})),
     source,
     errors: rpcTreeErrors,

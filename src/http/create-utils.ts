@@ -11,6 +11,7 @@ import type {
   RuntimeInput,
 } from "../core/types";
 import { createUtilityTree } from "../core/utility-tree";
+import { httpKeyNamespace } from "./contract";
 import { EffectHttpApiQueryConfigError } from "./errors";
 import { compileHttpOperations } from "./operation";
 import type {
@@ -107,7 +108,7 @@ export function createHttpApiQueryUtils(
   );
   return createUtilityTree(operations, {
     prefixOptions: options,
-    keyNamespace: ["http", api.identifier],
+    keyNamespace: httpKeyNamespace(api),
     keyEncoders,
     source,
     errors,

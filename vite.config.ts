@@ -392,6 +392,8 @@ export default defineConfig({
           "tests/setup/arbitrary-seed.ts",
           "tests/schema-structural-sharing.test.ts",
           "tests/stream-publication-scope.test.ts",
+          "src/rpc/contract.ts",
+          "src/http/contract.ts",
         ],
         rules: { "effecttsgo/unstable-api-usage": "off" },
       },

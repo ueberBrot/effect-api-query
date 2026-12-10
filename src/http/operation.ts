@@ -14,6 +14,7 @@ import type {
   TreeErrors,
   UnaryOperation,
 } from "../core/operation";
+import { httpContractEndpoints } from "./contract";
 import {
   EffectHttpApiQueryConfigError,
   EffectHttpApiQueryEmptyStreamError,
@@ -52,6 +53,7 @@ export interface CompiledHttpOperations {
 interface HttpEndpointDescription {
   readonly identity: HttpApiEndpointIdentity;
   readonly topLevel: boolean;
+  readonly path: readonly string[];
   readonly request: HttpRequestDescription;
 }
 
@@ -68,24 +70,22 @@ const describeHttpEndpoints = (
     return cached;
   }
   const descriptions: HttpEndpointDescription[] = [];
-  for (const group of Object.values(api.groups)) {
-    for (const endpoint of Object.values(group.endpoints)) {
-      const identity = {
-        apiId: api.identifier,
-        groupId: group.identifier,
-        endpoint: endpoint.identifier,
-        method: endpoint.method,
-      };
-      const request = createHttpRequest(endpoint, identity, [
-        api.annotations,
-        group.annotations,
-        endpoint.annotations,
-      ]);
-      if (request === undefined) {
-        continue;
-      }
-      descriptions.push({ identity, topLevel: group.topLevel, request });
+  for (const { group, endpoint, path } of httpContractEndpoints(api)) {
+    const identity = {
+      apiId: api.identifier,
+      groupId: group.identifier,
+      endpoint: endpoint.identifier,
+      method: endpoint.method,
+    };
+    const request = createHttpRequest(endpoint, identity, [
+      api.annotations,
+      group.annotations,
+      endpoint.annotations,
+    ]);
+    if (request === undefined) {
+      continue;
     }
+    descriptions.push({ identity, topLevel: group.topLevel, path, request });
   }
   if (
     descriptions.every(
@@ -126,7 +126,9 @@ const extractHttpEndpoints = (
   source: ClientSource<unknown>
 ): readonly HttpOperation[] => {
   const operations: HttpOperation[] = [];
-  for (const { identity, topLevel, request } of describeHttpEndpoints(api)) {
+  for (const { identity, topLevel, path, request } of describeHttpEndpoints(
+    api
+  )) {
     const invokeOn = (
       // oxlint-disable-next-line anti-slop/no-unknown-parameters
       target: unknown,
@@ -178,9 +180,7 @@ const extractHttpEndpoints = (
     const common = {
       identity,
       id: JSON.stringify([identity.groupId, identity.endpoint]),
-      path: topLevel
-        ? [identity.endpoint]
-        : [identity.groupId, identity.endpoint],
+      path,
       errors,
       takeOptions: () => null,
     };

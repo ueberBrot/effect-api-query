@@ -1,6 +1,6 @@
 import { Effect, Predicate, SchemaAST, Stream } from "effect";
-import type { RpcGroup } from "effect/rpc";
-import { Rpc, RpcSchema } from "effect/rpc";
+import type { Rpc, RpcGroup } from "effect/rpc";
+import { RpcSchema } from "effect/rpc";
 
 import type { ClientSource } from "../core/client-source";
 import { isCallback } from "../core/configure";
@@ -11,6 +11,8 @@ import type {
   TreeErrors,
 } from "../core/operation";
 import { createSchemaKeyEncoding } from "../core/schema-key";
+import { rpcContractOperations } from "./contract";
+import type { RpcContractOperation } from "./contract";
 import {
   EffectRpcQueryConfigError,
   EffectRpcQueryEmptyStreamError,
@@ -149,13 +151,12 @@ const rpcOperationErrors = (rpcTag: string): OperationErrors => ({
 });
 
 const describeRpc = (
-  definition: RpcRequest,
+  { tag: rpcTag, path, rpc: definition }: RpcContractOperation,
   source: ClientSource<unknown>
 ): OperationDescription => {
-  const rpcTag = definition._tag;
   const identity = {
     id: rpcTag,
-    path: rpcTag.split("."),
+    path,
     input: createRpcInput(definition),
     errors: rpcOperationErrors(rpcTag),
     takeOptions: takeRpcOptions,
@@ -189,11 +190,6 @@ const describeRpc = (
   };
 };
 
-export const isRpcGroup = (
-  group: RpcGroup.Any
-): group is RpcGroup.RpcGroup<Rpc.Any> =>
-  Predicate.hasProperty(group, "requests") && Predicate.isMap(group.requests);
-
 // oxlint-disable-next-line anti-slop/no-unknown-parameters
 export const checkRpcClient = (client: unknown) => {
   if (!Predicate.isFunction(client) && !Predicate.isObject(client)) {
@@ -208,12 +204,9 @@ export const extractRpcs = (
   group: RpcGroup.RpcGroup<Rpc.Any>,
   source: ClientSource<unknown>
 ): readonly OperationDescription[] =>
-  Array.from(group.requests.values(), (value) => {
-    if (!Rpc.isRpc(value)) {
-      throw new TypeError("Expected an Effect RPC declaration");
-    }
-    return describeRpc(value, source);
-  });
+  rpcContractOperations(group).map((operation) =>
+    describeRpc(operation, source)
+  );
 
 export const rpcTreeErrors: TreeErrors = {
   invalidPrefix: (reason, cause) =>
