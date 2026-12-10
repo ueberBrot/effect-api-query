@@ -6,6 +6,7 @@ import {
 import { makeExampleRpcClient } from "@effect-api-query/contracts/client";
 import { expect } from "@playwright/test";
 import { Effect, Schema } from "effect";
+import { HttpStatus } from "effect/http";
 
 import { openOperationSession } from "../examples/server/tests/fixtures/operation-session.ts";
 import {
@@ -25,7 +26,7 @@ test("shares the first operation session across tabs and renews it before cancel
     const response = await tab.waitForResponse(
       (candidate) => new URL(candidate.url()).pathname === operationSessionPath
     );
-    expect(response.status()).toBe(204);
+    expect(response.status()).toBe(HttpStatus.fromLiteral("NoContent"));
     const cookie = await response.headerValue("set-cookie");
     return cookie?.split(".")[0];
   };
@@ -239,7 +240,7 @@ test.describe("TanStack Start HTTP API example", () => {
     const failedSignIn = await page.request.post(`${origin}/api/demo-access`, {
       headers: { origin, authorization: "Bearer invalid-token" },
     });
-    expect(failedSignIn.status()).toBe(401);
+    expect(failedSignIn.status()).toBe(HttpStatus.fromLiteral("Unauthorized"));
     expect(failedSignIn.headers()["set-cookie"]).toBeUndefined();
     expect(await deleteRpcUser()).toMatchObject([
       { exit: { _tag: "Failure" } },
@@ -247,7 +248,7 @@ test.describe("TanStack Start HTTP API example", () => {
     const unauthorized = await page.request.delete(
       `${origin}/api/users/${String(first.id)}?revision=${first.revision}`
     );
-    expect(unauthorized.status()).toBe(401);
+    expect(unauthorized.status()).toBe(HttpStatus.fromLiteral("Unauthorized"));
     await enableDemoWrites(page, writeToken);
     expect(await deleteRpcUser()).toMatchObject([
       { exit: { _tag: "Success" } },
@@ -283,7 +284,7 @@ test.describe("TanStack Start HTTP API example", () => {
       .getByRole("button", { name: "Delete HTTP Start pioneer", exact: true })
       .click();
     const deletionResponse = await deletion;
-    expect(deletionResponse.status()).toBe(204);
+    expect(deletionResponse.status()).toBe(HttpStatus.fromLiteral("NoContent"));
     await expect(page.getByText("HTTP delete result: undefined")).toBeVisible();
     await expect(
       page.getByText("HTTP: Start pioneer", { exact: true })
@@ -382,14 +383,14 @@ test.describe("TanStack Start HTTP API example", () => {
             headers: { origin: exampleUrl },
           }
         );
-        expect(session.status()).toBe(204);
+        expect(session.status()).toBe(HttpStatus.fromLiteral("NoContent"));
         const [foreign, unknown] = await Promise.all([
           otherCaller.request.get(statusUrl),
           otherCaller.request.get(
             `${exampleUrl}/api/diagnostics/operations/unknown`
           ),
         ]);
-        expect(foreign.status()).toBe(404);
+        expect(foreign.status()).toBe(HttpStatus.fromLiteral("NotFound"));
         expect(await foreign.text()).toBe(await unknown.text());
       } finally {
         await otherCaller.close();

@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { HttpStatus } from "effect/http";
 
 import {
   exampleTest as test,
@@ -182,7 +183,9 @@ test.describe("plain Vite React application", () => {
       attempts.push(performance.now());
       await (statusAvailable
         ? route.continue()
-        : route.fulfill({ status: 503 }));
+        : route.fulfill({
+            status: HttpStatus.fromLiteral("ServiceUnavailable"),
+          }));
     });
 
     const command = page.getByRole("region", {
