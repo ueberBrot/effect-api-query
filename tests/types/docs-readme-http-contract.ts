@@ -10,7 +10,9 @@ const users = HttpApiGroup.make("users").add(
   HttpApiEndpoint.get("get", "/users/:id", {
     params: { id: Schema.Int },
     success: Schema.Struct({ id: Schema.Int, name: Schema.String }),
-    error: Schema.Literal("user-not-found").pipe(HttpApiSchema.status(404)),
+    error: Schema.Literal("user-not-found").pipe(
+      HttpApiSchema.status("NotFound")
+    ),
   })
 );
 

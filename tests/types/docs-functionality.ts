@@ -61,7 +61,7 @@ const api = HttpApi.make("docs-users").add(
       payload: Schema.Struct({ name: Schema.String }),
       success: User,
       error: Schema.Literal("precondition-failed").pipe(
-        HttpApiSchema.status(412)
+        HttpApiSchema.status("PreconditionFailed")
       ),
     }),
     HttpApiEndpoint.get("page", "/users/page", {

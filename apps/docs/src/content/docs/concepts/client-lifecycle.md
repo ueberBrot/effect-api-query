@@ -111,7 +111,7 @@ import {
   dehydrateQueries,
 } from "@ueberbrot/effect-api-query";
 import { Effect, Layer, Redacted } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, HttpStatus } from "effect/http";
 import { HttpApiMiddleware } from "effect/http-api";
 
 import { AccountApi, Auth } from "./account-contract.ts";
@@ -121,7 +121,9 @@ const registry = createContractHydrationRegistry(AccountApi);
 export const renderAccount = async (request: Request) => {
   const token = readSessionToken(request);
   if (token === undefined) {
-    return new Response(null, { status: 401 });
+    return new Response(null, {
+      status: HttpStatus.fromLiteral("Unauthorized"),
+    });
   }
   await using http = createHttpApiQueryUtils(AccountApi, {
     baseUrl: "http://localhost:3000",
