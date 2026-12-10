@@ -4,6 +4,7 @@ import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient, RpcClientError } from "effect/rpc";
 
 import { createRpcQueryUtils } from "../../src/index.ts";
+import { makeQueryClient } from "./query-cache.ts";
 
 export const transportGroup = RpcGroup.make(
   Rpc.make("values.read", { payload: { id: Schema.Int }, success: Schema.Int })
@@ -53,12 +54,7 @@ export const queryTransportCalls = Effect.fnUntraced(
     >,
     count: number
   ) {
-    const queryClient = new QueryClient();
-    yield* Effect.addFinalizer(() =>
-      Effect.sync(() => {
-        queryClient.clear();
-      })
-    );
+    const queryClient = yield* makeQueryClient();
     const utils = createRpcQueryUtils(transportGroup, {
       client,
       keyPrefix: ["overhead"],

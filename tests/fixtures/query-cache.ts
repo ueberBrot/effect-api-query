@@ -1,5 +1,15 @@
-import type { QueryClient } from "@tanstack/query-core";
+import { QueryClient } from "@tanstack/query-core";
+import type { QueryClientConfig } from "@tanstack/query-core";
 import { Deferred, Effect, Exit } from "effect";
+
+export const makeQueryClient = (config?: QueryClientConfig) =>
+  Effect.acquireRelease(
+    Effect.sync(() => new QueryClient(config)),
+    (queryClient) =>
+      Effect.sync(() => {
+        queryClient.clear();
+      })
+  );
 
 export const waitForQueryState = Effect.fnUntraced(function* waitForQueryState(
   queryClient: QueryClient,

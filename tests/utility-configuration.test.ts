@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { QueryClient, skipToken } from "@tanstack/query-core";
+import { skipToken } from "@tanstack/query-core";
 import { Effect, Schema, Stream } from "effect";
 import {
   HttpApi,
@@ -23,6 +23,7 @@ import {
   makeStubHttpClient,
   makeUnusedHttpClient,
 } from "./fixtures/http-client";
+import { makeQueryClient } from "./fixtures/query-cache";
 
 it.effect("applies root, branch, leaf, and local query defaults in order", () =>
   Effect.gen(function* appliesDefaults() {
@@ -41,24 +42,20 @@ it.effect("applies root, branch, leaf, and local query defaults in order", () =>
       input: { id: 7 },
       staleTime: 2000,
     });
-    const queryClient = new QueryClient({
+    const queryClient = yield* makeQueryClient({
       defaultOptions: { queries: { retry: 3, staleTime: 50 } },
     });
-    try {
-      expect(queryClient.defaultQueryOptions(options)).toMatchObject({
-        gcTime: 5000,
-        retry: false,
-        staleTime: 2000,
-      });
-      expect(rpc.users.get.queryOptions({ input: skipToken }).queryFn).toBe(
-        skipToken
-      );
-      expect(
-        yield* Effect.promise(async () => await queryClient.query(options))
-      ).toStrictEqual({ id: 7, locale: "en", name: "Ada" });
-    } finally {
-      queryClient.clear();
-    }
+    expect(queryClient.defaultQueryOptions(options)).toMatchObject({
+      gcTime: 5000,
+      retry: false,
+      staleTime: 2000,
+    });
+    expect(rpc.users.get.queryOptions({ input: skipToken }).queryFn).toBe(
+      skipToken
+    );
+    expect(
+      yield* Effect.promise(async () => await queryClient.query(options))
+    ).toStrictEqual({ id: 7, locale: "en", name: "Ada" });
   })
 );
 
@@ -79,27 +76,23 @@ it.effect(
       const rpc = configureUtils(base, {
         streamed: { maxChunks: 2 },
       });
-      const queryClient = new QueryClient();
-      try {
-        expect(rpc.events.streamedKey()).toStrictEqual(
-          base.events.streamedKey({ maxChunks: 2 })
-        );
-        expect(
-          yield* Effect.promise(
-            async () => await queryClient.query(rpc.events.streamedOptions())
-          )
-        ).toStrictEqual([2, 3]);
-        expect(
-          yield* Effect.promise(
-            async () =>
-              await queryClient.query(
-                rpc.events.streamedOptions({ maxChunks: "unbounded" })
-              )
-          )
-        ).toStrictEqual([1, 2, 3]);
-      } finally {
-        queryClient.clear();
-      }
+      const queryClient = yield* makeQueryClient();
+      expect(rpc.events.streamedKey()).toStrictEqual(
+        base.events.streamedKey({ maxChunks: 2 })
+      );
+      expect(
+        yield* Effect.promise(
+          async () => await queryClient.query(rpc.events.streamedOptions())
+        )
+      ).toStrictEqual([2, 3]);
+      expect(
+        yield* Effect.promise(
+          async () =>
+            await queryClient.query(
+              rpc.events.streamedOptions({ maxChunks: "unbounded" })
+            )
+        )
+      ).toStrictEqual([1, 2, 3]);
     })
 );
 
@@ -158,36 +151,32 @@ it.effect("runs inherited interceptors outside leaf interceptors", () =>
         },
       }
     );
-    const queryClient = new QueryClient();
-    try {
-      yield* Effect.promise(
-        async () =>
-          await queryClient.query(
-            rpc.users.get.queryOptions({ input: { id: 1 } })
-          )
-      );
-      const mutation = queryClient.getMutationCache().build(
-        queryClient,
-        rpc.users.get.mutationOptions({
-          onSuccess: () => {
-            calls.push("local success");
-          },
-        })
-      );
-      yield* Effect.promise(async () => await mutation.execute({ id: 2 }));
-      expect(calls).toStrictEqual([
-        "root query",
-        "leaf query",
-        "root query done",
-        "root mutation",
-        "leaf mutation",
-        "root success",
-        "leaf success",
-        "local success",
-      ]);
-    } finally {
-      queryClient.clear();
-    }
+    const queryClient = yield* makeQueryClient();
+    yield* Effect.promise(
+      async () =>
+        await queryClient.query(
+          rpc.users.get.queryOptions({ input: { id: 1 } })
+        )
+    );
+    const mutation = queryClient.getMutationCache().build(
+      queryClient,
+      rpc.users.get.mutationOptions({
+        onSuccess: () => {
+          calls.push("local success");
+        },
+      })
+    );
+    yield* Effect.promise(async () => await mutation.execute({ id: 2 }));
+    expect(calls).toStrictEqual([
+      "root query",
+      "leaf query",
+      "root query done",
+      "root mutation",
+      "leaf mutation",
+      "root success",
+      "leaf success",
+      "local success",
+    ]);
   })
 );
 
@@ -209,45 +198,41 @@ it.effect("reuses unaffected configured branches in a sparse snapshot", () =>
     const later = configureUtils(configured, {
       query: { gcTime: 500 },
     });
-    const queryClient = new QueryClient();
-    try {
-      expect({
-        sameHealth: configured.health === base.health,
-        sameEvents: configured.events === base.events,
-        sameUsers: configured.users === base.users,
-        laterSameHealth: later.health === configured.health,
-        frozen: [configured, configured.users, configured.users.get].every(
-          Object.isFrozen
-        ),
-      }).toStrictEqual({
-        sameHealth: true,
-        sameEvents: true,
-        sameUsers: false,
-        laterSameHealth: false,
-        frozen: true,
-      });
-      expect(later.users.get.queryOptions({ input })).toMatchObject({
-        staleTime: 200,
-        gcTime: 500,
-      });
-      expect(
-        queryClient.defaultQueryOptions(base.users.get.queryOptions({ input }))
-          .staleTime
-      ).toBe(100);
-      expect(
-        yield* Effect.promise(
-          async () =>
-            await queryClient.query(later.users.get.queryOptions({ input }))
-        )
-      ).toStrictEqual({ id: 9, locale: "en", name: "Ada" });
-      expect(
-        yield* Effect.promise(
-          async () => await queryClient.query(later.health.ping.queryOptions())
-        )
-      ).toBeNull();
-    } finally {
-      queryClient.clear();
-    }
+    const queryClient = yield* makeQueryClient();
+    expect({
+      sameHealth: configured.health === base.health,
+      sameEvents: configured.events === base.events,
+      sameUsers: configured.users === base.users,
+      laterSameHealth: later.health === configured.health,
+      frozen: [configured, configured.users, configured.users.get].every(
+        Object.isFrozen
+      ),
+    }).toStrictEqual({
+      sameHealth: true,
+      sameEvents: true,
+      sameUsers: false,
+      laterSameHealth: false,
+      frozen: true,
+    });
+    expect(later.users.get.queryOptions({ input })).toMatchObject({
+      staleTime: 200,
+      gcTime: 500,
+    });
+    expect(
+      queryClient.defaultQueryOptions(base.users.get.queryOptions({ input }))
+        .staleTime
+    ).toBe(100);
+    expect(
+      yield* Effect.promise(
+        async () =>
+          await queryClient.query(later.users.get.queryOptions({ input }))
+      )
+    ).toStrictEqual({ id: 9, locale: "en", name: "Ada" });
+    expect(
+      yield* Effect.promise(
+        async () => await queryClient.query(later.health.ping.queryOptions())
+      )
+    ).toBeNull();
   })
 );
 
@@ -265,17 +250,13 @@ it.effect("keeps the frozen tree for empty configuration scopes", () =>
       },
     });
     expect(configured).toBe(base);
-    const queryClient = new QueryClient();
-    try {
-      expect(
-        yield* Effect.promise(
-          async () =>
-            await queryClient.query(configured.health.ping.queryOptions())
-        )
-      ).toBeNull();
-    } finally {
-      queryClient.clear();
-    }
+    const queryClient = yield* makeQueryClient();
+    expect(
+      yield* Effect.promise(
+        async () =>
+          await queryClient.query(configured.health.ping.queryOptions())
+      )
+    ).toBeNull();
   })
 );
 
@@ -345,151 +326,145 @@ it.effect(
       callerSse.maxEventSize = 256;
       callerSse.dispatchEmptyNamedEvents = false;
       const channelInput = { params: { id: "alpha" } };
-      const queryClient = new QueryClient();
-      try {
-        const inheritedStreamedOptions =
-          configured.events.watch.streamedOptions();
-        const inheritedStreamedResult = yield* Effect.promise(
-          async () => await queryClient.query(inheritedStreamedOptions)
-        );
-        expect({
-          key: inheritedStreamedOptions.queryKey,
-          configuredKey: configured.events.watch.streamedKey(),
-          result: inheritedStreamedResult,
-          cached: queryClient.getQueryData(
-            configured.events.watch.streamedKey()
-          ),
-        }).toStrictEqual({
-          key: base.events.watch.streamedKey({
-            maxChunks: 3,
-            sseOptions: inheritedSse,
-          }),
-          configuredKey: base.events.watch.streamedKey({
-            maxChunks: 3,
-            sseOptions: inheritedSse,
-          }),
-          result: [
-            { event: "state", data: "" },
-            { event: "state", data: "one" },
-            { event: "state", data: "two" },
-          ],
-          cached: [
-            { event: "state", data: "" },
-            { event: "state", data: "one" },
-            { event: "state", data: "two" },
-          ],
-        });
+      const queryClient = yield* makeQueryClient();
+      const inheritedStreamedOptions =
+        configured.events.watch.streamedOptions();
+      const inheritedStreamedResult = yield* Effect.promise(
+        async () => await queryClient.query(inheritedStreamedOptions)
+      );
+      expect({
+        key: inheritedStreamedOptions.queryKey,
+        configuredKey: configured.events.watch.streamedKey(),
+        result: inheritedStreamedResult,
+        cached: queryClient.getQueryData(configured.events.watch.streamedKey()),
+      }).toStrictEqual({
+        key: base.events.watch.streamedKey({
+          maxChunks: 3,
+          sseOptions: inheritedSse,
+        }),
+        configuredKey: base.events.watch.streamedKey({
+          maxChunks: 3,
+          sseOptions: inheritedSse,
+        }),
+        result: [
+          { event: "state", data: "" },
+          { event: "state", data: "one" },
+          { event: "state", data: "two" },
+        ],
+        cached: [
+          { event: "state", data: "" },
+          { event: "state", data: "one" },
+          { event: "state", data: "two" },
+        ],
+      });
 
-        const overrideStreamedOptions = configured.events.watch.streamedOptions(
-          { sseOptions: overrideSse }
-        );
-        const overrideStreamedResult = yield* Effect.promise(
-          async () => await queryClient.query(overrideStreamedOptions)
-        );
-        expect({
-          key: overrideStreamedOptions.queryKey,
-          configuredKey: configured.events.watch.streamedKey({
-            sseOptions: overrideSse,
-          }),
-          result: overrideStreamedResult,
-          cached: queryClient.getQueryData(
-            configured.events.watch.streamedKey({ sseOptions: overrideSse })
-          ),
-        }).toStrictEqual({
-          key: base.events.watch.streamedKey({
-            maxChunks: 3,
-            sseOptions: overrideSse,
-          }),
-          configuredKey: base.events.watch.streamedKey({
-            maxChunks: 3,
-            sseOptions: overrideSse,
-          }),
-          result: [
-            { event: "state", data: "one" },
-            { event: "state", data: "two" },
-          ],
-          cached: [
-            { event: "state", data: "one" },
-            { event: "state", data: "two" },
-          ],
-        });
+      const overrideStreamedOptions = configured.events.watch.streamedOptions({
+        sseOptions: overrideSse,
+      });
+      const overrideStreamedResult = yield* Effect.promise(
+        async () => await queryClient.query(overrideStreamedOptions)
+      );
+      expect({
+        key: overrideStreamedOptions.queryKey,
+        configuredKey: configured.events.watch.streamedKey({
+          sseOptions: overrideSse,
+        }),
+        result: overrideStreamedResult,
+        cached: queryClient.getQueryData(
+          configured.events.watch.streamedKey({ sseOptions: overrideSse })
+        ),
+      }).toStrictEqual({
+        key: base.events.watch.streamedKey({
+          maxChunks: 3,
+          sseOptions: overrideSse,
+        }),
+        configuredKey: base.events.watch.streamedKey({
+          maxChunks: 3,
+          sseOptions: overrideSse,
+        }),
+        result: [
+          { event: "state", data: "one" },
+          { event: "state", data: "two" },
+        ],
+        cached: [
+          { event: "state", data: "one" },
+          { event: "state", data: "two" },
+        ],
+      });
 
-        const inheritedLiveOptions = configured.events.watch.liveOptions();
-        const inheritedLiveResult = yield* Effect.promise(
-          async () => await queryClient.query(inheritedLiveOptions)
-        );
-        expect({
-          key: inheritedLiveOptions.queryKey,
-          configuredKey: configured.events.watch.liveKey(),
-          result: inheritedLiveResult,
-          overrideKey: configured.events.watch.liveKey({
-            sseOptions: overrideSse,
-          }),
-          resetKey: configured.events.watch.liveKey({ sseOptions: undefined }),
-        }).toStrictEqual({
-          key: base.events.watch.liveKey({ sseOptions: inheritedSse }),
-          configuredKey: base.events.watch.liveKey({
-            sseOptions: inheritedSse,
-          }),
-          result: { event: "state", data: "two" },
-          overrideKey: base.events.watch.liveKey({ sseOptions: overrideSse }),
-          resetKey: base.events.watch.liveKey(),
-        });
+      const inheritedLiveOptions = configured.events.watch.liveOptions();
+      const inheritedLiveResult = yield* Effect.promise(
+        async () => await queryClient.query(inheritedLiveOptions)
+      );
+      expect({
+        key: inheritedLiveOptions.queryKey,
+        configuredKey: configured.events.watch.liveKey(),
+        result: inheritedLiveResult,
+        overrideKey: configured.events.watch.liveKey({
+          sseOptions: overrideSse,
+        }),
+        resetKey: configured.events.watch.liveKey({ sseOptions: undefined }),
+      }).toStrictEqual({
+        key: base.events.watch.liveKey({ sseOptions: inheritedSse }),
+        configuredKey: base.events.watch.liveKey({
+          sseOptions: inheritedSse,
+        }),
+        result: { event: "state", data: "two" },
+        overrideKey: base.events.watch.liveKey({ sseOptions: overrideSse }),
+        resetKey: base.events.watch.liveKey(),
+      });
 
-        const channelStreamedOptions =
-          configured.events.channel.streamedOptions({ input: channelInput });
-        const channelOverrideLiveOptions =
-          configured.events.channel.liveOptions({
-            input: channelInput,
-            sseOptions: overrideSse,
-          });
-        expect({
-          streamedKey: configured.events.channel.streamedKey({
-            input: channelInput,
-          }),
-          streamedOptionsKey: channelStreamedOptions.queryKey,
-          streamedOverrideKey: configured.events.channel.streamedKey({
-            input: channelInput,
-            sseOptions: overrideSse,
-          }),
-          liveKey: configured.events.channel.liveKey({ input: channelInput }),
-          liveOverrideKey: configured.events.channel.liveKey({
-            input: channelInput,
-            sseOptions: overrideSse,
-          }),
-          liveOverrideOptionsKey: channelOverrideLiveOptions.queryKey,
-        }).toStrictEqual({
-          streamedKey: base.events.channel.streamedKey({
-            input: channelInput,
-            maxChunks: 3,
-            sseOptions: inheritedSse,
-          }),
-          streamedOptionsKey: base.events.channel.streamedKey({
-            input: channelInput,
-            maxChunks: 3,
-            sseOptions: inheritedSse,
-          }),
-          streamedOverrideKey: base.events.channel.streamedKey({
-            input: channelInput,
-            maxChunks: 3,
-            sseOptions: overrideSse,
-          }),
-          liveKey: base.events.channel.liveKey({
-            input: channelInput,
-            sseOptions: inheritedSse,
-          }),
-          liveOverrideKey: base.events.channel.liveKey({
-            input: channelInput,
-            sseOptions: overrideSse,
-          }),
-          liveOverrideOptionsKey: base.events.channel.liveKey({
-            input: channelInput,
-            sseOptions: overrideSse,
-          }),
-        });
-      } finally {
-        queryClient.clear();
-      }
+      const channelStreamedOptions = configured.events.channel.streamedOptions({
+        input: channelInput,
+      });
+      const channelOverrideLiveOptions = configured.events.channel.liveOptions({
+        input: channelInput,
+        sseOptions: overrideSse,
+      });
+      expect({
+        streamedKey: configured.events.channel.streamedKey({
+          input: channelInput,
+        }),
+        streamedOptionsKey: channelStreamedOptions.queryKey,
+        streamedOverrideKey: configured.events.channel.streamedKey({
+          input: channelInput,
+          sseOptions: overrideSse,
+        }),
+        liveKey: configured.events.channel.liveKey({ input: channelInput }),
+        liveOverrideKey: configured.events.channel.liveKey({
+          input: channelInput,
+          sseOptions: overrideSse,
+        }),
+        liveOverrideOptionsKey: channelOverrideLiveOptions.queryKey,
+      }).toStrictEqual({
+        streamedKey: base.events.channel.streamedKey({
+          input: channelInput,
+          maxChunks: 3,
+          sseOptions: inheritedSse,
+        }),
+        streamedOptionsKey: base.events.channel.streamedKey({
+          input: channelInput,
+          maxChunks: 3,
+          sseOptions: inheritedSse,
+        }),
+        streamedOverrideKey: base.events.channel.streamedKey({
+          input: channelInput,
+          maxChunks: 3,
+          sseOptions: overrideSse,
+        }),
+        liveKey: base.events.channel.liveKey({
+          input: channelInput,
+          sseOptions: inheritedSse,
+        }),
+        liveOverrideKey: base.events.channel.liveKey({
+          input: channelInput,
+          sseOptions: overrideSse,
+        }),
+        liveOverrideOptionsKey: base.events.channel.liveKey({
+          input: channelInput,
+          sseOptions: overrideSse,
+        }),
+      });
     })
 );
 

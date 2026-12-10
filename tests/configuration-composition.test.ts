@@ -20,6 +20,7 @@ import {
 } from "#effect-api-query";
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
+import { makeQueryClient } from "./fixtures/query-cache";
 
 const around =
   (calls: string[], label: string) =>
@@ -327,27 +328,23 @@ for (const composeRoot of [false, true]) {
           { keyPrefix: ["scope-callbacks"] }
         );
         const configured = configureUtils(base, policy);
-        const queryClient = new QueryClient();
-        try {
-          const mutation = new MutationObserver(
-            queryClient,
-            configured.users.get.mutationOptions(
-              composeRoot
-                ? {}
-                : {
-                    onSuccess: () => {
-                      calls.push("local");
-                    },
-                  }
-            )
-          );
-          yield* Effect.promise(async () => await mutation.mutate());
-          expect(calls).toStrictEqual(
-            composeRoot ? ["root", "leaf"] : ["leaf", "local"]
-          );
-        } finally {
-          queryClient.clear();
-        }
+        const queryClient = yield* makeQueryClient();
+        const mutation = new MutationObserver(
+          queryClient,
+          configured.users.get.mutationOptions(
+            composeRoot
+              ? {}
+              : {
+                  onSuccess: () => {
+                    calls.push("local");
+                  },
+                }
+          )
+        );
+        yield* Effect.promise(async () => await mutation.mutate());
+        expect(calls).toStrictEqual(
+          composeRoot ? ["root", "leaf"] : ["leaf", "local"]
+        );
       })
   );
 }
@@ -385,34 +382,30 @@ for (const replaceCallback of [false, true]) {
           : configureUtils(first, {
               mutation: { callbacks: "compose", retry: 1 },
             });
-        const queryClient = new QueryClient();
-        try {
-          yield* Effect.promise(
-            async () =>
-              await new MutationObserver(
-                queryClient,
-                second.mutationOptions()
-              ).mutate()
-          );
-          expect(calls).toStrictEqual(replaceCallback ? ["second"] : ["first"]);
-          calls.length = 0;
-          yield* Effect.promise(
-            async () =>
-              await new MutationObserver(
-                queryClient,
-                second.mutationOptions({
-                  onSuccess: () => {
-                    calls.push("local");
-                  },
-                })
-              ).mutate()
-          );
-          expect(calls).toStrictEqual(
-            replaceCallback ? ["local"] : ["first", "local"]
-          );
-        } finally {
-          queryClient.clear();
-        }
+        const queryClient = yield* makeQueryClient();
+        yield* Effect.promise(
+          async () =>
+            await new MutationObserver(
+              queryClient,
+              second.mutationOptions()
+            ).mutate()
+        );
+        expect(calls).toStrictEqual(replaceCallback ? ["second"] : ["first"]);
+        calls.length = 0;
+        yield* Effect.promise(
+          async () =>
+            await new MutationObserver(
+              queryClient,
+              second.mutationOptions({
+                onSuccess: () => {
+                  calls.push("local");
+                },
+              })
+            ).mutate()
+        );
+        expect(calls).toStrictEqual(
+          replaceCallback ? ["local"] : ["first", "local"]
+        );
       })
   );
 }
@@ -449,17 +442,12 @@ for (const overrideScope of [false, true]) {
         const leaf = overrideScope
           ? configureUtils(first.users.get, { mutation: override })
           : first.users.get;
-        const queryClient = new QueryClient();
-        try {
-          const options = leaf.mutationOptions(overrideScope ? {} : override);
-          yield* Effect.promise(
-            async () =>
-              await new MutationObserver(queryClient, options).mutate()
-          );
-          expect(calls).toStrictEqual([]);
-        } finally {
-          queryClient.clear();
-        }
+        const queryClient = yield* makeQueryClient();
+        const options = leaf.mutationOptions(overrideScope ? {} : override);
+        yield* Effect.promise(
+          async () => await new MutationObserver(queryClient, options).mutate()
+        );
+        expect(calls).toStrictEqual([]);
       })
   );
 }
@@ -492,23 +480,19 @@ it.effect("retains callback-only scopes for later mutation policies", () =>
         },
       },
     });
-    const queryClient = new QueryClient();
-    try {
-      yield* Effect.promise(
-        async () =>
-          await new MutationObserver(
-            queryClient,
-            second.users.get.mutationOptions({
-              onSuccess: () => {
-                calls.push("local");
-              },
-            })
-          ).mutate()
-      );
-      expect(calls).toStrictEqual(["shared", "local"]);
-    } finally {
-      queryClient.clear();
-    }
+    const queryClient = yield* makeQueryClient();
+    yield* Effect.promise(
+      async () =>
+        await new MutationObserver(
+          queryClient,
+          second.users.get.mutationOptions({
+            onSuccess: () => {
+              calls.push("local");
+            },
+          })
+        ).mutate()
+    );
+    expect(calls).toStrictEqual(["shared", "local"]);
   })
 );
 
@@ -533,43 +517,39 @@ it.effect("preserves native failures from assembled mutation callbacks", () =>
         },
       },
     });
-    const queryClient = new QueryClient();
-    try {
-      const mutation = new MutationObserver(
-        queryClient,
-        leaf.mutationOptions({
-          onMutate: () => {
-            calls.push("local prepare");
-            return { previous: 7 };
-          },
-          onSuccess: () => {
-            calls.push("local success");
-          },
-          onError: (error, _input, optimistic) => {
-            expect(error).toBe(failure);
-            expect(optimistic?.previous).toBe(7);
-            calls.push("local error");
-          },
-          onSettled: () => {
-            calls.push("local settled");
-          },
-        })
-      );
-      yield* Effect.promise(async () => {
-        await expect(mutation.mutate()).rejects.toBe(failure);
-      });
-      expect(calls).toStrictEqual([
-        "local prepare",
-        "required start",
-        "required end",
-        "shared success",
-        "local error",
-        "local settled",
-      ]);
-      expect(mutation.getCurrentResult().status).toBe("error");
-    } finally {
-      queryClient.clear();
-    }
+    const queryClient = yield* makeQueryClient();
+    const mutation = new MutationObserver(
+      queryClient,
+      leaf.mutationOptions({
+        onMutate: () => {
+          calls.push("local prepare");
+          return { previous: 7 };
+        },
+        onSuccess: () => {
+          calls.push("local success");
+        },
+        onError: (error, _input, optimistic) => {
+          expect(error).toBe(failure);
+          expect(optimistic?.previous).toBe(7);
+          calls.push("local error");
+        },
+        onSettled: () => {
+          calls.push("local settled");
+        },
+      })
+    );
+    yield* Effect.promise(async () => {
+      await expect(mutation.mutate()).rejects.toBe(failure);
+    });
+    expect(calls).toStrictEqual([
+      "local prepare",
+      "required start",
+      "required end",
+      "shared success",
+      "local error",
+      "local settled",
+    ]);
+    expect(mutation.getCurrentResult().status).toBe("error");
   })
 );
 
@@ -609,43 +589,39 @@ it.effect("applies assembled tree, branch, leaf and call-site defaults", () =>
       { keyPrefix: ["assembled-options"] }
     );
     const configured = configureUtils(base, policy);
-    const queryClient = new QueryClient({
+    const queryClient = yield* makeQueryClient({
       defaultOptions: { queries: { staleTime: 50, retry: false } },
     });
-    try {
-      const options = configured.users.get.queryOptions({
-        staleTime: 0,
-        initialData: 5,
-        select: (value) => `value ${value}`,
-      });
-      const final = queryClient.defaultQueryOptions(options);
-      expect({
-        staleTime: final.staleTime,
-        gcTime: final.gcTime,
-        retry: final.retry,
-        initialData: final.initialData,
-      }).toStrictEqual({
-        staleTime: 0,
-        gcTime: 600,
-        retry: false,
-        initialData: 5,
-      });
-      expect(options.queryKey).toStrictEqual(base.users.get.queryKey());
-      expect(
-        yield* Effect.promise(async () => await queryClient.query(options))
-      ).toBe("value 42");
-      expect(queryClient.getQueryData(options.queryKey)).toBe(42);
-      expect(calls).toStrictEqual([
-        "tree start",
-        "branch start",
-        "leaf start",
-        "leaf end",
-        "branch end",
-        "tree end",
-      ]);
-    } finally {
-      queryClient.clear();
-    }
+    const options = configured.users.get.queryOptions({
+      staleTime: 0,
+      initialData: 5,
+      select: (value) => `value ${value}`,
+    });
+    const final = queryClient.defaultQueryOptions(options);
+    expect({
+      staleTime: final.staleTime,
+      gcTime: final.gcTime,
+      retry: final.retry,
+      initialData: final.initialData,
+    }).toStrictEqual({
+      staleTime: 0,
+      gcTime: 600,
+      retry: false,
+      initialData: 5,
+    });
+    expect(options.queryKey).toStrictEqual(base.users.get.queryKey());
+    expect(
+      yield* Effect.promise(async () => await queryClient.query(options))
+    ).toBe("value 42");
+    expect(queryClient.getQueryData(options.queryKey)).toBe(42);
+    expect(calls).toStrictEqual([
+      "tree start",
+      "branch start",
+      "leaf start",
+      "leaf end",
+      "branch end",
+      "tree end",
+    ]);
   })
 );
 
@@ -669,30 +645,26 @@ it.effect("keeps local onMutate failures ahead of assembled execution", () =>
       },
     });
     const failure = new Error("optimistic preparation failed");
-    const queryClient = new QueryClient();
-    try {
-      const mutation = new MutationObserver(
-        queryClient,
-        leaf.mutationOptions({
-          onMutate: () => {
-            calls.push("prepare");
-            throw failure;
-          },
-          onError: (_error, _input, optimistic) => {
-            expect(optimistic).toBeUndefined();
-            calls.push("error");
-          },
-          onSettled: () => {
-            calls.push("settled");
-          },
-        })
-      );
-      yield* Effect.promise(async () => {
-        await expect(mutation.mutate()).rejects.toBe(failure);
-      });
-      expect(calls).toStrictEqual(["prepare", "error", "settled"]);
-    } finally {
-      queryClient.clear();
-    }
+    const queryClient = yield* makeQueryClient();
+    const mutation = new MutationObserver(
+      queryClient,
+      leaf.mutationOptions({
+        onMutate: () => {
+          calls.push("prepare");
+          throw failure;
+        },
+        onError: (_error, _input, optimistic) => {
+          expect(optimistic).toBeUndefined();
+          calls.push("error");
+        },
+        onSettled: () => {
+          calls.push("settled");
+        },
+      })
+    );
+    yield* Effect.promise(async () => {
+      await expect(mutation.mutate()).rejects.toBe(failure);
+    });
+    expect(calls).toStrictEqual(["prepare", "error", "settled"]);
   })
 );

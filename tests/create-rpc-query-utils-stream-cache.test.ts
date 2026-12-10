@@ -7,7 +7,7 @@ import { expect } from "vite-plus/test";
 import { createRpcQueryUtils } from "#effect-api-query";
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
-import { waitForQueryState } from "./fixtures/query-cache.ts";
+import { makeQueryClient, waitForQueryState } from "./fixtures/query-cache.ts";
 
 const ReplayValues = Rpc.make("watch", {
   payload: { values: Schema.Array(Schema.Int) },
@@ -87,12 +87,7 @@ it.effect(
         watch: () => Stream.fromIterable(values),
       });
       const rpc = createRpcQueryUtils(group, { client, keyPrefix: ["values"] });
-      const queryClient = new QueryClient();
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          queryClient.clear();
-        })
-      );
+      const queryClient = yield* makeQueryClient();
       for (const emissions of [
         [null],
         [undefined],
@@ -349,82 +344,78 @@ describe.each([{ order: [4, 2] }, { order: [2, 4] }] as const)(
           client,
           keyPrefix: ["retention-order"],
         });
-        const queryClient = new QueryClient({
+        const queryClient = yield* makeQueryClient({
           defaultOptions: { queries: { staleTime: Infinity } },
         });
-        try {
-          for (const maxChunks of order) {
-            expect(
-              yield* Effect.promise(
-                async () =>
-                  await queryClient.query(
-                    rpc.watch.streamedOptions({ maxChunks })
-                  )
-              )
-            ).toStrictEqual(maxChunks === 2 ? [3, 4] : [1, 2, 3, 4]);
-          }
-          const narrow = rpc.watch.streamedKey({ maxChunks: 2 });
-          const wide = rpc.watch.streamedKey({ maxChunks: 4 });
-          const append = rpc.watch.streamedOptions({
-            maxChunks: 2,
-            refetchMode: "append",
-          });
-          yield* Effect.promise(async () => await queryClient.query(append));
-          yield* Effect.promise(
-            async () => await queryClient.query(rpc.watch.liveOptions())
-          );
-          queryClient.setQueryData(["unrelated"], 42);
-          yield* Effect.promise(async () => {
-            await queryClient.invalidateQueries({
-              queryKey: narrow,
-              exact: true,
-              refetchType: "none",
-            });
-          });
-          expect({
-            narrow: queryClient.getQueryState(narrow)?.isInvalidated,
-            wide: queryClient.getQueryState(wide)?.isInvalidated,
-            append: queryClient.getQueryState(append.queryKey)?.isInvalidated,
-          }).toStrictEqual({ narrow: true, wide: false, append: false });
-          queryClient.setQueryData(narrow, [3, 4]);
-          yield* Effect.promise(async () => {
-            await queryClient.invalidateQueries({
-              queryKey: [...rpc.watch.key(), "streamed"],
-              refetchType: "none",
-            });
-          });
-          expect({
-            history: [narrow, wide, append.queryKey].map(
-              (key) => queryClient.getQueryState(key)?.isInvalidated
-            ),
-            live: queryClient.getQueryState(rpc.watch.liveKey())?.isInvalidated,
-          }).toStrictEqual({ history: [true, true, true], live: false });
-          yield* Effect.promise(async () => {
-            await queryClient.invalidateQueries({
-              queryKey: rpc.watch.key(),
-              refetchType: "none",
-            });
-          });
-          expect({
-            liveInvalidated: queryClient.getQueryState(rpc.watch.liveKey())
-              ?.isInvalidated,
-            unrelatedInvalidated: queryClient.getQueryState(["unrelated"])
-              ?.isInvalidated,
-            narrow: queryClient.getQueryData(narrow),
-            wide: queryClient.getQueryData(wide),
-            cacheEntries: queryClient.getQueryCache().getAll().length,
-            calls,
-          }).toStrictEqual({
-            liveInvalidated: true,
-            unrelatedInvalidated: false,
-            narrow: [3, 4],
-            wide: [1, 2, 3, 4],
-            cacheEntries: 5,
-            calls: 4,
-          });
-        } finally {
-          queryClient.clear();
+        for (const maxChunks of order) {
+          expect(
+            yield* Effect.promise(
+              async () =>
+                await queryClient.query(
+                  rpc.watch.streamedOptions({ maxChunks })
+                )
+            )
+          ).toStrictEqual(maxChunks === 2 ? [3, 4] : [1, 2, 3, 4]);
         }
+        const narrow = rpc.watch.streamedKey({ maxChunks: 2 });
+        const wide = rpc.watch.streamedKey({ maxChunks: 4 });
+        const append = rpc.watch.streamedOptions({
+          maxChunks: 2,
+          refetchMode: "append",
+        });
+        yield* Effect.promise(async () => await queryClient.query(append));
+        yield* Effect.promise(
+          async () => await queryClient.query(rpc.watch.liveOptions())
+        );
+        queryClient.setQueryData(["unrelated"], 42);
+        yield* Effect.promise(async () => {
+          await queryClient.invalidateQueries({
+            queryKey: narrow,
+            exact: true,
+            refetchType: "none",
+          });
+        });
+        expect({
+          narrow: queryClient.getQueryState(narrow)?.isInvalidated,
+          wide: queryClient.getQueryState(wide)?.isInvalidated,
+          append: queryClient.getQueryState(append.queryKey)?.isInvalidated,
+        }).toStrictEqual({ narrow: true, wide: false, append: false });
+        queryClient.setQueryData(narrow, [3, 4]);
+        yield* Effect.promise(async () => {
+          await queryClient.invalidateQueries({
+            queryKey: [...rpc.watch.key(), "streamed"],
+            refetchType: "none",
+          });
+        });
+        expect({
+          history: [narrow, wide, append.queryKey].map(
+            (key) => queryClient.getQueryState(key)?.isInvalidated
+          ),
+          live: queryClient.getQueryState(rpc.watch.liveKey())?.isInvalidated,
+        }).toStrictEqual({ history: [true, true, true], live: false });
+        yield* Effect.promise(async () => {
+          await queryClient.invalidateQueries({
+            queryKey: rpc.watch.key(),
+            refetchType: "none",
+          });
+        });
+        expect({
+          liveInvalidated: queryClient.getQueryState(rpc.watch.liveKey())
+            ?.isInvalidated,
+          unrelatedInvalidated: queryClient.getQueryState(["unrelated"])
+            ?.isInvalidated,
+          narrow: queryClient.getQueryData(narrow),
+          wide: queryClient.getQueryData(wide),
+          cacheEntries: queryClient.getQueryCache().getAll().length,
+          calls,
+        }).toStrictEqual({
+          liveInvalidated: true,
+          unrelatedInvalidated: false,
+          narrow: [3, 4],
+          wide: [1, 2, 3, 4],
+          cacheEntries: 5,
+          calls: 4,
+        });
       })
     );
   }

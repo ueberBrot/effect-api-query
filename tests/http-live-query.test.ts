@@ -1,5 +1,5 @@
 import { describe, it } from "@effect/vitest";
-import { CancelledError, QueryClient } from "@tanstack/query-core";
+import { CancelledError } from "@tanstack/query-core";
 import { Deferred, Effect, Layer, Schema, Stream } from "effect";
 import { HttpServer } from "effect/http";
 import {
@@ -19,6 +19,7 @@ import {
 } from "#effect-api-query";
 
 import { captureFailure } from "./fixtures/async";
+import { makeQueryClient } from "./fixtures/query-cache";
 
 const api = HttpApi.make("empty-live").add(
   HttpApiGroup.make("events").add(
@@ -46,31 +47,27 @@ describe.each([
         });
         expect(http.events.watch).not.toHaveProperty("call");
         expect(http.events.watch).not.toHaveProperty("effect");
-        const queryClient = new QueryClient({
+        const queryClient = yield* makeQueryClient({
           defaultOptions: { queries: { retry: false } },
         });
-        try {
-          yield* Effect.promise(async () => {
-            const pending = queryClient.query(
-              http.events.watch.liveOptions(
-                coalesceMs === undefined ? undefined : { coalesceMs }
-              )
-            );
-            await expect(pending).rejects.toBeInstanceOf(
-              EffectHttpApiQueryEmptyStreamError
-            );
-            await expect(pending).rejects.toMatchObject({
-              _tag: "EffectHttpApiQueryEmptyStreamError",
-              apiId: "empty-live",
-              groupId: "events",
-              endpoint: "watch",
-              method: "GET",
-              operation: "live",
-            });
+        yield* Effect.promise(async () => {
+          const pending = queryClient.query(
+            http.events.watch.liveOptions(
+              coalesceMs === undefined ? undefined : { coalesceMs }
+            )
+          );
+          await expect(pending).rejects.toBeInstanceOf(
+            EffectHttpApiQueryEmptyStreamError
+          );
+          await expect(pending).rejects.toMatchObject({
+            _tag: "EffectHttpApiQueryEmptyStreamError",
+            apiId: "empty-live",
+            groupId: "events",
+            endpoint: "watch",
+            method: "GET",
+            operation: "live",
           });
-        } finally {
-          queryClient.clear();
-        }
+        });
       }).pipe(
         Effect.provide(Layer.mergeAll(handlers, HttpServer.layerServices)),
         Effect.scoped
@@ -124,29 +121,25 @@ describe.each([
             },
           }
         );
-        const queryClient = new QueryClient({
+        const queryClient = yield* makeQueryClient({
           defaultOptions: { queries: { retry: false } },
         });
         const options = http.events.watch.liveOptions(
           coalesceMs === undefined ? undefined : { coalesceMs }
         );
-        try {
-          const pending = queryClient.query(options);
-          yield* Deferred.await(started);
-          yield* Effect.promise(async () => {
-            await queryClient.cancelQueries({ queryKey: options.queryKey });
-          });
-          const queryError = yield* Effect.promise(
-            async () => await captureFailure(pending)
-          );
-          yield* Deferred.await(finalized);
-          yield* Deferred.await(executionDone);
-          expect(queryError).toBeInstanceOf(CancelledError);
-          expect(executionError).toBeUndefined();
-          expect(queryClient.getQueryData(options.queryKey)).toBeUndefined();
-        } finally {
-          queryClient.clear();
-        }
+        const pending = queryClient.query(options);
+        yield* Deferred.await(started);
+        yield* Effect.promise(async () => {
+          await queryClient.cancelQueries({ queryKey: options.queryKey });
+        });
+        const queryError = yield* Effect.promise(
+          async () => await captureFailure(pending)
+        );
+        yield* Deferred.await(finalized);
+        yield* Deferred.await(executionDone);
+        expect(queryError).toBeInstanceOf(CancelledError);
+        expect(executionError).toBeUndefined();
+        expect(queryClient.getQueryData(options.queryKey)).toBeUndefined();
       }).pipe(Effect.scoped)
   );
 });

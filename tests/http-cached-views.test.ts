@@ -28,7 +28,7 @@ import {
 
 import { captureFailure } from "./fixtures/async.ts";
 import { makeStubHttpClient } from "./fixtures/http-client";
-import { waitForQueryState } from "./fixtures/query-cache.ts";
+import { makeQueryClient, waitForQueryState } from "./fixtures/query-cache.ts";
 
 const UndefinedValue = Schema.Null.pipe(
   Schema.decodeTo(
@@ -74,14 +74,9 @@ it.effect(
         client,
         keyPrefix: ["views"],
       });
-      const queryClient = new QueryClient({
+      const queryClient = yield* makeQueryClient({
         defaultOptions: { queries: { retry: false } },
       });
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          queryClient.clear();
-        })
-      );
       expect(
         yield* Effect.promise(
           async () =>
@@ -332,14 +327,9 @@ it.effect(
         client,
         keyPrefix: ["views"],
       });
-      const queryClient = new QueryClient({
+      const queryClient = yield* makeQueryClient({
         defaultOptions: { queries: { retry: false } },
       });
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          queryClient.clear();
-        })
-      );
       yield* Effect.promise(
         async () =>
           await queryClient.query(
@@ -410,14 +400,9 @@ describe.each(["live", "streamed"] as const)(
           client,
           keyPrefix: ["failure", view],
         });
-        const queryClient = new QueryClient({
+        const queryClient = yield* makeQueryClient({
           defaultOptions: { queries: { retry: false } },
         });
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            queryClient.clear();
-          })
-        );
         const error = yield* Effect.promise(
           async () =>
             await captureFailure(
@@ -474,14 +459,9 @@ describe.each(
           client,
           keyPrefix: ["decode", view],
         });
-        const queryClient = new QueryClient({
+        const queryClient = yield* makeQueryClient({
           defaultOptions: { queries: { retry: false } },
         });
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            queryClient.clear();
-          })
-        );
         const error = yield* Effect.promise(
           async () =>
             await captureFailure(
@@ -601,12 +581,7 @@ it.effect(
         client,
         keyPrefix: ["metadata"],
       });
-      const queryClient = new QueryClient();
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          queryClient.clear();
-        })
-      );
+      const queryClient = yield* makeQueryClient();
       const options = http.items.read.metadataOptions();
       const first = yield* Effect.promise(
         async () => await queryClient.query(options)
@@ -658,12 +633,7 @@ it.effect("freezes metadata after changing the prefix sharing policy", () =>
       client,
       keyPrefix: ["metadata-sharing"],
     });
-    const queryClient = new QueryClient();
-    yield* Effect.addFinalizer(() =>
-      Effect.sync(() => {
-        queryClient.clear();
-      })
-    );
+    const queryClient = yield* makeQueryClient();
     const options = http.items.read.metadataOptions();
     yield* Effect.promise(async () => await queryClient.query(options));
     queryClient.setQueryDefaults(http.items.read.key(), {
@@ -923,43 +893,39 @@ describe.each(["reset", "append", "replace"] as const)(
           maxChunks: 2,
           refetchMode,
         });
-        const queryClient = new QueryClient();
+        const queryClient = yield* makeQueryClient();
         const publications: unknown[] = [];
-        try {
-          expect(
-            yield* Effect.promise(async () => await queryClient.query(options))
-          ).toStrictEqual([2, 3]);
-          const stop = queryClient.getQueryCache().subscribe((event) => {
-            if (event.type === "updated" && event.action.type === "success") {
-              publications.push(event.query.state.data);
-            }
-          });
-          try {
-            const refetched = yield* Effect.promise(
-              async () => await queryClient.query(options)
-            );
-            expect(publications.length).toBeGreaterThan(0);
-            if (refetchMode === "replace") {
-              expect(
-                publications.every((data) => JSON.stringify(data) === "[5,6]")
-              ).toBe(true);
-            } else {
-              expect(publications).toContainEqual(
-                refetchMode === "reset" ? [4] : [3, 4]
-              );
-            }
-            expect({
-              returned: refetched,
-              cached: queryClient.getQueryData(
-                http.items.watch.streamedKey({ maxChunks: 2, refetchMode })
-              ),
-              calls,
-            }).toStrictEqual({ returned: [5, 6], cached: [5, 6], calls: 2 });
-          } finally {
-            stop();
+        expect(
+          yield* Effect.promise(async () => await queryClient.query(options))
+        ).toStrictEqual([2, 3]);
+        const stop = queryClient.getQueryCache().subscribe((event) => {
+          if (event.type === "updated" && event.action.type === "success") {
+            publications.push(event.query.state.data);
           }
+        });
+        try {
+          const refetched = yield* Effect.promise(
+            async () => await queryClient.query(options)
+          );
+          expect(publications.length).toBeGreaterThan(0);
+          if (refetchMode === "replace") {
+            expect(
+              publications.every((data) => JSON.stringify(data) === "[5,6]")
+            ).toBe(true);
+          } else {
+            expect(publications).toContainEqual(
+              refetchMode === "reset" ? [4] : [3, 4]
+            );
+          }
+          expect({
+            returned: refetched,
+            cached: queryClient.getQueryData(
+              http.items.watch.streamedKey({ maxChunks: 2, refetchMode })
+            ),
+            calls,
+          }).toStrictEqual({ returned: [5, 6], cached: [5, 6], calls: 2 });
         } finally {
-          queryClient.clear();
+          stop();
         }
       })
     );

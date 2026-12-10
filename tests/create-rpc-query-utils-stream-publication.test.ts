@@ -1,9 +1,10 @@
 import { expect, it } from "@effect/vitest";
-import { QueryClient } from "@tanstack/query-core";
 import { Effect, Schema, Stream } from "effect";
 import { Rpc, RpcGroup, RpcTest } from "effect/rpc";
 
 import { createRpcQueryUtils } from "#effect-api-query";
+
+import { makeQueryClient } from "./fixtures/query-cache";
 
 it.live("appends decoded values without mutating seeded sparse history", () =>
   Effect.scoped(
@@ -16,7 +17,7 @@ it.live("appends decoded values without mutating seeded sparse history", () =>
       const client = yield* RpcTest.makeClient(group, { flatten: true }).pipe(
         Effect.provide(group.toLayer({ "samples.watch": () => Stream.make(8) }))
       );
-      const queryClient = new QueryClient();
+      const queryClient = yield* makeQueryClient();
       const initialData: number[] = [];
       initialData.length = 3;
       initialData[0] = 1;
@@ -29,18 +30,14 @@ it.live("appends decoded values without mutating seeded sparse history", () =>
         maxChunks: 4,
         refetchMode: "append",
       });
-      try {
-        const data = yield* Effect.promise(
-          async () => await queryClient.query(options)
-        );
-        expect(data).toStrictEqual([1, undefined, 7, 8]);
-        expect(initialData).toHaveLength(3);
-        expect(initialData[0]).toBe(1);
-        expect(initialData[2]).toBe(7);
-        expect(1 in initialData).toBe(false);
-      } finally {
-        queryClient.clear();
-      }
+      const data = yield* Effect.promise(
+        async () => await queryClient.query(options)
+      );
+      expect(data).toStrictEqual([1, undefined, 7, 8]);
+      expect(initialData).toHaveLength(3);
+      expect(initialData[0]).toBe(1);
+      expect(initialData[2]).toBe(7);
+      expect(1 in initialData).toBe(false);
     })
   )
 );

@@ -21,6 +21,7 @@ import { consumeEvents, prepareInput } from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
 import { makeStubHttpClient } from "./fixtures/http-client";
+import { makeQueryClient } from "./fixtures/query-cache";
 
 const group = RpcGroup.make(
   Rpc.make("users.read", { payload: { id: Schema.Int }, success: Schema.Int }),
@@ -74,51 +75,47 @@ describe("query usability", () => {
           client,
           keyPrefix: ["construction"],
         });
-        const queryClient = new QueryClient();
-        try {
-          const unsafe = rpc.sensitive.queryOptions({ input: { id: 1 } });
-          expect({
-            key: unsafe.queryKey.at(-1),
-            result: yield* Effect.promise(
-              async () => await queryClient.query(unsafe)
-            ),
-          }).toStrictEqual({ key: { id: 2 }, result: 3 });
-          const mutation = queryClient
-            .getMutationCache()
-            .build(queryClient, rpc.sensitive.mutationOptions());
-          expect(
-            yield* Effect.promise(async () => await mutation.execute({ id: 1 }))
-          ).toBe(2);
-          const input = prepareInput(rpc.stable, { id: 2 });
-          const configured = configureUtils(rpc.stable, {
-            query: { staleTime: 1000 },
-          });
-          const options = configured.queryOptions({ input });
-          expect(options.queryKey).toStrictEqual(
-            rpc.stable.queryKey({ input: { id: 2, locale: "en" } })
-          );
-          const preparedResult = yield* Effect.promise(
-            async () => await queryClient.query(options)
-          );
-          const ordinaryResult = yield* Effect.promise(
-            async () =>
-              await queryClient.query(
-                rpc.stable.queryOptions({
-                  input: { id: 2, locale: "en" },
-                  staleTime: 0,
-                })
-              )
-          );
-          expect([preparedResult, ordinaryResult]).toStrictEqual([
-            "2:en",
-            "2:en",
-          ]);
-          expect(() => prepareInput(rpc.stable, { id: 1.5 })).toThrow(
-            expect.objectContaining({ code: "PayloadConstructionFailed" })
-          );
-        } finally {
-          queryClient.clear();
-        }
+        const queryClient = yield* makeQueryClient();
+        const unsafe = rpc.sensitive.queryOptions({ input: { id: 1 } });
+        expect({
+          key: unsafe.queryKey.at(-1),
+          result: yield* Effect.promise(
+            async () => await queryClient.query(unsafe)
+          ),
+        }).toStrictEqual({ key: { id: 2 }, result: 3 });
+        const mutation = queryClient
+          .getMutationCache()
+          .build(queryClient, rpc.sensitive.mutationOptions());
+        expect(
+          yield* Effect.promise(async () => await mutation.execute({ id: 1 }))
+        ).toBe(2);
+        const input = prepareInput(rpc.stable, { id: 2 });
+        const configured = configureUtils(rpc.stable, {
+          query: { staleTime: 1000 },
+        });
+        const options = configured.queryOptions({ input });
+        expect(options.queryKey).toStrictEqual(
+          rpc.stable.queryKey({ input: { id: 2, locale: "en" } })
+        );
+        const preparedResult = yield* Effect.promise(
+          async () => await queryClient.query(options)
+        );
+        const ordinaryResult = yield* Effect.promise(
+          async () =>
+            await queryClient.query(
+              rpc.stable.queryOptions({
+                input: { id: 2, locale: "en" },
+                staleTime: 0,
+              })
+            )
+        );
+        expect([preparedResult, ordinaryResult]).toStrictEqual([
+          "2:en",
+          "2:en",
+        ]);
+        expect(() => prepareInput(rpc.stable, { id: 1.5 })).toThrow(
+          expect.objectContaining({ code: "PayloadConstructionFailed" })
+        );
       })
   );
   it.effect("reuses preparation across views and rejects another owner", () =>
@@ -237,37 +234,31 @@ describe("query usability", () => {
           input: { id: 1 },
           staleTime: 2000,
         });
-        const queryClient = new QueryClient();
-        try {
-          expect(options.staleTime).toBe(2000);
-          expect(leaf.queryOptions({ input: skipToken }).queryFn).toBe(
-            skipToken
-          );
-          expect(
-            yield* Effect.promise(async () => await queryClient.query(options))
-          ).toBe(1);
-          const mutation = queryClient.getMutationCache().build(
-            queryClient,
-            leaf.mutationOptions({
-              onSuccess: () => {
-                calls.push("local success");
-              },
-            })
-          );
-          expect(
-            yield* Effect.promise(async () => await mutation.execute({ id: 2 }))
-          ).toBe(2);
-          expect(calls).toStrictEqual([
-            "outer",
-            "inner",
-            "outer done",
-            "mutation",
-            "shared success",
-            "local success",
-          ]);
-        } finally {
-          queryClient.clear();
-        }
+        const queryClient = yield* makeQueryClient();
+        expect(options.staleTime).toBe(2000);
+        expect(leaf.queryOptions({ input: skipToken }).queryFn).toBe(skipToken);
+        expect(
+          yield* Effect.promise(async () => await queryClient.query(options))
+        ).toBe(1);
+        const mutation = queryClient.getMutationCache().build(
+          queryClient,
+          leaf.mutationOptions({
+            onSuccess: () => {
+              calls.push("local success");
+            },
+          })
+        );
+        expect(
+          yield* Effect.promise(async () => await mutation.execute({ id: 2 }))
+        ).toBe(2);
+        expect(calls).toStrictEqual([
+          "outer",
+          "inner",
+          "outer done",
+          "mutation",
+          "shared success",
+          "local success",
+        ]);
       })
   );
   it.effect("filters prepared stream input across retention policies", () =>
@@ -275,35 +266,25 @@ describe("query usability", () => {
       const client = yield* makeRpcTestClient(group, handlers);
       const rpc = createRpcQueryUtils(group, { client });
       const leaf = rpc.users.watch;
-      const queryClient = new QueryClient();
+      const queryClient = yield* makeQueryClient();
       const input = prepareInput(leaf, { id: 1 });
-      try {
-        queryClient.setQueryData(
-          leaf.streamedKey({ input, maxChunks: 2 }),
-          [1]
-        );
-        queryClient.setQueryData(
-          leaf.streamedKey({ input, maxChunks: 5 }),
-          [1]
-        );
-        queryClient.setQueryData(
-          leaf.streamedKey({ input: { id: 2 }, maxChunks: 2 }),
-          [2]
-        );
-        queryClient.setQueryData(leaf.liveKey({ input }), 1);
+      queryClient.setQueryData(leaf.streamedKey({ input, maxChunks: 2 }), [1]);
+      queryClient.setQueryData(leaf.streamedKey({ input, maxChunks: 5 }), [1]);
+      queryClient.setQueryData(
+        leaf.streamedKey({ input: { id: 2 }, maxChunks: 2 }),
+        [2]
+      );
+      queryClient.setQueryData(leaf.liveKey({ input }), 1);
 
-        const filter = leaf.queryFilter({
-          view: "streamed",
-          input,
-        });
-        queryClient.removeQueries(filter);
-        expect(queryClient.getQueriesData(leaf.queryFilter())).toHaveLength(2);
-        expect(
-          queryClient.getQueriesData(leaf.queryFilter({ view: "streamed" }))
-        ).toHaveLength(1);
-      } finally {
-        queryClient.clear();
-      }
+      const filter = leaf.queryFilter({
+        view: "streamed",
+        input,
+      });
+      queryClient.removeQueries(filter);
+      expect(queryClient.getQueriesData(leaf.queryFilter())).toHaveLength(2);
+      expect(
+        queryClient.getQueriesData(leaf.queryFilter({ view: "streamed" }))
+      ).toHaveLength(1);
     })
   );
   it.effect(
@@ -315,50 +296,46 @@ describe("query usability", () => {
           client,
           keyPrefix: [{ tenant: "one" }],
         });
-        const queryClient = new QueryClient();
-        try {
-          queryClient.setQueryData(
-            rpc.users.read.queryKey({ input: { id: 1 } }),
-            1
-          );
-          queryClient.setQueryData(
-            rpc.users.nested.read.queryKey({ input: { id: 2 } }),
-            2
-          );
-          queryClient.setQueryData(
-            rpc.users.read.infiniteKey({ input: { id: 1 } }),
-            {
-              pages: [1],
-              pageParams: [0],
-            }
-          );
-          queryClient.setQueryData(
-            rpc.users.watch.liveKey({ input: { id: 1 } }),
-            1
-          );
-          const filter = rpc.users.queryFilter({ view: "query" });
-          yield* Effect.promise(async () => {
-            await queryClient.invalidateQueries(filter);
-          });
-          expect(
-            queryClient
-              .getQueryCache()
-              .findAll({ predicate: (query) => query.state.isInvalidated })
-          ).toHaveLength(2);
-          expect(
-            queryClient.getQueriesData(
-              rpc.users.queryFilter({
-                view: "query",
-                predicate: (query) => query.state.data === 2,
-              })
-            )
-          ).toHaveLength(1);
-          expect(
-            queryClient.getQueriesData(rpc.queryFilter({ view: "metadata" }))
-          ).toHaveLength(0);
-        } finally {
-          queryClient.clear();
-        }
+        const queryClient = yield* makeQueryClient();
+        queryClient.setQueryData(
+          rpc.users.read.queryKey({ input: { id: 1 } }),
+          1
+        );
+        queryClient.setQueryData(
+          rpc.users.nested.read.queryKey({ input: { id: 2 } }),
+          2
+        );
+        queryClient.setQueryData(
+          rpc.users.read.infiniteKey({ input: { id: 1 } }),
+          {
+            pages: [1],
+            pageParams: [0],
+          }
+        );
+        queryClient.setQueryData(
+          rpc.users.watch.liveKey({ input: { id: 1 } }),
+          1
+        );
+        const filter = rpc.users.queryFilter({ view: "query" });
+        yield* Effect.promise(async () => {
+          await queryClient.invalidateQueries(filter);
+        });
+        expect(
+          queryClient
+            .getQueryCache()
+            .findAll({ predicate: (query) => query.state.isInvalidated })
+        ).toHaveLength(2);
+        expect(
+          queryClient.getQueriesData(
+            rpc.users.queryFilter({
+              view: "query",
+              predicate: (query) => query.state.data === 2,
+            })
+          )
+        ).toHaveLength(1);
+        expect(
+          queryClient.getQueriesData(rpc.queryFilter({ view: "metadata" }))
+        ).toHaveLength(0);
       })
   );
 });
@@ -544,32 +521,28 @@ it.effect("reuses HTTP preparation for buffered and metadata views", () =>
       },
     });
     const input = prepareInput(http.users.read, { params: { id: 7 } });
-    const queryClient = new QueryClient();
-    try {
-      expect(
-        yield* Effect.promise(
-          async () =>
-            await queryClient.query(http.users.read.queryOptions({ input }))
-        )
-      ).toBe(7);
-      const metadata = yield* Effect.promise(
+    const queryClient = yield* makeQueryClient();
+    expect(
+      yield* Effect.promise(
         async () =>
-          await queryClient.query(
-            configureUtils(http.users.read, {
-              metadata: {
-                interceptors: [async ({ next }) => await next()],
-              },
-            }).metadataOptions({ input })
-          )
-      );
-      expect(metadata.data).toBe(7);
-      expect(Object.isFrozen(metadata)).toBe(true);
-      expect(encoded).toBe(1);
-      expect(http.users.read.queryKey({ input })).toStrictEqual(
-        http.users.read.queryKey({ input: { params: { id: 7 } } })
-      );
-    } finally {
-      queryClient.clear();
-    }
+          await queryClient.query(http.users.read.queryOptions({ input }))
+      )
+    ).toBe(7);
+    const metadata = yield* Effect.promise(
+      async () =>
+        await queryClient.query(
+          configureUtils(http.users.read, {
+            metadata: {
+              interceptors: [async ({ next }) => await next()],
+            },
+          }).metadataOptions({ input })
+        )
+    );
+    expect(metadata.data).toBe(7);
+    expect(Object.isFrozen(metadata)).toBe(true);
+    expect(encoded).toBe(1);
+    expect(http.users.read.queryKey({ input })).toStrictEqual(
+      http.users.read.queryKey({ input: { params: { id: 7 } } })
+    );
   })
 );

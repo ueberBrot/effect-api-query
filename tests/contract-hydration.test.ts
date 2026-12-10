@@ -41,6 +41,7 @@ import {
   makeStubHttpClient,
   makeUnusedHttpClient,
 } from "./fixtures/http-client.ts";
+import { makeQueryClient } from "./fixtures/query-cache";
 import { Profile } from "./types/docs-hydration-rich.ts";
 import { Cursor } from "./types/docs-hydration-views.ts";
 
@@ -221,84 +222,77 @@ describe("createContractHydrationRegistry — RPC contracts", () => {
             },
           },
         });
-        const server = new QueryClient();
-        const browser = new QueryClient();
-        try {
-          const readOpts = rpc.users.read.queryOptions({
-            input: { id: 1 },
-            staleTime: Infinity,
-          });
-          const pingOpts = rpc.health.ping.queryOptions({
-            staleTime: Infinity,
-          });
-          const optOpts = rpc.users.optional.queryOptions({
-            input: { id: 1 },
-            staleTime: Infinity,
-          });
-          const namedOpts = rpc.users.optional.queryOptions({
-            input: { id: 2 },
-            staleTime: Infinity,
-          });
-          const infOpts = rpc.users.read.infiniteOptions({
-            initialPageParam: new Cursor({ offset: 0n }),
-            input: (cursor) => ({ id: Number(cursor.offset) }),
-            getNextPageParam: () => null,
-            staleTime: Infinity,
-          });
-          const streamedOpts = rpc.events.watch.streamedOptions({
-            maxChunks: "unbounded",
-            staleTime: Infinity,
-          });
-          const liveOpts = rpc.events.watch.liveOptions({
-            staleTime: Infinity,
-          });
+        const server = yield* makeQueryClient();
+        const browser = yield* makeQueryClient();
+        const readOpts = rpc.users.read.queryOptions({
+          input: { id: 1 },
+          staleTime: Infinity,
+        });
+        const pingOpts = rpc.health.ping.queryOptions({
+          staleTime: Infinity,
+        });
+        const optOpts = rpc.users.optional.queryOptions({
+          input: { id: 1 },
+          staleTime: Infinity,
+        });
+        const namedOpts = rpc.users.optional.queryOptions({
+          input: { id: 2 },
+          staleTime: Infinity,
+        });
+        const infOpts = rpc.users.read.infiniteOptions({
+          initialPageParam: new Cursor({ offset: 0n }),
+          input: (cursor) => ({ id: Number(cursor.offset) }),
+          getNextPageParam: () => null,
+          staleTime: Infinity,
+        });
+        const streamedOpts = rpc.events.watch.streamedOptions({
+          maxChunks: "unbounded",
+          staleTime: Infinity,
+        });
+        const liveOpts = rpc.events.watch.liveOptions({
+          staleTime: Infinity,
+        });
 
-          yield* Effect.promise(async () => await server.query(readOpts));
-          yield* Effect.promise(async () => await server.query(pingOpts));
-          yield* Effect.promise(async () => await server.query(optOpts));
-          yield* Effect.promise(async () => await server.query(namedOpts));
-          yield* Effect.promise(
-            async () => await server.infiniteQuery(infOpts)
-          );
-          yield* Effect.promise(async () => await server.query(streamedOpts));
-          yield* Effect.promise(async () => await server.query(liveOpts));
+        yield* Effect.promise(async () => await server.query(readOpts));
+        yield* Effect.promise(async () => await server.query(pingOpts));
+        yield* Effect.promise(async () => await server.query(optOpts));
+        yield* Effect.promise(async () => await server.query(namedOpts));
+        yield* Effect.promise(async () => await server.infiniteQuery(infOpts));
+        yield* Effect.promise(async () => await server.query(streamedOpts));
+        yield* Effect.promise(async () => await server.query(liveOpts));
 
-          yield* roundTripJson(registry, server, browser);
+        yield* roundTripJson(registry, server, browser);
 
-          const restoredRead = browser.getQueryData(readOpts.queryKey);
-          const restoredPages = browser.getQueryData(infOpts.queryKey);
+        const restoredRead = browser.getQueryData(readOpts.queryKey);
+        const restoredPages = browser.getQueryData(infOpts.queryKey);
 
-          /* oxlint-disable typescript/no-unsafe-assignment */
-          expect({
-            read: restoredRead,
-            credits: restoredRead?.credits,
-            avatar: restoredRead?.avatar,
-            ping: browser.getQueryData(pingOpts.queryKey),
-            optional: browser.getQueryData(optOpts.queryKey),
-            named: browser.getQueryData(namedOpts.queryKey),
-            page: restoredPages?.pages[0],
-            cursor: restoredPages?.pageParams[0],
-            offset: restoredPages?.pageParams[0]?.offset,
-            streamed: browser.getQueryData(streamedOpts.queryKey),
-            live: browser.getQueryData(liveOpts.queryKey),
-          }).toStrictEqual({
-            read: expect.any(Profile),
-            credits: 23n,
-            avatar: new Uint8Array([0, 128, 255]),
-            ping: null,
-            optional: null,
-            named: "Ada",
-            page: expect.any(Profile),
-            cursor: expect.any(Cursor),
-            offset: 0n,
-            streamed: [expect.any(Profile), diagnosticEvent, undefined, null],
-            live: null,
-          });
-          /* oxlint-enable typescript/no-unsafe-assignment */
-        } finally {
-          server.clear();
-          browser.clear();
-        }
+        /* oxlint-disable typescript/no-unsafe-assignment */
+        expect({
+          read: restoredRead,
+          credits: restoredRead?.credits,
+          avatar: restoredRead?.avatar,
+          ping: browser.getQueryData(pingOpts.queryKey),
+          optional: browser.getQueryData(optOpts.queryKey),
+          named: browser.getQueryData(namedOpts.queryKey),
+          page: restoredPages?.pages[0],
+          cursor: restoredPages?.pageParams[0],
+          offset: restoredPages?.pageParams[0]?.offset,
+          streamed: browser.getQueryData(streamedOpts.queryKey),
+          live: browser.getQueryData(liveOpts.queryKey),
+        }).toStrictEqual({
+          read: expect.any(Profile),
+          credits: 23n,
+          avatar: new Uint8Array([0, 128, 255]),
+          ping: null,
+          optional: null,
+          named: "Ada",
+          page: expect.any(Profile),
+          cursor: expect.any(Cursor),
+          offset: 0n,
+          streamed: [expect.any(Profile), diagnosticEvent, undefined, null],
+          live: null,
+        });
+        /* oxlint-enable typescript/no-unsafe-assignment */
       })
   );
 
@@ -357,31 +351,24 @@ describe("createContractHydrationRegistry — RPC contracts", () => {
           streamed: false,
         });
 
-        const server = new QueryClient();
-        const browser = new QueryClient();
-        try {
-          const infOpts = rpc.items.get.infiniteOptions({
-            initialPageParam: 1,
-            getNextPageParam: () => null,
-          });
-          yield* Effect.promise(
-            async () => await server.infiniteQuery(infOpts)
-          );
-          const snapshot = dehydrate(server);
-          const encoded = yield* registry.encodeQueries(snapshot.queries);
-          const decoded = yield* registry.decodeQueries(encoded);
-          hydrate(browser, { ...snapshot, queries: decoded });
-          expect({
-            encoded: encoded[0]?.state.data,
-            decoded: browser.getQueryData(infOpts.queryKey),
-          }).toStrictEqual({
-            encoded: { pages: ["custom:hello"], pageParams: [1] },
-            decoded: { pages: ["hello"], pageParams: [1] },
-          });
-        } finally {
-          server.clear();
-          browser.clear();
-        }
+        const server = yield* makeQueryClient();
+        const browser = yield* makeQueryClient();
+        const infOpts = rpc.items.get.infiniteOptions({
+          initialPageParam: 1,
+          getNextPageParam: () => null,
+        });
+        yield* Effect.promise(async () => await server.infiniteQuery(infOpts));
+        const snapshot = dehydrate(server);
+        const encoded = yield* registry.encodeQueries(snapshot.queries);
+        const decoded = yield* registry.decodeQueries(encoded);
+        hydrate(browser, { ...snapshot, queries: decoded });
+        expect({
+          encoded: encoded[0]?.state.data,
+          decoded: browser.getQueryData(infOpts.queryKey),
+        }).toStrictEqual({
+          encoded: { pages: ["custom:hello"], pageParams: [1] },
+          decoded: { pages: ["hello"], pageParams: [1] },
+        });
       })
   );
 });
@@ -1080,125 +1067,119 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           views: { metadata: { headers: ["x-source", "etag"] } },
         });
 
-        const server = new QueryClient();
-        const browser = new QueryClient();
-        try {
-          yield* Effect.promise(
-            async () => await server.query(http.ping.queryOptions())
-          );
-          yield* Effect.promise(
-            async () => await server.query(http.data.json.queryOptions())
-          );
-          yield* Effect.promise(
-            async () => await server.query(http.data.json.metadataOptions())
-          );
-          yield* Effect.promise(
-            async () => await server.query(http.data.text.queryOptions())
-          );
-          yield* Effect.promise(
-            async () => await server.query(http.data.form.queryOptions())
-          );
-          yield* Effect.promise(
-            async () => await server.query(http.data.bytes.queryOptions())
-          );
-          yield* Effect.promise(
-            async () => await server.query(http.data.raw.queryOptions())
-          );
-          yield* Effect.promise(
-            async () => await server.query(http.data.wrapped.queryOptions())
-          );
-          yield* Effect.promise(
-            async () => await server.query(http.data.wrapped.metadataOptions())
-          );
-          yield* Effect.promise(
-            async () =>
-              await server.query(http.data.wrappedEmpty.queryOptions())
-          );
-          yield* Effect.promise(
-            async () =>
-              await server.query(http.data.encodedHeaders.queryOptions())
-          );
-          yield* Effect.promise(
-            async () => await server.query(http.data.multi.queryOptions())
-          );
+        const server = yield* makeQueryClient();
+        const browser = yield* makeQueryClient();
+        yield* Effect.promise(
+          async () => await server.query(http.ping.queryOptions())
+        );
+        yield* Effect.promise(
+          async () => await server.query(http.data.json.queryOptions())
+        );
+        yield* Effect.promise(
+          async () => await server.query(http.data.json.metadataOptions())
+        );
+        yield* Effect.promise(
+          async () => await server.query(http.data.text.queryOptions())
+        );
+        yield* Effect.promise(
+          async () => await server.query(http.data.form.queryOptions())
+        );
+        yield* Effect.promise(
+          async () => await server.query(http.data.bytes.queryOptions())
+        );
+        yield* Effect.promise(
+          async () => await server.query(http.data.raw.queryOptions())
+        );
+        yield* Effect.promise(
+          async () => await server.query(http.data.wrapped.queryOptions())
+        );
+        yield* Effect.promise(
+          async () => await server.query(http.data.wrapped.metadataOptions())
+        );
+        yield* Effect.promise(
+          async () => await server.query(http.data.wrappedEmpty.queryOptions())
+        );
+        yield* Effect.promise(
+          async () =>
+            await server.query(http.data.encodedHeaders.queryOptions())
+        );
+        yield* Effect.promise(
+          async () => await server.query(http.data.multi.queryOptions())
+        );
 
-          yield* roundTripJson(registry, server, browser);
+        yield* roundTripJson(registry, server, browser);
 
-          const jsonMeta = browser.getQueryData(http.data.json.metadataKey());
-          const wrapped = browser.getQueryData(http.data.wrapped.queryKey());
-          const wrappedMeta = browser.getQueryData(
-            http.data.wrapped.metadataKey()
-          );
-          const wrappedEmpty = browser.getQueryData(
-            http.data.wrappedEmpty.queryKey()
-          );
-          const encodedHeaders = browser.getQueryData(
-            http.data.encodedHeaders.queryKey()
-          );
+        const jsonMeta = browser.getQueryData(http.data.json.metadataKey());
+        const wrapped = browser.getQueryData(http.data.wrapped.queryKey());
+        const wrappedMeta = browser.getQueryData(
+          http.data.wrapped.metadataKey()
+        );
+        const wrappedEmpty = browser.getQueryData(
+          http.data.wrappedEmpty.queryKey()
+        );
+        const encodedHeaders = browser.getQueryData(
+          http.data.encodedHeaders.queryKey()
+        );
 
-          /* oxlint-disable typescript/no-unsafe-assignment */
-          expect({
-            uploadMatches: registry.matches(http.data.upload.mutationKey()),
-            ping: browser.getQueryData(http.ping.queryKey()),
-            json: browser.getQueryData(http.data.json.queryKey()),
-            jsonMetaData: jsonMeta?.data,
-            jsonMetaStatus: jsonMeta?.status,
-            jsonMetaHeader: jsonMeta?.headers["x-source"],
-            jsonMetaFrozen: Object.isFrozen(jsonMeta),
-            jsonMetaHeadersFrozen: Object.isFrozen(jsonMeta?.headers),
-            text: browser.getQueryData(http.data.text.queryKey()),
-            form: browser.getQueryData(http.data.form.queryKey()),
-            bytes: browser.getQueryData(http.data.bytes.queryKey()),
-            raw: browser.getQueryData(http.data.raw.queryKey()),
-            wrappedIsBrand: Predicate.hasProperty(
-              wrapped,
-              HttpApiSchema.WithHeadersValueTypeId
-            ),
-            wrappedBody: wrapped?.body,
-            wrappedVersion: wrapped?.headers["x-version"],
-            wrappedMetaBody: wrappedMeta?.data.body,
-            wrappedMetaEtag: wrappedMeta?.headers["etag"],
-            wrappedMetaFrozen: Object.isFrozen(wrappedMeta),
-            wrappedEmptyBrand: Predicate.hasProperty(
-              wrappedEmpty,
-              HttpApiSchema.WithHeadersValueTypeId
-            ),
-            wrappedEmptyBody: wrappedEmpty?.body,
-            wrappedEmptyEtag: wrappedEmpty?.headers["x-etag"],
-            encodedHeaders,
-            encodedCredits: encodedHeaders?.credits,
-            multi: browser.getQueryData(http.data.multi.queryKey()),
-          }).toStrictEqual({
-            uploadMatches: false,
-            ping: null,
-            json: expect.any(Profile),
-            jsonMetaData: expect.any(Profile),
-            jsonMetaStatus: 200,
-            jsonMetaHeader: "server",
-            jsonMetaFrozen: true,
-            jsonMetaHeadersFrozen: true,
-            text: "plain text",
-            form: { page: 4, tag: "ok" },
-            bytes: new Uint8Array([1, 2, 3, 255]),
-            raw: expect.any(Profile),
-            wrappedIsBrand: true,
-            wrappedBody: expect.any(Profile),
-            wrappedVersion: 9,
-            wrappedMetaBody: expect.any(Profile),
-            wrappedMetaEtag: "v9",
-            wrappedMetaFrozen: true,
-            wrappedEmptyBrand: true,
-            wrappedEmptyBody: undefined,
-            wrappedEmptyEtag: "empty-tag",
-            encodedHeaders: expect.any(Profile),
-            encodedCredits: 23n,
-            multi: expect.any(Profile),
-          });
-          /* oxlint-enable typescript/no-unsafe-assignment */
-        } finally {
-          server.clear();
-          browser.clear();
-        }
+        /* oxlint-disable typescript/no-unsafe-assignment */
+        expect({
+          uploadMatches: registry.matches(http.data.upload.mutationKey()),
+          ping: browser.getQueryData(http.ping.queryKey()),
+          json: browser.getQueryData(http.data.json.queryKey()),
+          jsonMetaData: jsonMeta?.data,
+          jsonMetaStatus: jsonMeta?.status,
+          jsonMetaHeader: jsonMeta?.headers["x-source"],
+          jsonMetaFrozen: Object.isFrozen(jsonMeta),
+          jsonMetaHeadersFrozen: Object.isFrozen(jsonMeta?.headers),
+          text: browser.getQueryData(http.data.text.queryKey()),
+          form: browser.getQueryData(http.data.form.queryKey()),
+          bytes: browser.getQueryData(http.data.bytes.queryKey()),
+          raw: browser.getQueryData(http.data.raw.queryKey()),
+          wrappedIsBrand: Predicate.hasProperty(
+            wrapped,
+            HttpApiSchema.WithHeadersValueTypeId
+          ),
+          wrappedBody: wrapped?.body,
+          wrappedVersion: wrapped?.headers["x-version"],
+          wrappedMetaBody: wrappedMeta?.data.body,
+          wrappedMetaEtag: wrappedMeta?.headers["etag"],
+          wrappedMetaFrozen: Object.isFrozen(wrappedMeta),
+          wrappedEmptyBrand: Predicate.hasProperty(
+            wrappedEmpty,
+            HttpApiSchema.WithHeadersValueTypeId
+          ),
+          wrappedEmptyBody: wrappedEmpty?.body,
+          wrappedEmptyEtag: wrappedEmpty?.headers["x-etag"],
+          encodedHeaders,
+          encodedCredits: encodedHeaders?.credits,
+          multi: browser.getQueryData(http.data.multi.queryKey()),
+        }).toStrictEqual({
+          uploadMatches: false,
+          ping: null,
+          json: expect.any(Profile),
+          jsonMetaData: expect.any(Profile),
+          jsonMetaStatus: 200,
+          jsonMetaHeader: "server",
+          jsonMetaFrozen: true,
+          jsonMetaHeadersFrozen: true,
+          text: "plain text",
+          form: { page: 4, tag: "ok" },
+          bytes: new Uint8Array([1, 2, 3, 255]),
+          raw: expect.any(Profile),
+          wrappedIsBrand: true,
+          wrappedBody: expect.any(Profile),
+          wrappedVersion: 9,
+          wrappedMetaBody: expect.any(Profile),
+          wrappedMetaEtag: "v9",
+          wrappedMetaFrozen: true,
+          wrappedEmptyBrand: true,
+          wrappedEmptyBody: undefined,
+          wrappedEmptyEtag: "empty-tag",
+          encodedHeaders: expect.any(Profile),
+          encodedCredits: 23n,
+          multi: expect.any(Profile),
+        });
+        /* oxlint-enable typescript/no-unsafe-assignment */
       })
   );
 
@@ -1250,78 +1231,73 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
         const registry = createContractHydrationRegistry(api, {
           views: { metadata: { headers: ["x-source", "etag"] } },
         });
-        const server = new QueryClient();
-        const browser = new QueryClient();
-        try {
-          const sseDataStreamKey = http.streams.sseData.streamedKey({
-            maxChunks: "unbounded",
-          });
-          const sseDataLiveKey = http.streams.sseData.liveKey();
-          const sseEventsStreamKey = http.streams.sseEvents.streamedKey({
-            maxChunks: "unbounded",
-          });
-          const ndjsonStreamKey = http.streams.ndjson.streamedKey({
-            maxChunks: "unbounded",
-          });
-          const ndjsonLiveKey = http.streams.ndjson.liveKey();
-          const ndjsonHeadersKey = http.streams.ndjsonHeaders.liveKey();
+        const server = yield* makeQueryClient();
+        const browser = yield* makeQueryClient();
+        const sseDataStreamKey = http.streams.sseData.streamedKey({
+          maxChunks: "unbounded",
+        });
+        const sseDataLiveKey = http.streams.sseData.liveKey();
+        const sseEventsStreamKey = http.streams.sseEvents.streamedKey({
+          maxChunks: "unbounded",
+        });
+        const ndjsonStreamKey = http.streams.ndjson.streamedKey({
+          maxChunks: "unbounded",
+        });
+        const ndjsonLiveKey = http.streams.ndjson.liveKey();
+        const ndjsonHeadersKey = http.streams.ndjsonHeaders.liveKey();
 
-          server.setQueryData(sseDataStreamKey, [
-            profile,
+        server.setQueryData(sseDataStreamKey, [
+          profile,
+          diagnosticEvent,
+          undefined,
+          null,
+        ]);
+        server.setQueryData(sseDataLiveKey, null);
+        server.setQueryData(sseEventsStreamKey, [
+          { event: "tick", data: profile },
+        ]);
+        server.setQueryData(ndjsonStreamKey, [profile, undefined, null]);
+        server.setQueryData(ndjsonLiveKey, null);
+        server.setQueryData(
+          ndjsonHeadersKey,
+          HttpApiSchema.withHeaders({
+            body: profile,
+            headers: { "x-stream-id": "s-1" },
+          })
+        );
+
+        yield* roundTripJson(registry, server, browser);
+
+        const restoredWrapped = browser.getQueryData(ndjsonHeadersKey);
+        /* oxlint-disable typescript/no-unsafe-assignment */
+        expect({
+          sseDataStream: browser.getQueryData(sseDataStreamKey),
+          sseDataLive: browser.getQueryData(sseDataLiveKey),
+          sseEventsStream: browser.getQueryData(sseEventsStreamKey),
+          ndjsonStream: browser.getQueryData(ndjsonStreamKey),
+          ndjsonLive: browser.getQueryData(ndjsonLiveKey),
+          wrappedBrand: Predicate.hasProperty(
+            restoredWrapped,
+            HttpApiSchema.WithHeadersValueTypeId
+          ),
+          wrappedBody: restoredWrapped?.body,
+          wrappedHeader: restoredWrapped?.headers["x-stream-id"],
+        }).toStrictEqual({
+          sseDataStream: [
+            expect.any(Profile),
             diagnosticEvent,
             undefined,
             null,
-          ]);
-          server.setQueryData(sseDataLiveKey, null);
-          server.setQueryData(sseEventsStreamKey, [
-            { event: "tick", data: profile },
-          ]);
-          server.setQueryData(ndjsonStreamKey, [profile, undefined, null]);
-          server.setQueryData(ndjsonLiveKey, null);
-          server.setQueryData(
-            ndjsonHeadersKey,
-            HttpApiSchema.withHeaders({
-              body: profile,
-              headers: { "x-stream-id": "s-1" },
-            })
-          );
-
-          yield* roundTripJson(registry, server, browser);
-
-          const restoredWrapped = browser.getQueryData(ndjsonHeadersKey);
-          /* oxlint-disable typescript/no-unsafe-assignment */
-          expect({
-            sseDataStream: browser.getQueryData(sseDataStreamKey),
-            sseDataLive: browser.getQueryData(sseDataLiveKey),
-            sseEventsStream: browser.getQueryData(sseEventsStreamKey),
-            ndjsonStream: browser.getQueryData(ndjsonStreamKey),
-            ndjsonLive: browser.getQueryData(ndjsonLiveKey),
-            wrappedBrand: Predicate.hasProperty(
-              restoredWrapped,
-              HttpApiSchema.WithHeadersValueTypeId
-            ),
-            wrappedBody: restoredWrapped?.body,
-            wrappedHeader: restoredWrapped?.headers["x-stream-id"],
-          }).toStrictEqual({
-            sseDataStream: [
-              expect.any(Profile),
-              diagnosticEvent,
-              undefined,
-              null,
-            ],
-            sseDataLive: null,
-            sseEventsStream: [{ event: "tick", data: expect.any(Profile) }],
-            ndjsonStream: [expect.any(Profile), undefined, null],
-            ndjsonLive: null,
-            wrappedBrand: true,
-            wrappedBody: expect.any(Profile),
-            wrappedHeader: "s-1",
-          });
-          /* oxlint-enable typescript/no-unsafe-assignment */
-        } finally {
-          server.clear();
-          browser.clear();
-        }
+          ],
+          sseDataLive: null,
+          sseEventsStream: [{ event: "tick", data: expect.any(Profile) }],
+          ndjsonStream: [expect.any(Profile), undefined, null],
+          ndjsonLive: null,
+          wrappedBrand: true,
+          wrappedBody: expect.any(Profile),
+          wrappedHeader: "s-1",
+        });
+        /* oxlint-enable typescript/no-unsafe-assignment */
       })
   );
 
@@ -1357,64 +1333,59 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
             },
           },
         });
-        const server = new QueryClient();
-        const browser = new QueryClient();
-        try {
-          const metaKey = http.items.get.metadataKey();
-          const infKey = http.items.get.infiniteKey();
-          server.setQueryData(metaKey, {
+        const server = yield* makeQueryClient();
+        const browser = yield* makeQueryClient();
+        const metaKey = http.items.get.metadataKey();
+        const infKey = http.items.get.infiniteKey();
+        server.setQueryData(metaKey, {
+          data: "hello",
+          status: 200,
+          headers: { etag: "1" },
+        });
+        server.setQueryData(infKey, {
+          pages: ["hello"],
+          pageParams: [1],
+        });
+        const snapshot = dehydrate(server);
+        const encoded = yield* registry.encodeQueries(snapshot.queries);
+        const encodedMeta = encoded.find(
+          (q) => JSON.stringify(q.queryKey) === JSON.stringify(metaKey)
+        );
+        const encodedInf = encoded.find(
+          (q) => JSON.stringify(q.queryKey) === JSON.stringify(infKey)
+        );
+        const decoded = yield* registry.decodeQueries(encoded);
+        hydrate(browser, { ...snapshot, queries: decoded });
+        const restoredMeta = browser.getQueryData(metaKey);
+        expect({
+          encodedMeta: encodedMeta?.state.data,
+          encodedInf: encodedInf?.state.data,
+          restoredMeta,
+          metaFrozen: Object.isFrozen(restoredMeta),
+          headersFrozen: Object.isFrozen(restoredMeta?.headers),
+          restoredInf: browser.getQueryData(infKey),
+        }).toStrictEqual({
+          encodedMeta: {
+            data: "override:hello",
+            status: 200,
+            headers: { etag: "1" },
+          },
+          encodedInf: {
+            pages: ["override:hello"],
+            pageParams: [1],
+          },
+          restoredMeta: {
             data: "hello",
             status: 200,
             headers: { etag: "1" },
-          });
-          server.setQueryData(infKey, {
+          },
+          metaFrozen: true,
+          headersFrozen: true,
+          restoredInf: {
             pages: ["hello"],
             pageParams: [1],
-          });
-          const snapshot = dehydrate(server);
-          const encoded = yield* registry.encodeQueries(snapshot.queries);
-          const encodedMeta = encoded.find(
-            (q) => JSON.stringify(q.queryKey) === JSON.stringify(metaKey)
-          );
-          const encodedInf = encoded.find(
-            (q) => JSON.stringify(q.queryKey) === JSON.stringify(infKey)
-          );
-          const decoded = yield* registry.decodeQueries(encoded);
-          hydrate(browser, { ...snapshot, queries: decoded });
-          const restoredMeta = browser.getQueryData(metaKey);
-          expect({
-            encodedMeta: encodedMeta?.state.data,
-            encodedInf: encodedInf?.state.data,
-            restoredMeta,
-            metaFrozen: Object.isFrozen(restoredMeta),
-            headersFrozen: Object.isFrozen(restoredMeta?.headers),
-            restoredInf: browser.getQueryData(infKey),
-          }).toStrictEqual({
-            encodedMeta: {
-              data: "override:hello",
-              status: 200,
-              headers: { etag: "1" },
-            },
-            encodedInf: {
-              pages: ["override:hello"],
-              pageParams: [1],
-            },
-            restoredMeta: {
-              data: "hello",
-              status: 200,
-              headers: { etag: "1" },
-            },
-            metaFrozen: true,
-            headersFrozen: true,
-            restoredInf: {
-              pages: ["hello"],
-              pageParams: [1],
-            },
-          });
-        } finally {
-          server.clear();
-          browser.clear();
-        }
+          },
+        });
       })
   );
 });
@@ -2058,83 +2029,77 @@ describe("composable createHydrationRegistry", () => {
             },
           },
         });
-        const server = new QueryClient();
-        const browser = new QueryClient();
-        try {
-          const queryResult = yield* Effect.promise(
-            async () =>
-              await server.query(http.items.synthesized.queryOptions())
-          );
-          const profileResult = yield* Effect.promise(
-            async () => await server.query(http.items.profile.queryOptions())
-          );
-          const emptyResult = yield* Effect.promise(
-            async () => await server.query(http.items.empty.queryOptions())
-          );
-          server.setQueryData(http.items.synthesized.metadataKey(), {
-            data: queryResult,
-            status: 204,
-            headers: {},
-          });
-          server.setQueryData(http.items.synthesized.infiniteKey(), {
-            pages: [queryResult],
-            pageParams: [1],
-          });
-          server.setQueryData(http.items.empty.metadataKey(), {
-            data: null,
-            status: 204,
-            headers: {},
-          });
-          server.setQueryData(http.items.empty.infiniteKey(), {
-            pages: [null],
-            pageParams: [1],
-          });
+        const server = yield* makeQueryClient();
+        const browser = yield* makeQueryClient();
+        const queryResult = yield* Effect.promise(
+          async () => await server.query(http.items.synthesized.queryOptions())
+        );
+        const profileResult = yield* Effect.promise(
+          async () => await server.query(http.items.profile.queryOptions())
+        );
+        const emptyResult = yield* Effect.promise(
+          async () => await server.query(http.items.empty.queryOptions())
+        );
+        server.setQueryData(http.items.synthesized.metadataKey(), {
+          data: queryResult,
+          status: 204,
+          headers: {},
+        });
+        server.setQueryData(http.items.synthesized.infiniteKey(), {
+          pages: [queryResult],
+          pageParams: [1],
+        });
+        server.setQueryData(http.items.empty.metadataKey(), {
+          data: null,
+          status: 204,
+          headers: {},
+        });
+        server.setQueryData(http.items.empty.infiniteKey(), {
+          pages: [null],
+          pageParams: [1],
+        });
 
-          const callsBeforeHydration = { stampCalls, profileCalls };
-          yield* roundTripJson(registry, server, browser);
+        const callsBeforeHydration = { stampCalls, profileCalls };
+        yield* roundTripJson(registry, server, browser);
 
-          const hydratedProfile = browser.getQueryData(
-            http.items.profile.queryKey()
-          );
-          expect({
-            emptyResult,
-            callsBeforeHydration,
-            callsAfterHydration: { stampCalls, profileCalls },
-            hydratedQuery: browser.getQueryData(
-              http.items.synthesized.queryKey()
-            ),
-            hydratedMeta: browser.getQueryData(
-              http.items.synthesized.metadataKey()
-            )?.data,
-            hydratedInfinite: browser.getQueryData(
-              http.items.synthesized.infiniteKey()
-            ),
-            hydratedProfileInstance: hydratedProfile instanceof Profile,
-            hydratedProfileName: hydratedProfile?.name,
-            hydratedEmpty: browser.getQueryData(http.items.empty.queryKey()),
-            hydratedEmptyMeta: browser.getQueryData(
-              http.items.empty.metadataKey()
-            )?.data,
-            hydratedEmptyInfinite: browser.getQueryData(
-              http.items.empty.infiniteKey()
-            ),
-          }).toStrictEqual({
-            emptyResult: null,
-            callsBeforeHydration: { stampCalls: 1, profileCalls: 1 },
-            callsAfterHydration: { stampCalls: 1, profileCalls: 1 },
-            hydratedQuery: { stamp: 1 },
-            hydratedMeta: { stamp: 1 },
-            hydratedInfinite: { pages: [{ stamp: 1 }], pageParams: [1] },
-            hydratedProfileInstance: true,
-            hydratedProfileName: profileResult.name,
-            hydratedEmpty: null,
-            hydratedEmptyMeta: null,
-            hydratedEmptyInfinite: { pages: [null], pageParams: [1] },
-          });
-        } finally {
-          server.clear();
-          browser.clear();
-        }
+        const hydratedProfile = browser.getQueryData(
+          http.items.profile.queryKey()
+        );
+        expect({
+          emptyResult,
+          callsBeforeHydration,
+          callsAfterHydration: { stampCalls, profileCalls },
+          hydratedQuery: browser.getQueryData(
+            http.items.synthesized.queryKey()
+          ),
+          hydratedMeta: browser.getQueryData(
+            http.items.synthesized.metadataKey()
+          )?.data,
+          hydratedInfinite: browser.getQueryData(
+            http.items.synthesized.infiniteKey()
+          ),
+          hydratedProfileInstance: hydratedProfile instanceof Profile,
+          hydratedProfileName: hydratedProfile?.name,
+          hydratedEmpty: browser.getQueryData(http.items.empty.queryKey()),
+          hydratedEmptyMeta: browser.getQueryData(
+            http.items.empty.metadataKey()
+          )?.data,
+          hydratedEmptyInfinite: browser.getQueryData(
+            http.items.empty.infiniteKey()
+          ),
+        }).toStrictEqual({
+          emptyResult: null,
+          callsBeforeHydration: { stampCalls: 1, profileCalls: 1 },
+          callsAfterHydration: { stampCalls: 1, profileCalls: 1 },
+          hydratedQuery: { stamp: 1 },
+          hydratedMeta: { stamp: 1 },
+          hydratedInfinite: { pages: [{ stamp: 1 }], pageParams: [1] },
+          hydratedProfileInstance: true,
+          hydratedProfileName: profileResult.name,
+          hydratedEmpty: null,
+          hydratedEmptyMeta: null,
+          hydratedEmptyInfinite: { pages: [null], pageParams: [1] },
+        });
       })
   );
 
@@ -2164,63 +2129,56 @@ describe("composable createHydrationRegistry", () => {
           views: { metadata: { headers: ["ETag", "x-public"] } },
           paths: { "docs.other": { metadata: false } },
         });
-        const server = new QueryClient();
-        const browser = new QueryClient();
-        try {
-          yield* Effect.promise(
-            async () => await server.query(http.docs.read.metadataOptions())
-          );
-          const snapshot = dehydrate(server);
-          const unknownErr = yield* Effect.flip(
-            defaultRegistry.encodeQueries(snapshot.queries)
-          );
-          const encoded = yield* allowlistedRegistry.encodeQueries(
-            snapshot.queries
-          );
-          const encodedJson = JSON.stringify(encoded);
-          const decoded = yield* allowlistedRegistry.decodeQueries(encoded);
-          hydrate(browser, { ...snapshot, queries: decoded });
-          const hydrated = browser.getQueryData(http.docs.read.metadataKey());
+        const server = yield* makeQueryClient();
+        const browser = yield* makeQueryClient();
+        yield* Effect.promise(
+          async () => await server.query(http.docs.read.metadataOptions())
+        );
+        const snapshot = dehydrate(server);
+        const unknownErr = yield* Effect.flip(
+          defaultRegistry.encodeQueries(snapshot.queries)
+        );
+        const encoded = yield* allowlistedRegistry.encodeQueries(
+          snapshot.queries
+        );
+        const encodedJson = JSON.stringify(encoded);
+        const decoded = yield* allowlistedRegistry.decodeQueries(encoded);
+        hydrate(browser, { ...snapshot, queries: decoded });
+        const hydrated = browser.getQueryData(http.docs.read.metadataKey());
 
-          const invalidMetadataErr = captureHydrationError(() => {
-            // @ts-expect-error runtime rejection for boolean true metadata view
-            createContractHydrationRegistry(api, { views: { metadata: true } });
-          });
+        const invalidMetadataErr = captureHydrationError(() => {
+          // @ts-expect-error runtime rejection for boolean true metadata view
+          createContractHydrationRegistry(api, { views: { metadata: true } });
+        });
 
-          expect({
-            defaultMatches: defaultRegistry.matches(
-              http.docs.read.metadataKey()
-            ),
-            otherDisabledMatches: allowlistedRegistry.matches(
-              http.docs.other.metadataKey()
-            ),
-            unknownCode:
-              unknownErr instanceof HydrationCodecError
-                ? unknownErr.code
-                : undefined,
-            invalidCode: invalidMetadataErr.code,
-            leakedCookie: encodedJson.includes("secret-cookie"),
-            leakedInternal: encodedJson.includes("server-only-secret"),
-            hydrated,
-            frozen: Object.isFrozen(hydrated?.headers),
-          }).toStrictEqual({
-            defaultMatches: false,
-            otherDisabledMatches: false,
-            unknownCode: "UnknownQuery",
-            invalidCode: "InvalidContractPath",
-            leakedCookie: false,
-            leakedInternal: false,
-            hydrated: {
-              data: "doc-body",
-              status: 200,
-              headers: { etag: '"v1"', "x-public": "visible" },
-            },
-            frozen: true,
-          });
-        } finally {
-          server.clear();
-          browser.clear();
-        }
+        expect({
+          defaultMatches: defaultRegistry.matches(http.docs.read.metadataKey()),
+          otherDisabledMatches: allowlistedRegistry.matches(
+            http.docs.other.metadataKey()
+          ),
+          unknownCode:
+            unknownErr instanceof HydrationCodecError
+              ? unknownErr.code
+              : undefined,
+          invalidCode: invalidMetadataErr.code,
+          leakedCookie: encodedJson.includes("secret-cookie"),
+          leakedInternal: encodedJson.includes("server-only-secret"),
+          hydrated,
+          frozen: Object.isFrozen(hydrated?.headers),
+        }).toStrictEqual({
+          defaultMatches: false,
+          otherDisabledMatches: false,
+          unknownCode: "UnknownQuery",
+          invalidCode: "InvalidContractPath",
+          leakedCookie: false,
+          leakedInternal: false,
+          hydrated: {
+            data: "doc-body",
+            status: 200,
+            headers: { etag: '"v1"', "x-public": "visible" },
+          },
+          frozen: true,
+        });
       })
   );
 
@@ -2335,88 +2293,83 @@ describe("composable createHydrationRegistry", () => {
         );
         const http = createHttpApiQueryUtils(api, { client });
         const registry = createContractHydrationRegistry(api);
-        const server = new QueryClient();
-        const browser = new QueryClient();
-        try {
-          server.setQueryData(http.items.union.queryKey(), "cached");
-          server.setQueryData(http.items.transformedUnion.queryKey(), {
-            value: "factory-1",
-          });
-          server.setQueryData(
-            http.items.wrappedVoid.queryKey(),
-            HttpApiSchema.withHeaders({
-              body: undefined,
-              headers: { "x-id": "1" },
-            })
-          );
-          server.setQueryData(
-            http.items.throughVoid.queryKey(),
-            makeOpaqueBox("live")
-          );
-          yield* roundTripJson(registry, server, browser);
+        const server = yield* makeQueryClient();
+        const browser = yield* makeQueryClient();
+        server.setQueryData(http.items.union.queryKey(), "cached");
+        server.setQueryData(http.items.transformedUnion.queryKey(), {
+          value: "factory-1",
+        });
+        server.setQueryData(
+          http.items.wrappedVoid.queryKey(),
+          HttpApiSchema.withHeaders({
+            body: undefined,
+            headers: { "x-id": "1" },
+          })
+        );
+        server.setQueryData(
+          http.items.throughVoid.queryKey(),
+          makeOpaqueBox("live")
+        );
+        yield* roundTripJson(registry, server, browser);
 
-          const inheritedViews = {};
-          Object.setPrototypeOf(inheritedViews, {
-            metadata: { headers: ["etag"] },
-          });
-          const ownGetterViews = {
-            get metadata() {
-              return { headers: ["etag"] } as const;
-            },
-          };
-          const ownNonEnumViews = {};
-          Object.defineProperty(ownNonEnumViews, "metadata", {
-            value: { headers: ["etag"] },
-            enumerable: false,
-          });
+        const inheritedViews = {};
+        Object.setPrototypeOf(inheritedViews, {
+          metadata: { headers: ["etag"] },
+        });
+        const ownGetterViews = {
+          get metadata() {
+            return { headers: ["etag"] } as const;
+          },
+        };
+        const ownNonEnumViews = {};
+        Object.defineProperty(ownNonEnumViews, "metadata", {
+          value: { headers: ["etag"] },
+          enumerable: false,
+        });
 
-          const metaKey = http.items.union.metadataKey();
-          expect({
-            unionRestored: browser.getQueryData(http.items.union.queryKey()),
-            unionFactoryCalls,
-            transformedUnionRestored: browser.getQueryData(
-              http.items.transformedUnion.queryKey()
-            ),
-            transformedUnionFactoryCalls,
-            wrappedVoidRestored: browser.getQueryData(
-              http.items.wrappedVoid.queryKey()
-            ),
-            voidFactoryCalls,
-            throughVoidRestored: browser.getQueryData(
-              http.items.throughVoid.queryKey()
-            )?.secret,
-            inheritedMetaMatches: createContractHydrationRegistry(api, {
-              views: inheritedViews,
-            }).matches(metaKey),
-            ownGetterMetaMatches: createContractHydrationRegistry(api, {
-              views: ownGetterViews,
-            }).matches(metaKey),
-            ownNonEnumMetaMatches: createContractHydrationRegistry(api, {
-              views: ownNonEnumViews,
-            }).matches(metaKey),
-            encodedHeadersRedactedCode: captureHydrationError(() => {
-              createContractHydrationRegistry(redactedEncodedHeadersApi);
-            }).code,
-          }).toStrictEqual({
-            unionRestored: "cached",
-            unionFactoryCalls: 0,
-            transformedUnionRestored: { value: "factory-1" },
-            transformedUnionFactoryCalls: 0,
-            wrappedVoidRestored: HttpApiSchema.withHeaders({
-              body: undefined,
-              headers: { "x-id": "1" },
-            }),
-            voidFactoryCalls: 0,
-            throughVoidRestored: "decoded",
-            inheritedMetaMatches: false,
-            ownGetterMetaMatches: true,
-            ownNonEnumMetaMatches: true,
-            encodedHeadersRedactedCode: "UnencodableSchema",
-          });
-        } finally {
-          server.clear();
-          browser.clear();
-        }
+        const metaKey = http.items.union.metadataKey();
+        expect({
+          unionRestored: browser.getQueryData(http.items.union.queryKey()),
+          unionFactoryCalls,
+          transformedUnionRestored: browser.getQueryData(
+            http.items.transformedUnion.queryKey()
+          ),
+          transformedUnionFactoryCalls,
+          wrappedVoidRestored: browser.getQueryData(
+            http.items.wrappedVoid.queryKey()
+          ),
+          voidFactoryCalls,
+          throughVoidRestored: browser.getQueryData(
+            http.items.throughVoid.queryKey()
+          )?.secret,
+          inheritedMetaMatches: createContractHydrationRegistry(api, {
+            views: inheritedViews,
+          }).matches(metaKey),
+          ownGetterMetaMatches: createContractHydrationRegistry(api, {
+            views: ownGetterViews,
+          }).matches(metaKey),
+          ownNonEnumMetaMatches: createContractHydrationRegistry(api, {
+            views: ownNonEnumViews,
+          }).matches(metaKey),
+          encodedHeadersRedactedCode: captureHydrationError(() => {
+            createContractHydrationRegistry(redactedEncodedHeadersApi);
+          }).code,
+        }).toStrictEqual({
+          unionRestored: "cached",
+          unionFactoryCalls: 0,
+          transformedUnionRestored: { value: "factory-1" },
+          transformedUnionFactoryCalls: 0,
+          wrappedVoidRestored: HttpApiSchema.withHeaders({
+            body: undefined,
+            headers: { "x-id": "1" },
+          }),
+          voidFactoryCalls: 0,
+          throughVoidRestored: "decoded",
+          inheritedMetaMatches: false,
+          ownGetterMetaMatches: true,
+          ownNonEnumMetaMatches: true,
+          encodedHeadersRedactedCode: "UnencodableSchema",
+        });
       })
   );
 });
@@ -2476,48 +2429,39 @@ it.effect(
         "read",
         "query",
       ];
-      const server = new QueryClient();
-      const browser = new QueryClient();
-      try {
-        server.setQueryData(rpcKey, "rpc");
-        server.setQueryData(regionKey, 20);
-        server.setQueryData(localKey, 40);
-        server.setQueryData(legacy, "legacy");
-        expect([
-          rpcRegistry.matches(rpcKey),
-          rpcRegistry.matches(regionKey),
-          regionRegistry.matches(localKey),
-          localRegistry.matches(regionKey),
-        ]).toStrictEqual([true, false, false, false]);
-        const codec = queryViewCodec(
-          rpc.directory.read,
-          "query",
-          Schema.String
-        );
-        const incomplete = [...rpcKey.slice(0, -2), undefined, "query"];
-        const extended = [...rpcKey, "local", "detail"];
-        expect({
-          legacy: registry.matches(legacy),
-          incomplete: registry.matches(incomplete),
-          direct: codec.matches(incomplete),
-          extended: registry.matches(extended),
-        }).toStrictEqual({
-          legacy: false,
-          incomplete: false,
-          direct: false,
-          extended: false,
-        });
+      const server = yield* makeQueryClient();
+      const browser = yield* makeQueryClient();
+      server.setQueryData(rpcKey, "rpc");
+      server.setQueryData(regionKey, 20);
+      server.setQueryData(localKey, 40);
+      server.setQueryData(legacy, "legacy");
+      expect([
+        rpcRegistry.matches(rpcKey),
+        rpcRegistry.matches(regionKey),
+        regionRegistry.matches(localKey),
+        localRegistry.matches(regionKey),
+      ]).toStrictEqual([true, false, false, false]);
+      const codec = queryViewCodec(rpc.directory.read, "query", Schema.String);
+      const incomplete = [...rpcKey.slice(0, -2), undefined, "query"];
+      const extended = [...rpcKey, "local", "detail"];
+      expect({
+        legacy: registry.matches(legacy),
+        incomplete: registry.matches(incomplete),
+        direct: codec.matches(incomplete),
+        extended: registry.matches(extended),
+      }).toStrictEqual({
+        legacy: false,
+        incomplete: false,
+        direct: false,
+        extended: false,
+      });
 
-        yield* roundTripJson(registry, server, browser);
-        expect([
-          browser.getQueryData(rpcKey),
-          browser.getQueryData(regionKey),
-          browser.getQueryData(localKey),
-          browser.getQueryData(legacy),
-        ]).toStrictEqual(["rpc", 20, 40, undefined]);
-      } finally {
-        server.clear();
-        browser.clear();
-      }
+      yield* roundTripJson(registry, server, browser);
+      expect([
+        browser.getQueryData(rpcKey),
+        browser.getQueryData(regionKey),
+        browser.getQueryData(localKey),
+        browser.getQueryData(legacy),
+      ]).toStrictEqual(["rpc", 20, 40, undefined]);
     })
 );

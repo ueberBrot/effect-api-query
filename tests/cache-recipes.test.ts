@@ -1,6 +1,6 @@
 import { User } from "@effect-api-query/contracts";
 import { it } from "@effect/vitest";
-import { MutationObserver, QueryClient } from "@tanstack/query-core";
+import { MutationObserver } from "@tanstack/query-core";
 import { Cause, Effect, Exit, Result, Schema, Scope, Stream } from "effect";
 import { HttpServer } from "effect/http";
 import {
@@ -28,6 +28,7 @@ import type {
 import { captureFailure } from "./fixtures/async.ts";
 import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
 import { makeControlledUserWrites } from "./fixtures/optimistic-users.ts";
+import { makeQueryClient } from "./fixtures/query-cache";
 import { makeUserEventConsumer } from "./fixtures/user-events.ts";
 import { Profile } from "./types/docs-hydration-rich.ts";
 import {
@@ -236,94 +237,84 @@ describe("cache recipes", () => {
           input: (cursor) => ({ offset: cursor.offset }),
           getNextPageParam: () => {},
         });
-        const server = new QueryClient();
-        const browser = new QueryClient();
-        try {
-          yield* Effect.promise(async () => await server.query(history));
-          yield* Effect.promise(
-            async () => await server.infiniteQuery(infinite)
-          );
-          expect(
-            yield* Effect.promise(async () => await server.query(latest))
-          ).toBeNull();
-          const json = yield* prepareViewSnapshot(server).pipe(
-            Effect.provideService(SnapshotEncoding, {
-              beforeEncode: Effect.void,
-            })
-          );
-          yield* prepareViewHydration(browser, json).pipe(
-            Effect.provideService(SnapshotDecoding, {
-              beforeDecode: Effect.void,
-            })
-          );
-          const restored = browser.getQueryData(history.queryKey);
-          const first = restored?.[0];
-          if (!(first instanceof Profile)) {
-            throw new TypeError("Expected a decoded Profile");
-          }
-          const page = browser.getQueryData(infinite.queryKey);
-          /* oxlint-disable typescript/no-unsafe-assignment */
-          expect({
-            history: restored,
-            summary: first.summary(),
-            avatar: first.avatar,
-            cursor: page?.pageParams[0],
-            atStart: page?.pageParams[0]?.isStart(),
-            page: page?.pages[0]?.rows[0]?.summary(),
-            latest: browser.getQueryData(browserLatest.queryKey),
-            reads: browserReads,
-          }).toStrictEqual({
-            history: [expect.any(Profile), undefined, null],
-            summary: "Ada: 9007199254740993 credits",
-            avatar: new Uint8Array([0, 1, 255]),
-            cursor: expect.any(Cursor),
-            atStart: true,
-            page: "Ada: 9007199254740993 credits",
-            latest: null,
-            reads: 0,
-          });
-          /* oxlint-enable typescript/no-unsafe-assignment */
-          const newHistory = yield* Effect.promise(
-            async () => await browser.query(browserHistory)
-          );
-          const newPages = yield* Effect.promise(
-            async () => await browser.infiniteQuery(browserInfinite)
-          );
-          const newLatest = yield* Effect.promise(
-            async () => await browser.query(browserLatest)
-          );
-          const [newFirst] = newHistory;
-          if (
-            !(newFirst instanceof Profile) ||
-            !(newLatest instanceof Profile)
-          ) {
-            throw new TypeError("Expected browser-refetched Profile instances");
-          }
-          /* oxlint-disable typescript/no-unsafe-assignment */
-          expect({
-            history: newHistory,
-            summary: newFirst.summary(),
-            avatar: newFirst.avatar,
-            cursor: newPages.pageParams[0],
-            atStart: newPages.pageParams[0]?.isStart(),
-            page: newPages.pages[0]?.rows[0]?.summary(),
-            latest: newLatest.summary(),
-            reads: browserReads,
-          }).toStrictEqual({
-            history: [expect.any(Profile), undefined, null],
-            summary: "Grace: 42 credits",
-            avatar: new Uint8Array([7]),
-            cursor: expect.any(Cursor),
-            atStart: true,
-            page: "Grace: 42 credits",
-            latest: "Grace: 42 credits",
-            reads: 3,
-          });
-          /* oxlint-enable typescript/no-unsafe-assignment */
-        } finally {
-          server.clear();
-          browser.clear();
+        const server = yield* makeQueryClient();
+        const browser = yield* makeQueryClient();
+        yield* Effect.promise(async () => await server.query(history));
+        yield* Effect.promise(async () => await server.infiniteQuery(infinite));
+        expect(
+          yield* Effect.promise(async () => await server.query(latest))
+        ).toBeNull();
+        const json = yield* prepareViewSnapshot(server).pipe(
+          Effect.provideService(SnapshotEncoding, {
+            beforeEncode: Effect.void,
+          })
+        );
+        yield* prepareViewHydration(browser, json).pipe(
+          Effect.provideService(SnapshotDecoding, {
+            beforeDecode: Effect.void,
+          })
+        );
+        const restored = browser.getQueryData(history.queryKey);
+        const first = restored?.[0];
+        if (!(first instanceof Profile)) {
+          throw new TypeError("Expected a decoded Profile");
         }
+        const page = browser.getQueryData(infinite.queryKey);
+        /* oxlint-disable typescript/no-unsafe-assignment */
+        expect({
+          history: restored,
+          summary: first.summary(),
+          avatar: first.avatar,
+          cursor: page?.pageParams[0],
+          atStart: page?.pageParams[0]?.isStart(),
+          page: page?.pages[0]?.rows[0]?.summary(),
+          latest: browser.getQueryData(browserLatest.queryKey),
+          reads: browserReads,
+        }).toStrictEqual({
+          history: [expect.any(Profile), undefined, null],
+          summary: "Ada: 9007199254740993 credits",
+          avatar: new Uint8Array([0, 1, 255]),
+          cursor: expect.any(Cursor),
+          atStart: true,
+          page: "Ada: 9007199254740993 credits",
+          latest: null,
+          reads: 0,
+        });
+        /* oxlint-enable typescript/no-unsafe-assignment */
+        const newHistory = yield* Effect.promise(
+          async () => await browser.query(browserHistory)
+        );
+        const newPages = yield* Effect.promise(
+          async () => await browser.infiniteQuery(browserInfinite)
+        );
+        const newLatest = yield* Effect.promise(
+          async () => await browser.query(browserLatest)
+        );
+        const [newFirst] = newHistory;
+        if (!(newFirst instanceof Profile) || !(newLatest instanceof Profile)) {
+          throw new TypeError("Expected browser-refetched Profile instances");
+        }
+        /* oxlint-disable typescript/no-unsafe-assignment */
+        expect({
+          history: newHistory,
+          summary: newFirst.summary(),
+          avatar: newFirst.avatar,
+          cursor: newPages.pageParams[0],
+          atStart: newPages.pageParams[0]?.isStart(),
+          page: newPages.pages[0]?.rows[0]?.summary(),
+          latest: newLatest.summary(),
+          reads: browserReads,
+        }).toStrictEqual({
+          history: [expect.any(Profile), undefined, null],
+          summary: "Grace: 42 credits",
+          avatar: new Uint8Array([7]),
+          cursor: expect.any(Cursor),
+          atStart: true,
+          page: "Grace: 42 credits",
+          latest: "Grace: 42 credits",
+          reads: 3,
+        });
+        /* oxlint-enable typescript/no-unsafe-assignment */
       })
   );
 });
@@ -402,39 +393,35 @@ describe.each([
             return 0;
           },
         };
-        const queryClient = new QueryClient();
-        try {
-          const result = yield* Effect.promise(
-            async () =>
-              await captureFailure(
-                adapter === "rpc"
-                  ? queryClient.query(rpc.read.queryOptions(policy))
-                  : queryClient.query(http.items.read.queryOptions(policy))
-              )
-          );
-          const expectedAttempts =
-            scenario === "not-found" || scenario === "disabled" ? 1 : 3;
-          expect(attempts[adapter]).toBe(expectedAttempts);
-          const expectedCallbacks = {
-            disabled: { retries: [], delays: [0] },
-            "not-found": { retries: [0], delays: [0] },
-            "eventual-success": { retries: [0, 1], delays: [0, 1] },
-            "retry-exhausted": { retries: [0, 1, 2], delays: [0, 1, 2] },
-          }[scenario];
-          expect(retryCounts).toStrictEqual(expectedCallbacks.retries);
-          expect(delayIndexes).toStrictEqual(expectedCallbacks.delays);
-          if (scenario === "eventual-success") {
-            expect(result).toBe("server");
-          } else {
-            expect(result).toMatchObject({
-              _tag:
-                adapter === "rpc"
-                  ? "EffectRpcQueryError"
-                  : "EffectHttpApiQueryError",
-            });
-          }
-        } finally {
-          queryClient.clear();
+        const queryClient = yield* makeQueryClient();
+        const result = yield* Effect.promise(
+          async () =>
+            await captureFailure(
+              adapter === "rpc"
+                ? queryClient.query(rpc.read.queryOptions(policy))
+                : queryClient.query(http.items.read.queryOptions(policy))
+            )
+        );
+        const expectedAttempts =
+          scenario === "not-found" || scenario === "disabled" ? 1 : 3;
+        expect(attempts[adapter]).toBe(expectedAttempts);
+        const expectedCallbacks = {
+          disabled: { retries: [], delays: [0] },
+          "not-found": { retries: [0], delays: [0] },
+          "eventual-success": { retries: [0, 1], delays: [0, 1] },
+          "retry-exhausted": { retries: [0, 1, 2], delays: [0, 1, 2] },
+        }[scenario];
+        expect(retryCounts).toStrictEqual(expectedCallbacks.retries);
+        expect(delayIndexes).toStrictEqual(expectedCallbacks.delays);
+        if (scenario === "eventual-success") {
+          expect(result).toBe("server");
+        } else {
+          expect(result).toMatchObject({
+            _tag:
+              adapter === "rpc"
+                ? "EffectRpcQueryError"
+                : "EffectHttpApiQueryError",
+          });
         }
       }
     }).pipe(Effect.provide(HttpServer.layerServices))
@@ -484,7 +471,7 @@ it.effect(
         keyPrefix: ["defaults-http"],
       });
       for (const adapter of ["rpc", "http"] as const) {
-        const queryClient = new QueryClient({
+        const queryClient = yield* makeQueryClient({
           defaultOptions: {
             queries: { staleTime: 30_000, gcTime: 600_000, retry: false },
           },
@@ -506,30 +493,8 @@ it.effect(
         queryClient.setQueryDefaults([...leafKey, "query"], {
           staleTime: 120_000,
         });
-        try {
-          expect(
-            yield* Effect.promise(async () =>
-              adapter === "rpc"
-                ? await queryClient.query(
-                    rpc.users.read.queryOptions({ input: { id: 1 } })
-                  )
-                : await queryClient.query(
-                    http.users.read.queryOptions({
-                      input: { params: { id: 1 } },
-                    })
-                  )
-            )
-          ).toBe("server");
-          expect(
-            queryClient.getQueryCache().find({ queryKey: key, exact: true })
-              ?.options
-          ).toMatchObject({
-            staleTime: 120_000,
-            gcTime: 600_000,
-            retry: 2,
-          });
-          queryClient.setQueryData(key, "native");
-          const cached = yield* Effect.promise(async () =>
+        expect(
+          yield* Effect.promise(async () =>
             adapter === "rpc"
               ? await queryClient.query(
                   rpc.users.read.queryOptions({ input: { id: 1 } })
@@ -539,46 +504,64 @@ it.effect(
                     input: { params: { id: 1 } },
                   })
                 )
-          );
-          expect({ data: cached, calls: calls[adapter] }).toStrictEqual({
-            data: "native",
-            calls: 1,
-          });
-          expect(
-            yield* Effect.promise(async () =>
-              adapter === "rpc"
-                ? await queryClient.query(
-                    rpc.users.read.queryOptions({
-                      input: { id: 1 },
-                      staleTime: 0,
-                      retry: false,
-                    })
-                  )
-                : await queryClient.query(
-                    http.users.read.queryOptions({
-                      input: { params: { id: 1 } },
-                      staleTime: 0,
-                      retry: false,
-                    })
-                  )
-            )
-          ).toBe("server");
-          expect({
-            options: queryClient
-              .getQueryCache()
-              .find({ queryKey: key, exact: true })?.options,
-            calls: calls[adapter],
-            data: queryClient.getQueryData(key),
-            entries: queryClient.getQueryCache().getAll().length,
-          }).toMatchObject({
-            options: { staleTime: 0, gcTime: 600_000, retry: false },
-            calls: 2,
-            data: "server",
-            entries: 1,
-          });
-        } finally {
-          queryClient.clear();
-        }
+          )
+        ).toBe("server");
+        expect(
+          queryClient.getQueryCache().find({ queryKey: key, exact: true })
+            ?.options
+        ).toMatchObject({
+          staleTime: 120_000,
+          gcTime: 600_000,
+          retry: 2,
+        });
+        queryClient.setQueryData(key, "native");
+        const cached = yield* Effect.promise(async () =>
+          adapter === "rpc"
+            ? await queryClient.query(
+                rpc.users.read.queryOptions({ input: { id: 1 } })
+              )
+            : await queryClient.query(
+                http.users.read.queryOptions({
+                  input: { params: { id: 1 } },
+                })
+              )
+        );
+        expect({ data: cached, calls: calls[adapter] }).toStrictEqual({
+          data: "native",
+          calls: 1,
+        });
+        expect(
+          yield* Effect.promise(async () =>
+            adapter === "rpc"
+              ? await queryClient.query(
+                  rpc.users.read.queryOptions({
+                    input: { id: 1 },
+                    staleTime: 0,
+                    retry: false,
+                  })
+                )
+              : await queryClient.query(
+                  http.users.read.queryOptions({
+                    input: { params: { id: 1 } },
+                    staleTime: 0,
+                    retry: false,
+                  })
+                )
+          )
+        ).toBe("server");
+        expect({
+          options: queryClient
+            .getQueryCache()
+            .find({ queryKey: key, exact: true })?.options,
+          calls: calls[adapter],
+          data: queryClient.getQueryData(key),
+          entries: queryClient.getQueryCache().getAll().length,
+        }).toMatchObject({
+          options: { staleTime: 0, gcTime: 600_000, retry: false },
+          calls: 2,
+          data: "server",
+          entries: 1,
+        });
       }
     }).pipe(Effect.provide(HttpServer.layerServices))
 );

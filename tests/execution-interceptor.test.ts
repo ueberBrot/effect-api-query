@@ -10,6 +10,7 @@ import {
 } from "#effect-api-query";
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
+import { makeQueryClient } from "./fixtures/query-cache";
 
 it.effect(
   "runs query interceptors for native retry attempts without changing keys or skipToken",
@@ -222,17 +223,11 @@ it.effect("rejects duplicate execution within one mutation attempt", () =>
         ],
       },
     }).mutationOptions;
-    const queryClient = new QueryClient();
-    try {
-      const mutation = new MutationObserver(queryClient, duplicate());
-      yield* Effect.promise(async () => {
-        await expect(mutation.mutate()).rejects.toThrow(
-          "only once per attempt"
-        );
-      });
-      expect(writes).toBe(1);
-    } finally {
-      queryClient.clear();
-    }
+    const queryClient = yield* makeQueryClient();
+    const mutation = new MutationObserver(queryClient, duplicate());
+    yield* Effect.promise(async () => {
+      await expect(mutation.mutate()).rejects.toThrow("only once per attempt");
+    });
+    expect(writes).toBe(1);
   })
 );

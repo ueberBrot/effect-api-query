@@ -25,6 +25,7 @@ import {
 import { captureFailure } from "./fixtures/async";
 import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
 import { makeStubHttpClient } from "./fixtures/http-client";
+import { makeQueryClient } from "./fixtures/query-cache";
 
 const cases = (["global", "prefix"] as const).flatMap((hashing) =>
   (["native", "custom"] as const).flatMap((initialHash) =>
@@ -763,40 +764,36 @@ it.effect(
         keyPrefix: ["indexed-collisions"],
       });
       const options = rpc.watch.streamedOptions({ maxChunks: "unbounded" });
-      const queryClient = new QueryClient({
+      const queryClient = yield* makeQueryClient({
         defaultOptions: { queries: { retry: false } },
       });
       queryClient.setQueryDefaults(["foreign"], {
         queryKeyHashFn: () => "unrelated-constant",
       });
-      try {
-        expect(
-          yield* Effect.promise(async () => await queryClient.query(options))
-        ).toStrictEqual([1]);
-        queryClient.setQueryData(["foreign"], "untouched");
-        expect(
-          yield* Effect.promise(async () => await queryClient.query(options))
-        ).toStrictEqual([1]);
-        const current = queryClient
-          .getQueryCache()
-          .get(hashKey(options.queryKey));
-        if (current !== undefined) {
-          queryClient.getQueryCache().remove(current);
-        }
-        const error = yield* Effect.promise(
-          async () => await captureFailure(queryClient.query(options))
-        );
-        expect(error).toMatchObject({ code: "UnsupportedQueryHash" });
-        expect(
-          queryClient.getQueryCache().get("unrelated-constant")?.state.data
-        ).toBe("untouched");
-        queryClient.removeQueries({ queryKey: ["foreign"] });
-        expect(
-          yield* Effect.promise(async () => await queryClient.query(options))
-        ).toStrictEqual([1]);
-      } finally {
-        queryClient.clear();
+      expect(
+        yield* Effect.promise(async () => await queryClient.query(options))
+      ).toStrictEqual([1]);
+      queryClient.setQueryData(["foreign"], "untouched");
+      expect(
+        yield* Effect.promise(async () => await queryClient.query(options))
+      ).toStrictEqual([1]);
+      const current = queryClient
+        .getQueryCache()
+        .get(hashKey(options.queryKey));
+      if (current !== undefined) {
+        queryClient.getQueryCache().remove(current);
       }
+      const error = yield* Effect.promise(
+        async () => await captureFailure(queryClient.query(options))
+      );
+      expect(error).toMatchObject({ code: "UnsupportedQueryHash" });
+      expect(
+        queryClient.getQueryCache().get("unrelated-constant")?.state.data
+      ).toBe("untouched");
+      queryClient.removeQueries({ queryKey: ["foreign"] });
+      expect(
+        yield* Effect.promise(async () => await queryClient.query(options))
+      ).toStrictEqual([1]);
     })
 );
 

@@ -19,7 +19,7 @@ import { describe, expect } from "vite-plus/test";
 import { configureUtils, createHttpApiQueryUtils } from "#effect-api-query";
 
 import { makeStubHttpClient } from "./fixtures/http-client";
-import { waitForQueryState } from "./fixtures/query-cache.ts";
+import { makeQueryClient, waitForQueryState } from "./fixtures/query-cache.ts";
 
 const api = HttpApi.make("metadata-options").add(
   HttpApiGroup.make("documents").add(
@@ -53,103 +53,99 @@ describe.each([
       const {
         documents: { read },
       } = createHttpApiQueryUtils(api, { client });
-      const queryClient = new QueryClient();
+      const queryClient = yield* makeQueryClient();
       const fetch = async () => await queryClient.query(read.metadataOptions());
-      try {
-        let seedEtag = etag;
-        let seedStatus = 200;
-        const matchingHeaders = {
-          ["__proto__"]: "raw header",
-          "content-type": "application/json",
-          etag,
+      let seedEtag = etag;
+      let seedStatus = 200;
+      const matchingHeaders = {
+        ["__proto__"]: "raw header",
+        "content-type": "application/json",
+        etag,
+      };
+      let initialHeaders = matchingHeaders;
+      if (seed === "accessor") {
+        initialHeaders = {
+          ...matchingHeaders,
+          get etag() {
+            return seedEtag;
+          },
         };
-        let initialHeaders = matchingHeaders;
-        if (seed === "accessor") {
-          initialHeaders = {
-            ...matchingHeaders,
-            get etag() {
-              return seedEtag;
-            },
-          };
-        } else if (seed === "non-enumerable") {
-          initialHeaders = Object.defineProperty(
-            { ...matchingHeaders, extra: "seed" },
-            "__proto__",
-            { enumerable: false }
-          );
-        } else if (seed === "hidden header") {
-          initialHeaders = Object.defineProperty(
-            { ...matchingHeaders },
-            "extra",
-            { value: "seed" }
-          );
-        }
-        const initial = {
-          data: { title },
-          status: 200,
-          headers: Object.freeze(initialHeaders),
-        };
-        if (seed === "live status") {
-          Object.defineProperty(initial, "status", {
-            get: () => seedStatus,
-            enumerable: true,
-          });
-        } else if (seed === "unused getter") {
-          Object.defineProperty(initial, "extra", {
-            get: () => {
-              throw new Error("Unused seed getter");
-            },
-            enumerable: true,
-          });
-        }
-        queryClient.setQueryData(read.metadataKey(), Object.freeze(initial));
-        const first = yield* Effect.promise(fetch);
-        seedEtag = "changed";
-        seedStatus = 203;
-        const seeded = queryClient.getQueryData(read.metadataKey());
-        expect({
-          ownHeader: Object.hasOwn(first.headers, "__proto__"),
-          headers: seeded?.headers,
-          extra: seeded?.headers["extra"],
-          status: seeded?.status,
-          dataShared: seeded?.data === initial.data,
-        }).toStrictEqual({
-          ownHeader: true,
-          headers: first.headers,
-          extra: undefined,
-          status: 200,
-          dataShared: true,
-        });
-
-        etag = "second";
-        yield* Effect.promise(fetch);
-        const refreshed = queryClient.getQueryData(read.metadataKey());
-        expect(refreshed?.headers).toStrictEqual({
-          ["__proto__"]: "raw header",
-          "content-type": "application/json",
-          etag: "second",
-        });
-        expect({
-          headersFrozen: Object.isFrozen(refreshed?.headers),
-          envelopeFrozen: Object.isFrozen(refreshed),
-          dataShared: refreshed?.data === seeded?.data,
-        }).toStrictEqual({
-          headersFrozen: true,
-          envelopeFrozen: true,
-          dataShared: true,
-        });
-
-        yield* Effect.promise(fetch);
-        expect(queryClient.getQueryData(read.metadataKey())).toBe(refreshed);
-
-        title = "updated document";
-        yield* Effect.promise(fetch);
-        expect(queryClient.getQueryData(read.metadataKey())?.headers).toBe(
-          refreshed?.headers
+      } else if (seed === "non-enumerable") {
+        initialHeaders = Object.defineProperty(
+          { ...matchingHeaders, extra: "seed" },
+          "__proto__",
+          { enumerable: false }
         );
-      } finally {
-        queryClient.clear();
+      } else if (seed === "hidden header") {
+        initialHeaders = Object.defineProperty(
+          { ...matchingHeaders },
+          "extra",
+          { value: "seed" }
+        );
       }
+      const initial = {
+        data: { title },
+        status: 200,
+        headers: Object.freeze(initialHeaders),
+      };
+      if (seed === "live status") {
+        Object.defineProperty(initial, "status", {
+          get: () => seedStatus,
+          enumerable: true,
+        });
+      } else if (seed === "unused getter") {
+        Object.defineProperty(initial, "extra", {
+          get: () => {
+            throw new Error("Unused seed getter");
+          },
+          enumerable: true,
+        });
+      }
+      queryClient.setQueryData(read.metadataKey(), Object.freeze(initial));
+      const first = yield* Effect.promise(fetch);
+      seedEtag = "changed";
+      seedStatus = 203;
+      const seeded = queryClient.getQueryData(read.metadataKey());
+      expect({
+        ownHeader: Object.hasOwn(first.headers, "__proto__"),
+        headers: seeded?.headers,
+        extra: seeded?.headers["extra"],
+        status: seeded?.status,
+        dataShared: seeded?.data === initial.data,
+      }).toStrictEqual({
+        ownHeader: true,
+        headers: first.headers,
+        extra: undefined,
+        status: 200,
+        dataShared: true,
+      });
+
+      etag = "second";
+      yield* Effect.promise(fetch);
+      const refreshed = queryClient.getQueryData(read.metadataKey());
+      expect(refreshed?.headers).toStrictEqual({
+        ["__proto__"]: "raw header",
+        "content-type": "application/json",
+        etag: "second",
+      });
+      expect({
+        headersFrozen: Object.isFrozen(refreshed?.headers),
+        envelopeFrozen: Object.isFrozen(refreshed),
+        dataShared: refreshed?.data === seeded?.data,
+      }).toStrictEqual({
+        headersFrozen: true,
+        envelopeFrozen: true,
+        dataShared: true,
+      });
+
+      yield* Effect.promise(fetch);
+      expect(queryClient.getQueryData(read.metadataKey())).toBe(refreshed);
+
+      title = "updated document";
+      yield* Effect.promise(fetch);
+      expect(queryClient.getQueryData(read.metadataKey())?.headers).toBe(
+        refreshed?.headers
+      );
     })
   );
 });
@@ -380,7 +376,7 @@ describe.each([
           keyPrefix: ["intercepted-metadata"],
         });
         let sharingCalls = 0;
-        const queryClient = new QueryClient({
+        const queryClient = yield* makeQueryClient({
           defaultOptions: {
             queries: {
               structuralSharing: (_previous, data) => {
@@ -434,65 +430,61 @@ describe.each([
             ],
           },
         }).metadataOptions;
-        try {
-          const result = yield* Effect.promise(
-            async () => await queryClient.query(read())
-          );
-          expect({
-            status: result.status,
-            sameData: result.data === data,
-            envelopeFrozen: Object.isFrozen(result),
-            headersFrozen: Object.isFrozen(result.headers),
-            sourceFrozen: Object.isFrozen(replacement),
-            sourceHeadersFrozen: Object.isFrozen(sourceHeaders),
-            dataFrozen: Object.isFrozen(data),
-          }).toStrictEqual({
-            status: 200,
-            sameData: true,
-            envelopeFrozen: true,
-            headersFrozen: true,
-            sourceFrozen: false,
-            sourceHeadersFrozen: false,
-            dataFrozen: false,
-          });
-          sourceHeaders.etag = "changed";
-          expect(result.headers).toStrictEqual({ etag: "intercepted" });
-          const fetched = queryClient.getQueryData(
-            http.documents.read.metadataKey()
-          );
-          expect({
-            status: fetched?.status,
-            sameData: fetched?.data === data,
-            etag: fetched?.headers["etag"],
-            extra: fetched?.headers["extra"],
-            imperativeExtra: result.headers["extra"],
-            sharingCalls,
-            envelopeFrozen: Object.isFrozen(fetched),
-            headersFrozen: Object.isFrozen(fetched?.headers),
-          }).toStrictEqual({
-            status: 211,
-            sameData: true,
-            etag: "intercepted",
-            extra: undefined,
-            imperativeExtra: undefined,
-            sharingCalls: 1,
-            envelopeFrozen: true,
-            headersFrozen: true,
-          });
-          queryClient.setQueryData(http.documents.read.metadataKey(), {
-            data: { title: "manual" },
-            status: 207,
-            headers: {},
-          });
-          expect({
-            sharingCalls,
-            cachedFrozen: Object.isFrozen(
-              queryClient.getQueryData(http.documents.read.metadataKey())
-            ),
-          }).toStrictEqual({ sharingCalls: 1, cachedFrozen: false });
-        } finally {
-          queryClient.clear();
-        }
+        const result = yield* Effect.promise(
+          async () => await queryClient.query(read())
+        );
+        expect({
+          status: result.status,
+          sameData: result.data === data,
+          envelopeFrozen: Object.isFrozen(result),
+          headersFrozen: Object.isFrozen(result.headers),
+          sourceFrozen: Object.isFrozen(replacement),
+          sourceHeadersFrozen: Object.isFrozen(sourceHeaders),
+          dataFrozen: Object.isFrozen(data),
+        }).toStrictEqual({
+          status: 200,
+          sameData: true,
+          envelopeFrozen: true,
+          headersFrozen: true,
+          sourceFrozen: false,
+          sourceHeadersFrozen: false,
+          dataFrozen: false,
+        });
+        sourceHeaders.etag = "changed";
+        expect(result.headers).toStrictEqual({ etag: "intercepted" });
+        const fetched = queryClient.getQueryData(
+          http.documents.read.metadataKey()
+        );
+        expect({
+          status: fetched?.status,
+          sameData: fetched?.data === data,
+          etag: fetched?.headers["etag"],
+          extra: fetched?.headers["extra"],
+          imperativeExtra: result.headers["extra"],
+          sharingCalls,
+          envelopeFrozen: Object.isFrozen(fetched),
+          headersFrozen: Object.isFrozen(fetched?.headers),
+        }).toStrictEqual({
+          status: 211,
+          sameData: true,
+          etag: "intercepted",
+          extra: undefined,
+          imperativeExtra: undefined,
+          sharingCalls: 1,
+          envelopeFrozen: true,
+          headersFrozen: true,
+        });
+        queryClient.setQueryData(http.documents.read.metadataKey(), {
+          data: { title: "manual" },
+          status: 207,
+          headers: {},
+        });
+        expect({
+          sharingCalls,
+          cachedFrozen: Object.isFrozen(
+            queryClient.getQueryData(http.documents.read.metadataKey())
+          ),
+        }).toStrictEqual({ sharingCalls: 1, cachedFrozen: false });
       })
     );
   }

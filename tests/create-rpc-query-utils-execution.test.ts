@@ -21,6 +21,7 @@ import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 import { captureFailure } from "./fixtures/async";
 import { group, makeClient, makeRpcTestClient } from "./fixtures/effect-rpc";
 import { fakeFlatClient } from "./fixtures/fake-clients";
+import { makeQueryClient } from "./fixtures/query-cache";
 
 describe("createRpcQueryUtils execution boundaries", () => {
   it("reports a client result that is not an Effect as an execution failure", async () => {
@@ -252,7 +253,7 @@ describe("createRpcQueryUtils execution boundaries", () => {
             return { cursor };
           }),
       });
-      const queryClient = new QueryClient();
+      const queryClient = yield* makeQueryClient();
       const utils = createRpcQueryUtils(pagesGroup, {
         client,
         keyPrefix: ["null-cursor"],
@@ -266,18 +267,14 @@ describe("createRpcQueryUtils execution boundaries", () => {
         pages: [{ cursor: null }],
         pageParams: [null],
       });
-      try {
-        const result = yield* Effect.promise(
-          async () => await queryClient.infiniteQuery(options)
-        );
-        expect(result).toStrictEqual({
-          pages: [{ cursor: null }],
-          pageParams: [null],
-        });
-        expect(executedCursors).toStrictEqual([null]);
-      } finally {
-        queryClient.clear();
-      }
+      const result = yield* Effect.promise(
+        async () => await queryClient.infiniteQuery(options)
+      );
+      expect(result).toStrictEqual({
+        pages: [{ cursor: null }],
+        pageParams: [null],
+      });
+      expect(executedCursors).toStrictEqual([null]);
     })
   );
 

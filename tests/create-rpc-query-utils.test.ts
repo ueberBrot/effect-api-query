@@ -24,6 +24,7 @@ import {
 } from "#effect-api-query";
 
 import { group, makeClient, makeRpcTestClient } from "./fixtures/effect-rpc";
+import { makeQueryClient } from "./fixtures/query-cache";
 
 describe(createRpcQueryUtils, () => {
   it.effect(
@@ -484,40 +485,36 @@ describe(createRpcQueryUtils, () => {
             Effect.provide(group.toLayer(handlers))
           );
           const utils = createRpcQueryUtils(group, { client: objectClient });
-          const queryClient = new QueryClient();
-          try {
-            const user = yield* Effect.promise(
-              async () =>
-                await queryClient.query(
-                  utils.users.get.queryOptions({ input: { id: 3 } })
-                )
-            );
-            const mutation = new MutationObserver(
-              queryClient,
-              utils.users.get.mutationOptions()
-            );
-            const mutated = yield* Effect.promise(
-              async () => await mutation.mutate({ id: 4, locale: "fr" })
-            );
-            const chunks = yield* Effect.promise(
-              async () =>
-                await queryClient.query(
-                  utils.events.watch.streamedOptions({ maxChunks: 10 })
-                )
-            );
-            const live = yield* Effect.promise(
-              async () =>
-                await queryClient.query(utils.events.watch.liveOptions())
-            );
-            expect({ user, mutated, chunks, live }).toStrictEqual({
-              user: { id: 3, locale: "en", name: "Ada" },
-              mutated: { id: 4, locale: "fr", name: "Ada" },
-              chunks: ["one", "two"],
-              live: "two",
-            });
-          } finally {
-            queryClient.clear();
-          }
+          const queryClient = yield* makeQueryClient();
+          const user = yield* Effect.promise(
+            async () =>
+              await queryClient.query(
+                utils.users.get.queryOptions({ input: { id: 3 } })
+              )
+          );
+          const mutation = new MutationObserver(
+            queryClient,
+            utils.users.get.mutationOptions()
+          );
+          const mutated = yield* Effect.promise(
+            async () => await mutation.mutate({ id: 4, locale: "fr" })
+          );
+          const chunks = yield* Effect.promise(
+            async () =>
+              await queryClient.query(
+                utils.events.watch.streamedOptions({ maxChunks: 10 })
+              )
+          );
+          const live = yield* Effect.promise(
+            async () =>
+              await queryClient.query(utils.events.watch.liveOptions())
+          );
+          expect({ user, mutated, chunks, live }).toStrictEqual({
+            user: { id: 3, locale: "en", name: "Ada" },
+            mutated: { id: 4, locale: "fr", name: "Ada" },
+            chunks: ["one", "two"],
+            live: "two",
+          });
 
           const smallGroup = RpcGroup.make(
             Rpc.make("ping.run", { success: Schema.String })

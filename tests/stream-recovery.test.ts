@@ -21,6 +21,7 @@ import type { StreamConnectionState } from "#effect-api-query/advanced";
 import { captureFailure } from "./fixtures/async";
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
 import { fakeFlatClient } from "./fixtures/fake-clients";
+import { makeQueryClient } from "./fixtures/query-cache";
 
 it.effect(
   "closes each recovery attempt before reconnecting and closes the active attempt when the consumer stops",
@@ -429,26 +430,22 @@ it.effect(
         input: { feed: "news" },
         retry: false,
       });
-      const queryClient = new QueryClient();
-      try {
-        expect(
-          yield* Effect.promise(async () => await queryClient.query(options))
-        ).toStrictEqual([1, 2, 3]);
-        expect(cursors).toStrictEqual([0, 2]);
-        expect(
-          queryClient
-            .getQueryCache()
-            .getAll()
-            .map((query) => query.queryKey)
-        ).toStrictEqual([
-          rpc.watch.streamedKey({
-            input: { feed: "news" },
-            maxChunks: "unbounded",
-          }),
-        ]);
-      } finally {
-        queryClient.clear();
-      }
+      const queryClient = yield* makeQueryClient();
+      expect(
+        yield* Effect.promise(async () => await queryClient.query(options))
+      ).toStrictEqual([1, 2, 3]);
+      expect(cursors).toStrictEqual([0, 2]);
+      expect(
+        queryClient
+          .getQueryCache()
+          .getAll()
+          .map((query) => query.queryKey)
+      ).toStrictEqual([
+        rpc.watch.streamedKey({
+          input: { feed: "news" },
+          maxChunks: "unbounded",
+        }),
+      ]);
     })
 );
 

@@ -1,5 +1,5 @@
 import { it } from "@effect/vitest";
-import { dehydrate, hydrate, QueryClient } from "@tanstack/query-core";
+import { dehydrate, hydrate } from "@tanstack/query-core";
 import { QueryClientProvider, useSuspenseQuery } from "@tanstack/react-query";
 import { Effect, Schema, SchemaTransformation, Stream } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
@@ -20,6 +20,7 @@ import {
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
 import { makeUnusedHttpClient } from "./fixtures/http-client";
+import { makeQueryClient } from "./fixtures/query-cache";
 
 it.effect("reuses a loader selection across independent hydrated owners", () =>
   Effect.gen(function* hydrateIndependentOwners() {
@@ -56,69 +57,64 @@ it.effect("reuses a loader selection across independent hydrated owners", () =>
     const selection = { id: 7 };
     const descriptor = loader.capture(selection);
     selection.id = 99;
-    const serverCache = new QueryClient();
-    const browserCache = new QueryClient();
-    try {
-      const bound = loader.bind(descriptor);
-      yield* Effect.promise(
-        async () =>
-          await serverCache.query(
-            bound.leaf.queryOptions({ input: bound.input, staleTime: Infinity })
-          )
-      );
-      const wire = JSON.stringify({
-        descriptor,
-        state: dehydrate(serverCache),
-      });
-      // oxlint-disable-next-line typescript/no-unsafe-assignment
-      const transferred: {
-        readonly descriptor: unknown;
-        readonly state: ReturnType<typeof dehydrate>;
-      } = JSON.parse(wire);
-      hydrate(browserCache, transferred.state);
-      const received = component.bind(transferred.descriptor);
-      const value = yield* Effect.promise(
-        async () =>
-          await browserCache.query(
-            received.leaf.queryOptions({
-              input: received.input,
-              staleTime: Infinity,
-            })
-          )
-      );
-      expect(value).toBe(7);
-      const Component = () => {
-        const { data } = useSuspenseQuery(
+    const serverCache = yield* makeQueryClient();
+    const browserCache = yield* makeQueryClient();
+    const bound = loader.bind(descriptor);
+    yield* Effect.promise(
+      async () =>
+        await serverCache.query(
+          bound.leaf.queryOptions({ input: bound.input, staleTime: Infinity })
+        )
+    );
+    const wire = JSON.stringify({
+      descriptor,
+      state: dehydrate(serverCache),
+    });
+    // oxlint-disable-next-line typescript/no-unsafe-assignment
+    const transferred: {
+      readonly descriptor: unknown;
+      readonly state: ReturnType<typeof dehydrate>;
+    } = JSON.parse(wire);
+    hydrate(browserCache, transferred.state);
+    const received = component.bind(transferred.descriptor);
+    const value = yield* Effect.promise(
+      async () =>
+        await browserCache.query(
           received.leaf.queryOptions({
             input: received.input,
             staleTime: Infinity,
           })
-        );
-        return createElement("span", null, data);
-      };
-      expect(
-        renderToString(
-          createElement(
-            QueryClientProvider,
-            { client: browserCache },
-            createElement(Component)
+        )
+    );
+    expect(value).toBe(7);
+    const Component = () => {
+      const { data } = useSuspenseQuery(
+        received.leaf.queryOptions({
+          input: received.input,
+          staleTime: Infinity,
+        })
+      );
+      return createElement("span", null, data);
+    };
+    expect(
+      renderToString(
+        createElement(
+          QueryClientProvider,
+          { client: browserCache },
+          createElement(Component)
+        )
+      )
+    ).toBe("<span>7</span>");
+    expect(browserFetches).toBe(0);
+    expect(
+      yield* Effect.promise(
+        async () =>
+          await browserCache.query(
+            browser.read.queryOptions({ input: selection })
           )
-        )
-      ).toBe("<span>7</span>");
-      expect(browserFetches).toBe(0);
-      expect(
-        yield* Effect.promise(
-          async () =>
-            await browserCache.query(
-              browser.read.queryOptions({ input: selection })
-            )
-        )
-      ).toBe(99);
-      expect(browserFetches).toBe(1);
-    } finally {
-      serverCache.clear();
-      browserCache.clear();
-    }
+      )
+    ).toBe(99);
+    expect(browserFetches).toBe(1);
   })
 );
 
@@ -216,20 +212,16 @@ it.effect("transfers rich decoded input with an explicit codec", () =>
     expect(descriptor.input).toStrictEqual({ id: "23" });
     const wire = JSON.stringify(descriptor);
     const bound = registration.bind(JSON.parse(wire));
-    const cache = new QueryClient();
-    try {
-      expect(
-        yield* Effect.promise(
-          async () =>
-            await cache.query(bound.leaf.queryOptions({ input: bound.input }))
-        )
-      ).toBe("23");
-      expect(bound.leaf.queryKey({ input: bound.input })).toStrictEqual(
-        rpc.read.queryKey({ input: { id: 23n } })
-      );
-    } finally {
-      cache.clear();
-    }
+    const cache = yield* makeQueryClient();
+    expect(
+      yield* Effect.promise(
+        async () =>
+          await cache.query(bound.leaf.queryOptions({ input: bound.input }))
+      )
+    ).toBe("23");
+    expect(bound.leaf.queryKey({ input: bound.input })).toStrictEqual(
+      rpc.read.queryKey({ input: { id: 23n } })
+    );
   })
 );
 
@@ -262,18 +254,14 @@ it.effect(
       });
       const bound = registration.bind(registration.capture());
       const options = bound.leaf.liveOptions({ staleTime: Infinity });
-      const cache = new QueryClient();
-      try {
-        expect(bound.input).toBeUndefined();
-        expect(
-          yield* Effect.promise(
-            async () => await fetchStreamSnapshot(cache, options)
-          )
-        ).toBe(1);
-        expect(bound.prefix).toStrictEqual([...rpc.watch.key(), "live"]);
-      } finally {
-        cache.clear();
-      }
+      const cache = yield* makeQueryClient();
+      expect(bound.input).toBeUndefined();
+      expect(
+        yield* Effect.promise(
+          async () => await fetchStreamSnapshot(cache, options)
+        )
+      ).toBe(1);
+      expect(bound.prefix).toStrictEqual([...rpc.watch.key(), "live"]);
     })
 );
 

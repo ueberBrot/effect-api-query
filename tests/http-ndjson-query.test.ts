@@ -25,7 +25,7 @@ import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
 import { captureFailure } from "./fixtures/async.ts";
 import { makeStubHttpClient } from "./fixtures/http-client";
-import { waitForQueryState } from "./fixtures/query-cache.ts";
+import { makeQueryClient, waitForQueryState } from "./fixtures/query-cache.ts";
 
 const Record = Schema.Struct({ id: Schema.FiniteFromString });
 class RecordScale extends Context.Service<
@@ -99,22 +99,17 @@ it.effect(
           Context.make(RecordScale, { factor: 3 })
         ),
       });
-      const queryClient = new QueryClient();
-      try {
-        expect(
-          yield* Effect.promise(
-            async () =>
-              await queryClient.query(http.records.watch.liveOptions())
-          )
-        ).toStrictEqual(
-          HttpApiSchema.withHeaders({
-            body: { id: 6 },
-            headers: { "x-version": 12 },
-          })
-        );
-      } finally {
-        queryClient.clear();
-      }
+      const queryClient = yield* makeQueryClient();
+      expect(
+        yield* Effect.promise(
+          async () => await queryClient.query(http.records.watch.liveOptions())
+        )
+      ).toStrictEqual(
+        HttpApiSchema.withHeaders({
+          body: { id: 6 },
+          headers: { "x-version": 12 },
+        })
+      );
     })
 );
 
@@ -127,39 +122,34 @@ it.effect("preserves decoded NDJSON header wrappers in both views", () =>
       client,
       keyPrefix: ["headers"],
     });
-    const queryClient = new QueryClient();
-    try {
-      expect(
-        yield* Effect.promise(
-          async () =>
-            await queryClient.query(
-              http.records.wrapped.streamedOptions({ maxChunks: "unbounded" })
-            )
-        )
-      ).toStrictEqual([
-        HttpApiSchema.withHeaders({
-          body: { id: 1 },
-          headers: { "x-version": 4 },
-        }),
-        HttpApiSchema.withHeaders({
-          body: { id: 2 },
-          headers: { "x-version": 4 },
-        }),
-      ]);
-      expect(
-        yield* Effect.promise(
-          async () =>
-            await queryClient.query(http.records.wrapped.liveOptions())
-        )
-      ).toStrictEqual(
-        HttpApiSchema.withHeaders({
-          body: { id: 2 },
-          headers: { "x-version": 4 },
-        })
-      );
-    } finally {
-      queryClient.clear();
-    }
+    const queryClient = yield* makeQueryClient();
+    expect(
+      yield* Effect.promise(
+        async () =>
+          await queryClient.query(
+            http.records.wrapped.streamedOptions({ maxChunks: "unbounded" })
+          )
+      )
+    ).toStrictEqual([
+      HttpApiSchema.withHeaders({
+        body: { id: 1 },
+        headers: { "x-version": 4 },
+      }),
+      HttpApiSchema.withHeaders({
+        body: { id: 2 },
+        headers: { "x-version": 4 },
+      }),
+    ]);
+    expect(
+      yield* Effect.promise(
+        async () => await queryClient.query(http.records.wrapped.liveOptions())
+      )
+    ).toStrictEqual(
+      HttpApiSchema.withHeaders({
+        body: { id: 2 },
+        headers: { "x-version": 4 },
+      })
+    );
   })
 );
 
@@ -184,7 +174,7 @@ describe.each(
           keyPrefix: ["decode", view, tag],
         });
         const input = { query: { channel: "news" } };
-        const queryClient = new QueryClient({
+        const queryClient = yield* makeQueryClient({
           defaultOptions: { queries: { retry: false } },
         });
         const options =
@@ -195,40 +185,36 @@ describe.each(
                 maxChunks: 2,
                 publicationBatchSize: 3,
               });
-        try {
-          const error = yield* Effect.promise(
-            async () =>
-              await captureFailure(
-                view === "live"
-                  ? queryClient.query(http.records.watch.liveOptions({ input }))
-                  : queryClient.query(
-                      http.records.watch.streamedOptions({
-                        input,
-                        maxChunks: 2,
-                        publicationBatchSize: 3,
-                      })
-                    )
-              )
-          );
-          expect(error).toMatchObject({
-            _tag: "EffectHttpApiQueryError",
-            apiId: "ndjson-views",
-            endpoint: "watch",
-            operation: view,
-          });
-          if (!isEffectHttpApiQueryError(error)) {
-            throw new TypeError("Expected an HTTP execution error");
-          }
-          expect(error.cause.reasons[0]).toMatchObject({
-            _tag: "Fail",
-            error: { _tag: tag },
-          });
-          expect(queryClient.getQueryData(options.queryKey)).toStrictEqual(
-            view === "live" ? { id: 2 } : [{ id: 1 }, { id: 2 }]
-          );
-        } finally {
-          queryClient.clear();
+        const error = yield* Effect.promise(
+          async () =>
+            await captureFailure(
+              view === "live"
+                ? queryClient.query(http.records.watch.liveOptions({ input }))
+                : queryClient.query(
+                    http.records.watch.streamedOptions({
+                      input,
+                      maxChunks: 2,
+                      publicationBatchSize: 3,
+                    })
+                  )
+            )
+        );
+        expect(error).toMatchObject({
+          _tag: "EffectHttpApiQueryError",
+          apiId: "ndjson-views",
+          endpoint: "watch",
+          operation: view,
+        });
+        if (!isEffectHttpApiQueryError(error)) {
+          throw new TypeError("Expected an HTTP execution error");
         }
+        expect(error.cause.reasons[0]).toMatchObject({
+          _tag: "Fail",
+          error: { _tag: tag },
+        });
+        expect(queryClient.getQueryData(options.queryKey)).toStrictEqual(
+          view === "live" ? { id: 2 } : [{ id: 1 }, { id: 2 }]
+        );
       })
     );
   }
@@ -243,35 +229,31 @@ it.effect(
         client,
         keyPrefix: ["empty"],
       });
-      const queryClient = new QueryClient({
+      const queryClient = yield* makeQueryClient({
         defaultOptions: { queries: { retry: false } },
       });
       const input = { query: { channel: "empty" } };
-      try {
-        expect(
-          yield* Effect.promise(
-            async () =>
-              await queryClient.query(
-                http.records.watch.streamedOptions({ input, maxChunks: 2 })
-              )
-          )
-        ).toStrictEqual([]);
-        const error = yield* Effect.promise(
+      expect(
+        yield* Effect.promise(
           async () =>
-            await captureFailure(
-              queryClient.query(http.records.watch.liveOptions({ input }))
+            await queryClient.query(
+              http.records.watch.streamedOptions({ input, maxChunks: 2 })
             )
-        );
-        expect(error).toMatchObject({
-          _tag: "EffectHttpApiQueryEmptyStreamError",
-          apiId: "ndjson-views",
-          groupId: "records",
-          endpoint: "watch",
-          operation: "live",
-        });
-      } finally {
-        queryClient.clear();
-      }
+        )
+      ).toStrictEqual([]);
+      const error = yield* Effect.promise(
+        async () =>
+          await captureFailure(
+            queryClient.query(http.records.watch.liveOptions({ input }))
+          )
+      );
+      expect(error).toMatchObject({
+        _tag: "EffectHttpApiQueryEmptyStreamError",
+        apiId: "ndjson-views",
+        groupId: "records",
+        endpoint: "watch",
+        operation: "live",
+      });
     })
 );
 
@@ -296,30 +278,26 @@ it.effect("appends bounded NDJSON history through native QueryClient", () =>
     );
     const input = { query: { channel: "news" } };
     const options = http.records.watch.streamedOptions({ input });
-    const queryClient = new QueryClient();
+    const queryClient = yield* makeQueryClient();
     const publications: unknown[] = [];
-    try {
-      yield* Effect.promise(async () => await queryClient.query(options));
-      const stop = queryClient.getQueryCache().subscribe((event) => {
-        if (event.type === "updated" && event.action.type === "success") {
-          publications.push(event.query.state.data);
-        }
-      });
-      try {
-        const result = yield* Effect.promise(
-          async () => await queryClient.query(options)
-        );
-        const expected = [{ id: 2 }, { id: 3 }];
-        expect(result).toStrictEqual(expected);
-        expect(
-          queryClient.getQueryData(http.records.watch.streamedKey({ input }))
-        ).toStrictEqual(expected);
-        expect(publications).toContainEqual(expected);
-      } finally {
-        stop();
+    yield* Effect.promise(async () => await queryClient.query(options));
+    const stop = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type === "updated" && event.action.type === "success") {
+        publications.push(event.query.state.data);
       }
+    });
+    try {
+      const result = yield* Effect.promise(
+        async () => await queryClient.query(options)
+      );
+      const expected = [{ id: 2 }, { id: 3 }];
+      expect(result).toStrictEqual(expected);
+      expect(
+        queryClient.getQueryData(http.records.watch.streamedKey({ input }))
+      ).toStrictEqual(expected);
+      expect(publications).toContainEqual(expected);
     } finally {
-      queryClient.clear();
+      stop();
     }
   })
 );
@@ -433,42 +411,38 @@ it.effect("caches decoded NDJSON records in accumulated and live views", () =>
       client,
       keyPrefix: ["ndjson"],
     });
-    const queryClient = new QueryClient({
+    const queryClient = yield* makeQueryClient({
       defaultOptions: { queries: { retry: false } },
     });
     const input = { query: { channel: "news" } };
-    try {
-      expect(
-        yield* Effect.promise(
-          async () =>
-            await queryClient.query(
-              http.records.watch.streamedOptions({ input, maxChunks: 2 })
-            )
-        )
-      ).toStrictEqual([{ id: 2 }, { id: 3 }]);
-      expect(
-        yield* Effect.promise(
-          async () =>
-            await queryClient.query(http.records.watch.liveOptions({ input }))
-        )
-      ).toStrictEqual({ id: 3 });
-      expect(
-        http.records.watch.streamedKey({ input, maxChunks: 2 })
-      ).toStrictEqual([
-        ...http.records.watch.key(),
-        "streamed",
-        { query: { channel: "news" } },
-        { maxChunks: 2, refetchMode: "reset" },
-      ]);
-      expect(http.records.watch.liveKey({ input })).toStrictEqual([
-        ...http.records.watch.key(),
-        "live",
-        { query: { channel: "news" } },
-        {},
-      ]);
-    } finally {
-      queryClient.clear();
-    }
+    expect(
+      yield* Effect.promise(
+        async () =>
+          await queryClient.query(
+            http.records.watch.streamedOptions({ input, maxChunks: 2 })
+          )
+      )
+    ).toStrictEqual([{ id: 2 }, { id: 3 }]);
+    expect(
+      yield* Effect.promise(
+        async () =>
+          await queryClient.query(http.records.watch.liveOptions({ input }))
+      )
+    ).toStrictEqual({ id: 3 });
+    expect(
+      http.records.watch.streamedKey({ input, maxChunks: 2 })
+    ).toStrictEqual([
+      ...http.records.watch.key(),
+      "streamed",
+      { query: { channel: "news" } },
+      { maxChunks: 2, refetchMode: "reset" },
+    ]);
+    expect(http.records.watch.liveKey({ input })).toStrictEqual([
+      ...http.records.watch.key(),
+      "live",
+      { query: { channel: "news" } },
+      {},
+    ]);
   })
 );
 

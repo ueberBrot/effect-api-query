@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 
 import { NodeHttpServer } from "@effect/platform-node";
-import { CancelledError, QueryClient } from "@tanstack/query-core";
+import { CancelledError } from "@tanstack/query-core";
 import { Cause, Deferred, Effect, Exit, Predicate, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import {
@@ -16,6 +16,7 @@ import { createHttpApiQueryUtils } from "#effect-api-query";
 import type { RunPromiseExit } from "#effect-api-query";
 
 import { captureFailure } from "./fixtures/async";
+import { makeQueryClient } from "./fixtures/query-cache";
 
 const Api = HttpApi.make("transport").add(
   HttpApiGroup.make("pages").add(
@@ -65,12 +66,7 @@ describe("HTTP transport cancellation", () => {
           if (address === null || Predicate.isString(address)) {
             throw new Error("Expected TCP address");
           }
-          const queryClient = new QueryClient();
-          yield* Effect.addFinalizer(() =>
-            Effect.sync(() => {
-              queryClient.clear();
-            })
-          );
+          const queryClient = yield* makeQueryClient();
           const client = yield* HttpApiClient.make(Api, {
             baseUrl: `http://127.0.0.1:${address.port}`,
           }).pipe(Effect.provide(FetchHttpClient.layer));

@@ -25,7 +25,7 @@ import {
   makeObjectRpcTestClient,
   makeRpcTestClient,
 } from "./fixtures/effect-rpc";
-import { waitForQueryState } from "./fixtures/query-cache";
+import { makeQueryClient, waitForQueryState } from "./fixtures/query-cache";
 
 it.effect(
   "shares queried data with direct QueryClient consumers and typed updates",
@@ -571,7 +571,7 @@ for (const abortFrom of ["fiber", "caller"] as const) {
     () => {
       const controller = new AbortController();
       return Effect.gen(function* abortSnapshot() {
-        const client = new QueryClient();
+        const client = yield* makeQueryClient();
         const reason = new Error("capture stopped");
         const started = yield* Deferred.make<boolean>();
         const cleaned = yield* Deferred.make<boolean>();
@@ -592,24 +592,20 @@ for (const abortFrom of ["fiber", "caller"] as const) {
         const fiber = yield* Effect.forkChild(
           capture.pipe(Effect.provideService(QueryClientService, client))
         );
-        try {
-          yield* Deferred.await(started);
-          if (abortFrom === "fiber") {
-            yield* Fiber.interrupt(fiber);
-            expect(controller.signal.aborted).toBe(false);
-          } else {
-            controller.abort(reason);
-            const failure = yield* Fiber.join(fiber).pipe(Effect.flip);
-            expect(failure).toBeInstanceOf(QueryClientOperationError);
-            expect(failure.cause).toBe(reason);
-          }
-          yield* Deferred.await(cleaned);
-          expect(client.getQueryState(options.queryKey)?.fetchStatus).toBe(
-            "idle"
-          );
-        } finally {
-          client.clear();
+        yield* Deferred.await(started);
+        if (abortFrom === "fiber") {
+          yield* Fiber.interrupt(fiber);
+          expect(controller.signal.aborted).toBe(false);
+        } else {
+          controller.abort(reason);
+          const failure = yield* Fiber.join(fiber).pipe(Effect.flip);
+          expect(failure).toBeInstanceOf(QueryClientOperationError);
+          expect(failure.cause).toBe(reason);
         }
+        yield* Deferred.await(cleaned);
+        expect(client.getQueryState(options.queryKey)?.fetchStatus).toBe(
+          "idle"
+        );
       });
     }
   );
@@ -664,7 +660,7 @@ for (const operation of ["invalidate", "refetch", "reset"] as const) {
 
 it.effect("cancels and removes only the matching cache entry", () =>
   Effect.gen(function* cancelAndRemove() {
-    const client = new QueryClient();
+    const client = yield* makeQueryClient();
     const queryKey = ["cancel-me"] as const;
     const started = yield* Deferred.make<boolean>();
     const run = Effect.runPromiseWith(yield* Effect.context());
@@ -676,25 +672,21 @@ it.effect("cancels and removes only the matching cache entry", () =>
           { signal }
         ),
     };
-    try {
-      yield* Effect.gen(function* cancel() {
-        yield* queryEffects.setData<number>(["keep-me"], 1);
-        const waiter = yield* Effect.forkChild(
-          queryEffects.query(options).pipe(Effect.flip)
-        );
-        yield* Deferred.await(started);
-        yield* queryEffects.cancel({ queryKey });
-        const failure = yield* Fiber.join(waiter);
-        expect(failure.cause).toBeInstanceOf(CancelledError);
-        expect((yield* queryEffects.getState(queryKey))?.fetchStatus).toBe(
-          "idle"
-        );
-        yield* queryEffects.remove({ queryKey });
-        expect(yield* queryEffects.getState(queryKey)).toBeUndefined();
-        expect(yield* queryEffects.getData(["keep-me"])).toBe(1);
-      }).pipe(Effect.provideService(QueryClientService, client));
-    } finally {
-      client.clear();
-    }
+    yield* Effect.gen(function* cancel() {
+      yield* queryEffects.setData<number>(["keep-me"], 1);
+      const waiter = yield* Effect.forkChild(
+        queryEffects.query(options).pipe(Effect.flip)
+      );
+      yield* Deferred.await(started);
+      yield* queryEffects.cancel({ queryKey });
+      const failure = yield* Fiber.join(waiter);
+      expect(failure.cause).toBeInstanceOf(CancelledError);
+      expect((yield* queryEffects.getState(queryKey))?.fetchStatus).toBe(
+        "idle"
+      );
+      yield* queryEffects.remove({ queryKey });
+      expect(yield* queryEffects.getState(queryKey)).toBeUndefined();
+      expect(yield* queryEffects.getData(["keep-me"])).toBe(1);
+    }).pipe(Effect.provideService(QueryClientService, client));
   })
 );

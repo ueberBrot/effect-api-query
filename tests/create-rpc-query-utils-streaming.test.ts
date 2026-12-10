@@ -40,6 +40,7 @@ import {
 import { captureFailure } from "./fixtures/async";
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
 import { fakeFlatClient, fakeRunner } from "./fixtures/fake-clients";
+import { makeQueryClient } from "./fixtures/query-cache";
 
 describe("createRpcQueryUtils streaming execution", () => {
   it.effect(
@@ -270,15 +271,11 @@ describe("createRpcQueryUtils streaming execution", () => {
           client,
           keyPrefix: ["bounded"],
         });
-        const queryClient = new QueryClient();
-        try {
-          const options = utils.events.watch.streamedOptions({ maxChunks });
-          expect(
-            yield* Effect.promise(async () => await queryClient.query(options))
-          ).toStrictEqual(expected);
-        } finally {
-          queryClient.clear();
-        }
+        const queryClient = yield* makeQueryClient();
+        const options = utils.events.watch.streamedOptions({ maxChunks });
+        expect(
+          yield* Effect.promise(async () => await queryClient.query(options))
+        ).toStrictEqual(expected);
       })
     );
   });
@@ -302,23 +299,19 @@ describe("createRpcQueryUtils streaming execution", () => {
         initialData: [9],
         maxChunks: 2,
       });
-      const queryClient = new QueryClient();
-      try {
-        expect(
-          yield* Effect.promise(async () => await queryClient.query(options))
-        ).toStrictEqual([9, 1]);
-        values = [2];
-        expect(
-          yield* Effect.promise(async () => await queryClient.query(options))
-        ).toStrictEqual([2]);
-        values = [];
-        expect(
-          yield* Effect.promise(async () => await queryClient.query(options))
-        ).toStrictEqual([]);
-        expect(queryClient.getQueryData(options.queryKey)).toStrictEqual([]);
-      } finally {
-        queryClient.clear();
-      }
+      const queryClient = yield* makeQueryClient();
+      expect(
+        yield* Effect.promise(async () => await queryClient.query(options))
+      ).toStrictEqual([9, 1]);
+      values = [2];
+      expect(
+        yield* Effect.promise(async () => await queryClient.query(options))
+      ).toStrictEqual([2]);
+      values = [];
+      expect(
+        yield* Effect.promise(async () => await queryClient.query(options))
+      ).toStrictEqual([]);
+      expect(queryClient.getQueryData(options.queryKey)).toStrictEqual([]);
     })
   );
 
@@ -527,29 +520,25 @@ describe("createRpcQueryUtils streaming execution", () => {
               },
             }
           );
-          const queryClient = new QueryClient({
+          const queryClient = yield* makeQueryClient({
             defaultOptions: { queries: { retry: false } },
           });
           const options = utils.events.watch.liveOptions(
             coalesceMs === undefined ? undefined : { coalesceMs }
           );
-          try {
-            const pending = queryClient.query(options);
-            yield* Deferred.await(started);
-            yield* Effect.promise(async () => {
-              await queryClient.cancelQueries({ queryKey: options.queryKey });
-            });
-            const queryError = yield* Effect.promise(
-              async () => await captureFailure(pending)
-            );
-            yield* Deferred.await(finalized);
-            yield* Deferred.await(executionDone);
-            expect(queryError).toBeInstanceOf(CancelledError);
-            expect(executionError).toBeUndefined();
-            expect(queryClient.getQueryData(options.queryKey)).toBeUndefined();
-          } finally {
-            queryClient.clear();
-          }
+          const pending = queryClient.query(options);
+          yield* Deferred.await(started);
+          yield* Effect.promise(async () => {
+            await queryClient.cancelQueries({ queryKey: options.queryKey });
+          });
+          const queryError = yield* Effect.promise(
+            async () => await captureFailure(pending)
+          );
+          yield* Deferred.await(finalized);
+          yield* Deferred.await(executionDone);
+          expect(queryError).toBeInstanceOf(CancelledError);
+          expect(executionError).toBeUndefined();
+          expect(queryClient.getQueryData(options.queryKey)).toBeUndefined();
         })
       );
 
@@ -574,32 +563,26 @@ describe("createRpcQueryUtils streaming execution", () => {
             });
             const { watch } = createRpcQueryUtils(group, { client });
             const { queryFn, queryKey } = watch.liveOptions({ coalesceMs });
-            const queryClient = new QueryClient();
-            try {
-              if (!Predicate.isFunction(queryFn)) {
-                throw new TypeError(
-                  "Expected a callable stream query function"
-                );
-              }
-              const result = yield* Effect.promise(
-                async () =>
-                  await queryFn({
-                    client: queryClient,
-                    queryKey,
-                    signal: controller.signal,
-                    meta: undefined,
-                  })
-              );
-              expect({
-                result,
-                aborted: controller.signal.aborted,
-              }).toStrictEqual({
-                result: null,
-                aborted: true,
-              });
-            } finally {
-              queryClient.clear();
+            const queryClient = yield* makeQueryClient();
+            if (!Predicate.isFunction(queryFn)) {
+              throw new TypeError("Expected a callable stream query function");
             }
+            const result = yield* Effect.promise(
+              async () =>
+                await queryFn({
+                  client: queryClient,
+                  queryKey,
+                  signal: controller.signal,
+                  meta: undefined,
+                })
+            );
+            expect({
+              result,
+              aborted: controller.signal.aborted,
+            }).toStrictEqual({
+              result: null,
+              aborted: true,
+            });
           });
         }
       );
@@ -623,19 +606,15 @@ describe("createRpcQueryUtils streaming execution", () => {
         client,
         keyPrefix: ["replace-ordered"],
       });
-      const cache = new QueryClient();
+      const cache = yield* makeQueryClient();
       const options = tree.watch.streamedOptions({
         maxChunks: 3,
         refetchMode: "replace",
       });
-      try {
-        yield* Effect.promise(async () => await cache.query(options));
-        expect(
-          yield* Effect.promise(async () => await cache.query(options))
-        ).toStrictEqual([5, 6, 7]);
-      } finally {
-        cache.clear();
-      }
+      yield* Effect.promise(async () => await cache.query(options));
+      expect(
+        yield* Effect.promise(async () => await cache.query(options))
+      ).toStrictEqual([5, 6, 7]);
     })
   );
 
@@ -807,43 +786,39 @@ describe("createRpcQueryUtils streaming execution", () => {
             client,
             keyPrefix: ["interrupt", operation],
           });
-          const queryClient = new QueryClient({
+          const queryClient = yield* makeQueryClient({
             defaultOptions: { queries: { retry: false } },
           });
-          try {
-            for (const cause of causes) {
-              currentCause = cause;
-              const direct = yield* Effect.exit(
-                // oxlint-disable-next-line unicorn/no-useless-undefined
-                Stream.runCollect(client("events.watch", undefined))
-              );
-              if (Exit.isSuccess(direct)) {
-                throw new TypeError("Expected a failed client stream");
-              }
-              const error = yield* Effect.promise(
-                async () =>
-                  await captureFailure(
-                    operation === "live"
-                      ? queryClient.query(utils.events.watch.liveOptions())
-                      : queryClient.query(
-                          utils.events.watch.streamedOptions({
-                            maxChunks: "unbounded",
-                          })
-                        )
-                  )
-              );
-              expect(error).toBeInstanceOf(EffectRpcQueryError);
-              expect(error).toMatchObject({
-                rpcTag: "events.watch",
-                operation,
-              });
-              if (!isEffectRpcQueryError(error)) {
-                throw new TypeError("Expected an RPC execution error");
-              }
-              expect(error.cause).toStrictEqual(direct.cause);
+          for (const cause of causes) {
+            currentCause = cause;
+            const direct = yield* Effect.exit(
+              // oxlint-disable-next-line unicorn/no-useless-undefined
+              Stream.runCollect(client("events.watch", undefined))
+            );
+            if (Exit.isSuccess(direct)) {
+              throw new TypeError("Expected a failed client stream");
             }
-          } finally {
-            queryClient.clear();
+            const error = yield* Effect.promise(
+              async () =>
+                await captureFailure(
+                  operation === "live"
+                    ? queryClient.query(utils.events.watch.liveOptions())
+                    : queryClient.query(
+                        utils.events.watch.streamedOptions({
+                          maxChunks: "unbounded",
+                        })
+                      )
+                )
+            );
+            expect(error).toBeInstanceOf(EffectRpcQueryError);
+            expect(error).toMatchObject({
+              rpcTag: "events.watch",
+              operation,
+            });
+            if (!isEffectRpcQueryError(error)) {
+              throw new TypeError("Expected an RPC execution error");
+            }
+            expect(error.cause).toStrictEqual(direct.cause);
           }
         })
       );
@@ -1218,34 +1193,30 @@ describe("createRpcQueryUtils streaming execution", () => {
             client,
             keyPrefix: ["http-client-finalization", finalizer],
           });
-          const queryClient = new QueryClient({
+          const queryClient = yield* makeQueryClient({
             defaultOptions: { queries: { retry: false } },
           });
-          try {
-            const error = yield* Effect.promise(
-              async () =>
-                await captureFailure(
-                  queryClient.query(
-                    http.events.watch.streamedOptions({
-                      maxChunks: "unbounded",
-                    })
-                  )
+          const error = yield* Effect.promise(
+            async () =>
+              await captureFailure(
+                queryClient.query(
+                  http.events.watch.streamedOptions({
+                    maxChunks: "unbounded",
+                  })
                 )
-            );
-            expect(error).toBeInstanceOf(EffectHttpApiQueryError);
-            expect(error).toMatchObject({
-              apiId: "client-finalization",
-              groupId: "events",
-              endpoint: "watch",
-              operation: "streamed",
-            });
-            if (!isEffectHttpApiQueryError(error)) {
-              throw new TypeError("Expected an HTTP execution error");
-            }
-            expect(Equal.equals(error.cause, cause)).toBe(true);
-          } finally {
-            queryClient.clear();
+              )
+          );
+          expect(error).toBeInstanceOf(EffectHttpApiQueryError);
+          expect(error).toMatchObject({
+            apiId: "client-finalization",
+            groupId: "events",
+            endpoint: "watch",
+            operation: "streamed",
+          });
+          if (!isEffectHttpApiQueryError(error)) {
+            throw new TypeError("Expected an HTTP execution error");
           }
+          expect(Equal.equals(error.cause, cause)).toBe(true);
         })
       );
     }

@@ -7,6 +7,7 @@ import { describe } from "vite-plus/test";
 import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
+import { makeQueryClient } from "./fixtures/query-cache";
 import {
   Reading,
   shareSnapshot,
@@ -126,27 +127,23 @@ it.effect("leaves sharing opt-in and honors a local native override", () =>
     const configured = configureUtils(rpc.read, {
       query: { structuralSharing: shareSnapshot },
     });
-    const queryClient = new QueryClient();
-    try {
-      const first = yield* Effect.promise(
-        async () => await queryClient.query(rpc.read.queryOptions())
-      );
-      yield* Effect.promise(
-        async () => await queryClient.query(rpc.read.queryOptions())
-      );
-      const native = queryClient.getQueryData(rpc.read.queryKey());
-      expect(native?.readings[0]).not.toBe(first.readings[0]);
-      yield* Effect.promise(
-        async () =>
-          await queryClient.query(
-            configured.queryOptions({ structuralSharing: false })
-          )
-      );
-      const unshared = queryClient.getQueryData(rpc.read.queryKey());
-      expect(unshared?.readings[0]).not.toBe(native?.readings[0]);
-    } finally {
-      queryClient.clear();
-    }
+    const queryClient = yield* makeQueryClient();
+    const first = yield* Effect.promise(
+      async () => await queryClient.query(rpc.read.queryOptions())
+    );
+    yield* Effect.promise(
+      async () => await queryClient.query(rpc.read.queryOptions())
+    );
+    const native = queryClient.getQueryData(rpc.read.queryKey());
+    expect(native?.readings[0]).not.toBe(first.readings[0]);
+    yield* Effect.promise(
+      async () =>
+        await queryClient.query(
+          configured.queryOptions({ structuralSharing: false })
+        )
+    );
+    const unshared = queryClient.getQueryData(rpc.read.queryKey());
+    expect(unshared?.readings[0]).not.toBe(native?.readings[0]);
   })
 );
 
@@ -178,36 +175,32 @@ describe.each([
           client,
           keyPrefix: ["sharing-changes"],
         });
-        const queryClient = new QueryClient();
+        const queryClient = yield* makeQueryClient();
         const options = rpc.read.queryOptions({
           structuralSharing: shareSnapshot,
         });
-        try {
-          const first = yield* Effect.promise(
-            async () => await queryClient.query(options)
-          );
-          next = snapshot(1, false, attachment);
-          const [, reading] = next.readings;
-          if (reading === undefined) {
-            throw new Error("Missing fixture reading");
-          }
-          next.readings[1] = new Reading({
-            id: reading.id,
-            observedAt: reading.observedAt,
-            values: reading.values,
-            labels: reading.labels,
-            note: reading.note,
-            attachment: reading.attachment,
-            ...fields,
-          });
-          yield* Effect.promise(async () => await queryClient.query(options));
-          const changed = queryClient.getQueryData(options.queryKey);
-          expect(changed?.readings[0]).toBe(first.readings[0]);
-          expect(changed?.readings[1]).toBe(next.readings[1]);
-          expect(changed?.readings[1]).not.toBe(first.readings[1]);
-        } finally {
-          queryClient.clear();
+        const first = yield* Effect.promise(
+          async () => await queryClient.query(options)
+        );
+        next = snapshot(1, false, attachment);
+        const [, reading] = next.readings;
+        if (reading === undefined) {
+          throw new Error("Missing fixture reading");
         }
+        next.readings[1] = new Reading({
+          id: reading.id,
+          observedAt: reading.observedAt,
+          values: reading.values,
+          labels: reading.labels,
+          note: reading.note,
+          attachment: reading.attachment,
+          ...fields,
+        });
+        yield* Effect.promise(async () => await queryClient.query(options));
+        const changed = queryClient.getQueryData(options.queryKey);
+        expect(changed?.readings[0]).toBe(first.readings[0]);
+        expect(changed?.readings[1]).toBe(next.readings[1]);
+        expect(changed?.readings[1]).not.toBe(first.readings[1]);
       })
   );
 });

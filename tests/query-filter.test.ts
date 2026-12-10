@@ -25,6 +25,7 @@ import { createQueryFilter, prepareInput } from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
 import { makeUnusedHttpClient } from "./fixtures/http-client";
+import { makeQueryClient } from "./fixtures/query-cache";
 
 const ReadLocalized = Rpc.make("read", {
   payload: {
@@ -522,68 +523,63 @@ describe("query filters", () => {
           }),
           createHttpApiQueryUtils(api, { client: httpClient }),
         ].map((tree) => tree.users.read.queryKey());
-        const client = new QueryClient();
-        try {
-          for (const key of foreign) {
-            client.setQueryData(key, "foreign");
-          }
-          for (const tree of [rpc, http]) {
-            const key = tree.users.read.queryKey();
-            const descendant = [...tree.users.key(), "local", "entry"];
-            client.setQueryData(key, "selected");
-            client.setQueryData(descendant, "descendant");
-
-            expect({
-              root: client.getQueriesData(tree.queryFilter()),
-              nativeConditions: client.getQueriesData(
-                tree.users.queryFilter({
-                  type: "inactive",
-                  fetchStatus: "idle",
-                  predicate: (query) => query.state.data === "selected",
-                })
-              ),
-              exact: client.getQueriesData(
-                tree.users.queryFilter({ exact: true })
-              ),
-              view: client.getQueriesData(
-                tree.users.queryFilter({ view: "query" })
-              ),
-            }).toStrictEqual({
-              root: [
-                [key, "selected"],
-                [descendant, "descendant"],
-              ],
-              nativeConditions: [[key, "selected"]],
-              exact: [],
-              view: [[key, "selected"]],
-            });
-
-            client.setQueryDefaults(tree.key(), { staleTime: 1000 });
-            expect({
-              selected: client.getQueryDefaults(key).staleTime,
-              foreign: foreign.every(
-                (other) =>
-                  client.getQueryDefaults(other).staleTime === undefined
-              ),
-            }).toStrictEqual({
-              selected: 1000,
-              foreign: true,
-            });
-            expect(
-              client.setQueriesData(tree.users.queryFilter(), () => "updated")
-            ).toStrictEqual([
-              [key, "updated"],
-              [descendant, "updated"],
-            ]);
-            client.removeQueries(tree.queryFilter());
-            expect(client.getQueriesData(tree.queryFilter())).toStrictEqual([]);
-          }
-          expect(foreign.map((key) => client.getQueryData(key))).toStrictEqual(
-            foreign.map(() => "foreign")
-          );
-        } finally {
-          client.clear();
+        const client = yield* makeQueryClient();
+        for (const key of foreign) {
+          client.setQueryData(key, "foreign");
         }
+        for (const tree of [rpc, http]) {
+          const key = tree.users.read.queryKey();
+          const descendant = [...tree.users.key(), "local", "entry"];
+          client.setQueryData(key, "selected");
+          client.setQueryData(descendant, "descendant");
+
+          expect({
+            root: client.getQueriesData(tree.queryFilter()),
+            nativeConditions: client.getQueriesData(
+              tree.users.queryFilter({
+                type: "inactive",
+                fetchStatus: "idle",
+                predicate: (query) => query.state.data === "selected",
+              })
+            ),
+            exact: client.getQueriesData(
+              tree.users.queryFilter({ exact: true })
+            ),
+            view: client.getQueriesData(
+              tree.users.queryFilter({ view: "query" })
+            ),
+          }).toStrictEqual({
+            root: [
+              [key, "selected"],
+              [descendant, "descendant"],
+            ],
+            nativeConditions: [[key, "selected"]],
+            exact: [],
+            view: [[key, "selected"]],
+          });
+
+          client.setQueryDefaults(tree.key(), { staleTime: 1000 });
+          expect({
+            selected: client.getQueryDefaults(key).staleTime,
+            foreign: foreign.every(
+              (other) => client.getQueryDefaults(other).staleTime === undefined
+            ),
+          }).toStrictEqual({
+            selected: 1000,
+            foreign: true,
+          });
+          expect(
+            client.setQueriesData(tree.users.queryFilter(), () => "updated")
+          ).toStrictEqual([
+            [key, "updated"],
+            [descendant, "updated"],
+          ]);
+          client.removeQueries(tree.queryFilter());
+          expect(client.getQueriesData(tree.queryFilter())).toStrictEqual([]);
+        }
+        expect(foreign.map((key) => client.getQueryData(key))).toStrictEqual(
+          foreign.map(() => "foreign")
+        );
       })
   );
 

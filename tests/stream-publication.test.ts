@@ -18,7 +18,7 @@ import {
 import { captureFailure } from "./fixtures/async";
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
 import { makeStubHttpClient } from "./fixtures/http-client";
-import { waitForQueryState } from "./fixtures/query-cache";
+import { makeQueryClient, waitForQueryState } from "./fixtures/query-cache";
 
 describe.each(["rpc", "http"] as const)("publication adapter %s", (adapter) => {
   it.effect(
@@ -217,24 +217,18 @@ it.effect("flushes a partial batch before propagating a stream failure", () =>
       client,
       keyPrefix: ["publication-failure"],
     });
-    const queryClient = new QueryClient({
+    const queryClient = yield* makeQueryClient({
       defaultOptions: { queries: { retry: false } },
     });
     const options = rpc.watch.streamedOptions({
       maxChunks: "unbounded",
       publicationBatchSize: 10,
     });
-    try {
-      const error = yield* Effect.promise(
-        async () => await captureFailure(queryClient.query(options))
-      );
-      expect(error).toMatchObject({ _tag: "EffectRpcQueryError" });
-      expect(queryClient.getQueryData(options.queryKey)).toStrictEqual([
-        1, 2, 3,
-      ]);
-    } finally {
-      queryClient.clear();
-    }
+    const error = yield* Effect.promise(
+      async () => await captureFailure(queryClient.query(options))
+    );
+    expect(error).toMatchObject({ _tag: "EffectRpcQueryError" });
+    expect(queryClient.getQueryData(options.queryKey)).toStrictEqual([1, 2, 3]);
   })
 );
 
