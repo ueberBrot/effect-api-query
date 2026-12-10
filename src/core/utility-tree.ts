@@ -3,7 +3,7 @@ import { Predicate } from "effect";
 
 import { createBranchFilter } from "./branch-filter";
 import type { FilterPath } from "./branch-filter";
-import type { ClientSource } from "./client-source";
+import type { ClientSource, LeafRunners } from "./client-source";
 import { isCallback } from "./configure";
 import type { QueryView } from "./inference";
 import { materializeLeaf } from "./leaf-recipe";
@@ -304,12 +304,6 @@ const createInfiniteBuilders = (
   return { infiniteKey, infiniteOptions };
 };
 
-interface LeafRunners {
-  readonly query: RunPromiseExit<unknown>;
-  readonly call: RunPromiseExit<unknown>;
-  readonly mutation: RunPromiseExit<unknown>;
-}
-
 const createBufferedBuilders = (
   description: UnaryOperation | MutationOperation,
   operationKey: readonly JsonValue[],
@@ -603,15 +597,7 @@ const insertLeaf = (
   const leafKey = () => operationKey;
   let inputOwner: PreparedInputOwner | undefined;
   const buildLeaf = (wrapRunner?: RunnerWrapper): GeneratedLeaf => {
-    const runners: LeafRunners = {
-      query:
-        wrapRunner?.(source.interruptOnDisposeRunner) ??
-        source.interruptOnDisposeRunner,
-      call:
-        wrapRunner?.(source.awaitOnDisposeRunner) ??
-        source.awaitOnDisposeRunner,
-      mutation: source.awaitOnDisposeRunner,
-    };
+    const runners = source.leafRunners(wrapRunner);
     if (description.kind === "Mutation") {
       return Object.freeze({
         key: leafKey,
@@ -646,10 +632,7 @@ const insertLeaf = (
 
 export type TreeSource = Pick<
   ClientSource<unknown>,
-  | "untilDisposed"
-  | "interruptOnDisposeRunner"
-  | "awaitOnDisposeRunner"
-  | "dispose"
+  "untilDisposed" | "leafRunners" | "dispose"
 >;
 
 const createTree = (

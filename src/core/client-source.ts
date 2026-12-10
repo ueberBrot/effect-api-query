@@ -12,6 +12,7 @@ import {
   Stream,
 } from "effect";
 
+import type { RunnerWrapper } from "./leaf-recipe";
 import { resolveRuntime } from "./runtime";
 import type { DisposeOptions, RunPromiseExit, RuntimeInput } from "./types";
 
@@ -27,9 +28,14 @@ export interface ClientSource<BuildError> {
   readonly untilDisposed: <A, E, R>(
     stream: Stream.Stream<A, E, R>
   ) => Stream.Stream<A, E, R>;
-  readonly interruptOnDisposeRunner: RunPromiseExit<unknown>;
-  readonly awaitOnDisposeRunner: RunPromiseExit<unknown>;
+  readonly leafRunners: (wrap?: RunnerWrapper) => LeafRunners;
   readonly dispose: ((options?: DisposeOptions) => Promise<void>) | undefined;
+}
+
+export interface LeafRunners {
+  readonly query: RunPromiseExit<unknown>;
+  readonly call: RunPromiseExit<unknown>;
+  readonly mutation: RunPromiseExit<unknown>;
 }
 
 export interface ClientSourceOptions<LayerError> {
@@ -70,6 +76,17 @@ const resolveRunner = (
   return runner as RunPromiseExit<unknown>;
 };
 
+const classifyRunners =
+  (
+    interruptOnDispose: RunPromiseExit<unknown>,
+    awaitOnDispose: RunPromiseExit<unknown>
+  ) =>
+  (wrap?: RunnerWrapper): LeafRunners => ({
+    query: wrap?.(interruptOnDispose) ?? interruptOnDispose,
+    call: wrap?.(awaitOnDispose) ?? awaitOnDispose,
+    mutation: awaitOnDispose,
+  });
+
 const readySource = (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
   client: unknown,
@@ -86,8 +103,7 @@ const readySource = (
       return (...args) => Stream.suspend(() => invoke(...args));
     },
     untilDisposed: (stream) => stream,
-    interruptOnDisposeRunner: runner,
-    awaitOnDisposeRunner: runner,
+    leafRunners: classifyRunners(runner, runner),
     dispose: undefined,
   };
 };
@@ -270,8 +286,7 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
     },
     untilDisposed: (stream) =>
       stream.pipe(Stream.interruptWhen(Deferred.await(streamsClosed))),
-    interruptOnDisposeRunner: runLinked("interrupt"),
-    awaitOnDisposeRunner: runLinked("await"),
+    leafRunners: classifyRunners(runLinked("interrupt"), runLinked("await")),
     dispose: async (options) => {
       const deadlineMs = disposeDeadlineMs(options);
       disposed = true;
