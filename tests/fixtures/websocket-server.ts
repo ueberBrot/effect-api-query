@@ -1,12 +1,11 @@
 import { createServer } from "node:http";
 
-import { NodeHttpServer, NodeSocket } from "@effect/platform-node";
+import { NodeHttpServer } from "@effect/platform-node";
 import { Effect, Layer } from "effect";
-import type { Scope, Stream } from "effect";
+import type { Stream } from "effect";
 import { RpcSerialization, RpcServer } from "effect/rpc";
-import type { Socket } from "effect/socket";
 
-import { socketGroup } from "../../../../tests/fixtures/socket-client.ts";
+import { socketGroup } from "./socket-client.ts";
 
 export const serveSocketGroup = Effect.fn("serveSocketGroup")(
   function* serveSocketGroup(handlers: {
@@ -34,13 +33,3 @@ export const serveSocketGroup = Effect.fn("serveSocketGroup")(
     return `ws://127.0.0.1:${String(server.address.port)}/rpc`;
   }
 );
-
-export const runSocketCase = async <A, E>(
-  effect: Effect.Effect<A, E, Scope.Scope | Socket.WebSocketConstructor>
-) =>
-  await Effect.runPromise(
-    effect.pipe(
-      Effect.provide(NodeSocket.layerWebSocketConstructor),
-      Effect.scoped
-    )
-  );

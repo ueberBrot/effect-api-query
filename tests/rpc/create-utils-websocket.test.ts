@@ -1,3 +1,5 @@
+import { NodeSocket } from "@effect/platform-node";
+import { expect, it } from "@effect/vitest";
 import { CancelledError, QueryClient } from "@tanstack/query-core";
 import type { QueryKey } from "@tanstack/query-core";
 import {
@@ -14,16 +16,13 @@ import {
 } from "effect";
 import { Rpc, RpcClient, RpcGroup, RpcSerialization } from "effect/rpc";
 import { Socket } from "effect/socket";
-import { assert, expect } from "vite-plus/test";
 
 import { createRpcQueryUtils, isEffectRpcQueryError } from "#effect-api-query";
 
-import {
-  runSocketCase,
-  serveSocketGroup,
-} from "../../examples/server/tests/fixtures/websocket-server.ts";
-import { readSocketSnapshot } from "./docs-websocket-use.ts";
-import { acquireSocketQueries } from "./socket-client.ts";
+import { readSocketSnapshot } from "../fixtures/docs-websocket-use.ts";
+import { waitForQueryState } from "../fixtures/query-cache.ts";
+import { acquireSocketQueries } from "../fixtures/socket-client.ts";
+import { serveSocketGroup } from "../fixtures/websocket-server.ts";
 
 interface RetiringSocketOwner {
   queryClient: QueryClient | undefined;
@@ -32,26 +31,17 @@ interface RetiringSocketOwner {
 const wait = <A>(deferred: Deferred.Deferred<A>) =>
   Deferred.await(deferred).pipe(Effect.timeout("5 seconds"));
 
-const waitForData = async (
+const waitForData = (
   queryClient: QueryClient,
   queryKey: QueryKey,
   expected: number | readonly number[]
-) => {
-  const published = Deferred.makeUnsafe<boolean>();
-  const check = () => {
-    const data = queryClient.getQueryData(queryKey);
-    if (JSON.stringify(data) === JSON.stringify(expected)) {
-      Effect.runSync(Deferred.succeed(published, true));
-    }
-  };
-  const unsubscribe = queryClient.getQueryCache().subscribe(check);
-  try {
-    check();
-    await Effect.runPromise(wait(published));
-  } finally {
-    unsubscribe();
-  }
-};
+) =>
+  waitForQueryState(
+    queryClient,
+    () =>
+      JSON.stringify(queryClient.getQueryData(queryKey)) ===
+      JSON.stringify(expected)
+  );
 
 const settle = async (promise: PromiseLike<unknown>) => {
   try {
@@ -61,8 +51,26 @@ const settle = async (promise: PromiseLike<unknown>) => {
   }
 };
 
-export const exerciseSocketBufferCancellation = async () =>
-  await runSocketCase(
+const describeRpcFailure = (
+  settled: Awaited<ReturnType<typeof settle>>,
+  native: Exit.Exit<unknown, unknown>
+) => {
+  if (settled.status === "success" || !isEffectRpcQueryError(settled.error)) {
+    return settled;
+  }
+  const { rpcTag, operation, cause } = settled.error;
+  return {
+    rpcTag,
+    operation,
+    dies: Cause.hasDies(cause),
+    interruptsOnly: Cause.hasInterruptsOnly(cause),
+    nativeCause: Exit.isFailure(native) && Equal.equals(native.cause, cause),
+  };
+};
+
+it.live(
+  "unblocks other socket calls when a full one-element stream buffer is cancelled",
+  () =>
     Effect.gen(function* checkSocketBufferCancellation() {
       const streamClosed = yield* Deferred.make<boolean>();
       const url = yield* serveSocketGroup({
@@ -100,12 +108,12 @@ export const exerciseSocketBufferCancellation = async () =>
       );
       expect(unaffectedRead).toBe(30);
       yield* dispose;
-      return { unaffectedRead, streamCancelled: true };
-    })
-  );
+    }).pipe(Effect.provide(NodeSocket.layerWebSocketConstructor))
+);
 
-export const exerciseSocketDecodeIsolation = async () =>
-  await runSocketCase(
+it.live(
+  "keeps stream Schema decoding failures local to their request on a shared socket",
+  () =>
     Effect.gen(function* checkSocketDecodeIsolation() {
       const readStarted = yield* Deferred.make<boolean>();
       const releaseRead = yield* Deferred.make<boolean>();
@@ -172,6 +180,7 @@ export const exerciseSocketDecodeIsolation = async () =>
       const readOptions = rpc.values.read.queryOptions({ input: { id: 3 } });
       const read = settle(queryClient.query(readOptions));
       yield* wait(readStarted);
+      const rejections = [];
       for (const view of ["streamed", "live"] as const) {
         const result = yield* Effect.promise(async () =>
           view === "streamed"
@@ -189,31 +198,38 @@ export const exerciseSocketDecodeIsolation = async () =>
                 )
               )
         );
-        expect(result.status).toBe("failure");
-        if (result.status === "failure") {
-          assert(isEffectRpcQueryError(result.error));
-          expect(result.error.rpcTag).toBe("values.watch");
-          expect(result.error.operation).toBe(view);
-          expect(Cause.hasDies(result.error.cause)).toBe(true);
-        }
-        expect(
-          queryClient.getQueryState(readOptions.queryKey)?.fetchStatus
-        ).toBe("fetching");
+        rejections.push({
+          failure: describeRpcFailure(result, Exit.void),
+          readFetchStatus: queryClient.getQueryState(readOptions.queryKey)
+            ?.fetchStatus,
+        });
       }
+      expect(rejections).toStrictEqual(
+        (["streamed", "live"] as const).map((operation) => ({
+          failure: {
+            rpcTag: "values.watch",
+            operation,
+            dies: true,
+            interruptsOnly: false,
+            nativeCause: false,
+          },
+          readFetchStatus: "fetching",
+        }))
+      );
       yield* wait(streamsClosed);
       yield* Deferred.succeed(releaseRead, true);
-      const readResult = yield* Effect.promise(async () => await read);
-      expect(readResult.status).toBe("success");
-      if (readResult.status === "success") {
-        expect(readResult.data).toBe(30);
-      }
+      expect(yield* Effect.promise(async () => await read)).toStrictEqual({
+        status: "success",
+        data: 30,
+      });
       yield* Scope.close(clientScope, Exit.void);
-      return { rejectedStreams: closed, unaffectedRead: 30 };
-    })
-  );
+      expect(closed).toBe(2);
+    }).pipe(Effect.provide(NodeSocket.layerWebSocketConstructor))
+);
 
-export const exerciseSocketConcurrency = async () =>
-  await runSocketCase(
+it.live(
+  "runs concurrent reads and both open stream views through a ready WebSocket client",
+  () =>
     Effect.gen(function* checkSocketConcurrency() {
       const readsStarted = yield* Deferred.make<boolean>();
       const releaseReads = yield* Deferred.make<boolean>();
@@ -272,26 +288,27 @@ export const exerciseSocketConcurrency = async () =>
       const history = settle(queryClient.query(historyOptions));
       const live = settle(queryClient.query(liveOptions));
       yield* wait(readsStarted);
-      yield* Effect.promise(async () => {
-        await waitForData(queryClient, historyOptions.queryKey, [1]);
+      yield* waitForData(queryClient, historyOptions.queryKey, [1]);
+      yield* waitForData(queryClient, liveOptions.queryKey, 1);
+      const observe = Effect.fnUntraced(function* observe(queryKey: QueryKey) {
+        const state = queryClient.getQueryState(queryKey);
+        return {
+          status: state?.status,
+          fetchStatus: state?.fetchStatus,
+          historyClosed: yield* Deferred.isDone(historyClosed),
+          liveClosed: yield* Deferred.isDone(liveClosed),
+        };
       });
-      yield* Effect.promise(async () => {
-        await waitForData(queryClient, liveOptions.queryKey, 1);
-      });
-      expect(queryClient.getQueryState(historyOptions.queryKey)?.status).toBe(
-        "success"
-      );
-      expect(
-        queryClient.getQueryState(historyOptions.queryKey)?.fetchStatus
-      ).toBe("fetching");
-      expect(queryClient.getQueryState(liveOptions.queryKey)?.status).toBe(
-        "success"
-      );
-      expect(queryClient.getQueryState(liveOptions.queryKey)?.fetchStatus).toBe(
-        "fetching"
-      );
-      expect(yield* Deferred.isDone(historyClosed)).toBe(false);
-      expect(yield* Deferred.isDone(liveClosed)).toBe(false);
+      const open = {
+        status: "success",
+        fetchStatus: "fetching",
+        historyClosed: false,
+        liveClosed: false,
+      };
+      expect([
+        yield* observe(historyOptions.queryKey),
+        yield* observe(liveOptions.queryKey),
+      ]).toStrictEqual([open, open]);
       yield* Effect.promise(async () => {
         await queryClient.cancelQueries({
           queryKey: historyOptions.queryKey,
@@ -299,24 +316,19 @@ export const exerciseSocketConcurrency = async () =>
         });
       });
       yield* wait(historyClosed);
-      const historyResult = yield* Effect.promise(async () => await history);
-      expect(historyResult.status).toBe("success");
-      if (historyResult.status === "success") {
-        expect(historyResult.data).toStrictEqual([1]);
-      }
-      expect(yield* Deferred.isDone(liveClosed)).toBe(false);
-      expect(queryClient.getQueryState(liveOptions.queryKey)?.fetchStatus).toBe(
-        "fetching"
-      );
-      yield* Deferred.succeed(releaseSecond, true);
-      yield* Effect.promise(async () => {
-        await waitForData(queryClient, liveOptions.queryKey, 2);
+      expect({
+        history: yield* Effect.promise(async () => await history),
+        live: yield* observe(liveOptions.queryKey),
+      }).toStrictEqual({
+        history: { status: "success", data: [1] },
+        live: { ...open, historyClosed: true },
       });
+      yield* Deferred.succeed(releaseSecond, true);
+      yield* waitForData(queryClient, liveOptions.queryKey, 2);
       yield* Deferred.succeed(releaseReads, true);
       const values = yield* Effect.promise(
         async () => await Promise.all(reads)
       );
-      expect(values).toStrictEqual([10, 20]);
       yield* Effect.promise(async () => {
         await queryClient.cancelQueries({
           queryKey: liveOptions.queryKey,
@@ -324,32 +336,159 @@ export const exerciseSocketConcurrency = async () =>
         });
       });
       yield* wait(liveClosed);
-      const liveResult = yield* Effect.promise(async () => await live);
-      expect(liveResult.status).toBe("success");
-      if (liveResult.status === "success") {
-        expect(liveResult.data).toBe(2);
-      }
-      expect(yield* readSocketSnapshot(url)).toStrictEqual({
+      expect({
+        reads: values,
+        live: yield* Effect.promise(async () => await live),
+        snapshot: yield* readSocketSnapshot(url),
+      }).toStrictEqual({
         reads: [10, 20],
-        history: [1],
-        latest: 1,
+        live: { status: "success", data: 2 },
+        snapshot: { reads: [10, 20], history: [1], latest: 1 },
       });
       yield* dispose;
-      expect(queryClient.isFetching()).toBe(0);
-      expect(queryClient.getQueryCache().getAll().length).toBe(0);
-      return {
-        reads: values,
-        history: [1],
-        latest: 1,
-        historyCancelled: true,
-        liveContinued: 2,
-        liveCancelled: true,
-      };
-    })
-  );
+      expect({
+        fetching: queryClient.isFetching(),
+        cached: queryClient.getQueryCache().getAll().length,
+      }).toStrictEqual({ fetching: 0, cached: 0 });
+    }).pipe(Effect.provide(NodeSocket.layerWebSocketConstructor)),
+  20_000
+);
 
-export const exerciseSocketInterruption = async () =>
-  await runSocketCase(
+it.live(
+  "retires one socket owner before disposal and acquires an independent replacement",
+  () =>
+    Effect.gen(function* checkSocketReplacement() {
+      const oldClosed = yield* Deferred.make<boolean>();
+      const unrelatedClosed = yield* Deferred.make<boolean>();
+      const replacementClosed = yield* Deferred.make<boolean>();
+      const releaseSecond = yield* Deferred.make<boolean>();
+      const readStarted = yield* Deferred.make<boolean>();
+      const disconnected = yield* Deferred.make<{
+        readonly fetching: number | undefined;
+        readonly cached: number | undefined;
+      }>();
+      const ownerFinalizers = [oldClosed, replacementClosed];
+      const url = yield* serveSocketGroup({
+        "values.read": () =>
+          Deferred.succeed(readStarted, true).pipe(
+            Effect.andThen(Effect.never)
+          ),
+        "values.watch": ({ channel }) => {
+          const finalized =
+            channel === "owner-a" ? ownerFinalizers.shift() : unrelatedClosed;
+          if (finalized === undefined) {
+            return Stream.die(new Error("Unexpected owner acquisition"));
+          }
+          return Stream.succeed(1).pipe(
+            Stream.concat(
+              Stream.fromEffect(
+                Deferred.await(releaseSecond).pipe(Effect.as(2))
+              )
+            ),
+            Stream.concat(Stream.fromEffect(Effect.never)),
+            Stream.ensuring(
+              Deferred.succeed(finalized, true).pipe(Effect.asVoid)
+            )
+          );
+        },
+      });
+      const retiringOwner: RetiringSocketOwner = { queryClient: undefined };
+      const oldOwner = yield* acquireSocketQueries(url, "a").pipe(
+        Effect.provideService(RpcClient.ConnectionHooks, {
+          onConnect: Effect.void,
+          onDisconnect: Effect.suspend(() =>
+            Deferred.succeed(disconnected, {
+              fetching: retiringOwner.queryClient?.isFetching(),
+              cached: retiringOwner.queryClient?.getQueryCache().getAll()
+                .length,
+            })
+          ),
+        })
+      );
+      retiringOwner.queryClient = oldOwner.queryClient;
+      const unrelatedOwner = yield* acquireSocketQueries(url, "b");
+      const oldOptions = oldOwner.rpc.values.watch.liveOptions({
+        input: { channel: "owner-a" },
+      });
+      const unrelatedOptions = unrelatedOwner.rpc.values.watch.liveOptions({
+        input: { channel: "owner-b" },
+      });
+      const oldRead = settle(
+        oldOwner.queryClient.query(
+          oldOwner.rpc.values.read.queryOptions({ input: { id: 1 } })
+        )
+      );
+      const oldStream = settle(oldOwner.queryClient.query(oldOptions));
+      const unrelatedStream = settle(
+        unrelatedOwner.queryClient.query(unrelatedOptions)
+      );
+      yield* wait(readStarted);
+      yield* waitForData(oldOwner.queryClient, oldOptions.queryKey, 1);
+      yield* waitForData(
+        unrelatedOwner.queryClient,
+        unrelatedOptions.queryKey,
+        1
+      );
+      yield* oldOwner.dispose;
+      expect(yield* wait(disconnected)).toStrictEqual({
+        fetching: 0,
+        cached: 0,
+      });
+      yield* wait(oldClosed);
+      const cancelledRead = yield* Effect.promise(async () => await oldRead);
+      yield* Effect.promise(async () => await oldStream);
+      expect({
+        readCancelled:
+          cancelledRead.status === "failure" &&
+          cancelledRead.error instanceof CancelledError,
+        unrelatedClosed: yield* Deferred.isDone(unrelatedClosed),
+        unrelatedFetchStatus: unrelatedOwner.queryClient.getQueryState(
+          unrelatedOptions.queryKey
+        )?.fetchStatus,
+      }).toStrictEqual({
+        readCancelled: true,
+        unrelatedClosed: false,
+        unrelatedFetchStatus: "fetching",
+      });
+      const replacement = yield* acquireSocketQueries(url, "a");
+      const replacementOptions = replacement.rpc.values.watch.liveOptions({
+        input: { channel: "owner-a" },
+      });
+      expect(replacementOptions.queryKey).toStrictEqual(oldOptions.queryKey);
+      expect(replacement.queryClient).not.toBe(oldOwner.queryClient);
+      const replacementStream = settle(
+        replacement.queryClient.query(replacementOptions)
+      );
+      yield* waitForData(
+        replacement.queryClient,
+        replacementOptions.queryKey,
+        1
+      );
+      yield* Deferred.succeed(releaseSecond, true);
+      yield* waitForData(
+        unrelatedOwner.queryClient,
+        unrelatedOptions.queryKey,
+        2
+      );
+      yield* waitForData(
+        replacement.queryClient,
+        replacementOptions.queryKey,
+        2
+      );
+      expect(oldOwner.queryClient.getQueryCache().getAll()).toHaveLength(0);
+      yield* unrelatedOwner.dispose;
+      yield* replacement.dispose;
+      yield* wait(unrelatedClosed);
+      yield* wait(replacementClosed);
+      yield* Effect.promise(
+        async () => await Promise.all([unrelatedStream, replacementStream])
+      );
+    }).pipe(Effect.provide(NodeSocket.layerWebSocketConstructor))
+);
+
+it.live(
+  "preserves independently interrupted wire Causes while other socket calls continue",
+  () =>
     Effect.gen(function* checkSocketInterruption() {
       const readStarted = yield* Deferred.make<boolean>();
       const releaseRead = yield* Deferred.make<boolean>();
@@ -390,16 +529,18 @@ export const exerciseSocketInterruption = async () =>
             )
           )
       );
-      assert(Exit.isFailure(nativeUnary));
-      expect(generatedUnary.status).toBe("failure");
-      if (generatedUnary.status === "failure") {
-        assert(isEffectRpcQueryError(generatedUnary.error));
-        expect(generatedUnary.error.operation).toBe("query");
-        expect(
-          Equal.equals(nativeUnary.cause, generatedUnary.error.cause)
-        ).toBe(true);
-        expect(Cause.hasInterruptsOnly(generatedUnary.error.cause)).toBe(true);
-      }
+      const interrupted = {
+        dies: false,
+        interruptsOnly: true,
+        nativeCause: true,
+      };
+      expect(describeRpcFailure(generatedUnary, nativeUnary)).toStrictEqual({
+        rpcTag: "values.read",
+        operation: "query",
+        ...interrupted,
+      });
+      const streams = [];
+      const expectedStreams = [];
       for (const view of ["streamed", "live"] as const) {
         for (const emitted of [false, true]) {
           const input = { channel: `${view}-${emitted ? "emitted" : "empty"}` };
@@ -436,179 +577,38 @@ export const exerciseSocketInterruption = async () =>
                     )
               )
           );
-          assert(Exit.isFailure(nativeStream));
-          expect(generatedStream.status).toBe("failure");
-          if (generatedStream.status === "failure") {
-            assert(isEffectRpcQueryError(generatedStream.error));
-            expect(generatedStream.error.rpcTag).toBe("values.watch");
-            expect(generatedStream.error.operation).toBe(view);
-            expect(
-              Equal.equals(nativeStream.cause, generatedStream.error.cause)
-            ).toBe(true);
-            expect(Cause.hasInterruptsOnly(generatedStream.error.cause)).toBe(
-              true
-            );
-            expect(queryClient.getQueryState(options.queryKey)?.error).toBe(
-              generatedStream.error
-            );
-            expect(queryClient.getQueryState(options.queryKey)?.status).toBe(
-              "error"
-            );
-          }
-          const emittedData = view === "streamed" ? [7] : 7;
-          expect(queryClient.getQueryData(options.queryKey)).toStrictEqual(
-            emitted ? emittedData : undefined
-          );
-          expect(
-            queryClient.getQueryState(
+          const state = queryClient.getQueryState(options.queryKey);
+          streams.push({
+            failure: describeRpcFailure(generatedStream, nativeStream),
+            cachedError:
+              generatedStream.status === "failure" &&
+              state?.error === generatedStream.error,
+            status: state?.status,
+            data: state?.data,
+            readFetchStatus: queryClient.getQueryState(
               rpc.values.read.queryKey({ input: { id: 3 } })
-            )?.fetchStatus
-          ).toBe("fetching");
+            )?.fetchStatus,
+          });
+          const emittedData = view === "streamed" ? [7] : 7;
+          expectedStreams.push({
+            failure: {
+              rpcTag: "values.watch",
+              operation: view,
+              ...interrupted,
+            },
+            cachedError: true,
+            status: "error",
+            data: emitted ? emittedData : undefined,
+            readFetchStatus: "fetching",
+          });
         }
       }
+      expect(streams).toStrictEqual(expectedStreams);
       yield* Deferred.succeed(releaseRead, true);
       const unaffectedRead = yield* Effect.promise(
         async () => await unaffected
       );
       expect(unaffectedRead).toBe(30);
       yield* dispose;
-      return { comparedWireCauses: 5, unaffectedRead };
-    })
-  );
-
-export const exerciseSocketReplacement = async () =>
-  await runSocketCase(
-    Effect.gen(function* checkSocketReplacement() {
-      const oldClosed = yield* Deferred.make<boolean>();
-      const unrelatedClosed = yield* Deferred.make<boolean>();
-      const replacementClosed = yield* Deferred.make<boolean>();
-      const releaseSecond = yield* Deferred.make<boolean>();
-      const readStarted = yield* Deferred.make<boolean>();
-      const disconnected = yield* Deferred.make<boolean>();
-      const ownerFinalizers = [oldClosed, replacementClosed];
-      const url = yield* serveSocketGroup({
-        "values.read": () =>
-          Deferred.succeed(readStarted, true).pipe(
-            Effect.andThen(Effect.never)
-          ),
-        "values.watch": ({ channel }) => {
-          const finalized =
-            channel === "owner-a" ? ownerFinalizers.shift() : unrelatedClosed;
-          if (finalized === undefined) {
-            return Stream.die(new Error("Unexpected owner acquisition"));
-          }
-          return Stream.succeed(1).pipe(
-            Stream.concat(
-              Stream.fromEffect(
-                Deferred.await(releaseSecond).pipe(Effect.as(2))
-              )
-            ),
-            Stream.concat(Stream.fromEffect(Effect.never)),
-            Stream.ensuring(
-              Deferred.succeed(finalized, true).pipe(Effect.asVoid)
-            )
-          );
-        },
-      });
-      const retiringOwner: RetiringSocketOwner = { queryClient: undefined };
-      const oldOwner = yield* acquireSocketQueries(url, "a").pipe(
-        Effect.provideService(RpcClient.ConnectionHooks, {
-          onConnect: Effect.void,
-          onDisconnect: Effect.gen(function* onDisconnect() {
-            expect(retiringOwner.queryClient?.isFetching()).toBe(0);
-            expect(
-              retiringOwner.queryClient?.getQueryCache().getAll().length
-            ).toBe(0);
-            yield* Deferred.succeed(disconnected, true);
-          }),
-        })
-      );
-      retiringOwner.queryClient = oldOwner.queryClient;
-      const unrelatedOwner = yield* acquireSocketQueries(url, "b");
-      const oldOptions = oldOwner.rpc.values.watch.liveOptions({
-        input: { channel: "owner-a" },
-      });
-      const unrelatedOptions = unrelatedOwner.rpc.values.watch.liveOptions({
-        input: { channel: "owner-b" },
-      });
-      const oldRead = settle(
-        oldOwner.queryClient.query(
-          oldOwner.rpc.values.read.queryOptions({ input: { id: 1 } })
-        )
-      );
-      const oldStream = settle(oldOwner.queryClient.query(oldOptions));
-      const unrelatedStream = settle(
-        unrelatedOwner.queryClient.query(unrelatedOptions)
-      );
-      yield* wait(readStarted);
-      yield* Effect.promise(async () => {
-        await waitForData(oldOwner.queryClient, oldOptions.queryKey, 1);
-      });
-      yield* Effect.promise(async () => {
-        await waitForData(
-          unrelatedOwner.queryClient,
-          unrelatedOptions.queryKey,
-          1
-        );
-      });
-      yield* oldOwner.dispose;
-      yield* wait(disconnected);
-      yield* wait(oldClosed);
-      const cancelledRead = yield* Effect.promise(async () => await oldRead);
-      expect(cancelledRead.status).toBe("failure");
-      if (cancelledRead.status === "failure") {
-        expect(cancelledRead.error instanceof CancelledError).toBe(true);
-      }
-      yield* Effect.promise(async () => await oldStream);
-      expect(yield* Deferred.isDone(unrelatedClosed)).toBe(false);
-      expect(
-        unrelatedOwner.queryClient.getQueryState(unrelatedOptions.queryKey)
-          ?.fetchStatus
-      ).toBe("fetching");
-      const replacement = yield* acquireSocketQueries(url, "a");
-      const replacementOptions = replacement.rpc.values.watch.liveOptions({
-        input: { channel: "owner-a" },
-      });
-      expect(replacementOptions.queryKey).toStrictEqual(oldOptions.queryKey);
-      expect(replacement.queryClient === oldOwner.queryClient).toBe(false);
-      const replacementStream = settle(
-        replacement.queryClient.query(replacementOptions)
-      );
-      yield* Effect.promise(async () => {
-        await waitForData(
-          replacement.queryClient,
-          replacementOptions.queryKey,
-          1
-        );
-      });
-      yield* Deferred.succeed(releaseSecond, true);
-      yield* Effect.promise(async () => {
-        await waitForData(
-          unrelatedOwner.queryClient,
-          unrelatedOptions.queryKey,
-          2
-        );
-      });
-      yield* Effect.promise(async () => {
-        await waitForData(
-          replacement.queryClient,
-          replacementOptions.queryKey,
-          2
-        );
-      });
-      expect(oldOwner.queryClient.getQueryCache().getAll().length).toBe(0);
-      yield* unrelatedOwner.dispose;
-      yield* replacement.dispose;
-      yield* wait(unrelatedClosed);
-      yield* wait(replacementClosed);
-      yield* Effect.promise(
-        async () => await Promise.all([unrelatedStream, replacementStream])
-      );
-      return {
-        oldOwnerCancelled: true,
-        unrelatedOwnerContinued: 2,
-        replacementValue: 1,
-        disconnectsAfterQueryCancellation: true,
-      };
-    })
-  );
+    }).pipe(Effect.provide(NodeSocket.layerWebSocketConstructor))
+);
