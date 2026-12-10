@@ -9,6 +9,69 @@ import { createRpcQueryUtils } from "#effect-api-query";
 import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
 import { waitForQueryState } from "./fixtures/query-cache.ts";
 
+const ReplayValues = Rpc.make("watch", {
+  payload: { values: Schema.Array(Schema.Int) },
+  success: Schema.Int,
+  stream: true,
+});
+const replayGroup = RpcGroup.make(ReplayValues);
+const RetentionSize = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: 8 })
+);
+
+it.effect.prop(
+  "retains at most maxChunks of the latest values in source order",
+  {
+    input: ReplayValues.payloadSchema,
+    maxChunks: RetentionSize,
+    publicationBatchSize: RetentionSize,
+  },
+  ({ input, maxChunks, publicationBatchSize }) =>
+    Effect.gen(function* retainsLatestValues() {
+      const client = yield* makeRpcTestClient(replayGroup, {
+        watch: ({ values }) => Stream.fromIterable(values),
+      });
+      const rpc = createRpcQueryUtils(replayGroup, {
+        client,
+        keyPrefix: ["retention"],
+      });
+      const queryClient = new QueryClient();
+      const published: number[] = [];
+      const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+        if (
+          event.type === "updated" &&
+          event.action.type === "success" &&
+          Array.isArray(event.query.state.data)
+        ) {
+          published.push(event.query.state.data.length);
+        }
+      });
+      try {
+        const history = yield* Effect.promise(
+          async () =>
+            await queryClient.query(
+              rpc.watch.streamedOptions({
+                input,
+                maxChunks,
+                publicationBatchSize,
+              })
+            )
+        );
+        expect({
+          history,
+          bounded: published.every((length) => length <= maxChunks),
+        }).toStrictEqual({
+          history: input.values.slice(-maxChunks),
+          bounded: true,
+        });
+      } finally {
+        unsubscribe();
+        queryClient.clear();
+      }
+    }),
+  { arbitrary: { runs: 50 } }
+);
+
 it.effect(
   "normalizes live emissions while preserving accumulated undefined elements",
   () =>
