@@ -81,6 +81,24 @@ const omitStreamPolicy = <Options extends object>(
   return rest;
 };
 
+const accumulatedHistory = ({
+  maxChunks,
+  refetchMode,
+  publicationBatchSize,
+  publicationMaxWaitMs,
+}: Extract<StreamQueryPolicy, { readonly _tag: "Accumulated" }>) => ({
+  maxChunks: maxChunks ?? null,
+  refetchMode,
+  ...(publicationBatchSize === 1
+    ? undefined
+    : {
+        publicationBatchSize,
+        ...(publicationMaxWaitMs === undefined
+          ? undefined
+          : { publicationMaxWaitMs }),
+      }),
+});
+
 const prepareStreamPolicy = (
   // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type
   options: Record<string, unknown>,
@@ -146,19 +164,7 @@ const prepareStreamPolicy = (
           : { coalesceMs: policy.coalesceMs },
     };
   }
-  return {
-    policy,
-    history: {
-      maxChunks: policy.maxChunks ?? null,
-      refetchMode: policy.refetchMode,
-      ...(policy.publicationBatchSize === 1
-        ? undefined
-        : { publicationBatchSize: policy.publicationBatchSize }),
-      ...(policy.publicationMaxWaitMs === undefined
-        ? undefined
-        : { publicationMaxWaitMs: policy.publicationMaxWaitMs }),
-    },
-  };
+  return { policy, history: accumulatedHistory(policy) };
 };
 
 interface MakeStreamQueryOptions {

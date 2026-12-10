@@ -110,7 +110,7 @@ An empty append keeps its cached data. Empty reset and replace finish with an em
 
 Set `publicationMaxWaitMs` to an integer from 1 to 2,147,483,647 to flush a partial batch from its oldest pending event. Omit it for count-only batching, which can leave a partial batch pending while the stream stays open. Cancellation clears the timer. Scheduling and finalizers can delay completion.
 
-Accumulated keys include retention and refetch settings, nondefault batch sizes, and explicit deadlines. Omitted refetch mode and batch size share the keys for `reset` and one. `"unbounded"` keeps the original unlimited-history representation. Prefixes still match across all policies.
+Accumulated keys include retention and refetch settings, nondefault batch sizes, and explicit deadlines for those sizes. Omitted refetch mode and batch size share the keys for `reset` and one. A batch size of one leaves the deadline out of the key because it has no effect. `"unbounded"` keeps the original unlimited-history representation. Prefixes still match across all policies.
 
 Builders strip these four controls from native options. Invalid retention or mode throws `EffectRpcQueryConfigError` with `InvalidMaxChunks` or `InvalidRefetchMode`. Invalid batch size or deadline throws `RangeError`. The same checks run for skipped input.
 

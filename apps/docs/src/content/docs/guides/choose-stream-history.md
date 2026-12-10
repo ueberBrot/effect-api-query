@@ -64,7 +64,7 @@ const options = rpc.diagnostics.stream.streamedOptions({
 });
 ```
 
-After the first event, publish when ten events arrive or the oldest pending event reaches 50 milliseconds. Omit the deadline for count-only batching. Browser scheduling can delay the timer.
+After the first event, publish when ten events arrive or the oldest pending event reaches 50 milliseconds. Omit the deadline for count-only batching. Browser scheduling can delay the timer. A deadline changes the key only when the batch size is above one.
 
 ## Consume events without cached history
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { QueryClient, QueryObserver } from "@tanstack/query-core";
+import { hashKey, QueryClient, QueryObserver } from "@tanstack/query-core";
 import { Deferred, Effect, Schema, Stream } from "effect";
 import {
   HttpApi,
@@ -338,6 +338,49 @@ it.prop(
     });
   }
 );
+
+describe("publication deadline keys", () => {
+  it("keys a publication deadline only when batches can hold more than one event", () => {
+    const rpc = createRpcQueryUtils(watchGroup, {
+      client: makeUnusedRpcClient(watchGroup),
+      keyPrefix: ["deadline-key"],
+    });
+    const key = (options: {
+      readonly publicationBatchSize?: number;
+      readonly publicationMaxWaitMs?: number;
+    }) => rpc.watch.streamedKey({ maxChunks: 5, ...options });
+    const queryClient = new QueryClient();
+    const timed = rpc.watch.streamedOptions({
+      maxChunks: 5,
+      publicationBatchSize: 1,
+      publicationMaxWaitMs: 50,
+    });
+    queryClient.setQueryData(timed.queryKey, [1]);
+    expect({
+      single: key({ publicationBatchSize: 1, publicationMaxWaitMs: 50 }),
+      defaultSize: key({ publicationMaxWaitMs: 50 }),
+      options: timed.queryKey,
+      cached: queryClient.getQueryData(rpc.watch.streamedKey({ maxChunks: 5 })),
+      matched: queryClient.getQueryCache().findAll(
+        rpc.watch.queryFilter({
+          view: "streamed",
+          maxChunks: 5,
+          publicationMaxWaitMs: 50,
+        })
+      ).length,
+      batched:
+        hashKey(key({ publicationBatchSize: 2, publicationMaxWaitMs: 50 })) ===
+        hashKey(key({ publicationBatchSize: 2 })),
+    }).toStrictEqual({
+      single: key({}),
+      defaultSize: key({}),
+      options: key({}),
+      cached: [1],
+      matched: 1,
+      batched: false,
+    });
+  });
+});
 
 it.effect(
   "publishes a quiet RPC batch at its deadline and closes the open stream",
