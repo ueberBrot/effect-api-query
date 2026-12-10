@@ -121,12 +121,22 @@ const linkSignals = (
   };
 };
 
-const disposeTimeout = (options: DisposeOptions | undefined) => {
-  const timeout = options?.timeout;
-  if (timeout !== undefined && !(Predicate.isNumber(timeout) && timeout >= 0)) {
-    throw new TypeError("timeout must be a nonnegative number of milliseconds");
+const maxTimerDelayMs = 2_147_483_647;
+
+const disposeDeadlineMs = (options: DisposeOptions | undefined) => {
+  const timeoutMs = options?.timeoutMs ?? Number.POSITIVE_INFINITY;
+  if (timeoutMs === Number.POSITIVE_INFINITY) {
+    return timeoutMs;
   }
-  return timeout;
+  if (
+    !Predicate.isNumber(timeoutMs) ||
+    !(timeoutMs >= 0 && timeoutMs <= maxTimerDelayMs)
+  ) {
+    throw new TypeError(
+      `timeoutMs must be Infinity or a number of milliseconds from 0 to ${maxTimerDelayMs}`
+    );
+  }
+  return timeoutMs;
 };
 
 const layerSource = <LayerError, Identifier, Service, MakeError>(
@@ -251,15 +261,15 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
     runner: runLinked(closing.signal, false),
     drainRunner: runLinked(forcing.signal, true),
     dispose: async (options) => {
-      const timeout = disposeTimeout(options);
+      const deadlineMs = disposeDeadlineMs(options);
       disposed = true;
       disposal ??= closeAll();
       const deadline =
-        timeout === undefined
+        deadlineMs === Number.POSITIVE_INFINITY
           ? undefined
           : setTimeout(() => {
               forcing.abort();
-            }, timeout);
+            }, deadlineMs);
       try {
         await disposal;
       } finally {

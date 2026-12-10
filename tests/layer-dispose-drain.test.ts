@@ -167,17 +167,44 @@ describe("draining dispose", () => {
     expect(events).toStrictEqual(["renamed", "closed"]);
   });
 
-  it("interrupts in-flight mutations after the dispose timeout", async () => {
+  it("interrupts in-flight mutations after timeoutMs", async () => {
     const { gate, events, rpc } = setup();
     const called = captureFailure(
       rpc.accounts.rename.call({ input: { id: 9 } })
     );
     await awaitEntered(gate);
-    await rpc.dispose({ timeout: 5 });
+    await rpc.dispose({ timeoutMs: 5 });
     const cause = getExecutionCause(await called);
     expect(cause !== undefined && Cause.hasInterruptsOnly(cause)).toBe(true);
     expect(events).toStrictEqual(["closed"]);
-    await expect(rpc.dispose({ timeout: -1 })).rejects.toThrow(TypeError);
+  });
+
+  it.each([-1, Number.NaN, 2_147_483_648])(
+    "rejects timeoutMs %s before it disposes",
+    async (timeoutMs) => {
+      const { gate, events, rpc } = setup();
+      await expect(rpc.dispose({ timeoutMs })).rejects.toThrow(
+        "timeoutMs must be Infinity or a number of milliseconds from 0 to 2147483647"
+      );
+      expect(events).toStrictEqual([]);
+      release(gate);
+      await expect(
+        rpc.accounts.rename.call({ input: { id: 11 } })
+      ).resolves.toBe(11);
+    }
+  );
+
+  it("waits for an in-flight mutation when timeoutMs is Infinity", async () => {
+    const { gate, events, rpc } = setup();
+    const called = rpc.accounts.rename.call({ input: { id: 10 } });
+    await awaitEntered(gate);
+    const disposed = rpc.dispose({ timeoutMs: Number.POSITIVE_INFINITY });
+    await Effect.runPromise(Effect.sleep("50 millis"));
+    expect(events).toStrictEqual([]);
+    release(gate);
+    await expect(called).resolves.toBe(10);
+    await disposed;
+    expect(events).toStrictEqual(["renamed", "closed"]);
   });
 
   it("interrupts a running query", async () => {

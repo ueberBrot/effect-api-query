@@ -878,9 +878,11 @@ export type ContainsRedacted<A, Seen = never> = A extends object
 export interface DisposeOptions {
   /**
    * Milliseconds to wait for in-flight mutations and direct calls before
-   * interrupting them. Without a timeout, `dispose` waits until they finish.
+   * interrupting them. Omit it or pass `Infinity` to wait until they finish.
+   * Accepts 0 to 2147483647. The deadline only starts the interruption:
+   * finalizers and Layer release can still take longer.
    */
-  readonly timeout?: number | undefined;
+  readonly timeoutMs?: number | undefined;
 }
 
 /** A utility tree that owns the runtime and client built from its Layer. */

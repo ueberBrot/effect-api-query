@@ -106,7 +106,7 @@ In React, render only TanStack's `QueryClientProvider`; the library needs no pro
 
 The factory call is synchronous and does not connect. The first execution builds the Layer and the client; later executions share them. Every operation, including `call` and `effect`, receives the Layer context, so the Effect from an RPC `effect()` needs no services.
 
-The root of a Layer-owned tree, typed as `LayerOwnedUtils`, has `dispose(options?): Promise<void>` and `Symbol.asyncDispose`. `dispose()` [drains](#handle-failures-and-cleanup) the tree by itself: it rejects new executions, interrupts the queries and streams the tree started, waits for its mutations and `call` executions, then closes the runtime, the client, and every Layer resource. `dispose({ timeout })` interrupts mutations and calls still running after `timeout` milliseconds. Repeated calls share one outcome, and configured copies share the same `dispose`. The QueryClient stays as it is, so unmount consumers first and clear a cache you will not reuse.
+The root of a Layer-owned tree, typed as `LayerOwnedUtils`, has `dispose(options?): Promise<void>` and `Symbol.asyncDispose`. `dispose()` [drains](#handle-failures-and-cleanup) the tree by itself: it rejects new executions, interrupts the queries and streams the tree started, waits for its mutations and `call` executions, then closes the runtime, the client, and every Layer resource. `dispose({ timeoutMs })` interrupts mutations and calls still running after `timeoutMs` milliseconds; it accepts 0 to 2147483647 or `Infinity` (no limit) and rejects other values with `TypeError`. The deadline starts interruption only: finalizers and Layer release can run past it. Repeated calls share one outcome, and configured copies share the same `dispose`. The QueryClient stays as it is, so unmount consumers first and clear a cache you will not reuse.
 
 Dispose a Layer-owned tree only when its owner ends, with the matching recipe:
 
@@ -114,7 +114,7 @@ Dispose a Layer-owned tree only when its owner ends, with the matching recipe:
 | --- | --- |
 | Test or script | `await using rpc = createRpcQueryUtils(AppRpcs, { layer })`, or `await rpc.dispose()` in `afterEach` |
 | Server request that sends the user's token | [Per-request tree](references/hydration-and-ssr.md#create-a-tree-for-each-server-request) |
-| Server process | `await rpc.dispose({ timeout })` at shutdown |
+| Server process | `await rpc.dispose({ timeoutMs })` at shutdown |
 | Tenant or signed-in user | [Switch a Layer-owned tree](references/cache-workflows.md#switch-a-layer-owned-tree), creating the new tree first |
 | Vite module on hot reload | [Hot reload](references/frameworks-and-hosts.md#dispose-during-hot-reload) |
 

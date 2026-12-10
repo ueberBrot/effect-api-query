@@ -19,10 +19,14 @@ The tree classifies an execution by the builder that started it, not by whether 
 
 A dispose during the first build skips step 3 and closes the runtime at once, as in ADR 0060. No execution has a client yet, so nothing can drain. Repeated calls share one outcome.
 
-The wait has no default bound. `dispose({ timeout })` interrupts mutations and calls that are still running after `timeout` milliseconds. Each call can pass its own timeout, so a later call can shorten the wait that an earlier call started.
+The wait has no default bound. `dispose({ timeoutMs })` interrupts mutations and calls that are still running after `timeoutMs` milliseconds. The name matches the other millisecond options, such as `timeoutMs` and `publicationMaxWaitMs`. Each call can pass its own `timeoutMs`, so a later call can shorten the wait that an earlier call started.
+
+`timeoutMs: Infinity` means no deadline, the same as omitting it. `dispose` rejects with a `TypeError`, before it changes any state, when `timeoutMs` is NaN, negative, or a finite value above 2147483647. Node and browsers fire a timer whose delay is above 2147483647 or `Infinity` almost at once, so passing such a value through would interrupt after about 1 ms. Rejecting it is preferred to clamping it, because a clamped deadline of about 24.8 days silently differs from what the caller wrote.
+
+The deadline only starts interruption. Interrupted executions still run their finalizers, and step 4 still releases every Layer resource, so `timeoutMs` does not bound the total time of `dispose`.
 
 ## Consequences
 
 `await rpc.dispose()` and `await using` release a tree without losing a mutation that is already in flight. Interrupted queries fail with an interrupt-only Cause; streams stop the same way.
 
-A fixed default bound would interrupt legitimate slow work, such as an upload, and no value fits every transport. Without a bound, a mutation on a stalled connection can keep `dispose` pending until the transport gives up. Server shutdown and tests that need a deadline pass `timeout`.
+A fixed default bound would interrupt legitimate slow work, such as an upload, and no value fits every transport. Without a bound, a mutation on a stalled connection can keep `dispose` pending until the transport gives up. Server shutdown and tests that need a deadline pass `timeoutMs`.

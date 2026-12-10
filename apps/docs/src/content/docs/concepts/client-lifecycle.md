@@ -40,13 +40,17 @@ Never call `dispose()` from a component or a `useEffect` cleanup. React can run 
 
 A mutation that is already in flight therefore finishes before the client closes. An interrupted query fails with an interrupt-only Cause. The tree does not track Effects that you run from `effect()`. They see the closed runtime.
 
-The wait has no limit. To set one, pass `timeout` in milliseconds. After the timeout, `dispose` interrupts the mutations and calls that still run.
+The wait has no limit. To set one, pass `timeoutMs`. After that many milliseconds, `dispose` interrupts the mutations and calls that still run.
 
 ```ts
-await rpc.dispose({ timeout: 5000 });
+await rpc.dispose({ timeoutMs: 5000 });
 ```
 
-A second call shares the outcome of the first, and it can pass a shorter `timeout`. A copy from `configureUtils` has the same `dispose`, so dispose of the tree once.
+`timeoutMs` accepts `Infinity` and the whole range from 0 to 2147483647. `Infinity` means no limit. For any other value, the promise from `dispose` rejects with a `TypeError`, and the tree stays usable.
+
+`timeoutMs` only sets when the interruption starts. Finalizers and the release of the Layer run after that, and they can take longer. So `timeoutMs` does not limit the total time of `dispose`.
+
+A second call shares the outcome of the first, and it can pass a shorter `timeoutMs`. A copy from `configureUtils` has the same `dispose`, so dispose of the tree once.
 
 `dispose()` does not touch the QueryClient. Unmount consumers first, and clear the cache if you do not use it again.
 
@@ -62,7 +66,7 @@ export const printUser = async (id: number) => {
 };
 ```
 
-`await using` waits without a timeout. It needs TypeScript 5.2 or later, and the `esnext.disposable` lib or `@types/node`.
+`await using` passes no `timeoutMs`, so it waits for every mutation and call. It needs TypeScript 5.2 or later, and the `esnext.disposable` lib or `@types/node`.
 
 ### Dispose during hot reload
 

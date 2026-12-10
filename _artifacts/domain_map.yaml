@@ -38,7 +38,7 @@ skills:
       - Plain declared-error reads and Promise snapshot helpers for service-free registries
       - HTTP client security middleware with a declared client error for signed-out users, and per-request server trees that carry a user's token
     tasks:
-      - Create one Layer-owned utility tree per backend contract at module level. Merge RPC domain groups or add every HTTP group to one HttpApi. Call dispose only in tests, at server shutdown or the end of a per-request tree, on tree replacement, and in HMR cleanup. Rely on dispose to drain the tree's queries, streams, mutations, and calls; pass a timeout at server shutdown; use await using for scripts, tests, and per-request trees.
+      - Create one Layer-owned utility tree per backend contract at module level. Merge RPC domain groups or add every HTTP group to one HttpApi. Call dispose only in tests, at server shutdown or the end of a per-request tree, on tree replacement, and in HMR cleanup. Rely on dispose to drain the tree's queries, streams, mutations, and calls; pass timeoutMs at server shutdown; use await using for scripts, tests, and per-request trees.
       - Set retry to retryExecutionError() on the QueryClient so declared errors show at once and transient transport failures retry; extend the rule with isRetryableFailure inside shouldRetry.
       - Send HTTP credentials through layerClientSecurity and fail the credential Effect with the middleware's declared clientError when no user is signed in, so no request is sent and the query fails with a typed error.
       - Replace a Layer-owned tree on a tenant switch or logout by creating the new tree first, switching consumers, disposing the old tree, then removing its cache entries.
@@ -137,7 +137,7 @@ skills:
       - mistake: Hand-roll a drain before disposing a Layer-owned tree
         mechanism: ADR 0065 makes dispose reject new executions, interrupt the tree's queries and streams, and wait for its mutations and calls before it closes the runtime. Extra cancellation and waiting code duplicates that drain and can interrupt work dispose would let finish.
         wrong_pattern: "await queryClient.cancelQueries(); await Promise.all(pendingMutations); await rpc.dispose()"
-        correct_pattern: "await rpc.dispose({ timeout: 5000 }), or await using rpc = createRpcQueryUtils(AppRpcs, { layer })"
+        correct_pattern: "await rpc.dispose({ timeoutMs: 5000 }), or await using rpc = createRpcQueryUtils(AppRpcs, { layer })"
         source: docs/adr/0065-drain-layer-owned-trees-on-dispose.md
         priority: HIGH
         status: active

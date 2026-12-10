@@ -20,7 +20,7 @@ Import these values and types from `@ueberbrot/effect-api-query`.
 | `createRpcQueryUtils` | Builds the RPC utility tree from a Layer or a ready client. |
 | `createHttpApiQueryUtils` | Builds the HTTP utility tree from a Layer or a ready client. |
 | `LayerOwnedUtils` | A utility tree with `dispose()` and `Symbol.asyncDispose`, returned by the Layer form. |
-| `DisposeOptions` | The `timeout` in milliseconds that limits how long `dispose()` waits for mutations and calls. |
+| `DisposeOptions` | The `timeoutMs` after which `dispose()` interrupts mutations and calls that still run. |
 | `CreateRpcQueryUtilsLayerOptions`, `RpcLayerClientOptions` | Option types for the RPC Layer form. |
 | `CreateHttpApiQueryUtilsLayerOptions`, `HttpApiLayerClientOptions` | Option types for the HTTP Layer form. |
 | `CreateRpcQueryUtilsOptions` | Option type for the RPC factory. |

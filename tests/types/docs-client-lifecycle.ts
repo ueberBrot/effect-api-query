@@ -29,5 +29,5 @@ if (import.meta.hot) {
 }
 
 export const shutDown = async () => {
-  await rpc.dispose({ timeout: 5000 });
+  await rpc.dispose({ timeoutMs: 5000 });
 };
