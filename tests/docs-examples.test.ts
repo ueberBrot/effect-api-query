@@ -146,6 +146,7 @@ describe("documentation excerpts", () => {
       ["tests/types/docs-client-lifecycle", "tests/types/docs-request-handler"],
     ],
     ["guides/switch-cache-owners", ["tests/types/docs-switch-cache-owners"]],
+    ["guides/optimistic-writes", ["tests/types/docs-optimistic-writes"]],
     ["guides/retry-queries", ["tests/types/docs-retry"]],
     [
       "guides/handle-failures",
