@@ -21,6 +21,7 @@ import type {
   RunnerWrapper,
   StreamDefaults,
 } from "./leaf-recipe";
+import { prepareMetadataExecution } from "./metadata-query";
 import type {
   BufferedOperation,
   MutationOperation,
@@ -412,9 +413,9 @@ const createUnaryBuilders = (
           ),
     })
   );
-  const { prepareMetadata } = description;
+  const { metadata } = description;
   const metadataQuery =
-    prepareMetadata === undefined
+    metadata === undefined
       ? undefined
       : createQueryBuilders(
           description,
@@ -423,7 +424,8 @@ const createUnaryBuilders = (
           (options, requestOptions, input) => ({
             identity: [],
             options,
-            makeQuery: prepareMetadata(
+            makeQuery: prepareMetadataExecution(
+              metadata,
               options,
               runPromiseExit,
               requestOptions,
@@ -567,7 +569,7 @@ const operationViews = (
   if (operation.kind === "Streaming") {
     return ["live", "streamed"];
   }
-  return operation.prepareMetadata === undefined
+  return operation.metadata === undefined
     ? ["query", "infinite"]
     : ["query", "infinite", "metadata"];
 };

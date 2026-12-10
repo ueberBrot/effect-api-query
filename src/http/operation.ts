@@ -4,10 +4,7 @@ import type { HttpApi } from "effect/http-api";
 
 import type { ClientSource } from "../core/client-source";
 import { isCallback } from "../core/configure";
-import {
-  freezeMetadata,
-  prepareMetadataExecution,
-} from "../core/metadata-query";
+import { freezeMetadata } from "../core/metadata-query";
 import type {
   MutationOperation,
   StreamingOperation,
@@ -226,45 +223,33 @@ const extractHttpEndpoints = (
         invoke: (requestInput) => invoke(requestInput, "decoded-only"),
         ...(request.kind === "Unary"
           ? {
-              prepareMetadata: (
-                options,
-                runPromiseExit,
-                requestOptions,
-                skipped
-              ) =>
-                prepareMetadataExecution(
-                  {
-                    // oxlint-disable-next-line anti-slop/no-unknown-parameters
-                    invoke: (requestInput: unknown) =>
-                      Effect.map(
-                        // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-                        invoke(requestInput, "decoded-and-response"),
-                        (result) => {
-                          const [data, response] = EffectArray.isArray(result)
-                            ? result
-                            : [];
-                          if (
-                            !Predicate.hasProperty(response, "status") ||
-                            !Predicate.hasProperty(response, "headers")
-                          ) {
-                            throw new TypeError(
-                              `HTTP client endpoint ${identity.endpoint} must return its decoded value and response`
-                            );
-                          }
-                          return freezeMetadata({
-                            data: data === undefined ? null : data,
-                            status: response.status,
-                            headers: response.headers,
-                          });
-                        }
-                      ),
-                    errors,
-                  },
-                  options,
-                  runPromiseExit,
-                  requestOptions,
-                  skipped
-                ),
+              metadata: {
+                // oxlint-disable-next-line anti-slop/no-unknown-parameters
+                invoke: (requestInput: unknown) =>
+                  Effect.map(
+                    // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+                    invoke(requestInput, "decoded-and-response"),
+                    (result) => {
+                      const [data, response] = EffectArray.isArray(result)
+                        ? result
+                        : [];
+                      if (
+                        !Predicate.hasProperty(response, "status") ||
+                        !Predicate.hasProperty(response, "headers")
+                      ) {
+                        throw new TypeError(
+                          `HTTP client endpoint ${identity.endpoint} must return its decoded value and response`
+                        );
+                      }
+                      return freezeMetadata({
+                        data: data === undefined ? null : data,
+                        status: response.status,
+                        headers: response.headers,
+                      });
+                    }
+                  ),
+                errors,
+              },
             }
           : undefined),
       });

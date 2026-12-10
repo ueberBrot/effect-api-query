@@ -73,12 +73,7 @@ export interface MetadataOperation {
 export interface UnaryOperation extends BufferedOperation {
   readonly kind: "Unary";
   readonly input: OperationInput;
-  readonly prepareMetadata?: (
-    options: Record<string, unknown>,
-    runPromiseExit: RunPromiseExit<unknown>,
-    requestOptions: unknown,
-    skipped: boolean
-  ) => (input: unknown) => QueryFunction;
+  readonly metadata?: MetadataOperation;
 }
 
 export interface MutationOperation extends BufferedOperation {
