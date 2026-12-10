@@ -341,52 +341,6 @@ const isPlainObject = (
   (Object.getPrototypeOf(value) === Object.prototype ||
     Object.getPrototypeOf(value) === null);
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns
-const omitUndefined = (value: unknown, seen = new WeakSet()): unknown => {
-  if (!Predicate.isObjectOrArray(value)) {
-    return value;
-  }
-  if (seen.has(value)) {
-    throw new TypeError("Key values must not contain cycles");
-  }
-  seen.add(value);
-  let result: unknown = value;
-  if (Array.isArray(value)) {
-    let copy: unknown[] | undefined;
-    for (let index = 0; index < value.length; index += 1) {
-      if (!Object.hasOwn(value, index)) {
-        throw new TypeError("Key values must not contain sparse arrays");
-      }
-      const item = value[index];
-      const next = omitUndefined(item, seen);
-      if (copy !== undefined) {
-        copy.push(next);
-      } else if (next !== item) {
-        copy = Array.from({ length: index }, (_, offset) => value[offset]);
-        copy.push(next);
-      }
-    }
-    result = copy ?? value;
-  } else if (isPlainObject(value)) {
-    let copy: [string, unknown][] | undefined;
-    const entries = Object.entries(value);
-    for (const [index, [name, item]] of entries.entries()) {
-      if (item === undefined) {
-        copy ??= entries.slice(0, index);
-      } else {
-        const next = omitUndefined(item, seen);
-        if (next !== item) {
-          copy ??= entries.slice(0, index);
-        }
-        copy?.push([name, next]);
-      }
-    }
-    result = copy === undefined ? value : Object.fromEntries(copy);
-  }
-  seen.delete(value);
-  return result;
-};
-
 interface WireParamEntry {
   readonly values: string[];
   sources: number;
@@ -414,8 +368,13 @@ const collectWireParams = (
   record: Record<string, unknown>,
   prefix: readonly string[],
   byName: Map<string, WireParamEntry>,
-  redactedPatterns: readonly (string | RegExp)[]
+  redactedPatterns: readonly (string | RegExp)[],
+  seen: WeakSet<object>
 ) => {
+  if (seen.has(record)) {
+    throw new TypeError("Key values must not contain cycles");
+  }
+  seen.add(record);
   for (const [key, item] of Object.entries(record)) {
     if (item === undefined) {
       continue;
@@ -438,7 +397,7 @@ const collectWireParams = (
         emitted = true;
       }
     } else if (isPlainObject(item)) {
-      collectWireParams(item, nextPath, byName, redactedPatterns);
+      collectWireParams(item, nextPath, byName, redactedPatterns, seen);
     } else {
       if (matchesQueryRedaction(wireName, redactedPatterns)) {
         throw new TypeError(
@@ -449,12 +408,14 @@ const collectWireParams = (
       recordWireParam(byName, serializedName, String(item), true);
     }
   }
+  seen.delete(record);
 };
 
 const normalizeUrlEncodedPart = (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
   value: unknown,
-  redactedPatterns: readonly (string | RegExp)[]
+  redactedPatterns: readonly (string | RegExp)[],
+  seen: WeakSet<object>
   // oxlint-disable-next-line anti-slop/no-unknown-returns
 ): unknown => {
   if (Array.isArray(value)) {
@@ -478,7 +439,7 @@ const normalizeUrlEncodedPart = (
     return value;
   }
   const byName = new Map<string, WireParamEntry>();
-  collectWireParams(value, [], byName, redactedPatterns);
+  collectWireParams(value, [], byName, redactedPatterns, seen);
   // oxlint-disable-next-line typescript/no-unsafe-assignment
   const collidingOrder: Record<string, readonly string[]> = Object.create(null);
   let hasCollision = false;
@@ -584,17 +545,16 @@ const normalizeRequestKey = (
         seen
       );
     } else if (key === "query") {
-      const cleaned = omitUndefined(item, seen);
-      canonical[key] = canonicalize(
-        normalizeUrlEncodedPart(cleaned, options.redactedNames.query),
+      canonical[key] = canonicalizeOmittingUndefined(
+        normalizeUrlEncodedPart(item, options.redactedNames.query, seen),
         seen
       );
     } else if (key === "payload" && options.urlEncodedPayload) {
-      const cleaned = omitUndefined(item, seen);
-      canonical[key] = canonicalize(
+      canonical[key] = canonicalizeOmittingUndefined(
         normalizeUrlEncodedPart(
-          cleaned,
-          options.redactPayloadAsQuery ? options.redactedNames.query : []
+          item,
+          options.redactPayloadAsQuery ? options.redactedNames.query : [],
+          seen
         ),
         seen
       );
