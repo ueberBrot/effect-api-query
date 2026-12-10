@@ -563,6 +563,11 @@ describe(createHttpApiQueryUtils, () => {
           keyPrefix: ["test"],
         })
       ).toThrow(expect.objectContaining({ code: "EndpointPathCollision" }));
+      const nullClient = { client: Effect.runSync(makeUnusedHttpClient(api)) };
+      Reflect.set(nullClient, "client", null);
+      expect(() => createHttpApiQueryUtils(api, nullClient)).toThrow(
+        expect.objectContaining({ code: "EndpointPathCollision" })
+      );
     }
     const duplicate = HttpApi.make("duplicate").add(
       topLevel,

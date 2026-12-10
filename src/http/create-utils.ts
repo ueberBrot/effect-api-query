@@ -1,4 +1,3 @@
-import { Predicate } from "effect";
 import type { Layer } from "effect";
 import { HttpClient } from "effect/http";
 import { HttpApi, HttpApiClient } from "effect/http-api";
@@ -101,15 +100,6 @@ export function createHttpApiQueryUtils(
         "The HTTP utility tree was disposed",
         { apiId: api.identifier }
       ),
-    checkClient: (client) => {
-      if (!Predicate.isObject(client)) {
-        throw new EffectHttpApiQueryConfigError(
-          "InvalidHttpClient",
-          "HTTP client must be a ready HttpApiClient",
-          { apiId: api.identifier }
-        );
-      }
-    },
   });
   const { operations, errors, keyEncoders, checkClient } =
     compileHttpOperations(api, source, options.keyEncoders);

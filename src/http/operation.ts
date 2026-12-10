@@ -347,6 +347,13 @@ export const compileHttpOperations = (
     errors,
     keyEncoders,
     checkClient: (client) => {
+      if (!Predicate.isObject(client)) {
+        throw new EffectHttpApiQueryConfigError(
+          "InvalidHttpClient",
+          "HTTP client must be a ready HttpApiClient",
+          { apiId: api.identifier }
+        );
+      }
       for (const description of descriptions) {
         endpointMethod(client, description);
       }
