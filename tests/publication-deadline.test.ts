@@ -14,11 +14,11 @@ import {
 import { TestClock } from "effect/testing";
 
 import { createRpcQueryUtils } from "#effect-api-query";
-
 import {
   streamLiveSnapshots,
   streamPublicationBatches,
-} from "../src/core/stream-publication";
+} from "#effect-api-query/core/stream-publication";
+
 import { makeRpcTestClient, watchGroup } from "./fixtures/effect-rpc";
 
 describe("publication deadlines with TestClock", () => {
