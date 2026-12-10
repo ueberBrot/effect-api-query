@@ -4,7 +4,7 @@ Use the [integration overview](https://ueberbrot.github.io/effect-api-query/inte
 
 ## Rebuild captured options from reactive input
 
-Create the Layer-owned utility tree and the QueryClient at module level. Give the framework's native Query provider that QueryClient. Call builders inside the framework's reactive options computation so changes create fresh input, key, and query function. Pass mutation variables when the mutation runs.
+Give the framework's native Query provider the module-level QueryClient. Call builders inside the framework's reactive options computation so changes create fresh input, key, and query function. Pass mutation variables when the mutation runs.
 
 | Framework | Native options construction |
 | --- | --- |
@@ -89,7 +89,7 @@ Use the Vite proxy for same-origin access to the standalone API. For direct cros
 
 To enable user deletion and shared workflow writes in the runnable demos, set `EXAMPLE_WRITE_TOKEN` on the server and enter it under **Demo write access** on the same origin. The server verifies the credential and issues a short-lived HttpOnly session.
 
-In React 18 or 19, render TanStack's `QueryClientProvider` with the module-level QueryClient. Components call native hooks such as `useQuery(http.users.get.queryOptions({ input }))`. The library needs no provider. Never call the tree's `dispose()` from a component or an effect cleanup. See the [minimal React app](https://ueberbrot.github.io/effect-api-query/guides/react-query/#build-a-minimal-app).
+In React 18 or 19, render TanStack's `QueryClientProvider` with the module-level QueryClient, and let components call native hooks such as `useQuery(http.users.get.queryOptions({ input }))`. See the [minimal React app](https://ueberbrot.github.io/effect-api-query/guides/react-query/#build-a-minimal-app).
 
 Use the `@ueberbrot/effect-api-query/react` subpath only for per-user caches and owner swaps. Start an owner with `acquireQueryOwner` from `@ueberbrot/effect-api-query/advanced`, then expose it with `createQueryUtilsContext`, `QueryOwnerProvider`, or `useQueryOwner`. The subpath uses optional React and React Query peers. The provider's QueryClient boundary remounts observers when the client changes. If the host already provides the cache, set `provideQueryClient={false}`. App code calls `owner.dispose()` on retirement. Strict Mode and Activity effect cleanup do not retire the owner. See [per-user caches and owner swaps](https://ueberbrot.github.io/effect-api-query/guides/react-query/#per-user-caches-and-owner-swaps). If one QueryClient serves every user, clear it on sign-out or put a safe user identifier in `keyPrefix` instead.
 

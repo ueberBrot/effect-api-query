@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "4c7090cce6369436bae92a04c73fba1d8123c835ab5b09a3c0baa13e4a6995de",
+      "fingerprint": "7bc5865975ef2e82e690e9008e32f51bcde9561d4682bf64808d2bf00f3925d7",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "3cf37638fe917611178d60cc3c520535c388b4ab60f84d93f456adabff6644b4",
@@ -242,13 +242,13 @@
         "scripts/verify-docs-version.mts": "58f63de6f871726a5bef8b70d1de7fad591374c52823e3cf60a160a9f37541e8",
         "scripts/verify-packed-consumer.mts": null,
         "scripts/version-packages.mts": "9111d806ff39aa4de6d485ec72a0a9bc5f7feb4bd8694a3e7187c7cd6abf9c54",
-        "skills/effect-api-query/SKILL.md": "1a948b9fe110439009c13a82ce1fb927435962de9172dc56bc1e36aaaa2d7af6",
-        "skills/effect-api-query/references/cache-workflows.md": "68c79d3ebdc647297b660848dc4bebd26ef899e129fdb6ba52e3c51597e4ee6c",
-        "skills/effect-api-query/references/frameworks-and-hosts.md": "c03a2b373c934f9f811ce643eecf1f868511065e05a4b97c3d98ea61e97189d0",
-        "skills/effect-api-query/references/http.md": "3a063066c4d15ed7ede811e0d01a4375c3534c1830c935f2aae36c443bb3e519",
-        "skills/effect-api-query/references/hydration-and-ssr.md": "28e72c540033df7ea10831f7fa874d371af82d7bb817ee0989df6c578c039881",
-        "skills/effect-api-query/references/query-patterns.md": "05827e2f9cfca822e21de062b41f4b583b691a1f096190a0bd0ecc8cbb057508",
-        "skills/effect-api-query/references/rpc.md": "d5e18546bdeae7a19a855b0c56a883fda950e5067377a280e75c5070570d3d8a",
+        "skills/effect-api-query/SKILL.md": "4361762fbbdd59c12a71d0292043b71437993f0c911d22aa0a42408044797246",
+        "skills/effect-api-query/references/cache-workflows.md": "f3a5a10b7337fe6babb07a44ab371d398be644d82f02f19474d2c79519de0303",
+        "skills/effect-api-query/references/frameworks-and-hosts.md": "eb11e9d1da6e08e59b21d097ac715d4e9388a87f3d56d55431aa2dc894a2253e",
+        "skills/effect-api-query/references/http.md": "d5bd9740e0d70119a39cb3d46c0dba7b859a4f7f931eaf7025115e6ae051e992",
+        "skills/effect-api-query/references/hydration-and-ssr.md": "58f11e9432706c5453d03ca1a1cc2772fe6f65d2c70448b14da4987bd890f6ab",
+        "skills/effect-api-query/references/query-patterns.md": "e4cc7cacbd9a4d4ac318b6d61cc32079a2a15c6a5d23832dedb11416d1e2593f",
+        "skills/effect-api-query/references/rpc.md": "da21c7b8a29c260b567ea8951aa1ab5f951f26e2a5a0d48ac0da2b7f1f574837",
         "src/advanced.ts": "3109fc7a07807a419d4ffbc70bc11b3efdab5f8462cf48e2d5de9822f3d17822",
         "src/core/branch-filter.ts": "637d444aa1b6cfb39b82b316cff15e82442f9c2846145694c540682252415b5f",
         "src/core/canonical-key.ts": "4e30aa106e26d34e36a129cf7302b069882677e75584f194c387c23042064414",
@@ -471,20 +471,20 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "2eb315a11726f893a470ee6b1ecec8d6a1ccdc35",
-      "outcome": "no-change",
-      "reason": "scripts/check-toolchain.mts now also asserts that the pnpm catalog entries for vite-plus, vite and vitest equal the versions the installed vite-plus declares. This is a repository CI guard; no shipped guidance, planning decision or library behavior changes. Evidence: vp run toolchain-check passes; with catalog vitest set to 5.1.2 it fails with the vp migrate hint; vp run check passes.",
+      "head": "b28314d29fd269c8295a8ab9e3441fa5489fa04d",
+      "outcome": "updated",
+      "reason": "Applied Anthropic's prompt-audit procedure (claude-api shared/prompt-audit.md) to SKILL.md and all six references: removed cross-file duplicates in favor of single sources in SKILL.md, restated TanStack defaults, two shouted Never rules (rephrased with their reasons), an order-free setup step list (now prose, table kept), and the verify-before-handoff ritual (now Done-when completion criteria). skill_spec.md records the batch. No library fact, code sample, link target, anchor, frontmatter field or safety guardrail changed. Evidence: vp run skills-check passes; intent validate passes; tests/skills-maintenance.test.ts and tests/docs-release.test.ts 102 tests pass; words 11599 -> 11333.",
       "evidence": [
-        "Changed: scripts/check-toolchain.mts at 2eb315a11726f893a470ee6b1ecec8d6a1ccdc35"
+        "Changed: skills/effect-api-query/SKILL.md, skills/effect-api-query/references/cache-workflows.md, skills/effect-api-query/references/frameworks-and-hosts.md, skills/effect-api-query/references/http.md, skills/effect-api-query/references/hydration-and-ssr.md, skills/effect-api-query/references/query-patterns.md, skills/effect-api-query/references/rpc.md at b28314d29fd269c8295a8ab9e3441fa5489fa04d"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "5d3aa7cd418d3ae89b7a66b7f3dc9da111ef2a426980079ba2fba864bc8d261f",
+      "fingerprint": "1edfbeac4b9a020cbd3595125a3d03714356b43165ccb84d372066cbd72527cf",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "3cf37638fe917611178d60cc3c520535c388b4ab60f84d93f456adabff6644b4",
         "_artifacts/domain_map.yaml": "f7779a0fd7853ee634e6a8a88e537bcf3bbc7e6e640629dbc2122de041c18d23",
-        "_artifacts/skill_spec.md": "a3f2114e90afc333d8c257d126fa8e66de270e25a42f29e1c85d07826037f8f7",
+        "_artifacts/skill_spec.md": "0082c03e168c78a69d9392f270296b7a73e83aa9965faca13e56a013dbe7d61c",
         "_artifacts/skill_tree.yaml": "520625e206e706945d991243a7ce54976df8dc9e5b65259e88b98a5d33e1ca70",
         "apps/docs/astro.config.mts": "cdca223eff49b220a428b9a0e97f89b0a1c7ce76a20dfb332a036f1008e3adc0",
         "apps/docs/src/content/docs/concepts/client-lifecycle.md": "cceffa275853b6c96f91657770e5ea770ba45a33ef411be7cde8dd70770302a5",
@@ -721,13 +721,13 @@
         "scripts/verify-docs-version.mts": "58f63de6f871726a5bef8b70d1de7fad591374c52823e3cf60a160a9f37541e8",
         "scripts/verify-packed-consumer.mts": null,
         "scripts/version-packages.mts": "9111d806ff39aa4de6d485ec72a0a9bc5f7feb4bd8694a3e7187c7cd6abf9c54",
-        "skills/effect-api-query/SKILL.md": "1a948b9fe110439009c13a82ce1fb927435962de9172dc56bc1e36aaaa2d7af6",
-        "skills/effect-api-query/references/cache-workflows.md": "68c79d3ebdc647297b660848dc4bebd26ef899e129fdb6ba52e3c51597e4ee6c",
-        "skills/effect-api-query/references/frameworks-and-hosts.md": "c03a2b373c934f9f811ce643eecf1f868511065e05a4b97c3d98ea61e97189d0",
-        "skills/effect-api-query/references/http.md": "3a063066c4d15ed7ede811e0d01a4375c3534c1830c935f2aae36c443bb3e519",
-        "skills/effect-api-query/references/hydration-and-ssr.md": "28e72c540033df7ea10831f7fa874d371af82d7bb817ee0989df6c578c039881",
-        "skills/effect-api-query/references/query-patterns.md": "05827e2f9cfca822e21de062b41f4b583b691a1f096190a0bd0ecc8cbb057508",
-        "skills/effect-api-query/references/rpc.md": "d5e18546bdeae7a19a855b0c56a883fda950e5067377a280e75c5070570d3d8a",
+        "skills/effect-api-query/SKILL.md": "4361762fbbdd59c12a71d0292043b71437993f0c911d22aa0a42408044797246",
+        "skills/effect-api-query/references/cache-workflows.md": "f3a5a10b7337fe6babb07a44ab371d398be644d82f02f19474d2c79519de0303",
+        "skills/effect-api-query/references/frameworks-and-hosts.md": "eb11e9d1da6e08e59b21d097ac715d4e9388a87f3d56d55431aa2dc894a2253e",
+        "skills/effect-api-query/references/http.md": "d5bd9740e0d70119a39cb3d46c0dba7b859a4f7f931eaf7025115e6ae051e992",
+        "skills/effect-api-query/references/hydration-and-ssr.md": "58f11e9432706c5453d03ca1a1cc2772fe6f65d2c70448b14da4987bd890f6ab",
+        "skills/effect-api-query/references/query-patterns.md": "e4cc7cacbd9a4d4ac318b6d61cc32079a2a15c6a5d23832dedb11416d1e2593f",
+        "skills/effect-api-query/references/rpc.md": "da21c7b8a29c260b567ea8951aa1ab5f951f26e2a5a0d48ac0da2b7f1f574837",
         "src/advanced.ts": "3109fc7a07807a419d4ffbc70bc11b3efdab5f8462cf48e2d5de9822f3d17822",
         "src/core/branch-filter.ts": "637d444aa1b6cfb39b82b316cff15e82442f9c2846145694c540682252415b5f",
         "src/core/canonical-key.ts": "4e30aa106e26d34e36a129cf7302b069882677e75584f194c387c23042064414",
@@ -950,11 +950,11 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "2eb315a11726f893a470ee6b1ecec8d6a1ccdc35",
-      "outcome": "no-change",
-      "reason": "scripts/check-toolchain.mts now also asserts that the pnpm catalog entries for vite-plus, vite and vitest equal the versions the installed vite-plus declares. This is a repository CI guard; no shipped guidance, planning decision or library behavior changes. Evidence: vp run toolchain-check passes; with catalog vitest set to 5.1.2 it fails with the vp migrate hint; vp run check passes.",
+      "head": "b28314d29fd269c8295a8ab9e3441fa5489fa04d",
+      "outcome": "updated",
+      "reason": "Applied Anthropic's prompt-audit procedure (claude-api shared/prompt-audit.md) to SKILL.md and all six references: removed cross-file duplicates in favor of single sources in SKILL.md, restated TanStack defaults, two shouted Never rules (rephrased with their reasons), an order-free setup step list (now prose, table kept), and the verify-before-handoff ritual (now Done-when completion criteria). skill_spec.md records the batch. No library fact, code sample, link target, anchor, frontmatter field or safety guardrail changed. Evidence: vp run skills-check passes; intent validate passes; tests/skills-maintenance.test.ts and tests/docs-release.test.ts 102 tests pass; words 11599 -> 11333.",
       "evidence": [
-        "Changed: scripts/check-toolchain.mts at 2eb315a11726f893a470ee6b1ecec8d6a1ccdc35"
+        "Changed: _artifacts/skill_spec.md, skills/effect-api-query/SKILL.md, skills/effect-api-query/references/cache-workflows.md, skills/effect-api-query/references/frameworks-and-hosts.md, skills/effect-api-query/references/http.md, skills/effect-api-query/references/hydration-and-ssr.md, skills/effect-api-query/references/query-patterns.md, skills/effect-api-query/references/rpc.md at b28314d29fd269c8295a8ab9e3441fa5489fa04d"
       ]
     },
     "source:vite.config.ts": {

@@ -29,7 +29,7 @@ If required input is missing, use `input: skipToken`. If input is valid and the 
 
 Builders encode the key at the call. Input that a payload class or Schema check rejects throws `EffectRpcQueryKeyError` or `EffectHttpApiQueryKeyError` during render, so the error reaches the error boundary instead of `query.error`. Pass `skipToken` until user input is valid.
 
-This module creates the tree once, as in [RPC setup](rpc.md). Render the hook under TanStack's `QueryClientProvider`.
+This module creates the tree once, as in [RPC setup](rpc.md).
 
 ```ts
 import { useQuery } from "@tanstack/react-query";
@@ -150,9 +150,9 @@ export function eventOptions(
 }
 ```
 
-Use either set of options with an ordinary hook or observer. History and latest values have separate keys. Observing both starts two executions.
+History and latest values have separate keys. Observing both starts two executions.
 
-For accumulated history, set `maxChunks` to a positive safe integer or `"unbounded"`. Set it directly for each key and options builder, or configure `streamed`. Different retention bounds and refetch modes use distinct entries. Unbounded retention with reset keeps the original unlimited-history key.
+Set `maxChunks` directly for each key and options builder, or configure `streamed`. Different retention bounds and refetch modes use distinct entries. Unbounded retention with reset keeps the original unlimited-history key.
 
 Reuse the options' `queryKey` or call `streamedKey({ input, ...policy })`. For an inputless operation, use `streamedKey(policy)`. Include SSE decoder options for HTTP SSE. NDJSON uses its declaration's decoder limits.
 
@@ -170,11 +170,11 @@ Pass matching policy to `liveKey({ input, coalesceMs })` or `liveKey({ coalesceM
 
 An empty unseeded accumulated stream resolves to `[]`. An empty append keeps existing history. Empty reset and replace finish with `[]`. A live stream that completes before its first value raises the adapter's empty-stream error. Aborting before the first value follows native cancellation.
 
-A live query converts each emitted `undefined` to `null`. Its keys, selectors, and initial data use the normalized type. Accumulated history keeps the original elements.
+Live keys, selectors, and initial data use the `null`-normalized type described in [type inference](#reuse-inferred-operation-types).
 
 The adapter publishes through public Query Core cache operations. Native reads, writes, observers, and sharing policies address the same entry.
 
-The first publication makes an initial fetch successful while fetching continues. Ordinary cancellation closes the iterator and interrupts Effect. Await local cleanup before disposal because native cancellation can settle first. See [frameworks and hosts](frameworks-and-hosts.md) for Suspense limits.
+The first publication makes an initial fetch successful while fetching continues. Ordinary cancellation closes the iterator and interrupts Effect. See [frameworks and hosts](frameworks-and-hosts.md) for Suspense limits.
 
 Imperative queries wait for stream completion. Hooks and observers see intermediate values. For server rendering, use [stream capture](hydration-and-ssr.md#capture-an-open-stream) to get a finite result and wait for cleanup.
 

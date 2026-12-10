@@ -65,7 +65,7 @@ Use `createQueryFilter` from the advanced subpath to bind a leaf and view to a p
 
 `everyLocale` matches the encoded string ID for all locales. The concrete key fills in `locale: 'en'`. Match the output of the active encoder. Default HTTP keys keep request labels and lowercase headers. If an encoder returns only a scalar, use a broad prefix or exact key.
 
-Use generated filters with native `invalidateQueries` or `cancelQueries`. The complete caller key prefix occupies one versioned segment, so roots and branches match the full namespace even when the original tuple contains objects or arrays. Use each tree’s filter for cross-adapter invalidation. Invalidation marks matching entries stale and refetches active matches by default. A view prefix covers every input and policy in that view. It is frozen and has no DataTag. Use exact generated keys for typed reads and writes. Stream keys include policy.
+Use generated filters with native `invalidateQueries` or `cancelQueries`. The complete caller key prefix occupies one versioned segment, so roots and branches match the full namespace even when the original tuple contains objects or arrays. A view prefix covers every input and policy in that view. It is frozen and has no DataTag. Use exact generated keys for typed reads and writes. Stream keys include policy.
 
 Hooks, observers, and `queryClient.query` apply selection. The cache retains decoded data. Set hashing through QueryClient global or prefix defaults and keep it stable. Per-call hashes are rejected. Streams fail with `UnsupportedQueryHash` if a default hash or cached identity conflicts. Retire the cache before changing hashing. Mutation keys and defaults are separate.
 
@@ -83,7 +83,7 @@ Use `leaf.effect({ input })` to compose the client's Effect. In a Layer-owned tr
 
 ## Classify execution failures
 
-Use `getDeclaredError(error)` to read the single typed failure, or `undefined`, and narrow it as a discriminated union. It accepts `null`, so pass `query.error` directly. `InferDeclaredError<typeof leaf>` names the union, including client, Layer, and typed transport errors.
+Narrow the result of `getDeclaredError(query.error)` (see [SKILL.md](../SKILL.md#handle-failures-and-cleanup)) as a discriminated union. `InferDeclaredError<typeof leaf>` includes client, Layer, and typed transport errors.
 
 In this fragment, `user` is a query result for an RPC that declares a tagged `NotFound` error with an `id` field.
 
@@ -198,11 +198,7 @@ Leaf callbacks get the view's data and error types, or the mutation's result and
 
 Defaults apply from QueryClient to tree, branch, leaf, and call site. Keep input, selection, initial and placeholder data, page mapping, adapter controls, and optimistic context local. Set history controls in `streamed` to share them between options and keys.
 
-More specific mutation callbacks replace broader callbacks by default. Set `mutation.callbacks: "compose"` to run the shared callback first, then the narrower one. This applies to `onSuccess`, `onError`, and `onSettled`. A rejection stops the pair and follows TanStack's error handling. Define `onMutate` at the call site to retain its result type.
-
-A scope's composed callbacks remain active if a narrower scope uses replacement.
-
-An explicit JavaScript `undefined` callback override clears that callback's composed defaults.
+More specific mutation callbacks replace broader callbacks by default. Set `mutation.callbacks: "compose"` to run the shared callback first, then the narrower one. This applies to `onSuccess`, `onError`, and `onSettled`. A rejection stops the pair and follows TanStack's error handling. Define `onMutate` at the call site to retain its result type. A scope's composed callbacks remain active if a narrower scope uses replacement. An explicit JavaScript `undefined` callback override clears that callback's composed defaults.
 
 Interceptors wrap every execution attempt, including retries. They run tree, branch, then leaf, with the first entry outermost. Call `next` at most once. For pagination it returns one page. Mutation interceptors also receive input, and a direct call has no native context. Forward the query signal. Skipped queries stay disabled.
 
@@ -245,7 +241,7 @@ A cursor records local acceptance of an invalidation request. Replay ordered eve
 
 ## Replace an owner in order
 
-Use safe identities in `keyPrefix`, including tenant, user, backend, session, or permission generation if they affect data. Keep credentials out of keys. To replace a Layer-owned tree after logout or a tenant switch, cancel its queries, wait for accepted work, await `dispose()`, then create the new tree. Capture and unmount the old owner, stop admission, cancel queries, and wait for accepted mutations and local cleanup. Release resources before acquiring and mounting a replacement.
+Use safe identities in `keyPrefix`, including tenant, user, backend, session, or permission generation if they affect data. Keep credentials out of keys. To replace an owner after logout or a tenant switch, work in this order: capture and unmount the old owner, stop admission, cancel its queries, wait for accepted mutations and local cleanup, release its resources (await `dispose()` for a Layer-owned tree), then create, acquire, and mount the replacement.
 
 Remount consumers even when identity stays the same because hooks can retain the old QueryClient. Guard late commit, rollback, and settlement callbacks.
 

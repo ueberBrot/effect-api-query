@@ -1,6 +1,6 @@
 # RPC setup and rules
 
-Use the app's whole RPC contract and its protocol. The example needs a server at `http://localhost:3000/rpc` that implements the same contract. The module creates the tree once and exports functions that read and rename a user.
+The example needs a server at `http://localhost:3000/rpc` that implements the same contract. The module creates the tree once and exports functions that read and rename a user.
 
 ```ts
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
@@ -56,13 +56,13 @@ export async function renameUser(id: number, name: string) {
 }
 ```
 
-Keep `rpc` and `queryClient` for the app's lifetime. Components pass generated options to native hooks. App code does not call `rpc.dispose()`. A script, a test, or a server process that ends calls it once after its last request, as [SKILL.md](../SKILL.md) describes.
+Keep `rpc` and `queryClient` for the app's lifetime; components pass generated options to native hooks. Call `rpc.dispose()` only where [SKILL.md](../SKILL.md) lists, such as once after a script's, test's, or ending server's last request.
 
-The Layer must provide `RpcClient.Protocol`, any client middleware, and the services that payload Schemas need. TypeScript rejects a Layer that lacks them. Pass `clientOptions` with `spanPrefix`, `spanAttributes`, or `disableTracing` to configure `RpcClient.make`.
+TypeScript rejects a Layer that lacks `RpcClient.Protocol`, any client middleware, or the services that payload Schemas need. Pass `clientOptions` with `spanPrefix`, `spanAttributes`, or `disableTracing` to configure `RpcClient.make`.
 
 ## Pass a ready client
 
-If the app already owns the client in its own Scope, pass it as `client`. The tree has no `dispose`. Release the Scope after queries, local stream cleanup, and accepted mutations finish.
+If the app owns the client in its own Scope, pass it as `client` and release the Scope after queries, local stream cleanup, and accepted mutations finish.
 
 ```ts
 import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
@@ -102,7 +102,7 @@ The Layer form builds a tag-keyed client. A ready client can be tag-keyed from `
 
 Pass payload constructor input. Preparation applies Schema defaults before it builds the key. If the locale defaults to `'en'`, omitted and explicit English values match the same query. The client constructs the normalized payload again during execution. Use a query-stable Schema so both constructions have the same encoded meaning.
 
-Keep retained execution input and nested values unchanged. The library freezes the encoded key. Rebuild options with new values when the input changes. Supply time-dependent or random values explicitly.
+Supply time-dependent or random values explicitly.
 
 If a constructor increments `id`, input 1 can build a key for 2 and send a request for 3. Move the conversion to the handler of an RPC with a stable struct input. A key encoder or prepared input leaves client construction unchanged.
 

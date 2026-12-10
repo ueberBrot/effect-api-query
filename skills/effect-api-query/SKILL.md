@@ -90,20 +90,20 @@ sources:
 
 ## Set up the client
 
-1. Read the installed package manifest for the version and peer ranges. If you are choosing dependencies or connecting a framework, router, or worker, read [frameworks and hosts](references/frameworks-and-hosts.md).
-2. Create a Layer-owned utility tree at module level. Pass the whole contract that the backend serves: merge RPC domain groups with `UsersRpcs.merge(OrdersRpcs)`, or add every group to one `HttpApi`. Dotted RPC tags and HTTP groups become nested leaves, such as `rpc.users.get` and `http.orders.list`. Create another tree only for another endpoint or service.
+The installed package manifest gives the version and peer ranges. To choose dependencies or connect a framework, router, or worker, read [frameworks and hosts](references/frameworks-and-hosts.md).
 
-   | Contract | Factory call | The Layer provides | Setup |
-   | --- | --- | --- | --- |
-   | Effect RPC group | `createRpcQueryUtils(AppRpcs, { layer })` | `RpcClient.Protocol`, client middleware, payload Schema services | [RPC](references/rpc.md) |
-   | Effect HttpApi | `createHttpApiQueryUtils(AppApi, { layer, baseUrl })` | `HttpClient.HttpClient`, client middleware, Schema services | [HTTP](references/http.md) |
+Import the factories from `@ueberbrot/effect-api-query` and create one Layer-owned utility tree at module level, with the QueryClient beside it. Pass the whole contract that the backend serves: merge RPC domain groups with `UsersRpcs.merge(OrdersRpcs)`, or add every group to one `HttpApi`. Dotted RPC tags and HTTP groups become nested leaves, such as `rpc.users.get` and `http.orders.list`. Create another tree only for another endpoint or service. Keep contract identifiers literal.
 
-3. Import the factories from `@ueberbrot/effect-api-query`. Keep contract identifiers literal. Create the QueryClient beside the tree. In React, render only TanStack's `QueryClientProvider`; the library needs no provider.
-4. If you need a key namespace, supply a non-empty JSON tuple as `keyPrefix`. Include safe values for any tenant, user, or backend identity that changes results. Keep credentials in the Layer or client.
+| Contract | Factory call | The Layer provides | Setup |
+| --- | --- | --- | --- |
+| Effect RPC group | `createRpcQueryUtils(AppRpcs, { layer })` | `RpcClient.Protocol`, client middleware, payload Schema services | [RPC](references/rpc.md) |
+| Effect HttpApi | `createHttpApiQueryUtils(AppApi, { layer, baseUrl })` | `HttpClient.HttpClient`, client middleware, Schema services | [HTTP](references/http.md) |
+
+In React, render only TanStack's `QueryClientProvider`; the library needs no provider. For a key namespace, pass a non-empty JSON tuple as `keyPrefix`, with safe values for any tenant, user, or backend identity that changes results. Keep credentials in the Layer or client.
 
 The factory call is synchronous and does not connect. The first execution builds the Layer and the client; later executions share them. Every operation, including `call` and `effect`, receives the Layer context, so the Effect from an RPC `effect()` needs no services.
 
-The root of a Layer-owned tree has `dispose(): Promise<void>`, typed as `LayerOwnedUtils`. It closes the runtime, the client, and every Layer resource. Call it only in tests, at server shutdown or the end of a per-request tree, when you replace the tree after logout or a tenant switch, and in `import.meta.hot.dispose`. Never call it from a component or an effect cleanup, because React can run cleanups and remount. Configured copies share the same `dispose`.
+The root of a Layer-owned tree has `dispose(): Promise<void>`, typed as `LayerOwnedUtils`. It closes the runtime, the client, and every Layer resource. Call it only in tests, at server shutdown or the end of a per-request tree, when you replace the tree after logout or a tenant switch, and in `import.meta.hot.dispose`. Keep it out of components and effect cleanups: React can run cleanups and remount, and a disposed tree stays disposed. Configured copies share the same `dispose`.
 
 If the app already owns a client in a Scope, a ManagedRuntime, or a query owner, pass `client` instead of `layer`. Pass a ManagedRuntime with a `never` layer error as `runtime` if execution needs services. If you pass a runner function, forward its `signal`. That tree has no `dispose`; the app releases the client. Passing `layer` with `client` or `runtime` is a type error and throws `TypeError`.
 
@@ -122,11 +122,10 @@ Import specialist tools from `@ueberbrot/effect-api-query/advanced`: `acquireQue
 
 Unary RPC and buffered HTTP without multipart support reads, writes, and pages. Buffered multipart HTTP takes `FormData` in a mutation or direct call. Streaming RPC and supported HTTP SSE or NDJSON expose both stream views. Pass `{ input, ... }` to input-bearing key and option builders. Omit `input` for operations that take none. Set `maxChunks` to a positive safe integer or `"unbounded"` for accumulated history.
 
-- Keep captured inputs unchanged. Mutating input can send a different request under the old key. Build new options when input changes.
+- Keep captured inputs, including nested values, unchanged. The library freezes the encoded key but not the input, so a mutated input can send a different request under the old key. Build new options when input changes.
 - Pass native settings to the builder and use the returned key and function together. Use a generated concrete key for typed cache reads and writes. Set hashing on QueryClient before use and keep it stable.
-- After writes, choose which reads to invalidate. Native invalidation marks entries stale and refetches active matches by default. Use each tree’s generated filter when a write affects both adapters. Bump persisted key versions when upgrading from the original flat key format.
-
-Read the reference for the task at hand.
+- After writes, choose which reads to invalidate. Use each tree’s generated filter when a write affects both adapters.
+- When upgrading from the original flat key format, bump persisted key versions and the persisted TanStack cache buster, and discard old snapshots.
 
 | If you need to | Read |
 | --- | --- |
@@ -143,6 +142,6 @@ Read the reference for the task at hand.
 - A Layer that fails to build rejects every execution with the Layer error in the Cause, and its type joins the error union. The tree releases the failed build, and the next execution builds the Layer again. After `dispose()`, executions fail with a `UtilsDisposed` configuration defect. A Layer that lacks the protocol or `HttpClient` at runtime fails with an `InvalidRpcClient` or `InvalidHttpClient` configuration defect.
 - Before disposal, stop consumers, cancel queries, and wait for local stream cleanup, pending preparation, and accepted mutations. Native cancellation can settle before finalizers finish. Use an application command protocol to stop server work.
 
-## Verify before handoff
+## Done when
 
-Type-check one call against the installed package with strict settings, and exercise its result and cache behavior. If you changed identity or lifetime, confirm that entries stay separate and disposal completes cleanly.
+One call type-checks against the installed package under strict settings, and its result and cache behavior work at runtime. If you changed key identity or lifetime, entries stay separate and disposal completes.

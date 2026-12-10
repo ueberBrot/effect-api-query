@@ -1,6 +1,6 @@
 # HTTP setup and rules
 
-Start with the app's whole HttpApi declaration and a Layer that provides `HttpClient.HttpClient`. To run this example, serve the same API at `http://localhost:3000`. The module creates the tree once and exports functions that read data and metadata, rename a user, and upload a file.
+To run this example, serve the same API at `http://localhost:3000`. The module creates the tree once and exports functions that read data and metadata, rename a user, and upload a file.
 
 ```ts
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
@@ -90,11 +90,11 @@ export async function uploadNotes(id: number, notes: string) {
 }
 ```
 
-Keep `http` and `queryClient` for the app's lifetime. App code does not call `http.dispose()`. A script, a test, or a server process that ends calls it once after its last request, as [SKILL.md](../SKILL.md) describes.
+Keep `http` and `queryClient` for the app's lifetime. Call `http.dispose()` only where [SKILL.md](../SKILL.md) lists, such as once after a script's, test's, or ending server's last request.
 
-The Layer also provides client middleware and the services that the Schemas need. For a declared security scheme, merge `HttpApiMiddleware.layerClientSecurity(Auth, "bearer", credential)` into the Layer. It encodes the credential where the scheme declares it. TypeScript rejects a Layer that lacks required client middleware. Use `transformClient` to change the `HttpClient`, for example to add headers, and `transformResponse` to wrap each response Effect. Put every group the backend serves in one `HttpApi` and create one tree for it.
+For a declared security scheme, merge `HttpApiMiddleware.layerClientSecurity(Auth, "bearer", credential)` into the Layer. It encodes the credential where the scheme declares it. TypeScript rejects a Layer that lacks required client middleware. Use `transformClient` to change the `HttpClient`, for example to add headers, and `transformResponse` to wrap each response Effect.
 
-If the app already owns an HttpApiClient, pass `client` and an optional `runtime` instead of `layer`. Pass a ManagedRuntime when the client, encoder, or decoder needs services. That tree has no `dispose`, so release the client and runtime after cleanup. The SSE and NDJSON examples below use this form.
+If the app owns an HttpApiClient, pass `client` and an optional `runtime` instead of `layer`. Pass a ManagedRuntime when the client, encoder, or decoder needs services. Release the client and runtime after cleanup. The SSE and NDJSON examples below use this form.
 
 ## Tree and request semantics
 
@@ -216,9 +216,7 @@ Pass the options to native Query consumers. A record `{"id":"1"}` decodes to `{ 
 
 ## Multipart mutations
 
-To call the example's `users.upload`, build `FormData` and pass it as `payload` with the other declared request parts when you call `mutate`.
-
-The client receives the original `FormData`. Mutation types and failures follow the ordinary contract. Leave these endpoints out of `keyEncoders` because their variables and files stay out of keys.
+The example's `users.upload` shows the call: pass `FormData` as `payload` with the other declared request parts. The client receives the original `FormData`. Mutation types and failures follow the ordinary contract. Leave these endpoints out of `keyEncoders` because their variables and files stay out of keys.
 
 ## Key encoding
 
@@ -230,4 +228,4 @@ Return strict JSON synchronously. Preserve body and content-type differences tha
 
 See [HTTP factory](https://ueberbrot.github.io/effect-api-query/reference/http-factory/) for endpoint support and [HTTP builders](https://ueberbrot.github.io/effect-api-query/reference/http-builders/) for shapes and failures.
 
-Keep captured request values unchanged, including nested values. A frozen key does not freeze the request. Build new options for new input. Preparation errors throw before execution. For repeated inputs, see [prepared input](query-patterns.md#prepare-a-reused-input).
+Preparation errors throw before execution. For repeated inputs, see [prepared input](query-patterns.md#prepare-a-reused-input).
