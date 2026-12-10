@@ -62,6 +62,11 @@ interface BuiltClient {
   readonly context: Context.Context<never>;
 }
 
+interface DisposePolicy {
+  readonly stop: AbortSignal;
+  readonly drain?: Set<Promise<unknown>> | undefined;
+}
+
 interface Generation<BuildError> {
   readonly runtime: ManagedRuntime.ManagedRuntime<never, BuildError>;
   readonly acquire: Effect.Effect<BuiltClient, BuildError>;
@@ -206,27 +211,22 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
     await Promise.all([current.runtime.dispose(), ...retiring]);
   };
   const run = resolveRunner(undefined);
-  const runLinked = (
-    onDispose: "interrupt" | "await"
-  ): RunPromiseExit<unknown> => {
-    const control = onDispose === "interrupt" ? closing.signal : forcing.signal;
+  const runLinked =
+    ({ stop, drain }: DisposePolicy): RunPromiseExit<unknown> =>
     // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
-    return async (effect, options) => {
+    async (effect, options) => {
       const controller = new AbortController();
-      const unlink = linkSignals(controller, [control, options?.signal]);
+      const unlink = linkSignals(controller, [stop, options?.signal]);
       // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
       const execution = run(effect, { signal: controller.signal });
-      if (onDispose === "await") {
-        draining.add(execution);
-      }
+      drain?.add(execution);
       try {
         return await execution;
       } finally {
-        draining.delete(execution);
+        drain?.delete(execution);
         unlink();
       }
     };
-  };
   const acquire = Effect.suspend(() => {
     if (disposed) {
       return Effect.die(setup.disposed());
@@ -267,7 +267,10 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
     },
     untilDisposed: (stream) =>
       stream.pipe(Stream.interruptWhen(Deferred.await(streamsClosed))),
-    leafRunners: classifyRunners(runLinked("interrupt"), runLinked("await")),
+    leafRunners: classifyRunners(
+      runLinked({ stop: closing.signal }),
+      runLinked({ stop: forcing.signal, drain: draining })
+    ),
     dispose: async (options) => {
       const deadlineMs = disposeDeadlineMs(options);
       disposed = true;
