@@ -36,15 +36,13 @@ sources:
   - "**/examples/vite-react/src/components/users/user-list.tsx"
   - "**/examples/vite-react/src/components/users/create-user-form.tsx"
   - "**/examples/vite-react/src/components/sections/mutations-section.tsx"
-  - "**/examples/shared/ui/effect-error-details.tsx"
-  - "**/examples/shared/ui/paged-user-delete-button.tsx"
+  - "**/examples/shared/ui/*.tsx"
   - "**/examples/vite-react/tests/*.ts*"
   - "**/examples/tanstack-start/src/lib/*.ts"
   - "**/examples/tanstack-start/src/router.tsx"
   - "**/examples/tanstack-start/src/routes/__root.tsx"
   - "**/examples/tanstack-start/src/routes/http.tsx"
   - "**/examples/tanstack-start/src/routes/index.tsx"
-  - "**/examples/tanstack-start/src/components/effect-error-details.tsx"
   - "**/examples/tanstack-start/tests/*.ts*"
   - "**/examples/server/src/*.ts"
   - "**/examples/server/tests/**/*.ts"
@@ -157,7 +155,7 @@ Unary RPC and buffered HTTP without multipart support reads, writes, and pages. 
 - Read a contract-declared failure with `getDeclaredError(query.error)`. It accepts `null` and returns the single typed failure, or `undefined` for other errors, defects, interruptions, and composite Causes. Name the union with `InferDeclaredError<typeof leaf>`.
 - Use `isEffectApiQueryError` for failed Effect Exits from either adapter and `getExecutionCause` to read the original Cause. Runner rejections without an Exit pass through.
 - A Layer that fails to build rejects every execution with the Layer error in the Cause, and its type joins the error union. The tree releases the failed build, and the next execution builds the Layer again. After `dispose()`, executions fail with a `UtilsDisposed` configuration defect. A Layer that lacks the protocol or `HttpClient` at runtime fails with an `InvalidRpcClient` or `InvalidHttpClient` configuration defect.
-- To drain a tree or owner, stop consumers and new work, cancel its queries, then await accepted mutations, pending preparation, and local cleanup (the stream finalizers that run in this process). `dispose()` on a Layer-owned tree or a query owner drains the executions it tracks. Drain by hand before you release a ready client, and for work no tree tracks: Effects you run from `effect()`, stream captures, and snapshot preparation. Native cancellation can settle before finalizers finish. Use an application command protocol to stop server work.
+- To drain a tree or owner, stop consumers and new work, cancel its queries, then await accepted mutations, pending preparation, and local cleanup (the stream finalizers that run in this process). `dispose()` on a query owner drains the work it tracks, as `dispose()` on a Layer-owned tree does. Drain by hand before you release a ready client, and for work no tree tracks: Effects you run from `effect()`, stream captures, and snapshot preparation. Native cancellation can settle before finalizers finish. Use an application command protocol to stop server work.
 
 ## Done when
 
