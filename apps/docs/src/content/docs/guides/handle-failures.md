@@ -32,7 +32,7 @@ type UserFailure = InferDeclaredError<typeof rpc.users.get>;
 
 ## Decide whether a retry can help
 
-Import `isRetryableFailure` from `@ueberbrot/effect-api-query`. Pass it the failure from `getDeclaredError`. It returns `true` for RPC and HTTP transport failures, such as a lost connection or a timeout, and for HTTP status 408, 429, and 500 or above. It returns `false` for declared errors, such as `NotFound`.
+Import `isRetryableFailure` from `@ueberbrot/effect-api-query`. Pass it the failure from `getDeclaredError`. It returns `true` for RPC and HTTP transport failures, such as a lost connection or a timeout, and for HTTP status 408, 429, 500, 502, 503, and 504. It returns `false` for declared errors, such as `NotFound`. Over RPC, a gateway error page fails as a defect. See [retry gateway errors over RPC](/effect-api-query/guides/retry-queries/#retry-gateway-errors-over-rpc).
 
 ```ts
 const canRetry = failure !== undefined && isRetryableFailure(failure);

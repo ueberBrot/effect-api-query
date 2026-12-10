@@ -15,7 +15,7 @@ const queryClient = new QueryClient({
 });
 ```
 
-Without arguments, `retryExecutionError()` uses `isRetryableFailure` and allows up to three retries. `isRetryableFailure(failure)` returns `true` for RPC and HTTP transport failures, such as a lost connection or a timeout. It also returns `true` for HTTP status 408, 429, and 500 or above. It returns `false` for declared errors, such as `NotFound`. Defects and interruptions never reach it, so `retryExecutionError` never retries them.
+Without arguments, `retryExecutionError()` uses `isRetryableFailure` and allows up to three retries. `isRetryableFailure(failure)` returns `true` for RPC and HTTP transport failures, such as a lost connection or a timeout. It also returns `true` for HTTP status 408, 429, 500, 502, 503, and 504, the same statuses that Effect retries. It returns `false` for other statuses, such as 501. It returns `false` for declared errors, such as `NotFound`. Defects and interruptions never reach it, so `retryExecutionError` never retries them.
 
 The package does not change the TanStack Query defaults. Your app opts in when it sets `retry`.
 
@@ -28,6 +28,23 @@ const retryLater = retryExecutionError({
     Schema.is(RetryLater)(failure) || isRetryableFailure(failure),
 });
 ```
+
+### Retry gateway errors over RPC
+
+The RPC client over HTTP reads the response body, but it does not check the HTTP status. A proxy or gateway can answer with status 502 or 503 and an HTML page or an empty body. The RPC client cannot decode that body, so it fails with an `RpcClientDefect`. This defect does not carry the status. `isRetryableFailure` returns `false` for it, because a defect usually means that the client and the server do not match.
+
+To retry these gateway errors, add `HttpClient.filterStatusOk` to the HTTP client of the RPC protocol. This client then rejects every status outside 200 to 299. Import `HttpClient` from `effect/http`.
+
+```ts
+const protocol = RpcClient.layerProtocolHttp({
+  url: "http://localhost:3000/rpc",
+}).pipe(
+  Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk),
+  Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer])
+);
+```
+
+The failure is now an `HttpError` with the status, so `isRetryableFailure` retries 502, 503, and 504. The RPC server sends every RPC result with status 200, also a declared error. So the filter does not change how a declared error reaches your app.
 
 ## Bind a policy to one leaf
 

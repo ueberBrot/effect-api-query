@@ -147,40 +147,49 @@ export function matchDeclaredError<Error, Handlers, Fallback>(
   return orElse(error);
 }
 
-const isRetryableStatus = (status: number) =>
-  status === 408 || status === 429 || status >= 500;
+const transientStatuses: ReadonlySet<number> = new Set([
+  408, 429, 500, 502, 503, 504,
+]);
 
-const isRetryableHttpReason = (reason: HttpClientError.HttpClientErrorReason) =>
-  reason._tag === "TransportError" ||
-  ("response" in reason && isRetryableStatus(reason.response.status));
+const isTransientHttpReason = (
+  kind: HttpClientError.HttpClientErrorReason["_tag"],
+  status: number | undefined
+) =>
+  kind === "TransportError" ||
+  (status !== undefined && transientStatuses.has(status));
+
+const rpcResponseStatus = (reason: HttpClientError.HttpClientErrorSchema) =>
+  Predicate.hasProperty(reason.cause, "response") &&
+  Predicate.hasProperty(reason.cause.response, "status") &&
+  Predicate.isNumber(reason.cause.response.status)
+    ? reason.cause.response.status
+    : undefined;
 
 const isRetryableRpcReason = (
   reason: RpcClientError.RpcClientError["reason"]
-) => {
-  if (reason._tag === "HttpError") {
-    return (
-      reason.kind === "TransportError" ||
-      (Predicate.hasProperty(reason.cause, "response") &&
-        Predicate.hasProperty(reason.cause.response, "status") &&
-        Predicate.isNumber(reason.cause.response.status) &&
-        isRetryableStatus(reason.cause.response.status))
-    );
-  }
-  return (
-    reason._tag !== "RpcClientDefect" && reason._tag !== "SocketUpgradeError"
-  );
-};
+) =>
+  reason._tag === "HttpError"
+    ? isTransientHttpReason(reason.kind, rpcResponseStatus(reason))
+    : reason._tag !== "RpcClientDefect" && reason._tag !== "SocketUpgradeError";
 
 /**
  * Returns `true` for a transient transport failure: an RPC client error other
  * than a protocol defect, or an HTTP client error from a failed connection, a
- * timeout, or a response with status 408, 429, or 500 and above. Returns `false`
- * for declared contract errors and every other value.
+ * timeout, or a response with status 408, 429, 500, 502, 503, or 504, the
+ * statuses that Effect's `HttpClient.isTransientResponse` accepts. Returns
+ * `false` for declared contract errors and every other value. RPC over HTTP
+ * reports a non-RPC response body, such as a gateway error page, as a protocol
+ * defect; add `HttpClient.filterStatusOk` to the protocol's client to make
+ * those statuses retryable.
  */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- A retry predicate classifies every typed failure of every contract.
 export const isRetryableFailure = (failure: unknown): boolean => {
   if (HttpClientError.isHttpClientError(failure)) {
-    return isRetryableHttpReason(failure.reason);
+    const { reason } = failure;
+    return isTransientHttpReason(
+      reason._tag,
+      "response" in reason ? reason.response.status : undefined
+    );
   }
   if (Schema.is(RpcClientError.RpcClientError)(failure)) {
     return isRetryableRpcReason(failure.reason);

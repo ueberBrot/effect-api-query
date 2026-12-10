@@ -39,7 +39,7 @@ Import these values and types from `@ueberbrot/effect-api-query`.
 | `isEffectApiQueryError`, `getExecutionCause` | Recognize either execution wrapper and read its original Cause. |
 | `findDeclaredError`, `matchDeclaredError` | Select or handle one tagged failure in an execution error. |
 | `retryExecutionError`, `RetryExecutionErrorOptions` | Build a bounded Query retry predicate for single typed failures. Without arguments, it retries only transient failures. |
-| `isRetryableFailure` | Return `true` for a transport failure, a timeout, or HTTP status 408, 429, or 500 and above. |
+| `isRetryableFailure` | Return `true` for a transport failure, a timeout, or HTTP status 408, 429, 500, 502, 503, or 504. |
 | `createContractHydrationRegistry` | Derive hydration codecs from an RPC group or HttpApi without a client. |
 | `dehydrateQueries`, `hydrateQueries` | Encode and decode a snapshot with a registry whose codecs need no services. |
 | `HydrationCodec`, `HydrationRegistry`, `HydrationRegistryEntry`, `HydrationCodecError`, `HydrationCodecErrorCode` | Type codec registration, snapshot preparation, and registration failures. |

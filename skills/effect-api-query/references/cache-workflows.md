@@ -98,7 +98,7 @@ if (failure?._tag === "NotFound") {
 
 In Effect code, use `findDeclaredError(error, tag)` to get an Effect Option for one tagged failure. Use `matchDeclaredError(error, handlers, orElse)` to handle selected tags. The fallback receives the original error for unmatched tags, defects, interruptions, composite Causes, and other errors.
 
-Pass `retryExecutionError({ shouldRetry, maxRetries })` as the TanStack `retry` predicate. `shouldRetry` receives the single typed failure and the zero-based failure count. Omit it to use `isRetryableFailure`, which accepts RPC and HTTP transport failures, timeouts, and HTTP 408, 429, and 5xx responses, and rejects declared errors. The default limit is three retries. The predicate stops on defects, interrupts, composite Causes, and unwrapped errors.
+Pass `retryExecutionError({ shouldRetry, maxRetries })` as the TanStack `retry` predicate. `shouldRetry` receives the single typed failure and the zero-based failure count. Omit it to use `isRetryableFailure`, which accepts RPC and HTTP transport failures, timeouts, and HTTP 408, 429, 500, 502, 503, and 504 responses (the set of `HttpClient.isTransientResponse`), and rejects declared errors and other statuses such as 501. The default limit is three retries. The predicate stops on defects, interrupts, composite Causes, and unwrapped errors.
 
 To retry a declared error of your own as well, keep the transient rule inside `shouldRetry`. In this fragment, `RetryLater` is a tagged error that the contract declares.
 
@@ -117,6 +117,8 @@ const retry = retryExecutionError({
 ```
 
 To show a retry button, pass the result of `getDeclaredError` to `isRetryableFailure`.
+
+RPC over HTTP decodes the response body without checking the status, so a gateway 502 or 503 with an HTML or empty body fails as an `RpcClientDefect`, which carries no status and is not retried. To make gateway errors retryable, filter statuses on the protocol's HTTP client: `RpcClient.layerProtocolHttp({ url }).pipe(Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk), Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]))`. The failure then is an `HttpError` with the status. The RPC server answers every RPC, including declared errors, with 200.
 
 ## Assemble contract-associated policies
 

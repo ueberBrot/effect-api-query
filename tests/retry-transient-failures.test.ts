@@ -2,6 +2,7 @@ import { QueryClient } from "@tanstack/query-core";
 import { Effect, Layer, Schema } from "effect";
 import {
   FetchHttpClient,
+  HttpClient,
   HttpClientError,
   HttpClientRequest,
   HttpClientResponse,
@@ -146,12 +147,18 @@ const readPlain = async (
     retryDelay: 0,
   });
 
-const rpcAttempts = async (reply: Reply) => {
+const rpcAttempts = async (reply: Reply, checkStatus = false) => {
   const { state, counted } = countedReplies(reply);
+  const protocol = RpcClient.layerProtocolHttp({
+    url: "http://test.local/rpc",
+  });
   const rpc = createRpcQueryUtils(usersRpc, {
-    layer: RpcClient.layerProtocolHttp({ url: "http://test.local/rpc" }).pipe(
-      Layer.provide([RpcSerialization.layerJson, fetchLayer(counted)])
-    ),
+    layer: (checkStatus
+      ? protocol.pipe(
+          Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk)
+        )
+      : protocol
+    ).pipe(Layer.provide([RpcSerialization.layerJson, fetchLayer(counted)])),
   });
   const queryClient = new QueryClient();
   try {
@@ -186,6 +193,21 @@ const httpFailure = (status: number) =>
       ),
     }),
   });
+
+const rpcHttpFailure = (status: number) =>
+  new RpcClientError.RpcClientError({
+    reason: HttpClientError.HttpClientErrorSchema.fromHttpClientError(
+      httpFailure(status)
+    ),
+  });
+
+const gatewayUnavailable: Reply = async () =>
+  await Promise.resolve(
+    new Response("<html><body>503 Service Unavailable</body></html>", {
+      status: 503,
+      headers: { "content-type": "text/html" },
+    })
+  );
 
 describe("retrying transient transport failures", () => {
   it("does not retry a declared HTTP error", async () => {
@@ -225,6 +247,44 @@ describe("retrying transient transport failures", () => {
     ).resolves.toBe(1);
   });
 
+  it("does not retry a declared RPC error when the protocol client filters statuses", async () => {
+    const server = makeRpcServer();
+    try {
+      await expect(rpcAttempts(server.handler, true)).resolves.toBe(1);
+    } finally {
+      await server.dispose();
+    }
+  });
+
+  it("does not retry an RPC gateway 503 with an HTML body", async () => {
+    await expect(rpcAttempts(gatewayUnavailable)).resolves.toBe(1);
+  });
+
+  it("retries an RPC gateway 503 when the protocol client filters statuses", async () => {
+    await expect(rpcAttempts(gatewayUnavailable, true)).resolves.toBe(4);
+  });
+
+  it.each([
+    [408, true],
+    [429, true],
+    [500, true],
+    [502, true],
+    [503, true],
+    [504, true],
+    [409, false],
+    [501, false],
+    [505, false],
+    [511, false],
+  ])(
+    "classifies HTTP status %i over HTTP and RPC as retryable: %s",
+    (status, retryable) => {
+      expect({
+        http: isRetryableFailure(httpFailure(status)),
+        rpc: isRetryableFailure(rpcHttpFailure(status)),
+      }).toStrictEqual({ http: retryable, rpc: retryable });
+    }
+  );
+
   it("classifies single typed failures", () => {
     const socketClosed = new RpcClientError.RpcClientError({
       reason: new Socket.SocketCloseError({ code: 1006 }),
@@ -238,19 +298,11 @@ describe("retrying transient transport failures", () => {
     expect({
       socketClosed: isRetryableFailure(socketClosed),
       rpcDefect: isRetryableFailure(rpcDefect),
-      timeout: isRetryableFailure(httpFailure(408)),
-      rateLimited: isRetryableFailure(httpFailure(429)),
-      notImplemented: isRetryableFailure(httpFailure(501)),
-      conflict: isRetryableFailure(httpFailure(409)),
       declared: isRetryableFailure({ _tag: "NotFound", id: 1 }),
       other: isRetryableFailure(new Error("boom")),
     }).toStrictEqual({
       socketClosed: true,
       rpcDefect: false,
-      timeout: true,
-      rateLimited: true,
-      notImplemented: true,
-      conflict: false,
       declared: false,
       other: false,
     });
