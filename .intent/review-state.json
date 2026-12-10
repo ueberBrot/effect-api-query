@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "573344a3b87d97e53e6b0167edf6903e97aab00882963a4922f0106518d453c8",
+      "fingerprint": "af0e15abb16ce0569ee3a36c245bb2cb9b326e7ecfe85ef3517cc381d9ee3182",
       "snapshot": {
         "GLOSSARY.md": "bb37eb4daa3cdc194f933af1a7c9b790d5fe8fa25a008ea8d856d2fe017dbfbf",
         "README.md": "084f1453a3ca57083dd45686e1fa9b69dfcf87d6db7676c20dabca801d5a76ad",
@@ -45,7 +45,7 @@
         "apps/docs/src/content/docs/guides/react-query.md": "a3ebc77a3ce9a8523c23c43f36bd7fd54d43eccb3028bebe5174eb332b71edb8",
         "apps/docs/src/content/docs/guides/reconnect-streams.md": "ef795004bc0d56649e13eae740abcfa8bff7949d21ee4b4b8542cd99f8de1c40",
         "apps/docs/src/content/docs/guides/refresh-from-events.md": "e2294732dd207f72fa27adc22dcedf9c83402d56c8f52f4c1d20017a77773212",
-        "apps/docs/src/content/docs/guides/retry-queries.md": "afc5e0482ab11c23f2dbb1fdc1b282a3d9ab5b241d048644a3d3aedc3bd63410",
+        "apps/docs/src/content/docs/guides/retry-queries.md": "a0796eed4515f85baaa507b3846347e045032792aad7a4c635b4e89842a27f40",
         "apps/docs/src/content/docs/guides/scoped-event-cache.md": "f8bb365494be9d5234dc1b5096dc88015ffcef30ac654866835a849384ae73b3",
         "apps/docs/src/content/docs/guides/share-decoded-values.md": "573455f8818d6c7587bb51df38c431db6b87bb3cf13f59e29652cd4dd6e505b0",
         "apps/docs/src/content/docs/guides/solid-query.md": "72002df981e1961c0b58eb28fbcb52f8cd87a144ef44f7f0527273f67764cad3",
@@ -232,7 +232,7 @@
         "scripts/check-toolchain.mts": "03947bb6024360661c1ef67d3ed0e56b214d22f157e43cb9b0d019d71f1bbcc3",
         "scripts/check-workflow.mts": "3153d8a6bd8eb2dfee3a3f0986c00520e3f468d88fef0ac177db828e74f09e8b",
         "scripts/compiler.mts": "770e095ed6d4493e58905c50f08657b079eab55292e2ae333e74ea470b7de70a",
-        "scripts/measure-bundles.mts": "5d615fa351166b61dda265a368a3be4f2a910a5f1f138d32d600f81fa02c5a40",
+        "scripts/measure-bundles.mts": "d5d483112346d0e5ad1fdb7a955140e1754fe4add7370229aa3dac047f982a3a",
         "scripts/measure-construction.mts": "adfd5eb4ba2451142ee8a29e2f69dc41aeda09373e2e47b21179487bd0808009",
         "scripts/measure-streams.mts": "342a94723ee8fc92083ee346a5d7e36f96440a32510c61fefb4f81c17b64f273",
         "scripts/measure-structural-sharing.mts": "fc8281a6ecbc48d20632c8088474380533aeec21da55409f25690281e5a77576",
@@ -247,7 +247,7 @@
         "scripts/version-packages.mts": "9111d806ff39aa4de6d485ec72a0a9bc5f7feb4bd8694a3e7187c7cd6abf9c54",
         "skills/effect-api-query/SKILL.md": "0c41968c6c97e761fa5ed3edbf6833165e73830aeb274daaf957751b5746c915",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
-        "skills/effect-api-query/references/cache-workflows.md": "13cbb85d62201bad6e96f9e3df49555756a962e8ab971bd6a8f4d1a7cc9acd9d",
+        "skills/effect-api-query/references/cache-workflows.md": "7249df35f9494b3f015bb0844cc73f7de845ce37ab32de487ee3d3233a4a2d7b",
         "skills/effect-api-query/references/frameworks-and-hosts.md": "70d559bdbb8f5cf28f182bfe837124877e7133894776adebed2c5287091ef477",
         "skills/effect-api-query/references/http.md": "45644ae33ecc45a3e7d8c85c467a19bb48c67c94ffb1f83e19469390e20d3e64",
         "skills/effect-api-query/references/hydration-and-ssr.md": "3b134321d96c26fe6be562e53a247c21cd9b98fac1ae99b0ea16e7651eca9c41",
@@ -509,15 +509,16 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "3b6b8d51e9514ff440d2446eae6e8e50e52559f3",
+      "head": "de7099131d3b0f044dcc446dbc78b12a39f181cd",
       "outcome": "updated",
-      "reason": "isRetryableFailure now reuses Effect's HttpClient.isTransientError and isTransientResponse, so a bare Cause.TimeoutError retries as the skill and cache reference already state; HTTP ready clients that are not objects now fail after contract path errors, which the skill does not describe. SKILL.md and the HTTP and query-patterns references now name stream views with the glossary terms accumulated streamed query and live query, SKILL.md keeps one drain definition next to the Layer-owned dispose steps, and its sources map examples/shared/ui/*.tsx instead of the deleted TanStack Start error component. The Angular guide sample is now a complete component checked by tests/framework-consumers/angular-docs.ts; the frameworks reference's injectQuery row stays accurate. The other changes are tests, docs fixtures, scripts and internal refactors that leave guidance accurate.",
+      "reason": "The cache-workflows reference now states the RPC gateway retry recipe in fewer words and explains why Layer.updateService is kept: transformClient rejects filterStatusOk because it widens the error type.",
       "evidence": [
-        "vp test --run: 92 files, 1218 tests passed (examples included); vp run check, effect-check, api-types, framework-types (TS 7 tsrs and TS 5.9), fallow, docs-check (35 excerpt tests), effect-compatibility (29 files, 543 tests), toolchain-check and skills-check passed; intent validate skills passed. tests/core/retry-transient-failures.test.ts failed before the timeout fix (1 call instead of 4) and passes after; tests/http/create-utils.test.ts failed before the path-error ordering fix and passes after. Fresh consumer-agent discovery was not run in this task."
+        "skills/effect-api-query/references/cache-workflows.md",
+        "tests/types/docs-retry.ts"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "b2100dbf645a3bbba07bc5735a7a79c0ddabb1514a4829e78027310f4739fef1",
+      "fingerprint": "f02de1e9bdbf1d4de3c05f203c271c78eabe8064686579d067d6a38ae28e6701",
       "snapshot": {
         "GLOSSARY.md": "bb37eb4daa3cdc194f933af1a7c9b790d5fe8fa25a008ea8d856d2fe017dbfbf",
         "README.md": "084f1453a3ca57083dd45686e1fa9b69dfcf87d6db7676c20dabca801d5a76ad",
@@ -562,7 +563,7 @@
         "apps/docs/src/content/docs/guides/react-query.md": "a3ebc77a3ce9a8523c23c43f36bd7fd54d43eccb3028bebe5174eb332b71edb8",
         "apps/docs/src/content/docs/guides/reconnect-streams.md": "ef795004bc0d56649e13eae740abcfa8bff7949d21ee4b4b8542cd99f8de1c40",
         "apps/docs/src/content/docs/guides/refresh-from-events.md": "e2294732dd207f72fa27adc22dcedf9c83402d56c8f52f4c1d20017a77773212",
-        "apps/docs/src/content/docs/guides/retry-queries.md": "afc5e0482ab11c23f2dbb1fdc1b282a3d9ab5b241d048644a3d3aedc3bd63410",
+        "apps/docs/src/content/docs/guides/retry-queries.md": "a0796eed4515f85baaa507b3846347e045032792aad7a4c635b4e89842a27f40",
         "apps/docs/src/content/docs/guides/scoped-event-cache.md": "f8bb365494be9d5234dc1b5096dc88015ffcef30ac654866835a849384ae73b3",
         "apps/docs/src/content/docs/guides/share-decoded-values.md": "573455f8818d6c7587bb51df38c431db6b87bb3cf13f59e29652cd4dd6e505b0",
         "apps/docs/src/content/docs/guides/solid-query.md": "72002df981e1961c0b58eb28fbcb52f8cd87a144ef44f7f0527273f67764cad3",
@@ -749,7 +750,7 @@
         "scripts/check-toolchain.mts": "03947bb6024360661c1ef67d3ed0e56b214d22f157e43cb9b0d019d71f1bbcc3",
         "scripts/check-workflow.mts": "3153d8a6bd8eb2dfee3a3f0986c00520e3f468d88fef0ac177db828e74f09e8b",
         "scripts/compiler.mts": "770e095ed6d4493e58905c50f08657b079eab55292e2ae333e74ea470b7de70a",
-        "scripts/measure-bundles.mts": "5d615fa351166b61dda265a368a3be4f2a910a5f1f138d32d600f81fa02c5a40",
+        "scripts/measure-bundles.mts": "d5d483112346d0e5ad1fdb7a955140e1754fe4add7370229aa3dac047f982a3a",
         "scripts/measure-construction.mts": "adfd5eb4ba2451142ee8a29e2f69dc41aeda09373e2e47b21179487bd0808009",
         "scripts/measure-streams.mts": "342a94723ee8fc92083ee346a5d7e36f96440a32510c61fefb4f81c17b64f273",
         "scripts/measure-structural-sharing.mts": "fc8281a6ecbc48d20632c8088474380533aeec21da55409f25690281e5a77576",
@@ -764,7 +765,7 @@
         "scripts/version-packages.mts": "9111d806ff39aa4de6d485ec72a0a9bc5f7feb4bd8694a3e7187c7cd6abf9c54",
         "skills/effect-api-query/SKILL.md": "0c41968c6c97e761fa5ed3edbf6833165e73830aeb274daaf957751b5746c915",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
-        "skills/effect-api-query/references/cache-workflows.md": "13cbb85d62201bad6e96f9e3df49555756a962e8ab971bd6a8f4d1a7cc9acd9d",
+        "skills/effect-api-query/references/cache-workflows.md": "7249df35f9494b3f015bb0844cc73f7de845ce37ab32de487ee3d3233a4a2d7b",
         "skills/effect-api-query/references/frameworks-and-hosts.md": "70d559bdbb8f5cf28f182bfe837124877e7133894776adebed2c5287091ef477",
         "skills/effect-api-query/references/http.md": "45644ae33ecc45a3e7d8c85c467a19bb48c67c94ffb1f83e19469390e20d3e64",
         "skills/effect-api-query/references/hydration-and-ssr.md": "3b134321d96c26fe6be562e53a247c21cd9b98fac1ae99b0ea16e7651eca9c41",
@@ -1026,12 +1027,10 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "3b6b8d51e9514ff440d2446eae6e8e50e52559f3",
-      "outcome": "updated",
-      "reason": "skill_tree.yaml maps examples/shared/ui/*.tsx and drops the deleted TanStack Start error component; domain_map.yaml uses the glossary term accumulated streamed query; skill_spec.md records the review fixes, their checks, and why library_version stays 0.11.0 (the next minor release the pending changesets produce, matching how c8dcbf6 set 0.10.0 before Version Packages).",
-      "evidence": [
-        "vp test --run: 92 files, 1218 tests passed (examples included); vp run check, effect-check, api-types, framework-types (TS 7 tsrs and TS 5.9), fallow, docs-check (35 excerpt tests), effect-compatibility (29 files, 543 tests), toolchain-check and skills-check passed; intent validate skills passed. tests/core/retry-transient-failures.test.ts failed before the timeout fix (1 call instead of 4) and passes after; tests/http/create-utils.test.ts failed before the path-error ordering fix and passes after. Fresh consumer-agent discovery was not run in this task."
-      ]
+      "head": "de7099131d3b0f044dcc446dbc78b12a39f181cd",
+      "outcome": "no-change",
+      "reason": "The retry guidance, failure modes and skill tree are unchanged; the commits shorten prose and repair the bundle measurement script, which is not shipped guidance.",
+      "evidence": ["_artifacts/domain_map.yaml", "scripts/measure-bundles.mts"]
     },
     "source:vite.config.ts": {
       "fingerprint": "75593b95771ae10684dca292a91b514dd958ca345291b52ed23a7369e79f0fa6",
