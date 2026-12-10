@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { QueryClient, QueryObserver } from "@tanstack/query-core";
-import { Effect, Exit, PubSub, Schema, Stream } from "effect";
-import type { Duration } from "effect";
+import { Cause, Effect, PubSub, Schema, Stream } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 
 import { createRpcQueryUtils } from "#effect-api-query";
@@ -43,14 +42,22 @@ const remount = Effect.fnUntraced(function* remount(
         }).subscribe(() => {});
   const query = () =>
     queryClient.getQueryCache().find({ queryKey: leaf.key(), exact: false });
-  const connected = (count: number, within: Duration.Input = "2 seconds") =>
+  const connected = (count: number) =>
     Effect.sleep("1 millis").pipe(
       Effect.repeat({
         until: () =>
           state.connections === count &&
           query()?.state.fetchStatus === "fetching",
       }),
-      Effect.timeout(within)
+      Effect.timeoutOrElse({
+        duration: "5 seconds",
+        orElse: () =>
+          Effect.fail(
+            new Cause.TimeoutError(
+              `${view} view did not open connection ${count} within 5 seconds`
+            )
+          ),
+      })
     );
   const publish = Effect.fnUntraced(function* publish(value: number) {
     yield* Effect.yieldNow;
@@ -58,7 +65,14 @@ const remount = Effect.fnUntraced(function* remount(
     yield* waitForQueryState(queryClient, () => {
       const data = query()?.state.data;
       return Array.isArray(data) ? data.includes(value) : data === value;
-    }).pipe(Effect.ignore);
+    }).pipe(
+      Effect.mapError(
+        () =>
+          new Cause.TimeoutError(
+            `${view} view did not receive ${value} within 5 seconds`
+          )
+      )
+    );
   });
 
   const unmount = mount();
@@ -72,12 +86,12 @@ const remount = Effect.fnUntraced(function* remount(
   yield* PubSub.publish(events, 2);
 
   const unmountAgain = mount();
-  const reconnected = Exit.isSuccess(
-    yield* Effect.exit(connected(2, "200 millis"))
-  );
-  yield* publish(3).pipe(Effect.timeout("50 millis"), Effect.ignore);
+  if (query()?.state.fetchStatus === "fetching") {
+    yield* connected(2);
+    yield* publish(3);
+  }
   const result = {
-    reconnected,
+    reconnected: state.connections === 2,
     fetchStatus: query()?.state.fetchStatus,
     data: query()?.state.data,
   };
@@ -93,6 +107,16 @@ describe("staleTime on stream views", () => {
         reconnected: true,
         fetchStatus: "fetching",
         data: 3,
+      });
+    })
+  );
+
+  it.live("reconnects a remounted streamed view by default", () =>
+    Effect.gen(function* streamedDefault() {
+      expect(yield* remount("streamed", 0)).toStrictEqual({
+        reconnected: true,
+        fetchStatus: "fetching",
+        data: [3],
       });
     })
   );
