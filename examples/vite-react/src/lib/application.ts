@@ -1,6 +1,6 @@
 import { exampleHttpApi, exampleRpcGroup } from "@effect-api-query/contracts";
 import {
-  makeExampleFetchLayer,
+  startExampleHttpClient,
   startExampleRpcClient,
 } from "@effect-api-query/contracts/client";
 import type { ExampleRpcClient } from "@effect-api-query/contracts/client";
@@ -12,7 +12,6 @@ import {
 import type { RuntimeInput } from "@ueberbrot/effect-api-query";
 import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import type { QueryOwner } from "@ueberbrot/effect-api-query/advanced";
-import { ManagedRuntime } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 import { makeOwnerCache, ownerKeyPrefix } from "./owner-cache.ts";
@@ -170,16 +169,15 @@ export const startViteReactApplication = async ({
         async () => startExampleRpcClient(rpcUrl, applicationFetch),
         async (acquired) => acquired.dispose()
       );
-      const httpRuntime = await setup.acquire(
-        () => ManagedRuntime.make(makeExampleFetchLayer(applicationFetch)),
-        async (acquired) => acquired.dispose()
+      const http = await setup.acquire(
+        async () =>
+          startExampleHttpClient(
+            HttpApiClient.make(exampleHttpApi, { baseUrl: httpBaseUrl }),
+            applicationFetch
+          ),
+        async (acquired) => acquired.runtime.dispose()
       );
-      const httpClient = await httpRuntime.runPromise(
-        HttpApiClient.make(exampleHttpApi, {
-          baseUrl: httpBaseUrl,
-        })
-      );
-      return { rpcClient, httpRuntime, httpClient };
+      return { rpcClient, http };
     },
     {
       defaultOptions: {
@@ -188,11 +186,11 @@ export const startViteReactApplication = async ({
       },
     }
   );
-  const { rpcClient, httpRuntime, httpClient } = lifecycle.resources;
+  const { rpcClient, http } = lifecycle.resources;
   try {
     return assemble(lifecycle, {
       rpc: { client: rpcClient.client, runtime: rpcClient.runtime },
-      http: { client: httpClient, runtime: httpRuntime },
+      http,
     });
   } catch (error) {
     try {

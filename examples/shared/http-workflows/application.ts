@@ -1,12 +1,12 @@
 import { workflowsApi } from "@effect-api-query/contracts";
-import { makeExampleFetchLayer } from "@effect-api-query/contracts/client";
+import { startExampleHttpClient } from "@effect-api-query/contracts/client";
 import {
   defineHttpApiPolicy,
   configureUtils,
   createHttpApiQueryUtils,
 } from "@ueberbrot/effect-api-query";
 import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
-import { Effect, Exit, ManagedRuntime } from "effect";
+import { Effect, Exit } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
 export const startHttpWorkflows = async (
@@ -15,12 +15,13 @@ export const startHttpWorkflows = async (
 ) => {
   const owner = await acquireQueryOwner(
     async (setup) => {
-      const runtime = await setup.acquire(
-        () => ManagedRuntime.make(makeExampleFetchLayer(fetch)),
-        async (acquired) => acquired.dispose()
-      );
-      const client = await runtime.runPromise(
-        HttpApiClient.make(workflowsApi, { baseUrl })
+      const { client, runtime } = await setup.acquire(
+        async () =>
+          startExampleHttpClient(
+            HttpApiClient.make(workflowsApi, { baseUrl }),
+            fetch
+          ),
+        async (acquired) => acquired.runtime.dispose()
       );
       const base = createHttpApiQueryUtils(workflowsApi, {
         client,
