@@ -120,14 +120,16 @@ export type OperationDescription =
   | MutationOperation
   | StreamingOperation;
 
-export interface TreeErrors {
+export interface TreeErrors<
+  Operation extends OperationIdentity = OperationIdentity,
+> {
   readonly invalidPrefix: (reason: "Shape" | "Value", cause?: unknown) => Error;
-  readonly invalidPath: (id: string) => Error;
+  readonly invalidPath: (operation: Operation) => Error;
   readonly pathCollision: (
-    id: string,
+    operation: Operation,
     path: readonly string[],
     relation: "collides with" | "duplicates"
   ) => Error;
-  readonly unknownEncoder: (id: string) => Error;
-  readonly missingEncoder: (id: string) => Error;
+  readonly unknownEncoder: (id: string, operation?: Operation) => Error;
+  readonly missingEncoder: (operation: Operation) => Error;
 }

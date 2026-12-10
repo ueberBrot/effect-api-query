@@ -41,12 +41,8 @@ type HttpOperation = (
 type ResponseMode = "decoded-only" | "decoded-and-response";
 
 export interface CompiledHttpOperations {
-  readonly operations: readonly (
-    | UnaryOperation
-    | MutationOperation
-    | StreamingOperation
-  )[];
-  readonly errors: TreeErrors;
+  readonly operations: readonly HttpOperation[];
+  readonly errors: TreeErrors<HttpOperation>;
   readonly keyEncoders: ReadonlyMap<string, unknown>;
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
   readonly checkClient: (client: unknown) => void;
@@ -277,55 +273,40 @@ const extractHttpEndpoints = (
   return operations;
 };
 
-const httpTreeErrors = (
-  api: HttpApi.Top,
-  operations: readonly HttpOperation[]
-): TreeErrors => {
-  let identities: Map<string, HttpApiEndpointIdentity> | undefined;
-  const identity = (id: string) => {
-    if (identities === undefined) {
-      identities = new Map();
-      for (const operation of operations) {
-        identities.set(operation.id, operation.identity);
-      }
-    }
-    return identities.get(id) ?? { apiId: api.identifier };
-  };
-  return {
-    invalidPrefix: (reason, cause) =>
-      new EffectHttpApiQueryConfigError(
-        "InvalidKeyPrefix",
-        reason === "Shape"
-          ? "keyPrefix must be a non-empty readonly tuple of JSON-safe values"
-          : "keyPrefix must contain only JSON-safe values",
-        { apiId: api.identifier, cause }
-      ),
-    invalidPath: (id) =>
-      new EffectHttpApiQueryConfigError(
-        "InvalidEndpointPath",
-        `HTTP endpoint ${id} cannot be projected into a utility path`,
-        identity(id)
-      ),
-    pathCollision: (id, path, relation) =>
-      new EffectHttpApiQueryConfigError(
-        "EndpointPathCollision",
-        `HTTP endpoint ${id} ${relation} utility path ${JSON.stringify(path)}`,
-        { ...identity(id), path }
-      ),
-    unknownEncoder: (id) =>
-      new EffectHttpApiQueryConfigError(
-        "UnknownKeyEncoder",
-        `No query-enabled HTTP endpoint exists for key encoder ${id}`,
-        identity(id)
-      ),
-    missingEncoder: (id) =>
-      new EffectHttpApiQueryConfigError(
-        "MissingKeyEncoder",
-        `HTTP endpoint ${id} requires a safe custom key encoder`,
-        identity(id)
-      ),
-  };
-};
+const httpTreeErrors = (api: HttpApi.Top): TreeErrors<HttpOperation> => ({
+  invalidPrefix: (reason, cause) =>
+    new EffectHttpApiQueryConfigError(
+      "InvalidKeyPrefix",
+      reason === "Shape"
+        ? "keyPrefix must be a non-empty readonly tuple of JSON-safe values"
+        : "keyPrefix must contain only JSON-safe values",
+      { apiId: api.identifier, cause }
+    ),
+  invalidPath: ({ id, identity }) =>
+    new EffectHttpApiQueryConfigError(
+      "InvalidEndpointPath",
+      `HTTP endpoint ${id} cannot be projected into a utility path`,
+      identity
+    ),
+  pathCollision: ({ id, identity }, path, relation) =>
+    new EffectHttpApiQueryConfigError(
+      "EndpointPathCollision",
+      `HTTP endpoint ${id} ${relation} utility path ${JSON.stringify(path)}`,
+      { ...identity, path }
+    ),
+  unknownEncoder: (id, operation) =>
+    new EffectHttpApiQueryConfigError(
+      "UnknownKeyEncoder",
+      `No query-enabled HTTP endpoint exists for key encoder ${id}`,
+      operation?.identity ?? { apiId: api.identifier }
+    ),
+  missingEncoder: ({ id, identity }) =>
+    new EffectHttpApiQueryConfigError(
+      "MissingKeyEncoder",
+      `HTTP endpoint ${id} requires a safe custom key encoder`,
+      identity
+    ),
+});
 
 export const compileHttpOperations = (
   api: HttpApi.Top,
@@ -335,7 +316,7 @@ export const compileHttpOperations = (
 ): CompiledHttpOperations => {
   const descriptions = describeHttpEndpoints(api);
   const operations = extractHttpEndpoints(descriptions, source);
-  const errors = httpTreeErrors(api, operations);
+  const errors = httpTreeErrors(api);
   const keyEncoders = new Map<string, unknown>();
   if (Predicate.isObject(suppliedEncoders)) {
     const entries = Object.entries(suppliedEncoders);

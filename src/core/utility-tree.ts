@@ -480,31 +480,40 @@ const createStreamingBuilders = (
   };
 };
 
-const normalizeKeyEncoders = (
-  operations: readonly OperationDescription[],
+const normalizeKeyEncoders = <Operation extends OperationDescription>(
+  operations: readonly Operation[],
   suppliedEncoders: ReadonlyMap<string, unknown>,
-  errors: TreeErrors
+  errors: TreeErrors<Operation>
 ): ReadonlyMap<string, RuntimeKeyEncoder> => {
-  const requiresEncoderById = new Map<string, boolean>();
+  const encodable = new Map<
+    string,
+    { readonly operation: Operation; readonly required: boolean }
+  >();
   for (const operation of operations) {
     if (operation.kind !== "Mutation" && operation.input._tag === "Input") {
-      requiresEncoderById.set(operation.id, operation.input.requiresEncoder);
+      encodable.set(operation.id, {
+        operation,
+        required: operation.input.requiresEncoder,
+      });
     }
   }
   for (const [id, encoder] of suppliedEncoders) {
     if (encoder === undefined) {
       continue;
     }
-    if (!requiresEncoderById.has(id)) {
-      throw errors.unknownEncoder(id);
+    if (!encodable.has(id)) {
+      throw errors.unknownEncoder(
+        id,
+        operations.find((operation) => operation.id === id)
+      );
     }
     if (!isCallback(encoder)) {
       throw new TypeError("Key encoders must be functions");
     }
   }
-  for (const [id, required] of requiresEncoderById) {
+  for (const [id, { operation, required }] of encodable) {
     if (required && !isCallback(suppliedEncoders.get(id))) {
-      throw errors.missingEncoder(id);
+      throw errors.missingEncoder(operation);
     }
   }
   const keyEncoders = new Map<string, RuntimeKeyEncoder>();
@@ -651,14 +660,14 @@ const createTree = (
   return freezeBranch(tree);
 };
 
-export const createUtilityTree = (
-  operations: readonly OperationDescription[],
+export const createUtilityTree = <Operation extends OperationDescription>(
+  operations: readonly Operation[],
   options: {
     readonly prefixOptions: KeyPrefixInput;
     readonly keyNamespace: readonly string[];
     readonly keyEncoders: ReadonlyMap<string, unknown>;
     readonly source: TreeSource;
-    readonly errors: TreeErrors;
+    readonly errors: TreeErrors<Operation>;
   }
 ): Record<string, unknown> => {
   const prefix = utilityRootKey(
@@ -668,11 +677,11 @@ export const createUtilityTree = (
     ),
     options.keyNamespace
   );
-  validateUtilityPaths(operations, ({ id }, issue, segments) =>
+  validateUtilityPaths(operations, (operation, issue, segments) =>
     issue === "invalid"
-      ? options.errors.invalidPath(id)
+      ? options.errors.invalidPath(operation)
       : options.errors.pathCollision(
-          id,
+          operation,
           segments,
           issue === "duplicate" ? "duplicates" : "collides with"
         )
@@ -681,11 +690,7 @@ export const createUtilityTree = (
   if (dispose !== undefined) {
     const owned = operations.find(({ path }) => path[0] === "dispose");
     if (owned !== undefined) {
-      throw options.errors.pathCollision(
-        owned.id,
-        ["dispose"],
-        "collides with"
-      );
+      throw options.errors.pathCollision(owned, ["dispose"], "collides with");
     }
   }
   return createTree(

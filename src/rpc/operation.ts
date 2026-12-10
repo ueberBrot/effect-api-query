@@ -212,13 +212,13 @@ export const rpcTreeErrors: TreeErrors = {
         : "keyPrefix must contain only JSON-safe values",
       { cause }
     ),
-  invalidPath: (rpcTag) =>
+  invalidPath: ({ id: rpcTag }) =>
     new EffectRpcQueryConfigError(
       "InvalidRpcPath",
       `RPC tag ${rpcTag} cannot be projected into a utility path`,
       { rpcTag }
     ),
-  pathCollision: (rpcTag, segments, relation) => {
+  pathCollision: ({ id: rpcTag }, segments, relation) => {
     const path = segments.join(".");
     return new EffectRpcQueryConfigError(
       "RpcPathCollision",
@@ -232,7 +232,7 @@ export const rpcTreeErrors: TreeErrors = {
       `No payload-bearing RPC exists for key encoder ${rpcTag}`,
       { rpcTag }
     ),
-  missingEncoder: (rpcTag) =>
+  missingEncoder: ({ id: rpcTag }) =>
     new EffectRpcQueryConfigError(
       "MissingKeyEncoder",
       `RPC ${rpcTag} requires a safe custom key encoder`,
