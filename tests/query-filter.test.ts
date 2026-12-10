@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import {
   hashKey,
+  partialMatchKey,
   QueryClient,
   QueryObserver,
   skipToken,
@@ -25,26 +26,38 @@ import { createQueryFilter, prepareInput } from "#effect-api-query/advanced";
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
 import { makeUnusedHttpClient } from "./fixtures/http-client";
 
+const ReadLocalized = Rpc.make("read", {
+  payload: {
+    id: Schema.FiniteFromString,
+    locale: Schema.String.pipe(
+      Schema.withConstructorDefault(Effect.succeed("en"))
+    ),
+  },
+  success: Schema.String,
+});
+const localizedGroup = RpcGroup.make(ReadLocalized);
+const encodeUserId = (id: number) => ({ id: String(id) });
+const localizedKeys = createRpcQueryUtils(localizedGroup, {
+  client: () => {
+    throw new Error("Filter properties must not execute an RPC");
+  },
+  keyPrefix: ["filters"],
+}).read;
+const localizedUserFilter = createQueryFilter(
+  localizedKeys,
+  "query",
+  encodeUserId
+);
+
 describe("query filters", () => {
   it.effect(
     "matches every defaulted locale through a typed encoded partial projection",
     () =>
       Effect.gen(function* matchesProjectedFilterInput() {
-        const group = RpcGroup.make(
-          Rpc.make("read", {
-            payload: {
-              id: Schema.FiniteFromString,
-              locale: Schema.String.pipe(
-                Schema.withConstructorDefault(Effect.succeed("en"))
-              ),
-            },
-            success: Schema.String,
-          })
-        );
-        const client = yield* makeRpcTestClient(group, {
+        const client = yield* makeRpcTestClient(localizedGroup, {
           read: ({ locale }) => Effect.succeed(locale),
         });
-        const rpc = createRpcQueryUtils(group, {
+        const rpc = createRpcQueryUtils(localizedGroup, {
           client,
           keyPrefix: ["filters"],
         });
@@ -55,11 +68,7 @@ describe("query filters", () => {
         queryClient.setQueryData(english, "en");
         queryClient.setQueryData(french, "fr");
         queryClient.setQueryData(otherUser, "en");
-        const userFilter = createQueryFilter(
-          rpc.read,
-          "query",
-          (id: number) => ({ id: String(id) })
-        );
+        const userFilter = createQueryFilter(rpc.read, "query", encodeUserId);
         yield* Effect.promise(async () => {
           await queryClient.invalidateQueries({
             ...userFilter(1),
@@ -71,6 +80,21 @@ describe("query filters", () => {
         expect(queryClient.getQueryState(otherUser)?.isInvalidated).toBe(false);
         queryClient.clear();
       })
+  );
+
+  it.prop(
+    "matches a partial user filter against every locale of that user and no other user",
+    {
+      input: ReadLocalized.payloadSchema,
+      otherId: ReadLocalized.payloadSchema.fields.id,
+    },
+    ({ input, otherId }) => {
+      const key = localizedKeys.queryKey({ input });
+      expect({
+        same: partialMatchKey(key, localizedUserFilter(input.id).queryKey),
+        other: partialMatchKey(key, localizedUserFilter(otherId).queryKey),
+      }).toStrictEqual({ same: true, other: input.id === otherId });
+    }
   );
 
   it.effect(
