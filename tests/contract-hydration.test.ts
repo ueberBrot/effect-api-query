@@ -37,7 +37,10 @@ import {
 } from "#effect-api-query/advanced";
 
 import { captureThrown } from "./fixtures/async.ts";
-import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
+import {
+  makeRpcTestClient,
+  makeUnusedRpcClient,
+} from "./fixtures/effect-rpc.ts";
 import {
   makeStubHttpClient,
   makeUnusedHttpClient,
@@ -64,19 +67,36 @@ class DecodeSvc extends Context.Service<DecodeSvc, { readonly tag: string }>()(
   "ComposeDecodeSvc"
 ) {}
 
+const NestedMember = Schema.Union([Schema.BigInt, Schema.String]);
+const Nested = Schema.Struct({
+  optional: Schema.optionalKey(NestedMember),
+  values: Schema.Array(NestedMember),
+  dictionary: Schema.Record(Schema.String, NestedMember),
+  json: Schema.Json,
+  jsonObject: Schema.JsonObject,
+});
+const nestedGroup = RpcGroup.make(Rpc.make("read", { success: Nested }));
+const nestedKey = ["effect-api-query:v2:[]", "rpc", "read", null, "query"];
+
+const viaJson = (value: Schema.Json) =>
+  Schema.decodeSync(Schema.fromJsonString(Schema.Json))(JSON.stringify(value));
+
+const UnionMember = Schema.Union([
+  Schema.BigInt,
+  Schema.String,
+  Schema.Undefined,
+  Schema.Null,
+]);
+const unionGroup = RpcGroup.make(
+  Rpc.make("watch", { success: UnionMember, stream: true })
+);
+const unionWatch = createRpcQueryUtils(unionGroup, {
+  client: makeUnusedRpcClient(unionGroup),
+}).watch;
+
 describe("createContractHydrationRegistry — RPC contracts", () => {
   it.effect("preserves nested union members and built-in JSON schemas", () =>
     Effect.gen(function* preservesNestedUnionMembers() {
-      const Value = Schema.Union([Schema.BigInt, Schema.String]);
-      const Nested = Schema.Struct({
-        optional: Schema.optionalKey(Value),
-        values: Schema.Array(Value),
-        dictionary: Schema.Record(Schema.String, Value),
-        json: Schema.Json,
-        jsonObject: Schema.JsonObject,
-      });
-      const group = RpcGroup.make(Rpc.make("read", { success: Nested }));
-      const key = ["effect-api-query:v2:[]", "rpc", "read", null, "query"];
       const value = Nested.make({
         values: ["42", 42n],
         dictionary: { text: "42", bigint: 42n },
@@ -85,16 +105,62 @@ describe("createContractHydrationRegistry — RPC contracts", () => {
       });
       const server = new QueryClient();
       const browser = new QueryClient();
-      const registry = createContractHydrationRegistry(group);
-      server.setQueryData(key, value);
+      const registry = createContractHydrationRegistry(nestedGroup);
+      server.setQueryData(nestedKey, value);
       yield* roundTripJson(registry, server, browser);
-      expect(browser.getQueryData(key)).toStrictEqual(value);
+      expect(browser.getQueryData(nestedKey)).toStrictEqual(value);
       const withOptional = Nested.make({ ...value, optional: "42" });
-      server.setQueryData(key, withOptional);
+      server.setQueryData(nestedKey, withOptional);
       browser.clear();
       yield* roundTripJson(registry, server, browser);
-      expect(browser.getQueryData(key)).toStrictEqual(withOptional);
+      expect(browser.getQueryData(nestedKey)).toStrictEqual(withOptional);
     })
+  );
+
+  it.effect.prop(
+    "restores generated nested union and JSON values after a JSON round trip",
+    { value: Nested },
+    ({ value }) =>
+      Effect.gen(function* roundTripsGeneratedNestedValues() {
+        const server = yield* makeQueryClient();
+        const browser = yield* makeQueryClient();
+        server.setQueryData(nestedKey, value);
+        yield* roundTripJson(
+          createContractHydrationRegistry(nestedGroup),
+          server,
+          browser
+        );
+        expect(browser.getQueryData(nestedKey)).toStrictEqual({
+          ...structuredClone(value),
+          json: viaJson(value.json),
+          jsonObject: viaJson(value.jsonObject),
+        });
+      }),
+    { arbitrary: { runs: 50 } }
+  );
+
+  it.effect.prop(
+    "restores generated union members in live and streamed data",
+    { live: UnionMember, streamed: Schema.Array(UnionMember) },
+    ({ live, streamed }) =>
+      Effect.gen(function* roundTripsGeneratedUnionMembers() {
+        const server = yield* makeQueryClient();
+        const browser = yield* makeQueryClient();
+        const liveKey = unionWatch.liveKey();
+        const streamedKey = unionWatch.streamedKey({ maxChunks: "unbounded" });
+        server.setQueryData(liveKey, live);
+        server.setQueryData(streamedKey, streamed);
+        yield* roundTripJson(
+          createContractHydrationRegistry(unionGroup),
+          server,
+          browser
+        );
+        expect({
+          live: browser.getQueryData(liveKey),
+          streamed: browser.getQueryData(streamedKey),
+        }).toStrictEqual({ live, streamed });
+      }),
+    { arbitrary: { runs: 50 } }
   );
 
   it("rejects unrestricted Any before serializing a stream", () => {
