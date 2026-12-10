@@ -1,3 +1,4 @@
+// fallow-ignore-file unused-export
 import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
 import { Layer } from "effect";
 import { FetchHttpClient } from "effect/http";

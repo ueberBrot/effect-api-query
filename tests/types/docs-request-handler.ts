@@ -1,3 +1,4 @@
+// fallow-ignore-file unused-export
 import { QueryClient } from "@tanstack/query-core";
 import {
   createContractHydrationRegistry,
