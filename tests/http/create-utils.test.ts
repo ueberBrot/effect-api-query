@@ -141,16 +141,19 @@ describe(createHttpApiQueryUtils, () => {
   });
 
   it("rejects a ready client without endpoint functions when the tree is built", () => {
-    // @ts-expect-error Runtime validation rejects a client that is not an object.
-    expect(() => createHttpApiQueryUtils(Api, { client: "client" })).toThrow(
+    const client = Effect.runSync(makeUnusedHttpClient(Api));
+    const stringClient = { client };
+    Reflect.set(stringClient, "client", "client");
+    expect(() => createHttpApiQueryUtils(Api, stringClient)).toThrow(
       expect.objectContaining({
         _tag: "EffectHttpApiQueryConfigError",
         code: "InvalidHttpClient",
         apiId: "test",
       })
     );
-    // @ts-expect-error Runtime validation rejects a client without the declared group.
-    expect(() => createHttpApiQueryUtils(Api, { client: {} })).toThrow(
+    const emptyClient = { client };
+    Reflect.set(emptyClient, "client", {});
+    expect(() => createHttpApiQueryUtils(Api, emptyClient)).toThrow(
       expect.objectContaining({
         _tag: "EffectHttpApiQueryConfigError",
         code: "InvalidHttpClient",
@@ -158,17 +161,9 @@ describe(createHttpApiQueryUtils, () => {
         endpoint: "get",
       })
     );
-    expect(() =>
-      createHttpApiQueryUtils(Api, {
-        client: {
-          users: {
-            ...Effect.runSync(makeUnusedHttpClient(Api)).users,
-            // @ts-expect-error Runtime validation rejects non-function endpoints.
-            remove: "not-a-function",
-          },
-        },
-      })
-    ).toThrow(
+    const users = { ...client.users };
+    Reflect.set(users, "remove", "not-a-function");
+    expect(() => createHttpApiQueryUtils(Api, { client: { users } })).toThrow(
       expect.objectContaining({
         _tag: "EffectHttpApiQueryConfigError",
         code: "InvalidHttpClient",

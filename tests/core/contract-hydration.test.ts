@@ -2209,9 +2209,10 @@ describe("composable createHydrationRegistry", () => {
         hydrate(browser, { ...snapshot, queries: decoded });
         const hydrated = browser.getQueryData(http.docs.read.metadataKey());
 
+        const invalidViews = { metadata: false } as const;
+        Reflect.set(invalidViews, "metadata", true);
         const invalidMetadataErr = captureThrown(HydrationCodecError, () => {
-          // @ts-expect-error runtime rejection for boolean true metadata view
-          createContractHydrationRegistry(api, { views: { metadata: true } });
+          createContractHydrationRegistry(api, { views: invalidViews });
         });
 
         expect({
