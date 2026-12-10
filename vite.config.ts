@@ -37,9 +37,8 @@ const effectTestBlocks = [
   "it.scopedLive",
   "it.effect.each",
   "it.live.each",
-  "it.prop",
-  "it.effect.prop",
 ];
+const propertyTestBlocks = ["it.prop", "it.effect.prop"];
 const applicationBuildTasks = ["vite-react-build", "tanstack-start-build"];
 
 const vitestPreset: OxlintConfig = {
@@ -56,7 +55,10 @@ const vitestPreset: OxlintConfig = {
       "vitest/no-standalone-expect": [
         "error",
         {
-          additionalTestBlockFunctions: effectTestBlocks,
+          additionalTestBlockFunctions: [
+            ...effectTestBlocks,
+            ...propertyTestBlocks,
+          ],
         },
       ],
       "vitest/prefer-strict-boolean-matchers": "error",
@@ -388,6 +390,7 @@ export default defineConfig({
           "src/core/declared-error.ts",
           "tests/fixtures/fake-clients.ts",
           "tests/setup/arbitrary-seed.ts",
+          "tests/schema-structural-sharing.test.ts",
         ],
         rules: { "effecttsgo/unstable-api-usage": "off" },
       },

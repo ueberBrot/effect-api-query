@@ -1,10 +1,10 @@
+import { describe, expect, it, vi } from "@effect/vitest";
 import { QueryClient } from "@tanstack/query-core";
 import { Schema, Option } from "effect";
-import { describe, expect, it, vi } from "vite-plus/test";
 
 import { schemaStructuralSharing } from "#effect-api-query/advanced";
 
-import { Reading } from "./types/docs-structural-sharing";
+import { Reading, Snapshot } from "./types/docs-structural-sharing";
 
 const reading = (id: number) =>
   new Reading({
@@ -16,7 +16,78 @@ const reading = (id: number) =>
     attachment: null,
   });
 
+const isSnapshot = Schema.is(Snapshot);
+const equivalentReading = Schema.toEquivalence(Reading);
+const shareSnapshot = schemaStructuralSharing(Reading, {
+  equivalence: equivalentReading,
+});
+const rebuild = ({
+  id,
+  observedAt,
+  values,
+  labels,
+  note,
+  attachment,
+}: Reading) =>
+  new Reading({ id, observedAt, values, labels, note, attachment });
+const plainSnapshot = ({ revision, readings }: typeof Snapshot.Type) => ({
+  revision,
+  readings: [...readings],
+});
+
 describe("Schema structural sharing", () => {
+  it.prop(
+    "returns the previous snapshot for a rebuilt equivalent snapshot",
+    { generated: Snapshot },
+    ({ generated }) => {
+      const previous = plainSnapshot(generated);
+      return (
+        shareSnapshot(previous, {
+          revision: previous.revision,
+          readings: previous.readings.map(rebuild),
+        }) === previous
+      );
+    }
+  );
+
+  it.prop(
+    "keeps each previous reading exactly when it is equivalent at the same index",
+    {
+      previous: Snapshot,
+      incoming: Snapshot,
+      reuse: Schema.Array(Schema.Boolean),
+    },
+    ({ previous: generated, incoming, reuse }) => {
+      const previous = plainSnapshot(generated);
+      const readings = incoming.readings.map((item, index) => {
+        const old = previous.readings[index];
+        return reuse[index] === true && old !== undefined ? rebuild(old) : item;
+      });
+      const shared = shareSnapshot(previous, {
+        revision: incoming.revision,
+        readings,
+      });
+      if (!isSnapshot(shared)) {
+        throw new TypeError("Expected a shared snapshot");
+      }
+      expect({
+        revision: shared.revision,
+        references: shared.readings.map((item, index) => {
+          const old = previous.readings[index];
+          const next = readings[index];
+          return (
+            next !== undefined &&
+            item ===
+              (old !== undefined && equivalentReading(old, next) ? old : next)
+          );
+        }),
+      }).toStrictEqual({
+        revision: incoming.revision,
+        references: readings.map(() => true),
+      });
+    }
+  );
+
   it("shares equivalent decoded records in native cached containers", () => {
     const client = new QueryClient({
       defaultOptions: {
