@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "872e974a3aef8665ae0bcac39e24414cc4066f2411554c3c4f611546d473acc4",
+      "fingerprint": "4c7090cce6369436bae92a04c73fba1d8123c835ab5b09a3c0baa13e4a6995de",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "3cf37638fe917611178d60cc3c520535c388b4ab60f84d93f456adabff6644b4",
@@ -226,7 +226,7 @@
         "scripts/check-changesets.mts": "f6873750bad442963f37471471a1ceada69ebf3593d9993586a73bce269e5edb",
         "scripts/check-effect-compatibility.mts": "29b8f82dc0808c69f4cd6a00ca83c4b51dae74857a9c0218115972400bbca121",
         "scripts/check-framework-consumers.mts": "fd6e99f4f9d854a0a738afd105094553e31472d525f7236693c235f8140dcad9",
-        "scripts/check-toolchain.mts": "33435e9a682ee05d1f7604429d0a3adbf7bc5fc874d53f2cfcb9fe979a34bc6c",
+        "scripts/check-toolchain.mts": "950e89a53052f9605bfcfff6ab3db8ddd051f2adedad1638570a32c50408feab",
         "scripts/check-workflow.mts": "7628ba32f7321f5759c0180a5859fa478603704d8c6a7e2a22c643ef19d5808c",
         "scripts/compiler.mts": "98cdc111c510aaeee49b4a9c775da223f9dca1153e1c4b266e06bf6c5b0f2cb1",
         "scripts/measure-bundles.mts": "1825619af7f775a4e593e3198b0d521f7eadff0456b55c92a885ac455c0b1bcd",
@@ -471,17 +471,15 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "2347edf11c8a8a3c87e8c8e3a332269fbc08c7a9",
-      "outcome": "updated",
-      "reason": "references/hydration-and-ssr.md now states that an HttpApiSchema.encodeToWithHeaders success is derived from its decoded type, because Effect builds that schema with Schema.toType(self) and drops field encodings; a Schema.Unknown field there needs a codec override.",
+      "head": "2eb315a11726f893a470ee6b1ecec8d6a1ccdc35",
+      "outcome": "no-change",
+      "reason": "scripts/check-toolchain.mts now also asserts that the pnpm catalog entries for vite-plus, vite and vitest equal the versions the installed vite-plus declares. This is a repository CI guard; no shipped guidance, planning decision or library behavior changes. Evidence: vp run toolchain-check passes; with catalog vitest set to 5.1.2 it fails with the vp migrate hint; vp run check passes.",
       "evidence": [
-        "node_modules/effect/src/http-api/HttpApiSchema.ts:1256 decodeTo(Schema.toType(self))",
-        "probe: Struct({ value: Schema.Json.pipe(Schema.decodeTo(Schema.Unknown)) }).pipe(encodeToWithHeaders(...)) has no field encoding on its type node",
-        "tests/docs-examples.test.ts 26 pass; vp run check passes; vp test 1151 pass"
+        "Changed: scripts/check-toolchain.mts at 2eb315a11726f893a470ee6b1ecec8d6a1ccdc35"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "fbe425c62097609aa137b9edc3cb5221be64ebf00ab62d8aaf76218fcfa3dc61",
+      "fingerprint": "5d3aa7cd418d3ae89b7a66b7f3dc9da111ef2a426980079ba2fba864bc8d261f",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "3cf37638fe917611178d60cc3c520535c388b4ab60f84d93f456adabff6644b4",
@@ -707,7 +705,7 @@
         "scripts/check-changesets.mts": "f6873750bad442963f37471471a1ceada69ebf3593d9993586a73bce269e5edb",
         "scripts/check-effect-compatibility.mts": "29b8f82dc0808c69f4cd6a00ca83c4b51dae74857a9c0218115972400bbca121",
         "scripts/check-framework-consumers.mts": "fd6e99f4f9d854a0a738afd105094553e31472d525f7236693c235f8140dcad9",
-        "scripts/check-toolchain.mts": "33435e9a682ee05d1f7604429d0a3adbf7bc5fc874d53f2cfcb9fe979a34bc6c",
+        "scripts/check-toolchain.mts": "950e89a53052f9605bfcfff6ab3db8ddd051f2adedad1638570a32c50408feab",
         "scripts/check-workflow.mts": "7628ba32f7321f5759c0180a5859fa478603704d8c6a7e2a22c643ef19d5808c",
         "scripts/compiler.mts": "98cdc111c510aaeee49b4a9c775da223f9dca1153e1c4b266e06bf6c5b0f2cb1",
         "scripts/measure-bundles.mts": "1825619af7f775a4e593e3198b0d521f7eadff0456b55c92a885ac455c0b1bcd",
@@ -952,13 +950,11 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "2347edf11c8a8a3c87e8c8e3a332269fbc08c7a9",
+      "head": "2eb315a11726f893a470ee6b1ecec8d6a1ccdc35",
       "outcome": "no-change",
-      "reason": "The domain map failure mode for the implicit JSON fallback, the skill spec entry, and the skill tree stay accurate; the encodeToWithHeaders behavior predates this batch and only its documentation changed.",
+      "reason": "scripts/check-toolchain.mts now also asserts that the pnpm catalog entries for vite-plus, vite and vitest equal the versions the installed vite-plus declares. This is a repository CI guard; no shipped guidance, planning decision or library behavior changes. Evidence: vp run toolchain-check passes; with catalog vitest set to 5.1.2 it fails with the vp migrate hint; vp run check passes.",
       "evidence": [
-        "_artifacts/domain_map.yaml",
-        "_artifacts/skill_spec.md",
-        "_artifacts/skill_tree.yaml"
+        "Changed: scripts/check-toolchain.mts at 2eb315a11726f893a470ee6b1ecec8d6a1ccdc35"
       ]
     },
     "source:vite.config.ts": {

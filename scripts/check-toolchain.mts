@@ -1,8 +1,17 @@
 import { ok } from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { Schema } from "effect";
+import { parse } from "yaml";
 
 import {
   compilerCommand,
@@ -11,6 +20,38 @@ import {
 } from "./compiler.mts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+const vitePlus = Schema.decodeSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      version: Schema.String,
+      dependencies: Schema.Struct({
+        vite: Schema.String,
+        vitest: Schema.String,
+      }),
+    })
+  )
+)(
+  readFileSync(path.join(root, "node_modules/vite-plus/package.json"), "utf-8")
+);
+const { catalog } = Schema.decodeUnknownSync(
+  Schema.Struct({
+    catalog: Schema.Struct({
+      vite: Schema.String,
+      "vite-plus": Schema.String,
+      vitest: Schema.String,
+    }),
+  })
+)(parse(readFileSync(path.join(root, "pnpm-workspace.yaml"), "utf-8")));
+for (const [name, expected] of [
+  ["vite-plus", vitePlus.version],
+  ["vite", vitePlus.dependencies.vite],
+  ["vitest", vitePlus.dependencies.vitest],
+] as const) {
+  ok(
+    catalog[name] === expected,
+    `Catalog ${name} is ${catalog[name]}, but vite-plus ${vitePlus.version} uses ${expected}. Run pnpm dlx --package=vite-plus@<version> vp migrate --no-interactive.`
+  );
+}
 mkdirSync(path.join(root, ".artifacts"), { recursive: true });
 const directory = mkdtempSync(path.join(root, "scripts/toolchain-"));
 const source = path.join(directory, "consumer.mts");
