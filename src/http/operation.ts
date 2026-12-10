@@ -30,7 +30,7 @@ import type { HttpRequestDescription } from "./request";
 import { createHttpStreamSource, endpointStream } from "./streamed-query";
 import type { HttpSseDecoderOptions } from "./types";
 
-type HttpOperation = (
+export type HttpOperation = (
   | UnaryOperation
   | MutationOperation
   | StreamingOperation
