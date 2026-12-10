@@ -49,10 +49,6 @@ export interface ViteReactApplication {
   readonly identity: ApplicationOwnerIdentity;
   readonly isActive: () => boolean;
   readonly persistDirectory: () => void;
-  readonly runMutation: <T>(execute: () => Promise<T>) => Promise<T>;
-  readonly trackMutationOptions: ReturnType<
-    typeof makeOwnerCache
-  >["trackMutationOptions"];
   readonly queryClient: QueryClient;
   readonly rpcQuery: ExampleRpcQueryUtils;
 }
@@ -137,15 +133,12 @@ export const prepareViteReactApplication = ({
       identity: owner.identity,
       isActive: owner.isActive,
       persistDirectory: owner.persistDirectory,
-      runMutation: owner.runMutation,
-      trackMutationOptions: owner.trackMutationOptions,
       userWrites: makeUserWrites({
         queryClient,
         rpcQuery,
         httpQuery,
         isActive: owner.isActive,
         invalidateUsers,
-        trackMutationOptions: owner.trackMutationOptions,
       }),
       invalidateUsers,
       dispose: owner.retire,

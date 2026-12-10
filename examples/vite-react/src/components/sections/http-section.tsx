@@ -206,11 +206,7 @@ export const HttpSection = ({
   const [name, setName] = useState("");
   const [locale, setLocale] = useState("");
   const createUser = useMutation(userWrites.httpCreate());
-  const failure = useMutation(
-    application.trackMutationOptions(
-      httpQuery.diagnostics.fail.mutationOptions()
-    )
-  );
+  const failure = useMutation(httpQuery.diagnostics.fail.mutationOptions());
   const slowQuery = useSlowQueryCancellation(application, "http");
   const slowMessage = describeSlowQueryCancellation(slowQuery.state);
   const submit = (event: SubmitEvent<HTMLFormElement>) => {

@@ -58,56 +58,19 @@ export const makeOwnerCache = ({
   readonly identity: ApplicationOwnerIdentity;
   readonly directoryKeys: Readonly<Record<"rpc" | "http", QueryKey>>;
   readonly storage?: DirectoryStorage | undefined;
-  readonly lifecycle: Pick<
-    QueryOwner<unknown>,
-    "queryClient" | "runMutation" | "dispose"
-  >;
+  readonly lifecycle: Pick<QueryOwner<unknown>, "queryClient" | "dispose">;
 }) => {
   const { queryClient } = lifecycle;
   const owner = Object.freeze(Schema.decodeSync(OwnerIdentity)(identity));
   const storageKey = `effect-api-query:directory:${JSON.stringify(ownerKeyPrefix(owner))}`;
-  const pendingMutations = new Set<Promise<unknown>>();
   let active = true;
   let retirement: Promise<void> | undefined;
   const isActive = () => active;
-  const runMutation = async <T>(execute: () => Promise<T>): Promise<T> => {
-    if (!active) {
-      throw new Error("Owner is inactive");
-    }
-    const run = async () => {
-      await Promise.resolve();
-      return await execute();
-    };
-    const result = lifecycle.runMutation(run);
-    pendingMutations.add(result);
-    try {
-      return await result;
-    } finally {
-      pendingMutations.delete(result);
-    }
-  };
-  const trackMutationOptions = <
-    Args extends unknown[],
-    Data,
-    Options extends object,
-  >(
-    options: Options & { readonly mutationFn: (...args: Args) => Promise<Data> }
-  ): Omit<Options, "mutationFn" | "networkMode" | "retry"> & {
-    readonly mutationFn: (...args: Args) => Promise<Data>;
-    readonly networkMode: "always";
-    readonly retry: false;
-  } => ({
-    ...options,
-    networkMode: "always",
-    retry: false,
-    mutationFn: async (...args: Args) =>
-      runMutation(async () => options.mutationFn(...args)),
-  });
   const saveDirectory = () => {
     if (storage === undefined) {
       return;
     }
-    if (pendingMutations.size > 0 || queryClient.isMutating() > 0) {
+    if (queryClient.isMutating() > 0) {
       storage.removeItem(storageKey);
       return;
     }
@@ -190,8 +153,6 @@ export const makeOwnerCache = ({
   return {
     identity: owner,
     isActive,
-    runMutation,
-    trackMutationOptions,
     persistDirectory,
     restoreDirectory,
     retire,

@@ -1,5 +1,5 @@
 import { startExampleRpcServer } from "@effect-api-query/server";
-import { MutationObserver } from "@tanstack/react-query";
+import { MutationObserver, onlineManager } from "@tanstack/react-query";
 import { configureUtils } from "@ueberbrot/effect-api-query";
 import { Deferred, Effect } from "effect";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -40,6 +40,30 @@ describe("existing Vite application owner handoff", () => {
       expect(application.rpcQuery.key()[0]).toBe(expectedNamespace);
       expect(application.httpQuery.key()[0]).toBe(expectedNamespace);
     } finally {
+      await application?.dispose();
+    }
+  });
+
+  it("attempts an accepted write while offline instead of queueing it across the handoff", async () => {
+    await using server = await startScoped(startExampleRpcServer());
+    let application: ViteReactApplication | undefined;
+    onlineManager.setOnline(false);
+    try {
+      application = await startViteReactApplication({
+        rpcUrl: server.rpcUrl,
+        identity,
+      });
+      const { queryClient } = application;
+      const mutation = new MutationObserver(
+        queryClient,
+        application.rpcQuery.users.create.mutationOptions()
+      );
+      const created = await mutation.mutate({ name: "Written offline" });
+      expect(created.name).toBe("Written offline");
+      await application.dispose();
+      expect(queryClient.getMutationCache().getAll()).toHaveLength(0);
+    } finally {
+      onlineManager.setOnline(true);
       await application?.dispose();
     }
   });
@@ -114,13 +138,8 @@ describe("existing Vite application owner handoff", () => {
           }),
         }).toStrictEqual({ snapshots: 1, fetching: 1 });
       });
-      const writeOptions = captured.rpcQuery.users.create.mutationOptions();
       const mutation = new MutationObserver(captured.queryClient, {
-        ...writeOptions,
-        mutationFn: async (input) =>
-          await captured.runMutation(
-            async () => await writeOptions.mutationFn(input)
-          ),
+        ...captured.rpcQuery.users.create.mutationOptions(),
         onSuccess: async (user) => {
           await Effect.runPromise(Deferred.succeed(callbackEntered, true));
           await Effect.runPromise(Deferred.await(releaseCallback));

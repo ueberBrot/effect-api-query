@@ -84,21 +84,19 @@ const invalidateUsers = async () => {
 ```
 
 ```ts
-const createUser = owner.trackMutationOptions(
-  rpc.users.create.mutationOptions({
-    onSuccess: async (user) => {
-      if (!owner.isActive()) {
-        return;
-      }
-      queryClient.setQueryData(
-        rpc.users.get.queryKey({ input: { id: user.id, locale: user.locale } }),
-        user
-      );
-      await invalidateUsers();
-    },
-    onSettled: invalidateUsers,
-  })
-);
+const createUser = rpc.users.create.mutationOptions({
+  onSuccess: async (user) => {
+    if (!owner.isActive()) {
+      return;
+    }
+    queryClient.setQueryData(
+      rpc.users.get.queryKey({ input: { id: user.id, locale: user.locale } }),
+      user
+    );
+    await invalidateUsers();
+  },
+  onSettled: invalidateUsers,
+});
 ```
 
 The success callback checks the original owner before seeding a query. Use the same guard after each `await`, including rollback and settlement. A late callback must use the owner it captured when the mutation began.
@@ -113,7 +111,7 @@ MutationObserver can replace callbacks on a pending mutation. Capture the origin
 
 Retirement marks the owner inactive and removes its saved snapshot. It cancels queries, drains local stream cleanup and accepted mutation requests, clears caches, then releases the HTTP runtime and RPC Scope. Wait for local cleanup before creating replacements. `cancelQueries()` can settle before finalizers finish. Wait for a separate server acknowledgement if you need one.
 
-The example uses `networkMode: 'always'` and `retry: false` to start writes immediately. `runMutation` in the example tracks requests that have started and rejects new requests after retirement. Accepted server writes can still finish. Keep guards in `onSuccess` and `onSettled` because callbacks can run after the request drain.
+The example sets `networkMode: 'always'` and `retry: false` as mutation defaults to start writes immediately. Its trees are registered with `trackUtils`, so each generated `mutationFn` is tracked once it starts and rejects after retirement. Do not wrap it in another tracker. Accepted server writes can still finish. Keep guards in `onSuccess` and `onSettled` because callbacks can run after the request drain.
 
 A hanging request or finalizer delays the handoff. Define an explicit shutdown policy before using serial or paused mutation queues.
 

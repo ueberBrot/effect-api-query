@@ -15,7 +15,6 @@ import type {
   ExampleHttpQueryUtils,
   ExampleRpcQueryUtils,
 } from "./application.ts";
-import type { makeOwnerCache } from "./owner-cache.ts";
 
 export interface UserWriteOwner {
   readonly queryClient: QueryClient;
@@ -23,9 +22,6 @@ export interface UserWriteOwner {
   readonly httpQuery: Pick<ExampleHttpQueryUtils, "users">;
   readonly isActive: () => boolean;
   readonly invalidateUsers: () => Promise<void>;
-  readonly trackMutationOptions: ReturnType<
-    typeof makeOwnerCache
-  >["trackMutationOptions"];
 }
 
 export const makeUsersInvalidator =
@@ -109,7 +105,6 @@ export const makeUserWrites = ({
   httpQuery,
   isActive,
   invalidateUsers,
-  trackMutationOptions,
 }: UserWriteOwner) => {
   let nextWrite = 0;
   const pending = new Set<number>();
@@ -614,33 +609,25 @@ export const makeUserWrites = ({
   };
   return {
     rpcCreate: () =>
-      trackMutationOptions(
-        rpcQuery.users.create.mutationOptions({
-          ...createCallbacks,
-          onMutate: startCreate,
-        })
-      ),
+      rpcQuery.users.create.mutationOptions({
+        ...createCallbacks,
+        onMutate: startCreate,
+      }),
     httpCreate: () =>
-      trackMutationOptions(
-        httpQuery.users.create.mutationOptions({
-          ...createCallbacks,
-          onMutate: async ({ payload }) => await startCreate(payload),
-        })
-      ),
+      httpQuery.users.create.mutationOptions({
+        ...createCallbacks,
+        onMutate: async ({ payload }) => await startCreate(payload),
+      }),
     rpcDelete: () =>
-      trackMutationOptions(
-        rpcQuery.users.delete.mutationOptions({
-          ...deleteCallbacks,
-          onMutate: startDelete,
-        })
-      ),
+      rpcQuery.users.delete.mutationOptions({
+        ...deleteCallbacks,
+        onMutate: startDelete,
+      }),
     httpDelete: () =>
-      trackMutationOptions(
-        httpQuery.users.delete.mutationOptions({
-          ...deleteCallbacks,
-          onMutate: async ({ params, query }) =>
-            await startDelete({ ...params, ...query }),
-        })
-      ),
+      httpQuery.users.delete.mutationOptions({
+        ...deleteCallbacks,
+        onMutate: async ({ params, query }) =>
+          await startDelete({ ...params, ...query }),
+      }),
   };
 };

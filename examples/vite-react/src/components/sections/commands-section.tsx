@@ -18,7 +18,7 @@ const Command = ({
   // oxlint-disable-next-line react/hook-use-state
   const [operationId] = useState(() => globalThis.crypto.randomUUID());
   const [reserved, setReserved] = useState(false);
-  const { rpcQuery, queryClient, trackMutationOptions } = application;
+  const { rpcQuery, queryClient } = application;
   const input = { operationId };
   const statusKey = rpcQuery.commands.status.queryKey({ input });
   const reconcile = async () => {
@@ -43,20 +43,16 @@ const Command = ({
     }
   };
   const start = useMutation(
-    trackMutationOptions(
-      rpcQuery.commands.start.mutationOptions({
-        onMutate: async () => {
-          await rpcQuery.commands.reserve.call({ input });
-          setReserved(true);
-        },
-        onSettled: reconcile,
-      })
-    )
+    rpcQuery.commands.start.mutationOptions({
+      onMutate: async () => {
+        await rpcQuery.commands.reserve.call({ input });
+        setReserved(true);
+      },
+      onSettled: reconcile,
+    })
   );
   const cancel = useMutation(
-    trackMutationOptions(
-      rpcQuery.commands.cancel.mutationOptions({ onSettled: reconcile })
-    )
+    rpcQuery.commands.cancel.mutationOptions({ onSettled: reconcile })
   );
   const status = useQuery(
     rpcQuery.commands.status.queryOptions({

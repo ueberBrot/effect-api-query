@@ -62,23 +62,21 @@ const showOwner = () => {
     ]);
   };
 
-  const createUser = owner.trackMutationOptions(
-    rpc.users.create.mutationOptions({
-      onSuccess: async (user) => {
-        if (!owner.isActive()) {
-          return;
-        }
-        queryClient.setQueryData(
-          rpc.users.get.queryKey({
-            input: { id: user.id, locale: user.locale },
-          }),
-          user
-        );
-        await invalidateUsers();
-      },
-      onSettled: invalidateUsers,
-    })
-  );
+  const createUser = rpc.users.create.mutationOptions({
+    onSuccess: async (user) => {
+      if (!owner.isActive()) {
+        return;
+      }
+      queryClient.setQueryData(
+        rpc.users.get.queryKey({
+          input: { id: user.id, locale: user.locale },
+        }),
+        user
+      );
+      await invalidateUsers();
+    },
+    onSettled: invalidateUsers,
+  });
   return createUser;
 };
 

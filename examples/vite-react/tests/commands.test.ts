@@ -26,19 +26,17 @@ describe("Cancellable commands", () => {
       const input = { operationId: "owner-handoff", steps: 10 };
       const start = new MutationObserver(
         captured.queryClient,
-        captured.trackMutationOptions(
-          captured.rpcQuery.commands.start.mutationOptions({
-            onSettled: async () => {
-              if (captured.isActive()) {
-                await captured.queryClient.invalidateQueries({
-                  queryKey: captured.rpcQuery.commands.status.queryKey({
-                    input,
-                  }),
-                });
-              }
-            },
-          })
-        )
+        captured.rpcQuery.commands.start.mutationOptions({
+          onSettled: async () => {
+            if (captured.isActive()) {
+              await captured.queryClient.invalidateQueries({
+                queryKey: captured.rpcQuery.commands.status.queryKey({
+                  input,
+                }),
+              });
+            }
+          },
+        })
       );
       const accepted = start.mutate(input);
       const statusOptions = captured.rpcQuery.commands.status.queryOptions({
@@ -75,6 +73,9 @@ describe("Cancellable commands", () => {
         queries: [],
         mutations: [],
       });
+      await expect(start.mutate(input)).rejects.toThrow(
+        "Query owner is retired"
+      );
 
       current = await startViteReactApplication({
         rpcUrl: server.rpcUrl,
@@ -83,9 +84,7 @@ describe("Cancellable commands", () => {
       });
       const replacementStart = new MutationObserver(
         current.queryClient,
-        current.trackMutationOptions(
-          current.rpcQuery.commands.start.mutationOptions()
-        )
+        current.rpcQuery.commands.start.mutationOptions()
       );
       expect({
         mutation: replacementStart.getCurrentResult().status,

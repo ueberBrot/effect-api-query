@@ -1,8 +1,8 @@
 import { directoryLimits } from "@effect-api-query/contracts";
-import { MutationObserver, onlineManager } from "@tanstack/react-query";
+import { MutationObserver } from "@tanstack/react-query";
 import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import { Deferred, Effect } from "effect";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { makeOwnerCache, ownerKeyPrefix } from "../src/lib/owner-cache.ts";
 import { makeMemoryStorage } from "./fixtures/memory-storage.ts";
@@ -37,33 +37,7 @@ const makeCache = async (
 };
 
 describe("application private cache owner", () => {
-  it("attempts accepted native writes without leaving an offline queue on owner handoff", async () => {
-    const owner = await makeCache(makeMemoryStorage());
-    const { queryClient } = owner;
-    const mutation = new MutationObserver(
-      queryClient,
-      owner.trackMutationOptions({
-        mutationFn: async () => await Promise.resolve(4),
-      })
-    );
-    onlineManager.setOnline(false);
-    const result = mutation.mutate();
-    try {
-      await vi.waitFor(() => {
-        expect(mutation.getCurrentResult().status).toBe("success");
-      });
-      await expect(result).resolves.toBe(4);
-      await owner.retire();
-      expect(queryClient.getMutationCache().getAll()).toHaveLength(0);
-    } finally {
-      onlineManager.setOnline(true);
-      await queryClient.resumePausedMutations();
-      await result;
-      await owner.retire();
-    }
-  });
-
-  it("drains an accepted native mutation and rejects new native work after retirement", async () => {
+  it("removes the saved directory while a write is pending", async () => {
     const stored = makeMemoryStorage();
     const owner = await makeCache(stored);
     const { queryClient } = owner;
@@ -75,31 +49,22 @@ describe("application private cache owner", () => {
     expect(stored.values.size).toBe(1);
     const entered = Deferred.makeUnsafe<boolean>();
     const release = Deferred.makeUnsafe<number>();
-    const mutation = new MutationObserver(
-      queryClient,
-      owner.trackMutationOptions({
-        mutationFn: async () => {
-          await Effect.runPromise(Deferred.succeed(entered, true));
-          return await Effect.runPromise(Deferred.await(release));
-        },
-      })
-    );
+    const mutation = new MutationObserver(queryClient, {
+      mutationFn: async () => {
+        await Effect.runPromise(Deferred.succeed(entered, true));
+        return await Effect.runPromise(Deferred.await(release));
+      },
+    });
     const result = mutation.mutate();
     await Effect.runPromise(Deferred.await(entered));
     owner.persistDirectory();
     expect(stored.values.size).toBe(0);
-    const retiring = owner.retire();
     await Effect.runPromise(Deferred.succeed(release, 4));
     await expect(result).resolves.toBe(4);
-    await retiring;
-    const late = new MutationObserver(
-      queryClient,
-      owner.trackMutationOptions({
-        mutationFn: async () => await Promise.resolve(5),
-      })
-    );
-    await expect(late.mutate()).rejects.toThrow("Owner is inactive");
-    queryClient.clear();
+    owner.persistDirectory();
+    expect(stored.values.size).toBe(1);
+    await owner.retire();
+    expect(stored.values.size).toBe(0);
   });
 
   it("preserves an explicit reload snapshot while retiring its old in-memory owner", async () => {
