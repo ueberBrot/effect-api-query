@@ -4595,14 +4595,16 @@
       "evidence": ["vp run check, vp run fallow"]
     },
     "source:docs/adr/0056-rethrow-pending-pull-failures-during-stream-cleanup.md": {
-      "fingerprint": "86ac7052582fe86e146223c00adcf8ee30cc66b95fdb9c5f3f0db0abc33eb046",
+      "fingerprint": "104186af2fed5b6d6f94b24a09a092b3e12826eef23f0667a797dd440028082c",
       "snapshot": {
-        "docs/adr/0056-rethrow-pending-pull-failures-during-stream-cleanup.md": "c42da264c5903247a90e2e257f455ddded41e6843136c88092f5289f6e8003f1"
+        "docs/adr/0056-rethrow-pending-pull-failures-during-stream-cleanup.md": "88a665c0309d10ec7b44f6b11e22859059f6e88244890d562e640290cf7eb1ad"
       },
-      "head": "debd9a01b875a48e9ebe6189e0f740116f42d213",
+      "head": "a62400149c3da046705d29384f9d9a8730ad658f",
       "outcome": "no-change",
-      "reason": "Editorial note naming the batchStream finalizer that carries ADR 0056; the decision and skill guidance are unchanged.",
-      "evidence": ["debd9a0; src/core/stream-publication.ts finalizer"]
+      "reason": "The ADR 0056 note was reverted; the ADR text is back to its accepted form and no guidance changed.",
+      "evidence": [
+        "Changed: docs/adr/0056-rethrow-pending-pull-failures-during-stream-cleanup.md at a62400149c3da046705d29384f9d9a8730ad658f"
+      ]
     },
     "source:docs/adr/0057-preserve-type-signature-variance-and-overload-inference.md": {
       "fingerprint": "805a155c72e0d9ab2f6fdafca3a411647bc83f31649572eb2941c1ad64620dfc",
