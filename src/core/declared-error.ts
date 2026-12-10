@@ -1,6 +1,6 @@
 import type { Cause } from "effect";
 import { Option, Predicate, Schema } from "effect";
-import { HttpClientError } from "effect/http";
+import { HttpClient, HttpClientError, HttpStatus } from "effect/http";
 import { RpcClientError } from "effect/rpc";
 
 import { isEffectHttpApiQueryError } from "../http/errors";
@@ -148,28 +148,25 @@ export function matchDeclaredError<Error, Handlers, Fallback>(
 }
 
 const transientStatuses: ReadonlySet<number> = new Set([
-  408, 429, 500, 502, 503, 504,
+  HttpStatus.fromLiteral("RequestTimeout"),
+  HttpStatus.fromLiteral("TooManyRequests"),
+  HttpStatus.fromLiteral("InternalServerError"),
+  HttpStatus.fromLiteral("BadGateway"),
+  HttpStatus.fromLiteral("ServiceUnavailable"),
+  HttpStatus.fromLiteral("GatewayTimeout"),
 ]);
 
-const isTransientHttpReason = (
-  kind: HttpClientError.HttpClientErrorReason["_tag"],
-  status: number | undefined
-) =>
-  kind === "TransportError" ||
-  (status !== undefined && transientStatuses.has(status));
-
-const rpcResponseStatus = (reason: HttpClientError.HttpClientErrorSchema) =>
+const hasTransientRpcStatus = (reason: HttpClientError.HttpClientErrorSchema) =>
   Predicate.hasProperty(reason.cause, "response") &&
   Predicate.hasProperty(reason.cause.response, "status") &&
-  Predicate.isNumber(reason.cause.response.status)
-    ? reason.cause.response.status
-    : undefined;
+  Predicate.isNumber(reason.cause.response.status) &&
+  transientStatuses.has(reason.cause.response.status);
 
 const isRetryableRpcReason = (
   reason: RpcClientError.RpcClientError["reason"]
 ) =>
   reason._tag === "HttpError"
-    ? isTransientHttpReason(reason.kind, rpcResponseStatus(reason))
+    ? reason.kind === "TransportError" || hasTransientRpcStatus(reason)
     : reason._tag !== "RpcClientDefect" && reason._tag !== "SocketUpgradeError";
 
 /**
@@ -186,9 +183,9 @@ const isRetryableRpcReason = (
 export const isRetryableFailure = (failure: unknown): boolean => {
   if (HttpClientError.isHttpClientError(failure)) {
     const { reason } = failure;
-    return isTransientHttpReason(
-      reason._tag,
-      "response" in reason ? reason.response.status : undefined
+    return (
+      reason._tag === "TransportError" ||
+      ("response" in reason && HttpClient.isTransientResponse(reason.response))
     );
   }
   if (Schema.is(RpcClientError.RpcClientError)(failure)) {

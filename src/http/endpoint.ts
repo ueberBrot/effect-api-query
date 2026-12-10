@@ -1,5 +1,6 @@
 import { Predicate, Schema } from "effect";
 import type { SchemaAST } from "effect";
+import { HttpStatus } from "effect/http";
 import { HttpApiSchema } from "effect/http-api";
 import type { HttpApiEndpoint } from "effect/http-api";
 
@@ -75,7 +76,7 @@ export const groupBufferedSuccessesByStatus = (
       (HttpApiSchema.isWithHeaders(schema)
         ? readStatus(schema.schema.ast)
         : undefined) ??
-      200;
+      HttpStatus.fromLiteral("OK");
     const members = byStatus.get(status);
     if (members === undefined) {
       byStatus.set(status, [schema]);
