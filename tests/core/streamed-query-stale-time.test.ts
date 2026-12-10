@@ -21,9 +21,10 @@ const remount = Effect.fnUntraced(function* remount(
   const client = yield* makeRpcTestClient(group, {
     "users.watch": () =>
       Stream.unwrap(
-        Effect.sync(() => {
+        Effect.gen(function* subscribe() {
+          const subscription = yield* PubSub.subscribe(events);
           state.connections += 1;
-          return Stream.fromPubSub(events);
+          return Stream.fromSubscription(subscription);
         })
       ),
   });
@@ -60,7 +61,6 @@ const remount = Effect.fnUntraced(function* remount(
       })
     );
   const publish = Effect.fnUntraced(function* publish(value: number) {
-    yield* Effect.yieldNow;
     yield* PubSub.publish(events, value);
     yield* waitForQueryState(queryClient, () => {
       const data = query()?.state.data;
