@@ -31,7 +31,10 @@ import {
   viewPrefix,
 } from "#effect-api-query/advanced";
 
-import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
+import {
+  makeRpcTestClient,
+  makeUnusedRpcClient,
+} from "./fixtures/effect-rpc.ts";
 import { makeStubHttpClient } from "./fixtures/http-client";
 import { makeQueryClient } from "./fixtures/query-cache";
 import { Profile } from "./types/docs-hydration-rich.ts";
@@ -51,9 +54,7 @@ const group = RpcGroup.make(
 );
 
 const propertyRpc = createRpcQueryUtils(group, {
-  client: () => {
-    throw new Error("Hydration properties must not execute an RPC");
-  },
+  client: makeUnusedRpcClient(group),
   keyPrefix: ["hydration-property"],
 });
 const propertyRegistry = createHydrationRegistry([

@@ -23,7 +23,7 @@ import {
 } from "#effect-api-query";
 import { createQueryFilter, prepareInput } from "#effect-api-query/advanced";
 
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
+import { makeRpcTestClient, makeUnusedRpcClient } from "./fixtures/effect-rpc";
 import { makeUnusedHttpClient } from "./fixtures/http-client";
 import { makeQueryClient } from "./fixtures/query-cache";
 
@@ -39,9 +39,7 @@ const ReadLocalized = Rpc.make("read", {
 const localizedGroup = RpcGroup.make(ReadLocalized);
 const encodeUserId = (id: number) => ({ id: String(id) });
 const localizedKeys = createRpcQueryUtils(localizedGroup, {
-  client: () => {
-    throw new Error("Filter properties must not execute an RPC");
-  },
+  client: makeUnusedRpcClient(localizedGroup),
   keyPrefix: ["filters"],
 }).read;
 const localizedUserFilter = createQueryFilter(

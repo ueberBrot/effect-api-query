@@ -12,20 +12,17 @@ import {
   group,
   makeClient,
   makeRpcTestClient,
+  makeUnusedRpcClient,
 } from "./fixtures/effect-rpc";
-
-const unusedClient = () => {
-  throw new Error("Key properties must not execute an RPC");
-};
 
 const ReadJson = Rpc.make("json.read", { payload: { value: Schema.Json } });
 const jsonGroup = RpcGroup.make(ReadJson);
 const keyUtils = createRpcQueryUtils(group, {
-  client: unusedClient,
+  client: makeUnusedRpcClient(group),
   keyPrefix: ["properties"],
 });
 const jsonUtils = createRpcQueryUtils(jsonGroup, {
-  client: unusedClient,
+  client: makeUnusedRpcClient(jsonGroup),
   keyPrefix: ["properties"],
 });
 
@@ -134,7 +131,7 @@ describe("createRpcQueryUtils semantic key properties", () => {
     ({ prefix }) => {
       const root = (keyPrefix: typeof prefix) =>
         createRpcQueryUtils(jsonGroup, {
-          client: unusedClient,
+          client: makeUnusedRpcClient(jsonGroup),
           keyPrefix,
         }).key();
       if (hasForbiddenKey(prefix)) {

@@ -1,5 +1,6 @@
 import { Effect, Schema, Stream } from "effect";
 import { Rpc, RpcGroup, RpcTest } from "effect/rpc";
+import type { RpcClient } from "effect/rpc";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 import type { KeyPrefix } from "#effect-api-query";
@@ -90,3 +91,11 @@ export const makeWatchUtils = Effect.fnUntraced(function* makeWatchUtils(
   const client = yield* makeRpcTestClient(watchGroup, { watch });
   return createRpcQueryUtils(watchGroup, { client, keyPrefix });
 });
+
+export const makeUnusedRpcClient =
+  <Group extends RpcGroup.Any>(
+    _group: Group
+  ): RpcClient.RpcClient.Flat<RpcGroup.Rpcs<Group>> =>
+  () => {
+    throw new Error("Key preparation tests must not execute RPCs");
+  };

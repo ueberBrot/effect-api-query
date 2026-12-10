@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Context, Effect, Predicate, Redacted, Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
-import type { RpcClient } from "effect/rpc";
 
 import { createRpcQueryUtils, EffectRpcQueryKeyError } from "#effect-api-query";
 import type {
@@ -11,15 +10,12 @@ import type {
 } from "#effect-api-query";
 
 import { captureThrown } from "./fixtures/async";
-import { group, makeClient, makeRpcTestClient } from "./fixtures/effect-rpc";
-
-const unusedClientFor =
-  <Group extends RpcGroup.Any>(
-    _group: Group
-  ): RpcClient.RpcClient.Flat<RpcGroup.Rpcs<Group>> =>
-  () => {
-    throw new Error("configuration tests must not execute RPCs");
-  };
+import {
+  group,
+  makeClient,
+  makeRpcTestClient,
+  makeUnusedRpcClient,
+} from "./fixtures/effect-rpc";
 
 describe("createRpcQueryUtils configuration", () => {
   it("rejects a key prefix when a getter removes a later enumerated property", () => {
@@ -37,7 +33,7 @@ describe("createRpcQueryUtils configuration", () => {
 
     expect(() =>
       createRpcQueryUtils(group, {
-        client: unusedClientFor(group),
+        client: makeUnusedRpcClient(group),
         keyPrefix: ["app", namespace],
       })
     ).toThrow(
@@ -59,7 +55,7 @@ describe("createRpcQueryUtils configuration", () => {
     Object.setPrototypeOf(inheritedEncoders, { toString: () => "shared" });
     for (const keyEncoders of [undefined, {}, inheritedEncoders]) {
       const options = {
-        client: unusedClientFor(rpcGroup),
+        client: makeUnusedRpcClient(rpcGroup),
         keyPrefix: ["app"] as const,
       };
       const utils =
@@ -71,7 +67,7 @@ describe("createRpcQueryUtils configuration", () => {
       );
     }
     const utils = createRpcQueryUtils(rpcGroup, {
-      client: unusedClientFor(rpcGroup),
+      client: makeUnusedRpcClient(rpcGroup),
       keyPrefix: ["app"],
       keyEncoders: { toString: ({ id }) => id },
     });
@@ -96,7 +92,7 @@ describe("createRpcQueryUtils configuration", () => {
     Object.setPrototypeOf(inheritedEncoders, { toString: () => "safe" });
     expect(() =>
       createRpcQueryUtils(rpcGroup, {
-        client: unusedClientFor(rpcGroup),
+        client: makeUnusedRpcClient(rpcGroup),
         keyPrefix: ["app"],
         keyEncoders: inheritedEncoders,
       })
@@ -132,7 +128,7 @@ describe("createRpcQueryUtils configuration", () => {
 
     expect(() =>
       createRpcQueryUtils(invalidGroup, {
-        client: unusedClientFor(invalidGroup),
+        client: makeUnusedRpcClient(invalidGroup),
         keyPrefix: ["app"] as const,
       })
     ).toThrow(
@@ -155,7 +151,7 @@ describe("createRpcQueryUtils configuration", () => {
     for (const [collidingGroup, rpcTag, path] of groups) {
       expect(() =>
         createRpcQueryUtils(collidingGroup, {
-          client: unusedClientFor(collidingGroup),
+          client: makeUnusedRpcClient(collidingGroup),
           keyPrefix: ["app"] as const,
         })
       ).toThrow(
@@ -185,7 +181,7 @@ describe("createRpcQueryUtils configuration", () => {
 
     expect(() =>
       createRpcQueryUtils(duplicateGroup, {
-        client: unusedClientFor(duplicateGroup),
+        client: makeUnusedRpcClient(duplicateGroup),
         keyPrefix: ["app"] as const,
       })
     ).toThrow(
@@ -217,7 +213,7 @@ describe("createRpcQueryUtils configuration", () => {
     };
     for (const rpcTag of ["health.ping", "events.watch", "unknown.read"]) {
       const options: UnsupportedOptions = {
-        client: unusedClientFor(unsupportedGroup),
+        client: makeUnusedRpcClient(unsupportedGroup),
         // @ts-expect-error Runtime validation rejects encoders for operations without payload keys.
         keyEncoders: {
           [rpcTag]: unexpectedEncoder,
@@ -239,7 +235,7 @@ describe("createRpcQueryUtils configuration", () => {
   it("ignores an undefined key encoder for an unknown RPC", () => {
     expect(() =>
       createRpcQueryUtils(group, {
-        client: unusedClientFor(group),
+        client: makeUnusedRpcClient(group),
         keyEncoders: {
           // @ts-expect-error Runtime validation treats undefined encoders as absent.
           "unknown.read": undefined,
@@ -248,7 +244,7 @@ describe("createRpcQueryUtils configuration", () => {
     ).not.toThrow();
     expect(() =>
       createRpcQueryUtils(group, {
-        client: unusedClientFor(group),
+        client: makeUnusedRpcClient(group),
         keyEncoders: {
           // @ts-expect-error Runtime validation rejects encoders for unknown RPCs.
           "unknown.read": () => null,
@@ -267,7 +263,7 @@ describe("createRpcQueryUtils configuration", () => {
     for (const encoder of [null, 0, "users.get", { encode: () => null }]) {
       expect(() =>
         createRpcQueryUtils(group, {
-          client: unusedClientFor(group),
+          client: makeUnusedRpcClient(group),
           keyEncoders: {
             // @ts-expect-error Runtime validation rejects encoders that are not functions.
             "users.get": encoder,
@@ -443,7 +439,7 @@ describe("createRpcQueryUtils configuration", () => {
       >;
       // @ts-expect-error Runtime validation requires an encoder for unsafe payload encodings.
       const options: Options = {
-        client: unusedClientFor(rpcGroup),
+        client: makeUnusedRpcClient(rpcGroup),
         keyPrefix: ["app"],
       };
       expect(() => createRpcQueryUtils(rpcGroup, options)).toThrow(
@@ -468,7 +464,7 @@ describe("createRpcQueryUtils configuration", () => {
     });
     const rpcGroup = RpcGroup.make(Rpc.make("read", { payload: Payload }));
     const options = {
-      client: unusedClientFor(rpcGroup),
+      client: makeUnusedRpcClient(rpcGroup),
       keyPrefix: ["app"] as const,
     };
 
@@ -510,7 +506,7 @@ describe("createRpcQueryUtils configuration", () => {
     const branchGroup = RpcGroup.make(Rpc.make("branch", { payload: Branch }));
 
     createRpcQueryUtils(rootGroup, {
-      client: unusedClientFor(rootGroup),
+      client: makeUnusedRpcClient(rootGroup),
       keyEncoders: { root: () => "safe" },
       keyPrefix: ["app"],
     });
@@ -520,7 +516,7 @@ describe("createRpcQueryUtils configuration", () => {
       typeof branchGroup,
       readonly ["app"]
     > = {
-      client: unusedClientFor(branchGroup),
+      client: makeUnusedRpcClient(branchGroup),
       keyPrefix: ["app"],
     };
     expect(() => createRpcQueryUtils(branchGroup, options)).toThrow(
@@ -543,7 +539,7 @@ describe("createRpcQueryUtils configuration", () => {
       Rpc.make("read", { payload: TreeSchema, success: Schema.String })
     );
     const utils = createRpcQueryUtils(rpcGroup, {
-      client: unusedClientFor(rpcGroup),
+      client: makeUnusedRpcClient(rpcGroup),
       keyPrefix: ["app"],
     });
     expect(
@@ -691,7 +687,7 @@ describe("createRpcQueryUtils configuration", () => {
       const unsafe: JsonValue = { [property]: null };
       for (const value of [unsafe, { nested: [unsafe] }]) {
         const options = {
-          client: unusedClientFor(rpcGroup),
+          client: makeUnusedRpcClient(rpcGroup),
           keyPrefix: ["app"] as const,
         };
         expect(() =>
