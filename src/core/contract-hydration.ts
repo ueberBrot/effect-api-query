@@ -79,16 +79,8 @@ const normalizeKeyPrefix = (
 ): readonly JsonValue[] =>
   normalizeUtilityKeyPrefix(
     options,
-    (reason, cause) =>
-      new HydrationCodecError(
-        "InvalidKeyPrefix",
-        reason === "Shape"
-          ? undefined
-          : {
-              message: "keyPrefix must contain only JSON-safe values",
-              cause,
-            }
-      )
+    (message, cause) =>
+      new HydrationCodecError("InvalidKeyPrefix", { message, cause })
   );
 
 interface ValidatedViews {

@@ -118,7 +118,7 @@ export type OperationDescription =
 export interface TreeErrors<
   Operation extends OperationIdentity = OperationIdentity,
 > {
-  readonly invalidPrefix: (reason: "Shape" | "Value", cause?: unknown) => Error;
+  readonly invalidPrefix: (message: string, cause?: unknown) => Error;
   readonly invalidPath: (operation: Operation) => Error;
   readonly pathCollision: (
     operation: Operation,

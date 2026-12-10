@@ -204,14 +204,8 @@ export const extractRpcs = (
   );
 
 export const rpcTreeErrors: TreeErrors = {
-  invalidPrefix: (reason, cause) =>
-    new EffectRpcQueryConfigError(
-      "InvalidKeyPrefix",
-      reason === "Shape"
-        ? "keyPrefix must be a non-empty readonly tuple of JSON-safe values"
-        : "keyPrefix must contain only JSON-safe values",
-      { cause }
-    ),
+  invalidPrefix: (message, cause) =>
+    new EffectRpcQueryConfigError("InvalidKeyPrefix", message, { cause }),
   invalidPath: ({ id: rpcTag }) =>
     new EffectRpcQueryConfigError(
       "InvalidRpcPath",

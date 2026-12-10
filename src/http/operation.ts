@@ -259,14 +259,11 @@ const extractHttpEndpoints = (
 };
 
 const httpTreeErrors = (api: HttpApi.Top): TreeErrors<HttpOperation> => ({
-  invalidPrefix: (reason, cause) =>
-    new EffectHttpApiQueryConfigError(
-      "InvalidKeyPrefix",
-      reason === "Shape"
-        ? "keyPrefix must be a non-empty readonly tuple of JSON-safe values"
-        : "keyPrefix must contain only JSON-safe values",
-      { apiId: api.identifier, cause }
-    ),
+  invalidPrefix: (message, cause) =>
+    new EffectHttpApiQueryConfigError("InvalidKeyPrefix", message, {
+      apiId: api.identifier,
+      cause,
+    }),
   invalidPath: ({ id, identity }) =>
     new EffectHttpApiQueryConfigError(
       "InvalidEndpointPath",
