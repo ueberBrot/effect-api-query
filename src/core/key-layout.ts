@@ -19,11 +19,6 @@ export const httpKeyNamespace = <Identifier extends string>(
   identifier: Identifier
 ): HttpKeyNamespace<Identifier> => Object.freeze(["http", identifier] as const);
 
-const namespaceLengths = new Map<unknown, number>([
-  [rpcKeyNamespace[0], rpcKeyNamespace.length],
-  ["http", httpKeyNamespace("").length],
-]);
-
 const trailingSlots = new Map<unknown, number>(
   Object.entries({
     query: 1,
@@ -105,16 +100,27 @@ export const entrySlotIndexes = (view: QueryKey, inputless: boolean) => ({
   policy: inputless ? view.length : view.length + 1,
 });
 
+const shortestViewKey = (namespace: readonly string[]) =>
+  viewKey(
+    utilityOperationKey(utilityRootKey([], namespace), ["leaf"]),
+    "query"
+  );
+
+const shortestViewKeyLengths = new Map<unknown, number>([
+  [rpcKeyNamespace[0], shortestViewKey(rpcKeyNamespace).length],
+  ["http", shortestViewKey(httpKeyNamespace("api")).length],
+]);
+
 export const generatedViewKeyLimit = (prefix: QueryKey): number => {
   const [namespace, adapter] = prefix;
-  const namespaceLength = namespaceLengths.get(adapter);
+  const shortestLength = shortestViewKeyLengths.get(adapter);
   const slots = trailingSlots.get(prefix.at(-1));
   if (
     !Predicate.isString(namespace) ||
     !namespace.startsWith(keyVersion) ||
-    namespaceLength === undefined ||
+    shortestLength === undefined ||
     slots === undefined ||
-    prefix.length < namespaceLength + 4 ||
+    prefix.length < shortestLength ||
     prefix.at(-2) !== null ||
     !prefix.slice(0, -2).every(Predicate.isString)
   ) {
