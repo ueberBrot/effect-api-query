@@ -37,32 +37,24 @@ const drainAcceptedWork = async (
     completions.push(result);
   }
   const settled = await Promise.allSettled(completions);
-  const failures: unknown[] = [];
-  const wrappedCauses = new Map<Cause.Cause<unknown>, number>();
-  const failedExits: Cause.Cause<unknown>[] = [];
+  const failures = new Set<unknown>();
+  const wrappedCauses = new Set<Cause.Cause<unknown>>();
   for (const [index, work] of accepted.entries()) {
     const outcome = settled[index];
-    if (work.failedExit !== undefined) {
-      failedExits.push(work.failedExit);
-    }
-    if (outcome?.status !== "rejected" || work.cancelled) {
-      continue;
-    }
-    failures.push(outcome.reason);
-    const cause = getExecutionCause(outcome.reason);
-    if (cause !== undefined) {
-      wrappedCauses.set(cause, (wrappedCauses.get(cause) ?? 0) + 1);
+    if (outcome?.status === "rejected" && !work.cancelled) {
+      failures.add(outcome.reason);
+      const cause = getExecutionCause(outcome.reason);
+      if (cause !== undefined) {
+        wrappedCauses.add(cause);
+      }
     }
   }
-  for (const cause of failedExits) {
-    const wrapped = wrappedCauses.get(cause) ?? 0;
-    if (wrapped === 0) {
-      failures.push(cause);
-    } else {
-      wrappedCauses.set(cause, wrapped - 1);
+  for (const { failedExit } of accepted) {
+    if (failedExit !== undefined && !wrappedCauses.has(failedExit)) {
+      failures.add(failedExit);
     }
   }
-  return failures;
+  return [...failures];
 };
 
 const failedExitCause = <A, E>(exit: Exit.Exit<A, E>) =>

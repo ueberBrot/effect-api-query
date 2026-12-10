@@ -15,7 +15,7 @@ import {
 } from "#effect-api-query";
 import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
-import { gate } from "../fixtures/async";
+import { captureFailure, gate } from "../fixtures/async";
 import { group, makeClient } from "../fixtures/effect-rpc";
 
 describe("query owners", () => {
@@ -253,6 +253,29 @@ describe("query owners", () => {
     await observed;
     expect(owner.dispose()).toBe(disposed);
     expect(events).toStrictEqual(["first"]);
+  });
+
+  it("reports one failure once when a tracked mutation also runs through runMutation", async () => {
+    const finish = gate();
+    const failure = new Error("write failed");
+    const owner = await acquireQueryOwner(
+      async () => await Promise.resolve(null)
+    );
+    const mutation = owner.runMutation(
+      async () =>
+        await owner.runMutation(async () => {
+          await finish.promise;
+          throw failure;
+        })
+    );
+    const observed = mutation.catch(() => null);
+    const disposed = owner.dispose();
+    finish.open();
+    const outcome = await captureFailure(disposed);
+    await observed;
+    expect(outcome instanceof AggregateError && outcome.errors).toStrictEqual([
+      failure,
+    ]);
   });
 
   it("preserves a cancelled query's failed finalizer Cause in the retirement outcome", async () => {
