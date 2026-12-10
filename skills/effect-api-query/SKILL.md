@@ -81,6 +81,7 @@ sources:
   - "docs/adr/0061-*.md"
   - "docs/adr/0062-*.md"
   - "docs/adr/0064-*.md"
+  - "docs/adr/0065-*.md"
   - "apps/docs/astro.config.mts"
   - "**/apps/docs/src/content/docs/**/*.md"
   - "**/apps/docs/src/content/docs/**/*.mdx"

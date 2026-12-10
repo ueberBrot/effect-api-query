@@ -9,13 +9,13 @@ One `effect-api-query` skill covers the library. Its activation description supp
 | Reference | Tasks |
 | --- | --- |
 | RPC | Layer-owned and ready-client setup, merged contracts, payload construction, canonical identity |
-| HTTP | Layer-owned and ready-client setup, decoded requests, SSE and NDJSON, multipart mutations, metadata |
-| Query patterns | Inference, skipping, pages, publication batches, recovery and tracing |
-| Cache workflows | Typed policies, interceptors, partial filters, declared-error reads, writes, Effect cache operations, Reactivity invalidation, owners, and scoped event consumption |
-| Hydration and SSR | Snapshots, contract-derived registries, Promise snapshot helpers, typed view overrides, preparation and cleanup |
-| Frameworks and hosts | Native providers without a library provider, optional React owner context, Next.js App Router, Suspense, reactive accessors, declared peers and checked combinations, transports and hosts |
+| HTTP | Layer-owned and ready-client setup, client security with a declared client error for signed-out users, decoded requests, SSE and NDJSON, multipart mutations, metadata |
+| Query patterns | Inference, skipping, pages, stream view choice, staleTime on stream views, publication batches, recovery and tracing |
+| Cache workflows | Typed policies, interceptors, partial filters, declared-error reads, transient-only retries, one-entity optimistic writes with mutation scope, overlapping writes, Effect cache operations, Reactivity invalidation, Layer-owned tree switches, owners, and scoped event consumption |
+| Hydration and SSR | Snapshots, contract-derived registries and their prefix matching, Promise snapshot helpers, typed view overrides, per-request server trees, preparation and cleanup |
+| Frameworks and hosts | Native providers without a library provider, optional React owner context, Next.js App Router, Suspense, Vite hot-reload disposal, reactive accessors, declared peers and checked combinations, transports and hosts |
 
-Consumers load the guidance from installed `@ueberbrot/effect-api-query` without repository-local authoring skills. Planning records remain outside the shipped package.
+Consumers load the guidance from installed `@ueberbrot/effect-api-query` without repository-local authoring skills. The skill folder also ships `agents/openai.yaml`, the optional OpenAI Codex interface metadata (display name, short description, default prompt) with Codex's default invocation policy. Planning records remain outside the shipped package.
 
 ## Sources and boundaries
 
@@ -53,6 +53,11 @@ The usability batch reuses the existing executable consumer fixtures:
 | Trace lazy stream emissions and awaited cleanup | `tests/types/docs-stream-tracing.ts`, `examples/vite-react/tests/stream-tracing.test.ts` |
 | Consume events with an owner's cache and a managed runtime | `tests/types/query-events-contract.ts`, `tests/query-events.test.ts` |
 | Derive hydration codecs from encodable contract success schemas | `tests/contract-hydration.test.ts` |
+| Retry only transient failures from the QueryClient default | `tests/retry-transient-failures.test.ts`, `tests/types/docs-retry.ts`, `tests/types/docs-handle-failures.ts` |
+| Dispose a Layer-owned tree with its built-in drain, a timeout, `await using`, a per-request server tree, or a tenant switch | `tests/layer-dispose-drain.test.ts`, `tests/layer-setup.test.ts`, `tests/types/docs-client-lifecycle.ts`, `tests/types/docs-request-handler.ts`, `tests/types/docs-switch-cache-owners.ts` |
+| Fail a signed-out HTTP credential with the middleware's declared client error | `tests/types/docs-http-auth.ts`, `tests/types/docs-account-contract.ts` |
+| Keep stream views connected and read the latest value from accumulated history | `tests/stream-stale-time.test.ts`, `tests/types/docs-policies.ts`, `tests/types/docs-functionality.ts` |
+| Write one entity optimistically with its exact key and a mutation scope | `tests/types/docs-optimistic-writes.ts` |
 
 These checks verify the recommended APIs and observable behavior. A fresh isolated consumer session supplies separate evidence. This authoring session does not establish skill discovery or consumer reliability.
 
@@ -236,3 +241,15 @@ The domain map adds the setup, import, failure-reading, and snapshot tasks, five
 Every TypeScript sample in the skill compiled against the built package under TypeScript 5.9.3 and pinned TSRS. A root import of `viewPrefix` failed as the negative control. The Layer setup, snapshot helper, and React runtime tests, the Vite minimal-setup test, and the public type fixtures pass. Fresh consumer-agent discovery and task completion remain unverified. `metadata.library_version` and the skill tree version name `0.10.0`, the minor release that ships these changesets.
 
 Code review changed the Layer lifetime before release. A failed Layer build now releases its runtime, and the next execution builds again; concurrent first executions share one build. After `dispose`, executions fail with a `UtilsDisposed` defect. `getDeclaredError` returns the typed failure for `unknown` and `Error` inputs, and the snapshot helpers ignore QueryClient serializer defaults. The entry point and domain map state the new lifetime; the stale "create a new tree after a failed build" failure mode became "keep using a tree after dispose". `tests/layer-setup.test.ts` and `tests/hydration-snapshot.test.ts` cover the changes.
+
+### Draining dispose, transient retries, and Codex metadata (feat/effect-4-2-and-dx)
+
+Base `5b91ddb`, head `69903c7`, package `0.10.0` with pending minor changesets; `vp run changeset status` reports one minor bump, so `metadata.library_version` and the tree version stay `0.11.0`. Retain one skill and six references; the activation description and `metadata.purpose` are unchanged.
+
+ADR 0065 amends ADR 0060: `dispose()` on a Layer-owned tree rejects new executions, interrupts the queries and streams the tree started, waits for its mutations and calls, then closes the runtime; `dispose({ timeout })` bounds the wait, and the tree implements `Symbol.asyncDispose`. The entry point now defines drain once, states that `dispose()` and a query owner's `dispose()` drain their tracked executions, and keeps the manual drain for ready clients and untracked work. A table routes each owner end to its recipe: `await using` for tests and scripts, a per-request server tree in the hydration reference, `dispose({ timeout })` at shutdown, a new-tree-first tenant switch in the cache reference, and Vite hot reload in the frameworks reference. The cache reference keeps the capture, drain, release, acquire order for query owners and ready clients only.
+
+The entry point sets `retry: retryExecutionError()` on the QueryClient, and the cache reference documents the `isRetryableFailure` default and a custom predicate that keeps it. The HTTP reference gains an authentication section whose middleware declares a `clientError` that the credential Effect raises when no user is signed in. The query-patterns reference explains that live and accumulated views are separate executions, reads the latest value from one bounded accumulated view, and keeps `staleTime` off stream views through leaf overrides. The hydration reference states both helper signatures, the reading tree's contract and prefix rule with `UnknownQuery`, and the decoded types of `Schema.Json` and its explicit `Schema.Unknown` form. The cache reference adds a one-entity optimistic write with the exact key and `scope: { id }`.
+
+The skill tree maps ADR 0065. Changesets, `tsconfig.json`, and `vite.config.ts` stay unmapped: the changesets restate the ADR and retry behavior for the changelog, and the config changes only register new test files. `agents/openai.yaml` is published through the existing `skills` entry in package `files`; `intent validate` and `skills-check` accept the extra folder. The domain map adds five tasks and seven failure modes, extends two existing tasks, and narrows the cancellation-only failure mode to ready clients.
+
+Every new TypeScript sample compiles under Intent's example checker, and the extracted samples compiled under TypeScript 5.9.3 against the built package. The documentation fixtures named in the usability table compile the same code. Fresh consumer-agent discovery and task completion remain unverified; this task excludes paid model evaluations.
