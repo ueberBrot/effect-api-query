@@ -72,7 +72,7 @@ You can pass the returned `rpc` options to native hooks and QueryClient methods 
 | Operation | Use |
 | --- | --- |
 | `query(options)` | Reuse fresh data or fetch it. Set `staleTime: "static"` to reuse data whenever the cache has it. |
-| `infiniteQuery(options)` | Load paged data. Always pass `getNextPageParam`, because Query Core 5.108.1 and later require it. Set `pages` to load more than one page. |
+| `infiniteQuery(options)` | Load paged data. Always pass `getNextPageParam`. Set `pages` to load more than one page. |
 | `prefetch(options)`, `prefetchInfinite(options)` | Warm the cache. Both discard the result and swallow query failures. |
 | `streamSnapshot(options, controls?)` | Capture the first new publication or stream completion on an idle, unobserved query. |
 | `getData(key)`, `getState(key)` | Read cached data or query state. Exact generated keys carry data and error types. |

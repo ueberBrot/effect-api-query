@@ -89,7 +89,10 @@
       "rules": { "unused-types": "off" },
     },
     {
-      "files": ["tests/types/docs-*.{ts,tsx}"],
+      "files": [
+        "tests/types/docs-hydration-rich.ts",
+        "tests/types/docs-hydration-views.ts",
+      ],
       "rules": { "unused-class-members": "off" },
     },
   ],

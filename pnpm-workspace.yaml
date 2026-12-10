@@ -45,7 +45,3 @@ allowBuilds:
 overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
-
-peerDependencyRules:
-  allowedVersions:
-    vite: 1.6.0

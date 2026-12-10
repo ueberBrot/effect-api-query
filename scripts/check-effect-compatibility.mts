@@ -15,6 +15,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
+import { parseAllDocuments } from "yaml";
+
 import sharedManifest from "../examples/shared/package.json" with { type: "json" };
 import manifest from "../package.json" with { type: "json" };
 import { compilerCommand, currentCompiler } from "./compiler.mts";
@@ -47,7 +49,7 @@ ok(
   "Review the Effect minor matrix when changing support."
 );
 ok(
-  manifest.peerDependencies["@tanstack/query-core"] === ">=5.107.1 <6",
+  manifest.peerDependencies["@tanstack/query-core"] === ">=5.108.4 <6",
   "Review the Query Core matrix when changing support."
 );
 const { values } = parseArgs({
@@ -157,13 +159,22 @@ try {
       ],
       consumer
     );
+    const lockfilePath = path.join(consumer, "pnpm-lock.yaml");
+    const lockfiles = parseAllDocuments(readFileSync(lockfilePath, "utf-8"));
     for (const application of ["vite-react", "tanstack-start"]) {
+      for (const lockfile of lockfiles) {
+        lockfile.deleteIn(["importers", `examples/${application}`]);
+      }
       rmSync(path.join(consumer, "examples", application, "package.json"));
       rmSync(path.join(consumer, "examples", application, "node_modules"), {
         recursive: true,
         force: true,
       });
     }
+    writeFileSync(
+      lockfilePath,
+      lockfiles.map((lockfile) => lockfile.toString()).join("")
+    );
     writeFileSync(
       path.join(consumer, "package.json"),
       JSON.stringify({
@@ -202,6 +213,7 @@ try {
           /^ {2}"@tanstack\/react-query": .+$/mu,
           `  "@tanstack/react-query": ${queryVersion}`
         )
+        .replaceAll(/^ {2}- examples\/(?:vite-react|tanstack-start)\n/gmu, "")
         .replace(/^ {2}effect: .+$/mu, `  effect: ${version}`)
         .replace(
           /^ {2}"@effect\/platform-node": .+$/mu,

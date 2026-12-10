@@ -32,7 +32,7 @@ For an HTTP API, call `createHttpApiQueryUtils(AppApi, { layer: FetchHttpClient.
 
 ## Create queries in an injection context
 
-Register `provideTanStackQuery(queryClient)` in the app providers. Import `rpc` from `api.ts`. In an Angular injection context, read signals inside the `injectQuery` accessor. Import `signal` from `@angular/core` and `injectQuery` from `@tanstack/angular-query-experimental`. The example's `users.read` takes a numeric ID and returns a user. Use `select` to read the name.
+Register `provideTanStackQuery(() => new QueryClient())` in the app providers. Import `rpc` from `api.ts`. In an Angular injection context, read signals inside the `injectQuery` accessor. Import `signal` from `@angular/core`. Import `QueryClient`, `provideTanStackQuery`, and `injectQuery` from `@tanstack/angular-query`. The example's `users.read` takes a numeric ID and returns a user. Use `select` to read the name.
 
 ```ts
 readonly id = signal(1)

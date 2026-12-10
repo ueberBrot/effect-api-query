@@ -3,10 +3,10 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "66c34706a33904d9265c6e5d0b959787d0e0292fab90e004cc961b16baeec474",
+      "fingerprint": "70b0a8d39ff3ec10860227352bb192c5e96f04c7e8b24b62a3dd4fda6ee71653",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
-        "README.md": "e2715a8b8fb5d944639077bfd7b8fd9eb02ecaa70facedc0382fea75e89e0025",
+        "README.md": "3cf37638fe917611178d60cc3c520535c388b4ab60f84d93f456adabff6644b4",
         "apps/docs/astro.config.mts": "cdca223eff49b220a428b9a0e97f89b0a1c7ce76a20dfb332a036f1008e3adc0",
         "apps/docs/src/content/docs/concepts/client-lifecycle.md": "cceffa275853b6c96f91657770e5ea770ba45a33ef411be7cde8dd70770302a5",
         "apps/docs/src/content/docs/concepts/data-normalization.md": "742d428e16998d9a36caca902dcee5759c750db6b1ba75cad93f113c60542545",
@@ -20,14 +20,14 @@
         "apps/docs/src/content/docs/getting-started/compatibility-and-stability.md": null,
         "apps/docs/src/content/docs/getting-started/feature-support.md": "b526b618e4c2537f10d95dc027b312673996d0bfb0659fdfa31d0e188c5553de",
         "apps/docs/src/content/docs/getting-started/http-quick-start.md": "a8596c56de2bae2fadde2107b9e8027fed351af33657716b316d2bd593c0e9e1",
-        "apps/docs/src/content/docs/getting-started/installation.md": "a697a78aac52182e9a17beb87dc4b7564295c266ad96f8f46983c3858d7735a3",
+        "apps/docs/src/content/docs/getting-started/installation.md": "05a037abafef51df4224a61c1a566fa61dc52c82c214111c2f8ecb6a1c73eec3",
         "apps/docs/src/content/docs/getting-started/quick-start.md": "40ba55c84f41c2397505532a66cbba8cf524871d15026635ec0629d94ee66146",
-        "apps/docs/src/content/docs/guides/angular-query.md": "aef39e9f5fb6cafb98cc4515b0a69baffcb7eadb4a3bcae327f356e20c09849c",
+        "apps/docs/src/content/docs/guides/angular-query.md": "22d5dca61cbbfeff108ca7215dc210498378fae91a10e3629e8073338c84cd35",
         "apps/docs/src/content/docs/guides/cache-filters.md": "70aa1e3b920e970033db89bf6cb97bd83e86dff3727ae5e289f46ef2961b7602",
         "apps/docs/src/content/docs/guides/cache-management.md": null,
         "apps/docs/src/content/docs/guides/cancellation.md": "a81bee4250161714fa784d674867395373663969ca53f1a3f8dc7e31a90712b9",
         "apps/docs/src/content/docs/guides/choose-stream-history.md": "4a770e610eadf79fabf8a39cd5b31257304bd06542de371b8771cb90bdf8176d",
-        "apps/docs/src/content/docs/guides/conditional-queries.md": "5d94f734ca663346a10b453a248326a9f349489fac0dab4e090d72d5bb314f77",
+        "apps/docs/src/content/docs/guides/conditional-queries.md": "10944f3122935d93c8447f8d0fd3d9805fabea2e9c13739a51feae71e473db73",
         "apps/docs/src/content/docs/guides/custom-key-encoders.md": "fc97cb9ca6a86a1bc1af14f51ca8fdd6c50a6fd8d45581a034d0a1484312ffd6",
         "apps/docs/src/content/docs/guides/handle-failures.md": "03c93eb5a07b3b15d0f1d1339d1e1c9159493319e72a3daf3a498e6683cb39cd",
         "apps/docs/src/content/docs/guides/http-metadata.md": "e07f1aab249005e6c4008c47ee90f0c73590513610cde475348fb5a98deb7147",
@@ -41,7 +41,7 @@
         "apps/docs/src/content/docs/guides/pagination.md": "f5d2435f3d6c2de7f9be9e48f50d3befefb788393be5af0d6cd1c81086771422",
         "apps/docs/src/content/docs/guides/queries.md": "07efda66d3d2cebeb371ec76f8069800758974f1ab53237de866beaf9b3f6ea7",
         "apps/docs/src/content/docs/guides/query-defaults.md": "5a10e885362cfa2a8a0878e0534c73d6fa212178b84384be1c420578d396c0d1",
-        "apps/docs/src/content/docs/guides/query-effects.md": "0dd712ca4c36d885b995ccc6eaaea9d2d4c65a3ebc6996a980418268a8dbe8fa",
+        "apps/docs/src/content/docs/guides/query-effects.md": "cdc0aecc7613b1b091a8900d590b296e988aa819634120893cbf99c487e9577e",
         "apps/docs/src/content/docs/guides/react-query.md": "47ab2b6a8d94d2ed61ea3e7019d229658f79dbf13220789a93ebb36a411c4d5b",
         "apps/docs/src/content/docs/guides/reconnect-streams.md": "ef795004bc0d56649e13eae740abcfa8bff7949d21ee4b4b8542cd99f8de1c40",
         "apps/docs/src/content/docs/guides/refresh-from-events.md": "e2294732dd207f72fa27adc22dcedf9c83402d56c8f52f4c1d20017a77773212",
@@ -60,7 +60,7 @@
         "apps/docs/src/content/docs/guides/websocket-clients.md": "a7cce80cc74795de1e3663dfa145bca78e75b8499c74548318610108d9fc7352",
         "apps/docs/src/content/docs/index.mdx": "85d93175471e294ca4d8efd0325ed391ad1a53257413be59a67c7becd252d2dc",
         "apps/docs/src/content/docs/integrations/index.md": "f2a0a1b4841bfd6e4a4b246d4bd9ff6bb261920bd6015ef8bdc8400fd57ee449",
-        "apps/docs/src/content/docs/reference/compatibility-and-limits.md": "4ef3df239c37b5db988e26d2d77604c8e8e1b0023b26fe6bbf6777694eb1a116",
+        "apps/docs/src/content/docs/reference/compatibility-and-limits.md": "0fa68713d6ee96214f98fc1788d49b22f369ec914eadd90082a23ddb19e0631e",
         "apps/docs/src/content/docs/reference/errors.md": "2dbf49729c0513c1acb2b6a8bbdcb6205858ee6d213014085b38039f613b072d",
         "apps/docs/src/content/docs/reference/factory.md": "61c28f3e7367f54f84b718213538f1e2500cab932752bbb6baad5e7d5ded6469",
         "apps/docs/src/content/docs/reference/generated-builders.md": "84a2c18a80b0c913739351dbf51f94387c057e6f5c4e3fbe88b87aca59f4b68e",
@@ -104,9 +104,9 @@
         "docs/adr/0042-define-the-compatibility-promise.md": "0e1d1ba185068b21af3a79afc17bc26f2ab73f93ea95a4809ca34b0ca278583f",
         "docs/adr/0043-keep-editor-selection-contributor-owned.md": "3ccd02edb9d41b09bf112b64cc335bfcc3e981f9986a9f704b376532ef5798ac",
         "docs/adr/0044-simplify-factory-setup-and-owner-tracking.md": "cd0d93782bfb14e10ca59a5aa117b8340b06a6adfab93090014411e836bb6ee2",
-        "docs/adr/0045-raise-0-8-0-peer-floors.md": "a57ed0582ca04224125a98d05bc4dc6a6a75c1a1f0f1480135206999b4b15fc0",
+        "docs/adr/0045-raise-0-8-0-peer-floors.md": "8ccfce8d6c56bcec601cd2154530b47fb11b7515244d121542fe2c7531f2dcfb",
         "docs/adr/0046-lazy-memoized-frozen-leaves-and-unified-key-inputs.md": "c235cd1a134cb3d7c9bc983723394b22f573188e2f92d8150423aa1c65600653",
-        "docs/adr/0047-derive-hydration-codecs-from-contracts.md": "711d298633da3b19fe64785cdeeb7548d694f913ae638235d11562e9af0ad3e1",
+        "docs/adr/0047-derive-hydration-codecs-from-contracts.md": "058367e743de968736adcfe91152c235181efce9016787077b09a53241b381ab",
         "docs/adr/0048-add-optional-react-subpath-wiring.md": "d5d7dc4304c91aabbe1e1879fd00dd64893cc5bab25fe12135eadfc5ecc15523",
         "docs/adr/0049-flatten-utility-policy-maps.md": "852f6d4682fb87a94dd118c59091a19b9ed303ebe226a2ec2c1c1cd1238f9e76",
         "docs/adr/0050-direct-leaf-execution-and-shared-error-handling.md": "ced261da6dbbe56c221aad49d76969402d221a8ef84d70f09e3ce4b82dbd785a",
@@ -118,7 +118,7 @@
         "docs/adr/0060-let-factories-own-a-layer-built-client.md": "31c4718bdf65ee44200ec1ec7ffec91c7ff80738e8305060d71f663a313a400d",
         "docs/adr/0061-move-specialist-exports-to-an-advanced-subpath.md": "8c386570e866c5df2f47e04f6bac8de6bf3e4bba899dc42e18b678c4a4d157e5",
         "docs/adr/0062-add-plain-error-and-snapshot-helpers.md": "d8c972eb97da047e127d62fc60291d55aad61a7e6a305b0e4b9c201b562061e3",
-        "docs/adr/0064-move-effect-support-to-4-2.md": "a7b4b732a987966e2e2f5a38b2b5340b047ed9ab37c48a0ac259a39ec93295e0",
+        "docs/adr/0064-move-effect-support-to-4-2.md": "ecc16b1c9905d7d6c6999e39ba2ecebd84c12a4633c851023f738fb31360dce4",
         "e2e/directory-pages.spec.ts": "5141f90d64cac10b6edce753335937e7f2f5a77a6c23ec86ed198fb2417e323a",
         "e2e/example-application.ts": "a7a1ec35200937ce01aea346073d96df57555300dccef949f836400783addb46",
         "e2e/example-host.ts": "3dcb29865e07b9704d06924e00078a3b87bd1b24ec57221ae5988159b5db95c7",
@@ -221,10 +221,10 @@
         "examples/vite-react/tests/suspense-recovery.test.tsx": "8d10142e7cc8809f80d9d7f1edba04a6a5eca0f4b955139e1bf13a517a160ca0",
         "examples/vite-react/tests/user-writes.test.ts": "fde08586436bcd4973ae8fe9b5bd117131d1a0a66574f9fcbd38a248310b701a",
         "examples/vite-react/vite.config.ts": "68b64cb963fcb1fa90330d04519202729d9e692229d25f81a26c14a3733362d9",
-        "package.json": "7c7221a7b1b37a74ae442822f216da740fab8db114e6f82fbe1af918d108e508",
-        "pnpm-workspace.yaml": "3037d6431e51081cb8aa832c49ad9b4100c3669a09b54699f7130f2a953d5e5f",
+        "package.json": "cf5642457b4180134af3a220eb3fa3d0f918bb05e91b45c20407a314bd955e43",
+        "pnpm-workspace.yaml": "790ee1808de3ec71037aa50f59554dcf0b4571c1a16be0551a86b89a114dc602",
         "scripts/check-changesets.mts": "f6873750bad442963f37471471a1ceada69ebf3593d9993586a73bce269e5edb",
-        "scripts/check-effect-compatibility.mts": "9e3d298d561999c992e5d8888c670e97e32e6b58e66bf5487ab5ea48ae4ec6af",
+        "scripts/check-effect-compatibility.mts": "29b8f82dc0808c69f4cd6a00ca83c4b51dae74857a9c0218115972400bbca121",
         "scripts/check-framework-consumers.mts": "fd6e99f4f9d854a0a738afd105094553e31472d525f7236693c235f8140dcad9",
         "scripts/check-toolchain.mts": "33435e9a682ee05d1f7604429d0a3adbf7bc5fc874d53f2cfcb9fe979a34bc6c",
         "scripts/check-workflow.mts": "7628ba32f7321f5759c0180a5859fa478603704d8c6a7e2a22c643ef19d5808c",
@@ -233,9 +233,9 @@
         "scripts/measure-construction.mts": "adfd5eb4ba2451142ee8a29e2f69dc41aeda09373e2e47b21179487bd0808009",
         "scripts/measure-streams.mts": "342a94723ee8fc92083ee346a5d7e36f96440a32510c61fefb4f81c17b64f273",
         "scripts/measure-structural-sharing.mts": "fc8281a6ecbc48d20632c8088474380533aeec21da55409f25690281e5a77576",
-        "scripts/measure-types.mts": "5528b4b45b22e75284d94210a45133bfacfc0a13d7d1c657099ab7b8efc5a2d4",
+        "scripts/measure-types.mts": "29ccda06d5c3d8d60ff602afb67d5a25e3ab3690d8a071ab01215b308ba485ca",
         "scripts/oxlint-no-comments.mts": "5570144c3048bfbeac67243faf9ac214b3ffca5d0096228f62bc5360b714b1c3",
-        "scripts/performance/budgets.mts": "3a18ab467ea6d82b1f9177f72746900e3f6708f4d32ad296519d6a3fb28a9563",
+        "scripts/performance/budgets.mts": "cb5dc2965cdb56a96111d2e1c85865188bdd5b6ecf76768bcdf641adb4da38be",
         "scripts/performance/common.mts": "6ce0e1c018e08a442fcf787740d7ddd63457069ee932d28b04d8a1b41e136028",
         "scripts/resolve-docs-release.mts": "0ed8db1359b317feadf9479fc7dcefc879b4899279b56c672a95499595644c4e",
         "scripts/verify-docs-examples.mts": null,
@@ -244,7 +244,7 @@
         "scripts/version-packages.mts": "9111d806ff39aa4de6d485ec72a0a9bc5f7feb4bd8694a3e7187c7cd6abf9c54",
         "skills/effect-api-query/SKILL.md": "1a948b9fe110439009c13a82ce1fb927435962de9172dc56bc1e36aaaa2d7af6",
         "skills/effect-api-query/references/cache-workflows.md": "63b32d8a27f09debf7064fd661670d84d7e0639edba0c8dfa15539f893013811",
-        "skills/effect-api-query/references/frameworks-and-hosts.md": "128065ea6c6f082a925c0db9bd87667070dc03dfb3b2576accd3fdf33484aabc",
+        "skills/effect-api-query/references/frameworks-and-hosts.md": "c03a2b373c934f9f811ce643eecf1f868511065e05a4b97c3d98ea61e97189d0",
         "skills/effect-api-query/references/http.md": "3a063066c4d15ed7ede811e0d01a4375c3534c1830c935f2aae36c443bb3e519",
         "skills/effect-api-query/references/hydration-and-ssr.md": "8abd781b39bdec1edc959a260a0a889999a28a96d22cb357d4be3bdf541da925",
         "skills/effect-api-query/references/query-patterns.md": "05827e2f9cfca822e21de062b41f4b583b691a1f096190a0bd0ecc8cbb057508",
@@ -257,7 +257,7 @@
         "src/core/configure.ts": "137e5fcf12aa8bbc50fc0d3f4a3261aa95773cf085591a4835b84c36739ab9a1",
         "src/core/consume-events.ts": "648144582c4bdbf4a9cb0d35ddc54327abbefc654f2d37b6154232bcd09a1752",
         "src/core/contract-hydration-types.ts": "adc592b6345b1fc6f7120055153f4e59d74ad50feff1e5d36199fdd6bbf5adbb",
-        "src/core/contract-hydration.ts": "07231cf2bb000887d115f3c142437015cf1ca24d26f56c8afcdf27ae75401fb6",
+        "src/core/contract-hydration.ts": "e3bc60cd7f4e8475bdc9da38e0df03ac533b0438f0ef7f26628acdc2c0acaad4",
         "src/core/declared-error.ts": "e73ab7022b45f7bb47cd056c5bc3085cb8400f53f7a18e8e7a5ba9e52d680cf1",
         "src/core/hydration-snapshot.ts": "953fa3b9e7debf1bfb74a256458894fa9fec9d0952e8c6da4448e6153aa203e6",
         "src/core/hydration.ts": "ee91fcb8c6b3edf05eca2c36a7ca4166109932fbe789d643ea5702630694a187",
@@ -338,9 +338,9 @@
         "tests/fixtures/user-events.ts": "8b7cfe683f2d058ec09a2ab739b90bd78124aa7e694c9bff4358c36492273987",
         "tests/fixtures/websocket-checks.ts": "44320dee0fcc32d7131579f05c40a7ced8171cf2acb9ea902307560e8255a742",
         "tests/fixtures/workflow.ts": "3a67f86ba47448bece16b08cd34de950fe52cdda425b6e93b2bd29d9770cf855",
-        "tests/framework-consumers/angular.ts": "4d629324cb6e4d5ec9029c96670cf78a022e10ea98ee12df1997ac731d1d68ad",
+        "tests/framework-consumers/angular.ts": "b87e75c3361d7fea7561a2a804bd8d9ae0a00d9e46439a7e3d08f6bf072597d7",
         "tests/framework-consumers/contracts.ts": "525456ad9bd9f3b95fca1cbf93c347c04a8936d4994202b7cff460736b9371d2",
-        "tests/framework-consumers/package.json": "6c76650730196462213d9ac469f046e0e076984b99f9f0aa9cfe9648911a4334",
+        "tests/framework-consumers/package.json": "079077fc7dd95742c787070a7ba090641b5998b9226dd850b0597c81053a7ae7",
         "tests/framework-consumers/solid.ts": "0e0b261f0f80de83f799326cfa4fdd8cf14cb480909b69bb498b759467ec8bdb",
         "tests/framework-consumers/svelte.ts": "652f8d97d781803239ca667497768077167fffaabec851d5a076f692c376223c",
         "tests/framework-consumers/vue.ts": "e23859e5fe8f8e24a55d8e782dd2880d1a6d88859bdf40ff7b60e8b0c150ab50",
@@ -471,24 +471,22 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "031292455d0454b1175b6be99d1d1be32913a24a",
+      "head": "a5622550ad0c780c14ef1fca90478a1aff38be62",
       "outcome": "updated",
-      "reason": "Effect 4.2 adds HttpApiMiddleware.layerClientSecurity, and 4.2 derives the same codec for Schema.Unknown and an explicit Schema.Json encoding. references/http.md now names layerClientSecurity for declared security on Layer-owned trees; references/hydration-and-ssr.md names the explicit Schema.Json encoding for Schema.Unknown; references/query-patterns.md states that builders throw key errors during render and that skipToken covers invalid input. SKILL.md maps ADR 0064 and sets library_version 0.11.0, the release the pending minor changeset produces. The rest of the skill defers versions to the installed manifest and stays accurate.",
+      "reason": "Angular Query moved to @tanstack/angular-query and provideTanStackQuery now takes a QueryClient factory; references/frameworks-and-hosts.md names the new package and the factory form. Its statement that the framework checks use the development combination is accurate again because every wrapper is checked on Query Core 5.108.4. The Query Core peer moved to >=5.108.4 <6; the skill keeps reading peer ranges from the installed manifest.",
       "evidence": [
-        "tests/layer-setup.test.ts: layerClientSecurity sends Authorization: Bearer token-1 through a Layer-owned HTTP tree (21 tests pass)",
-        "tests/types/docs-http-auth.ts compiles under TSRS and TypeScript 5.9.3; removing AuthClient from the Layer fails with TS2769 (negative control)",
-        "tests/contract-hydration.test.ts passes on Effect 4.2.0, including explicit JSON codecs and implicit-fallback rejection",
-        "vp run check (format, lint, typecheck) passes; vp test 89 files / 1150 tests pass; vp run effect-compatibility passes Effect 4.2.0 with Query Core 5.107.1 and 5.108.4 (529 tests each, TSRS 7.1.0-beta.tsrs4 and TypeScript 5.9.3); api-types, framework-types, fallow, docs-check, docs-build and skills-check pass",
-        "Fresh consumer-agent discovery not run"
+        "tests/framework-consumers/angular.ts imports from @tanstack/angular-query and type-checks",
+        "TanStack migration guide: docs/framework/angular/guides/migrating-from-experimental.md (provideTanStackQuery factory, import path)",
+        "vp run check passes; vp test 89 files / 1150 tests pass; vp run effect-compatibility passes Effect 4.2.0 with Query Core 5.108.4 (529 tests, TSRS 7.1.0-beta.tsrs4 and TypeScript 5.9.3); framework-types passes Vue Query 5.108.4, Solid Query 5.108.4, Svelte Query 6.4.7 and @tanstack/angular-query 5.108.4; api-types, fallow, type-baseline, docs-check, docs-build and skills-check pass"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "f4bb1d7d03341178fd17b95fa3c7f1a713cec2de4532c1dcbcaa89dbfe62c130",
+      "fingerprint": "0d784e4302154202e38e3f12e7b24d1cd86a5e0da075ec89bb1fcebbdfffe6ce",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
-        "README.md": "e2715a8b8fb5d944639077bfd7b8fd9eb02ecaa70facedc0382fea75e89e0025",
+        "README.md": "3cf37638fe917611178d60cc3c520535c388b4ab60f84d93f456adabff6644b4",
         "_artifacts/domain_map.yaml": "f7779a0fd7853ee634e6a8a88e537bcf3bbc7e6e640629dbc2122de041c18d23",
-        "_artifacts/skill_spec.md": "806ab881527eda85a3967a1bce9261c4019d453a3fe8905bbd82e0ab7daf6170",
+        "_artifacts/skill_spec.md": "a3f2114e90afc333d8c257d126fa8e66de270e25a42f29e1c85d07826037f8f7",
         "_artifacts/skill_tree.yaml": "520625e206e706945d991243a7ce54976df8dc9e5b65259e88b98a5d33e1ca70",
         "apps/docs/astro.config.mts": "cdca223eff49b220a428b9a0e97f89b0a1c7ce76a20dfb332a036f1008e3adc0",
         "apps/docs/src/content/docs/concepts/client-lifecycle.md": "cceffa275853b6c96f91657770e5ea770ba45a33ef411be7cde8dd70770302a5",
@@ -503,14 +501,14 @@
         "apps/docs/src/content/docs/getting-started/compatibility-and-stability.md": null,
         "apps/docs/src/content/docs/getting-started/feature-support.md": "b526b618e4c2537f10d95dc027b312673996d0bfb0659fdfa31d0e188c5553de",
         "apps/docs/src/content/docs/getting-started/http-quick-start.md": "a8596c56de2bae2fadde2107b9e8027fed351af33657716b316d2bd593c0e9e1",
-        "apps/docs/src/content/docs/getting-started/installation.md": "a697a78aac52182e9a17beb87dc4b7564295c266ad96f8f46983c3858d7735a3",
+        "apps/docs/src/content/docs/getting-started/installation.md": "05a037abafef51df4224a61c1a566fa61dc52c82c214111c2f8ecb6a1c73eec3",
         "apps/docs/src/content/docs/getting-started/quick-start.md": "40ba55c84f41c2397505532a66cbba8cf524871d15026635ec0629d94ee66146",
-        "apps/docs/src/content/docs/guides/angular-query.md": "aef39e9f5fb6cafb98cc4515b0a69baffcb7eadb4a3bcae327f356e20c09849c",
+        "apps/docs/src/content/docs/guides/angular-query.md": "22d5dca61cbbfeff108ca7215dc210498378fae91a10e3629e8073338c84cd35",
         "apps/docs/src/content/docs/guides/cache-filters.md": "70aa1e3b920e970033db89bf6cb97bd83e86dff3727ae5e289f46ef2961b7602",
         "apps/docs/src/content/docs/guides/cache-management.md": null,
         "apps/docs/src/content/docs/guides/cancellation.md": "a81bee4250161714fa784d674867395373663969ca53f1a3f8dc7e31a90712b9",
         "apps/docs/src/content/docs/guides/choose-stream-history.md": "4a770e610eadf79fabf8a39cd5b31257304bd06542de371b8771cb90bdf8176d",
-        "apps/docs/src/content/docs/guides/conditional-queries.md": "5d94f734ca663346a10b453a248326a9f349489fac0dab4e090d72d5bb314f77",
+        "apps/docs/src/content/docs/guides/conditional-queries.md": "10944f3122935d93c8447f8d0fd3d9805fabea2e9c13739a51feae71e473db73",
         "apps/docs/src/content/docs/guides/custom-key-encoders.md": "fc97cb9ca6a86a1bc1af14f51ca8fdd6c50a6fd8d45581a034d0a1484312ffd6",
         "apps/docs/src/content/docs/guides/handle-failures.md": "03c93eb5a07b3b15d0f1d1339d1e1c9159493319e72a3daf3a498e6683cb39cd",
         "apps/docs/src/content/docs/guides/http-metadata.md": "e07f1aab249005e6c4008c47ee90f0c73590513610cde475348fb5a98deb7147",
@@ -524,7 +522,7 @@
         "apps/docs/src/content/docs/guides/pagination.md": "f5d2435f3d6c2de7f9be9e48f50d3befefb788393be5af0d6cd1c81086771422",
         "apps/docs/src/content/docs/guides/queries.md": "07efda66d3d2cebeb371ec76f8069800758974f1ab53237de866beaf9b3f6ea7",
         "apps/docs/src/content/docs/guides/query-defaults.md": "5a10e885362cfa2a8a0878e0534c73d6fa212178b84384be1c420578d396c0d1",
-        "apps/docs/src/content/docs/guides/query-effects.md": "0dd712ca4c36d885b995ccc6eaaea9d2d4c65a3ebc6996a980418268a8dbe8fa",
+        "apps/docs/src/content/docs/guides/query-effects.md": "cdc0aecc7613b1b091a8900d590b296e988aa819634120893cbf99c487e9577e",
         "apps/docs/src/content/docs/guides/react-query.md": "47ab2b6a8d94d2ed61ea3e7019d229658f79dbf13220789a93ebb36a411c4d5b",
         "apps/docs/src/content/docs/guides/reconnect-streams.md": "ef795004bc0d56649e13eae740abcfa8bff7949d21ee4b4b8542cd99f8de1c40",
         "apps/docs/src/content/docs/guides/refresh-from-events.md": "e2294732dd207f72fa27adc22dcedf9c83402d56c8f52f4c1d20017a77773212",
@@ -543,7 +541,7 @@
         "apps/docs/src/content/docs/guides/websocket-clients.md": "a7cce80cc74795de1e3663dfa145bca78e75b8499c74548318610108d9fc7352",
         "apps/docs/src/content/docs/index.mdx": "85d93175471e294ca4d8efd0325ed391ad1a53257413be59a67c7becd252d2dc",
         "apps/docs/src/content/docs/integrations/index.md": "f2a0a1b4841bfd6e4a4b246d4bd9ff6bb261920bd6015ef8bdc8400fd57ee449",
-        "apps/docs/src/content/docs/reference/compatibility-and-limits.md": "4ef3df239c37b5db988e26d2d77604c8e8e1b0023b26fe6bbf6777694eb1a116",
+        "apps/docs/src/content/docs/reference/compatibility-and-limits.md": "0fa68713d6ee96214f98fc1788d49b22f369ec914eadd90082a23ddb19e0631e",
         "apps/docs/src/content/docs/reference/errors.md": "2dbf49729c0513c1acb2b6a8bbdcb6205858ee6d213014085b38039f613b072d",
         "apps/docs/src/content/docs/reference/factory.md": "61c28f3e7367f54f84b718213538f1e2500cab932752bbb6baad5e7d5ded6469",
         "apps/docs/src/content/docs/reference/generated-builders.md": "84a2c18a80b0c913739351dbf51f94387c057e6f5c4e3fbe88b87aca59f4b68e",
@@ -587,9 +585,9 @@
         "docs/adr/0042-define-the-compatibility-promise.md": "0e1d1ba185068b21af3a79afc17bc26f2ab73f93ea95a4809ca34b0ca278583f",
         "docs/adr/0043-keep-editor-selection-contributor-owned.md": "3ccd02edb9d41b09bf112b64cc335bfcc3e981f9986a9f704b376532ef5798ac",
         "docs/adr/0044-simplify-factory-setup-and-owner-tracking.md": "cd0d93782bfb14e10ca59a5aa117b8340b06a6adfab93090014411e836bb6ee2",
-        "docs/adr/0045-raise-0-8-0-peer-floors.md": "a57ed0582ca04224125a98d05bc4dc6a6a75c1a1f0f1480135206999b4b15fc0",
+        "docs/adr/0045-raise-0-8-0-peer-floors.md": "8ccfce8d6c56bcec601cd2154530b47fb11b7515244d121542fe2c7531f2dcfb",
         "docs/adr/0046-lazy-memoized-frozen-leaves-and-unified-key-inputs.md": "c235cd1a134cb3d7c9bc983723394b22f573188e2f92d8150423aa1c65600653",
-        "docs/adr/0047-derive-hydration-codecs-from-contracts.md": "711d298633da3b19fe64785cdeeb7548d694f913ae638235d11562e9af0ad3e1",
+        "docs/adr/0047-derive-hydration-codecs-from-contracts.md": "058367e743de968736adcfe91152c235181efce9016787077b09a53241b381ab",
         "docs/adr/0048-add-optional-react-subpath-wiring.md": "d5d7dc4304c91aabbe1e1879fd00dd64893cc5bab25fe12135eadfc5ecc15523",
         "docs/adr/0049-flatten-utility-policy-maps.md": "852f6d4682fb87a94dd118c59091a19b9ed303ebe226a2ec2c1c1cd1238f9e76",
         "docs/adr/0050-direct-leaf-execution-and-shared-error-handling.md": "ced261da6dbbe56c221aad49d76969402d221a8ef84d70f09e3ce4b82dbd785a",
@@ -601,7 +599,7 @@
         "docs/adr/0060-let-factories-own-a-layer-built-client.md": "31c4718bdf65ee44200ec1ec7ffec91c7ff80738e8305060d71f663a313a400d",
         "docs/adr/0061-move-specialist-exports-to-an-advanced-subpath.md": "8c386570e866c5df2f47e04f6bac8de6bf3e4bba899dc42e18b678c4a4d157e5",
         "docs/adr/0062-add-plain-error-and-snapshot-helpers.md": "d8c972eb97da047e127d62fc60291d55aad61a7e6a305b0e4b9c201b562061e3",
-        "docs/adr/0064-move-effect-support-to-4-2.md": "a7b4b732a987966e2e2f5a38b2b5340b047ed9ab37c48a0ac259a39ec93295e0",
+        "docs/adr/0064-move-effect-support-to-4-2.md": "ecc16b1c9905d7d6c6999e39ba2ecebd84c12a4633c851023f738fb31360dce4",
         "e2e/directory-pages.spec.ts": "5141f90d64cac10b6edce753335937e7f2f5a77a6c23ec86ed198fb2417e323a",
         "e2e/example-application.ts": "a7a1ec35200937ce01aea346073d96df57555300dccef949f836400783addb46",
         "e2e/example-host.ts": "3dcb29865e07b9704d06924e00078a3b87bd1b24ec57221ae5988159b5db95c7",
@@ -704,10 +702,10 @@
         "examples/vite-react/tests/suspense-recovery.test.tsx": "8d10142e7cc8809f80d9d7f1edba04a6a5eca0f4b955139e1bf13a517a160ca0",
         "examples/vite-react/tests/user-writes.test.ts": "fde08586436bcd4973ae8fe9b5bd117131d1a0a66574f9fcbd38a248310b701a",
         "examples/vite-react/vite.config.ts": "68b64cb963fcb1fa90330d04519202729d9e692229d25f81a26c14a3733362d9",
-        "package.json": "7c7221a7b1b37a74ae442822f216da740fab8db114e6f82fbe1af918d108e508",
-        "pnpm-workspace.yaml": "3037d6431e51081cb8aa832c49ad9b4100c3669a09b54699f7130f2a953d5e5f",
+        "package.json": "cf5642457b4180134af3a220eb3fa3d0f918bb05e91b45c20407a314bd955e43",
+        "pnpm-workspace.yaml": "790ee1808de3ec71037aa50f59554dcf0b4571c1a16be0551a86b89a114dc602",
         "scripts/check-changesets.mts": "f6873750bad442963f37471471a1ceada69ebf3593d9993586a73bce269e5edb",
-        "scripts/check-effect-compatibility.mts": "9e3d298d561999c992e5d8888c670e97e32e6b58e66bf5487ab5ea48ae4ec6af",
+        "scripts/check-effect-compatibility.mts": "29b8f82dc0808c69f4cd6a00ca83c4b51dae74857a9c0218115972400bbca121",
         "scripts/check-framework-consumers.mts": "fd6e99f4f9d854a0a738afd105094553e31472d525f7236693c235f8140dcad9",
         "scripts/check-toolchain.mts": "33435e9a682ee05d1f7604429d0a3adbf7bc5fc874d53f2cfcb9fe979a34bc6c",
         "scripts/check-workflow.mts": "7628ba32f7321f5759c0180a5859fa478603704d8c6a7e2a22c643ef19d5808c",
@@ -716,9 +714,9 @@
         "scripts/measure-construction.mts": "adfd5eb4ba2451142ee8a29e2f69dc41aeda09373e2e47b21179487bd0808009",
         "scripts/measure-streams.mts": "342a94723ee8fc92083ee346a5d7e36f96440a32510c61fefb4f81c17b64f273",
         "scripts/measure-structural-sharing.mts": "fc8281a6ecbc48d20632c8088474380533aeec21da55409f25690281e5a77576",
-        "scripts/measure-types.mts": "5528b4b45b22e75284d94210a45133bfacfc0a13d7d1c657099ab7b8efc5a2d4",
+        "scripts/measure-types.mts": "29ccda06d5c3d8d60ff602afb67d5a25e3ab3690d8a071ab01215b308ba485ca",
         "scripts/oxlint-no-comments.mts": "5570144c3048bfbeac67243faf9ac214b3ffca5d0096228f62bc5360b714b1c3",
-        "scripts/performance/budgets.mts": "3a18ab467ea6d82b1f9177f72746900e3f6708f4d32ad296519d6a3fb28a9563",
+        "scripts/performance/budgets.mts": "cb5dc2965cdb56a96111d2e1c85865188bdd5b6ecf76768bcdf641adb4da38be",
         "scripts/performance/common.mts": "6ce0e1c018e08a442fcf787740d7ddd63457069ee932d28b04d8a1b41e136028",
         "scripts/resolve-docs-release.mts": "0ed8db1359b317feadf9479fc7dcefc879b4899279b56c672a95499595644c4e",
         "scripts/verify-docs-examples.mts": null,
@@ -727,7 +725,7 @@
         "scripts/version-packages.mts": "9111d806ff39aa4de6d485ec72a0a9bc5f7feb4bd8694a3e7187c7cd6abf9c54",
         "skills/effect-api-query/SKILL.md": "1a948b9fe110439009c13a82ce1fb927435962de9172dc56bc1e36aaaa2d7af6",
         "skills/effect-api-query/references/cache-workflows.md": "63b32d8a27f09debf7064fd661670d84d7e0639edba0c8dfa15539f893013811",
-        "skills/effect-api-query/references/frameworks-and-hosts.md": "128065ea6c6f082a925c0db9bd87667070dc03dfb3b2576accd3fdf33484aabc",
+        "skills/effect-api-query/references/frameworks-and-hosts.md": "c03a2b373c934f9f811ce643eecf1f868511065e05a4b97c3d98ea61e97189d0",
         "skills/effect-api-query/references/http.md": "3a063066c4d15ed7ede811e0d01a4375c3534c1830c935f2aae36c443bb3e519",
         "skills/effect-api-query/references/hydration-and-ssr.md": "8abd781b39bdec1edc959a260a0a889999a28a96d22cb357d4be3bdf541da925",
         "skills/effect-api-query/references/query-patterns.md": "05827e2f9cfca822e21de062b41f4b583b691a1f096190a0bd0ecc8cbb057508",
@@ -740,7 +738,7 @@
         "src/core/configure.ts": "137e5fcf12aa8bbc50fc0d3f4a3261aa95773cf085591a4835b84c36739ab9a1",
         "src/core/consume-events.ts": "648144582c4bdbf4a9cb0d35ddc54327abbefc654f2d37b6154232bcd09a1752",
         "src/core/contract-hydration-types.ts": "adc592b6345b1fc6f7120055153f4e59d74ad50feff1e5d36199fdd6bbf5adbb",
-        "src/core/contract-hydration.ts": "07231cf2bb000887d115f3c142437015cf1ca24d26f56c8afcdf27ae75401fb6",
+        "src/core/contract-hydration.ts": "e3bc60cd7f4e8475bdc9da38e0df03ac533b0438f0ef7f26628acdc2c0acaad4",
         "src/core/declared-error.ts": "e73ab7022b45f7bb47cd056c5bc3085cb8400f53f7a18e8e7a5ba9e52d680cf1",
         "src/core/hydration-snapshot.ts": "953fa3b9e7debf1bfb74a256458894fa9fec9d0952e8c6da4448e6153aa203e6",
         "src/core/hydration.ts": "ee91fcb8c6b3edf05eca2c36a7ca4166109932fbe789d643ea5702630694a187",
@@ -821,9 +819,9 @@
         "tests/fixtures/user-events.ts": "8b7cfe683f2d058ec09a2ab739b90bd78124aa7e694c9bff4358c36492273987",
         "tests/fixtures/websocket-checks.ts": "44320dee0fcc32d7131579f05c40a7ced8171cf2acb9ea902307560e8255a742",
         "tests/fixtures/workflow.ts": "3a67f86ba47448bece16b08cd34de950fe52cdda425b6e93b2bd29d9770cf855",
-        "tests/framework-consumers/angular.ts": "4d629324cb6e4d5ec9029c96670cf78a022e10ea98ee12df1997ac731d1d68ad",
+        "tests/framework-consumers/angular.ts": "b87e75c3361d7fea7561a2a804bd8d9ae0a00d9e46439a7e3d08f6bf072597d7",
         "tests/framework-consumers/contracts.ts": "525456ad9bd9f3b95fca1cbf93c347c04a8936d4994202b7cff460736b9371d2",
-        "tests/framework-consumers/package.json": "6c76650730196462213d9ac469f046e0e076984b99f9f0aa9cfe9648911a4334",
+        "tests/framework-consumers/package.json": "079077fc7dd95742c787070a7ba090641b5998b9226dd850b0597c81053a7ae7",
         "tests/framework-consumers/solid.ts": "0e0b261f0f80de83f799326cfa4fdd8cf14cb480909b69bb498b759467ec8bdb",
         "tests/framework-consumers/svelte.ts": "652f8d97d781803239ca667497768077167fffaabec851d5a076f692c376223c",
         "tests/framework-consumers/vue.ts": "e23859e5fe8f8e24a55d8e782dd2880d1a6d88859bdf40ff7b60e8b0c150ab50",
@@ -954,13 +952,12 @@
         "tests/workflow-guards.test.ts": "563c464dfb45e0873138aff38d323cdfb64b7e6caae84f70fa46db4c65dba410",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "031292455d0454b1175b6be99d1d1be32913a24a",
+      "head": "a5622550ad0c780c14ef1fca90478a1aff38be62",
       "outcome": "updated",
-      "reason": "domain_map.yaml adds failure modes for building options from invalid input during render and for relying on the implicit JSON fallback in hydration. skill_spec.md records the Effect 4.2 batch, the 4.2.0 floor, the kept Query Core floor for Angular, and the checks. skill_tree.yaml maps ADR 0064 and names version 0.11.0. Prior entries are preserved.",
+      "reason": "skill_spec.md records the Query Core 5.108.4 floor, the Angular package move, and the ADR 0047 amendment in the Effect 4.2 batch entry. domain_map.yaml and skill_tree.yaml stay accurate: the failure modes and the ADR 0064 mapping already cover this batch.",
       "evidence": [
-        "_artifacts/domain_map.yaml and _artifacts/skill_tree.yaml parse with yaml 2.9.1",
-        "vp exec intent maintainer sync reports nothing to synchronize",
-        "vp run check (format, lint, typecheck) passes; vp test 89 files / 1150 tests pass; vp run effect-compatibility passes Effect 4.2.0 with Query Core 5.107.1 and 5.108.4 (529 tests each, TSRS 7.1.0-beta.tsrs4 and TypeScript 5.9.3); api-types, framework-types, fallow, docs-check, docs-build and skills-check pass"
+        "_artifacts/domain_map.yaml and _artifacts/skill_tree.yaml parse",
+        "vp run check passes; vp test 89 files / 1150 tests pass; vp run effect-compatibility passes Effect 4.2.0 with Query Core 5.108.4 (529 tests, TSRS 7.1.0-beta.tsrs4 and TypeScript 5.9.3); framework-types passes Vue Query 5.108.4, Solid Query 5.108.4, Svelte Query 6.4.7 and @tanstack/angular-query 5.108.4; api-types, fallow, type-baseline, docs-check, docs-build and skills-check pass"
       ]
     },
     "source:vite.config.ts": {
@@ -1039,16 +1036,16 @@
       ]
     },
     "source:.fallowrc.jsonc": {
-      "fingerprint": "179affcc85e722ec7232ca36bdc76e9178c3f37e4017ff427dc29e86161369f4",
+      "fingerprint": "eb5eebbd9559bacf4ecfbe28e1977ae6a5088d998a24db761e8fda9f6ef02afc",
       "snapshot": {
-        ".fallowrc.jsonc": "4e24ee73e0bf700054d0072e85920b16e0e269efe4dd94007eb987214749a95f"
+        ".fallowrc.jsonc": "b381f74fb24e2d563dee29d72945210563175f9615e64afdc7b775fd6792d38b"
       },
-      "head": "031292455d0454b1175b6be99d1d1be32913a24a",
+      "head": "a5622550ad0c780c14ef1fca90478a1aff38be62",
       "outcome": "no-change",
-      "reason": "Development toolchain, CI or test-fixture pin change (tsrs4 engine, Fallow rule scope, Playwright image digest, framework consumer lockfile, import-sorting config). It changes no published behavior or shipped guidance.",
+      "reason": "Development tooling or test-fixture lockfile change (Fallow rule scope, framework consumer pins). No published behavior or shipped guidance changes.",
       "evidence": [
         ".fallowrc.jsonc",
-        "vp run check (format, lint, typecheck) passes; vp test 89 files / 1150 tests pass; vp run effect-compatibility passes Effect 4.2.0 with Query Core 5.107.1 and 5.108.4 (529 tests each, TSRS 7.1.0-beta.tsrs4 and TypeScript 5.9.3); api-types, framework-types, fallow, docs-check, docs-build and skills-check pass"
+        "vp run check passes; vp test 89 files / 1150 tests pass; vp run effect-compatibility passes Effect 4.2.0 with Query Core 5.108.4 (529 tests, TSRS 7.1.0-beta.tsrs4 and TypeScript 5.9.3); framework-types passes Vue Query 5.108.4, Solid Query 5.108.4, Svelte Query 6.4.7 and @tanstack/angular-query 5.108.4; api-types, fallow, type-baseline, docs-check, docs-build and skills-check pass"
       ]
     },
     "source:.github/workflows/ci.yml": {
@@ -2832,16 +2829,16 @@
       ]
     },
     "source:tests/framework-consumers/pnpm-lock.yaml": {
-      "fingerprint": "cba6aff38ce3e30e3c4ba1c650afb4ce3df38c0033fdc50d01c09d387d4046d3",
+      "fingerprint": "90b801bedc634b4eb96acb532576a42cbfe49d3d30812abed1ca6cd96dc90a96",
       "snapshot": {
-        "tests/framework-consumers/pnpm-lock.yaml": "73ade3f6b61024214c25a809d0f6ebe8bd9f53652c0380e390cc18bee6c60500"
+        "tests/framework-consumers/pnpm-lock.yaml": "84236e76eefe79965fa93daa95a5160854bda48d3319e862c40c898c7c6ab72e"
       },
-      "head": "031292455d0454b1175b6be99d1d1be32913a24a",
+      "head": "a5622550ad0c780c14ef1fca90478a1aff38be62",
       "outcome": "no-change",
-      "reason": "Development toolchain, CI or test-fixture pin change (tsrs4 engine, Fallow rule scope, Playwright image digest, framework consumer lockfile, import-sorting config). It changes no published behavior or shipped guidance.",
+      "reason": "Development tooling or test-fixture lockfile change (Fallow rule scope, framework consumer pins). No published behavior or shipped guidance changes.",
       "evidence": [
         "tests/framework-consumers/pnpm-lock.yaml",
-        "vp run check (format, lint, typecheck) passes; vp test 89 files / 1150 tests pass; vp run effect-compatibility passes Effect 4.2.0 with Query Core 5.107.1 and 5.108.4 (529 tests each, TSRS 7.1.0-beta.tsrs4 and TypeScript 5.9.3); api-types, framework-types, fallow, docs-check, docs-build and skills-check pass"
+        "vp run check passes; vp test 89 files / 1150 tests pass; vp run effect-compatibility passes Effect 4.2.0 with Query Core 5.108.4 (529 tests, TSRS 7.1.0-beta.tsrs4 and TypeScript 5.9.3); framework-types passes Vue Query 5.108.4, Solid Query 5.108.4, Svelte Query 6.4.7 and @tanstack/angular-query 5.108.4; api-types, fallow, type-baseline, docs-check, docs-build and skills-check pass"
       ]
     },
     "source:tests/framework-consumers/pnpm-workspace.yaml": {
@@ -5319,6 +5316,19 @@
       "evidence": [
         ".changeset/explicit-json-hydration-codecs.md",
         "skills/effect-api-query/SKILL.md step 1 reads the installed package manifest for peer ranges"
+      ]
+    },
+    "source:.changeset/query-core-5-108.md": {
+      "fingerprint": "7d51cad035d787253bbbcd82dc949c731b9f80d09c322aa8cbf91faafa74da63",
+      "snapshot": {
+        ".changeset/query-core-5-108.md": "f809ab2344a6d1a008add0135e0a996665d0785dc5708a2c1a087d7e5f96dd27"
+      },
+      "head": "a5622550ad0c780c14ef1fca90478a1aff38be62",
+      "outcome": "no-change",
+      "reason": "The changeset records the Query Core and React Query peer floor and the getNextPageParam requirement for release notes. The skill reads peer ranges from the installed manifest, and its infinite-query samples already pass getNextPageParam.",
+      "evidence": [
+        ".changeset/query-core-5-108.md",
+        "skills/effect-api-query/references/query-patterns.md infinite sample passes getNextPageParam"
       ]
     }
   }

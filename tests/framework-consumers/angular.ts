@@ -3,7 +3,7 @@ import {
   injectInfiniteQuery,
   injectMutation,
   injectQuery,
-} from "@tanstack/angular-query-experimental";
+} from "@tanstack/angular-query";
 import { skipToken } from "@ueberbrot/effect-api-query";
 
 import {

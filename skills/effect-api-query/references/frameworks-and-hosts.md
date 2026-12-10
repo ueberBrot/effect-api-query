@@ -77,7 +77,7 @@ Let the builder and hook infer data and errors. For Vue, set `enabled` to a bool
 
 In the tested versions, Solid query and infinite hooks accept a defined seed or no seed. Vue accepts a possibly undefined initializer. Its computed overload can return optional data even with a defined seed. Use `initialData: undefined` to clear an inherited seed. With `skipToken` and defined initial data, Angular returns optional data and Svelte returns defined data. Both accept possibly undefined initializers and return optional data then.
 
-For Svelte, set `module: 'ESNext'` and `moduleResolution: 'Bundler'` for its `.svelte` declarations. In Angular, register `provideTanStackQuery(queryClient)` and call query hooks inside an injection context. Results are signals such as `data()`.
+For Svelte, set `module: 'ESNext'` and `moduleResolution: 'Bundler'` for its `.svelte` declarations. In Angular, import from `@tanstack/angular-query`, register `provideTanStackQuery(() => new QueryClient())`, and call query hooks inside an injection context. Results are signals such as `data()`.
 
 When the last ordinary observer leaves, TanStack can cancel an abort-aware query. Keep the client alive through local finalizers. To switch owners, follow [cache workflows](cache-workflows.md#replace-an-owner-in-order).
 

@@ -201,6 +201,37 @@ const isOpaqueDeclaration = (ast: SchemaAST.AST): boolean =>
   !Predicate.isFunction(ast.annotations?.["toCodecJson"]) &&
   !Predicate.isFunction(ast.annotations?.["toCodec"]);
 
+const someNestedAst = (
+  ast: SchemaAST.AST,
+  visit: (child: SchemaAST.AST) => boolean
+): boolean => {
+  if (SchemaAST.isDeclaration(ast)) {
+    return ast.typeParameters.some(visit);
+  }
+  if (SchemaAST.isArrays(ast)) {
+    return ast.elements.some(visit) || ast.rest.some(visit);
+  }
+  if (SchemaAST.isObjects(ast)) {
+    return (
+      ast.propertySignatures.some((property) => visit(property.type)) ||
+      ast.indexSignatures.some(
+        (signature) => visit(signature.parameter) || visit(signature.type)
+      )
+    );
+  }
+  if (SchemaAST.isUnion(ast)) {
+    return ast.types.some(visit);
+  }
+  if (SchemaAST.isSuspend(ast)) {
+    try {
+      return visit(ast.thunk());
+    } catch {
+      return true;
+    }
+  }
+  return false;
+};
+
 const reliesOnImplicitJsonFallback = (
   ast: SchemaAST.AST,
   seen: Set<SchemaAST.AST>
@@ -221,37 +252,9 @@ const reliesOnImplicitJsonFallback = (
   ) {
     return true;
   }
-  if (SchemaAST.isDeclaration(ast)) {
-    return ast.typeParameters.some((parameter) =>
-      reliesOnImplicitJsonFallback(parameter, seen)
-    );
-  }
-  if (SchemaAST.isArrays(ast)) {
-    return (
-      ast.elements.some((element) =>
-        reliesOnImplicitJsonFallback(element, seen)
-      ) || ast.rest.some((rest) => reliesOnImplicitJsonFallback(rest, seen))
-    );
-  }
-  if (SchemaAST.isObjects(ast)) {
-    return (
-      ast.propertySignatures.some((property) =>
-        reliesOnImplicitJsonFallback(property.type, seen)
-      ) ||
-      ast.indexSignatures.some((signature) =>
-        reliesOnImplicitJsonFallback(signature.type, seen)
-      )
-    );
-  }
-  if (SchemaAST.isUnion(ast)) {
-    return ast.types.some((member) =>
-      reliesOnImplicitJsonFallback(member, seen)
-    );
-  }
-  if (SchemaAST.isSuspend(ast)) {
-    return reliesOnImplicitJsonFallback(ast.thunk(), seen);
-  }
-  return false;
+  return someNestedAst(ast, (child) =>
+    reliesOnImplicitJsonFallback(child, seen)
+  );
 };
 
 const isUnencodableAst = (
@@ -345,41 +348,7 @@ const containsRedactedAst = (
   ) {
     return true;
   }
-  if (
-    SchemaAST.isDeclaration(ast) &&
-    ast.typeParameters.some((param) => containsRedactedAst(param, seen))
-  ) {
-    return true;
-  }
-  if (SchemaAST.isArrays(ast)) {
-    return (
-      ast.elements.some((element) => containsRedactedAst(element, seen)) ||
-      ast.rest.some((rest) => containsRedactedAst(rest, seen))
-    );
-  }
-  if (SchemaAST.isObjects(ast)) {
-    return (
-      ast.propertySignatures.some((property) =>
-        containsRedactedAst(property.type, seen)
-      ) ||
-      ast.indexSignatures.some(
-        (signature) =>
-          containsRedactedAst(signature.parameter, seen) ||
-          containsRedactedAst(signature.type, seen)
-      )
-    );
-  }
-  if (SchemaAST.isUnion(ast)) {
-    return ast.types.some((member) => containsRedactedAst(member, seen));
-  }
-  if (SchemaAST.isSuspend(ast)) {
-    try {
-      return containsRedactedAst(ast.thunk(), seen);
-    } catch {
-      return true;
-    }
-  }
-  return false;
+  return someNestedAst(ast, (child) => containsRedactedAst(child, seen));
 };
 
 const assertEncodable = (

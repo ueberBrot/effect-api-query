@@ -1,6 +1,6 @@
 # Derive hydration codecs from Effect contracts and compose registries
 
-Status: Accepted. Amended by [ADR 0058](0058-require-explicit-header-allowlist-for-metadata-hydration.md). Extended by [ADR 0062](0062-add-plain-error-and-snapshot-helpers.md).
+Status: Accepted. Amended by [ADR 0058](0058-require-explicit-header-allowlist-for-metadata-hydration.md). Extended by [ADR 0062](0062-add-plain-error-and-snapshot-helpers.md). Implicit JSON fallback detection amended by [ADR 0064](0064-move-effect-support-to-4-2.md).
 
 ## Context
 

@@ -25,7 +25,7 @@
     "@testing-library/react": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "@vitejs/plugin-react": "6.1.2",
+    "@vitejs/plugin-react": "6.3.1",
     "jsdom": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"

@@ -145,9 +145,9 @@ const contractFixture = (
   workload: Workload,
   count: number,
   mixed: boolean,
-  objectClient: boolean,
-  layer: boolean
+  consumer: Consumer
 ) => {
+  const layer = consumer === "layer";
   if (workload.adapter === "rpc") {
     const operations = Array.from(
       { length: count },
@@ -159,7 +159,7 @@ const contractFixture = (
         'Rpc.make("scale.events", { success: Schema.Int, stream: true }),';
     }
     return `const contract = RpcGroup.make(\n${operations.join("\n")}\n);
-${layer ? "declare const layer: Layer.Layer<RpcClient.Protocol>;" : `declare const client: RpcClient.RpcClient${objectClient ? "" : ".Flat"}<RpcGroup.Rpcs<typeof contract>>;`}`;
+${layer ? "declare const layer: Layer.Layer<RpcClient.Protocol>;" : `declare const client: RpcClient.RpcClient${consumer === "object-client" ? "" : ".Flat"}<RpcGroup.Rpcs<typeof contract>>;`}`;
   }
   const operations = Array.from(
     { length: count },
@@ -231,13 +231,7 @@ const fixture = (workload: Workload, count: number, consumer: Consumer) => {
   );
   const success =
     "const Value = Schema.Struct({ id: Schema.Int, label: Schema.String });";
-  const contract = contractFixture(
-    workload,
-    count,
-    mixed,
-    consumer === "object-client",
-    consumer === "layer"
-  );
+  const contract = contractFixture(workload, count, mixed, consumer);
   if (consumer === "hydration-bare") {
     return `${imports}\n${success}\n${contract}\nconst registry = createContractHydrationRegistry(contract);\nexport { registry };\n`;
   }

@@ -22,7 +22,15 @@ const userOptions = rpcQuery.users.get.queryOptions({
 const user = useQuery(userOptions);
 ```
 
-Use the same pattern while the user is still typing. A builder throws when the input cannot become a cache key. Pass `skipToken` until the input is valid. See [invalid input](/effect-api-query/guides/handle-failures/#invalid-input-throws-before-the-query-starts).
+Use the same pattern while the user is still typing. A builder throws when the input cannot become a cache key. Check the draft first, and pass `skipToken` until it is valid. See [invalid input](/effect-api-query/guides/handle-failures/#invalid-input-throws-before-the-query-starts).
+
+```ts
+const draftId = Number(draft);
+
+const draftUserOptions = rpcQuery.users.get.queryOptions({
+  input: Number.isInteger(draftId) && draftId > 0 ? { id: draftId } : skipToken,
+});
+```
 
 For an HTTP endpoint with only a numeric ID in its path, pass a decoded `params` object when the ID is available.
 

@@ -67,8 +67,8 @@
     "@arethetypeswrong/cli": "0.18.5",
     "@changesets/changelog-github": "1.0.1",
     "@changesets/cli": "3.1.0",
-    "@changesets/config": "4.0.1",
-    "@changesets/read": "1.0.1",
+    "@changesets/config": "4.1.0",
+    "@changesets/read": "1.1.0",
     "@effect-api-query/contracts": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/tsgo": "0.74.3",
@@ -102,8 +102,8 @@
     "yaml": "2.9.1"
   },
   "peerDependencies": {
-    "@tanstack/query-core": ">=5.107.1 <6",
-    "@tanstack/react-query": ">=5.107.1 <6",
+    "@tanstack/query-core": ">=5.108.4 <6",
+    "@tanstack/react-query": ">=5.108.4 <6",
     "effect": ">=4.2.0 <4.3.0",
     "react": "^18 || ^19"
   },
@@ -115,5 +115,5 @@
       "optional": true
     }
   },
-  "packageManager": "pnpm@12.15.0"
+  "packageManager": "pnpm@12.26.0"
 }
