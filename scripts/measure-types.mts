@@ -5,7 +5,11 @@ import { performance } from "node:perf_hooks";
 
 import { Schema } from "effect";
 
-import { compilerCommand, currentCompiler } from "./compiler.mts";
+import {
+  compilerCommand,
+  currentCompiler,
+  minimumCompiler,
+} from "./compiler.mts";
 import { assertBudget, compilerBudgets } from "./performance/budgets.mts";
 import {
   choices,
@@ -31,7 +35,7 @@ const httpClients =
       ]);
 const compilers = [
   { name: "current", package: "@effect/tsgo" },
-  { name: "minimum", package: "typescript-5.9" },
+  { name: "minimum", package: minimumCompiler.package },
 ] as const;
 const consumers = [
   "contract",
@@ -396,7 +400,7 @@ try {
             languageVersion:
               compiler.name === "current"
                 ? currentCompiler.languageVersion
-                : "5.9.3",
+                : minimumCompiler.languageVersion,
             ...workload,
             operations:
               count +
