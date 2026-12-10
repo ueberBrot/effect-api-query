@@ -1,19 +1,12 @@
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
 import { Cause, Deferred, Effect, Exit, Layer, Schema, Stream } from "effect";
-import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
 import {
   HttpApi,
   HttpApiEndpoint,
   HttpApiGroup,
   HttpApiSchema,
 } from "effect/http-api";
-import {
-  Rpc,
-  RpcClient,
-  RpcGroup,
-  RpcSerialization,
-  RpcServer,
-} from "effect/rpc";
+import { Rpc, RpcGroup } from "effect/rpc";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import {
@@ -23,6 +16,8 @@ import {
 } from "#effect-api-query";
 
 import { captureFailure } from "./fixtures/async";
+import { fetchLayer, serveRpc } from "./fixtures/in-process-server";
+import type { InProcessServer } from "./fixtures/in-process-server";
 
 const accountsRpc = RpcGroup.make(
   Rpc.make("accounts.read", {
@@ -57,55 +52,33 @@ const release = (gate: Gate) => {
 };
 
 const makeServer = (gate: Gate, events: string[]) =>
-  HttpRouter.toWebHandler(
-    RpcServer.layerHttp({
-      group: accountsRpc,
-      path: "/rpc",
-      protocol: "http",
-    }).pipe(
-      Layer.provide(
-        accountsRpc.toLayer({
-          "accounts.read": () => enter(gate).pipe(Effect.andThen(Effect.never)),
-          "accounts.rename": ({ id }) =>
-            enter(gate).pipe(
-              Effect.andThen(Deferred.await(gate.released)),
-              Effect.andThen(
-                Effect.sync(() => {
-                  events.push("renamed");
-                  return id;
-                })
-              )
-            ),
-          "accounts.watch": () =>
-            Stream.concat(
-              Stream.make(1),
-              Stream.fromEffect(enter(gate).pipe(Effect.andThen(Effect.never)))
-            ),
-        })
-      ),
-      Layer.provide(RpcSerialization.layerNdjson),
-      Layer.provide(HttpServer.layerServices)
-    ),
-    { disableLogger: true }
+  serveRpc(
+    accountsRpc,
+    accountsRpc.toLayer({
+      "accounts.read": () => enter(gate).pipe(Effect.andThen(Effect.never)),
+      "accounts.rename": ({ id }) =>
+        enter(gate).pipe(
+          Effect.andThen(Deferred.await(gate.released)),
+          Effect.andThen(
+            Effect.sync(() => {
+              events.push("renamed");
+              return id;
+            })
+          )
+        ),
+      "accounts.watch": () =>
+        Stream.concat(
+          Stream.make(1),
+          Stream.fromEffect(enter(gate).pipe(Effect.andThen(Effect.never)))
+        ),
+    }),
+    { serialization: "ndjson" }
   );
 
-const makeUtils = (server: ReturnType<typeof makeServer>, events: string[]) =>
+const makeUtils = (server: InProcessServer, events: string[]) =>
   createRpcQueryUtils(accountsRpc, {
     layer: Layer.mergeAll(
-      RpcClient.layerProtocolHttp({ url: "http://test.local/rpc" }).pipe(
-        Layer.provide([
-          RpcSerialization.layerNdjson,
-          FetchHttpClient.layer.pipe(
-            Layer.provide(
-              Layer.succeed(
-                FetchHttpClient.Fetch,
-                async (input: RequestInfo | URL, init?: RequestInit) =>
-                  await server.handler(new Request(input, init))
-              )
-            )
-          ),
-        ])
-      ),
+      server.rpc,
       Layer.effectDiscard(
         Effect.acquireRelease(Effect.void, () =>
           Effect.sync(() => events.push("closed"))
@@ -125,26 +98,22 @@ const eventsApi = HttpApi.make("dispose-events").add(
 const makeHttpUtils = (gate: Gate) =>
   createHttpApiQueryUtils(eventsApi, {
     baseUrl: "http://test.local",
-    layer: FetchHttpClient.layer.pipe(
-      Layer.provide(
-        Layer.succeed(FetchHttpClient.Fetch, async () => {
-          const body = new ReadableStream<Uint8Array>({
-            start: (controller) => {
-              controller.enqueue(new TextEncoder().encode("data: 1\n\n"));
-              Effect.runSync(enter(gate));
-            },
-          });
-          return await Promise.resolve(
-            new Response(body, {
-              headers: { "content-type": "text/event-stream" },
-            })
-          );
+    layer: fetchLayer(async () => {
+      const body = new ReadableStream<Uint8Array>({
+        start: (controller) => {
+          controller.enqueue(new TextEncoder().encode("data: 1\n\n"));
+          Effect.runSync(enter(gate));
+        },
+      });
+      return await Promise.resolve(
+        new Response(body, {
+          headers: { "content-type": "text/event-stream" },
         })
-      )
-    ),
+      );
+    }),
   });
 
-const servers: ReturnType<typeof makeServer>[] = [];
+const servers: InProcessServer[] = [];
 
 const setup = () => {
   const gate = makeGate();

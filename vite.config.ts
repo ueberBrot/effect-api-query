@@ -389,6 +389,7 @@ export default defineConfig({
           "tests/stream-stale-time.test.ts",
           "src/core/declared-error.ts",
           "tests/fixtures/fake-clients.ts",
+          "tests/fixtures/in-process-server.ts",
           "tests/setup/arbitrary-seed.ts",
           "tests/schema-structural-sharing.test.ts",
           "tests/stream-publication-scope.test.ts",

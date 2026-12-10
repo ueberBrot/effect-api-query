@@ -2,13 +2,10 @@ import { describe, expect, it } from "@effect/vitest";
 import { QueryClient } from "@tanstack/query-core";
 import { Effect, Layer, Schema } from "effect";
 import {
-  FetchHttpClient,
   HttpClient,
   HttpClientError,
   HttpClientRequest,
   HttpClientResponse,
-  HttpRouter,
-  HttpServer,
 } from "effect/http";
 import {
   HttpApi,
@@ -22,7 +19,6 @@ import {
   RpcClientError,
   RpcGroup,
   RpcSerialization,
-  RpcServer,
 } from "effect/rpc";
 import { Socket } from "effect/socket";
 
@@ -34,6 +30,8 @@ import {
 } from "#effect-api-query";
 
 import { captureFailure } from "./fixtures/async";
+import { fetchLayer, serveRpc } from "./fixtures/in-process-server";
+import type { FetchHandler as Reply } from "./fixtures/in-process-server";
 
 const NotFound = Schema.TaggedStruct("NotFound", { id: Schema.Int });
 
@@ -59,35 +57,12 @@ const usersRpc = RpcGroup.make(
   })
 );
 
-type Reply = (request: Request) => Promise<Response>;
-
-const fetchLayer = (reply: Reply) =>
-  FetchHttpClient.layer.pipe(
-    Layer.provide(
-      Layer.succeed(
-        FetchHttpClient.Fetch,
-        async (input: RequestInfo | URL, init?: RequestInit) =>
-          await reply(new Request(input, init))
-      )
-    )
-  );
-
 const makeRpcServer = () =>
-  HttpRouter.toWebHandler(
-    RpcServer.layerHttp({
-      group: usersRpc,
-      path: "/rpc",
-      protocol: "http",
-    }).pipe(
-      Layer.provide(
-        usersRpc.toLayer({
-          "users.read": ({ id }) => Effect.fail(NotFound.make({ id })),
-        })
-      ),
-      Layer.provide(RpcSerialization.layerJson),
-      Layer.provide(HttpServer.layerServices)
-    ),
-    { disableLogger: true }
+  serveRpc(
+    usersRpc,
+    usersRpc.toLayer({
+      "users.read": ({ id }) => Effect.fail(NotFound.make({ id })),
+    })
   );
 
 const countedReplies = (reply: Reply) => {
@@ -233,12 +208,8 @@ describe("retrying transient transport failures", () => {
   });
 
   it("does not retry a declared RPC error", async () => {
-    const server = makeRpcServer();
-    try {
-      await expect(rpcAttempts(server.handler)).resolves.toBe(1);
-    } finally {
-      await server.dispose();
-    }
+    await using server = makeRpcServer();
+    await expect(rpcAttempts(server.handler)).resolves.toBe(1);
   });
 
   it("retries an RPC transport failure up to three times", async () => {
@@ -252,12 +223,8 @@ describe("retrying transient transport failures", () => {
   });
 
   it("does not retry a declared RPC error when the protocol client filters statuses", async () => {
-    const server = makeRpcServer();
-    try {
-      await expect(rpcAttempts(server.handler, true)).resolves.toBe(1);
-    } finally {
-      await server.dispose();
-    }
+    await using server = makeRpcServer();
+    await expect(rpcAttempts(server.handler, true)).resolves.toBe(1);
   });
 
   it("does not retry an RPC gateway 503 with an HTML body", async () => {
