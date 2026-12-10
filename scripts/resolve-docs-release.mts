@@ -60,6 +60,18 @@ interface ProvenanceVerificationInput {
   readonly tarball: Buffer;
 }
 
+// oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns
+const field = (value: unknown, ...path: readonly string[]): unknown => {
+  let current = value;
+  for (const key of path) {
+    current =
+      typeof current === "object" && current !== null
+        ? Object.getOwnPropertyDescriptor(current, key)?.value
+        : undefined;
+  }
+  return current;
+};
+
 const validateRevision = (revision: string): string => {
   if (!shaPattern.test(revision)) {
     throw new Error("A full lowercase commit SHA is required.");
@@ -110,20 +122,9 @@ const publishedRootVersion = (
   }
   const packages: readonly unknown[] = parsed;
   const roots = packages.filter(
-    (entry) =>
-      typeof entry === "object" &&
-      entry !== null &&
-      "name" in entry &&
-      entry.name === packageName
+    (entry) => field(entry, "name") === packageName
   );
-  const [root] = roots;
-  if (
-    roots.length !== 1 ||
-    typeof root !== "object" ||
-    root === null ||
-    !("version" in root) ||
-    root.version !== version
-  ) {
+  if (roots.length !== 1 || field(roots[0], "version") !== version) {
     throw new Error("Changesets did not publish this root package version.");
   }
   return version;
@@ -140,36 +141,6 @@ const parseIntegritySha512 = (integrity: string): string => {
   return Buffer.from(digest, "base64").toString("hex");
 };
 
-const hasExpectedAttestations = (
-  dist: { readonly attestations?: unknown },
-  version: string
-): boolean => {
-  const { attestations } = dist;
-  return (
-    typeof attestations === "object" &&
-    attestations !== null &&
-    "url" in attestations &&
-    attestations.url === expectedAttestationsUrl(version) &&
-    "provenance" in attestations &&
-    typeof attestations.provenance === "object" &&
-    attestations.provenance !== null &&
-    "predicateType" in attestations.provenance &&
-    attestations.provenance.predicateType === slsaPredicateType
-  );
-};
-
-const validateRegistryGitHead = (
-  metadata: { readonly gitHead: unknown },
-  revision: string
-): void => {
-  if (
-    typeof metadata.gitHead !== "string" ||
-    validateRevision(metadata.gitHead) !== revision
-  ) {
-    throw new Error("npm gitHead does not match the release tag.");
-  }
-};
-
 const validateRegistryMetadata = (
   version: string,
   revision: string,
@@ -179,36 +150,28 @@ const validateRegistryMetadata = (
   if (metadata.version !== version) {
     throw new Error("npm returned a different package version.");
   }
+  const integrity = field(metadata, "dist", "integrity");
   if (
-    !("_id" in metadata) ||
-    metadata._id !== `${packageName}@${version}` ||
-    !("repository" in metadata) ||
-    typeof metadata.repository !== "object" ||
-    metadata.repository === null ||
-    !("url" in metadata.repository) ||
-    metadata.repository.url !== repository ||
-    !("dist" in metadata) ||
-    typeof metadata.dist !== "object" ||
-    metadata.dist === null ||
-    !("integrity" in metadata.dist) ||
-    typeof metadata.dist.integrity !== "string" ||
-    !("tarball" in metadata.dist) ||
-    metadata.dist.tarball !== expectedTarballUrl(version)
+    field(metadata, "_id") !== `${packageName}@${version}` ||
+    field(metadata, "repository", "url") !== repository ||
+    typeof integrity !== "string" ||
+    field(metadata, "dist", "tarball") !== expectedTarballUrl(version)
   ) {
     throw new Error(
       "npm metadata must identify this repository's released package."
     );
   }
-  const expectedSha512 = parseIntegritySha512(metadata.dist.integrity);
+  const expectedSha512 = parseIntegritySha512(integrity);
   if ("gitHead" in metadata) {
-    validateRegistryGitHead({ gitHead: metadata.gitHead }, revision);
+    const { gitHead } = metadata;
+    if (typeof gitHead !== "string" || validateRevision(gitHead) !== revision) {
+      throw new Error("npm gitHead does not match the release tag.");
+    }
   }
+  const attestations = field(metadata, "dist", "attestations");
   if (
-    !("attestations" in metadata.dist) ||
-    !hasExpectedAttestations(
-      { attestations: metadata.dist.attestations },
-      version
-    )
+    field(attestations, "url") !== expectedAttestationsUrl(version) ||
+    field(attestations, "provenance", "predicateType") !== slsaPredicateType
   ) {
     throw new Error(
       "npm metadata lacks verifiable SLSA provenance for this release."
@@ -218,37 +181,25 @@ const validateRegistryMetadata = (
 };
 
 const extractSlsaBundleJson = (attestationsJson: string): string => {
-  const parsed: unknown = JSON.parse(attestationsJson);
-  if (
-    typeof parsed !== "object" ||
-    parsed === null ||
-    !("attestations" in parsed) ||
-    !Array.isArray(parsed.attestations)
-  ) {
-    throw new Error("npm provenance response must include attestations.");
+  const attestations = field(JSON.parse(attestationsJson), "attestations");
+  if (!Array.isArray(attestations)) {
+    throw new TypeError("npm provenance response must include attestations.");
   }
-  const entries: readonly unknown[] = parsed.attestations;
+  const entries: readonly unknown[] = attestations;
   const slsaEntries = entries.filter(
-    (entry) =>
-      typeof entry === "object" &&
-      entry !== null &&
-      "predicateType" in entry &&
-      entry.predicateType === slsaPredicateType
+    (entry) => field(entry, "predicateType") === slsaPredicateType
   );
-  const [slsaEntry] = slsaEntries;
+  const bundle = field(slsaEntries[0], "bundle");
   if (
     slsaEntries.length !== 1 ||
-    typeof slsaEntry !== "object" ||
-    slsaEntry === null ||
-    !("bundle" in slsaEntry) ||
-    typeof slsaEntry.bundle !== "object" ||
-    slsaEntry.bundle === null
+    typeof bundle !== "object" ||
+    bundle === null
   ) {
     throw new Error(
       "npm provenance must contain a single SLSA v1 attestation bundle."
     );
   }
-  return JSON.stringify(slsaEntry.bundle);
+  return JSON.stringify(bundle);
 };
 
 const verifyVerifiedStatementSubject = (
@@ -263,33 +214,15 @@ const verifyVerifiedStatementSubject = (
   const expectedPurl = `pkg:npm/${purlPackageName}@${version}`;
   const results: readonly unknown[] = parsed;
   const hasMatchingSubject = results.some((entry) => {
-    if (
-      typeof entry !== "object" ||
-      entry === null ||
-      !("verificationResult" in entry) ||
-      typeof entry.verificationResult !== "object" ||
-      entry.verificationResult === null ||
-      !("statement" in entry.verificationResult) ||
-      typeof entry.verificationResult.statement !== "object" ||
-      entry.verificationResult.statement === null ||
-      !("subject" in entry.verificationResult.statement) ||
-      !Array.isArray(entry.verificationResult.statement.subject)
-    ) {
+    const subjects = field(entry, "verificationResult", "statement", "subject");
+    if (!Array.isArray(subjects)) {
       return false;
     }
-    const subjects: readonly unknown[] =
-      entry.verificationResult.statement.subject;
-    return subjects.some(
+    const candidates: readonly unknown[] = subjects;
+    return candidates.some(
       (subject) =>
-        typeof subject === "object" &&
-        subject !== null &&
-        "name" in subject &&
-        subject.name === expectedPurl &&
-        "digest" in subject &&
-        typeof subject.digest === "object" &&
-        subject.digest !== null &&
-        "sha512" in subject.digest &&
-        subject.digest.sha512 === expectedSha512
+        field(subject, "name") === expectedPurl &&
+        field(subject, "digest", "sha512") === expectedSha512
     );
   });
   if (!hasMatchingSubject) {
