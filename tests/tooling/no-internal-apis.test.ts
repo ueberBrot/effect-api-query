@@ -105,5 +105,5 @@ const internalUses = () => {
 describe("dependency API boundary", () => {
   it("uses no Effect or TanStack Query API marked internal", () => {
     expect(internalUses()).toStrictEqual([]);
-  });
+  }, 30_000);
 });

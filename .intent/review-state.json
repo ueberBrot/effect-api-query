@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "145cc29437109e374603962811c5c2c7f602097eb87421ce4efe3319f9b7e0fc",
+      "fingerprint": "35cab7848dc4f3034f71862451c29af1b70925ab7ddcb08d1bdb7f2a517c026a",
       "snapshot": {
         "GLOSSARY.md": "bb37eb4daa3cdc194f933af1a7c9b790d5fe8fa25a008ea8d856d2fe017dbfbf",
         "README.md": "084f1453a3ca57083dd45686e1fa9b69dfcf87d6db7676c20dabca801d5a76ad",
@@ -413,7 +413,7 @@
         "tests/tooling/docs-examples.test.ts": "f22007f262cc244dfc1bbc96b27835f093f0998d0a6a4cc8a888c8bb144f4fbc",
         "tests/tooling/docs-release.test.ts": "99e79f164232b82ea46b683062b2ff78fb5f1a8a390549404f4da3a29de739e5",
         "tests/tooling/no-comments-rule.test.ts": "7a79fb222434102ea58b485e6198a009b2fb425ffd283426777694c3081344c1",
-        "tests/tooling/no-internal-apis.test.ts": "da7e6b7eef8a23e3c14b56881a7280bb7031965aed665dd16dbfa59c198045b7",
+        "tests/tooling/no-internal-apis.test.ts": "bb1c739eda4302de46efbe96e3e8deb7fc4dc3c4f18100eb67d64f46e6c4557e",
         "tests/tooling/public-exports.test.ts": "243236e1fb10d45f3a818d29e270d663ae80a8ff367efd0e42e3af3bc9e619c5",
         "tests/tooling/react-pack-isolation.test.ts": "797100ecc94b5e508d20afafbe9c0bb218a21cc6707bb3319c8b9116a6ae8dba",
         "tests/tooling/skills-maintenance.test.ts": "1c6a806f8021c58c225ec39d546746355904a5ea0ccc89eafad298e7fcf2ddd5",
@@ -509,13 +509,15 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "4dec2c1471618f5b6fc9649206510a5fdb133726",
+      "head": "f386017a2f953b536ca00fcc8fd180f3caca4f59",
       "outcome": "no-change",
-      "reason": "No skill guidance depends on the replaced internal APIs.",
-      "evidence": ["src/core/streamed-query.ts"]
+      "reason": "Only the guard test's timeout changed; no skill guidance or planning record depends on it.",
+      "evidence": [
+        "Changed: tests/tooling/no-internal-apis.test.ts at f386017a2f953b536ca00fcc8fd180f3caca4f59"
+      ]
     },
     "planning:_artifacts": {
-      "fingerprint": "82cef4f706f08a0a22c4dbeace873b5c20722bdb1991afda0e39f7a640d0b53d",
+      "fingerprint": "c8c0094314a403c7c80ad01385356870cf8d15086f9e41c1b718e8dceb8f0442",
       "snapshot": {
         "GLOSSARY.md": "bb37eb4daa3cdc194f933af1a7c9b790d5fe8fa25a008ea8d856d2fe017dbfbf",
         "README.md": "084f1453a3ca57083dd45686e1fa9b69dfcf87d6db7676c20dabca801d5a76ad",
@@ -928,7 +930,7 @@
         "tests/tooling/docs-examples.test.ts": "f22007f262cc244dfc1bbc96b27835f093f0998d0a6a4cc8a888c8bb144f4fbc",
         "tests/tooling/docs-release.test.ts": "99e79f164232b82ea46b683062b2ff78fb5f1a8a390549404f4da3a29de739e5",
         "tests/tooling/no-comments-rule.test.ts": "7a79fb222434102ea58b485e6198a009b2fb425ffd283426777694c3081344c1",
-        "tests/tooling/no-internal-apis.test.ts": "da7e6b7eef8a23e3c14b56881a7280bb7031965aed665dd16dbfa59c198045b7",
+        "tests/tooling/no-internal-apis.test.ts": "bb1c739eda4302de46efbe96e3e8deb7fc4dc3c4f18100eb67d64f46e6c4557e",
         "tests/tooling/public-exports.test.ts": "243236e1fb10d45f3a818d29e270d663ae80a8ff367efd0e42e3af3bc9e619c5",
         "tests/tooling/react-pack-isolation.test.ts": "797100ecc94b5e508d20afafbe9c0bb218a21cc6707bb3319c8b9116a6ae8dba",
         "tests/tooling/skills-maintenance.test.ts": "1c6a806f8021c58c225ec39d546746355904a5ea0ccc89eafad298e7fcf2ddd5",
@@ -1024,12 +1026,11 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "4dec2c1471618f5b6fc9649206510a5fdb133726",
+      "head": "f386017a2f953b536ca00fcc8fd180f3caca4f59",
       "outcome": "no-change",
-      "reason": "Stream restarts and AST mapping now use public APIs with the same consumer-visible behavior apart from initialData being re-read on a live refetch; no task, failure mode, or skill tree entry depends on Query Core or Effect internals.",
+      "reason": "Only the guard test's timeout changed; no skill guidance or planning record depends on it.",
       "evidence": [
-        "src/core/streamed-query.ts",
-        "tests/rpc/create-utils-streaming.test.ts"
+        "Changed: tests/tooling/no-internal-apis.test.ts at f386017a2f953b536ca00fcc8fd180f3caca4f59"
       ]
     },
     "source:vite.config.ts": {
