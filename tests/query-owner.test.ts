@@ -15,16 +15,8 @@ import {
 } from "#effect-api-query";
 import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
+import { gate } from "./fixtures/async";
 import { group, makeClient } from "./fixtures/effect-rpc";
-
-const gate = () => {
-  let open!: () => void;
-  // oxlint-disable-next-line promise/avoid-new
-  const promise = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-  return { promise, open };
-};
 
 describe("query owners", () => {
   it("uses supplied cache callbacks with fresh caches for each owner", async () => {

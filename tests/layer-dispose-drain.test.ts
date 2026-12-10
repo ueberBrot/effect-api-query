@@ -15,7 +15,7 @@ import {
   getExecutionCause,
 } from "#effect-api-query";
 
-import { captureFailure } from "./fixtures/async";
+import { captureFailure, dieDefect } from "./fixtures/async";
 import { fetchLayer, serveRpc } from "./fixtures/in-process-server";
 import type { InProcessServer } from "./fixtures/in-process-server";
 
@@ -124,13 +124,8 @@ const setup = () => {
 };
 
 const disposedCode = async (execution: Promise<unknown>) => {
-  const cause = getExecutionCause(await captureFailure(execution));
-  const reason = cause?.reasons[0];
-  return reason?._tag === "Die" &&
-    reason.defect instanceof Error &&
-    "code" in reason.defect
-    ? reason.defect.code
-    : undefined;
+  const defect = dieDefect(await captureFailure(execution));
+  return defect instanceof Error && "code" in defect ? defect.code : undefined;
 };
 
 describe("draining dispose", () => {

@@ -36,6 +36,7 @@ import {
   queryViewCodec,
 } from "#effect-api-query/advanced";
 
+import { captureThrown } from "./fixtures/async.ts";
 import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
 import {
   makeStubHttpClient,
@@ -57,18 +58,6 @@ const DiagnosticEvent = Schema.Struct({
 const diagnosticEvent = DiagnosticEvent.make({
   __effectApiQueryHydration: "undefined",
 });
-
-const captureHydrationError = (fn: () => void): HydrationCodecError => {
-  try {
-    fn();
-  } catch (error) {
-    if (error instanceof HydrationCodecError) {
-      return error;
-    }
-    throw error;
-  }
-  throw new Error("Expected HydrationCodecError");
-};
 
 const parseSnapshot = (json: string) => {
   // oxlint-disable-next-line typescript/no-unsafe-assignment
@@ -1522,7 +1511,7 @@ describe("eager validation & HydrationCodecError", () => {
     const opaqueGroup = RpcGroup.make(
       Rpc.make("opaque.get", { success: OpaqueSchema })
     );
-    const opaqueErr = captureHydrationError(() => {
+    const opaqueErr = captureThrown(HydrationCodecError, () => {
       createContractHydrationRegistry(opaqueGroup);
     });
 
@@ -1531,7 +1520,7 @@ describe("eager validation & HydrationCodecError", () => {
         success: Schema.Struct({ token: Schema.Redacted(Schema.String) }),
       })
     );
-    const redactedErr = captureHydrationError(() => {
+    const redactedErr = captureThrown(HydrationCodecError, () => {
       createContractHydrationRegistry(redactedGroup);
     });
 
@@ -1554,7 +1543,7 @@ describe("eager validation & HydrationCodecError", () => {
         })
       )
     );
-    const headersErr = captureHydrationError(() => {
+    const headersErr = captureThrown(HydrationCodecError, () => {
       createContractHydrationRegistry(badHttpApi);
     });
 
@@ -1640,15 +1629,15 @@ describe("eager validation & HydrationCodecError", () => {
       Rpc.make("users.get", { success: Schema.String })
     );
 
-    const emptyPrefixErr = captureHydrationError(() => {
+    const emptyPrefixErr = captureThrown(HydrationCodecError, () => {
       // @ts-expect-error runtime empty keyPrefix check
       createContractHydrationRegistry(group, { keyPrefix: [] });
     });
-    const nonJsonPrefixErr = captureHydrationError(() => {
+    const nonJsonPrefixErr = captureThrown(HydrationCodecError, () => {
       // @ts-expect-error runtime non-JSON keyPrefix check
       createContractHydrationRegistry(group, { keyPrefix: [new Date(0)] });
     });
-    const unknownPathErr = captureHydrationError(() => {
+    const unknownPathErr = captureThrown(HydrationCodecError, () => {
       // @ts-expect-error runtime unknown path check
       createContractHydrationRegistry(group, {
         paths: { "users.missing": false },
@@ -1667,14 +1656,14 @@ describe("eager validation & HydrationCodecError", () => {
         )
       );
 
-    const ambiguousErr = captureHydrationError(() => {
+    const ambiguousErr = captureThrown(HydrationCodecError, () => {
       createContractHydrationRegistry(ambiguousApi, {
         paths: { "a.b.c": false },
       });
     });
     const hiddenPaths = { "a.b.c": false } as const;
     Object.defineProperty(hiddenPaths, "a.b.c", { enumerable: false });
-    const hiddenAmbiguousErr = captureHydrationError(() => {
+    const hiddenAmbiguousErr = captureThrown(HydrationCodecError, () => {
       createContractHydrationRegistry(ambiguousApi, { paths: hiddenPaths });
     });
 
@@ -1865,14 +1854,14 @@ describe("composable createHydrationRegistry", () => {
             extraRestored: browser.getQueryData(
               extraUtils.extra.read.queryKey()
             ),
-            dupRegCode: captureHydrationError(() => {
+            dupRegCode: captureThrown(HydrationCodecError, () => {
               createHydrationRegistry([rpcReg, rpcReg]);
             }).code,
-            dupManualCode: captureHydrationError(() => {
+            dupManualCode: captureThrown(HydrationCodecError, () => {
               createHydrationRegistry([rpcReg, duplicateManual]);
             }).code,
             fakeRejected:
-              captureHydrationError(() => {
+              captureThrown(HydrationCodecError, () => {
                 createHydrationRegistry([fakeStructuralRegistry]);
               }) instanceof HydrationCodecError,
           }).toStrictEqual({
@@ -1940,11 +1929,11 @@ describe("composable createHydrationRegistry", () => {
     const results = [
       ...rpcCases.map(
         (group) =>
-          captureHydrationError(() => {
+          captureThrown(HydrationCodecError, () => {
             createContractHydrationRegistry(group);
           }).code
       ),
-      captureHydrationError(() => {
+      captureThrown(HydrationCodecError, () => {
         createContractHydrationRegistry(httpOptionApi);
       }).code,
     ];
@@ -2146,7 +2135,7 @@ describe("composable createHydrationRegistry", () => {
         hydrate(browser, { ...snapshot, queries: decoded });
         const hydrated = browser.getQueryData(http.docs.read.metadataKey());
 
-        const invalidMetadataErr = captureHydrationError(() => {
+        const invalidMetadataErr = captureThrown(HydrationCodecError, () => {
           // @ts-expect-error runtime rejection for boolean true metadata view
           createContractHydrationRegistry(api, { views: { metadata: true } });
         });
@@ -2351,7 +2340,7 @@ describe("composable createHydrationRegistry", () => {
           ownNonEnumMetaMatches: createContractHydrationRegistry(api, {
             views: ownNonEnumViews,
           }).matches(metaKey),
-          encodedHeadersRedactedCode: captureHydrationError(() => {
+          encodedHeadersRedactedCode: captureThrown(HydrationCodecError, () => {
             createContractHydrationRegistry(redactedEncodedHeadersApi);
           }).code,
         }).toStrictEqual({

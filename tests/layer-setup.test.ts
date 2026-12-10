@@ -30,16 +30,9 @@ import {
 } from "#effect-api-query";
 import { acquireQueryOwner } from "#effect-api-query/advanced";
 
-import { captureFailure } from "./fixtures/async";
+import { captureFailure, dieDefect } from "./fixtures/async";
 import { fetchLayer, serveRpc } from "./fixtures/in-process-server";
 import { AccountApi, Auth } from "./types/docs-account-contract.ts";
-
-// oxlint-disable-next-line anti-slop/no-unknown-parameters
-const defectOf = (error: unknown) => {
-  const cause = getExecutionCause(error);
-  const reason = cause?.reasons[0];
-  return reason?._tag === "Die" ? reason.defect : undefined;
-};
 
 const Missing = Schema.TaggedStruct("Missing", { id: Schema.Int });
 
@@ -373,7 +366,7 @@ describe("Layer-owned utility trees", () => {
     const after = await captureFailure(
       rpc.users.get.call({ input: { id: 2 } })
     );
-    expect(defectOf(after)).toMatchObject({ code: "UtilsDisposed" });
+    expect(dieDefect(after)).toMatchObject({ code: "UtilsDisposed" });
   });
 
   it("builds the Layer once for concurrent first requests", async () => {
@@ -412,7 +405,7 @@ describe("Layer-owned utility trees", () => {
     await unused.dispose();
     const defects = await Promise.all(
       [used, unused].map(async (tree) =>
-        defectOf(
+        dieDefect(
           await captureFailure(tree.users.get.call({ input: { id: 1 } }))
         )
       )
@@ -499,7 +492,7 @@ describe("Layer-owned utility trees", () => {
     await unused.dispose();
     const defects = await Promise.all(
       [used, unused].map(async (tree) =>
-        defectOf(
+        dieDefect(
           await captureFailure(
             tree.users.get.call({ input: { params: { id: 1 } } })
           )
@@ -518,7 +511,7 @@ describe("Layer-owned utility trees", () => {
       // @ts-expect-error The Layer must provide RpcClient.Protocol.
       layer: Layer.empty,
     });
-    const defect = defectOf(
+    const defect = dieDefect(
       await captureFailure(rpc.users.get.call({ input: { id: 1 } }))
     );
     expect(defect).toBeInstanceOf(EffectRpcQueryConfigError);
@@ -531,7 +524,7 @@ describe("Layer-owned utility trees", () => {
       // @ts-expect-error The Layer must provide HttpClient.HttpClient.
       layer: Layer.empty,
     });
-    const defect = defectOf(
+    const defect = dieDefect(
       await captureFailure(
         http.users.get.call({ input: { params: { id: 1 } } })
       )

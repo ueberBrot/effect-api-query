@@ -10,6 +10,7 @@ import type {
   JsonValue,
 } from "#effect-api-query";
 
+import { captureThrown } from "./fixtures/async";
 import { group, makeClient, makeRpcTestClient } from "./fixtures/effect-rpc";
 
 const unusedClientFor =
@@ -19,20 +20,6 @@ const unusedClientFor =
   () => {
     throw new Error("configuration tests must not execute RPCs");
   };
-
-const captureKeyError = (
-  run: () => readonly unknown[]
-): EffectRpcQueryKeyError => {
-  try {
-    run();
-  } catch (error) {
-    if (error instanceof EffectRpcQueryKeyError) {
-      return error;
-    }
-    throw error;
-  }
-  throw new Error("Expected key preparation to fail");
-};
 
 describe("createRpcQueryUtils configuration", () => {
   it("rejects a key prefix when a getter removes a later enumerated property", () => {
@@ -359,7 +346,7 @@ describe("createRpcQueryUtils configuration", () => {
         keyPrefix: ["app"] as const,
       });
 
-      const error = captureKeyError(() =>
+      const error = captureThrown(EffectRpcQueryKeyError, () =>
         utils.users.get.queryKey({ input: { id: 1, locale: "do-not-retain" } })
       );
 

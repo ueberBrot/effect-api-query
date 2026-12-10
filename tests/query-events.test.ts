@@ -11,16 +11,8 @@ import {
 
 import { directory } from "../examples/shared/query-effects";
 import { acquireDirectoryEvents } from "../examples/shared/query-events";
+import { gate } from "./fixtures/async";
 import { makeObjectRpcTestClient } from "./fixtures/effect-rpc";
-
-const gate = () => {
-  let open!: () => void;
-  // oxlint-disable-next-line promise/avoid-new
-  const promise = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-  return { promise, open };
-};
 
 describe("owner event consumption", () => {
   it("applies ordered recovered events sequentially to the owner's native cache without retaining history", async () => {

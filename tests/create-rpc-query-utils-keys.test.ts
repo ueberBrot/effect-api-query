@@ -6,26 +6,13 @@ import { Rpc, RpcGroup } from "effect/rpc";
 import { createRpcQueryUtils, EffectRpcQueryKeyError } from "#effect-api-query";
 import type { EffectRpcQueryConfigError, JsonValue } from "#effect-api-query";
 
+import { captureThrown } from "./fixtures/async";
 import {
   GetUser,
   group,
   makeClient,
   makeRpcTestClient,
 } from "./fixtures/effect-rpc";
-
-const captureKeyError = (
-  run: () => readonly unknown[]
-): EffectRpcQueryKeyError => {
-  try {
-    run();
-  } catch (error) {
-    if (error instanceof EffectRpcQueryKeyError) {
-      return error;
-    }
-    throw error;
-  }
-  throw new Error("Expected key preparation to fail");
-};
 
 const unusedClient = () => {
   throw new Error("Key properties must not execute an RPC");
@@ -117,7 +104,9 @@ describe("createRpcQueryUtils semantic key properties", () => {
     { value: Schema.Json },
     ({ value }) => {
       if (hasForbiddenKey(value)) {
-        expect(captureKeyError(() => readJsonKey(value))).toMatchObject({
+        expect(
+          captureThrown(EffectRpcQueryKeyError, () => readJsonKey(value))
+        ).toMatchObject({
           code: "InvalidKeyValue",
         });
         return;
@@ -500,7 +489,7 @@ describe("createRpcQueryUtils semantic keys", () => {
         });
 
         for (const invalidValue of invalidValues) {
-          const error = captureKeyError(() =>
+          const error = captureThrown(EffectRpcQueryKeyError, () =>
             utils.invalid.read.queryKey({ input: { value: invalidValue } })
           );
           expect(error).toMatchObject({
@@ -549,7 +538,7 @@ describe("createRpcQueryUtils semantic keys", () => {
           keyPrefix: ["app"] as const,
         });
 
-        const construction = captureKeyError(() =>
+        const construction = captureThrown(EffectRpcQueryKeyError, () =>
           utils.errors.construction.queryKey({
             input: {
               // @ts-expect-error Runtime construction rejects a secret outside the literal schema.
@@ -567,7 +556,7 @@ describe("createRpcQueryUtils semantic keys", () => {
           expect(construction).not.toHaveProperty(property);
         }
 
-        const encoding = captureKeyError(() =>
+        const encoding = captureThrown(EffectRpcQueryKeyError, () =>
           utils.errors.encoding.queryKey({ input: "safe-value" })
         );
         expect(encoding).toMatchObject({
