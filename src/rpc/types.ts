@@ -370,7 +370,6 @@ export type DirectPayload<R extends Rpc.Any> =
   | Rpc.PayloadConstructor<R>
   | PreparedInput<Rpc.PayloadConstructor<R>>;
 
-/** The key and option builders exposed at one unary RPC path. */
 /** Where the services of a leaf's client Effect come from: the caller, or the tree's Layer. */
 export type RpcServiceSource = "client" | "layer";
 
@@ -389,6 +388,7 @@ export type RpcLeafEffect<
     : never
   : RpcClient.RpcClient.Result<R, ClientError, false, false>;
 
+/** The key and option builders exposed at one unary RPC path. */
 export interface RpcQueryLeaf<
   R extends Rpc.Any,
   Prefix extends readonly JsonValue[],
