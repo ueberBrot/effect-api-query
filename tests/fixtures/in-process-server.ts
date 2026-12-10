@@ -6,10 +6,6 @@ import { RpcClient, RpcSerialization, RpcServer } from "effect/rpc";
 
 export type FetchHandler = (request: Request) => Promise<Response>;
 
-type ServerServices =
-  | HttpRouter.HttpRouter
-  | Layer.Success<typeof HttpServer.layerServices>;
-
 export interface InProcessServer extends AsyncDisposable {
   readonly handler: FetchHandler;
   readonly http: Layer.Layer<HttpClient.HttpClient>;
@@ -33,9 +29,13 @@ const serializations = {
   ndjson: RpcSerialization.layerNdjson,
 };
 
-interface ServeOptions {
+export interface ServeOptions {
   readonly serialization?: keyof typeof serializations;
-  readonly routes?: Layer.Layer<never, never, ServerServices>;
+  readonly routes?: Layer.Layer<
+    never,
+    never,
+    HttpRouter.HttpRouter | Layer.Success<typeof HttpServer.layerServices>
+  >;
 }
 
 export function serveRpc<Rpcs extends Rpc.Any>(

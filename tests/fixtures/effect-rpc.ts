@@ -68,7 +68,7 @@ export const makeObjectRpcTestClient = Effect.fn(
   );
 });
 
-type GroupHandlers = {
+export type GroupHandlers = {
   readonly [
     Current in RpcGroup.Rpcs<typeof group> as Current["_tag"]
   ]: Rpc.ToHandlerFn<Current, never>;
