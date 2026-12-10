@@ -3,7 +3,8 @@ import { Effect, Schema, Scope } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient, RpcClientError } from "effect/rpc";
 
-import { createRpcQueryUtils } from "../../src/index.ts";
+import { createRpcQueryUtils } from "#effect-api-query";
+
 import { makeQueryClient } from "./query-cache.ts";
 
 export const transportGroup = RpcGroup.make(
