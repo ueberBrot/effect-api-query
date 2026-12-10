@@ -562,7 +562,14 @@ describe(createHttpApiQueryUtils, () => {
           client: Effect.runSync(makeUnusedHttpClient(api)),
           keyPrefix: ["test"],
         })
-      ).toThrow(expect.objectContaining({ code: "EndpointPathCollision" }));
+      ).toThrow(
+        expect.objectContaining({
+          code: "EndpointPathCollision",
+          apiId: "collision",
+          groupId: groups[1].identifier,
+          endpoint: groups[1] === topLevel ? "users" : "read",
+        })
+      );
       const nullClient = { client: Effect.runSync(makeUnusedHttpClient(api)) };
       Reflect.set(nullClient, "client", null);
       expect(() => createHttpApiQueryUtils(api, nullClient)).toThrow(
@@ -708,7 +715,14 @@ describe(createHttpApiQueryUtils, () => {
         client: Effect.runSync(makeUnusedHttpClient(api)),
         keyPrefix: ["test"],
       })
-    ).toThrow(expect.objectContaining({ code: "MissingKeyEncoder" }));
+    ).toThrow(
+      expect.objectContaining({
+        code: "MissingKeyEncoder",
+        apiId: "keys",
+        groupId: "forms",
+        endpoint: "submit",
+      })
+    );
     const utils = createHttpApiQueryUtils(api, {
       client: Effect.runSync(makeUnusedHttpClient(api)),
       keyPrefix: ["test"],

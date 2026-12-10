@@ -771,6 +771,21 @@ describe("HTTP semantic keys", () => {
         })
       ).toThrow(expect.objectContaining({ code: "UnknownKeyEncoder" }));
     }
+    expect(() =>
+      createHttpApiQueryUtils(contract, {
+        client: Effect.runSync(makeUnusedHttpClient(contract)),
+        keyPrefix: ["test"],
+        // @ts-expect-error Runtime validation rejects encoders for inputless endpoints.
+        keyEncoders: { "forms.v1": { ping: encode } },
+      })
+    ).toThrow(
+      expect.objectContaining({
+        code: "UnknownKeyEncoder",
+        apiId: "maps",
+        groupId: "forms.v1",
+        endpoint: "ping",
+      })
+    );
     expect(encoded).toBe(false);
     const custom = createHttpApiQueryUtils(contract, {
       client: Effect.runSync(makeUnusedHttpClient(contract)),
