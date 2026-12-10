@@ -224,6 +224,10 @@ export type InputQueryOptions<
 
 export type KeysOfUnion<Value> = Value extends unknown ? keyof Value : never;
 
+export type ExactKeys<Actual, Allowed extends PropertyKey> = {
+  readonly [Key in Exclude<KeysOfUnion<NonNullable<Actual>>, Allowed>]: never;
+};
+
 export type UnionProperty<
   Value,
   Key extends PropertyKey,

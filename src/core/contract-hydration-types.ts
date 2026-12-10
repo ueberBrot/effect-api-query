@@ -19,15 +19,11 @@ import type {
   SupportedGroups,
 } from "../http/types";
 import type { RpcsOf, StreamingRpc } from "../rpc/types";
-import type { KeyPrefix, KeysOfUnion, QueryData } from "./types";
+import type { ExactKeys, KeyPrefix, QueryData } from "./types";
 
 export type ServiceChannel = "DecodingServices" | "EncodingServices";
 
 export type AnyCodec = Schema.Codec<unknown, unknown, unknown, unknown>;
-
-export type ExactKeys<Actual, Allowed extends PropertyKey> = {
-  readonly [Key in Exclude<KeysOfUnion<NonNullable<Actual>>, Allowed>]: never;
-};
 
 export type PropOf<Value, Key extends PropertyKey> = Value extends object
   ? Key extends keyof Value

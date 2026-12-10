@@ -29,9 +29,11 @@ import type {
   ParentPrefixes,
   StreamedPolicyOptions,
   LivePolicyOptions,
+  ExactKeys,
   KeysOfUnion,
   UnaryQueryBuilder,
   UnaryQueryBuilderDescriptor,
+  UnionProperty,
   utilityPaths,
 } from "./types";
 import {
@@ -174,22 +176,10 @@ export type UtilsConfiguration<Node> = NodeViews<Node> & {
   readonly paths?: IsLeaf<Node> extends true ? never : PathConfigurations<Node>;
 };
 
-export type ExtraProperties<Expected, Actual> = {
-  readonly [Key in Exclude<KeysOfUnion<Actual>, keyof Expected>]: never;
-};
-
-export type Property<Value, Key extends PropertyKey> = Value extends unknown
-  ? Key extends keyof Value
-    ? Value[Key]
-    : never
-  : never;
-
 export type ExactViews<Node, Actual> = {
-  readonly [
-    View in KeysOfUnion<Actual> & keyof NodeViews<Node>
-  ]?: ExtraProperties<
-    NonNullable<NodeViews<Node>[View]>,
-    NonNullable<Property<Actual, View>>
+  readonly [View in KeysOfUnion<Actual> & keyof NodeViews<Node>]?: ExactKeys<
+    NonNullable<UnionProperty<Actual, View>>,
+    keyof NonNullable<NodeViews<Node>[View]>
   >;
 };
 
@@ -201,34 +191,29 @@ export type ExactPathViews<Node, Path, Actual> =
         | Extract<Actual, InheritedMethods[Path]>
     : ExactPathConfiguration<Node, Actual>;
 
-export type ExactPathConfiguration<Node, Actual> = ExtraProperties<
-  NodeViews<Node>,
-  Actual
+export type ExactPathConfiguration<Node, Actual> = ExactKeys<
+  Actual,
+  keyof NodeViews<Node>
 > &
   ExactViews<Node, Actual>;
 
-export type ExactPaths<Node, Paths> = {
-  readonly [Key in Exclude<KeysOfUnion<Paths>, NodePaths<Node>>]: never;
-} & {
+export type ExactPaths<Node, Paths> = ExactKeys<Paths, NodePaths<Node>> & {
   readonly [Path in KeysOfUnion<Paths> & NodePaths<Node>]?: ExactPathViews<
     LookupPath<Node, Path>,
     Path,
-    NonNullable<Property<Paths, Path>>
+    NonNullable<UnionProperty<Paths, Path>>
   >;
 };
 
-export type ExactConfiguration<Node, Actual> = ExactViews<Node, Actual> & {
-  readonly [
-    Key in Exclude<
-      KeysOfUnion<Actual>,
-      keyof NodeViews<Node> | (IsLeaf<Node> extends true ? never : "paths")
-    >
-  ]: never;
-} & {
-  readonly paths?: "paths" extends KeysOfUnion<Actual>
-    ? ExactPaths<Node, NonNullable<Property<Actual, "paths">>>
-    : unknown;
-};
+export type ExactConfiguration<Node, Actual> = ExactViews<Node, Actual> &
+  ExactKeys<
+    Actual,
+    keyof NodeViews<Node> | (IsLeaf<Node> extends true ? never : "paths")
+  > & {
+    readonly paths?: "paths" extends KeysOfUnion<Actual>
+      ? ExactPaths<Node, NonNullable<UnionProperty<Actual, "paths">>>
+      : unknown;
+  };
 
 export type HasRetention<Configuration> = [Configuration] extends [never]
   ? false
