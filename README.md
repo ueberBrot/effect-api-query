@@ -39,7 +39,7 @@ const App = () => (
 );
 ```
 
-`retryExecutionError()` retries a failed query only after a transport failure, such as a lost connection. A declared error shows at once. `QueryClientProvider` is the standard TanStack Query provider. effect-api-query needs no provider of its own. Without a framework, pass the same options to `queryClient.query`.
+`retryExecutionError()` retries a failed query only after a transient failure: a lost connection, a timeout, or an HTTP status of 408, 429, 500, 502, 503, or 504. These failures can go away on the next try. A declared error, which the contract lists, shows at once. `QueryClientProvider` is the standard TanStack Query provider. effect-api-query needs no provider of its own. Without a framework, pass the same options to `queryClient.query`.
 
 For the complete files, follow the [HTTP quick start](https://ueberbrot.github.io/effect-api-query/getting-started/http-quick-start/) or the [RPC quick start](https://ueberbrot.github.io/effect-api-query/getting-started/quick-start/).
 
