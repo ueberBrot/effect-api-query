@@ -956,33 +956,32 @@ const rpcCodecDerivations = (
   };
 };
 
-const buildRpcContractRegistry = (
-  group: RpcGroup.RpcGroup<Rpc.Any>,
-  options: Record<string, unknown> | undefined
+interface ContractRegistryOperation {
+  readonly name: string;
+  readonly path: readonly string[];
+  readonly derive: () => CodecDerivations;
+}
+
+const buildContractRegistry = (
+  options: Record<string, unknown> | undefined,
+  contract: {
+    readonly allowedViews: ReadonlySet<string>;
+    readonly namespace: readonly string[];
+    readonly operations: () => readonly ContractRegistryOperation[];
+  }
 ): HydrationRegistry<unknown, unknown> => {
   const keyPrefix = normalizeKeyPrefix(options);
-  const views = validateViews(options, rpcAllowedViews);
+  const views = validateViews(options, contract.allowedViews);
   const paths = readPathsOption(options);
-
-  const operations = rpcContractOperations(group).map(({ tag, path, rpc }) => ({
-    name: tag,
-    path,
-    rpc,
-  }));
+  const operations = contract.operations();
 
   validateSegments(operations);
-
-  const knownPaths = new Set(operations.map((op) => op.name));
-  for (const path of Object.getOwnPropertyNames(paths)) {
-    if (!knownPaths.has(path)) {
-      throw new HydrationCodecError("UnknownPath", { path });
-    }
-  }
+  validateContractPaths(operations, paths);
 
   const codecs: CompiledHydrationCodec[] = [];
-  const rootPrefix = utilityRootKey(keyPrefix, rpcKeyNamespace);
+  const rootPrefix = utilityRootKey(keyPrefix, contract.namespace);
 
-  for (const { name: path, path: segments, rpc } of operations) {
+  for (const { name: path, path: segments, derive } of operations) {
     const config = resolvePathConfigObject(path, readOwn(paths, path));
     if (config === false) {
       continue;
@@ -993,12 +992,27 @@ const buildRpcContractRegistry = (
       path,
       config,
       views,
-      rpcCodecDerivations(rpc, path)
+      derive()
     );
   }
 
   return buildHydrationRegistry(codecs);
 };
+
+const buildRpcContractRegistry = (
+  group: RpcGroup.RpcGroup<Rpc.Any>,
+  options: Record<string, unknown> | undefined
+): HydrationRegistry<unknown, unknown> =>
+  buildContractRegistry(options, {
+    allowedViews: rpcAllowedViews,
+    namespace: rpcKeyNamespace,
+    operations: () =>
+      rpcContractOperations(group).map(({ tag, path, rpc }) => ({
+        name: tag,
+        path,
+        derive: () => rpcCodecDerivations(rpc, tag),
+      })),
+  });
 
 const httpCodecDerivations = (
   classified: QueryableHttpEndpoint,
@@ -1022,7 +1036,7 @@ const httpCodecDerivations = (
             : makeMetadataCodec(customQuery, allowedHeaders),
       };
 
-const validateHttpPaths = (
+const validateContractPaths = (
   operations: readonly { readonly name: string }[],
   paths: Record<string, unknown>
 ): void => {
@@ -1030,21 +1044,16 @@ const validateHttpPaths = (
   for (const { name: path } of operations) {
     pathCounts.set(path, (pathCounts.get(path) ?? 0) + 1);
   }
-  const ambiguousPaths = new Set<string>();
-  for (const [path, count] of pathCounts) {
-    if (count > 1) {
-      ambiguousPaths.add(path);
-    }
-  }
   for (const path of Object.getOwnPropertyNames(paths)) {
-    if (ambiguousPaths.has(path)) {
+    const count = pathCounts.get(path);
+    if (count === undefined) {
+      throw new HydrationCodecError("UnknownPath", { path });
+    }
+    if (count > 1) {
       throw new HydrationCodecError("InvalidContractPath", {
         path,
         message: `HTTP hydration path "${path}" is ambiguous across dotted group and endpoint identifiers`,
       });
-    }
-    if (!pathCounts.has(path)) {
-      throw new HydrationCodecError("UnknownPath", { path });
     }
   }
 };
@@ -1052,55 +1061,30 @@ const validateHttpPaths = (
 const buildHttpContractRegistry = (
   api: HttpApi.Top,
   options: Record<string, unknown> | undefined
-): HydrationRegistry<unknown, unknown> => {
-  const keyPrefix = normalizeKeyPrefix(options);
-  const views = validateViews(options, httpAllowedViews);
-  const paths = readPathsOption(options);
-
-  const operations: {
-    readonly name: string;
-    readonly path: readonly string[];
-    readonly classified: QueryableHttpEndpoint;
-  }[] = [];
-
-  for (const { endpoint, path } of httpContractEndpoints(api)) {
-    const classified = classifyHttpEndpoint(endpoint);
-    if (
-      classified === undefined ||
-      classified.kind === "Mutation" ||
-      classified.kind === "ContradictoryMultipart"
-    ) {
-      continue;
-    }
-    operations.push({ name: path.join("."), path, classified });
-  }
-
-  validateSegments(operations);
-  validateHttpPaths(operations, paths);
-
-  const codecs: CompiledHydrationCodec[] = [];
-  const rootPrefix = utilityRootKey(
-    keyPrefix,
-    httpKeyNamespace(api.identifier)
-  );
-
-  for (const { name: path, path: segments, classified } of operations) {
-    const config = resolvePathConfigObject(path, readOwn(paths, path));
-    if (config === false) {
-      continue;
-    }
-    collectOperationCodecs(
-      codecs,
-      utilityOperationKey(rootPrefix, segments),
-      path,
-      config,
-      views,
-      httpCodecDerivations(classified, path)
-    );
-  }
-
-  return buildHydrationRegistry(codecs);
-};
+): HydrationRegistry<unknown, unknown> =>
+  buildContractRegistry(options, {
+    allowedViews: httpAllowedViews,
+    namespace: httpKeyNamespace(api.identifier),
+    operations: () =>
+      httpContractEndpoints(api).flatMap(({ endpoint, path }) => {
+        const classified = classifyHttpEndpoint(endpoint);
+        if (
+          classified === undefined ||
+          classified.kind === "Mutation" ||
+          classified.kind === "ContradictoryMultipart"
+        ) {
+          return [];
+        }
+        const name = path.join(".");
+        return [
+          {
+            name,
+            path,
+            derive: () => httpCodecDerivations(classified, name),
+          },
+        ];
+      }),
+  });
 
 const isHttpApi = (
   value: RpcGroup.Any | HttpApi.Constraint
