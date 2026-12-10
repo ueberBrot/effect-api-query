@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { Predicate } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import manifest from "../package.json" with { type: "json" };
 import { currentCompiler } from "../scripts/compiler.mts";

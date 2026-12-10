@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import ts from "typescript-5.9";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import { decodeUtf8 } from "./fixtures/decode-utf8.ts";
 

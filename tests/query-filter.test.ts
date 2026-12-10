@@ -13,7 +13,7 @@ import {
   HttpApiSchema,
 } from "effect/http-api";
 import { Rpc, RpcGroup } from "effect/rpc";
-import { vi } from "vitest";
+import { vi } from "vite-plus/test";
 
 import {
   configureUtils,

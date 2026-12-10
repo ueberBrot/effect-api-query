@@ -17,7 +17,7 @@ import {
   Stream,
 } from "effect";
 import { Rpc, RpcGroup, RpcTest } from "effect/rpc";
-import { afterAll } from "vitest";
+import { afterAll } from "vite-plus/test";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 
