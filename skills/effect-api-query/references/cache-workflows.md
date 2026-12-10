@@ -232,6 +232,42 @@ The helper compares array positions and keeps whole class instances. Equivalent 
 
 The same callback works inside a metadata envelope. Fetched envelopes and raw headers stay frozen. Initial, manual, hydrated, and selected values keep their usual ownership. Check references through an observer or `getQueryData`. Measure both equal and changed data.
 
+## Write one entity optimistically
+
+Write the optimistic value with the generated exact key, such as `rpc.users.get.queryKey({ input: { id } })`, so `setQueryData` checks it against the cached data type. A filter in `setQueriesData` can match entries of other shapes, so its updater receives `unknown`. Give the mutation TanStack's `scope` with one ID per entity: mutations with the same `scope.id` send their requests one after another in start order, while each `onMutate` still runs at once.
+
+In this fragment, `users.rename` takes `{ id, name }` and returns the user, and `users.get` reads one user. Build the options for one user and pass `{ id, name }` to `mutate`.
+
+```ts
+const renameUser = (id: number) =>
+  rpc.users.rename.mutationOptions({
+    scope: { id: `users.rename:${id}` },
+    onMutate: async ({ name }) => {
+      const queryKey = rpc.users.get.queryKey({ input: { id } });
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData(queryKey);
+      if (previous !== undefined) {
+        queryClient.setQueryData(queryKey, { ...previous, name });
+      }
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous !== undefined) {
+        queryClient.setQueryData(
+          rpc.users.get.queryKey({ input: { id } }),
+          context.previous
+        );
+      }
+    },
+    onSettled: () =>
+      queryClient.invalidateQueries({
+        queryKey: rpc.users.get.queryKey({ input: { id } }),
+      }),
+  });
+```
+
+`onError` restores the saved value, and `onSettled` refreshes the key so the cache shows the server state after the last write. For lists, infinite pages, and writes that outlive an owner, use the workflow below.
+
 ## Coordinate overlapping optimistic writes
 
 Route each write through this app workflow.
