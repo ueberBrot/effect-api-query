@@ -112,6 +112,19 @@ Within one mutation scope, later callbacks replace earlier ones. The latest supp
 
 Use `satisfies UtilsConfiguration<typeof rpc>` for a reusable configuration. This keeps literal settings, such as required stream retention, visible to the configured builders.
 
+### Keep stream views connected
+
+A `query` policy on a tree or branch applies only to the `query` view of each leaf. QueryClient `defaultOptions` and a native default from `setQueryDefaults(rpc.key(), ...)` apply to every view, including `live` and `streamed`. With `staleTime` there, a stream view that unmounts and mounts again within `staleTime` shows cached data and does not reconnect. Override `staleTime` at the stream leaf.
+
+```ts
+const diagnostics = configureUtils(rpc.diagnostics.stream, {
+  live: { staleTime: 0 },
+  streamed: { staleTime: 0 },
+});
+```
+
+Leaf options win over native prefix defaults. See [streaming](/effect-api-query/guides/streaming/#keep-staletime-off-stream-views).
+
 ## Share mutation behavior
 
 Set `mutation.onSuccess` to cache the returned user and invalidate affected reads.

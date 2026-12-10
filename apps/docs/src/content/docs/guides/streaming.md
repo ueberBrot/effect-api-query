@@ -30,7 +30,7 @@ The first value makes the query successful while fetching continues. A finite `m
 
 Choose `reset` to start a new history, `append` to add to the existing history, or `replace` to publish after successful completion. An open replacement keeps showing the old history. An accumulated stream can succeed without emitting a value.
 
-For a fast feed, set `publicationBatchSize` to publish groups of events. The first event publishes immediately. See [batch publications](/effect-api-query/guides/choose-stream-history/#batch-accumulated-publications) for deadlines, failure, and cancellation.
+The default publication batch size is one, so the query publishes each event, including the first, as soon as it arrives. For a fast feed, set `publicationBatchSize` to publish groups of events. The first event still publishes immediately. See [batch publications](/effect-api-query/guides/choose-stream-history/#batch-accumulated-publications) for deadlines, failure, and cancellation.
 
 ## Keep the latest value
 
@@ -45,6 +45,31 @@ const latestSse = http.events.watch.liveOptions({
 ```
 
 Each emission replaces the cached value by default. To combine updates from complete snapshots, [set a coalescing interval](/effect-api-query/guides/choose-stream-history/#coalesce-complete-live-snapshots). Completion keeps the last value. A live stream that completes before its first value raises an [empty-stream error](/effect-api-query/reference/errors/). Aborting before the first value follows native cancellation. Live queries convert `undefined` to `null`. Accumulated streams retain the original value.
+
+## Show the latest value with recent history
+
+`liveOptions` and `streamedOptions` create separate cache entries. Each entry runs its own stream execution, so a screen that uses both opens two streams. To show the latest value and recent history together, use one `streamedOptions` with `maxChunks` and read its last element.
+
+```ts
+const feed = rpc.diagnostics.stream.streamedOptions({
+  maxChunks: 20,
+  select: (events) => ({ latest: events.at(-1), recent: events }),
+});
+```
+
+`latest` is `undefined` until the first event arrives. With the default publication batch size, `latest` changes as fast as a live query would.
+
+## Keep staleTime off stream views
+
+When the last observer of a stream view unmounts, the stream aborts. The cached data stays fresh for `staleTime`. If the component mounts again within `staleTime`, it shows the cached live value or history and does not reconnect. It misses the events that arrived in between. This is TanStack Query behavior.
+
+Keep `staleTime` off `live` and `streamed` views. If a broader default sets it, override it at the stream leaf.
+
+```ts
+const freshLatest = rpc.diagnostics.stream.liveOptions({ staleTime: 0 });
+```
+
+To set the override once for the leaf, see [defaults and policies](/effect-api-query/guides/query-defaults/#keep-stream-views-connected).
 
 ## Consume NDJSON records
 
