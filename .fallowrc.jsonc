@@ -39,6 +39,10 @@
       "file": "examples/tanstack-start/src/router.tsx",
       "exports": ["getRouter"],
     },
+    {
+      "file": "examples/vite-react/src/lib/application.ts",
+      "exports": ["prepareViteReactApplication", "ViteReactApplicationClients"],
+    },
   ],
 
   "duplicates": {
