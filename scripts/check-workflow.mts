@@ -181,7 +181,7 @@ if (mode === "--push") {
     }
     if (
       [...changed].some((file) =>
-        /^(?:vite\.config\.ts|scripts\/(?:compiler|check-workflow|lib\/exec)\.mts|scripts\/check-skills\.sh|\.vite-hooks\/|tests\/tooling\/(?:skills-maintenance|workflow-guards)\.test\.ts)/u.test(
+        /^(?:vite\.config\.ts|tsconfig\.json|scripts\/(?:compiler|check-workflow|lib\/exec)\.mts|scripts\/check-skills\.sh|\.vite-hooks\/|tests\/tooling\/(?:skills-maintenance|workflow-guards)\.test\.ts)/u.test(
           file
         )
       )

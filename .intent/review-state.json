@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "80bf04db44085b11f883a221efa01c0a7e64f94123021e3fbfba354085afa6ea",
+      "fingerprint": "48ddb7da59c8b6c6d645acbaa5aaff4c85522320001b7e5bfd6f399913765073",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "1ef9771c6e93568bf5dd9b826916603e9f2a80c82f784fac80bf88c8485b82bb",
@@ -228,7 +228,7 @@
         "scripts/check-effect-compatibility.mts": "8d6a2bfa07aba0362e6b9b4bb98882f0f08272d2331f5834d861e7423a03dd1a",
         "scripts/check-framework-consumers.mts": "afc976c13a3eae3478d825ebe8257e4105ee9814f292cbed218cb408854b7ce1",
         "scripts/check-toolchain.mts": "19007a270e85398b064393632445348a5c8fa7258799521d149ff6c1339bf8bd",
-        "scripts/check-workflow.mts": "c53ddef175a83bc964a87579b6f9654f8ed7909c4157a5cc7d76d3c25f4d402d",
+        "scripts/check-workflow.mts": "3153d8a6bd8eb2dfee3a3f0986c00520e3f468d88fef0ac177db828e74f09e8b",
         "scripts/compiler.mts": "770e095ed6d4493e58905c50f08657b079eab55292e2ae333e74ea470b7de70a",
         "scripts/measure-bundles.mts": "5d615fa351166b61dda265a368a3be4f2a910a5f1f138d32d600f81fa02c5a40",
         "scripts/measure-construction.mts": "adfd5eb4ba2451142ee8a29e2f69dc41aeda09373e2e47b21179487bd0808009",
@@ -408,7 +408,7 @@
         "tests/tooling/docs-release.test.ts": "99e79f164232b82ea46b683062b2ff78fb5f1a8a390549404f4da3a29de739e5",
         "tests/tooling/no-comments-rule.test.ts": "7a79fb222434102ea58b485e6198a009b2fb425ffd283426777694c3081344c1",
         "tests/tooling/react-pack-isolation.test.ts": "797100ecc94b5e508d20afafbe9c0bb218a21cc6707bb3319c8b9116a6ae8dba",
-        "tests/tooling/skills-maintenance.test.ts": "d0a13b81e2bcef14d19cf47b9892d5c7c2000788621b316ee56cda7274f54b8b",
+        "tests/tooling/skills-maintenance.test.ts": "1c6a806f8021c58c225ec39d546746355904a5ea0ccc89eafad298e7fcf2ddd5",
         "tests/tooling/version-packages.test.ts": "53116acdbbe0395a8f84a854a87a3e664db5519c104102e7085cb81a5461a037",
         "tests/tooling/workflow-guards.test.ts": "f161c7bf5200f4b6b6241e21f94b3a1c2e6385e7a884485239c87fa68630c749",
         "tests/types/application-policy-contract.ts": "fe5415c2545424c3ad88126cdb51a4219f04beb80ba69f15b905bed6ffb8b96b",
@@ -500,15 +500,15 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "2ecdb5cdd67c2dbd7230b2986c99ddcc6f752be2",
+      "head": "2b23b5f9a0f8bb6786c9428572c8752b099170c0",
       "outcome": "no-change",
-      "reason": "Test files moved into tests/core, tests/rpc, tests/http, tests/react and tests/tooling with module-based names, and scripts and configs now name the new paths. Test bodies, library source and the documented behavior are unchanged, so SKILL.md and its references stay accurate; the tests/** sources already cover the new paths.",
+      "reason": "The unstable-API allowlists now use folder globs and the lint override reads the tsconfig list; the maintenance fixture copies tsconfig.json and the pre-push guard routes tsconfig.json changes to the sandbox tests. Library source and documented behavior are unchanged, so SKILL.md and its references stay accurate.",
       "evidence": [
-        "vp test --run: 92 files, 1212 tests passed (examples 231); vp run check, effect-check, api-types, framework-types, fallow, docs-check (30 tests), effect-compatibility (29 files, 543 tests), skills-check passed."
+        "vp test --run: 92 files, 1212 tests passed (examples 231); vp run check, effect-check, api-types, framework-types, fallow, docs-check, effect-compatibility (29 files, 543 tests), skills-check passed. Temporary probes using HttpClient.isTransientResponse reported unstableApiUsage in src/core and src/react from effect-tsgo and oxlint, and none in tests/core, tests/react or scripts; the probes were removed."
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "b7d42d6a233b53102e16228c3887f598c2ee1a9ac7900d645184ce2d92fcae8a",
+      "fingerprint": "fe358b3565ecb1584558573e9658ba8d3bfc2cac8c2bab52e0afcd1b1de032b7",
       "snapshot": {
         "GLOSSARY.md": "a225bf95fb09c9edf716fcf43fc4708ee8a646da114a3bd080cccf80c6126a76",
         "README.md": "1ef9771c6e93568bf5dd9b826916603e9f2a80c82f784fac80bf88c8485b82bb",
@@ -736,7 +736,7 @@
         "scripts/check-effect-compatibility.mts": "8d6a2bfa07aba0362e6b9b4bb98882f0f08272d2331f5834d861e7423a03dd1a",
         "scripts/check-framework-consumers.mts": "afc976c13a3eae3478d825ebe8257e4105ee9814f292cbed218cb408854b7ce1",
         "scripts/check-toolchain.mts": "19007a270e85398b064393632445348a5c8fa7258799521d149ff6c1339bf8bd",
-        "scripts/check-workflow.mts": "c53ddef175a83bc964a87579b6f9654f8ed7909c4157a5cc7d76d3c25f4d402d",
+        "scripts/check-workflow.mts": "3153d8a6bd8eb2dfee3a3f0986c00520e3f468d88fef0ac177db828e74f09e8b",
         "scripts/compiler.mts": "770e095ed6d4493e58905c50f08657b079eab55292e2ae333e74ea470b7de70a",
         "scripts/measure-bundles.mts": "5d615fa351166b61dda265a368a3be4f2a910a5f1f138d32d600f81fa02c5a40",
         "scripts/measure-construction.mts": "adfd5eb4ba2451142ee8a29e2f69dc41aeda09373e2e47b21179487bd0808009",
@@ -916,7 +916,7 @@
         "tests/tooling/docs-release.test.ts": "99e79f164232b82ea46b683062b2ff78fb5f1a8a390549404f4da3a29de739e5",
         "tests/tooling/no-comments-rule.test.ts": "7a79fb222434102ea58b485e6198a009b2fb425ffd283426777694c3081344c1",
         "tests/tooling/react-pack-isolation.test.ts": "797100ecc94b5e508d20afafbe9c0bb218a21cc6707bb3319c8b9116a6ae8dba",
-        "tests/tooling/skills-maintenance.test.ts": "d0a13b81e2bcef14d19cf47b9892d5c7c2000788621b316ee56cda7274f54b8b",
+        "tests/tooling/skills-maintenance.test.ts": "1c6a806f8021c58c225ec39d546746355904a5ea0ccc89eafad298e7fcf2ddd5",
         "tests/tooling/version-packages.test.ts": "53116acdbbe0395a8f84a854a87a3e664db5519c104102e7085cb81a5461a037",
         "tests/tooling/workflow-guards.test.ts": "f161c7bf5200f4b6b6241e21f94b3a1c2e6385e7a884485239c87fa68630c749",
         "tests/types/application-policy-contract.ts": "fe5415c2545424c3ad88126cdb51a4219f04beb80ba69f15b905bed6ffb8b96b",
@@ -1008,23 +1008,23 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "2ecdb5cdd67c2dbd7230b2986c99ddcc6f752be2",
-      "outcome": "updated",
-      "reason": "skill_spec.md check table and history entries and domain_map.yaml sources now name the moved test files, and skill_spec.md records the layout change. skill_tree.yaml sources use tests/** globs that cover the new folders and need no change.",
+      "head": "2b23b5f9a0f8bb6786c9428572c8752b099170c0",
+      "outcome": "no-change",
+      "reason": "The change only affects lint and language-service configuration and the maintenance test sandbox. domain_map.yaml, skill_spec.md and skill_tree.yaml describe no allowlist, so all three stay accurate.",
       "evidence": [
-        "vp test --run: 92 files, 1212 tests passed (examples 231); vp run check, effect-check, api-types, framework-types, fallow, docs-check (30 tests), effect-compatibility (29 files, 543 tests), skills-check passed."
+        "vp test --run: 92 files, 1212 tests passed (examples 231); vp run check, effect-check, api-types, framework-types, fallow, docs-check, effect-compatibility (29 files, 543 tests), skills-check passed. Temporary probes using HttpClient.isTransientResponse reported unstableApiUsage in src/core and src/react from effect-tsgo and oxlint, and none in tests/core, tests/react or scripts; the probes were removed."
       ]
     },
     "source:vite.config.ts": {
-      "fingerprint": "d1d4097007cf76a6b55f8908d647734ab1bd8b3878c4681096a2a9cd3ed87582",
+      "fingerprint": "75593b95771ae10684dca292a91b514dd958ca345291b52ed23a7369e79f0fa6",
       "snapshot": {
-        "vite.config.ts": "8232eaddf903e0de6cd9eee1060b87d3a77dbba722fe42fdadd1ac7295cc7e32"
+        "vite.config.ts": "80d3106d1f649b0d0f59582d35210456b66d2435d1cce6fb13961e60a835e4ec"
       },
-      "head": "2ecdb5cdd67c2dbd7230b2986c99ddcc6f752be2",
+      "head": "2b23b5f9a0f8bb6786c9428572c8752b099170c0",
       "outcome": "out-of-scope",
-      "reason": "The file only renames test paths in lint, language-service and test task configuration; it changes no library behavior or guidance.",
+      "reason": "The file configures which repository files skip the unstable-API diagnostic or documents that configuration for contributors; it changes no library behavior or shipped guidance.",
       "evidence": [
-        "vp test --run: 92 files, 1212 tests passed (examples 231); vp run check, effect-check, api-types, framework-types, fallow, docs-check (30 tests), effect-compatibility (29 files, 543 tests), skills-check passed."
+        "vp test --run: 92 files, 1212 tests passed (examples 231); vp run check, effect-check, api-types, framework-types, fallow, docs-check, effect-compatibility (29 files, 543 tests), skills-check passed. Temporary probes using HttpClient.isTransientResponse reported unstableApiUsage in src/core and src/react from effect-tsgo and oxlint, and none in tests/core, tests/react or scripts; the probes were removed."
       ]
     },
     "source:.github/workflows/release.yml": {
@@ -1078,15 +1078,15 @@
       ]
     },
     "source:tsconfig.json": {
-      "fingerprint": "c4615795585656acfdd207ebcb8b5d09a18d15c8fcacce324d7d85e4e91ad878",
+      "fingerprint": "35a03774ac079cc4a1d7489b2d22164833c66db3ab09314ba725bdc4e4fb5e24",
       "snapshot": {
-        "tsconfig.json": "14a33f59fef831c94104c82093e79becc3c86c976e11cb9b878db315c76bc764"
+        "tsconfig.json": "f367ef6dce2e3aa7788244dfd1e5287b02d51641cbf7749ddf6744580de632ee"
       },
-      "head": "2ecdb5cdd67c2dbd7230b2986c99ddcc6f752be2",
+      "head": "2b23b5f9a0f8bb6786c9428572c8752b099170c0",
       "outcome": "out-of-scope",
-      "reason": "The file only renames test paths in lint, language-service and test task configuration; it changes no library behavior or guidance.",
+      "reason": "The file configures which repository files skip the unstable-API diagnostic or documents that configuration for contributors; it changes no library behavior or shipped guidance.",
       "evidence": [
-        "vp test --run: 92 files, 1212 tests passed (examples 231); vp run check, effect-check, api-types, framework-types, fallow, docs-check (30 tests), effect-compatibility (29 files, 543 tests), skills-check passed."
+        "vp test --run: 92 files, 1212 tests passed (examples 231); vp run check, effect-check, api-types, framework-types, fallow, docs-check, effect-compatibility (29 files, 543 tests), skills-check passed. Temporary probes using HttpClient.isTransientResponse reported unstableApiUsage in src/core and src/react from effect-tsgo and oxlint, and none in tests/core, tests/react or scripts; the probes were removed."
       ]
     },
     "source:.fallowrc.jsonc": {
@@ -5424,15 +5424,15 @@
       ]
     },
     "source:docs/agents/property-tests.md": {
-      "fingerprint": "35d0e8508bd74ef1d8f7b14de4b5c131da4c6cbbc8db59e27dab9f709dab21d4",
+      "fingerprint": "0ee1428e025aa1eb1ca4659cc545a0d7fa59e51c427bf6aa1dcd448138ac453a",
       "snapshot": {
-        "docs/agents/property-tests.md": "00cf26618c7b82c0e4b28e53e61677682e264166034d467dc662dfff00e0c5d9"
+        "docs/agents/property-tests.md": "51a8f361a1ef916753a56283c0d4c94f536b2efa5b873f01b5b5d6de648d41d8"
       },
-      "head": "ff92f6d794ffb11594732e92a0a64a57e6c7a82c",
-      "outcome": "no-change",
-      "reason": "docs/agents/property-tests.md is contributor guidance for writing property tests in this repository (seed, Schema-based inputs, runs, overrides). It does not describe library behavior and is outside the shipped skill's scope.",
+      "head": "2b23b5f9a0f8bb6786c9428572c8752b099170c0",
+      "outcome": "out-of-scope",
+      "reason": "The file configures which repository files skip the unstable-API diagnostic or documents that configuration for contributors; it changes no library behavior or shipped guidance.",
       "evidence": [
-        "Changed: docs/agents/property-tests.md at ff92f6d794ffb11594732e92a0a64a57e6c7a82c"
+        "vp test --run: 92 files, 1212 tests passed (examples 231); vp run check, effect-check, api-types, framework-types, fallow, docs-check, effect-compatibility (29 files, 543 tests), skills-check passed. Temporary probes using HttpClient.isTransientResponse reported unstableApiUsage in src/core and src/react from effect-tsgo and oxlint, and none in tests/core, tests/react or scripts; the probes were removed."
       ]
     },
     "source:.changeset/stop-http-streams-on-dispose.md": {

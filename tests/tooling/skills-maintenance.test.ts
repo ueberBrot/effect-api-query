@@ -64,6 +64,7 @@ describe("Intent maintenance validation", () => {
     );
     for (const file of [
       "vite.config.ts",
+      "tsconfig.json",
       "scripts/compiler.mts",
       "scripts/check-workflow.mts",
       "scripts/lib/exec.mts",
