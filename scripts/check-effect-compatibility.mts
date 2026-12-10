@@ -15,8 +15,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { parseAllDocuments } from "yaml";
-
 import sharedManifest from "../examples/shared/package.json" with { type: "json" };
 import manifest from "../package.json" with { type: "json" };
 import { compilerCommand, currentCompiler } from "./compiler.mts";
@@ -109,6 +107,25 @@ const tests = [
   "query-policy",
   "live-coalescing",
 ].map((name) => `tests/${name}.test.ts`);
+const withoutImporters = (
+  lockfile: string,
+  importers: readonly string[]
+): string => {
+  const kept: string[] = [];
+  let skipping = false;
+  for (const line of lockfile.split("\n")) {
+    if (skipping && line !== "" && !line.startsWith("    ")) {
+      skipping = false;
+    }
+    if (!skipping && importers.some((name) => line === `  ${name}:`)) {
+      skipping = true;
+    }
+    if (!skipping) {
+      kept.push(line);
+    }
+  }
+  return kept.join("\n");
+};
 const run = (args: readonly string[], cwd: string) => {
   runCommand("vp", args, { cwd });
 };
@@ -160,21 +177,20 @@ try {
       consumer
     );
     const lockfilePath = path.join(consumer, "pnpm-lock.yaml");
-    const lockfiles = parseAllDocuments(readFileSync(lockfilePath, "utf-8"));
+    writeFileSync(
+      lockfilePath,
+      withoutImporters(readFileSync(lockfilePath, "utf-8"), [
+        "examples/vite-react",
+        "examples/tanstack-start",
+      ])
+    );
     for (const application of ["vite-react", "tanstack-start"]) {
-      for (const lockfile of lockfiles) {
-        lockfile.deleteIn(["importers", `examples/${application}`]);
-      }
       rmSync(path.join(consumer, "examples", application, "package.json"));
       rmSync(path.join(consumer, "examples", application, "node_modules"), {
         recursive: true,
         force: true,
       });
     }
-    writeFileSync(
-      lockfilePath,
-      lockfiles.map((lockfile) => lockfile.toString()).join("")
-    );
     writeFileSync(
       path.join(consumer, "package.json"),
       JSON.stringify({
