@@ -98,7 +98,25 @@ if (failure?._tag === "NotFound") {
 
 In Effect code, use `findDeclaredError(error, tag)` to get an Effect Option for one tagged failure. Use `matchDeclaredError(error, handlers, orElse)` to handle selected tags. The fallback receives the original error for unmatched tags, defects, interruptions, composite Causes, and other errors.
 
-Pass `retryExecutionError({ shouldRetry, maxRetries })` as the TanStack `retry` predicate. `shouldRetry` receives the single typed failure and the zero-based failure count. The default limit is three retries. The predicate stops on defects, interrupts, composite Causes, and unwrapped errors.
+Pass `retryExecutionError({ shouldRetry, maxRetries })` as the TanStack `retry` predicate. `shouldRetry` receives the single typed failure and the zero-based failure count. Omit it to use `isRetryableFailure`, which accepts RPC and HTTP transport failures, timeouts, and HTTP 408, 429, and 5xx responses, and rejects declared errors. The default limit is three retries. The predicate stops on defects, interrupts, composite Causes, and unwrapped errors.
+
+To retry a declared error of your own as well, keep the transient rule inside `shouldRetry`. In this fragment, `RetryLater` is a tagged error that the contract declares.
+
+```ts
+import {
+  isRetryableFailure,
+  retryExecutionError,
+} from "@ueberbrot/effect-api-query";
+import { Schema } from "effect";
+
+const retry = retryExecutionError({
+  maxRetries: 2,
+  shouldRetry: (failure) =>
+    Schema.is(RetryLater)(failure) || isRetryableFailure(failure),
+});
+```
+
+To show a retry button, pass the result of `getDeclaredError` to `isRetryableFailure`.
 
 ## Assemble contract-associated policies
 

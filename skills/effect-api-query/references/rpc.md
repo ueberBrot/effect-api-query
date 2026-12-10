@@ -4,7 +4,10 @@ The example needs a server at `http://localhost:3000/rpc` that implements the sa
 
 ```ts
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
-import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
+import {
+  createRpcQueryUtils,
+  retryExecutionError,
+} from "@ueberbrot/effect-api-query";
 import { Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { Rpc, RpcClient, RpcGroup, RpcSerialization } from "effect/rpc";
@@ -33,7 +36,9 @@ const protocol = RpcClient.layerProtocolHttp({
 }).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]));
 
 export const rpc = createRpcQueryUtils(AppRpcs, { layer: protocol });
-export const queryClient = new QueryClient();
+export const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: retryExecutionError() } },
+});
 
 export async function loadUserName(id: number) {
   const input = { id };

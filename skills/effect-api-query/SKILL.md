@@ -94,6 +94,8 @@ The installed package manifest gives the version and peer ranges. To choose depe
 
 Import the factories from `@ueberbrot/effect-api-query` and create one Layer-owned utility tree at module level, with the QueryClient beside it. Pass the whole contract that the backend serves: merge RPC domain groups with `UsersRpcs.merge(OrdersRpcs)`, or add every group to one `HttpApi`. Dotted RPC tags and HTTP groups become nested leaves, such as `rpc.users.get` and `http.orders.list`. Create another tree only for another endpoint or service. Keep contract identifiers literal.
 
+Create the QueryClient with `defaultOptions: { queries: { retry: retryExecutionError() } }`. In the browser, TanStack retries every failed query three times by default; `retryExecutionError()` retries only transient transport failures, so a declared error such as `NotFound` shows at once. To retry your own errors as well, call `isRetryableFailure` inside `shouldRetry` ([execution failures](references/cache-workflows.md#classify-execution-failures)).
+
 | Contract | Factory call | The Layer provides | Setup |
 | --- | --- | --- | --- |
 | Effect RPC group | `createRpcQueryUtils(AppRpcs, { layer })` | `RpcClient.Protocol`, client middleware, payload Schema services | [RPC](references/rpc.md) |

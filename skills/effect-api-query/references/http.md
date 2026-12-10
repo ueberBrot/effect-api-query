@@ -4,7 +4,10 @@ To run this example, serve the same API at `http://localhost:3000`. The module c
 
 ```ts
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
-import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";
+import {
+  createHttpApiQueryUtils,
+  retryExecutionError,
+} from "@ueberbrot/effect-api-query";
 import { Schema } from "effect";
 import { FetchHttpClient, Multipart } from "effect/http";
 import {
@@ -48,7 +51,9 @@ export const http = createHttpApiQueryUtils(AppApi, {
   layer: FetchHttpClient.layer,
 });
 
-export const queryClient = new QueryClient();
+export const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: retryExecutionError() } },
+});
 
 export async function loadUser(id: number) {
   const input = { params: { id } };
