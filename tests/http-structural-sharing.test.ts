@@ -1,16 +1,11 @@
 import { expect, it } from "@effect/vitest";
 import { QueryClient, QueryObserver } from "@tanstack/query-core";
 import { Effect, Schema } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import {
-  HttpApi,
-  HttpApiClient,
-  HttpApiEndpoint,
-  HttpApiGroup,
-} from "effect/http-api";
+import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
 import { configureUtils, createHttpApiQueryUtils } from "#effect-api-query";
 
+import { makeStubHttpClient } from "./fixtures/http-client";
 import {
   shareMetadataSnapshot,
   Snapshot,
@@ -29,32 +24,24 @@ it.effect(
   () =>
     Effect.gen(function* shareRichMetadata() {
       let revision = 1;
-      const client = yield* HttpApiClient.makeWith(api, {
-        baseUrl: "https://example.test",
-        httpClient: HttpClient.make((request) =>
-          Effect.sync(() =>
-            HttpClientResponse.fromWeb(
-              request,
-              Response.json(
-                {
-                  revision,
-                  readings: [
-                    {
-                      id: 1,
-                      observedAt: "2026-01-01T00:00:00.000Z",
-                      values: [["temperature", 20]],
-                      labels: ["indoor"],
-                      note: "calibrated",
-                      attachment: null,
-                    },
-                  ],
-                },
-                { headers: { etag: `revision-${revision}` } }
-              )
-            )
-          )
-        ),
-      });
+      const client = yield* makeStubHttpClient(api, () =>
+        Response.json(
+          {
+            revision,
+            readings: [
+              {
+                id: 1,
+                observedAt: "2026-01-01T00:00:00.000Z",
+                values: [["temperature", 20]],
+                labels: ["indoor"],
+                note: "calibrated",
+                attachment: null,
+              },
+            ],
+          },
+          { headers: { etag: `revision-${revision}` } }
+        )
+      );
       const base = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["metadata-sharing"],

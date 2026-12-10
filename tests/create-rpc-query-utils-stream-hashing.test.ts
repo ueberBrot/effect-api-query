@@ -8,10 +8,8 @@ import {
 } from "@tanstack/query-core";
 import type { QueryFunction, QueryKey } from "@tanstack/query-core";
 import { Effect, Predicate, Schema, Stream } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
 import {
   HttpApi,
-  HttpApiClient,
   HttpApiEndpoint,
   HttpApiGroup,
   HttpApiSchema,
@@ -26,6 +24,7 @@ import {
 
 import { captureFailure } from "./fixtures/async";
 import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
+import { makeStubHttpClient } from "./fixtures/http-client";
 
 const cases = (["global", "prefix"] as const).flatMap((hashing) =>
   (["native", "custom"] as const).flatMap((initialHash) =>
@@ -279,19 +278,13 @@ describe.each(foreignCases)(
             })
           )
         );
-        const httpClient = yield* HttpApiClient.makeWith(api, {
-          baseUrl: "https://example.test",
-          httpClient: HttpClient.make((request) =>
-            Effect.succeed(
-              HttpClientResponse.fromWeb(
-                request,
-                new Response("data: 2\n\n", {
-                  headers: { "content-type": "text/event-stream" },
-                })
-              )
-            )
-          ),
-        });
+        const httpClient = yield* makeStubHttpClient(
+          api,
+          () =>
+            new Response("data: 2\n\n", {
+              headers: { "content-type": "text/event-stream" },
+            })
+        );
         const http = createHttpApiQueryUtils(api, {
           client: httpClient,
           keyPrefix: ["stream-hashing"],
@@ -349,19 +342,11 @@ describe.each(cases)(
           )
         );
         let executions = 0;
-        const client = yield* HttpApiClient.makeWith(api, {
-          baseUrl: "https://example.test",
-          httpClient: HttpClient.make((request) => {
-            executions += 1;
-            return Effect.succeed(
-              HttpClientResponse.fromWeb(
-                request,
-                new Response("data: 2\n\n", {
-                  headers: { "content-type": "text/event-stream" },
-                })
-              )
-            );
-          }),
+        const client = yield* makeStubHttpClient(api, () => {
+          executions += 1;
+          return new Response("data: 2\n\n", {
+            headers: { "content-type": "text/event-stream" },
+          });
         });
         const http = createHttpApiQueryUtils(api, {
           client,
@@ -514,19 +499,11 @@ describe.each(defaultHashCases)(
               })
             )
           );
-          const httpClient = yield* HttpApiClient.makeWith(api, {
-            baseUrl: "https://example.test",
-            httpClient: HttpClient.make((request) => {
-              executions += 1;
-              return Effect.succeed(
-                HttpClientResponse.fromWeb(
-                  request,
-                  new Response("data: 2\n\n", {
-                    headers: { "content-type": "text/event-stream" },
-                  })
-                )
-              );
-            }),
+          const httpClient = yield* makeStubHttpClient(api, () => {
+            executions += 1;
+            return new Response("data: 2\n\n", {
+              headers: { "content-type": "text/event-stream" },
+            });
           });
           const http = createHttpApiQueryUtils(api, {
             client: httpClient,

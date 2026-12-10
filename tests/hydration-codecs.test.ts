@@ -9,10 +9,8 @@ import {
   SchemaTransformation,
   Stream,
 } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
 import {
   HttpApi,
-  HttpApiClient,
   HttpApiEndpoint,
   HttpApiGroup,
   HttpApiSchema,
@@ -34,6 +32,7 @@ import {
 } from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
+import { makeStubHttpClient } from "./fixtures/http-client";
 import { Profile } from "./types/docs-hydration-rich.ts";
 import { Cursor, HistoryElement } from "./types/docs-hydration-views.ts";
 
@@ -292,19 +291,11 @@ it.effect(
           HttpApiEndpoint.get("read", "/profile", { success })
         )
       );
-      const client = yield* HttpApiClient.makeWith(api, {
-        baseUrl: "https://example.test",
-        httpClient: HttpClient.make((request) =>
-          Effect.succeed(
-            HttpClientResponse.fromWeb(
-              request,
-              Response.json(Schema.encodeSync(Profile)(profile), {
-                headers: { "x-version": "7", etag: "public" },
-              })
-            )
-          )
-        ),
-      });
+      const client = yield* makeStubHttpClient(api, () =>
+        Response.json(Schema.encodeSync(Profile)(profile), {
+          headers: { "x-version": "7", etag: "public" },
+        })
+      );
       const http = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["registry"],

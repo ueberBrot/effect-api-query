@@ -1,10 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
 import { QueryClient, QueryObserver } from "@tanstack/query-core";
 import { Deferred, Effect, Schema, Stream } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
 import {
   HttpApi,
-  HttpApiClient,
   HttpApiEndpoint,
   HttpApiGroup,
   HttpApiSchema,
@@ -19,6 +17,7 @@ import {
 
 import { captureFailure } from "./fixtures/async";
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
+import { makeStubHttpClient } from "./fixtures/http-client";
 import { waitForQueryState } from "./fixtures/query-cache";
 
 describe.each(["rpc", "http"] as const)("publication adapter %s", (adapter) => {
@@ -43,22 +42,16 @@ describe.each(["rpc", "http"] as const)("publication adapter %s", (adapter) => {
             })
           )
         );
-        const httpClient = yield* HttpApiClient.makeWith(api, {
-          baseUrl: "https://example.test",
-          httpClient: HttpClient.make((request) =>
-            Effect.succeed(
-              HttpClientResponse.fromWeb(
-                request,
-                new Response(
-                  "data: 1\n\ndata: 2\n\ndata: 3\n\ndata: 4\n\ndata: 5\n\ndata: 6\n\n",
-                  {
-                    headers: { "content-type": "text/event-stream" },
-                  }
-                )
-              )
+        const httpClient = yield* makeStubHttpClient(
+          api,
+          () =>
+            new Response(
+              "data: 1\n\ndata: 2\n\ndata: 3\n\ndata: 4\n\ndata: 5\n\ndata: 6\n\n",
+              {
+                headers: { "content-type": "text/event-stream" },
+              }
             )
-          ),
-        });
+        );
         const http = createHttpApiQueryUtils(api, {
           client: httpClient,
           keyPrefix: ["publication"],

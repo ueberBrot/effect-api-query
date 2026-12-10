@@ -14,10 +14,8 @@ import {
   Stream,
 } from "effect";
 import { Sse } from "effect/encoding";
-import { HttpClient, HttpClientResponse } from "effect/http";
 import {
   HttpApi,
-  HttpApiClient,
   HttpApiEndpoint,
   HttpApiGroup,
   HttpApiMiddleware,
@@ -39,7 +37,10 @@ import {
 } from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
-import { makeUnusedHttpClient } from "./fixtures/http-client.ts";
+import {
+  makeStubHttpClient,
+  makeUnusedHttpClient,
+} from "./fixtures/http-client.ts";
 import { Profile } from "./types/docs-hydration-rich.ts";
 import { Cursor } from "./types/docs-hydration-views.ts";
 
@@ -90,12 +91,6 @@ const roundTripJson = Effect.fnUntraced(function* roundTripJson(
   const decoded = yield* registry.decodeQueries(wire.queries);
   hydrate(browser, { ...wire, queries: decoded });
 });
-
-const dummyHttpClient = HttpClient.make((request) =>
-  Effect.succeed(
-    HttpClientResponse.fromWeb(request, new Response(null, { status: 204 }))
-  )
-);
 
 class DecodeSvc extends Context.Service<DecodeSvc, { readonly tag: string }>()(
   "ComposeDecodeSvc"
@@ -404,10 +399,10 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           })
         )
       );
-      const client = yield* HttpApiClient.makeWith(api, {
-        baseUrl: "https://example.test",
-        httpClient: dummyHttpClient,
-      });
+      const client = yield* makeStubHttpClient(
+        api,
+        () => new Response(null, { status: 204 })
+      );
       const { read } = createHttpApiQueryUtils(api, { client }).values;
       const queryKey = read.queryKey();
       const metadataKey = read.metadataKey();
@@ -443,18 +438,9 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
             })
           )
         );
-        const httpClient = HttpClient.make((request) =>
-          Effect.succeed(
-            HttpClientResponse.fromWeb(
-              request,
-              Response.json({ id: 1, flag: true }, { status: 201 })
-            )
-          )
+        const client = yield* makeStubHttpClient(api, () =>
+          Response.json({ id: 1, flag: true }, { status: 201 })
         );
-        const client = yield* HttpApiClient.makeWith(api, {
-          baseUrl: "https://example.test",
-          httpClient,
-        });
         const { read } = createHttpApiQueryUtils(api, { client }).values;
         const query = read.queryOptions();
         const metadata = read.metadataOptions();
@@ -496,10 +482,10 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
             })
           )
         );
-        const client = yield* HttpApiClient.makeWith(api, {
-          baseUrl: "https://example.test",
-          httpClient: dummyHttpClient,
-        });
+        const client = yield* makeStubHttpClient(
+          api,
+          () => new Response(null, { status: 204 })
+        );
         const key = createHttpApiQueryUtils(api, {
           client,
         }).values.read.metadataKey();
@@ -589,10 +575,10 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
             })
           )
         );
-        const client = yield* HttpApiClient.makeWith(api, {
-          baseUrl: "https://example.test",
-          httpClient: dummyHttpClient,
-        });
+        const client = yield* makeStubHttpClient(
+          api,
+          () => new Response(null, { status: 204 })
+        );
         const { single, multiple } = createHttpApiQueryUtils(api, {
           client,
         }).values;
@@ -642,10 +628,10 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           })
         )
       );
-      const client = yield* HttpApiClient.makeWith(api, {
-        baseUrl: "https://example.test",
-        httpClient: dummyHttpClient,
-      });
+      const client = yield* makeStubHttpClient(
+        api,
+        () => new Response(null, { status: 204 })
+      );
       const { ndjson, sse } = createHttpApiQueryUtils(api, { client }).values;
       const server = new QueryClient();
       const browser = new QueryClient();
@@ -696,10 +682,10 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           })
         )
       );
-      const client = yield* HttpApiClient.makeWith(api, {
-        baseUrl: "https://example.test",
-        httpClient: dummyHttpClient,
-      });
+      const client = yield* makeStubHttpClient(
+        api,
+        () => new Response(null, { status: 204 })
+      );
       const { watch } = createHttpApiQueryUtils(api, { client }).events;
       const live = watch.liveKey();
       const streamed = watch.streamedKey({ maxChunks: 3 });
@@ -1081,20 +1067,12 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           ],
         ]);
 
-        const client = yield* HttpApiClient.makeWith(api, {
-          baseUrl: "https://example.test",
-          httpClient: HttpClient.make((request) => {
-            const { pathname } = new URL(request.url);
-            const build = responses.get(pathname);
-            return Effect.succeed(
-              HttpClientResponse.fromWeb(
-                request,
-                build === undefined
-                  ? new Response(null, { status: 404 })
-                  : build()
-              )
-            );
-          }),
+        const client = yield* makeStubHttpClient(api, (request) => {
+          const { pathname } = new URL(request.url);
+          const build = responses.get(pathname);
+          return build === undefined
+            ? new Response(null, { status: 404 })
+            : build();
         });
 
         const http = createHttpApiQueryUtils(api, { client });
@@ -1264,10 +1242,10 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           )
         );
 
-        const client = yield* HttpApiClient.makeWith(api, {
-          baseUrl: "https://example.test",
-          httpClient: dummyHttpClient,
-        });
+        const client = yield* makeStubHttpClient(
+          api,
+          () => new Response(null, { status: 204 })
+        );
         const http = createHttpApiQueryUtils(api, { client });
         const registry = createContractHydrationRegistry(api, {
           views: { metadata: { headers: ["x-source", "etag"] } },
@@ -1365,10 +1343,10 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
             HttpApiEndpoint.get("get", "/items", { success: Schema.String })
           )
         );
-        const client = yield* HttpApiClient.makeWith(api, {
-          baseUrl: "https://example.test",
-          httpClient: dummyHttpClient,
-        });
+        const client = yield* makeStubHttpClient(
+          api,
+          () => new Response(null, { status: 204 })
+        );
         const http = createHttpApiQueryUtils(api, { client });
         const registry = createContractHydrationRegistry(api, {
           paths: {
@@ -1847,10 +1825,10 @@ describe("composable createHydrationRegistry", () => {
         const extraClient = yield* makeRpcTestClient(extraGroup, {
           "extra.read": () => Effect.succeed("extra-val"),
         });
-        const httpClient = yield* HttpApiClient.makeWith(httpApi, {
-          baseUrl: "https://example.test",
-          httpClient: dummyHttpClient,
-        });
+        const httpClient = yield* makeStubHttpClient(
+          httpApi,
+          () => new Response(null, { status: 204 })
+        );
 
         const runtime = ManagedRuntime.make(
           Layer.succeed(DecodeSvc, { tag: "ok" })
@@ -2064,18 +2042,10 @@ describe("composable createHydrationRegistry", () => {
             })
           )
         );
-        const httpClient = HttpClient.make((request) =>
-          Effect.succeed(
-            HttpClientResponse.fromWeb(
-              request,
-              new Response(null, { status: 204 })
-            )
-          )
+        const client = yield* makeStubHttpClient(
+          api,
+          () => new Response(null, { status: 204 })
         );
-        const client = yield* HttpApiClient.makeWith(api, {
-          baseUrl: "https://example.test",
-          httpClient,
-        });
         const http = createHttpApiQueryUtils(api, { client });
         const registry = createContractHydrationRegistry(api, {
           views: { metadata: { headers: [] } },
@@ -2178,25 +2148,16 @@ describe("composable createHydrationRegistry", () => {
             HttpApiEndpoint.get("other", "/other", { success: Schema.String })
           )
         );
-        const httpClient = HttpClient.make((request) =>
-          Effect.succeed(
-            HttpClientResponse.fromWeb(
-              request,
-              Response.json("doc-body", {
-                headers: {
-                  etag: '"v1"',
-                  "x-public": "visible",
-                  "set-cookie": "session=secret-cookie",
-                  "x-internal-token": "server-only-secret",
-                },
-              })
-            )
-          )
+        const client = yield* makeStubHttpClient(api, () =>
+          Response.json("doc-body", {
+            headers: {
+              etag: '"v1"',
+              "x-public": "visible",
+              "set-cookie": "session=secret-cookie",
+              "x-internal-token": "server-only-secret",
+            },
+          })
         );
-        const client = yield* HttpApiClient.makeWith(api, {
-          baseUrl: "https://example.test",
-          httpClient,
-        });
         const http = createHttpApiQueryUtils(api, { client });
         const defaultRegistry = createContractHydrationRegistry(api);
         const allowlistedRegistry = createContractHydrationRegistry(api, {
@@ -2368,10 +2329,10 @@ describe("composable createHydrationRegistry", () => {
           )
         );
 
-        const client = yield* HttpApiClient.makeWith(api, {
-          baseUrl: "https://example.test",
-          httpClient: dummyHttpClient,
-        });
+        const client = yield* makeStubHttpClient(
+          api,
+          () => new Response(null, { status: 204 })
+        );
         const http = createHttpApiQueryUtils(api, { client });
         const registry = createContractHydrationRegistry(api);
         const server = new QueryClient();

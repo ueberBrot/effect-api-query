@@ -1,13 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { QueryClient } from "@tanstack/query-core";
 import { Effect, Redacted, Schema } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import {
-  HttpApi,
-  HttpApiClient,
-  HttpApiEndpoint,
-  HttpApiGroup,
-} from "effect/http-api";
+import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import { Rpc, RpcGroup } from "effect/rpc";
 
 import {
@@ -17,7 +11,10 @@ import {
 import type { RunPromiseExit } from "#effect-api-query";
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
-import { makeUnusedHttpClient } from "./fixtures/http-client";
+import {
+  makeStubHttpClient,
+  makeUnusedHttpClient,
+} from "./fixtures/http-client";
 
 it.effect(
   "shares RPC declaration analysis without reusing clients, runners or key encoders",
@@ -94,14 +91,7 @@ it.effect(
       const api = HttpApi.make("shared").add(group);
       const otherApi = HttpApi.make("other").add(group);
       const makeClient = (value: string) =>
-        HttpApiClient.makeWith(api, {
-          baseUrl: "https://example.test",
-          httpClient: HttpClient.make((request) =>
-            Effect.succeed(
-              HttpClientResponse.fromWeb(request, Response.json(value))
-            )
-          ),
-        });
+        makeStubHttpClient(api, () => Response.json(value));
       const firstClient = yield* makeClient("first");
       const secondClient = yield* makeClient("second");
       const first = createHttpApiQueryUtils(api, {

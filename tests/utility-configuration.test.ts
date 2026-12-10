@@ -1,10 +1,8 @@
 import { expect, it } from "@effect/vitest";
 import { QueryClient, skipToken } from "@tanstack/query-core";
 import { Effect, Schema, Stream } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
 import {
   HttpApi,
-  HttpApiClient,
   HttpApiEndpoint,
   HttpApiGroup,
   HttpApiSchema,
@@ -21,6 +19,10 @@ import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
 import { captureFailure } from "./fixtures/async";
 import { group, makeClient, makeRpcTestClient } from "./fixtures/effect-rpc";
+import {
+  makeStubHttpClient,
+  makeUnusedHttpClient,
+} from "./fixtures/http-client";
 
 it.effect("applies root, branch, leaf, and local query defaults in order", () =>
   Effect.gen(function* appliesDefaults() {
@@ -302,20 +304,14 @@ it.effect(
       );
       const sseBody =
         "event: state\n\nevent: state\ndata: one\n\nevent: state\ndata: two\n\n";
-      const client = yield* HttpApiClient.makeWith(api, {
-        baseUrl: "https://example.test",
-        httpClient: HttpClient.make((request) =>
-          Effect.succeed(
-            HttpClientResponse.fromWeb(
-              request,
-              new Response(sseBody, {
-                headers: { "content-type": "text/event-stream" },
-                status: 200,
-              })
-            )
-          )
-        ),
-      });
+      const client = yield* makeStubHttpClient(
+        api,
+        () =>
+          new Response(sseBody, {
+            headers: { "content-type": "text/event-stream" },
+            status: 200,
+          })
+      );
       const base = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["configured-sse"],
@@ -522,11 +518,7 @@ it.effect(
           HttpApiEndpoint.get("toString", "/name", { success: Schema.Int })
         )
       );
-      const client = yield* HttpApiClient.makeWith(api, {
-        httpClient: HttpClient.make(() =>
-          Effect.die("Unexpected HTTP request")
-        ),
-      });
+      const client = yield* makeUnusedHttpClient(api);
       const base = createHttpApiQueryUtils(api, { client });
       const policy = defineHttpApiPolicy(api, {
         paths: {

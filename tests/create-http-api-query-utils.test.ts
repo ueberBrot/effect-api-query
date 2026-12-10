@@ -33,7 +33,10 @@ import {
 import { acquireQueryOwner } from "#effect-api-query/advanced";
 
 import { captureFailure } from "./fixtures/async";
-import { makeUnusedHttpClient } from "./fixtures/http-client";
+import {
+  makeStubHttpClient,
+  makeUnusedHttpClient,
+} from "./fixtures/http-client";
 
 const Api = HttpApi.make("test").add(
   HttpApiGroup.make("users").add(
@@ -424,17 +427,9 @@ describe(createHttpApiQueryUtils, () => {
       )
     );
     const client = Effect.runSync(
-      HttpApiClient.makeWith(api, {
-        baseUrl: "https://example.test",
-        httpClient: HttpClient.make((request) =>
-          Effect.succeed(
-            HttpClientResponse.fromWeb(
-              request,
-              Response.json(request.url.endsWith("/one") ? "one" : "healthy")
-            )
-          )
-        ),
-      })
+      makeStubHttpClient(api, (request) =>
+        Response.json(request.url.endsWith("/one") ? "one" : "healthy")
+      )
     );
     const read = vi.spyOn(client["users.v1"], "read.one");
     const health = vi.spyOn(client, "health.check");

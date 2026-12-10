@@ -29,6 +29,7 @@ import type { RunPromiseExit } from "#effect-api-query";
 import { prepareInput } from "#effect-api-query/advanced";
 
 import { captureFailure } from "./fixtures/async";
+import { makeStubHttpClient } from "./fixtures/http-client";
 
 const BufferedApi = HttpApi.make("buffered").add(
   HttpApiGroup.make("responses").add(
@@ -193,14 +194,7 @@ describe("HTTP execution", () => {
       )
     );
     const readyClient = await Effect.runPromise(
-      HttpApiClient.makeWith(api, {
-        baseUrl: "https://example.test",
-        httpClient: HttpClient.make((request) =>
-          Effect.succeed(
-            HttpClientResponse.fromWeb(request, Response.json(request.url))
-          )
-        ),
-      })
+      makeStubHttpClient(api, (request) => Response.json(request.url))
     );
     interface Receiver {
       readonly delegate: typeof readyClient.grouped.read;
@@ -292,17 +286,7 @@ describe("HTTP execution", () => {
       )
     );
     const client = await Effect.runPromise(
-      HttpApiClient.makeWith(api, {
-        baseUrl: "https://example.test",
-        httpClient: HttpClient.make((request) =>
-          Effect.succeed(
-            HttpClientResponse.fromWeb(
-              request,
-              Response.json("denied", { status: 403 })
-            )
-          )
-        ),
-      })
+      makeStubHttpClient(api, () => Response.json("denied", { status: 403 }))
     );
     const runPromiseExit: RunPromiseExit<ErrorTranslation> = async (
       effect,
@@ -336,36 +320,18 @@ describe("HTTP execution", () => {
     "preserves decoded text, bytes, and header-wrapped values for %s execution",
     async (operation) => {
       const client = await Effect.runPromise(
-        HttpApiClient.makeWith(BufferedApi, {
-          baseUrl: "https://example.test",
-          httpClient: HttpClient.make((request) => {
-            if (request.url.endsWith("/text")) {
-              return Effect.succeed(
-                HttpClientResponse.fromWeb(
-                  request,
-                  new Response("hello", {
-                    headers: { "content-type": "text/plain" },
-                  })
-                )
-              );
-            }
-            if (request.url.endsWith("/bytes")) {
-              return Effect.succeed(
-                HttpClientResponse.fromWeb(
-                  request,
-                  new Response(new Uint8Array([0, 128, 255]), {
-                    headers: { "content-type": "application/octet-stream" },
-                  })
-                )
-              );
-            }
-            return Effect.succeed(
-              HttpClientResponse.fromWeb(
-                request,
-                Response.json("42", { headers: { "x-version": "7" } })
-              )
-            );
-          }),
+        makeStubHttpClient(BufferedApi, (request) => {
+          if (request.url.endsWith("/text")) {
+            return new Response("hello", {
+              headers: { "content-type": "text/plain" },
+            });
+          }
+          if (request.url.endsWith("/bytes")) {
+            return new Response(new Uint8Array([0, 128, 255]), {
+              headers: { "content-type": "application/octet-stream" },
+            });
+          }
+          return Response.json("42", { headers: { "x-version": "7" } });
         })
       );
       const utils = createHttpApiQueryUtils(BufferedApi, {
@@ -640,14 +606,7 @@ describe("HTTP execution", () => {
       )
     );
     const baseClient = await Effect.runPromise(
-      HttpApiClient.makeWith(api, {
-        baseUrl: "https://example.test",
-        httpClient: HttpClient.make((request) =>
-          Effect.succeed(
-            HttpClientResponse.fromWeb(request, Response.json("bound-receiver"))
-          )
-        ),
-      })
+      makeStubHttpClient(api, () => Response.json("bound-receiver"))
     );
     let observedReceiver: unknown;
     const items = {

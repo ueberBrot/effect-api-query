@@ -1,13 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { QueryClient, skipToken } from "@tanstack/query-core";
 import { Cause, Effect, Exit, Option, Schema, Stream } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import {
-  HttpApi,
-  HttpApiClient,
-  HttpApiEndpoint,
-  HttpApiGroup,
-} from "effect/http-api";
+import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import { Rpc, RpcGroup } from "effect/rpc";
 
 import {
@@ -26,6 +20,7 @@ import {
 import { consumeEvents, prepareInput } from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
+import { makeStubHttpClient } from "./fixtures/http-client";
 
 const group = RpcGroup.make(
   Rpc.make("users.read", { payload: { id: Schema.Int }, success: Schema.Int }),
@@ -528,19 +523,13 @@ it.effect("reuses HTTP preparation for buffered and metadata views", () =>
         })
       )
     );
-    const client = yield* HttpApiClient.makeWith(api, {
-      baseUrl: "https://example.test",
-      httpClient: HttpClient.make((request) =>
-        Effect.succeed(
-          HttpClientResponse.fromWeb(
-            request,
-            new Response(request.url.split("/").at(-1), {
-              headers: { "content-type": "application/json" },
-            })
-          )
-        )
-      ),
-    });
+    const client = yield* makeStubHttpClient(
+      api,
+      (request) =>
+        new Response(request.url.split("/").at(-1), {
+          headers: { "content-type": "application/json" },
+        })
+    );
     let encoded = 0;
     const http = createHttpApiQueryUtils(api, {
       client,

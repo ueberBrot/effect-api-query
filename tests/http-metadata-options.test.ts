@@ -18,6 +18,7 @@ import { describe, expect } from "vite-plus/test";
 
 import { configureUtils, createHttpApiQueryUtils } from "#effect-api-query";
 
+import { makeStubHttpClient } from "./fixtures/http-client";
 import { waitForQueryState } from "./fixtures/query-cache.ts";
 
 const api = HttpApi.make("metadata-options").add(
@@ -38,25 +39,17 @@ describe.each([
     Effect.gen(function* preserveRawMetadataHeaders() {
       let etag = "first";
       let title = "document";
-      const client = yield* HttpApiClient.makeWith(api, {
-        baseUrl: "https://example.test",
-        httpClient: HttpClient.make((request) =>
-          Effect.sync(() =>
-            HttpClientResponse.fromWeb(
-              request,
-              Response.json(
-                { title },
-                {
-                  headers: [
-                    ["__proto__", "raw header"],
-                    ["etag", etag],
-                  ],
-                }
-              )
-            )
-          )
-        ),
-      });
+      const client = yield* makeStubHttpClient(api, () =>
+        Response.json(
+          { title },
+          {
+            headers: [
+              ["__proto__", "raw header"],
+              ["etag", etag],
+            ],
+          }
+        )
+      );
       const {
         documents: { read },
       } = createHttpApiQueryUtils(api, { client });
@@ -164,20 +157,9 @@ it.effect(
   "keeps initial, hydrated, manual and selected metadata data application-owned",
   () =>
     Effect.gen(function* preserveApplicationOwnedMetadata() {
-      const client = yield* HttpApiClient.makeWith(api, {
-        baseUrl: "https://example.test",
-        httpClient: HttpClient.make((request) =>
-          Effect.succeed(
-            HttpClientResponse.fromWeb(
-              request,
-              Response.json(
-                { title: "fetched" },
-                { headers: { etag: "server" } }
-              )
-            )
-          )
-        ),
-      });
+      const client = yield* makeStubHttpClient(api, () =>
+        Response.json({ title: "fetched" }, { headers: { etag: "server" } })
+      );
       const http = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["ownership"],
@@ -390,17 +372,9 @@ describe.each([
   ({ mode, source }) => {
     it.effect("freezes imperative and cached results with their policy", () =>
       Effect.gen(function* retainInterceptedMetadataPolicy() {
-        const client = yield* HttpApiClient.makeWith(api, {
-          baseUrl: "https://example.test",
-          httpClient: HttpClient.make((request) =>
-            Effect.succeed(
-              HttpClientResponse.fromWeb(
-                request,
-                Response.json({ title: "fetched" })
-              )
-            )
-          ),
-        });
+        const client = yield* makeStubHttpClient(api, () =>
+          Response.json({ title: "fetched" })
+        );
         const http = createHttpApiQueryUtils(api, {
           client,
           keyPrefix: ["intercepted-metadata"],

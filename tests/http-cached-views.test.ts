@@ -9,7 +9,7 @@ import {
   Schema,
   SchemaTransformation,
 } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import { HttpClient } from "effect/http";
 import {
   HttpApi,
   HttpApiClient,
@@ -27,6 +27,7 @@ import {
 } from "#effect-api-query";
 
 import { captureFailure } from "./fixtures/async.ts";
+import { makeStubHttpClient } from "./fixtures/http-client";
 import { waitForQueryState } from "./fixtures/query-cache.ts";
 
 const UndefinedValue = Schema.Null.pipe(
@@ -57,13 +58,6 @@ const api = HttpApi.make("cached-views").add(
     })
   )
 );
-const makeClient = (response: () => Response) =>
-  HttpApiClient.makeWith(api, {
-    baseUrl: "https://example.test",
-    httpClient: HttpClient.make((request) =>
-      Effect.succeed(HttpClientResponse.fromWeb(request, response()))
-    ),
-  });
 const sse = (body: string, headers = {}) =>
   new Response(body, {
     headers: { "content-type": "text/event-stream", ...headers },
@@ -73,7 +67,7 @@ it.effect(
   "caches decoded SSE views and preserves declared header wrappers",
   () =>
     Effect.gen(function* cacheDecodedSseViews() {
-      const client = yield* makeClient(() =>
+      const client = yield* makeStubHttpClient(api, () =>
         sse("data: 1\n\ndata: null\n\n", { "x-version": "4" })
       );
       const http = createHttpApiQueryUtils(api, {
@@ -101,7 +95,7 @@ it.effect(
           async () => await queryClient.query(http.items.watch.liveOptions())
         )
       ).toBeNull();
-      const wrapped = yield* makeClient(() =>
+      const wrapped = yield* makeStubHttpClient(api, () =>
         sse("data: 3\n\ndata: 7\n\n", { "x-version": "4" })
       );
       const wrappedHttp = createHttpApiQueryUtils(api, {
@@ -134,7 +128,7 @@ it.effect(
 
 it.effect("normalizes HTTP SSE decoder policies in cache keys", () =>
   Effect.gen(function* normalizeSseDecoderKeys() {
-    const client = yield* makeClient(() => sse("data: 1\n\n"));
+    const client = yield* makeStubHttpClient(api, () => sse("data: 1\n\n"));
     const http = createHttpApiQueryUtils(api, {
       client,
       keyPrefix: ["decoder-keys"],
@@ -162,7 +156,7 @@ it.effect(
   "reports invalid HTTP stream configuration with endpoint identity",
   () =>
     Effect.gen(function* reportInvalidStreamConfiguration() {
-      const client = yield* makeClient(() => sse("data: 1\n\n"));
+      const client = yield* makeStubHttpClient(api, () => sse("data: 1\n\n"));
       const http = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["invalid-stream-config"],
@@ -234,14 +228,9 @@ it.effect("dispatches empty named SSE events only when requested", () =>
         })
       )
     );
-    const client = yield* HttpApiClient.makeWith(eventApi, {
-      baseUrl: "https://example.test",
-      httpClient: HttpClient.make((request) =>
-        Effect.succeed(
-          HttpClientResponse.fromWeb(request, sse("event: complete\n\n"))
-        )
-      ),
-    });
+    const client = yield* makeStubHttpClient(eventApi, () =>
+      sse("event: complete\n\n")
+    );
     const http = createHttpApiQueryUtils(eventApi, {
       client,
       keyPrefix: ["empty-named-events"],
@@ -336,7 +325,7 @@ it.effect(
   "preserves cached HTTP history when another decoder policy fails",
   () =>
     Effect.gen(function* preserveHistoryAfterDecoderFailure() {
-      const client = yield* makeClient(() =>
+      const client = yield* makeStubHttpClient(api, () =>
         sse("data: 1\n\ndata: null\n\n", { "x-version": "4" })
       );
       const http = createHttpApiQueryUtils(api, {
@@ -357,7 +346,8 @@ it.effect(
             http.items.watch.streamedOptions({ maxChunks: "unbounded" })
           )
       );
-      const decoderClient = yield* makeClient(
+      const decoderClient = yield* makeStubHttpClient(
+        api,
         () =>
           new Response(
             new ReadableStream<Uint8Array>({
@@ -479,7 +469,7 @@ describe.each(
   ({ view, body, tag, published }) => {
     it.effect("preserves the failure and previously published data", () =>
       Effect.gen(function* preserveFailureAndPriorPublication() {
-        const client = yield* makeClient(() => sse(body));
+        const client = yield* makeStubHttpClient(api, () => sse(body));
         const http = createHttpApiQueryUtils(api, {
           client,
           keyPrefix: ["decode", view],
@@ -530,31 +520,24 @@ describe.each(["live", "streamed"] as const)(
         const finalized = yield* Deferred.make<boolean>();
         let signal: AbortSignal | undefined;
         let closed = 0;
-        const client = yield* HttpApiClient.makeWith(api, {
-          baseUrl: "https://example.test",
-          httpClient: HttpClient.make((request, _url, transportSignal) => {
+        const client = yield* makeStubHttpClient(
+          api,
+          (_request, transportSignal) => {
             signal = transportSignal;
-            return Effect.succeed(
-              HttpClientResponse.fromWeb(
-                request,
-                new Response(
-                  new ReadableStream<Uint8Array>({
-                    start(controller) {
-                      controller.enqueue(
-                        new TextEncoder().encode("data: 1\n\n")
-                      );
-                    },
-                    cancel() {
-                      closed += 1;
-                      Deferred.doneUnsafe(finalized, Exit.succeed(true));
-                    },
-                  }),
-                  { headers: { "content-type": "text/event-stream" } }
-                )
-              )
+            return new Response(
+              new ReadableStream<Uint8Array>({
+                start(controller) {
+                  controller.enqueue(new TextEncoder().encode("data: 1\n\n"));
+                },
+                cancel() {
+                  closed += 1;
+                  Deferred.doneUnsafe(finalized, Exit.succeed(true));
+                },
+              }),
+              { headers: { "content-type": "text/event-stream" } }
             );
-          }),
-        });
+          }
+        );
         const http = createHttpApiQueryUtils(api, {
           client,
           keyPrefix: ["cancel", view],
@@ -605,7 +588,7 @@ it.effect(
   () =>
     Effect.gen(function* captureImmutableMetadataWithNativeSharing() {
       let revision = 1;
-      const client = yield* makeClient(() =>
+      const client = yield* makeStubHttpClient(api, () =>
         Response.json("document", {
           status: 203,
           headers: {
@@ -665,7 +648,7 @@ it.effect(
 
 it.effect("freezes metadata after changing the prefix sharing policy", () =>
   Effect.gen(function* freezeMetadataAfterPolicyChange() {
-    const client = yield* makeClient(() =>
+    const client = yield* makeStubHttpClient(api, () =>
       Response.json("document", {
         status: 203,
         headers: { etag: "revision" },
@@ -714,43 +697,28 @@ describe.each(["global", "prefix"] as const)(
         const finalized = yield* Deferred.make<boolean>();
         let closed = 0;
         let reads = 0;
-        const client = yield* HttpApiClient.makeWith(api, {
-          baseUrl: "https://example.test",
-          httpClient: HttpClient.make((request) => {
-            if (request.url.endsWith("/read")) {
-              reads += 1;
-              return Effect.succeed(
-                HttpClientResponse.fromWeb(
-                  request,
-                  Response.json("server", {
-                    status: 203,
-                    headers: { etag: "server" },
-                  })
-                )
-              );
-            }
-            return Effect.succeed(
-              HttpClientResponse.fromWeb(
-                request,
-                new Response(
-                  new ReadableStream<Uint8Array>({
-                    start(controller) {
-                      controller.enqueue(
-                        new TextEncoder().encode("data: 1\n\n")
-                      );
-                    },
-                    cancel() {
-                      closed += 1;
-                      if (closed === 2) {
-                        Deferred.doneUnsafe(finalized, Exit.succeed(true));
-                      }
-                    },
-                  }),
-                  { headers: { "content-type": "text/event-stream" } }
-                )
-              )
-            );
-          }),
+        const client = yield* makeStubHttpClient(api, (request) => {
+          if (request.url.endsWith("/read")) {
+            reads += 1;
+            return Response.json("server", {
+              status: 203,
+              headers: { etag: "server" },
+            });
+          }
+          return new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                controller.enqueue(new TextEncoder().encode("data: 1\n\n"));
+              },
+              cancel() {
+                closed += 1;
+                if (closed === 2) {
+                  Deferred.doneUnsafe(finalized, Exit.succeed(true));
+                }
+              },
+            }),
+            { headers: { "content-type": "text/event-stream" } }
+          );
         });
         const http = createHttpApiQueryUtils(api, {
           client,
@@ -873,7 +841,7 @@ it.effect("clears seeded HTTP history before a reset refetch fails", () =>
     const started =
       yield* Deferred.make<ReadableStreamDefaultController<Uint8Array>>();
     let refetch = false;
-    const client = yield* makeClient(() => {
+    const client = yield* makeStubHttpClient(api, () => {
       if (!refetch) {
         return sse("data: 1\n\n");
       }
@@ -939,7 +907,7 @@ describe.each(["reset", "append", "replace"] as const)(
     it.effect("publishes bounded histories through refetch completion", () =>
       Effect.gen(function* retainBoundedHttpRefetchHistory() {
         let calls = 0;
-        const client = yield* makeClient(() => {
+        const client = yield* makeStubHttpClient(api, () => {
           calls += 1;
           return sse(
             calls === 1
@@ -1011,14 +979,9 @@ it.effect(
         )
       );
       let requests = 0;
-      const client = yield* HttpApiClient.makeWith(inputApi, {
-        baseUrl: "https://example.test",
-        httpClient: HttpClient.make((request) => {
-          requests += 1;
-          return Effect.succeed(
-            HttpClientResponse.fromWeb(request, sse("data: 1\n\n"))
-          );
-        }),
+      const client = yield* makeStubHttpClient(inputApi, () => {
+        requests += 1;
+        return sse("data: 1\n\n");
       });
       const http = createHttpApiQueryUtils(inputApi, {
         client,
@@ -1080,19 +1043,11 @@ it.effect(
           })
         )
       );
-      const client = yield* HttpApiClient.makeWith(eventApi, {
-        baseUrl: "https://example.test",
-        httpClient: HttpClient.make((request) =>
-          Effect.succeed(
-            HttpClientResponse.fromWeb(
-              request,
-              sse(
-                "event: state\n\nevent: state\ndata: one\n\nevent: state\ndata: two\n\n"
-              )
-            )
-          )
-        ),
-      });
+      const client = yield* makeStubHttpClient(eventApi, () =>
+        sse(
+          "event: state\n\nevent: state\ndata: one\n\nevent: state\ndata: two\n\n"
+        )
+      );
       const http = createHttpApiQueryUtils(eventApi, {
         client,
         keyPrefix: ["coalesced"],

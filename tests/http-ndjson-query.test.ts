@@ -8,10 +8,8 @@ import {
   Schema,
   SchemaTransformation,
 } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
 import {
   HttpApi,
-  HttpApiClient,
   HttpApiEndpoint,
   HttpApiGroup,
   HttpApiSchema,
@@ -26,6 +24,7 @@ import {
 import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
 import { captureFailure } from "./fixtures/async.ts";
+import { makeStubHttpClient } from "./fixtures/http-client";
 import { waitForQueryState } from "./fixtures/query-cache.ts";
 
 const Record = Schema.Struct({ id: Schema.FiniteFromString });
@@ -63,13 +62,6 @@ const ndjson = (chunks: readonly string[], headers = {}) =>
     }),
     { headers: { "content-type": "application/x-ndjson", ...headers } }
   );
-const makeClient = (response: () => Response) =>
-  HttpApiClient.makeWith(api, {
-    baseUrl: "https://example.test",
-    httpClient: HttpClient.make((request) =>
-      Effect.succeed(HttpClientResponse.fromWeb(request, response()))
-    ),
-  });
 
 it.effect(
   "uses the caller's decoding services for NDJSON records and headers",
@@ -97,17 +89,9 @@ it.effect(
           })
         )
       );
-      const client = yield* HttpApiClient.makeWith(serviceApi, {
-        baseUrl: "https://example.test",
-        httpClient: HttpClient.make((request) =>
-          Effect.succeed(
-            HttpClientResponse.fromWeb(
-              request,
-              ndjson(['{"id":"2"}\n'], { "x-version": "4" })
-            )
-          )
-        ),
-      });
+      const client = yield* makeStubHttpClient(serviceApi, () =>
+        ndjson(['{"id":"2"}\n'], { "x-version": "4" })
+      );
       const http = createHttpApiQueryUtils(serviceApi, {
         client,
         keyPrefix: ["services"],
@@ -136,7 +120,7 @@ it.effect(
 
 it.effect("preserves decoded NDJSON header wrappers in both views", () =>
   Effect.gen(function* preserveNdjsonHeaders() {
-    const client = yield* makeClient(() =>
+    const client = yield* makeStubHttpClient(api, () =>
       ndjson(['{"id":"1"}\n', '{"id":"2"}\n'], { "x-version": "4" })
     );
     const http = createHttpApiQueryUtils(api, {
@@ -192,7 +176,7 @@ describe.each(
   ({ view, body, tag }) => {
     it.effect("preserves the failure and already published records", () =>
       Effect.gen(function* preserveNdjsonFailures() {
-        const client = yield* makeClient(() =>
+        const client = yield* makeStubHttpClient(api, () =>
           ndjson(['{"id":"1"}\n', '{"id":"2"}\n', body])
         );
         const http = createHttpApiQueryUtils(api, {
@@ -254,7 +238,7 @@ it.effect(
   "keeps NDJSON empty completion distinct from an empty live query",
   () =>
     Effect.gen(function* completeEmptyNdjson() {
-      const client = yield* makeClient(() => ndjson([]));
+      const client = yield* makeStubHttpClient(api, () => ndjson([]));
       const http = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["empty"],
@@ -294,7 +278,7 @@ it.effect(
 it.effect("appends bounded NDJSON history through native QueryClient", () =>
   Effect.gen(function* retainNdjsonHistory() {
     let calls = 0;
-    const client = yield* makeClient(() => {
+    const client = yield* makeStubHttpClient(api, () => {
       calls += 1;
       return ndjson(
         calls === 1 ? ['{"id":"1"}\n{"id":"2"}\n'] : ['{"id":"3"}\n']
@@ -353,38 +337,28 @@ describe.each(
       const finalized = yield* Deferred.make<boolean>();
       const aborted = yield* Deferred.make<boolean>();
       let transportSignal: AbortSignal | undefined;
-      const client = yield* HttpApiClient.makeWith(api, {
-        baseUrl: "https://example.test",
-        httpClient: HttpClient.make((request, _url, signal) => {
-          transportSignal = signal;
-          signal.addEventListener(
-            "abort",
-            () => {
-              Deferred.doneUnsafe(aborted, Exit.succeed(true));
+      const client = yield* makeStubHttpClient(api, (_request, signal) => {
+        transportSignal = signal;
+        signal.addEventListener(
+          "abort",
+          () => {
+            Deferred.doneUnsafe(aborted, Exit.succeed(true));
+          },
+          { once: true }
+        );
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('{"id":"1"}\n'));
             },
-            { once: true }
-          );
-          return Effect.succeed(
-            HttpClientResponse.fromWeb(
-              request,
-              new Response(
-                new ReadableStream<Uint8Array>({
-                  start(controller) {
-                    controller.enqueue(
-                      new TextEncoder().encode('{"id":"1"}\n')
-                    );
-                  },
-                  async cancel() {
-                    Deferred.doneUnsafe(closing, Exit.succeed(true));
-                    await runPromise(Deferred.await(release));
-                    Deferred.doneUnsafe(finalized, Exit.succeed(true));
-                  },
-                }),
-                { headers: { "content-type": "application/x-ndjson" } }
-              )
-            )
-          );
-        }),
+            async cancel() {
+              Deferred.doneUnsafe(closing, Exit.succeed(true));
+              await runPromise(Deferred.await(release));
+              Deferred.doneUnsafe(finalized, Exit.succeed(true));
+            },
+          }),
+          { headers: { "content-type": "application/x-ndjson" } }
+        );
       });
       const http = createHttpApiQueryUtils(api, {
         client,
@@ -452,7 +426,7 @@ describe.each(
 });
 it.effect("caches decoded NDJSON records in accumulated and live views", () =>
   Effect.gen(function* cacheDecodedNdjson() {
-    const client = yield* makeClient(() =>
+    const client = yield* makeStubHttpClient(api, () =>
       ndjson(['{"id":"1"}\n{"i', 'd":"2"}\n\n{"id":"3"}'])
     );
     const http = createHttpApiQueryUtils(api, {
@@ -502,7 +476,7 @@ it.effect(
   "coalesces configured NDJSON snapshots with local key policy overrides",
   () =>
     Effect.gen(function* configuredNdjsonCoalescing() {
-      const client = yield* makeClient(() =>
+      const client = yield* makeStubHttpClient(api, () =>
         ndjson(['{"id":"1"}\n{"id":"2"}\n{"id":"3"}\n'])
       );
       const http = createHttpApiQueryUtils(api, {
