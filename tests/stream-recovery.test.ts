@@ -22,6 +22,11 @@ import { captureFailure } from "./fixtures/async";
 import { makeRpcTestClient } from "./fixtures/effect-rpc";
 import { fakeFlatClient } from "./fixtures/fake-clients";
 import { makeQueryClient } from "./fixtures/query-cache";
+import {
+  finalizerStyles,
+  releaseDefects,
+  withFinalizer,
+} from "./fixtures/stream-finalizers";
 
 it.effect(
   "closes each recovery attempt before reconnecting and closes the active attempt when the consumer stops",
@@ -161,114 +166,95 @@ it.effect(
     })
 );
 
-describe.each(["ensuring", "acquireRelease"] as const)(
-  "%s recovery cleanup",
-  (finalizer) => {
-    describe.each(["completion", "failure"] as const)(
-      "after stream %s",
-      (ending) => {
-        it.each(["direct", "live", "streamed"] as const)(
-          "classifies and preserves complete attempt Causes through %s consumption",
-          async (operation) => {
-            const streamCause = Cause.combine(
-              Cause.fail("offline"),
-              Cause.die(new Error("source defect"))
-            );
-            const cleanupCause = Cause.combine(
-              Cause.die(new Error("first release failed")),
-              Cause.die(new Error("second release failed"))
-            );
-            const values =
-              ending === "completion"
-                ? Stream.succeed(1)
-                : Stream.succeed(1).pipe(
-                    Stream.concat(Stream.failCause(streamCause))
-                  );
-            const release = Effect.failCause(cleanupCause);
-            const source =
-              finalizer === "ensuring"
-                ? values.pipe(Stream.ensuring(release))
-                : Stream.unwrap(
-                    Effect.acquireRelease(Effect.void, () => release).pipe(
-                      Effect.as(values)
-                    )
-                  );
-            const direct = await Effect.runPromiseExit(
-              Stream.runCollect(source)
-            );
-            if (Exit.isSuccess(direct)) {
-              throw new TypeError("Expected a failed client stream");
-            }
-            const retries: { cause: Cause.Cause<string>; attempt: number }[] =
-              [];
-            const states: StreamConnectionState<string>[] = [];
-            const recovered = recoverStream({
-              connect: () => source,
-              cursor: (value) => value,
-              retryDelay: (cause, attempt): undefined => {
-                retries.push({ cause, attempt });
-              },
-              onState: (state) =>
-                Effect.sync(() => {
-                  states.push(state);
-                }),
-            });
-            let terminalCause: Cause.Cause<unknown>;
-            if (operation === "direct") {
-              const exit = await Effect.runPromiseExit(
-                Stream.runCollect(recovered)
-              );
-              if (Exit.isSuccess(exit)) {
-                throw new TypeError("Expected stream recovery to fail");
-              }
-              terminalCause = exit.cause;
-            } else {
-              const group = RpcGroup.make(
-                Rpc.make("watch", {
-                  success: Schema.Int,
-                  error: Schema.String,
-                  stream: true,
-                })
-              );
-              const client = fakeFlatClient(group, () => recovered);
-              const rpc = createRpcQueryUtils(group, {
-                client,
-                keyPrefix: ["recovery-cleanup", finalizer, ending, operation],
-              });
-              const queryClient = new QueryClient({
-                defaultOptions: { queries: { retry: false } },
-              });
-              try {
-                const error = await captureFailure(
-                  operation === "live"
-                    ? queryClient.query(rpc.watch.liveOptions())
-                    : queryClient.query(
-                        rpc.watch.streamedOptions({ maxChunks: "unbounded" })
-                      )
+describe.each(finalizerStyles)("%s recovery cleanup", (finalizer) => {
+  describe.each(["completion", "failure"] as const)(
+    "after stream %s",
+    (ending) => {
+      it.each(["direct", "live", "streamed"] as const)(
+        "classifies and preserves complete attempt Causes through %s consumption",
+        async (operation) => {
+          const streamCause = Cause.combine(
+            Cause.fail("offline"),
+            Cause.die(new Error("source defect"))
+          );
+          const values =
+            ending === "completion"
+              ? Stream.succeed(1)
+              : Stream.succeed(1).pipe(
+                  Stream.concat(Stream.failCause(streamCause))
                 );
-                if (!isEffectRpcQueryError(error)) {
-                  throw new TypeError("Expected an RPC execution error");
-                }
-                terminalCause = error.cause;
-              } finally {
-                queryClient.clear();
-              }
-            }
-            expect(retries).toStrictEqual([
-              { cause: direct.cause, attempt: 1 },
-            ]);
-            expect(Equal.equals(terminalCause, direct.cause)).toBe(true);
-            expect(states.at(-1)).toStrictEqual({
-              status: "failed",
-              cursor: 1,
-              cause: direct.cause,
-            });
+          const release = Effect.failCause(releaseDefects);
+          const source = withFinalizer(finalizer, values, release);
+          const direct = await Effect.runPromiseExit(Stream.runCollect(source));
+          if (Exit.isSuccess(direct)) {
+            throw new TypeError("Expected a failed client stream");
           }
-        );
-      }
-    );
-  }
-);
+          const retries: { cause: Cause.Cause<string>; attempt: number }[] = [];
+          const states: StreamConnectionState<string>[] = [];
+          const recovered = recoverStream({
+            connect: () => source,
+            cursor: (value) => value,
+            retryDelay: (cause, attempt): undefined => {
+              retries.push({ cause, attempt });
+            },
+            onState: (state) =>
+              Effect.sync(() => {
+                states.push(state);
+              }),
+          });
+          let terminalCause: Cause.Cause<unknown>;
+          if (operation === "direct") {
+            const exit = await Effect.runPromiseExit(
+              Stream.runCollect(recovered)
+            );
+            if (Exit.isSuccess(exit)) {
+              throw new TypeError("Expected stream recovery to fail");
+            }
+            terminalCause = exit.cause;
+          } else {
+            const group = RpcGroup.make(
+              Rpc.make("watch", {
+                success: Schema.Int,
+                error: Schema.String,
+                stream: true,
+              })
+            );
+            const client = fakeFlatClient(group, () => recovered);
+            const rpc = createRpcQueryUtils(group, {
+              client,
+              keyPrefix: ["recovery-cleanup", finalizer, ending, operation],
+            });
+            const queryClient = new QueryClient({
+              defaultOptions: { queries: { retry: false } },
+            });
+            try {
+              const error = await captureFailure(
+                operation === "live"
+                  ? queryClient.query(rpc.watch.liveOptions())
+                  : queryClient.query(
+                      rpc.watch.streamedOptions({ maxChunks: "unbounded" })
+                    )
+              );
+              if (!isEffectRpcQueryError(error)) {
+                throw new TypeError("Expected an RPC execution error");
+              }
+              terminalCause = error.cause;
+            } finally {
+              queryClient.clear();
+            }
+          }
+          expect(retries).toStrictEqual([{ cause: direct.cause, attempt: 1 }]);
+          expect(Equal.equals(terminalCause, direct.cause)).toBe(true);
+          expect(states.at(-1)).toStrictEqual({
+            status: "failed",
+            cursor: 1,
+            cause: direct.cause,
+          });
+        }
+      );
+    }
+  );
+});
 
 it.effect(
   "interrupts retry backoff without starting another connection or refresh",

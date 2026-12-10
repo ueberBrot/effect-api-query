@@ -2,7 +2,7 @@ import { setImmediate } from "node:timers/promises";
 
 import { it } from "@effect/vitest";
 import { QueryClient, QueryObserver } from "@tanstack/query-core";
-import { Cause, Deferred, Effect, Equal, Exit, Schema, Stream } from "effect";
+import { Deferred, Effect, Equal, Exit, Schema, Stream } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import { describe, expect, it as test, vi } from "vite-plus/test";
 
@@ -12,6 +12,11 @@ import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 import { captureFailure } from "./fixtures/async.ts";
 import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
 import { fakeFlatClient } from "./fixtures/fake-clients.ts";
+import {
+  finalizerStyles,
+  releaseDefects,
+  withFinalizer,
+} from "./fixtures/stream-finalizers";
 
 const trackSnapshotSubscription = (queryClient: QueryClient) => {
   const cache = queryClient.getQueryCache();
@@ -377,7 +382,7 @@ describe("stream snapshots", () => {
     }
   );
 
-  describe.each(["ensuring", "acquireRelease"] as const)(
+  describe.each(finalizerStyles)(
     "client-side %s snapshot cleanup",
     (finalizer) => {
       test.each(["live", "coalesced", "streamed"] as const)(
@@ -388,23 +393,12 @@ describe("stream snapshots", () => {
           );
           const closing = Deferred.makeUnsafe<boolean>();
           const release = Deferred.makeUnsafe<boolean>();
-          const cause = Cause.combine(
-            Cause.die(new Error("first release failed")),
-            Cause.die(new Error("second release failed"))
-          );
           const cleanup = Deferred.succeed(closing, true).pipe(
             Effect.andThen(Deferred.await(release)),
-            Effect.andThen(Effect.failCause(cause))
+            Effect.andThen(Effect.failCause(releaseDefects))
           );
           const values = Stream.succeed(1).pipe(Stream.concat(Stream.never));
-          const source =
-            finalizer === "ensuring"
-              ? values.pipe(Stream.ensuring(cleanup))
-              : Stream.unwrap(
-                  Effect.acquireRelease(Effect.void, () => cleanup).pipe(
-                    Effect.as(values)
-                  )
-                );
+          const source = withFinalizer(finalizer, values, cleanup);
           const client = fakeFlatClient(group, () => source);
           const rpc = createRpcQueryUtils(group, {
             client,
@@ -441,7 +435,7 @@ describe("stream snapshots", () => {
             if (!isEffectRpcQueryError(error)) {
               throw new TypeError("Expected an RPC execution error");
             }
-            expect(Equal.equals(error.cause, cause)).toBe(true);
+            expect(Equal.equals(error.cause, releaseDefects)).toBe(true);
             expect(queryClient.isFetching()).toBe(0);
           } finally {
             Effect.runSync(Deferred.succeed(release, true));
