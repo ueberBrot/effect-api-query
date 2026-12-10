@@ -2,8 +2,6 @@ import { Predicate } from "effect";
 import { Rpc } from "effect/rpc";
 import type { RpcGroup } from "effect/rpc";
 
-export const rpcKeyNamespace: readonly string[] = Object.freeze(["rpc"]);
-
 export interface RpcContractOperation {
   readonly tag: string;
   readonly path: readonly string[];

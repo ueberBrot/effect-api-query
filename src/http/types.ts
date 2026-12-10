@@ -11,6 +11,11 @@ import type {
   HttpApiSchema,
 } from "effect/http-api";
 
+import type {
+  HttpKeyNamespace,
+  UtilityOperationKey,
+  UtilityRootKey,
+} from "../core/key-layout";
 import type { PreparedInput } from "../core/prepared-input";
 import type {
   BranchQueryFilter,
@@ -37,7 +42,6 @@ import type {
   LivePolicyOptions,
   utilityPaths,
 } from "../core/types";
-import type { UtilityOperationKey, UtilityRootKey } from "../core/utility-key";
 import type {
   EffectHttpApiQueryConfigError,
   EffectHttpApiQueryEmptyStreamError,
@@ -386,7 +390,7 @@ export type ExposedClientServices<Api extends HttpApi.Constraint, Client> =
 export type Root<
   Api extends HttpApi.Constraint,
   Prefix extends readonly JsonValue[],
-> = UtilityRootKey<Prefix, readonly ["http", ApiIdentifier<Api>]>;
+> = UtilityRootKey<Prefix, HttpKeyNamespace<ApiIdentifier<Api>>>;
 export type ConcreteKey<
   Endpoint extends HttpApiEndpoint.ConstraintRequest,
   Key extends readonly JsonValue[],

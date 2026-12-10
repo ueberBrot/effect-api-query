@@ -3,8 +3,13 @@ import { dehydrate, hashKey, hydrate, QueryClient } from "@tanstack/query-core";
 import { Cause, Effect, Predicate, Schema, SchemaTransformation } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 
-import { createRpcQueryUtils, EffectRpcQueryKeyError } from "#effect-api-query";
+import {
+  createContractHydrationRegistry,
+  createRpcQueryUtils,
+  EffectRpcQueryKeyError,
+} from "#effect-api-query";
 import type { EffectRpcQueryConfigError, JsonValue } from "#effect-api-query";
+import { createQueryFilter, viewPrefix } from "#effect-api-query/advanced";
 
 import { captureThrown } from "./fixtures/async";
 import {
@@ -17,6 +22,15 @@ import {
 
 const ReadJson = Rpc.make("json.read", { payload: { value: Schema.Json } });
 const jsonGroup = RpcGroup.make(ReadJson);
+const layoutGroup = RpcGroup.make(
+  ReadJson,
+  Rpc.make("json.events.watch", {
+    payload: { value: Schema.Json },
+    success: Schema.Int,
+    stream: true,
+  }),
+  Rpc.make("ping", { success: Schema.Void })
+);
 const keyUtils = createRpcQueryUtils(group, {
   client: makeUnusedRpcClient(group),
   keyPrefix: ["properties"],
@@ -72,6 +86,9 @@ const isCanonical = (value: JsonValue): boolean => {
 
 const isJson = Schema.is(Schema.Json);
 
+const hashes = (...keys: readonly (readonly unknown[])[]) =>
+  new Set(keys.map((key) => hashKey(key)));
+
 const readJsonKey = (value: JsonValue) =>
   jsonUtils.json.read.queryKey({ input: { value } });
 
@@ -79,6 +96,110 @@ const jsonRoundTrip = (value: JsonValue) =>
   Schema.decodeSync(Schema.fromJsonString(Schema.Json))(JSON.stringify(value));
 
 describe("createRpcQueryUtils semantic key properties", () => {
+  it.prop(
+    "places namespace, path, terminator, view, input and policy slots identically across keys, filters, view prefixes and hydration",
+    { prefix: Schema.NonEmptyArray(Schema.Json), value: Schema.Json },
+    ({ prefix, value }) => {
+      if (hasForbiddenKey(prefix) || hasForbiddenKey(value)) {
+        return;
+      }
+      const utils = createRpcQueryUtils(layoutGroup, {
+        client: makeUnusedRpcClient(layoutGroup),
+        keyPrefix: prefix,
+      });
+      const registry = createContractHydrationRegistry(layoutGroup, {
+        keyPrefix: prefix,
+      });
+      const input = { value };
+      const [namespace] = utils.key();
+      const root = [namespace, "rpc"];
+      const read = [...root, "json", "read", null];
+      const watch = [...root, "json", "events", "watch", null];
+      const slot = { value: jsonRoundTrip(value) };
+      const streamed = utils.json.events.watch.streamedKey({
+        input,
+        maxChunks: 3,
+      });
+      const entries = {
+        query: utils.json.read.queryKey({ input }),
+        infinite: utils.json.read.infiniteKey({ input }),
+        live: utils.json.events.watch.liveKey({ input }),
+        streamed,
+        ping: utils.ping.queryKey(),
+      };
+      expect({
+        branch: utils.json.key(),
+        nested: utils.json.events.key(),
+        leaf: utils.json.read.key(),
+        entries: { ...entries, streamed: streamed.slice(0, -1) },
+        streamedLength: streamed.length,
+        mutation: utils.json.read.mutationKey(),
+        viewPrefix: viewPrefix(utils.json.read, "query"),
+        viewFilter: utils.json.read.queryFilter({ view: "query" }).queryKey,
+        inputFilter: utils.json.read.queryFilter({ view: "query", input })
+          .queryKey,
+        projected: createQueryFilter(
+          utils.json.read,
+          "query",
+          (projectedValue: JsonValue) => ({ value: projectedValue })
+        )(value).queryKey,
+      }).toStrictEqual({
+        branch: [...root, "json"],
+        nested: [...root, "json", "events"],
+        leaf: read,
+        entries: {
+          query: [...read, "query", slot],
+          infinite: [...read, "infinite", slot],
+          live: [...watch, "live", slot],
+          streamed: [...watch, "streamed", slot],
+          ping: [...root, "ping", null, "query"],
+        },
+        streamedLength: watch.length + 3,
+        mutation: [...read, "mutation"],
+        viewPrefix: [...read, "query"],
+        viewFilter: [...read, "query"],
+        inputFilter: [...read, "query", slot],
+        projected: [...read, "query", slot],
+      });
+
+      const queryClient = new QueryClient();
+      const extra = [...entries.query, "extra"];
+      for (const key of [...Object.values(entries), extra]) {
+        queryClient.setQueryData(key, []);
+      }
+      const found = (filter: Parameters<QueryClient["isFetching"]>[0]) =>
+        new Set(
+          queryClient
+            .getQueryCache()
+            .findAll(filter)
+            .map(({ queryHash }) => queryHash)
+        );
+      expect({
+        hydrated: Object.entries(entries)
+          .filter(([, key]) => registry.matches(key))
+          .map(([view]) => view),
+        extraHydrated: registry.matches(extra),
+        tree: found(utils.queryFilter()),
+        queryView: found(utils.queryFilter({ view: "query" })),
+        liveBranch: found(utils.json.queryFilter({ view: "live" })),
+        streamedLeaf: found(
+          utils.json.events.watch.queryFilter({
+            view: "streamed",
+            input,
+            maxChunks: 3,
+          })
+        ),
+      }).toStrictEqual({
+        hydrated: ["query", "live", "streamed", "ping"],
+        extraHydrated: false,
+        tree: hashes(...Object.values(entries), extra),
+        queryView: hashes(entries.query, entries.ping),
+        liveBranch: hashes(entries.live),
+        streamedLeaf: hashes(streamed),
+      });
+    }
+  );
+
   it.prop(
     "gives payloads the same query key exactly when their normalized values are equal",
     { left: GetUser.payloadSchema, right: GetUser.payloadSchema },

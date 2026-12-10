@@ -30,7 +30,10 @@ import {
 } from "effect/http-api";
 import { expect } from "vite-plus/test";
 
-import { createHttpApiQueryUtils } from "#effect-api-query";
+import {
+  createContractHydrationRegistry,
+  createHttpApiQueryUtils,
+} from "#effect-api-query";
 import type { JsonValue } from "#effect-api-query";
 
 import { makeUnusedHttpClient } from "./fixtures/http-client";
@@ -396,6 +399,59 @@ describe("HTTP semantic keys", () => {
       valueFrozen: true,
     });
   });
+
+  it.prop(
+    "places the HTTP namespace, API identifier, group, endpoint, view and request input slots identically across keys and hydration",
+    { prefix: Schema.NonEmptyArray(Schema.String), id: Schema.String },
+    ({ prefix, id }) => {
+      const layoutApi = HttpApi.make("layout")
+        .add(
+          HttpApiGroup.make("users").add(
+            HttpApiEndpoint.get("read", "/users", {
+              query: { id: Schema.String },
+              success: Schema.String,
+            })
+          )
+        )
+        .add(
+          HttpApiGroup.make("system", { topLevel: true }).add(
+            HttpApiEndpoint.get("health", "/health", {
+              success: Schema.String,
+            })
+          )
+        );
+      const layout = createHttpApiQueryUtils(layoutApi, {
+        client: Effect.runSync(makeUnusedHttpClient(layoutApi)),
+        keyPrefix: prefix,
+      });
+      const registry = createContractHydrationRegistry(layoutApi, {
+        keyPrefix: prefix,
+        views: { metadata: { headers: [] } },
+      });
+      const input = { query: { id } };
+      const [namespace] = layout.key();
+      const root = [namespace, "http", "layout"];
+      const read = [...root, "users", "read", null];
+      const keys = {
+        query: layout.users.read.queryKey({ input }),
+        metadata: layout.users.read.metadataKey({ input }),
+        health: layout.health.queryKey(),
+      };
+      expect({
+        branch: layout.users.key(),
+        keys,
+        hydrated: Object.values(keys).every(registry.matches),
+      }).toStrictEqual({
+        branch: [...root, "users"],
+        keys: {
+          query: [...read, "query", input],
+          metadata: [...read, "metadata", input],
+          health: [...root, "health", null, "query"],
+        },
+        hydrated: true,
+      });
+    }
+  );
 
   it.prop(
     "keys requests by defined query and header members, lowercase header names, and the JSON wire payload",

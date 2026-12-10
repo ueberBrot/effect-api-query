@@ -2,7 +2,7 @@
 export { fetchStreamSnapshot } from "./core/stream-snapshot";
 export type { StreamSnapshotOptions } from "./core/stream-snapshot";
 /** Builds the key prefix that selects one query view of a leaf. @api public */
-export { viewPrefix } from "./core/view-prefix";
+export { viewPrefix } from "./core/key-layout";
 /** Builds a typed filter from application input. @api public */
 export { createQueryFilter } from "./core/query-filter";
 export type {

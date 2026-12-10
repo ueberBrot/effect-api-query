@@ -1,4 +1,5 @@
 import { hashKey, skipToken } from "@tanstack/query-core";
+import type { QueryKey } from "@tanstack/query-core";
 import { Predicate } from "effect";
 
 import { createBranchFilter } from "./branch-filter";
@@ -6,6 +7,14 @@ import type { FilterPath } from "./branch-filter";
 import type { ClientSource, LeafRunners } from "./client-source";
 import { isCallback } from "./configure";
 import type { QueryView } from "./inference";
+import {
+  branchKey,
+  entryKey,
+  entrySlotIndexes,
+  utilityOperationKey,
+  utilityRootKey,
+  viewKey,
+} from "./key-layout";
 import { materializeLeaf } from "./leaf-recipe";
 import type {
   GeneratedLeaf,
@@ -37,7 +46,6 @@ import type {
   RunPromiseExit,
   StreamedPolicyOptions,
 } from "./types";
-import { utilityOperationKey, utilityRootKey } from "./utility-key";
 import { defineLazyLeafDescriptor } from "./utility-node";
 import {
   normalizeUtilityKeyPrefix,
@@ -50,29 +58,21 @@ interface PreparedQuery {
   readonly key: readonly JsonValue[];
 }
 
-const freezeKey = (parts: JsonValue[]) => Object.freeze(parts);
-
 const prepareQuery = (
   owner: PreparedInputOwner,
   input: unknown,
-  operationKey: readonly JsonValue[],
+  view: readonly JsonValue[],
   identity: readonly JsonValue[] = []
 ): PreparedQuery => {
   const reused = readPreparedInput(owner, input);
   if (owner.input._tag === "Inputless") {
-    return {
-      input: undefined,
-      key:
-        identity.length === 0
-          ? operationKey
-          : freezeKey([...operationKey, ...identity]),
-    };
+    return { input: undefined, key: entryKey(view, [], identity) };
   }
   const prepared =
     reused ?? prepareQueryInput(owner.input, input, owner.encoder);
   return {
     input: prepared.input,
-    key: freezeKey([...operationKey, prepared.keyValue, ...identity]),
+    key: entryKey(view, [prepared.keyValue], identity),
   };
 };
 
@@ -86,7 +86,7 @@ type LeafFilterOptions = QueryFilterOptions &
 
 const matchLeafSegments = (
   filter: QueryFilter,
-  inputIndex: number,
+  view: QueryKey,
   inputless: boolean,
   hasInput: boolean,
   identity: readonly JsonValue[] | undefined
@@ -97,9 +97,12 @@ const matchLeafSegments = (
     }
     return filter;
   }
+  const { input: inputIndex, policy: identityIndex } = entrySlotIndexes(
+    view,
+    inputless
+  );
   const inputHash =
     hasInput && !inputless ? hashKey([filter.queryKey[inputIndex]]) : undefined;
-  const identityIndex = inputless ? inputIndex : inputIndex + 1;
   const identityHash = identity && hashKey(identity);
   if (inputHash === undefined && identityHash === undefined) {
     return filter;
@@ -128,7 +131,7 @@ const createLeafFilter =
       return { ...filterOptions, queryKey: operationKey };
     }
 
-    const prefix = freezeKey([...operationKey, view]);
+    const prefix = viewKey(operationKey, view);
     const inputless = description.input._tag === "Inputless";
     const hasInput = Object.hasOwn(argument, "input");
     const { identity, options } =
@@ -141,13 +144,13 @@ const createLeafFilter =
             view
           )
         : { identity: undefined, options: filterOptions };
-    let queryKey = prefix;
+    let queryKey: readonly JsonValue[] = prefix;
     if (hasInput || (inputless && identity)) {
       queryKey = prepareQuery(owner, input, prefix, identity).key;
     }
     return matchLeafSegments(
       { ...options, queryKey },
-      prefix.length,
+      prefix,
       inputless,
       hasInput,
       identity
@@ -250,7 +253,7 @@ const createInfiniteBuilders = (
   owner: PreparedInputOwner,
   runPromiseExit: RunPromiseExit<unknown>
 ) => {
-  const infiniteOperationKey = freezeKey([...operationKey, "infinite"]);
+  const infiniteOperationKey = viewKey(operationKey, "infinite");
 
   const infiniteKey =
     owner.input._tag === "Inputless"
@@ -312,7 +315,7 @@ const createBufferedBuilders = (
   runners: LeafRunners,
   owner?: PreparedInputOwner
 ) => {
-  const mutationKey = freezeKey([...operationKey, "mutation"]);
+  const mutationKey = viewKey(operationKey, "mutation");
 
   const prepareDirect = (argument: Record<string, unknown> = {}) => {
     const options = { ...argument };
@@ -377,7 +380,7 @@ const createUnaryBuilders = (
   runners: LeafRunners
 ) => {
   const runPromiseExit = runners.query;
-  const queryOperationKey = freezeKey([...operationKey, "query"]);
+  const queryOperationKey = viewKey(operationKey, "query");
   const query = createQueryBuilders(
     description,
     queryOperationKey,
@@ -404,7 +407,7 @@ const createUnaryBuilders = (
       ? undefined
       : createQueryBuilders(
           description,
-          freezeKey([...operationKey, "metadata"]),
+          viewKey(operationKey, "metadata"),
           owner,
           (options, requestOptions, input) => ({
             identity: [],
@@ -460,7 +463,7 @@ const createStreamingBuilders = (
   const createView = (operation: "live" | "streamed") =>
     createQueryBuilders(
       description,
-      freezeKey([...operationKey, operation]),
+      viewKey(operationKey, operation),
       owner,
       (options, requestOptions) => {
         const {
@@ -588,9 +591,7 @@ const insertLeaf = (
     }
     let child = branch.children.get(segment);
     if (child === undefined) {
-      child = buildBranch(
-        freezeKey([...prefix, ...segments.slice(0, index + 1)])
-      );
+      child = buildBranch(branchKey(prefix, segments.slice(0, index + 1)));
       branch.children.set(segment, child);
       branch.node[segment] = child.node;
     }

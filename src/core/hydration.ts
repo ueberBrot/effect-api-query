@@ -6,8 +6,8 @@ import type {
   QueryView,
   SupportedQueryView,
 } from "./inference";
+import { viewKey, viewPrefix } from "./key-layout";
 import { compileQueryPrefix, indexQueryPrefixes } from "./query-prefix-index";
-import { viewPrefix } from "./view-prefix";
 
 /** One generated leaf/view's cache-data codec, before observer selection. */
 export interface HydrationCodec<
@@ -74,7 +74,7 @@ export const infiniteQueryCodec = <
   }
 ) =>
   makeCodec(
-    Object.freeze([...leaf.key(), "infinite"]),
+    viewKey(leaf.key(), "infinite"),
     Schema.Struct({
       pages: Schema.Array(codecs.page),
       pageParams: Schema.Array(codecs.pageParam),

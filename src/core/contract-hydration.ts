@@ -13,17 +13,13 @@ import type { HttpApi } from "effect/http-api";
 import { RpcSchema } from "effect/rpc";
 import type { Rpc, RpcGroup } from "effect/rpc";
 
-import { httpContractEndpoints, httpKeyNamespace } from "../http/contract";
+import { httpContractEndpoints } from "../http/contract";
 import {
   classifyHttpEndpoint,
   groupBufferedSuccessesByStatus,
 } from "../http/endpoint";
 import type { QueryableHttpEndpoint } from "../http/endpoint";
-import {
-  isRpcGroup,
-  rpcContractOperations,
-  rpcKeyNamespace,
-} from "../rpc/contract";
+import { isRpcGroup, rpcContractOperations } from "../rpc/contract";
 import type {
   HttpContractDecodingServices,
   HttpContractEncodingServices,
@@ -39,6 +35,13 @@ import {
 } from "./hydration";
 import type { CompiledHydrationCodec, HydrationRegistry } from "./hydration";
 import type { QueryView } from "./inference";
+import {
+  httpKeyNamespace,
+  rpcKeyNamespace,
+  utilityOperationKey,
+  utilityRootKey,
+  viewKey,
+} from "./key-layout";
 import { freezeMetadata } from "./metadata-query";
 import {
   assertJsonEncodable,
@@ -47,7 +50,6 @@ import {
   unencodableSchema,
 } from "./schema-json-codec";
 import type { JsonValue } from "./types";
-import { utilityOperationKey, utilityRootKey } from "./utility-key";
 import {
   normalizeUtilityKeyPrefix,
   validateUtilityPaths,
@@ -878,7 +880,7 @@ const collectOperationCodecs = (
   const register = (view: QueryView, schema: Schema.Top) => {
     codecs.push(
       compileHydrationCodec(
-        Object.freeze([...operationPrefix, view]),
+        viewKey(operationPrefix, view),
         asCodec(schema),
         view === "metadata" ? { postDecode: freezeMetadata } : undefined
       )
@@ -1077,7 +1079,10 @@ const buildHttpContractRegistry = (
   validateHttpPaths(operations, paths);
 
   const codecs: CompiledHydrationCodec[] = [];
-  const rootPrefix = utilityRootKey(keyPrefix, httpKeyNamespace(api));
+  const rootPrefix = utilityRootKey(
+    keyPrefix,
+    httpKeyNamespace(api.identifier)
+  );
 
   for (const { name: path, path: segments, classified } of operations) {
     const config = resolvePathConfigObject(path, readOwn(paths, path));

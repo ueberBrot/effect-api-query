@@ -6,9 +6,6 @@ export interface HttpContractEndpoint {
   readonly path: readonly string[];
 }
 
-export const httpKeyNamespace = (api: HttpApi.Top): readonly string[] =>
-  Object.freeze(["http", api.identifier]);
-
 export const httpContractEndpoints = (
   api: HttpApi.Top
 ): readonly HttpContractEndpoint[] =>

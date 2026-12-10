@@ -4,6 +4,7 @@ import { HttpApi, HttpApiClient } from "effect/http-api";
 
 import { makeClientSource, provideLayerContext } from "../core/client-source";
 import type { CheckedConfiguration } from "../core/configure-utils";
+import { httpKeyNamespace } from "../core/key-layout";
 import type {
   KeyPrefix,
   OptionalKeyPrefix,
@@ -11,7 +12,6 @@ import type {
   RuntimeInput,
 } from "../core/types";
 import { createUtilityTree } from "../core/utility-tree";
-import { httpKeyNamespace } from "./contract";
 import { EffectHttpApiQueryConfigError } from "./errors";
 import { compileHttpOperations } from "./operation";
 import type {
@@ -108,7 +108,7 @@ export function createHttpApiQueryUtils(
   );
   return createUtilityTree(operations, {
     prefixOptions: options,
-    keyNamespace: httpKeyNamespace(api),
+    keyNamespace: httpKeyNamespace(api.identifier),
     keyEncoders,
     source,
     errors,

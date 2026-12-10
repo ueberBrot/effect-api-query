@@ -8,10 +8,10 @@ import type {
   InferInput,
   SupportedQueryView,
 } from "./inference";
+import { viewPrefix } from "./key-layout";
 import { descriptorInput } from "./prepared-input";
 import type { PreparedInput } from "./prepared-input";
 import type { JsonValue } from "./types";
-import { viewPrefix } from "./view-prefix";
 
 declare const descriptorType: unique symbol;
 

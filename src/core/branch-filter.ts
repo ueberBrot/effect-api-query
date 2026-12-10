@@ -1,6 +1,7 @@
 import type { QueryKey } from "@tanstack/query-core";
 
 import type { QueryView } from "./inference";
+import { viewKey } from "./key-layout";
 import type {
   BranchQueryFilter,
   BranchQueryFilterOptions,
@@ -33,7 +34,7 @@ export const createBranchFilter = (
       const entries: (readonly [QueryKey, true])[] = [];
       for (const path of paths) {
         if (path.views.includes(view)) {
-          entries.push([[...path.key, view], true]);
+          entries.push([viewKey(path.key, view), true]);
         }
       }
       match = indexQueryPrefixes(entries, { order: "discovery" });

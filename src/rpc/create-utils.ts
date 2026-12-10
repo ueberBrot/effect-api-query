@@ -5,6 +5,7 @@ import type { RpcClientError, RpcGroup } from "effect/rpc";
 
 import { makeClientSource } from "../core/client-source";
 import type { CheckedConfiguration } from "../core/configure-utils";
+import { rpcKeyNamespace } from "../core/key-layout";
 import type { RuntimeKeyEncoder } from "../core/operation";
 import type {
   KeyPrefix,
@@ -13,7 +14,7 @@ import type {
   RuntimeInput,
 } from "../core/types";
 import { createUtilityTree } from "../core/utility-tree";
-import { isRpcGroup, rpcKeyNamespace } from "./contract";
+import { isRpcGroup } from "./contract";
 import { EffectRpcQueryConfigError } from "./errors";
 import { checkRpcClient, extractRpcs, rpcTreeErrors } from "./operation";
 import type {

@@ -11,6 +11,11 @@ import type {
 import type { Headers } from "effect/http";
 import type { Rpc, RpcClient, RpcGroup, RpcSchema } from "effect/rpc";
 
+import type {
+  RpcKeyNamespace,
+  UtilityOperationKey,
+  UtilityRootKey,
+} from "../core/key-layout";
 import type { PreparedInput } from "../core/prepared-input";
 import type {
   BranchQueryFilter,
@@ -37,7 +42,6 @@ import type {
   LivePolicyOptions,
   utilityPaths,
 } from "../core/types";
-import type { UtilityOperationKey, UtilityRootKey } from "../core/utility-key";
 import type {
   EffectRpcQueryConfigError,
   EffectRpcQueryEmptyStreamError,
@@ -145,7 +149,7 @@ export type RpcKey<
   Prefix extends readonly JsonValue[],
   R extends Rpc.Any,
 > = UtilityOperationKey<
-  UtilityRootKey<Prefix, readonly ["rpc"]>,
+  UtilityRootKey<Prefix, RpcKeyNamespace>,
   Segments<R["_tag"]>
 >;
 
@@ -498,7 +502,7 @@ export type PathTree<
   Groups extends Record<string, PathEntry> = GroupedPathEntries<Entry>,
   RootKey extends readonly JsonValue[] = UtilityRootKey<
     Prefix,
-    readonly ["rpc"]
+    RpcKeyNamespace
   >,
 > = {
   readonly [Head in keyof Groups & string]: PathDescendants<
@@ -601,7 +605,7 @@ export type RpcQueryUtils<
   readonly [rpcQueryClientError]?: ClientError;
   readonly [utilityPaths]?: PathsFromTags<RpcsOf<Group>["_tag"]>;
   /** Returns the immutable root key, including the RPC discriminator. */
-  readonly key: () => UtilityRootKey<Prefix, readonly ["rpc"]>;
+  readonly key: () => UtilityRootKey<Prefix, RpcKeyNamespace>;
   /** Builds native filters for descendant queries. */
   readonly queryFilter: BranchQueryFilter;
 } & PathTree<RpcPathEntry<RpcsOf<Group>>, Prefix, ClientError, ServiceSource>;
