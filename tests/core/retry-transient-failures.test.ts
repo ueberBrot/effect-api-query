@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { QueryClient } from "@tanstack/query-core";
-import { Effect, Layer, Schema } from "effect";
+import { Cause, Effect, Layer, Schema } from "effect";
 import {
   HttpClient,
   HttpClientError,
@@ -26,6 +26,7 @@ import { Socket } from "effect/socket";
 import {
   createHttpApiQueryUtils,
   createRpcQueryUtils,
+  getDeclaredError,
   isRetryableFailure,
   retryExecutionError,
 } from "#effect-api-query";
@@ -82,6 +83,15 @@ const makeHttp = (reply: Reply) =>
   createHttpApiQueryUtils(usersApi, {
     baseUrl: "http://test.local",
     layer: fetchLayer(reply),
+  });
+
+const makeTimedHttp = (reply: Reply) =>
+  createHttpApiQueryUtils(usersApi, {
+    baseUrl: "http://test.local",
+    layer: fetchLayer(reply),
+    /* oxlint-disable effecttsgo/any-unknown-in-error-context */
+    transformResponse: (effect) => Effect.timeout(effect, "10 millis"),
+    /* oxlint-enable effecttsgo/any-unknown-in-error-context */
   });
 
 const httpAttempts = async (
@@ -203,6 +213,35 @@ describe("retrying transient transport failures", () => {
     await expect(httpAttempts(unreachable, readPlain)).resolves.toBe(4);
   });
 
+  it("retries an HTTP timeout from transformResponse up to three times", async () => {
+    const { state, counted } = countedReplies(
+      async () =>
+        await Promise.resolve(
+          new Response(new ReadableStream(), {
+            headers: { "content-type": "application/json" },
+          })
+        )
+    );
+    const http = makeTimedHttp(counted);
+    const queryClient = new QueryClient();
+    try {
+      const error = await captureFailure(
+        queryClient.query({
+          ...http.users.plain.queryOptions({ input: { params: { id: 1 } } }),
+          retry: retryExecutionError(),
+          retryDelay: 0,
+        })
+      );
+      expect({
+        timedOut: Cause.isTimeoutError(getDeclaredError(error)),
+        calls: state.calls,
+      }).toStrictEqual({ timedOut: true, calls: 4 });
+    } finally {
+      queryClient.clear();
+      await http.dispose();
+    }
+  });
+
   it("does not retry an undeclared HTTP 404", async () => {
     await expect(
       httpAttempts(json({}, HttpStatus.fromLiteral("NotFound")), readPlain)
@@ -292,11 +331,13 @@ describe("retrying transient transport failures", () => {
     expect({
       socketClosed: isRetryableFailure(socketClosed),
       rpcDefect: isRetryableFailure(rpcDefect),
+      timeout: isRetryableFailure(new Cause.TimeoutError()),
       declared: isRetryableFailure({ _tag: "NotFound", id: 1 }),
       other: isRetryableFailure(new Error("boom")),
     }).toStrictEqual({
       socketClosed: true,
       rpcDefect: false,
+      timeout: true,
       declared: false,
       other: false,
     });
