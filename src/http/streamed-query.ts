@@ -69,7 +69,7 @@ export const createHttpStreamSource =
       open: (input) =>
         Stream.unwrap(
           // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-          Effect.suspend(() => invoke(input, sseOptions)).pipe(
+          invoke(input, sseOptions).pipe(
             Effect.map((response) => {
               if (
                 Predicate.hasProperty(response, "body") &&

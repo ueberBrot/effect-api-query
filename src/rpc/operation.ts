@@ -162,26 +162,18 @@ const describeRpc = (
     takeOptions: takeRpcOptions,
   };
   if (!RpcSchema.isStreamSchema(definition.successSchema)) {
-    const invoke = source.bindEffect((client) =>
-      createRpcInvoker(rpcTag, client, Effect.isEffect)
-    );
     return {
       ...identity,
       kind: "Unary",
-      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-      invoke: (input, options) => invoke(input, options),
+      invoke: source.bindEffect((client) =>
+        createRpcInvoker(rpcTag, client, Effect.isEffect)
+      ),
     };
   }
-  const invoke = source.bindStream((client) =>
-    createRpcInvoker(rpcTag, client, Stream.isStream)
-  );
   const stream = {
-    open: (
-      // oxlint-disable-next-line anti-slop/no-unknown-parameters
-      input: unknown,
-      // oxlint-disable-next-line anti-slop/no-unknown-parameters
-      options: unknown
-    ) => Stream.suspend(() => invoke(input, options)),
+    open: source.bindStream((client) =>
+      createRpcInvoker(rpcTag, client, Stream.isStream)
+    ),
   };
   return {
     ...identity,
