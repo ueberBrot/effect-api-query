@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "4aee4aa583db334121ae65dd06c6b26b6009758bba60d95f7bc6270fdd6ffe1b",
+      "fingerprint": "7727e3d154304f6e5632be8e8b99288df819ca4cc800addcca19938838052e60",
       "snapshot": {
         "GLOSSARY.md": "bb37eb4daa3cdc194f933af1a7c9b790d5fe8fa25a008ea8d856d2fe017dbfbf",
         "README.md": "084f1453a3ca57083dd45686e1fa9b69dfcf87d6db7676c20dabca801d5a76ad",
@@ -53,7 +53,7 @@
         "apps/docs/src/content/docs/guides/streaming.md": "8d0ffb4488b48b06a7d821dbaf05c67183010e9ee22a3ddadefe8e4166453c0e",
         "apps/docs/src/content/docs/guides/suspense-and-recovery.md": "96d13c2113071310c982f95d9fcaf0e5d41cd6769fcdfe0aed873b9a3f0e29cd",
         "apps/docs/src/content/docs/guides/svelte-query.md": "1ca7ccad5d99a8022d9e64a17db968c8d7fc838696d9749d6ec7efb587a70580",
-        "apps/docs/src/content/docs/guides/switch-cache-owners.md": "1250a19bee80b538c0c1d46fee7eab877d7383af8c9dc8ebc15afb0e538bee47",
+        "apps/docs/src/content/docs/guides/switch-cache-owners.md": "82c14f39fa8131bd997f5e4a1c4d5a3e3062d31f2e784602dc492a21814075cf",
         "apps/docs/src/content/docs/guides/tanstack-start.md": "00f5d71ffe692cede9ef0094509aea7590067db3c6d24d2c974a43b058c01cf8",
         "apps/docs/src/content/docs/guides/trace-streams.md": "fc61202a8641d3233c900a32b5bf44306fa0f274e2beb20d1c22e7015fec9e64",
         "apps/docs/src/content/docs/guides/vue-query.md": "90d23004eebaf8305f5639eb2277dbf58872c9b0202f6a797fb8973ce66ca9fd",
@@ -165,7 +165,7 @@
         "examples/shared/http-workflows/document.tsx": "bc8fc896fb4884d2b4be50ddacc0e8a268428ab7743e9dd37048e4dc6d360275",
         "examples/shared/http-workflows/events.tsx": "5d24c115015439fb6d8d0441b657a19966eba482002d6ca46327a0588f25bf7c",
         "examples/shared/http-workflows/readings.tsx": "45d343fe6c3676e888f99aa461a97531ef3ff7714a328b282b32be0cf28fcf25",
-        "examples/shared/http-workflows/recovery.ts": "9f6bacf6df529cb84f05a44e61ef8a2c61f58da007c18979e470d81f306933ed",
+        "examples/shared/http-workflows/recovery.ts": "6c7e0390883afa85624aa9daf4fbfc010add81d7f3d3d1d289476929a3cc8600",
         "examples/shared/http-workflows/sharing.ts": "71d0659a30a2a509e972ac52007ade84dd5b856beef8b7c8c1cad52b9938100e",
         "examples/shared/http-workflows/streams.tsx": "f78576b1fb979db15771a4a4c12a57be7a7bdcd55dad1183590925982f65769a",
         "examples/shared/http-workflows/upload.tsx": "e6e307ae67c58d52a9d56e898b31cde8c384491abe46203da1e7cfc631572184",
@@ -245,7 +245,7 @@
         "scripts/version-packages.mts": "9111d806ff39aa4de6d485ec72a0a9bc5f7feb4bd8694a3e7187c7cd6abf9c54",
         "skills/effect-api-query/SKILL.md": "0c41968c6c97e761fa5ed3edbf6833165e73830aeb274daaf957751b5746c915",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
-        "skills/effect-api-query/references/cache-workflows.md": "27ef4749472f8d2b2f191945723825fc58d9d7907bcc1b9a7652ec48b10625d5",
+        "skills/effect-api-query/references/cache-workflows.md": "73252d95d6dfe5cae2a0caacc3e9e63d56732362022cd91f4832fd4bf87433c8",
         "skills/effect-api-query/references/frameworks-and-hosts.md": "70d559bdbb8f5cf28f182bfe837124877e7133894776adebed2c5287091ef477",
         "skills/effect-api-query/references/http.md": "809ad8e8f8ffe2e5a8fafcb45bd3399f32398f34530ce670b08336b6dd29dcc6",
         "skills/effect-api-query/references/hydration-and-ssr.md": "3b134321d96c26fe6be562e53a247c21cd9b98fac1ae99b0ea16e7651eca9c41",
@@ -254,7 +254,7 @@
         "src/advanced.ts": "b2ff27bf8ae0f96062539a224040c57eec429a8f0479a228f089f7d4241745c4",
         "src/core/branch-filter.ts": "cc2de2186720dcf254efcd426b17c0a2ec03a7a908dbe930c39c054b1c57efd5",
         "src/core/canonical-key.ts": "4e30aa106e26d34e36a129cf7302b069882677e75584f194c387c23042064414",
-        "src/core/client-source.ts": "8582d365a0ff589a5191597ebd01b8dcfc5a8a7b25c99bc474082307a9c9052b",
+        "src/core/client-source.ts": "50f6bcc8bc126c907f0aad6515d736f05ea74457d646b64a395260fc0edcf559",
         "src/core/configure-utils.ts": "6b327df7499f4adf1bbd58ed1486e87698a560ea13338a701b6b51cb0b9e1a55",
         "src/core/configure.ts": "137e5fcf12aa8bbc50fc0d3f4a3261aa95773cf085591a4835b84c36739ab9a1",
         "src/core/consume-events.ts": "648144582c4bdbf4a9cb0d35ddc54327abbefc654f2d37b6154232bcd09a1752",
@@ -267,7 +267,7 @@
         "src/core/interceptor.ts": "1bc8566c5669e1e797e8293b441a6ed175252a29c6eaa42999690cb835a5347f",
         "src/core/key-layout.ts": "2efe73cad7dccb9e32086b8f6476aa4c5b309f87574ee1e1407f03e243b566de",
         "src/core/leaf-recipe.ts": "52800ac53960bcc1f394d3cf2ac76ac612f91cbead9698a8ec1af35468ced38e",
-        "src/core/linked-abort.ts": "8aa0142a72985e3c7967b57b1a9dc0955b424c4380f90996afbe7609fd509538",
+        "src/core/linked-abort.ts": "ede3ddb322e16b7afb974a2d2a7ab383fbdf026fc64668684e0ce333281663e7",
         "src/core/metadata-query.ts": "46d7c9cbc5408e760985c49db3a002bb32796797add3f817cee96ba8a79b78c6",
         "src/core/operation.ts": "3cd6b62e70b334761ce574cbba3849797b6892db4cdfc7ee679d039a3275d4aa",
         "src/core/policy.ts": "ced3a6fdf1ab7e273eb518700a42d68b4823abdb1088fae6855424e4e479ded4",
@@ -276,7 +276,7 @@
         "src/core/query-effects.ts": "9669d7463e4dc9e13948f355377a94b8021f2ee181a8c08ae976fec81c1d276c",
         "src/core/query-events.ts": "3ece1e499bdc178ffcab61fd46bf87f03018e98509826c4f383bb52f11df7174",
         "src/core/query-filter.ts": "18e7b62c6277c3222487e47b8955f2d1fc5e37a24a3b5b3bd7c7d10c05feb2a7",
-        "src/core/query-owner.ts": "9ba65d4ab29a34246ef3af4760f8e924024df875452e8e207f0f3b551959296a",
+        "src/core/query-owner.ts": "9e9b50fdb7133bf5059dbb95de7d2b4ee6df6b38c5202fd5851f215a560f34af",
         "src/core/query-prefix-index.ts": "92b71b8bdb1d0897d875b4e12ce0e8d9c9c5d1c2871e1c3733ac5129a862e726",
         "src/core/reactivity-invalidation.ts": "0f8465628e341e00cca4b65ea19ac75d6cfe1f344da092e4e89ec4dabda6976a",
         "src/core/runtime.ts": "d214bce7e4cfca3d4dde96a7da8dc40cc4fdca690e3cd137ad9bda0e6dbdb631",
@@ -327,7 +327,7 @@
         "tests/core/query-effects.test.ts": "6fa3263abe1c75098faa7455c53d2cdca53a97c23d3108f528c88a35e286f076",
         "tests/core/query-events.test.ts": "2fcfd4c820cadcff5b2159d614fc947f090821a3b48dd165a57efaa1c4d6e0b9",
         "tests/core/query-filter.test.ts": "bbba4b4211434c59e9ea2aab6ac204b427a7024f9f26432e87d0801842aec7fc",
-        "tests/core/query-owner.test.ts": "e10cc7a57b83042182895d36c7cb3e7cc2ca2368c3c1690ff27f59429cd0f75c",
+        "tests/core/query-owner.test.ts": "a5835d5451934c95a13bf737af5551c8277a9591c78abea3b2a43cb7966ca9f2",
         "tests/core/query-usability.test.ts": "f1ba723cdc665fee7310528825054a1bf9efb9305bfe9cdb6d08801bee4f3690",
         "tests/core/reactivity-invalidation.test.ts": "c65a78b64068b226bf685cb2404201925fe819a0c087f69e23359da91ea33af6",
         "tests/core/retry-transient-failures.test.ts": "bd07933ed8887c1fdf64836e00c0f401df65e0bc5ef7db1a7441f10e1b9a369d",
@@ -508,22 +508,20 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "6813743f266f3c6a20d32bd837c48ea141fb4090",
-      "outcome": "no-change",
-      "reason": "Architecture pass 3 is behavior neutral: core now prepares the HTTP metadata query from the adapter invoker, keyPrefix messages are written once in utility-path, duplicated exact-key and union-property helpers were merged, RPC and HTTP view keys and stream key builders share core shapes, and the docs release resolver reads nested JSON through one helper. Keys, error codes and messages, builder arguments, and documented behavior are unchanged, so the shipped guidance stays accurate.",
+      "head": "debd9a01b875a48e9ebe6189e0f740116f42d213",
+      "outcome": "updated",
+      "reason": "QueryOwner.dispose() now reports one failure once when owner.runMutation wraps a tracked mutationFn rejecting with the same error (329c60e); the cache-workflows reference states this next to the runMutation recipe. linkRunner (39c8d1a) is internal and the numeric recovery cursor in the HTTP workflow example (b2037b2) matches the documented numeric default, so neither changes guidance.",
       "evidence": [
-        "vp test --run passes 1219 tests",
-        "vp run api-types and vp run framework-types pass on TS 7 and 5.9",
-        "type-baseline stays within budgets; the largest 1000-operation delta is +500 instantiations"
+        "329c60e, 39c8d1a, b2037b2 on feat/effect-4-2-and-dx; tests/core/query-owner.test.ts (new regression failed before, passes after); vp test --run 1220 passed; vp run skills-check passed; chromium e2e http-workflows/vite-http/tanstack-start-http 58 passed. Fresh consumer-agent discovery unverified."
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "6218e4a051038d1dfa538fb2e21657afac7b1e0cd71a28d7481aeb498d7c6e53",
+      "fingerprint": "014a11efb298e5a3bbd828efb0e2bca103411e23b675591542f6996718ffdb72",
       "snapshot": {
         "GLOSSARY.md": "bb37eb4daa3cdc194f933af1a7c9b790d5fe8fa25a008ea8d856d2fe017dbfbf",
         "README.md": "084f1453a3ca57083dd45686e1fa9b69dfcf87d6db7676c20dabca801d5a76ad",
         "_artifacts/domain_map.yaml": "af8e634c91ad7b1967eaf09fc16f29960e85fcc232ce4d6f56e9b1d382c71f0e",
-        "_artifacts/skill_spec.md": "2a667f81aa67e8bf533c07efaca3bc00712b5293094cf12950593b5689187c8a",
+        "_artifacts/skill_spec.md": "2cf1150e7f35a3a39439feed198cc2238b9b188aa4ad345cebb34f410f641e18",
         "_artifacts/skill_tree.yaml": "978007665cba6d18ff31af1769cc0fce31fe96d60b78079b3058ad4745d08925",
         "apps/docs/astro.config.mts": "cdca223eff49b220a428b9a0e97f89b0a1c7ce76a20dfb332a036f1008e3adc0",
         "apps/docs/src/content/docs/concepts/client-lifecycle.md": "571f65de8e01c80b430d18c6dbca5fb10dca7af3ed3d09d94962238664cd1f7e",
@@ -571,7 +569,7 @@
         "apps/docs/src/content/docs/guides/streaming.md": "8d0ffb4488b48b06a7d821dbaf05c67183010e9ee22a3ddadefe8e4166453c0e",
         "apps/docs/src/content/docs/guides/suspense-and-recovery.md": "96d13c2113071310c982f95d9fcaf0e5d41cd6769fcdfe0aed873b9a3f0e29cd",
         "apps/docs/src/content/docs/guides/svelte-query.md": "1ca7ccad5d99a8022d9e64a17db968c8d7fc838696d9749d6ec7efb587a70580",
-        "apps/docs/src/content/docs/guides/switch-cache-owners.md": "1250a19bee80b538c0c1d46fee7eab877d7383af8c9dc8ebc15afb0e538bee47",
+        "apps/docs/src/content/docs/guides/switch-cache-owners.md": "82c14f39fa8131bd997f5e4a1c4d5a3e3062d31f2e784602dc492a21814075cf",
         "apps/docs/src/content/docs/guides/tanstack-start.md": "00f5d71ffe692cede9ef0094509aea7590067db3c6d24d2c974a43b058c01cf8",
         "apps/docs/src/content/docs/guides/trace-streams.md": "fc61202a8641d3233c900a32b5bf44306fa0f274e2beb20d1c22e7015fec9e64",
         "apps/docs/src/content/docs/guides/vue-query.md": "90d23004eebaf8305f5639eb2277dbf58872c9b0202f6a797fb8973ce66ca9fd",
@@ -683,7 +681,7 @@
         "examples/shared/http-workflows/document.tsx": "bc8fc896fb4884d2b4be50ddacc0e8a268428ab7743e9dd37048e4dc6d360275",
         "examples/shared/http-workflows/events.tsx": "5d24c115015439fb6d8d0441b657a19966eba482002d6ca46327a0588f25bf7c",
         "examples/shared/http-workflows/readings.tsx": "45d343fe6c3676e888f99aa461a97531ef3ff7714a328b282b32be0cf28fcf25",
-        "examples/shared/http-workflows/recovery.ts": "9f6bacf6df529cb84f05a44e61ef8a2c61f58da007c18979e470d81f306933ed",
+        "examples/shared/http-workflows/recovery.ts": "6c7e0390883afa85624aa9daf4fbfc010add81d7f3d3d1d289476929a3cc8600",
         "examples/shared/http-workflows/sharing.ts": "71d0659a30a2a509e972ac52007ade84dd5b856beef8b7c8c1cad52b9938100e",
         "examples/shared/http-workflows/streams.tsx": "f78576b1fb979db15771a4a4c12a57be7a7bdcd55dad1183590925982f65769a",
         "examples/shared/http-workflows/upload.tsx": "e6e307ae67c58d52a9d56e898b31cde8c384491abe46203da1e7cfc631572184",
@@ -763,7 +761,7 @@
         "scripts/version-packages.mts": "9111d806ff39aa4de6d485ec72a0a9bc5f7feb4bd8694a3e7187c7cd6abf9c54",
         "skills/effect-api-query/SKILL.md": "0c41968c6c97e761fa5ed3edbf6833165e73830aeb274daaf957751b5746c915",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
-        "skills/effect-api-query/references/cache-workflows.md": "27ef4749472f8d2b2f191945723825fc58d9d7907bcc1b9a7652ec48b10625d5",
+        "skills/effect-api-query/references/cache-workflows.md": "73252d95d6dfe5cae2a0caacc3e9e63d56732362022cd91f4832fd4bf87433c8",
         "skills/effect-api-query/references/frameworks-and-hosts.md": "70d559bdbb8f5cf28f182bfe837124877e7133894776adebed2c5287091ef477",
         "skills/effect-api-query/references/http.md": "809ad8e8f8ffe2e5a8fafcb45bd3399f32398f34530ce670b08336b6dd29dcc6",
         "skills/effect-api-query/references/hydration-and-ssr.md": "3b134321d96c26fe6be562e53a247c21cd9b98fac1ae99b0ea16e7651eca9c41",
@@ -772,7 +770,7 @@
         "src/advanced.ts": "b2ff27bf8ae0f96062539a224040c57eec429a8f0479a228f089f7d4241745c4",
         "src/core/branch-filter.ts": "cc2de2186720dcf254efcd426b17c0a2ec03a7a908dbe930c39c054b1c57efd5",
         "src/core/canonical-key.ts": "4e30aa106e26d34e36a129cf7302b069882677e75584f194c387c23042064414",
-        "src/core/client-source.ts": "8582d365a0ff589a5191597ebd01b8dcfc5a8a7b25c99bc474082307a9c9052b",
+        "src/core/client-source.ts": "50f6bcc8bc126c907f0aad6515d736f05ea74457d646b64a395260fc0edcf559",
         "src/core/configure-utils.ts": "6b327df7499f4adf1bbd58ed1486e87698a560ea13338a701b6b51cb0b9e1a55",
         "src/core/configure.ts": "137e5fcf12aa8bbc50fc0d3f4a3261aa95773cf085591a4835b84c36739ab9a1",
         "src/core/consume-events.ts": "648144582c4bdbf4a9cb0d35ddc54327abbefc654f2d37b6154232bcd09a1752",
@@ -785,7 +783,7 @@
         "src/core/interceptor.ts": "1bc8566c5669e1e797e8293b441a6ed175252a29c6eaa42999690cb835a5347f",
         "src/core/key-layout.ts": "2efe73cad7dccb9e32086b8f6476aa4c5b309f87574ee1e1407f03e243b566de",
         "src/core/leaf-recipe.ts": "52800ac53960bcc1f394d3cf2ac76ac612f91cbead9698a8ec1af35468ced38e",
-        "src/core/linked-abort.ts": "8aa0142a72985e3c7967b57b1a9dc0955b424c4380f90996afbe7609fd509538",
+        "src/core/linked-abort.ts": "ede3ddb322e16b7afb974a2d2a7ab383fbdf026fc64668684e0ce333281663e7",
         "src/core/metadata-query.ts": "46d7c9cbc5408e760985c49db3a002bb32796797add3f817cee96ba8a79b78c6",
         "src/core/operation.ts": "3cd6b62e70b334761ce574cbba3849797b6892db4cdfc7ee679d039a3275d4aa",
         "src/core/policy.ts": "ced3a6fdf1ab7e273eb518700a42d68b4823abdb1088fae6855424e4e479ded4",
@@ -794,7 +792,7 @@
         "src/core/query-effects.ts": "9669d7463e4dc9e13948f355377a94b8021f2ee181a8c08ae976fec81c1d276c",
         "src/core/query-events.ts": "3ece1e499bdc178ffcab61fd46bf87f03018e98509826c4f383bb52f11df7174",
         "src/core/query-filter.ts": "18e7b62c6277c3222487e47b8955f2d1fc5e37a24a3b5b3bd7c7d10c05feb2a7",
-        "src/core/query-owner.ts": "9ba65d4ab29a34246ef3af4760f8e924024df875452e8e207f0f3b551959296a",
+        "src/core/query-owner.ts": "9e9b50fdb7133bf5059dbb95de7d2b4ee6df6b38c5202fd5851f215a560f34af",
         "src/core/query-prefix-index.ts": "92b71b8bdb1d0897d875b4e12ce0e8d9c9c5d1c2871e1c3733ac5129a862e726",
         "src/core/reactivity-invalidation.ts": "0f8465628e341e00cca4b65ea19ac75d6cfe1f344da092e4e89ec4dabda6976a",
         "src/core/runtime.ts": "d214bce7e4cfca3d4dde96a7da8dc40cc4fdca690e3cd137ad9bda0e6dbdb631",
@@ -845,7 +843,7 @@
         "tests/core/query-effects.test.ts": "6fa3263abe1c75098faa7455c53d2cdca53a97c23d3108f528c88a35e286f076",
         "tests/core/query-events.test.ts": "2fcfd4c820cadcff5b2159d614fc947f090821a3b48dd165a57efaa1c4d6e0b9",
         "tests/core/query-filter.test.ts": "bbba4b4211434c59e9ea2aab6ac204b427a7024f9f26432e87d0801842aec7fc",
-        "tests/core/query-owner.test.ts": "e10cc7a57b83042182895d36c7cb3e7cc2ca2368c3c1690ff27f59429cd0f75c",
+        "tests/core/query-owner.test.ts": "a5835d5451934c95a13bf737af5551c8277a9591c78abea3b2a43cb7966ca9f2",
         "tests/core/query-usability.test.ts": "f1ba723cdc665fee7310528825054a1bf9efb9305bfe9cdb6d08801bee4f3690",
         "tests/core/reactivity-invalidation.test.ts": "c65a78b64068b226bf685cb2404201925fe819a0c087f69e23359da91ea33af6",
         "tests/core/retry-transient-failures.test.ts": "bd07933ed8887c1fdf64836e00c0f401df65e0bc5ef7db1a7441f10e1b9a369d",
@@ -1026,12 +1024,10 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "6813743f266f3c6a20d32bd837c48ea141fb4090",
-      "outcome": "no-change",
-      "reason": "No consumer concept, task, or failure mode changed. The domain map, skill spec, and skill tree describe library behavior, which this pass leaves unchanged.",
-      "evidence": [
-        "git diff 139a85d..HEAD -- skills _artifacts docs apps/docs is empty"
-      ]
+      "head": "debd9a01b875a48e9ebe6189e0f740116f42d213",
+      "outcome": "updated",
+      "reason": "skill_spec.md gains the architecture pass 4 entry for the owner disposal fix; domain_map.yaml and skill_tree.yaml stay accurate because the change sits in the existing cache-workflows task and mapped src/core sources.",
+      "evidence": ["_artifacts/skill_spec.md; vp run skills-check passed."]
     },
     "source:vite.config.ts": {
       "fingerprint": "75593b95771ae10684dca292a91b514dd958ca345291b52ed23a7369e79f0fa6",
@@ -4599,14 +4595,14 @@
       "evidence": ["vp run check, vp run fallow"]
     },
     "source:docs/adr/0056-rethrow-pending-pull-failures-during-stream-cleanup.md": {
-      "fingerprint": "104186af2fed5b6d6f94b24a09a092b3e12826eef23f0667a797dd440028082c",
+      "fingerprint": "86ac7052582fe86e146223c00adcf8ee30cc66b95fdb9c5f3f0db0abc33eb046",
       "snapshot": {
-        "docs/adr/0056-rethrow-pending-pull-failures-during-stream-cleanup.md": "88a665c0309d10ec7b44f6b11e22859059f6e88244890d562e640290cf7eb1ad"
+        "docs/adr/0056-rethrow-pending-pull-failures-during-stream-cleanup.md": "c42da264c5903247a90e2e257f455ddded41e6843136c88092f5289f6e8003f1"
       },
-      "head": "c02af82057b315004d9fa22269fdc15d14ce162a",
-      "outcome": "out-of-scope",
-      "reason": "Repository-internal lint config, ADRs, fallow config, example comment cleanup, and repo-local /delete-comment skill do not affect the shipped consumer skill.",
-      "evidence": ["vp run check, vp run fallow"]
+      "head": "debd9a01b875a48e9ebe6189e0f740116f42d213",
+      "outcome": "no-change",
+      "reason": "Editorial note naming the batchStream finalizer that carries ADR 0056; the decision and skill guidance are unchanged.",
+      "evidence": ["debd9a0; src/core/stream-publication.ts finalizer"]
     },
     "source:docs/adr/0057-preserve-type-signature-variance-and-overload-inference.md": {
       "fingerprint": "805a155c72e0d9ab2f6fdafca3a411647bc83f31649572eb2941c1ad64620dfc",
@@ -5571,6 +5567,16 @@
         ".changeset/infinite-input-prepared-tokens.md",
         "skills/effect-api-query/references/query-patterns.md"
       ]
+    },
+    "source:.changeset/owner-dispose-reports-once.md": {
+      "fingerprint": "7cbb3abe552f5451a17b2770df8de8a8a3d4ce1304f124c83e125513e0cd6efa",
+      "snapshot": {
+        ".changeset/owner-dispose-reports-once.md": "e0386c2dc55b7caaf500dff1df2ac14a6be85d4b6584e7a708fda217c61d0d31"
+      },
+      "head": "debd9a01b875a48e9ebe6189e0f740116f42d213",
+      "outcome": "no-change",
+      "reason": "Patch changeset restating the owner disposal fix for the changelog; the cache-workflows reference already carries the guidance.",
+      "evidence": ["329c60e"]
     }
   }
 }
