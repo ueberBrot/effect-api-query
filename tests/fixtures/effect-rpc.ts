@@ -1,7 +1,7 @@
 import { Effect, Schema, Stream } from "effect";
 import { Rpc, RpcGroup, RpcTest } from "effect/rpc";
 
-const GetUser = Rpc.make("users.get", {
+export const GetUser = Rpc.make("users.get", {
   payload: {
     id: Schema.Finite,
     locale: Schema.String.pipe(

@@ -1,12 +1,17 @@
 import { describe, expect, it } from "@effect/vitest";
-import { dehydrate, hydrate, QueryClient } from "@tanstack/query-core";
+import { dehydrate, hashKey, hydrate, QueryClient } from "@tanstack/query-core";
 import { Cause, Effect, Predicate, Schema, SchemaTransformation } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 
 import { createRpcQueryUtils, EffectRpcQueryKeyError } from "#effect-api-query";
 import type { EffectRpcQueryConfigError, JsonValue } from "#effect-api-query";
 
-import { group, makeClient, makeRpcTestClient } from "./fixtures/effect-rpc";
+import {
+  GetUser,
+  group,
+  makeClient,
+  makeRpcTestClient,
+} from "./fixtures/effect-rpc";
 
 const captureKeyError = (
   run: () => readonly unknown[]
@@ -21,6 +26,150 @@ const captureKeyError = (
   }
   throw new Error("Expected key preparation to fail");
 };
+
+const unusedClient = () => {
+  throw new Error("Key properties must not execute an RPC");
+};
+
+const ReadJson = Rpc.make("json.read", { payload: { value: Schema.Json } });
+const jsonGroup = RpcGroup.make(ReadJson);
+const keyUtils = createRpcQueryUtils(group, {
+  client: unusedClient,
+  keyPrefix: ["properties"],
+});
+const jsonUtils = createRpcQueryUtils(jsonGroup, {
+  client: unusedClient,
+  keyPrefix: ["properties"],
+});
+
+const forbiddenKeys: ReadonlySet<string> = new Set([
+  "__proto__",
+  "constructor",
+]);
+
+const hasForbiddenKey = (value: JsonValue): boolean =>
+  Array.isArray(value)
+    ? value.some(hasForbiddenKey)
+    : Predicate.isObject(value) &&
+      Object.entries(value).some(
+        ([key, item]) => forbiddenKeys.has(key) || hasForbiddenKey(item)
+      );
+
+const reverseKeys = (value: JsonValue): JsonValue => {
+  if (Array.isArray(value)) {
+    return value.map(reverseKeys);
+  }
+  if (Predicate.isObject(value)) {
+    const entries: (readonly [string, JsonValue])[] = [];
+    for (const [key, item] of Object.entries(value)) {
+      entries.unshift([key, reverseKeys(item)]);
+    }
+    return Object.fromEntries(entries);
+  }
+  return value;
+};
+
+const isCanonical = (value: JsonValue): boolean => {
+  if (Array.isArray(value)) {
+    return Object.isFrozen(value) && value.every(isCanonical);
+  }
+  if (Predicate.isObject(value)) {
+    const keys = Object.keys(value);
+    return (
+      Object.isFrozen(value) &&
+      keys.every(
+        (key, index) => index === 0 || (keys[index - 1] ?? "") < key
+      ) &&
+      Object.values(value).every(isCanonical)
+    );
+  }
+  return !Object.is(value, -0);
+};
+
+const isJson = Schema.is(Schema.Json);
+
+const readJsonKey = (value: JsonValue) =>
+  jsonUtils.json.read.queryKey({ input: { value } });
+
+const jsonRoundTrip = (value: JsonValue) =>
+  Schema.decodeSync(Schema.fromJsonString(Schema.Json))(JSON.stringify(value));
+
+describe("createRpcQueryUtils semantic key properties", () => {
+  it.prop(
+    "gives payloads the same query key exactly when their normalized values are equal",
+    { left: GetUser.payloadSchema, right: GetUser.payloadSchema },
+    ({ left, right }) => {
+      const key = (input: typeof left) =>
+        hashKey(keyUtils.users.get.queryKey({ input }));
+      const normalized = { id: left.id, locale: left.locale ?? "en" };
+      const equal =
+        left.id === right.id &&
+        (left.locale ?? "en") === (right.locale ?? "en");
+      expect({
+        normalized: key(normalized) === key(left),
+        other: key(left) === key(right),
+      }).toStrictEqual({ normalized: true, other: equal });
+    }
+  );
+
+  it.prop(
+    "copies JSON payloads into sorted, frozen keys independent of field order",
+    { value: Schema.Json },
+    ({ value }) => {
+      if (hasForbiddenKey(value)) {
+        expect(captureKeyError(() => readJsonKey(value))).toMatchObject({
+          code: "InvalidKeyValue",
+        });
+        return;
+      }
+      const key = readJsonKey(value);
+      const payload = key.at(-1);
+      if (!isJson(payload)) {
+        throw new TypeError("Expected a JSON key payload");
+      }
+      expect({
+        canonical: isCanonical(payload),
+        reordered: JSON.stringify(readJsonKey(reverseKeys(value))),
+        content: jsonRoundTrip(payload),
+      }).toStrictEqual({
+        canonical: true,
+        reordered: JSON.stringify(key),
+        content: jsonRoundTrip({ value }),
+      });
+    }
+  );
+
+  it.prop(
+    "accepts every strict JSON key prefix and encodes it canonically in the root key",
+    { prefix: Schema.NonEmptyArray(Schema.Json) },
+    ({ prefix }) => {
+      const root = (keyPrefix: typeof prefix) =>
+        createRpcQueryUtils(jsonGroup, {
+          client: unusedClient,
+          keyPrefix,
+        }).key();
+      if (hasForbiddenKey(prefix)) {
+        expect(() => root(prefix)).toThrow(
+          expect.objectContaining<Partial<EffectRpcQueryConfigError>>({
+            code: "InvalidKeyPrefix",
+          })
+        );
+        return;
+      }
+      const [namespace] = root(prefix);
+      const [first, ...rest] = prefix;
+      expect({
+        reordered: root([reverseKeys(first), ...rest.map(reverseKeys)]),
+        content: Schema.decodeSync(Schema.fromJsonString(Schema.Json))(
+          namespace.replace(/^effect-api-query:v2:/u, "")
+        ),
+      }).toStrictEqual({
+        reordered: root(prefix),
+        content: jsonRoundTrip(prefix),
+      });
+    }
+  );
+});
 
 describe("createRpcQueryUtils semantic keys", () => {
   it.effect(
