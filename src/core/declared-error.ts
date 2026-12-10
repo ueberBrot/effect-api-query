@@ -1,5 +1,7 @@
 import type { Cause } from "effect";
-import { Option, Predicate } from "effect";
+import { Option, Predicate, Schema } from "effect";
+import { HttpClientError } from "effect/http";
+import { RpcClientError } from "effect/rpc";
 
 import { isEffectHttpApiQueryError } from "../http/errors";
 import type { EffectHttpApiQueryError } from "../http/errors";
@@ -46,8 +48,10 @@ export type HandlerResult<Handlers> =
 
 /** Options for building a TanStack Query retry predicate over execution errors. */
 export interface RetryExecutionErrorOptions<Failure = unknown> {
-  /** Decides whether to retry a single typed failure. */
-  readonly shouldRetry: (failure: Failure, failureCount: number) => boolean;
+  /** Decides whether to retry a single typed failure. Defaults to `isRetryableFailure`. */
+  readonly shouldRetry?:
+    | ((failure: Failure, failureCount: number) => boolean)
+    | undefined;
   /** Maximum number of retries. Defaults to three. */
   readonly maxRetries?: number | undefined;
 }
@@ -143,15 +147,57 @@ export function matchDeclaredError<Error, Handlers, Fallback>(
   return orElse(error);
 }
 
+const isRetryableStatus = (status: number) =>
+  status === 408 || status === 429 || status >= 500;
+
+const isRetryableHttpReason = (reason: HttpClientError.HttpClientErrorReason) =>
+  reason._tag === "TransportError" ||
+  ("response" in reason && isRetryableStatus(reason.response.status));
+
+const isRetryableRpcReason = (
+  reason: RpcClientError.RpcClientError["reason"]
+) => {
+  if (reason._tag === "HttpError") {
+    return (
+      reason.kind === "TransportError" ||
+      (Predicate.hasProperty(reason.cause, "response") &&
+        Predicate.hasProperty(reason.cause.response, "status") &&
+        Predicate.isNumber(reason.cause.response.status) &&
+        isRetryableStatus(reason.cause.response.status))
+    );
+  }
+  return (
+    reason._tag !== "RpcClientDefect" && reason._tag !== "SocketUpgradeError"
+  );
+};
+
+/**
+ * Returns `true` for a transient transport failure: an RPC client error other
+ * than a protocol defect, or an HTTP client error from a failed connection, a
+ * timeout, or a response with status 408, 429, or 500 and above. Returns `false`
+ * for declared contract errors and every other value.
+ */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- A retry predicate classifies every typed failure of every contract.
+export const isRetryableFailure = (failure: unknown): boolean => {
+  if (HttpClientError.isHttpClientError(failure)) {
+    return isRetryableHttpReason(failure.reason);
+  }
+  if (Schema.is(RpcClientError.RpcClientError)(failure)) {
+    return isRetryableRpcReason(failure.reason);
+  }
+  return false;
+};
+
 /**
  * Builds a TanStack Query retry predicate. Only single typed failures reach
  * `shouldRetry`, and only while the zero-based failure count is below `maxRetries`.
+ * Without `shouldRetry`, only transient transport failures are retried.
  */
 export const retryExecutionError =
   <Error = unknown>({
-    shouldRetry,
+    shouldRetry = isRetryableFailure,
     maxRetries = 3,
-  }: RetryExecutionErrorOptions<ExecutionFailure<Error>>): ((
+  }: RetryExecutionErrorOptions<ExecutionFailure<Error>> = {}): ((
     failureCount: number,
     error: Error
   ) => boolean) =>

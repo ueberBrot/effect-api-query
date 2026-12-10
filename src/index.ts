@@ -103,6 +103,7 @@ export {
   getDeclaredError,
   getExecutionCause,
   isEffectApiQueryError,
+  isRetryableFailure,
   matchDeclaredError,
   retryExecutionError,
 } from "./core/declared-error";

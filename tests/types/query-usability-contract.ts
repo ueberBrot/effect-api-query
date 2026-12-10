@@ -8,6 +8,7 @@ import {
   getDeclaredError,
   getExecutionCause,
   isEffectApiQueryError,
+  isRetryableFailure,
   matchDeclaredError,
   retryExecutionError,
   skipToken,
@@ -270,3 +271,18 @@ const nativeRetry = rpc.read.queryOptions({
   }),
 });
 void nativeRetry;
+const transientRetry = rpc.read.queryOptions({
+  input: prepared,
+  retry: retryExecutionError(),
+});
+void transientRetry;
+const composedRetry = retryExecutionError<typeof unified>({
+  shouldRetry: (value) => value._tag === "Busy" || isRetryableFailure(value),
+});
+true satisfies Assert<
+  Equal<
+    typeof composedRetry,
+    (failureCount: number, error: typeof unified) => boolean
+  >
+>;
+true satisfies Assert<Equal<ReturnType<typeof isRetryableFailure>, boolean>>;
