@@ -150,8 +150,6 @@ export function eventOptions(
 }
 ```
 
-The accumulated and live views have separate keys. Observing both starts two executions.
-
 Set `maxChunks` directly for each key and options builder, or configure `streamed`. Different retention bounds and refetch modes use distinct entries. Unbounded retention with reset keeps the original unlimited-history key.
 
 Reuse the options' `queryKey` or call `streamedKey({ input, ...policy })`. For an inputless operation, use `streamedKey(policy)`. Include SSE decoder options for HTTP SSE. NDJSON uses its declaration's decoder limits.
@@ -172,7 +170,32 @@ The first publication makes an initial fetch successful while fetching continues
 
 The adapter publishes through public Query Core cache operations. Native reads, writes, observers, and sharing policies address the same entry. Structural sharing can reuse references while writes still notify the cache. Each publication uses a new array. Keep the values unchanged. The history bound counts elements after publication. An oversized seed can remain until new data publishes. Set byte and transport limits separately.
 
+### Choose a stream view
+
 For complete state, use the live view. For ordered changes, use the accumulated view. To change the producer's rate or sample events, transform the application stream.
+
+The accumulated and live views have separate keys and executions, so a screen that observes both opens two streams. For the latest value with recent history, use one accumulated view and read its last element. In this fragment, `rpc` is the tree from the example above.
+
+```ts
+const feed = rpc.events.watch.streamedOptions({
+  input: { channel: "news" },
+  maxChunks: 20,
+  select: (events) => ({ latest: events.at(-1), recent: events }),
+});
+```
+
+`latest` is `undefined` until the first event. The default `publicationBatchSize` is one, so every event, including the first, publishes as it arrives, and `latest` changes as fast as a live view would.
+
+### Keep staleTime off stream views
+
+When the last observer of a stream view unmounts, the stream aborts and its cached data stays fresh for `staleTime`. A remount within `staleTime` shows that data without reconnecting and misses the events in between. A `query` policy on a tree or branch reaches only the `query` view, but QueryClient `defaultOptions` and `setQueryDefaults(rpc.key(), ...)` reach every view. Override `staleTime` at the stream leaf with `configureUtils`, or pass `staleTime: 0` to one `liveOptions` or `streamedOptions` call.
+
+```ts
+const watch = configureUtils(rpc.events.watch, {
+  live: { staleTime: 0 },
+  streamed: { staleTime: 0 },
+});
+```
 
 ## Recover an application-owned stream
 
