@@ -7,7 +7,15 @@ import {
   HttpApiSecurity,
 } from "effect/http-api";
 
-export class Auth extends HttpApiMiddleware.Service<Auth>()("Auth", {
+export class SignedOut extends Schema.TaggedError<SignedOut>()(
+  "SignedOut",
+  {}
+) {}
+
+export class Auth extends HttpApiMiddleware.Service<
+  Auth,
+  { clientError: SignedOut }
+>()("Auth", {
   requiredForClient: true,
   security: { bearer: HttpApiSecurity.bearer },
 }) {}

@@ -132,7 +132,10 @@ Use a `keyPrefix` that includes a safe user or tenant identifier if the response
 If your `HttpApi` declares security middleware, the client must send a credential. Add `HttpApiMiddleware.layerClientSecurity` to the same Layer. It reads the credential before each request and sends it where the security scheme says. In this example, the scheme is a bearer token. Each request therefore gets an `Authorization: Bearer <token>` header.
 
 ```ts
-import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";
+import {
+  createHttpApiQueryUtils,
+  getDeclaredError,
+} from "@ueberbrot/effect-api-query";
 import { Effect, Layer, Redacted, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import {
@@ -143,7 +146,12 @@ import {
   HttpApiSecurity,
 } from "effect/http-api";
 
-class Auth extends HttpApiMiddleware.Service<Auth>()("Auth", {
+class SignedOut extends Schema.TaggedError<SignedOut>()("SignedOut", {}) {}
+
+class Auth extends HttpApiMiddleware.Service<
+  Auth,
+  { clientError: SignedOut }
+>()("Auth", {
   requiredForClient: true,
   security: { bearer: HttpApiSecurity.bearer },
 }) {}
@@ -161,7 +169,12 @@ const AccountApi = HttpApi.make("account").add(
 const AuthClient = HttpApiMiddleware.layerClientSecurity(
   Auth,
   "bearer",
-  Effect.sync(() => Redacted.make(sessionStorage.getItem("token") ?? ""))
+  Effect.suspend(() => {
+    const token = sessionStorage.getItem("token");
+    return token === null
+      ? Effect.fail(new SignedOut())
+      : Effect.succeed(Redacted.make(token));
+  })
 );
 
 const http = createHttpApiQueryUtils(AccountApi, {
@@ -171,6 +184,20 @@ const http = createHttpApiQueryUtils(AccountApi, {
 ```
 
 The example reads the token from `sessionStorage`. Replace that with the place where your app keeps its token. The credential Effect runs before each request, so a new token applies to the next request. If the Layer does not include the client middleware, TypeScript reports an error. Keep tokens out of `keyPrefix` and out of the query input, because both become part of the cache key.
+
+### Handle a signed-out user
+
+The middleware declares `SignedOut` as its `clientError`. The credential Effect fails with that error when no user is signed in. The client then sends no request, and the query fails with the typed `SignedOut` error. `retryExecutionError()` does not retry it.
+
+Read the failure with `getDeclaredError`. Here `me` is the result of `useQuery(http.me.get.queryOptions())`.
+
+```ts
+if (getDeclaredError(me.error)?._tag === "SignedOut") {
+  showSignIn();
+}
+```
+
+After the user signs in, the next request reads the new token. Refetch or invalidate the failed queries. If a screen must not query at all while no user is signed in, pass `skipToken` as the input instead. See [conditional queries](/effect-api-query/guides/conditional-queries/).
 
 If your app already acquires an HttpApiClient and a runtime, pass them instead of a Layer. See [use a ready client](/effect-api-query/concepts/client-lifecycle/#use-a-ready-client).
 
