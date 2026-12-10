@@ -196,12 +196,8 @@ export type ExactPathViews<Node, Path, Actual> =
   Path extends keyof InheritedMethods
     ? [Exclude<Actual, InheritedMethods[Path]>] extends [never]
       ? never
-      :
-          | ExactPathConfiguration<
-              Node,
-              Exclude<Actual, InheritedMethods[Path]>
-            >
-          | Extract<Actual, InheritedMethods[Path]>
+      : | ExactPathConfiguration<Node, Exclude<Actual, InheritedMethods[Path]>>
+        | Extract<Actual, InheritedMethods[Path]>
     : ExactPathConfiguration<Node, Actual>;
 
 export type ExactPathConfiguration<Node, Actual> = ExtraProperties<

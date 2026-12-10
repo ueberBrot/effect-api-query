@@ -84,9 +84,8 @@ export type ParentPrefixes<
   Path extends string,
   Prefix extends string = "",
 > = Path extends `${infer Head}.${infer Tail}`
-  ?
-      | (Prefix extends "" ? Head : `${Prefix}.${Head}`)
-      | ParentPrefixes<Tail, Prefix extends "" ? Head : `${Prefix}.${Head}`>
+  ? | (Prefix extends "" ? Head : `${Prefix}.${Head}`)
+    | ParentPrefixes<Tail, Prefix extends "" ? Head : `${Prefix}.${Head}`>
   : never;
 
 export type PathsFromTags<Tags extends string> = Tags | ParentPrefixes<Tags>;

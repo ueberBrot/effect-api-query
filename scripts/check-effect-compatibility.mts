@@ -43,7 +43,7 @@ ok(
 );
 const effectVersions = new Set([floor, current]);
 ok(
-  manifest.peerDependencies.effect === ">=4.1.4 <4.2.0",
+  manifest.peerDependencies.effect === ">=4.1.4 <4.3.0",
   "Review the Effect minor matrix when changing support."
 );
 ok(
@@ -95,6 +95,7 @@ const tests = [
   "http-semantic-keys",
   "http-structural-sharing",
   "hydration-codecs",
+  "contract-hydration",
   "stream-snapshot",
   "stream-recovery",
   "query-effects",

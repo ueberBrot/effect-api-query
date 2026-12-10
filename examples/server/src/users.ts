@@ -38,7 +38,7 @@ interface ServerState {
   readonly users: readonly User[];
 }
 
-type UserInput = typeof UserWriteInput.Type;
+export type UserInput = typeof UserWriteInput.Type;
 type CreateLimitError =
   | typeof DirectoryCapacityExceeded.Type
   | typeof DirectoryWriteQuotaExceeded.Type;

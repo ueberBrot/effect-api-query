@@ -190,14 +190,13 @@ export type MethodSignatures<
 > = Method extends (...args: infer Args) => infer Result
   ? SeenMethod<(...args: Args) => Result, Seen> extends true
     ? never
-    :
-        | ((...args: Args) => MethodResult<Method, Endpoint, Result>)
-        | MethodSignatures<
-            ((...args: Args) => Result) & Partial & Method,
-            Endpoint,
-            Partial & ((...args: Args) => Result),
-            [...Seen, (...args: Args) => Result]
-          >
+    : | ((...args: Args) => MethodResult<Method, Endpoint, Result>)
+      | MethodSignatures<
+          ((...args: Args) => Result) & Partial & Method,
+          Endpoint,
+          Partial & ((...args: Args) => Result),
+          [...Seen, (...args: Args) => Result]
+        >
   : never;
 export type MethodResult<
   Method,
@@ -733,9 +732,8 @@ export type HttpApiPathsFromGroups<SupportedGroup> =
   SupportedGroup extends HttpApiGroup.Constraint
     ? SupportedGroup extends { readonly topLevel: true }
       ? HttpGroupPaths<SupportedGroup>
-      :
-          | SupportedGroup["identifier"]
-          | `${SupportedGroup["identifier"]}.${HttpGroupPaths<SupportedGroup>}`
+      : | SupportedGroup["identifier"]
+        | `${SupportedGroup["identifier"]}.${HttpGroupPaths<SupportedGroup>}`
     : never;
 
 export type GroupTree<
@@ -944,14 +942,12 @@ export type ExecutionServices<Value> =
 export type ClientServices<Api extends HttpApi.Constraint, Client> =
   Supported<Endpoints<Groups<Api>>> extends infer SupportedEndpoints
     ? StandardClientParts<Api, Client> extends readonly [infer _E, infer R]
-      ?
-          | HttpApiEndpoint.ClientServices<SupportedEndpoints>
-          | HttpApiEndpoint.ErrorServicesDecode<SupportedEndpoints>
-          | ([SupportedEndpoints] extends [never] ? never : R)
-      :
-          | HttpApiEndpoint.ClientServices<SupportedEndpoints>
-          | HttpApiEndpoint.ErrorServicesDecode<SupportedEndpoints>
-          | ExposedClientServices<Api, Client>
+      ? | HttpApiEndpoint.ClientServices<SupportedEndpoints>
+        | HttpApiEndpoint.ErrorServicesDecode<SupportedEndpoints>
+        | ([SupportedEndpoints] extends [never] ? never : R)
+      : | HttpApiEndpoint.ClientServices<SupportedEndpoints>
+        | HttpApiEndpoint.ErrorServicesDecode<SupportedEndpoints>
+        | ExposedClientServices<Api, Client>
     : never;
 export type RunnerOption<
   Api extends HttpApi.Constraint,

@@ -528,7 +528,10 @@ it.effect(
         queryKey: ["failing-prefetch"],
         queryFn: async () => await Promise.reject(failure),
       };
-      const infinite = { initialPageParam: 1 };
+      const infinite = {
+        initialPageParam: 1,
+        getNextPageParam: () => null,
+      };
       yield* Effect.gen(function* prefetchQueries() {
         yield* queryEffects.prefetch({
           ...failing,

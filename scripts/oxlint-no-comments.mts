@@ -5,7 +5,7 @@ export interface SourceLocation {
   readonly end: { readonly line: number; readonly column: number };
 }
 
-interface SourceComment {
+export interface SourceComment {
   readonly type: "Line" | "Block";
   readonly value: string;
   readonly loc: SourceLocation;
@@ -16,7 +16,7 @@ export interface NoCommentsOptions {
   readonly ratchet?: Readonly<Record<string, number>>;
 }
 
-interface ProgramNode {
+export interface ProgramNode {
   readonly type: "Program";
 }
 
@@ -26,7 +26,7 @@ export interface RuleReport {
   readonly message: string;
 }
 
-interface RuleContext {
+export interface RuleContext {
   readonly cwd: string;
   readonly filename: string;
   readonly options: readonly (NoCommentsOptions | undefined)[];

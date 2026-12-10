@@ -1,7 +1,6 @@
 import path from "node:path";
 
 import { strict as effectStrict } from "@effect/tsgo/oxlint-presets";
-import { Predicate } from "effect";
 import ultraciteOxfmt from "ultracite/oxfmt";
 import ultraciteAntiSlop from "ultracite/oxlint/anti-slop";
 import ultraciteCore from "ultracite/oxlint/core";
@@ -40,9 +39,6 @@ const effectTestBlocks = [
   "it.live.each",
 ];
 const applicationBuildTasks = ["vite-react-build", "tanstack-start-build"];
-const importSorting = Predicate.isBoolean(ultraciteOxfmt.sortImports)
-  ? {}
-  : (ultraciteOxfmt.sortImports ?? {});
 
 const vitestPreset: OxlintConfig = {
   ...ultraciteVitest,
@@ -73,9 +69,8 @@ export default defineConfig({
     ...ultraciteOxfmt,
     ignorePatterns: [...(ultraciteOxfmt.ignorePatterns ?? []), ...ignoredPaths],
     sortImports: {
-      ...importSorting,
+      ...ultraciteOxfmt.sortImports,
       customGroups: [
-        ...(importSorting.customGroups ?? []),
         {
           groupName: "effect-api-query",
           elementNamePattern: ["#effect-api-query", "#effect-api-query/**"],
@@ -472,7 +467,7 @@ export default defineConfig({
   run: {
     tasks: {
       check: {
-        command: "effect-tsgo --tsrs-lint=0.25.0-ts7.1.0-beta vp check",
+        command: "effect-tsgo --tsrs-lint=7.1.0-beta.tsrs4 vp check",
         dependsOn: ["pack", "docs-sync", "repository-check"],
         cache: {
           output: [],
@@ -485,15 +480,14 @@ export default defineConfig({
         },
       },
       lint: {
-        command: "effect-tsgo --tsrs-lint=0.25.0-ts7.1.0-beta vp lint",
+        command: "effect-tsgo --tsrs-lint=7.1.0-beta.tsrs4 vp lint",
         dependsOn: ["pack", "docs-sync", "repository-check"],
         cache: {
           output: [],
         },
       },
       typecheck: {
-        command:
-          "effect-tsgo --tsrs-lint=0.25.0-ts7.1.0-beta vp check --no-fmt",
+        command: "effect-tsgo --tsrs-lint=7.1.0-beta.tsrs4 vp check --no-fmt",
         dependsOn: ["pack", "docs-sync", "repository-check"],
         cache: {
           output: [],
@@ -535,7 +529,7 @@ export default defineConfig({
         cache: false,
       },
       "effect-check": {
-        command: "effect-tsgo tsrs@0.25.0-ts7.1.0-beta --project tsconfig.json",
+        command: "effect-tsgo tsrs@7.1.0-beta.tsrs4 --project tsconfig.json",
         dependsOn: ["pack"],
         cache: {
           output: [],
@@ -608,7 +602,7 @@ export default defineConfig({
       },
       "api-types": {
         command: [
-          "effect-tsgo tsrs@0.25.0-ts7.1.0-beta --project tests/types/tsconfig.json",
+          "effect-tsgo tsrs@7.1.0-beta.tsrs4 --project tests/types/tsconfig.json",
           "node node_modules/typescript-5.9/bin/tsc --project tests/types/tsconfig.json",
         ],
         dependsOn: ["pack"],
@@ -616,7 +610,7 @@ export default defineConfig({
       },
       "server-local-types": {
         command: [
-          "effect-tsgo tsrs@0.25.0-ts7.1.0-beta --project tests/fixtures/tsconfig.server-local.json",
+          "effect-tsgo tsrs@7.1.0-beta.tsrs4 --project tests/fixtures/tsconfig.server-local.json",
           "node node_modules/typescript-5.9/bin/tsc --project tests/fixtures/tsconfig.server-local.json",
         ],
         cache: {

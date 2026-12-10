@@ -114,19 +114,18 @@ export type ResolveInfiniteServices<
 > = InfiniteConfig extends unknown
   ? InfiniteConfig extends false | undefined
     ? never
-    :
-        | CodecServices<PropOf<InfiniteConfig, "pageParam">, Channel>
-        | (PropOf<InfiniteConfig, "page"> extends infer PageOverride
-            ? PageOverride extends unknown
-              ? PageOverride extends undefined
-                ? ResolveInheritedDataServices<
-                    QueryOverride,
-                    ContractServices,
-                    Channel
-                  >
-                : CodecServices<PageOverride, Channel>
-              : never
-            : never)
+    : | CodecServices<PropOf<InfiniteConfig, "pageParam">, Channel>
+      | (PropOf<InfiniteConfig, "page"> extends infer PageOverride
+          ? PageOverride extends unknown
+            ? PageOverride extends undefined
+              ? ResolveInheritedDataServices<
+                  QueryOverride,
+                  ContractServices,
+                  Channel
+                >
+              : CodecServices<PageOverride, Channel>
+            : never
+          : never)
   : never;
 
 /** Top-level view toggles for RPC contract hydration registries. */
@@ -325,32 +324,30 @@ export type RpcModifiedPathServices<
     : Config extends undefined
       ? RpcUnmodifiedServices<R, Views, Channel>
       : [StreamingRpc<R>] extends [never]
-        ?
-            | ResolveViewServices<
-                PropOf<Config, "query">,
-                RpcSchemaServices<R, Channel>,
-                ViewEnabled<Views, "query">,
-                Channel
-              >
-            | ResolveInfiniteServices<
-                PropOf<Config, "infinite">,
-                PropOf<Config, "query">,
-                RpcSchemaServices<R, Channel>,
-                Channel
-              >
-        :
-            | ResolveViewServices<
-                PropOf<Config, "live">,
-                RpcSchemaServices<R, Channel>,
-                ViewEnabled<Views, "live">,
-                Channel
-              >
-            | ResolveViewServices<
-                PropOf<Config, "streamed">,
-                RpcSchemaServices<R, Channel>,
-                ViewEnabled<Views, "streamed">,
-                Channel
-              >
+        ? | ResolveViewServices<
+              PropOf<Config, "query">,
+              RpcSchemaServices<R, Channel>,
+              ViewEnabled<Views, "query">,
+              Channel
+            >
+          | ResolveInfiniteServices<
+              PropOf<Config, "infinite">,
+              PropOf<Config, "query">,
+              RpcSchemaServices<R, Channel>,
+              Channel
+            >
+        : | ResolveViewServices<
+              PropOf<Config, "live">,
+              RpcSchemaServices<R, Channel>,
+              ViewEnabled<Views, "live">,
+              Channel
+            >
+          | ResolveViewServices<
+              PropOf<Config, "streamed">,
+              RpcSchemaServices<R, Channel>,
+              ViewEnabled<Views, "streamed">,
+              Channel
+            >
   : never;
 
 export type RpcOptionsServices<
@@ -364,33 +361,32 @@ export type RpcOptionsServices<
       ? PropOf<Options, "paths"> extends infer Paths
         ? [Paths] extends [undefined]
           ? RpcUnmodifiedServices<RpcsOf<Group>, Views, Channel>
-          :
-              | RpcUnmodifiedServices<
-                  Exclude<
-                    RpcsOf<Group>,
-                    {
-                      readonly _tag: [Extract<Paths, undefined>] extends [never]
-                        ? GuaranteedModifiedKeys<Paths>
-                        : never;
-                    }
-                  >,
-                  Views,
-                  Channel
-                >
-              | (NonNullable<Paths> extends infer DefinedPaths
-                  ? DefinedPaths extends object
-                    ? {
-                        readonly [
-                          Path in keyof DefinedPaths & RpcsOf<Group>["_tag"]
-                        ]: RpcModifiedPathServices<
-                          Extract<RpcsOf<Group>, { readonly _tag: Path }>,
-                          DefinedPaths[Path],
-                          Views,
-                          Channel
-                        >;
-                      }[keyof DefinedPaths & RpcsOf<Group>["_tag"]]
-                    : never
-                  : never)
+          : | RpcUnmodifiedServices<
+                Exclude<
+                  RpcsOf<Group>,
+                  {
+                    readonly _tag: [Extract<Paths, undefined>] extends [never]
+                      ? GuaranteedModifiedKeys<Paths>
+                      : never;
+                  }
+                >,
+                Views,
+                Channel
+              >
+            | (NonNullable<Paths> extends infer DefinedPaths
+                ? DefinedPaths extends object
+                  ? {
+                      readonly [
+                        Path in keyof DefinedPaths & RpcsOf<Group>["_tag"]
+                      ]: RpcModifiedPathServices<
+                        Extract<RpcsOf<Group>, { readonly _tag: Path }>,
+                        DefinedPaths[Path],
+                        Views,
+                        Channel
+                      >;
+                    }[keyof DefinedPaths & RpcsOf<Group>["_tag"]]
+                  : never
+                : never)
         : never
       : never
   : never;
@@ -618,42 +614,40 @@ export type HttpModifiedPathServices<
     : Config extends undefined
       ? HttpEndpointUnmodifiedServices<Endpoint, Views, Channel>
       : [StreamingEndpoint<Endpoint>] extends [never]
-        ?
-            | ResolveViewServices<
-                PropOf<Config, "query">,
-                HttpEndpointSchemaServices<Endpoint, Channel>,
-                ViewEnabled<Views, "query">,
-                Channel
-              >
-            | ResolveMetadataServices<
-                PropOf<Config, "metadata">,
-                ResolveInheritedDataServices<
-                  PropOf<Config, "query">,
-                  HttpEndpointSchemaServices<Endpoint, Channel>,
-                  Channel
-                >,
-                MetadataViewEnabled<Views>,
-                Channel
-              >
-            | ResolveInfiniteServices<
-                PropOf<Config, "infinite">,
+        ? | ResolveViewServices<
+              PropOf<Config, "query">,
+              HttpEndpointSchemaServices<Endpoint, Channel>,
+              ViewEnabled<Views, "query">,
+              Channel
+            >
+          | ResolveMetadataServices<
+              PropOf<Config, "metadata">,
+              ResolveInheritedDataServices<
                 PropOf<Config, "query">,
                 HttpEndpointSchemaServices<Endpoint, Channel>,
                 Channel
-              >
-        :
-            | ResolveViewServices<
-                PropOf<Config, "live">,
-                HttpEndpointSchemaServices<Endpoint, Channel>,
-                ViewEnabled<Views, "live">,
-                Channel
-              >
-            | ResolveViewServices<
-                PropOf<Config, "streamed">,
-                HttpEndpointSchemaServices<Endpoint, Channel>,
-                ViewEnabled<Views, "streamed">,
-                Channel
-              >
+              >,
+              MetadataViewEnabled<Views>,
+              Channel
+            >
+          | ResolveInfiniteServices<
+              PropOf<Config, "infinite">,
+              PropOf<Config, "query">,
+              HttpEndpointSchemaServices<Endpoint, Channel>,
+              Channel
+            >
+        : | ResolveViewServices<
+              PropOf<Config, "live">,
+              HttpEndpointSchemaServices<Endpoint, Channel>,
+              ViewEnabled<Views, "live">,
+              Channel
+            >
+          | ResolveViewServices<
+              PropOf<Config, "streamed">,
+              HttpEndpointSchemaServices<Endpoint, Channel>,
+              ViewEnabled<Views, "streamed">,
+              Channel
+            >
   : never;
 
 export type HttpOptionsServices<
@@ -672,29 +666,28 @@ export type HttpOptionsServices<
               Views,
               Channel
             >
-          :
-              | HttpGroupUnmodifiedServices<
-                  SupportedGroups<Api>,
-                  [Extract<Paths, undefined>] extends [never]
-                    ? GuaranteedModifiedKeys<Paths>
-                    : never,
-                  Views,
-                  Channel
-                >
-              | (NonNullable<Paths> extends infer DefinedPaths
-                  ? DefinedPaths extends object
-                    ? {
-                        readonly [
-                          Path in keyof DefinedPaths & string
-                        ]: HttpModifiedPathServices<
-                          HttpEndpointAtPath<Api, Path>,
-                          DefinedPaths[Path],
-                          Views,
-                          Channel
-                        >;
-                      }[keyof DefinedPaths & string]
-                    : never
-                  : never)
+          : | HttpGroupUnmodifiedServices<
+                SupportedGroups<Api>,
+                [Extract<Paths, undefined>] extends [never]
+                  ? GuaranteedModifiedKeys<Paths>
+                  : never,
+                Views,
+                Channel
+              >
+            | (NonNullable<Paths> extends infer DefinedPaths
+                ? DefinedPaths extends object
+                  ? {
+                      readonly [
+                        Path in keyof DefinedPaths & string
+                      ]: HttpModifiedPathServices<
+                        HttpEndpointAtPath<Api, Path>,
+                        DefinedPaths[Path],
+                        Views,
+                        Channel
+                      >;
+                    }[keyof DefinedPaths & string]
+                  : never
+                : never)
         : never
       : never
   : never;

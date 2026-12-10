@@ -552,13 +552,12 @@ export type DeclaredRpcError<R extends Rpc.Any> =
     infer Middleware,
     infer _Requires
   >
-    ?
-        | Error["Type"]
-        | Middleware["error"]["Type"]
-        | Middleware["~ClientError"]
-        | (Success extends RpcSchema.Stream<infer _A, infer StreamError>
-            ? StreamError["Type"]
-            : never)
+    ? | Error["Type"]
+      | Middleware["error"]["Type"]
+      | Middleware["~ClientError"]
+      | (Success extends RpcSchema.Stream<infer _A, infer StreamError>
+          ? StreamError["Type"]
+          : never)
     : never;
 
 export type ObjectMethodError<

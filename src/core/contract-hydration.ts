@@ -201,18 +201,57 @@ const isOpaqueDeclaration = (ast: SchemaAST.AST): boolean =>
   !Predicate.isFunction(ast.annotations?.["toCodecJson"]) &&
   !Predicate.isFunction(ast.annotations?.["toCodec"]);
 
-const isImplicitJsonLink = (
-  link: SchemaAST.Link,
-  schema: Schema.Top
+const reliesOnImplicitJsonFallback = (
+  ast: SchemaAST.AST,
+  seen: Set<SchemaAST.AST>
 ): boolean => {
-  const fallback = Schema.toCodecJson(schema).ast.encoding?.[0];
-  return (
-    fallback !== undefined &&
-    link.to.annotations === fallback.to.annotations &&
-    link.transformation === fallback.transformation &&
-    (!SchemaAST.isUnion(fallback.to) ||
-      (SchemaAST.isUnion(link.to) && link.to.types === fallback.to.types))
-  );
+  if (seen.has(ast)) {
+    return false;
+  }
+  seen.add(ast);
+  if (ast.encoding !== undefined) {
+    return ast.encoding.some((link) =>
+      reliesOnImplicitJsonFallback(link.to, seen)
+    );
+  }
+  if (
+    SchemaAST.isUnknown(ast) ||
+    SchemaAST.isObjectKeyword(ast) ||
+    isOpaqueDeclaration(ast)
+  ) {
+    return true;
+  }
+  if (SchemaAST.isDeclaration(ast)) {
+    return ast.typeParameters.some((parameter) =>
+      reliesOnImplicitJsonFallback(parameter, seen)
+    );
+  }
+  if (SchemaAST.isArrays(ast)) {
+    return (
+      ast.elements.some((element) =>
+        reliesOnImplicitJsonFallback(element, seen)
+      ) || ast.rest.some((rest) => reliesOnImplicitJsonFallback(rest, seen))
+    );
+  }
+  if (SchemaAST.isObjects(ast)) {
+    return (
+      ast.propertySignatures.some((property) =>
+        reliesOnImplicitJsonFallback(property.type, seen)
+      ) ||
+      ast.indexSignatures.some((signature) =>
+        reliesOnImplicitJsonFallback(signature.type, seen)
+      )
+    );
+  }
+  if (SchemaAST.isUnion(ast)) {
+    return ast.types.some((member) =>
+      reliesOnImplicitJsonFallback(member, seen)
+    );
+  }
+  if (SchemaAST.isSuspend(ast)) {
+    return reliesOnImplicitJsonFallback(ast.thunk(), seen);
+  }
+  return false;
 };
 
 const isUnencodableAst = (
@@ -229,16 +268,8 @@ const isUnencodableAst = (
   if (ast.encoding !== undefined) {
     const [firstLink] = ast.encoding;
     if (
-      SchemaAST.isObjectKeyword(ast) &&
-      isImplicitJsonLink(firstLink, Schema.ObjectKeyword)
-    ) {
-      return true;
-    }
-    if (
       (isOpaqueDeclaration(ast) || SchemaAST.isUnknown(ast)) &&
-      (isImplicitJsonLink(firstLink, Schema.Unknown) ||
-        SchemaAST.isUnknown(firstLink.to) ||
-        firstLink.to._tag === "Any")
+      (SchemaAST.isUnknown(firstLink.to) || firstLink.to._tag === "Any")
     ) {
       return true;
     }
@@ -420,7 +451,10 @@ const deriveJsonCodec = (
   path: string,
   view: QueryView
 ): Schema.Top => {
-  if (containsRedactedAst(schema.ast, new Set())) {
+  if (
+    containsRedactedAst(schema.ast, new Set()) ||
+    reliesOnImplicitJsonFallback(schema.ast, new Set())
+  ) {
     throw new HydrationCodecError("UnencodableSchema", {
       path,
       view,
@@ -738,6 +772,20 @@ const wrapWithHeaders = (
       })
     )
   );
+
+const isImplicitJsonLink = (
+  link: SchemaAST.Link,
+  schema: Schema.Top
+): boolean => {
+  const fallback = Schema.toCodecJson(schema).ast.encoding?.[0];
+  return (
+    fallback !== undefined &&
+    link.to.annotations === fallback.to.annotations &&
+    link.transformation === fallback.transformation &&
+    (!SchemaAST.isUnion(fallback.to) ||
+      (SchemaAST.isUnion(link.to) && link.to.types === fallback.to.types))
+  );
+};
 
 const isTerminalVoidAst = (ast: SchemaAST.AST): boolean => {
   if (!SchemaAST.isVoid(ast)) {

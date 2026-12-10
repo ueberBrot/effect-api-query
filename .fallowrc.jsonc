@@ -88,5 +88,9 @@
       "files": ["src/index.ts", "src/advanced.ts", "src/react/index.tsx"],
       "rules": { "unused-types": "off" },
     },
+    {
+      "files": ["tests/types/docs-*.{ts,tsx}"],
+      "rules": { "unused-class-members": "off" },
+    },
   ],
 }
