@@ -18,7 +18,7 @@ import {
   fetchStreamSnapshot,
 } from "#effect-api-query/advanced";
 
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
+import { makeRpcTestClient, makeWatchUtils } from "./fixtures/effect-rpc";
 import { makeUnusedHttpClient } from "./fixtures/http-client";
 import { makeQueryClient } from "./fixtures/query-cache";
 
@@ -229,16 +229,10 @@ it.effect(
   "keeps inputless live descriptors on native exclusive snapshot capture",
   () =>
     Effect.gen(function* captureExclusiveDescriptorSnapshot() {
-      const group = RpcGroup.make(
-        Rpc.make("watch", { success: Schema.Int, stream: true })
+      const rpc = yield* makeWatchUtils(
+        () => Stream.make(1, 2),
+        ["snapshot-descriptor"]
       );
-      const client = yield* makeRpcTestClient(group, {
-        watch: () => Stream.make(1, 2),
-      });
-      const rpc = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["snapshot-descriptor"],
-      });
       const input = Schema.Null.pipe(
         Schema.decodeTo(
           Schema.Void,

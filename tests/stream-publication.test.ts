@@ -7,7 +7,6 @@ import {
   HttpApiGroup,
   HttpApiSchema,
 } from "effect/http-api";
-import { Rpc, RpcGroup } from "effect/rpc";
 
 import {
   configureUtils,
@@ -16,7 +15,11 @@ import {
 } from "#effect-api-query";
 
 import { captureFailure } from "./fixtures/async";
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
+import {
+  makeRpcTestClient,
+  makeWatchUtils,
+  watchGroup,
+} from "./fixtures/effect-rpc";
 import { makeStubHttpClient } from "./fixtures/http-client";
 import { makeQueryClient, waitForQueryState } from "./fixtures/query-cache";
 
@@ -25,13 +28,10 @@ describe.each(["rpc", "http"] as const)("publication adapter %s", (adapter) => {
     "batches $adapter publications while preserving ordered elements and immutable histories",
     () =>
       Effect.gen(function* batchesOrderedPublications() {
-        const group = RpcGroup.make(
-          Rpc.make("watch", { success: Schema.Int, stream: true })
-        );
-        const client = yield* makeRpcTestClient(group, {
+        const client = yield* makeRpcTestClient(watchGroup, {
           watch: () => Stream.make(1, 2, 3, 4, 5, 6),
         });
-        const rpc = createRpcQueryUtils(group, {
+        const rpc = createRpcQueryUtils(watchGroup, {
           client,
           keyPrefix: ["publication"],
         });
@@ -152,16 +152,10 @@ describe.each(["reset", "append", "replace"] as const)(
       "retains native %s refetch behavior and bounds across publication batches",
       () =>
         Effect.gen(function* preservesBatchedRefetchModes() {
-          const group = RpcGroup.make(
-            Rpc.make("watch", { success: Schema.Int, stream: true })
+          const rpc = yield* makeWatchUtils(
+            () => Stream.make(1, 2, 3, 4, 5),
+            ["publication-refetch"]
           );
-          const client = yield* makeRpcTestClient(group, {
-            watch: () => Stream.make(1, 2, 3, 4, 5),
-          });
-          const rpc = createRpcQueryUtils(group, {
-            client,
-            keyPrefix: ["publication-refetch"],
-          });
           const options = rpc.watch.streamedOptions({
             refetchMode,
             maxChunks: 3,
@@ -205,18 +199,11 @@ describe.each(["reset", "append", "replace"] as const)(
 
 it.effect("flushes a partial batch before propagating a stream failure", () =>
   Effect.gen(function* flushesBeforeStreamFailure() {
-    const group = RpcGroup.make(
-      Rpc.make("watch", { success: Schema.Int, stream: true })
-    );
     const failure = new Error("disconnected");
-    const client = yield* makeRpcTestClient(group, {
-      watch: () =>
-        Stream.make(1, 2, 3).pipe(Stream.concat(Stream.die(failure))),
-    });
-    const rpc = createRpcQueryUtils(group, {
-      client,
-      keyPrefix: ["publication-failure"],
-    });
+    const rpc = yield* makeWatchUtils(
+      () => Stream.make(1, 2, 3).pipe(Stream.concat(Stream.die(failure))),
+      ["publication-failure"]
+    );
     const queryClient = yield* makeQueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -236,13 +223,10 @@ it.effect(
   "publishes the first value of an open batched stream and drops pending values on cancellation",
   () =>
     Effect.gen(function* cancelsBufferedPublications() {
-      const group = RpcGroup.make(
-        Rpc.make("watch", { success: Schema.Int, stream: true })
-      );
       const buffered = yield* Deferred.make<boolean>();
       const finalized = yield* Deferred.make<boolean>();
-      const client = yield* makeRpcTestClient(group, {
-        watch: () =>
+      const rpc = yield* makeWatchUtils(
+        () =>
           Stream.make(1, 2).pipe(
             Stream.concat(
               Stream.fromEffect(
@@ -253,11 +237,8 @@ it.effect(
             ),
             Stream.ensuring(Deferred.succeed(finalized, true))
           ),
-      });
-      const rpc = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["publication-cancel"],
-      });
+        ["publication-cancel"]
+      );
       const queryClient = new QueryClient();
       const options = rpc.watch.streamedOptions({
         maxChunks: "unbounded",
@@ -292,16 +273,10 @@ it.effect(
 
 it.effect("rejects invalid publication batch sizes during preparation", () =>
   Effect.gen(function* rejectsInvalidBatchSizes() {
-    const group = RpcGroup.make(
-      Rpc.make("watch", { success: Schema.Int, stream: true })
+    const rpc = yield* makeWatchUtils(
+      () => Stream.empty,
+      ["publication-validation"]
     );
-    const client = yield* makeRpcTestClient(group, {
-      watch: () => Stream.empty,
-    });
-    const rpc = createRpcQueryUtils(group, {
-      client,
-      keyPrefix: ["publication-validation"],
-    });
     for (const publicationBatchSize of [0, -1, 1.5, Infinity, Number.NaN]) {
       expect(() =>
         rpc.watch.streamedOptions({
@@ -317,21 +292,15 @@ it.effect(
   "publishes a quiet RPC batch at its deadline and closes the open stream",
   () =>
     Effect.gen(function* publishesQuietBatch() {
-      const group = RpcGroup.make(
-        Rpc.make("watch", { success: Schema.Int, stream: true })
-      );
       const finalized = yield* Deferred.make<boolean>();
-      const client = yield* makeRpcTestClient(group, {
-        watch: () =>
+      const rpc = yield* makeWatchUtils(
+        () =>
           Stream.make(1, 2).pipe(
             Stream.concat(Stream.never),
             Stream.ensuring(Deferred.succeed(finalized, true))
           ),
-      });
-      const rpc = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["deadline"],
-      });
+        ["deadline"]
+      );
       const options = rpc.watch.streamedOptions({
         maxChunks: "unbounded",
         publicationBatchSize: 10,

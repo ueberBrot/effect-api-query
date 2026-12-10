@@ -24,6 +24,7 @@ import { directory, directoryEffects } from "../examples/shared/query-effects";
 import {
   makeObjectRpcTestClient,
   makeRpcTestClient,
+  watchGroup,
 } from "./fixtures/effect-rpc";
 import { makeQueryClient, waitForQueryState } from "./fixtures/query-cache";
 
@@ -312,10 +313,7 @@ it.effect(
     Effect.gen(function* retiresSharedOwner() {
       const pending = yield* Deferred.make<boolean>();
       const events: string[] = [];
-      const group = RpcGroup.make(
-        Rpc.make("watch", { success: Schema.Int, stream: true })
-      );
-      const ready = yield* makeRpcTestClient(group, {
+      const ready = yield* makeRpcTestClient(watchGroup, {
         watch: () =>
           Stream.make(1, 2).pipe(
             Stream.concat(
@@ -342,7 +340,7 @@ it.effect(
               }
             );
             return setup.trackUtils(
-              createRpcQueryUtils(group, {
+              createRpcQueryUtils(watchGroup, {
                 client: ready,
                 keyPrefix: ["bridge-owner"],
               })
@@ -575,16 +573,13 @@ for (const abortFrom of ["fiber", "caller"] as const) {
         const reason = new Error("capture stopped");
         const started = yield* Deferred.make<boolean>();
         const cleaned = yield* Deferred.make<boolean>();
-        const group = RpcGroup.make(
-          Rpc.make("watch", { success: Schema.Int, stream: true })
-        );
-        const ready = yield* makeRpcTestClient(group, {
+        const ready = yield* makeRpcTestClient(watchGroup, {
           watch: () =>
             Stream.fromEffect(
               Deferred.succeed(started, true).pipe(Effect.andThen(Effect.never))
             ).pipe(Stream.ensuring(Deferred.succeed(cleaned, true))),
         });
-        const utils = createRpcQueryUtils(group, { client: ready });
+        const utils = createRpcQueryUtils(watchGroup, { client: ready });
         const options = utils.watch.liveOptions();
         const capture = queryEffects.streamSnapshot(options, {
           signal: controller.signal,

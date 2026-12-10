@@ -8,11 +8,9 @@ import {
   Exit,
   Fiber,
   Queue,
-  Schema,
   Scope,
   Stream,
 } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
 import { TestClock } from "effect/testing";
 
 import { createRpcQueryUtils } from "#effect-api-query";
@@ -21,7 +19,7 @@ import {
   streamLiveSnapshots,
   streamPublicationBatches,
 } from "../src/core/stream-publication";
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
+import { makeRpcTestClient, watchGroup } from "./fixtures/effect-rpc";
 
 describe("publication deadlines with TestClock", () => {
   it.effect(
@@ -280,12 +278,9 @@ describe("publication deadlines with TestClock", () => {
     "drives live query coalescing deterministically through QueryClient with TestClock",
     () =>
       Effect.gen(function* drivesLiveQueryWithTestClock() {
-        const group = RpcGroup.make(
-          Rpc.make("watch", { success: Schema.Int, stream: true })
-        );
         const queue = yield* Queue.unbounded<number>();
         const finalized = yield* Deferred.make<boolean>();
-        const client = yield* makeRpcTestClient(group, {
+        const client = yield* makeRpcTestClient(watchGroup, {
           watch: () =>
             Stream.fromPull(
               Effect.succeed(
@@ -296,7 +291,7 @@ describe("publication deadlines with TestClock", () => {
         const runPromiseExit = Effect.runPromiseExitWith(
           yield* Effect.context()
         );
-        const rpc = createRpcQueryUtils(group, {
+        const rpc = createRpcQueryUtils(watchGroup, {
           client,
           keyPrefix: ["test-clock-live"],
           runtime: runPromiseExit,
@@ -340,12 +335,9 @@ describe("publication deadlines with TestClock", () => {
     "drives streamed query publication deadlines deterministically through QueryClient with TestClock",
     () =>
       Effect.gen(function* drivesQueryClientWithTestClock() {
-        const group = RpcGroup.make(
-          Rpc.make("watch", { success: Schema.Int, stream: true })
-        );
         const waiting = yield* Deferred.make<boolean>();
         const finalized = yield* Deferred.make<boolean>();
-        const client = yield* makeRpcTestClient(group, {
+        const client = yield* makeRpcTestClient(watchGroup, {
           watch: () =>
             Stream.make(1, 2).pipe(
               Stream.concat(
@@ -361,7 +353,7 @@ describe("publication deadlines with TestClock", () => {
         const runPromiseExit = Effect.runPromiseExitWith(
           yield* Effect.context()
         );
-        const rpc = createRpcQueryUtils(group, {
+        const rpc = createRpcQueryUtils(watchGroup, {
           client,
           keyPrefix: ["test-clock-deadline"],
           runtime: runPromiseExit,

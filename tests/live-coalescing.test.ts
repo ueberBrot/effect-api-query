@@ -6,7 +6,7 @@ import { TestClock } from "effect/testing";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
+import { makeRpcTestClient, watchGroup } from "./fixtures/effect-rpc";
 import { waitForQueryState } from "./fixtures/query-cache";
 
 it.effect(
@@ -19,10 +19,7 @@ it.effect(
       const resume = yield* Deferred.make<boolean>();
       const finalPull = yield* Deferred.make<boolean>();
       const finalized = yield* Deferred.make<boolean>();
-      const group = RpcGroup.make(
-        Rpc.make("watch", { success: Schema.Int, stream: true })
-      );
-      const client = yield* makeRpcTestClient(group, {
+      const client = yield* makeRpcTestClient(watchGroup, {
         watch: () =>
           Stream.make(1, 2).pipe(
             Stream.concat(
@@ -52,7 +49,7 @@ it.effect(
           ),
       });
       const runtime = Effect.runPromiseExitWith(yield* Effect.context());
-      const leaf = createRpcQueryUtils(group, {
+      const leaf = createRpcQueryUtils(watchGroup, {
         client,
         keyPrefix: ["deadline-live"],
         runtime,
@@ -106,10 +103,7 @@ it.effect("drops a pending snapshot and closes its source when cancelled", () =>
   Effect.gen(function* cancelsPendingSnapshot() {
     const pending = yield* Deferred.make<boolean>();
     const finalized = yield* Deferred.make<boolean>();
-    const group = RpcGroup.make(
-      Rpc.make("watch", { success: Schema.Int, stream: true })
-    );
-    const client = yield* makeRpcTestClient(group, {
+    const client = yield* makeRpcTestClient(watchGroup, {
       watch: () =>
         Stream.make(1, 2).pipe(
           Stream.concat(
@@ -120,7 +114,7 @@ it.effect("drops a pending snapshot and closes its source when cancelled", () =>
           Stream.ensuring(Deferred.succeed(finalized, true))
         ),
     });
-    const leaf = createRpcQueryUtils(group, {
+    const leaf = createRpcQueryUtils(watchGroup, {
       client,
       keyPrefix: ["cancel-live"],
     }).watch;
@@ -246,13 +240,10 @@ it.effect(
   "rejects invalid live deadlines consistently in keys and options",
   () =>
     Effect.gen(function* validatesDeadline() {
-      const group = RpcGroup.make(
-        Rpc.make("watch", { success: Schema.Int, stream: true })
-      );
-      const client = yield* makeRpcTestClient(group, {
+      const client = yield* makeRpcTestClient(watchGroup, {
         watch: () => Stream.empty,
       });
-      const leaf = createRpcQueryUtils(group, {
+      const leaf = createRpcQueryUtils(watchGroup, {
         client,
         keyPrefix: ["invalid-live"],
       }).watch;

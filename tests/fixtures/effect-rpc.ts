@@ -1,6 +1,9 @@
 import { Effect, Schema, Stream } from "effect";
 import { Rpc, RpcGroup, RpcTest } from "effect/rpc";
 
+import { createRpcQueryUtils } from "#effect-api-query";
+import type { KeyPrefix } from "#effect-api-query";
+
 export const GetUser = Rpc.make("users.get", {
   payload: {
     id: Schema.Finite,
@@ -75,3 +78,15 @@ export const makeClient = (overrides: Partial<GroupHandlers> = {}) =>
 
 export const makeObjectClient = (overrides: Partial<GroupHandlers> = {}) =>
   makeObjectRpcTestClient(group, { ...handlers, ...overrides });
+
+export const watchGroup = RpcGroup.make(
+  Rpc.make("watch", { success: Schema.Int, stream: true })
+);
+
+export const makeWatchUtils = Effect.fnUntraced(function* makeWatchUtils(
+  watch: () => Stream.Stream<number>,
+  keyPrefix: KeyPrefix
+) {
+  const client = yield* makeRpcTestClient(watchGroup, { watch });
+  return createRpcQueryUtils(watchGroup, { client, keyPrefix });
+});

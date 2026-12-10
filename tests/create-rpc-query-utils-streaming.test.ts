@@ -38,7 +38,11 @@ import {
 } from "#effect-api-query";
 
 import { captureFailure } from "./fixtures/async";
-import { makeRpcTestClient } from "./fixtures/effect-rpc";
+import {
+  makeRpcTestClient,
+  makeWatchUtils,
+  watchGroup,
+} from "./fixtures/effect-rpc";
 import { fakeFlatClient, fakeRunner } from "./fixtures/fake-clients";
 import { makeQueryClient } from "./fixtures/query-cache";
 import {
@@ -596,21 +600,12 @@ describe("createRpcQueryUtils streaming execution", () => {
 
   it.effect("keeps bounded replacement history in emission order", () =>
     Effect.gen(function* retainsReplacementHistory() {
-      const group = RpcGroup.make(
-        Rpc.make("watch", { success: Schema.Int, stream: true })
-      );
       let start = 0;
-      const client = yield* makeRpcTestClient(group, {
-        watch: () => {
-          const values = [start, start + 1, start + 2, start + 3];
-          start += 4;
-          return Stream.fromIterable(values);
-        },
-      });
-      const tree = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["replace-ordered"],
-      });
+      const tree = yield* makeWatchUtils(() => {
+        const values = [start, start + 1, start + 2, start + 3];
+        start += 4;
+        return Stream.fromIterable(values);
+      }, ["replace-ordered"]);
       const cache = yield* makeQueryClient();
       const options = tree.watch.streamedOptions({
         maxChunks: 3,
@@ -836,17 +831,14 @@ describe("createRpcQueryUtils streaming execution", () => {
       () => {
         const controller = new AbortController();
         return Effect.gen(function* preservesSettledFailure() {
-          const group = RpcGroup.make(
-            Rpc.make("watch", { success: Schema.Int, stream: true })
-          );
           const failure = new Error("stream failed");
           const source = Stream.make(1, 2).pipe(
             Stream.concat(Stream.die(failure))
           );
-          const client = yield* makeRpcTestClient(group, {
+          const client = yield* makeRpcTestClient(watchGroup, {
             watch: () => source,
           });
-          const rpc = createRpcQueryUtils(group, { client });
+          const rpc = createRpcQueryUtils(watchGroup, { client });
           const options =
             operation === "live"
               ? rpc.watch.liveOptions({ coalesceMs: 10_000 })
@@ -1010,9 +1002,6 @@ describe("createRpcQueryUtils streaming execution", () => {
           vi.useFakeTimers();
         }
         const releaseGate = Deferred.makeUnsafe<boolean>();
-        const group = RpcGroup.make(
-          Rpc.make("watch", { success: Schema.Int, stream: true })
-        );
         const entered = Deferred.makeUnsafe<boolean>();
         let interruption: Cause.Cause<never> | undefined;
         const values = Stream.fromEffect(
@@ -1032,8 +1021,8 @@ describe("createRpcQueryUtils streaming execution", () => {
           ? Stream.concat(Stream.make(1, 2), values)
           : values;
         const source = withFinalizer(finalizer, events, release);
-        const client = fakeFlatClient(group, () => source);
-        const rpc = createRpcQueryUtils(group, {
+        const client = fakeFlatClient(watchGroup, () => source);
+        const rpc = createRpcQueryUtils(watchGroup, {
           client,
           keyPrefix: ["pending-pull-cleanup", finalizer, operation],
         });

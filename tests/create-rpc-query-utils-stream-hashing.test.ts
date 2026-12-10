@@ -14,16 +14,12 @@ import {
   HttpApiGroup,
   HttpApiSchema,
 } from "effect/http-api";
-import { Rpc, RpcGroup } from "effect/rpc";
 import { expect, vi } from "vite-plus/test";
 
-import {
-  createHttpApiQueryUtils,
-  createRpcQueryUtils,
-} from "#effect-api-query";
+import { createHttpApiQueryUtils } from "#effect-api-query";
 
 import { captureFailure } from "./fixtures/async";
-import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
+import { makeWatchUtils } from "./fixtures/effect-rpc.ts";
 import { makeStubHttpClient } from "./fixtures/http-client";
 import { makeQueryClient } from "./fixtures/query-cache";
 
@@ -141,20 +137,11 @@ describe.each(cases)(
     it.effect("guards cache identity before executing RPC streams", () =>
       Effect.gen(function* rejectRpcHashChanges() {
         expect.assertions(5);
-        const group = RpcGroup.make(
-          Rpc.make("watch", { success: Schema.Int, stream: true })
-        );
         let executions = 0;
-        const client = yield* makeRpcTestClient(group, {
-          watch: () => {
-            executions += 1;
-            return Stream.succeed(2);
-          },
-        });
-        const rpc = createRpcQueryUtils(group, {
-          client,
-          keyPrefix: ["stream-hashing"],
-        });
+        const rpc = yield* makeWatchUtils(() => {
+          executions += 1;
+          return Stream.succeed(2);
+        }, ["stream-hashing"]);
         const identity = { _tag: "EffectRpcQueryConfigError", rpcTag: "watch" };
         const verification =
           view === "live"
@@ -262,16 +249,10 @@ describe.each(foreignCases)(
     it.effect("matches native results and preserves foreign query state", () =>
       Effect.gen(function* preserveForeignHashBehavior() {
         expect.assertions(5);
-        const group = RpcGroup.make(
-          Rpc.make("watch", { success: Schema.Int, stream: true })
+        const rpc = yield* makeWatchUtils(
+          () => Stream.succeed(2),
+          ["stream-hashing"]
         );
-        const rpcClient = yield* makeRpcTestClient(group, {
-          watch: () => Stream.succeed(2),
-        });
-        const rpc = createRpcQueryUtils(group, {
-          client: rpcClient,
-          keyPrefix: ["stream-hashing"],
-        });
         const api = HttpApi.make("stream-hashing").add(
           HttpApiGroup.make("events").add(
             HttpApiEndpoint.get("watch", "/watch", {
@@ -479,20 +460,11 @@ describe.each(defaultHashCases)(
       () =>
         Effect.gen(function* verifyConfiguredHash() {
           expect.assertions(consistency === "matching" ? 3 : 4);
-          const group = RpcGroup.make(
-            Rpc.make("watch", { success: Schema.Int, stream: true })
-          );
           let executions = 0;
-          const rpcClient = yield* makeRpcTestClient(group, {
-            watch: () => {
-              executions += 1;
-              return Stream.succeed(2);
-            },
-          });
-          const rpc = createRpcQueryUtils(group, {
-            client: rpcClient,
-            keyPrefix: ["stream-hashing"],
-          });
+          const rpc = yield* makeWatchUtils(() => {
+            executions += 1;
+            return Stream.succeed(2);
+          }, ["stream-hashing"]);
           const api = HttpApi.make("stream-hashing").add(
             HttpApiGroup.make("events").add(
               HttpApiEndpoint.get("watch", "/watch", {
@@ -562,20 +534,11 @@ it.effect(
   "rejects a reentrant foreign-query replacement before executing or resetting its data",
   () =>
     Effect.gen(function* rejectReentrantReplacement() {
-      const group = RpcGroup.make(
-        Rpc.make("watch", { success: Schema.Int, stream: true })
-      );
       let executions = 0;
-      const client = yield* makeRpcTestClient(group, {
-        watch: () => {
-          executions += 1;
-          return Stream.succeed(1);
-        },
-      });
-      const rpc = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["reentrant-collision"],
-      });
+      const rpc = yield* makeWatchUtils(() => {
+        executions += 1;
+        return Stream.succeed(1);
+      }, ["reentrant-collision"]);
       const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false } },
       });
@@ -626,20 +589,11 @@ it.effect(
   "places a reentrant replacement after an already cached live query",
   () =>
     Effect.gen(function* preserveReplacementOrder() {
-      const group = RpcGroup.make(
-        Rpc.make("watch", { success: Schema.Int, stream: true })
-      );
       let executions = 0;
-      const client = yield* makeRpcTestClient(group, {
-        watch: () => {
-          executions += 1;
-          return Stream.succeed(1);
-        },
-      });
-      const rpc = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["replacement-order"],
-      });
+      const rpc = yield* makeWatchUtils(() => {
+        executions += 1;
+        return Stream.succeed(1);
+      }, ["replacement-order"]);
       const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false } },
       });
@@ -686,20 +640,11 @@ it.effect(
   "releases an empty cache index and rebuilds collision guards for the next execution",
   () =>
     Effect.gen(function* rebuildCacheIndex() {
-      const group = RpcGroup.make(
-        Rpc.make("watch", { success: Schema.Int, stream: true })
-      );
       let executions = 0;
-      const client = yield* makeRpcTestClient(group, {
-        watch: () => {
-          executions += 1;
-          return Stream.succeed(1);
-        },
-      });
-      const rpc = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["index-rebuild"],
-      });
+      const rpc = yield* makeWatchUtils(() => {
+        executions += 1;
+        return Stream.succeed(1);
+      }, ["index-rebuild"]);
       const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false } },
       });
@@ -753,16 +698,10 @@ it.effect(
   "updates the hash index as unrelated constant-hash queries move before and after a stream",
   () =>
     Effect.gen(function* trackCollisionOrder() {
-      const group = RpcGroup.make(
-        Rpc.make("watch", { success: Schema.Int, stream: true })
+      const rpc = yield* makeWatchUtils(
+        () => Stream.succeed(1),
+        ["indexed-collisions"]
       );
-      const client = yield* makeRpcTestClient(group, {
-        watch: () => Stream.succeed(1),
-      });
-      const rpc = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["indexed-collisions"],
-      });
       const options = rpc.watch.streamedOptions({ maxChunks: "unbounded" });
       const queryClient = yield* makeQueryClient({
         defaultOptions: { queries: { retry: false } },
@@ -801,16 +740,10 @@ it.effect(
   "does not enumerate the cache again after indexing stream hash conflicts",
   () =>
     Effect.gen(function* avoidRepeatedEnumeration() {
-      const group = RpcGroup.make(
-        Rpc.make("watch", { success: Schema.Int, stream: true })
+      const rpc = yield* makeWatchUtils(
+        () => Stream.succeed(1),
+        ["indexed-scale"]
       );
-      const client = yield* makeRpcTestClient(group, {
-        watch: () => Stream.succeed(1),
-      });
-      const rpc = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["indexed-scale"],
-      });
       const options = rpc.watch.streamedOptions({ maxChunks: "unbounded" });
       const queryClient = new QueryClient();
       for (let index = 0; index < 1000; index += 1) {

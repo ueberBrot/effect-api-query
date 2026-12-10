@@ -2,15 +2,14 @@ import { setImmediate } from "node:timers/promises";
 
 import { it } from "@effect/vitest";
 import { QueryClient, QueryObserver } from "@tanstack/query-core";
-import { Deferred, Effect, Equal, Exit, Schema, Stream } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
+import { Deferred, Effect, Equal, Exit, Stream } from "effect";
 import { describe, expect, it as test, vi } from "vite-plus/test";
 
 import { createRpcQueryUtils, isEffectRpcQueryError } from "#effect-api-query";
 import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
 import { captureFailure } from "./fixtures/async.ts";
-import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
+import { makeWatchUtils, watchGroup } from "./fixtures/effect-rpc.ts";
 import { fakeFlatClient } from "./fixtures/fake-clients.ts";
 import {
   finalizerStyles,
@@ -136,15 +135,12 @@ describe("stream snapshots", () => {
     "uses cached snapshots without acquiring a stream and requires ownership for fresh capture",
     () =>
       Effect.gen(function* capturesCachedSnapshotsWithOwnership() {
-        const group = RpcGroup.make(
-          Rpc.make("watch", { success: Schema.Int, stream: true })
-        );
         const entered = yield* Deferred.make<boolean>();
         const emit = yield* Deferred.make<boolean>();
         const finalized = yield* Deferred.make<boolean>();
         let executions = 0;
-        const client = yield* makeRpcTestClient(group, {
-          watch: () =>
+        const rpc = yield* makeWatchUtils(
+          () =>
             Stream.fromEffect(
               Effect.sync(() => {
                 executions += 1;
@@ -157,11 +153,8 @@ describe("stream snapshots", () => {
               Stream.concat(Stream.never),
               Stream.ensuring(Deferred.succeed(finalized, true))
             ),
-        });
-        const rpc = createRpcQueryUtils(group, {
-          client,
-          keyPrefix: ["snapshot"],
-        });
+          ["snapshot"]
+        );
         const options = rpc.watch.liveOptions({
           retry: false,
           staleTime: Infinity,
@@ -388,9 +381,6 @@ describe("stream snapshots", () => {
       test.each(["live", "coalesced", "streamed"] as const)(
         "waits for cleanup and preserves its complete Cause in %s queries",
         async (operation) => {
-          const group = RpcGroup.make(
-            Rpc.make("watch", { success: Schema.Int, stream: true })
-          );
           const closing = Deferred.makeUnsafe<boolean>();
           const release = Deferred.makeUnsafe<boolean>();
           const cleanup = Deferred.succeed(closing, true).pipe(
@@ -399,8 +389,8 @@ describe("stream snapshots", () => {
           );
           const values = Stream.succeed(1).pipe(Stream.concat(Stream.never));
           const source = withFinalizer(finalizer, values, cleanup);
-          const client = fakeFlatClient(group, () => source);
-          const rpc = createRpcQueryUtils(group, {
+          const client = fakeFlatClient(watchGroup, () => source);
+          const rpc = createRpcQueryUtils(watchGroup, {
             client,
             keyPrefix: ["snapshot-client-cleanup", finalizer, operation],
           });

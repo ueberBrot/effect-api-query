@@ -6,7 +6,7 @@ import { expect } from "vite-plus/test";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 
-import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
+import { makeRpcTestClient, makeWatchUtils } from "./fixtures/effect-rpc.ts";
 import { makeQueryClient, waitForQueryState } from "./fixtures/query-cache.ts";
 
 const ReplayValues = Rpc.make("watch", {
@@ -271,22 +271,16 @@ it.effect(
   "keeps concurrent retention views independent through completion",
   () =>
     Effect.gen(function* isolateRetentionViews() {
-      const group = RpcGroup.make(
-        Rpc.make("watch", { success: Schema.Int, stream: true })
-      );
       const release = yield* Deferred.make<boolean>();
-      const client = yield* makeRpcTestClient(group, {
-        watch: () =>
+      const rpc = yield* makeWatchUtils(
+        () =>
           Stream.make(1, 2, 3, 4).pipe(
             Stream.concat(
               Stream.fromEffect(Deferred.await(release).pipe(Effect.as(5)))
             )
           ),
-      });
-      const rpc = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["retention"],
-      });
+        ["retention"]
+      );
       const queryClient = new QueryClient();
       const narrow = new QueryObserver(
         queryClient,
@@ -330,20 +324,11 @@ describe.each([{ order: [4, 2] }, { order: [2, 4] }] as const)(
   ({ order }) => {
     it.effect("invalidates exact and broader retention views", () =>
       Effect.gen(function* invalidateRetentionPolicies() {
-        const group = RpcGroup.make(
-          Rpc.make("watch", { success: Schema.Int, stream: true })
-        );
         let calls = 0;
-        const client = yield* makeRpcTestClient(group, {
-          watch: () => {
-            calls += 1;
-            return Stream.make(1, 2, 3, 4);
-          },
-        });
-        const rpc = createRpcQueryUtils(group, {
-          client,
-          keyPrefix: ["retention-order"],
-        });
+        const rpc = yield* makeWatchUtils(() => {
+          calls += 1;
+          return Stream.make(1, 2, 3, 4);
+        }, ["retention-order"]);
         const queryClient = yield* makeQueryClient({
           defaultOptions: { queries: { staleTime: Infinity } },
         });
