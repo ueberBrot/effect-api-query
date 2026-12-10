@@ -141,6 +141,7 @@ try {
       "apps/docs/package.json",
       "tests/types",
       "tests/fixtures",
+      "tests/setup",
       ...tests,
     ]) {
       cpSync(path.join(root, entry), path.join(consumer, entry), {
@@ -354,7 +355,7 @@ try {
     }
     writeFileSync(
       path.join(consumer, "vite.config.ts"),
-      `import { defineConfig } from "vite-plus";\nexport default defineConfig({ test: { include: ${JSON.stringify(tests)} } });\n`
+      `import { defineConfig } from "vite-plus";\nexport default defineConfig({ test: { include: ${JSON.stringify(tests)}, setupFiles: ["tests/setup/arbitrary-seed.ts"] } });\n`
     );
     runCommand(path.join(consumer, "node_modules/.bin/vp"), ["test"], {
       cwd: consumer,

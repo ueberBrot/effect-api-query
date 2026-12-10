@@ -385,6 +385,7 @@ export default defineConfig({
           "tests/stream-stale-time.test.ts",
           "src/core/declared-error.ts",
           "tests/fixtures/fake-clients.ts",
+          "tests/setup/arbitrary-seed.ts",
         ],
         rules: { "effecttsgo/unstable-api-usage": "off" },
       },
@@ -419,6 +420,7 @@ export default defineConfig({
       "tests/**/*.test.tsx",
     ],
     passWithNoTests: true,
+    setupFiles: ["tests/setup/arbitrary-seed.ts"],
   },
   pack: {
     attw: {
@@ -567,7 +569,7 @@ export default defineConfig({
         command: "vp test",
         dependsOn: ["pack", "api-types", "server-local-types"],
         cache: {
-          env: ["RPC_TRANSPORT_MEASURE", "STREAM_MEASURE"],
+          env: ["ARBITRARY_SEED", "RPC_TRANSPORT_MEASURE", "STREAM_MEASURE"],
           output: [],
         },
       },

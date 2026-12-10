@@ -104,6 +104,7 @@
               "tests/stream-stale-time.test.ts",
               "src/core/declared-error.ts",
               "tests/fixtures/fake-clients.ts",
+              "tests/setup/arbitrary-seed.ts",
               "tests/types/**/*.ts",
               "tests/types/**/*.tsx"
             ],
