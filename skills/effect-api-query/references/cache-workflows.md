@@ -236,7 +236,7 @@ The same callback works inside a metadata envelope. Fetched envelopes and raw he
 
 ## Write one entity optimistically
 
-Write the optimistic value with the generated exact key, such as `rpc.users.get.queryKey({ input: { id } })`, so `setQueryData` checks it against the cached data type. A filter in `setQueriesData` can match entries of other shapes, so its updater receives `unknown`. Give the mutation TanStack's `scope` with one ID per entity: mutations with the same `scope.id` send their requests one after another in start order, while each `onMutate` still runs at once.
+Write the optimistic value with the generated exact key, such as `rpc.users.get.queryKey({ input: { id } })`, so `setQueryData` checks it against the cached data type. A filter in `setQueriesData` can match entries of other shapes, so its updater receives `unknown`. Give the mutation TanStack's `scope` with one ID per entity: mutations with the same `scope.id` send their requests one after another in start order, while each `onMutate` still runs at once. A queued edit has not started `mutationFn`, so a Layer-owned `dispose()` would fail it with `UtilsDisposed`; wait for queued edits as in [Switch a Layer-owned tree](#switch-a-layer-owned-tree) first.
 
 In this fragment, `users.rename` takes `{ id, name }` and returns the user, and `users.get` reads one user. Build the options for one user and pass `{ id, name }` to `mutate`.
 
@@ -313,8 +313,9 @@ Replace the tree in this order, so consumers always hold a tree that accepts exe
 
 1. Create the new tree with the new safe identity in `keyPrefix`, or give it its own QueryClient.
 2. Switch consumers to the new tree.
-3. Await `dispose()` on the old tree.
-4. Remove the old entries with `removeQueries({ queryKey: previous.key() })`, or call `clear()` on the old QueryClient.
+3. Wait until `queryClient.isMutating({ mutationKey: previous.key() })` is 0.
+4. Await `dispose()` on the old tree.
+5. Remove the old entries with `removeQueries({ queryKey: previous.key() })`, or call `clear()` on the old QueryClient.
 
 `AppRpcs` and `protocol` come from [RPC setup](rpc.md). Replace `showTree` with the code that hands the tree to consumers, such as React state or context.
 
@@ -327,14 +328,29 @@ const makeRpc = (tenantId: string) =>
 
 let current = makeRpc("acme");
 
+const mutationsSettled = async (mutationKey: QueryKey) => {
+  const mutations = queryClient.getMutationCache();
+  while (queryClient.isMutating({ mutationKey }) > 0) {
+    await new Promise<void>((resolve) => {
+      const unsubscribe = mutations.subscribe(() => {
+        unsubscribe();
+        resolve();
+      });
+    });
+  }
+};
+
 const switchTenant = async (tenantId: string) => {
   const previous = current;
   current = makeRpc(tenantId);
   showTree(current);
+  await mutationsSettled(previous.key());
   await previous.dispose();
   queryClient.removeQueries({ queryKey: previous.key() });
 };
 ```
+
+Step 3 exists because `dispose()` drains only executions whose `mutationFn` already started. TanStack holds an accepted mutation before that while it queues behind the same `scope.id`, pauses offline, or awaits `onMutate`; disposing first makes it fail with `UtilsDisposed`. `isMutating` counts these as pending, and a mutation paused offline keeps the wait open until it runs. With a separate QueryClient per tree, wait on the old QueryClient without a filter.
 
 For a logout, use an anonymous identity in `keyPrefix`. In React, give the provider subtree a new `key` when the QueryClient changes. A late mutation callback can still write under the old prefix, so guard late callbacks as described above. If each user needs a separate QueryClient, client, and resources, use a [query owner](#opt-in-to-query-owner-setup).
 

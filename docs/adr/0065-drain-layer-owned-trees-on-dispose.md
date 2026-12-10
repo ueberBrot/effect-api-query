@@ -12,7 +12,7 @@ ADR 0060's `dispose` closes the runtime at once, so execution started before `di
 
 1. Reject new executions with `UtilsDisposed`.
 2. Interrupt running query, infinite, metadata, live, and streamed executions that this tree started.
-3. Wait for in-flight mutations and `call` executions that this tree started.
+3. Wait for the mutation and `call` executions of this tree whose `mutationFn` or `call` already started.
 4. Close the runtime, the client, and every Layer resource.
 
 The tree classifies an execution by the builder that started it, not by whether the caller passed an `AbortSignal`. A `call` with a signal still drains. Effects that the caller runs from `effect` are not tracked; they observe the closed runtime as before.
@@ -27,6 +27,8 @@ The deadline only starts interruption. Interrupted executions still run their fi
 
 ## Consequences
 
-`await rpc.dispose()` and `await using` release a tree without losing a mutation that is already in flight. Interrupted queries fail with an interrupt-only Cause; streams stop the same way.
+`await rpc.dispose()` and `await using` release a tree without losing a mutation whose execution already started. Interrupted queries fail with an interrupt-only Cause; streams stop the same way.
+
+Draining covers only executions that started. TanStack Query can accept a mutation and call `mutationFn` later: behind an earlier mutation with the same `scope.id`, after a pause while offline, or after `onMutate` settles when `mutate()` ran in the same tick as `dispose`. Such a mutation reaches the tree after step 1 and fails with `UtilsDisposed`. The tree cannot see these mutations because they live in the QueryClient, which it does not own. Applications that must keep them wait until `queryClient.isMutating({ mutationKey: tree.key() })` is 0 before they call `dispose`.
 
 A fixed default bound would interrupt legitimate slow work, such as an upload, and no value fits every transport. Without a bound, a mutation on a stalled connection can keep `dispose` pending until the transport gives up. Server shutdown and tests that need a deadline pass `timeoutMs`.

@@ -1,4 +1,5 @@
 import { QueryClient } from "@tanstack/query-core";
+import type { QueryKey } from "@tanstack/query-core";
 import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
 import { Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -22,10 +23,23 @@ const makeRpc = (tenantId: string) =>
 
 let current = makeRpc("acme");
 
+const mutationsSettled = async (mutationKey: QueryKey) => {
+  const mutations = queryClient.getMutationCache();
+  while (queryClient.isMutating({ mutationKey }) > 0) {
+    await new Promise<void>((resolve) => {
+      const unsubscribe = mutations.subscribe(() => {
+        unsubscribe();
+        resolve();
+      });
+    });
+  }
+};
+
 const switchTenant = async (tenantId: string) => {
   const previous = current;
   current = makeRpc(tenantId);
   showTree(current);
+  await mutationsSettled(previous.key());
   await previous.dispose();
   queryClient.removeQueries({ queryKey: previous.key() });
 };

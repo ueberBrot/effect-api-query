@@ -11,10 +11,11 @@ On a tenant switch or a logout, replace the tree in this order:
 
 1. Create the new tree. Put the safe identity of the new tenant or user in `keyPrefix`, or give the new tree its own QueryClient.
 2. Switch the consumers to the new tree.
-3. Await `dispose()` on the old tree. It interrupts the old queries and waits for the old mutations.
-4. Remove the old cache entries.
+3. Wait until the old tree has no pending mutations.
+4. Await `dispose()` on the old tree. It interrupts the old queries and waits for the old mutations that already run.
+5. Remove the old cache entries.
 
-`protocol` is the Layer from the [RPC quick start](/effect-api-query/getting-started/quick-start/#create-the-utilities). Replace `showTree` with the code that gives the tree to your consumers, such as React state or context.
+`protocol` is the Layer from the [RPC quick start](/effect-api-query/getting-started/quick-start/#create-the-utilities). Replace `showTree` with the code that gives the tree to your consumers, such as React state or context. Import the `QueryKey` type from your TanStack Query package.
 
 ```ts
 const makeRpc = (tenantId: string) =>
@@ -25,18 +26,33 @@ const makeRpc = (tenantId: string) =>
 
 let current = makeRpc("acme");
 
+const mutationsSettled = async (mutationKey: QueryKey) => {
+  const mutations = queryClient.getMutationCache();
+  while (queryClient.isMutating({ mutationKey }) > 0) {
+    await new Promise<void>((resolve) => {
+      const unsubscribe = mutations.subscribe(() => {
+        unsubscribe();
+        resolve();
+      });
+    });
+  }
+};
+
 const switchTenant = async (tenantId: string) => {
   const previous = current;
   current = makeRpc(tenantId);
   showTree(current);
+  await mutationsSettled(previous.key());
   await previous.dispose();
   queryClient.removeQueries({ queryKey: previous.key() });
 };
 ```
 
+`dispose()` waits only for a mutation whose request already started. TanStack Query can accept a mutation and start its request later. A mutation waits behind an earlier mutation with the same `scope.id`, and a mutation pauses while the device is offline. If you dispose of the tree before these mutations start, they fail with `UtilsDisposed`. So `mutationsSettled` waits until `queryClient.isMutating` finds no pending mutation under the old prefix. A paused mutation keeps the switch waiting until the device is online again and the mutation finishes.
+
 Create the new tree first, so consumers always have a tree that accepts executions. If you dispose of the old tree first, a render in between starts queries on a disposed tree. Those queries fail with `UtilsDisposed`. The new order also lets an old mutation finish while the new screen already works.
 
-`previous.key()` matches only the entries under the old prefix. If the new tree has its own QueryClient, call `clear()` on the old QueryClient instead. In React, give the provider subtree a new `key` when the QueryClient changes. A late mutation callback can still write under the old prefix, so guard it as in [capture one owner](#capture-one-owner).
+`previous.key()` matches only the entries under the old prefix. If the new tree has its own QueryClient, wait for the mutations of the old QueryClient, and call `clear()` on it instead. In React, give the provider subtree a new `key` when the QueryClient changes. A late mutation callback can still write under the old prefix, so guard it as in [capture one owner](#capture-one-owner).
 
 For a logout, use the same steps with an anonymous identity in `keyPrefix`. If each user needs a separate QueryClient, client, and resources, use the [query owner helper](#opt-in-owner-helper).
 

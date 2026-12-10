@@ -35,10 +35,10 @@ Never call `dispose()` from a component or a `useEffect` cleanup. React can run 
 
 1. It rejects new executions with a `UtilsDisposed` defect.
 2. It interrupts the running query, infinite, metadata, live, and streamed executions that this tree started.
-3. It waits for the mutations and direct `call` executions that this tree started.
+3. It waits for the mutations and direct `call` executions of this tree that already started their request.
 4. It closes the runtime, the client, and every resource that the Layer acquired.
 
-A mutation that is already in flight therefore finishes before the client closes. An interrupted query fails with an interrupt-only Cause. The tree does not track Effects that you run from `effect()`. They see the closed runtime.
+A mutation whose request already started therefore finishes before the client closes. TanStack Query can also accept a mutation and start its request later. This happens when a mutation waits behind an earlier one with the same `scope.id`, when a mutation is paused offline, or when you call `mutate()` just before `dispose()`. Such a mutation starts after step 1, so it fails with `UtilsDisposed`. To keep it, wait until the tree has no pending mutations before you call `dispose()`. See [switch a Layer-owned tree](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree). An interrupted query fails with an interrupt-only Cause. The tree does not track Effects that you run from `effect()`. They see the closed runtime.
 
 The wait has no limit. To set one, pass `timeoutMs`. After that many milliseconds, `dispose` interrupts the mutations and calls that still run.
 

@@ -32,7 +32,7 @@ Give the framework provider or router the QueryClient you use for the cache. Kee
 
 Changing input or removing a component detaches its observer. An abort-aware stream can stop when the last ordinary observer leaves. The ready client determines whether the transport stops too. TanStack's Suspense hooks have their own cancellation limits.
 
-For a Layer-owned tree, stop consumers and await `dispose()`. It interrupts queries and streams, waits for mutations, and then closes the client. Clear the cache if you do not use it again. With a ready client, stop consumers and cancel queries first. Wait for local finalizers and accepted mutations, clear the cache, and then release your client and runtime. See [client lifecycle](/effect-api-query/concepts/client-lifecycle/) for cleanup and [switch cache owners](/effect-api-query/guides/switch-cache-owners/) for identity changes.
+For a Layer-owned tree, stop consumers and await `dispose()`. It interrupts queries and streams, waits for mutations whose request already started, and then closes the client. Clear the cache if you do not use it again. With a ready client, stop consumers and cancel queries first. Wait for local finalizers and accepted mutations, clear the cache, and then release your client and runtime. See [client lifecycle](/effect-api-query/concepts/client-lifecycle/) for cleanup and [switch cache owners](/effect-api-query/guides/switch-cache-owners/) for identity changes.
 
 ## Server rendering and hydration
 
