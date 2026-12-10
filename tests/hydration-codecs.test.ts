@@ -50,6 +50,56 @@ const group = RpcGroup.make(
   })
 );
 
+const propertyRpc = createRpcQueryUtils(group, {
+  client: () => {
+    throw new Error("Hydration properties must not execute an RPC");
+  },
+  keyPrefix: ["hydration-property"],
+});
+const propertyRegistry = createHydrationRegistry([
+  queryViewCodec(propertyRpc.read, "query", Profile),
+  queryViewCodec(propertyRpc.watch, "streamed", Schema.Array(HistoryElement)),
+]);
+const propertyHistoryKey = propertyRpc.watch.streamedKey({
+  maxChunks: "unbounded",
+});
+
+it.effect.prop(
+  "restores generated query and history data after a JSON hydration round trip",
+  {
+    profile: Profile,
+    history: Schema.Array(HistoryElement),
+    id: Schema.Int,
+  },
+  ({ profile: generated, history, id }) =>
+    Effect.gen(function* roundTripsGeneratedData() {
+      const server = new QueryClient();
+      const browser = new QueryClient();
+      try {
+        const profileKey = propertyRpc.read.queryKey({ input: { id } });
+        server.setQueryData(profileKey, generated);
+        server.setQueryData(propertyHistoryKey, history);
+        const snapshot = dehydrate(server);
+        const queries = yield* propertyRegistry.encodeQueries(snapshot.queries);
+        const json = JSON.stringify({ ...snapshot, queries });
+        // oxlint-disable-next-line typescript/no-unsafe-assignment
+        const wire: typeof snapshot = JSON.parse(json);
+        hydrate(browser, {
+          ...wire,
+          queries: yield* propertyRegistry.decodeQueries(wire.queries),
+        });
+        expect({
+          profile: browser.getQueryData(profileKey),
+          history: browser.getQueryData(propertyHistoryKey),
+        }).toStrictEqual({ profile: generated, history });
+      } finally {
+        server.clear();
+        browser.clear();
+      }
+    }),
+  { arbitrary: { runs: 50 } }
+);
+
 describe.each(["short-first", "nested-first"] as const)(
   "hydration registration order %s",
   (order) => {
