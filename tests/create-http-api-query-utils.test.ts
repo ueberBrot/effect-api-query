@@ -140,6 +140,43 @@ describe(createHttpApiQueryUtils, () => {
     }
   });
 
+  it("rejects a ready client without endpoint functions when the tree is built", () => {
+    // @ts-expect-error Runtime validation rejects a client that is not an object.
+    expect(() => createHttpApiQueryUtils(Api, { client: "client" })).toThrow(
+      expect.objectContaining({
+        _tag: "EffectHttpApiQueryConfigError",
+        code: "InvalidHttpClient",
+        apiId: "test",
+      })
+    );
+    // @ts-expect-error Runtime validation rejects a client without the declared group.
+    expect(() => createHttpApiQueryUtils(Api, { client: {} })).toThrow(
+      expect.objectContaining({
+        _tag: "EffectHttpApiQueryConfigError",
+        code: "InvalidHttpClient",
+        groupId: "users",
+        endpoint: "get",
+      })
+    );
+    expect(() =>
+      createHttpApiQueryUtils(Api, {
+        client: {
+          users: {
+            ...Effect.runSync(makeUnusedHttpClient(Api)).users,
+            // @ts-expect-error Runtime validation rejects non-function endpoints.
+            remove: "not-a-function",
+          },
+        },
+      })
+    ).toThrow(
+      expect.objectContaining({
+        _tag: "EffectHttpApiQueryConfigError",
+        code: "InvalidHttpClient",
+        endpoint: "remove",
+      })
+    );
+  });
+
   it("executes decoded reads and writes through the real HTTP pipeline and QueryClient", async () => {
     const scope = Scope.makeUnsafe();
     const client = await Effect.runPromise(

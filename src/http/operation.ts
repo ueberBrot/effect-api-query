@@ -48,6 +48,8 @@ export interface CompiledHttpOperations {
   )[];
   readonly errors: TreeErrors;
   readonly keyEncoders: ReadonlyMap<string, unknown>;
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters
+  readonly checkClient: (client: unknown) => void;
 }
 
 interface HttpEndpointDescription {
@@ -121,62 +123,66 @@ const endpointTarget = (
   return Predicate.hasProperty(client, groupId) ? client[groupId] : undefined;
 };
 
+const endpointMethod = (
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters
+  client: unknown,
+  { identity, topLevel }: HttpEndpointDescription
+) => {
+  const target = endpointTarget(client, topLevel, identity.groupId);
+  const method = Predicate.hasProperty(target, identity.endpoint)
+    ? target[identity.endpoint]
+    : undefined;
+  if (!isCallback(method)) {
+    throw new EffectHttpApiQueryConfigError(
+      "InvalidHttpClient",
+      `HTTP client is missing a function for endpoint ${identity.endpoint}`,
+      identity
+    );
+  }
+  return { target, method };
+};
+
 const extractHttpEndpoints = (
-  api: HttpApi.Top,
+  descriptions: readonly HttpEndpointDescription[],
   source: ClientSource<unknown>
 ): readonly HttpOperation[] => {
   const operations: HttpOperation[] = [];
-  for (const { identity, topLevel, path, request } of describeHttpEndpoints(
-    api
-  )) {
-    const invokeOn = (
-      // oxlint-disable-next-line anti-slop/no-unknown-parameters
-      target: unknown,
-      // oxlint-disable-next-line anti-slop/no-unknown-parameters
-      requestInput: unknown,
-      responseMode: ResponseMode,
-      sseOptions?: HttpSseDecoderOptions
-    ) => {
-      const method = Predicate.hasProperty(target, identity.endpoint)
-        ? target[identity.endpoint]
-        : undefined;
-      if (!isCallback(method)) {
-        throw new TypeError(
-          `Missing HTTP client endpoint ${identity.endpoint}`
-        );
-      }
-      const decodedRequest = {
-        responseMode,
-        ...(sseOptions === undefined ? undefined : { sseOptions }),
-        ...(Predicate.isObject(requestInput)
-          ? Object.fromEntries(
-              request.parts.flatMap((part) =>
-                part in requestInput ? [[part, requestInput[part]]] : []
-              )
-            )
-          : undefined),
-      };
-      // oxlint-disable-next-line anti-slop/no-reflect-apply
-      const result = Reflect.apply(method, target, [decodedRequest]);
-      if (!Effect.isEffect(result)) {
-        throw new TypeError(
-          `HTTP client endpoint ${identity.endpoint} must return an Effect`
-        );
-      }
-      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-      return result;
-    };
+  for (const description of descriptions) {
+    const { identity, path, request } = description;
+    const errors = httpOperationErrors(identity);
     const invoke = source.bindEffect((client) => {
-      const target = endpointTarget(client, topLevel, identity.groupId);
+      let resolved: ReturnType<typeof endpointMethod> | undefined;
       return (
         // oxlint-disable-next-line anti-slop/no-unknown-parameters
         requestInput: unknown,
         responseMode: ResponseMode,
         sseOptions?: HttpSseDecoderOptions
+      ) => {
+        resolved ??= endpointMethod(client, description);
+        const decodedRequest = {
+          responseMode,
+          ...(sseOptions === undefined ? undefined : { sseOptions }),
+          ...(Predicate.isObject(requestInput)
+            ? Object.fromEntries(
+                request.parts.flatMap((part) =>
+                  part in requestInput ? [[part, requestInput[part]]] : []
+                )
+              )
+            : undefined),
+        };
+        // oxlint-disable-next-line anti-slop/no-reflect-apply
+        const result = Reflect.apply(resolved.method, resolved.target, [
+          decodedRequest,
+        ]);
+        if (!Effect.isEffect(result)) {
+          throw new TypeError(
+            `HTTP client endpoint ${identity.endpoint} must return an Effect`
+          );
+        }
         // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-      ) => invokeOn(target, requestInput, responseMode, sseOptions);
+        return result;
+      };
     });
-    const errors = httpOperationErrors(identity);
     const common = {
       identity,
       id: JSON.stringify([identity.groupId, identity.endpoint]),
@@ -308,7 +314,8 @@ export const compileHttpOperations = (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
   suppliedEncoders: unknown
 ): CompiledHttpOperations => {
-  const operations = extractHttpEndpoints(api, source);
+  const descriptions = describeHttpEndpoints(api);
+  const operations = extractHttpEndpoints(descriptions, source);
   const errors = httpTreeErrors(api, operations);
   const keyEncoders = new Map<string, unknown>();
   if (Predicate.isObject(suppliedEncoders)) {
@@ -335,5 +342,14 @@ export const compileHttpOperations = (
       }
     }
   }
-  return { operations, errors, keyEncoders };
+  return {
+    operations,
+    errors,
+    keyEncoders,
+    checkClient: (client) => {
+      for (const description of descriptions) {
+        endpointMethod(client, description);
+      }
+    },
+  };
 };

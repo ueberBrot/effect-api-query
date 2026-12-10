@@ -1,3 +1,4 @@
+import { Predicate } from "effect";
 import type { Layer } from "effect";
 import { HttpClient } from "effect/http";
 import { HttpApi, HttpApiClient } from "effect/http-api";
@@ -100,19 +101,29 @@ export function createHttpApiQueryUtils(
         "The HTTP utility tree was disposed",
         { apiId: api.identifier }
       ),
+    checkClient: (client) => {
+      if (!Predicate.isObject(client)) {
+        throw new EffectHttpApiQueryConfigError(
+          "InvalidHttpClient",
+          "HTTP client must be a ready HttpApiClient",
+          { apiId: api.identifier }
+        );
+      }
+    },
   });
-  const { operations, errors, keyEncoders } = compileHttpOperations(
-    api,
-    source,
-    options.keyEncoders
-  );
-  return createUtilityTree(operations, {
+  const { operations, errors, keyEncoders, checkClient } =
+    compileHttpOperations(api, source, options.keyEncoders);
+  const tree = createUtilityTree(operations, {
     prefixOptions: options,
     keyNamespace: httpKeyNamespace(api.identifier),
     keyEncoders,
     source,
     errors,
   });
+  if (options.layer === undefined) {
+    checkClient(options.client);
+  }
+  return tree;
 }
 
 /** Checks a reusable policy map against an HTTP API without acquiring a client. */

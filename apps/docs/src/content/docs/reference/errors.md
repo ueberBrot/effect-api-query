@@ -50,7 +50,7 @@ HTTP factory and builder failures throw synchronously. Incompatible hashing can 
 - `InvalidMaxEventSize`: an SSE parser limit is not a positive safe integer.
 - `InvalidSseOptions`: `sseOptions.dispatchEmptyNamedEvents` is not a boolean.
 - `InvalidKeyPrefix`
-- `InvalidHttpClient`: in the Layer form, the Layer did not provide an `HttpClient` at runtime. The error is a defect in the execution Cause.
+- `InvalidHttpClient`: a ready client is not an object or lacks a function for a generated endpoint, and the factory throws. In the Layer form, the Layer did not provide an `HttpClient` at runtime, and the error is a defect in the execution Cause.
 - `UtilsDisposed`: a Layer-owned tree started an execution after `dispose()` was called. The error is a defect in the execution Cause.
 - `InvalidEndpointPath`
 - `EndpointPathCollision`: two paths collide. In the Layer form, a top-level path named `dispose` also collides.
