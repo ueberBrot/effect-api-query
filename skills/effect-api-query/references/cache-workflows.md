@@ -118,7 +118,7 @@ const retry = retryExecutionError({
 
 To show a retry button, pass the result of `getDeclaredError` to `isRetryableFailure`.
 
-RPC over HTTP decodes the response body without checking the status, so a gateway 502 or 503 with an HTML or empty body fails as an `RpcClientDefect`, which carries no status and is not retried. To make gateway errors retryable, filter statuses on the protocol's HTTP client: `RpcClient.layerProtocolHttp({ url }).pipe(Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk), Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]))`. The failure then is an `HttpError` with the status. The RPC server answers every RPC, including declared errors, with 200.
+RPC over HTTP ignores the HTTP status, so a gateway 502 with an HTML body fails as an `RpcClientDefect` and is never retried. To retry it, filter statuses on the protocol's HTTP client: `RpcClient.layerProtocolHttp({ url }).pipe(Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk), Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]))`. Keep `Layer.updateService`: the `transformClient` option rejects `filterStatusOk` because it adds an error type. Declared errors arrive with status 200 and stay unchanged.
 
 ## Assemble contract-associated policies
 

@@ -31,9 +31,9 @@ const retryLater = retryExecutionError({
 
 ### Retry gateway errors over RPC
 
-The RPC client over HTTP reads the response body, but it does not check the HTTP status. A proxy or gateway can answer with status 502 or 503 and an HTML page or an empty body. The RPC client cannot decode that body, so it fails with an `RpcClientDefect`. This defect does not carry the status. `isRetryableFailure` returns `false` for it, because a defect usually means that the client and the server do not match.
+RPC over HTTP does not check the HTTP status. If a proxy answers with 502 and an HTML page, the RPC client fails with an `RpcClientDefect`. A defect is never retried.
 
-To retry these gateway errors, add `HttpClient.filterStatusOk` to the HTTP client of the RPC protocol. This client then rejects every status outside 200 to 299. Import `HttpClient` from `effect/http`.
+To retry these errors, add `HttpClient.filterStatusOk` to the HTTP client of the RPC protocol. Import `HttpClient` from `effect/http`.
 
 ```ts
 const protocol = RpcClient.layerProtocolHttp({
@@ -44,7 +44,7 @@ const protocol = RpcClient.layerProtocolHttp({
 );
 ```
 
-The failure is now an `HttpError` with the status, so `isRetryableFailure` retries 502, 503, and 504. The RPC server sends every RPC result with status 200, also a declared error. So the filter does not change how a declared error reaches your app.
+Now a 502 fails as an `HttpError` with the status, and `isRetryableFailure` retries it. Declared errors do not change, because the RPC server sends them with status 200.
 
 ## Bind a policy to one leaf
 
