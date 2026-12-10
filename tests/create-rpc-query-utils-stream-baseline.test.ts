@@ -16,12 +16,13 @@ import {
   Schema,
   Stream,
 } from "effect";
-import { Rpc, RpcGroup, RpcTest } from "effect/rpc";
+import { Rpc, RpcGroup } from "effect/rpc";
 import { afterAll } from "vite-plus/test";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 
 import { decodeUtf8 } from "./fixtures/decode-utf8.ts";
+import { makeRpcTestClient } from "./fixtures/effect-rpc.ts";
 
 const SampleSchema = Schema.Struct({
   version: Schema.Finite,
@@ -109,30 +110,26 @@ const observedObjects = () => {
 const measure = Effect.fnUntraced(function* measure(scenario: Case) {
   let sourceEmissions = 0;
   let finalized = false;
-  const client = yield* RpcTest.makeClient(group, { flatten: true }).pipe(
-    Effect.provide(
-      group.toLayer({
-        "samples.watch": ({ workload }) =>
-          Stream.fromIterable(values).pipe(
-            Stream.map((version): Value => {
-              sourceEmissions += 1;
-              return workload === "numbers"
-                ? version
-                : {
-                    version,
-                    reading: { unit: "items", value: version },
-                    labels: ["west", "current"],
-                  };
-            }),
-            Stream.ensuring(
-              Effect.sync(() => {
-                finalized = true;
-              })
-            )
-          ),
-      })
-    )
-  );
+  const client = yield* makeRpcTestClient(group, {
+    "samples.watch": ({ workload }) =>
+      Stream.fromIterable(values).pipe(
+        Stream.map((version): Value => {
+          sourceEmissions += 1;
+          return workload === "numbers"
+            ? version
+            : {
+                version,
+                reading: { unit: "items", value: version },
+                labels: ["west", "current"],
+              };
+        }),
+        Stream.ensuring(
+          Effect.sync(() => {
+            finalized = true;
+          })
+        )
+      ),
+  });
   const queryClient = new QueryClient();
   const leaf = createRpcQueryUtils(group, {
     client,

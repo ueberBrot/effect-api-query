@@ -1,9 +1,10 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, Schema, Stream } from "effect";
-import { Rpc, RpcGroup, RpcTest } from "effect/rpc";
+import { Rpc, RpcGroup } from "effect/rpc";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 
+import { makeRpcTestClient } from "./fixtures/effect-rpc";
 import { makeQueryClient } from "./fixtures/query-cache";
 
 it.live("appends decoded values without mutating seeded sparse history", () =>
@@ -14,9 +15,9 @@ it.live("appends decoded values without mutating seeded sparse history", () =>
         stream: true,
       });
       const group = RpcGroup.make(Watch);
-      const client = yield* RpcTest.makeClient(group, { flatten: true }).pipe(
-        Effect.provide(group.toLayer({ "samples.watch": () => Stream.make(8) }))
-      );
+      const client = yield* makeRpcTestClient(group, {
+        "samples.watch": () => Stream.make(8),
+      });
       const queryClient = yield* makeQueryClient();
       const initialData: number[] = [];
       initialData.length = 3;

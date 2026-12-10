@@ -14,7 +14,7 @@ import {
   Schema,
   Stream,
 } from "effect";
-import { Rpc, RpcClient, RpcGroup, RpcServer, RpcTest } from "effect/rpc";
+import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc";
 import type { RpcMessage } from "effect/rpc";
 
 import {
@@ -23,7 +23,12 @@ import {
   skipToken,
 } from "#effect-api-query";
 
-import { group, makeClient, makeRpcTestClient } from "./fixtures/effect-rpc";
+import {
+  group,
+  makeClient,
+  makeObjectClient,
+  makeRpcTestClient,
+} from "./fixtures/effect-rpc";
 import { makeQueryClient } from "./fixtures/query-cache";
 
 describe(createRpcQueryUtils, () => {
@@ -469,21 +474,9 @@ describe(createRpcQueryUtils, () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* testDualRpcClient() {
-          const handlers = group.of({
-            "diagnostics.fail": () => Effect.fail("declared-failure" as const),
+          const objectClient = yield* makeObjectClient({
             "events.watch": () => Stream.fromIterable(["one", "two"]),
-            "health.ping": () => Effect.void,
-            "toString.child": () => Effect.void,
-            "users.get": (payload) =>
-              Effect.succeed({
-                id: payload.id,
-                locale: payload.locale ?? "en",
-                name: "Ada",
-              }),
           });
-          const objectClient = yield* RpcTest.makeClient(group).pipe(
-            Effect.provide(group.toLayer(handlers))
-          );
           const utils = createRpcQueryUtils(group, { client: objectClient });
           const queryClient = yield* makeQueryClient();
           const user = yield* Effect.promise(

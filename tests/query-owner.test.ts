@@ -15,7 +15,7 @@ import {
 } from "#effect-api-query";
 import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
-import { group, makeClient, makeRpcTestClient } from "./fixtures/effect-rpc";
+import { group, makeClient } from "./fixtures/effect-rpc";
 
 const gate = () => {
   let open!: () => void;
@@ -345,7 +345,7 @@ describe("query owners", () => {
           const finalizing = gate();
           let released = false;
           const release = gate();
-          const base = yield* makeRpcTestClient(group, {
+          const base = yield* makeClient({
             "events.watch": () =>
               Stream.fromEffect(
                 Effect.sync(() => {
@@ -360,15 +360,6 @@ describe("query owners", () => {
                   })
                 )
               ),
-            "health.ping": () => Effect.void,
-            "toString.child": () => Effect.void,
-            "diagnostics.fail": () => Effect.fail("declared-failure" as const),
-            "users.get": (input) =>
-              Effect.succeed({
-                id: input.id,
-                locale: input.locale ?? "en",
-                name: "Ada",
-              }),
           });
           yield* Effect.promise(async () => {
             const owner = await acquireQueryOwner(async (setup) => {
@@ -430,7 +421,7 @@ describe("query owners", () => {
             const finalizing = gate();
             let released = false;
             const release = gate();
-            const base = yield* makeRpcTestClient(group, {
+            const base = yield* makeClient({
               "events.watch": () =>
                 Stream.fromEffect(
                   Effect.sync(() => {
@@ -445,16 +436,6 @@ describe("query owners", () => {
                     })
                   )
                 ),
-              "health.ping": () => Effect.void,
-              "toString.child": () => Effect.void,
-              "diagnostics.fail": () =>
-                Effect.fail("declared-failure" as const),
-              "users.get": (input) =>
-                Effect.succeed({
-                  id: input.id,
-                  locale: input.locale ?? "en",
-                  name: "Ada",
-                }),
             });
             yield* Effect.promise(async () => {
               const owner = await acquireQueryOwner(async (setup) => {
@@ -591,7 +572,7 @@ describe("query owners", () => {
           const mutationFinish = gate();
           const events: string[] = [];
 
-          const client = yield* makeRpcTestClient(group, {
+          const client = yield* makeClient({
             "events.watch": () =>
               Stream.fromEffect(
                 Effect.sync(() => {
@@ -607,9 +588,6 @@ describe("query owners", () => {
                   })
                 )
               ),
-            "health.ping": () => Effect.void,
-            "toString.child": () => Effect.void,
-            "diagnostics.fail": () => Effect.fail("declared-failure" as const),
             "users.get": (input) =>
               Effect.promise(async () => {
                 if (input.id === 99) {
@@ -774,17 +752,8 @@ describe("query owners", () => {
     await Effect.runPromise(
       Effect.scoped(
         Effect.gen(function* testTrackUtilsComposition() {
-          const client = yield* makeRpcTestClient(group, {
+          const client = yield* makeClient({
             "events.watch": () => Stream.fromIterable(["a", "b"]),
-            "health.ping": () => Effect.void,
-            "toString.child": () => Effect.void,
-            "diagnostics.fail": () => Effect.fail("declared-failure" as const),
-            "users.get": (input) =>
-              Effect.succeed({
-                id: input.id,
-                locale: input.locale ?? "en",
-                name: "Ada",
-              }),
           });
 
           yield* Effect.promise(async () => {

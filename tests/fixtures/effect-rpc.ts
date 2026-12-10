@@ -42,8 +42,6 @@ const handlers = group.of({
       name: "Ada",
     }),
 });
-const handlersLayer = group.toLayer(handlers);
-
 export const makeRpcTestClient = Effect.fn("TestRpc.makeRpcTestClient")(
   function* makeRpcTestClient<
     Rpcs extends Rpc.Any,
@@ -66,10 +64,14 @@ export const makeObjectRpcTestClient = Effect.fn(
   );
 });
 
-export const makeClient = Effect.fn("TestRpc.makeClient")(
-  function* makeClient() {
-    return yield* RpcTest.makeClient(group, { flatten: true }).pipe(
-      Effect.provide(handlersLayer)
-    );
-  }
-);
+type GroupHandlers = {
+  readonly [
+    Current in RpcGroup.Rpcs<typeof group> as Current["_tag"]
+  ]: Rpc.ToHandlerFn<Current, never>;
+};
+
+export const makeClient = (overrides: Partial<GroupHandlers> = {}) =>
+  makeRpcTestClient(group, { ...handlers, ...overrides });
+
+export const makeObjectClient = (overrides: Partial<GroupHandlers> = {}) =>
+  makeObjectRpcTestClient(group, { ...handlers, ...overrides });
