@@ -13,6 +13,7 @@ import {
 } from "effect";
 
 import type { RunnerWrapper } from "./leaf-recipe";
+import { linkSignals } from "./linked-abort";
 import { resolveRuntime } from "./runtime";
 import type { DisposeOptions, RunPromiseExit, RuntimeInput } from "./types";
 
@@ -121,26 +122,6 @@ const perBuild = <Invoker>(
     const invoker = prepare(built.client);
     invokers.set(built, invoker);
     return invoker;
-  };
-};
-
-const linkSignals = (
-  controller: AbortController,
-  signals: readonly (AbortSignal | undefined)[]
-) => {
-  const abort = () => {
-    controller.abort();
-  };
-  for (const signal of signals) {
-    if (signal?.aborted === true) {
-      abort();
-    }
-    signal?.addEventListener("abort", abort, { once: true });
-  }
-  return () => {
-    for (const signal of signals) {
-      signal?.removeEventListener("abort", abort);
-    }
   };
 };
 

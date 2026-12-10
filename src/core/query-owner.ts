@@ -15,6 +15,7 @@ import type { RuntimeOptions } from "./configure";
 import { getExecutionCause } from "./declared-error";
 import { materializeLeaf, queryBuilders, readLeafRecipe } from "./leaf-recipe";
 import type { GeneratedLeaf, LeafOwner } from "./leaf-recipe";
+import { linkSignals } from "./linked-abort";
 import { resolveRuntime } from "./runtime";
 import type { RunPromiseExit, RuntimeInput } from "./types";
 import { isUtilityNode, mapUtilityChildren } from "./utility-node";
@@ -140,7 +141,7 @@ export const acquireQueryOwner = async <A>(
   const ownerToken = Symbol("QueryOwner");
   const releases: (() => void | Promise<void>)[] = [];
   const pending = new Set<PendingWork>();
-  const queries = new Set<AbortController>();
+  const retiring = new AbortController();
   const queryClient = new QueryClient({
     ...cacheConfig,
     queryCache: new QueryCache({ ...cacheConfig?.queryCache?.config }),
@@ -208,19 +209,14 @@ export const acquireQueryOwner = async <A>(
             );
           }
           const controller = new AbortController();
-          const abort = () => {
-            controller.abort();
-          };
-          queries.add(controller);
-          options?.signal?.addEventListener("abort", abort, { once: true });
-          if (options?.signal?.aborted === true) {
-            controller.abort();
-          }
+          const unlink = linkSignals(controller, [
+            retiring.signal,
+            options?.signal,
+          ]);
           try {
             return await runner(effect, { signal: controller.signal });
           } finally {
-            queries.delete(controller);
-            options?.signal?.removeEventListener("abort", abort);
+            unlink();
           }
         },
         undefined,
@@ -321,9 +317,7 @@ export const acquireQueryOwner = async <A>(
     disposal = (async () => {
       await Promise.resolve();
       const failures: unknown[] = [];
-      for (const controller of queries) {
-        controller.abort();
-      }
+      retiring.abort();
       try {
         await queryClient.cancelQueries();
       } catch (error) {
