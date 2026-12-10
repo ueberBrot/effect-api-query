@@ -55,6 +55,16 @@ import {
   validateUtilityPaths,
 } from "./utility-path";
 
+function mapOrSame<A>(
+  items: EffectArray.NonEmptyReadonlyArray<A>,
+  f: (item: A) => A
+): EffectArray.NonEmptyReadonlyArray<A>;
+function mapOrSame<A>(items: readonly A[], f: (item: A) => A): readonly A[];
+function mapOrSame<A>(items: readonly A[], f: (item: A) => A): readonly A[] {
+  const mapped = items.map(f);
+  return mapped.every((item, index) => item === items[index]) ? items : mapped;
+}
+
 const rpcAllowedViews = new Set(["query", "live", "streamed"]);
 const httpAllowedViews = new Set(["query", "metadata", "live", "streamed"]);
 
@@ -322,16 +332,13 @@ const protectUnion = (codec: Schema.Top): Schema.Top => {
             });
       }
       if (SchemaAST.isObjects(ast)) {
-        const properties = SchemaAST.mapOrSame(
-          ast.propertySignatures,
-          (property) => {
-            const type = preserveUnionMembers(property.type);
-            return type === property.type
-              ? property
-              : new SchemaAST.PropertySignature(property.name, type);
-          }
-        );
-        const indexes = SchemaAST.mapOrSame(ast.indexSignatures, (index) => {
+        const properties = mapOrSame(ast.propertySignatures, (property) => {
+          const type = preserveUnionMembers(property.type);
+          return type === property.type
+            ? property
+            : new SchemaAST.PropertySignature(property.name, type);
+        });
+        const indexes = mapOrSame(ast.indexSignatures, (index) => {
           const type = preserveUnionMembers(index.type);
           return type === index.type
             ? index
@@ -351,11 +358,8 @@ const protectUnion = (codec: Schema.Top): Schema.Top => {
             );
       }
       if (SchemaAST.isArrays(ast)) {
-        const elements = SchemaAST.mapOrSame(
-          ast.elements,
-          preserveUnionMembers
-        );
-        const rest = SchemaAST.mapOrSame(ast.rest, preserveUnionMembers);
+        const elements = mapOrSame(ast.elements, preserveUnionMembers);
+        const rest = mapOrSame(ast.rest, preserveUnionMembers);
         return elements === ast.elements && rest === ast.rest
           ? ast
           : new SchemaAST.Arrays(
@@ -576,7 +580,7 @@ const stripBodylessTransport = (ast: SchemaAST.AST): SchemaAST.AST => {
     return SchemaAST.toType(ast);
   }
   if (ast.encoding !== undefined) {
-    const encoding = SchemaAST.mapOrSame(ast.encoding, (link) => {
+    const encoding = mapOrSame(ast.encoding, (link) => {
       const target = stripBodylessTransport(link.to);
       return target === link.to
         ? link
@@ -588,7 +592,7 @@ const stripBodylessTransport = (ast: SchemaAST.AST): SchemaAST.AST => {
       : copyCodecAst(ast, { encoding });
   }
   if (SchemaAST.isUnion(ast)) {
-    const members = SchemaAST.mapOrSame(ast.types, stripBodylessTransport);
+    const members = mapOrSame(ast.types, stripBodylessTransport);
     return members === ast.types
       ? ast
       : new SchemaAST.Union(
