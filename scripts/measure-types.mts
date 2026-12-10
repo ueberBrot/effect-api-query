@@ -147,7 +147,7 @@ const contractFixture = (
   mixed: boolean,
   consumer: Consumer
 ) => {
-  const layer = consumer === "layer";
+  const isLayerConsumer = consumer === "layer";
   if (workload.adapter === "rpc") {
     const operations = Array.from(
       { length: count },
@@ -159,7 +159,7 @@ const contractFixture = (
         'Rpc.make("scale.events", { success: Schema.Int, stream: true }),';
     }
     return `const contract = RpcGroup.make(\n${operations.join("\n")}\n);
-${layer ? "declare const layer: Layer.Layer<RpcClient.Protocol>;" : `declare const client: RpcClient.RpcClient${consumer === "object-client" ? "" : ".Flat"}<RpcGroup.Rpcs<typeof contract>>;`}`;
+${isLayerConsumer ? "declare const layer: Layer.Layer<RpcClient.Protocol>;" : `declare const client: RpcClient.RpcClient${consumer === "object-client" ? "" : ".Flat"}<RpcGroup.Rpcs<typeof contract>>;`}`;
   }
   const operations = Array.from(
     { length: count },
@@ -174,7 +174,7 @@ ${layer ? "declare const layer: Layer.Layer<RpcClient.Protocol>;" : `declare con
   return `const endpoint = <const Name extends string>(name: Name) => HttpApiEndpoint.get(name, "/:id", { params: { id: Schema.Int }, success: Value });
 ${sse || mixed ? sseEndpoint : ""}
 const contract = HttpApi.make("type-baseline").add(HttpApiGroup.make("scale").add(\n${operations.join("\n")}\n));
-${layer ? "declare const layer: Layer.Layer<HttpClient.HttpClient>;" : httpClientDeclarations[workload.httpClient]}`;
+${isLayerConsumer ? "declare const layer: Layer.Layer<HttpClient.HttpClient>;" : httpClientDeclarations[workload.httpClient]}`;
 };
 
 const fixtureImports = (
@@ -183,8 +183,8 @@ const fixtureImports = (
   sse: boolean,
   overloaded: boolean
 ) => {
-  const layer = consumer === "layer";
-  const effectImport = `import { Schema${overloaded ? ", type Effect, type Stream" : ""}${layer ? ", type Layer" : ""} } from "effect";${layer && adapter === "http" ? '\nimport type { HttpClient } from "effect/http";' : ""}`;
+  const isLayerConsumer = consumer === "layer";
+  const effectImport = `import { Schema${overloaded ? ", type Effect, type Stream" : ""}${isLayerConsumer ? ", type Layer" : ""} } from "effect";${isLayerConsumer && adapter === "http" ? '\nimport type { HttpClient } from "effect/http";' : ""}`;
   const contractImport =
     adapter === "rpc"
       ? 'import { Rpc, RpcGroup, type RpcClient } from "effect/rpc";'

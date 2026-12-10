@@ -241,8 +241,9 @@ const reliesOnImplicitJsonFallback = (
   }
   seen.add(ast);
   if (ast.encoding !== undefined) {
-    return ast.encoding.some((link) =>
-      reliesOnImplicitJsonFallback(link.to, seen)
+    return reliesOnImplicitJsonFallback(
+      EffectArray.lastNonEmpty(ast.encoding).to,
+      seen
     );
   }
   if (

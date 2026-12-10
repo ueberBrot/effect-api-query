@@ -1487,6 +1487,36 @@ describe("eager validation & HydrationCodecError", () => {
     })
   );
 
+  it.effect(
+    "derives a JSON string whose encoding passes through Schema.Unknown",
+    () =>
+      Effect.gen(function* roundTripsJsonStringThroughUnknown() {
+        const Point = Schema.Struct({ x: Schema.Finite });
+        const decodePoint = SchemaParser.decodeUnknownEffect(Point);
+        const point = Schema.fromJsonString(
+          Schema.Unknown.pipe(
+            Schema.decodeTo(
+              Point,
+              SchemaTransformation.transformEffect({
+                decode: (value) => decodePoint(value),
+                encode: (value) => Effect.succeed(value),
+              })
+            )
+          )
+        );
+        const group = RpcGroup.make(
+          Rpc.make("read", { success: Schema.Struct({ point }) })
+        );
+        const registry = createContractHydrationRegistry(group);
+        const key = ["effect-api-query:v2:[]", "rpc", "read", null, "query"];
+        const server = new QueryClient();
+        const browser = new QueryClient();
+        server.setQueryData(key, { point: { x: 1.5 } });
+        yield* roundTripJson(registry, server, browser);
+        expect(browser.getQueryData(key)).toStrictEqual({ point: { x: 1.5 } });
+      })
+  );
+
   it.each([Schema.Unknown, Schema.ObjectKeyword])(
     "rejects an optional property with an implicit JSON fallback",
     (fallback) => {

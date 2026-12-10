@@ -263,7 +263,7 @@ See [cache filters](https://ueberbrot.github.io/effect-api-query/guides/cache-fi
 
 Import `queryEffects`, `QueryClientService`, and `QueryClientOperationError` from `@ueberbrot/effect-api-query/advanced`. Provide the existing QueryClient as `QueryClientService` with `Effect.provideService` or a Layer. With a query owner, provide `owner.queryClient` and pass utility trees through `owner.trackUtils` so retirement drains query work.
 
-Use `query` or `infiniteQuery` with generated options. Both apply `select` to the result and cache the decoded data. Set `staleTime: "static"` to reuse existing data. Use `prefetch` or `prefetchInfinite` to warm the cache without surfacing query failures. For the first publication from an open stream, use `streamSnapshot` with an idle, unobserved key.
+Use `query` or `infiniteQuery` with generated options; hand-written infinite options need `getNextPageParam`. Both apply `select` to the result and cache the decoded data. Set `staleTime: "static"` to reuse existing data. Use `prefetch` or `prefetchInfinite` to warm the cache without surfacing query failures. For the first publication from an open stream, use `streamSnapshot` with an idle, unobserved key.
 
 Pass exact keys to `getData`, `getState`, and `setData`. Write immutably and return `undefined` to skip a write. Use generated or native filters with `isFetching`, `invalidate`, `refetch`, `cancel`, `remove`, and `reset`. These operations keep native QueryClient behavior, including `throwOnError` on refetch.
 
