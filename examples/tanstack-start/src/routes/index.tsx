@@ -1,4 +1,5 @@
 import { ActionButton } from "@effect-api-query/shared/ui/action-button.tsx";
+import { ConditionalUserQuery } from "@effect-api-query/shared/ui/conditional-user-query.tsx";
 import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
 import {
   useInfiniteQuery,
@@ -8,7 +9,6 @@ import {
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { ConditionalUserQuery } from "../components/conditional-user-query.tsx";
 import { PageLayout, Panel } from "../components/page-layout.tsx";
 import type { TanStackStartApplication } from "../lib/application.ts";
 

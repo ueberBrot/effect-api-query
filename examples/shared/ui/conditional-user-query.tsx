@@ -1,21 +1,27 @@
-import type { User } from "@effect-api-query/contracts";
-import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
+import type { exampleRpcGroup, User } from "@effect-api-query/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { skipToken } from "@ueberbrot/effect-api-query";
+import type {
+  OptionalKeyPrefix,
+  RpcQueryUtils,
+} from "@ueberbrot/effect-api-query";
 import { useState } from "react";
 
-import type { ViteReactApplication } from "../lib/application.ts";
+import { EffectErrorDetails } from "./effect-error-details.tsx";
 
 const displayOptions = {
   select: (user: User) => `${user.name} (${user.locale})`,
   staleTime: 30_000,
 };
 
-export const ConditionalUserQuery = ({
+export const ConditionalUserQuery = <
+  Prefix extends OptionalKeyPrefix,
+  ClientError,
+>({
   rpcQuery,
   users,
 }: {
-  readonly rpcQuery: ViteReactApplication["rpcQuery"];
+  readonly rpcQuery: RpcQueryUtils<typeof exampleRpcGroup, Prefix, ClientError>;
   readonly users: readonly User[];
 }) => {
   const [userId, setUserId] = useState("");
