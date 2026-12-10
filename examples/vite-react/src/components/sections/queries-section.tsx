@@ -273,7 +273,7 @@ export const QueriesSection = ({
             <p className="text-muted-foreground mt-4 text-sm">Loading users…</p>
           ) : null}
           {users.error === null ? null : (
-            <EffectErrorDetails error={users.error} />
+            <EffectErrorDetails className="mt-4" error={users.error} />
           )}
           <div className="mt-4">
             <UserList

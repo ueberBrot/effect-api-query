@@ -57,9 +57,12 @@ const DiagnosticsPage = () => {
               Cancel query
             </ActionButton>
           </div>
-          <EffectErrorDetails error={declaredFailure.error} />
+          <EffectErrorDetails className="mt-4" error={declaredFailure.error} />
           {slowQuery.state._tag === "Failed" ? (
-            <EffectErrorDetails error={slowQuery.state.error} />
+            <EffectErrorDetails
+              className="mt-4"
+              error={slowQuery.state.error}
+            />
           ) : null}
           {cancellationMessage === undefined ? null : (
             <p className="text-text-tertiary mt-4 text-sm">

@@ -52,7 +52,7 @@ const WorkflowsPage = () => {
   return application === undefined ? (
     <main className="p-8">
       <p>Opening HTTP workflows…</p>
-      <EffectErrorDetails error={error} />
+      <EffectErrorDetails className="mt-4" error={error} />
     </main>
   ) : (
     <HttpWorkflowsExample

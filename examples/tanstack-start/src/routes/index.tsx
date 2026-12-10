@@ -150,7 +150,7 @@ const UsersPage = () => {
           {addGrace.isSuccess ? (
             <p className="mt-4 text-sm">Added user {addGrace.data.name}.</p>
           ) : null}
-          <EffectErrorDetails error={addGrace.error} />
+          <EffectErrorDetails className="mt-4" error={addGrace.error} />
         </Panel>
 
         <Panel title="Infinite query: four users at a time">

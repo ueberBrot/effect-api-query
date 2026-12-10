@@ -20,7 +20,7 @@ const FailurePage = () => {
               Refetching in the browser…
             </p>
           ) : null}
-          <EffectErrorDetails error={failure.error} />
+          <EffectErrorDetails className="mt-4" error={failure.error} />
         </Panel>
       </div>
     </PageLayout>

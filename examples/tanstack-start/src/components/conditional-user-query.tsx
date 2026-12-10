@@ -60,7 +60,9 @@ export const ConditionalUserQuery = ({
         {user.isFetching ? <p>Loading selected user…</p> : null}
         {user.data === undefined ? null : <p>Selected user: {user.data}</p>}
       </div>
-      {user.error === null ? null : <EffectErrorDetails error={user.error} />}
+      {user.error === null ? null : (
+        <EffectErrorDetails className="mt-4" error={user.error} />
+      )}
     </section>
   );
 };
