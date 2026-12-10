@@ -172,9 +172,9 @@ The adapter publishes through public Query Core cache operations. Native reads, 
 
 ### Choose a stream view
 
-For complete state, use the live view. For ordered changes, use the accumulated view. To change the producer's rate or sample events, transform the application stream.
+For complete state, use a live query. For ordered changes, use an accumulated streamed query. To change the producer's rate or sample events, transform the application stream.
 
-The accumulated and live views have separate keys and executions, so a screen that observes both opens two streams. For the latest value with recent history, use one accumulated view and read its last element. In this fragment, `rpc` is the tree from the example above.
+An accumulated streamed query and a live query have separate keys and executions, so a screen that observes both opens two streams. For the latest value with recent history, use one accumulated streamed query and read its last element. In this fragment, `rpc` is the tree from the example above.
 
 ```ts
 const feed = rpc.events.watch.streamedOptions({
@@ -184,7 +184,7 @@ const feed = rpc.events.watch.streamedOptions({
 });
 ```
 
-`latest` is `undefined` until the first event. The default `publicationBatchSize` is one, so every event, including the first, publishes as it arrives, and `latest` changes as fast as a live view would.
+`latest` is `undefined` until the first event. The default `publicationBatchSize` is one, so every event, including the first, publishes as it arrives, and `latest` changes as fast as a live query would.
 
 ### Keep staleTime off stream views
 

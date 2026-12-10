@@ -182,7 +182,7 @@ Buffered endpoints without multipart support queries, pagination, and mutations.
 
 With `success: []`, ordinary and infinite queries cache `null`, metadata contains `data: null`, and mutations return the decoded `undefined`.
 
-For one SSE or NDJSON success, use `streamedOptions` for the accumulated view or `liveOptions` for the live view. Each view has its own key and preserves decoded header wrappers. Set `maxChunks` for accumulated history or inherit it through policy. For SSE, place `sseOptions` beside `input` or set [leaf policy defaults](cache-workflows.md#assemble-contract-associated-policies). Match local overrides when building keys. A live stream that completes before its first value raises `EffectHttpApiQueryEmptyStreamError`. An abort follows native cancellation. Live queries convert a whole `undefined` to `null`.
+For one SSE or NDJSON success, use `streamedOptions` for an accumulated streamed query or `liveOptions` for a live query. Each view has its own key and preserves decoded header wrappers. Set `maxChunks` for accumulated history or inherit it through policy. For SSE, place `sseOptions` beside `input` or set [leaf policy defaults](cache-workflows.md#assemble-contract-associated-policies). Match local overrides when building keys. A live stream that completes before its first value raises `EffectHttpApiQueryEmptyStreamError`. An abort follows native cancellation. Live queries convert a whole `undefined` to `null`.
 
 Use the Effect client directly for raw bytes, HTTP upgrades, mixed buffered and streamed successes, or streaming request payloads. The factory omits those endpoints, streamed successes with multipart inputs, and groups with no supported endpoints.
 
@@ -200,7 +200,7 @@ Select public headers before persistence or hydration. Raw header strings have n
 
 ## Consume decoded SSE
 
-The function takes a ready client and returns separate accumulated and live views. With a Layer-owned tree, call the same builders on the module-level tree.
+The function takes a ready client and returns a separate accumulated streamed query and live query. With a Layer-owned tree, call the same builders on the module-level tree.
 
 ```ts
 import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";

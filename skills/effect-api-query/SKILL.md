@@ -130,10 +130,10 @@ Import specialist tools from `@ueberbrot/effect-api-query/advanced`: `acquireQue
 | Run a write | `mutationOptions` | `useMutation` or `MutationObserver`. Pass variables to `mutate`. |
 | Load pages | `infiniteOptions` | `useInfiniteQuery` or `queryClient.infiniteQuery` |
 | Read HTTP status and headers with data | `metadataOptions` | Ordinary query hook or observer |
-| Keep ordered stream history (accumulated view) | `streamedOptions` | Ordinary query hook or observer |
-| Keep the latest stream value (live view) | `liveOptions` | Ordinary query hook or observer |
+| Keep ordered stream history (accumulated streamed query) | `streamedOptions` | Ordinary query hook or observer |
+| Keep the latest stream value (live query) | `liveOptions` | Ordinary query hook or observer |
 
-Unary RPC and buffered HTTP without multipart support reads, writes, and pages. Buffered multipart HTTP takes `FormData` in a mutation or direct call. Streaming RPC and supported HTTP SSE or NDJSON expose both the accumulated and live views. Pass `{ input, ... }` to input-bearing key and option builders. Omit `input` for operations that take none. Set `maxChunks` to a positive safe integer or `"unbounded"` for accumulated history.
+Unary RPC and buffered HTTP without multipart support reads, writes, and pages. Buffered multipart HTTP takes `FormData` in a mutation or direct call. Streaming RPC and supported HTTP SSE or NDJSON support both accumulated streamed queries and live queries. Pass `{ input, ... }` to input-bearing key and option builders. Omit `input` for operations that take none. Set `maxChunks` to a positive safe integer or `"unbounded"` for accumulated history.
 
 - Keep captured inputs, including nested values, unchanged. The library freezes the encoded key but not the input, so a mutated input can send a different request under the old key. Build new options when input changes.
 - Pass native settings to the builder and use the returned key and function together. Use the generated exact key for typed cache reads and writes, including [optimistic writes](references/cache-workflows.md#write-one-entity-optimistically). Set hashing on QueryClient before use and keep it stable.
