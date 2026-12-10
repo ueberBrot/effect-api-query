@@ -1,7 +1,7 @@
-import { dehydrate, hydrate } from "@tanstack/query-core";
-import type { QueryClient } from "@tanstack/query-core";
+import type { dehydrate, QueryClient } from "@tanstack/query-core";
 import { Effect } from "effect";
 
+import { dehydrateQueries, hydrateQueries } from "#effect-api-query";
 import type { HydrationRegistry } from "#effect-api-query";
 
 export const parseSnapshot = (json: string) => {
@@ -15,14 +15,11 @@ export const roundTripJson = Effect.fnUntraced(function* roundTripJson(
   server: QueryClient,
   browser: QueryClient
 ) {
-  const snapshot = dehydrate(server, {
-    shouldDehydrateMutation: () => false,
-    shouldDehydrateQuery: (query) =>
-      query.state.status === "success" && registry.matches(query.queryKey),
+  const snapshot = yield* Effect.promise(
+    async () => await dehydrateQueries(server, registry)
+  );
+  const wire = parseSnapshot(JSON.stringify(snapshot));
+  yield* Effect.promise(async () => {
+    await hydrateQueries(browser, registry, wire);
   });
-  const encoded = yield* registry.encodeQueries(snapshot.queries);
-  const json = JSON.stringify({ ...snapshot, queries: encoded });
-  const wire = parseSnapshot(json);
-  const decoded = yield* registry.decodeQueries(wire.queries);
-  hydrate(browser, { ...wire, queries: decoded });
 });
