@@ -74,6 +74,21 @@ test.describe("plain Vite React application", () => {
     await expect(page.locator("#root")).toBeEmpty();
   });
 
+  test("keeps the application running when the page enters the back-forward cache", async ({
+    page,
+  }) => {
+    await expect(
+      page.getByText("Edsger Dijkstra", { exact: true })
+    ).toBeVisible();
+    await page.evaluate(() => {
+      globalThis.dispatchEvent(
+        new PageTransitionEvent("pagehide", { persisted: true })
+      );
+    });
+    await page.getByRole("button", { name: "Read cached directory" }).click();
+    await expect(page.getByText("Cached directory: 12 users")).toBeVisible();
+  });
+
   test("loads and accumulates infinite-query pages", async ({ page }) => {
     await expect(
       page.getByText("4 of 12 loaded", { exact: true })

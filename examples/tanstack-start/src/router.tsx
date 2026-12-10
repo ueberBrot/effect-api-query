@@ -1,4 +1,5 @@
 import { startOperationSession } from "@effect-api-query/shared/operation-session.ts";
+import { onPermanentPageHide } from "@effect-api-query/shared/pagehide.ts";
 import { createRouter } from "@tanstack/react-router";
 import type { RouterHistory } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
@@ -14,7 +15,6 @@ import {
   startTanStackStartApplication,
 } from "./lib/application.ts";
 import type { TanStackStartApplication } from "./lib/application.ts";
-import { onPermanentPageHide } from "./lib/pagehide.ts";
 import { setupQuerySsr } from "./lib/query-ssr.ts";
 import { startRequestApplication } from "./lib/server-host.ts";
 import type { SnapshotPreparation } from "./lib/snapshot-preparation.ts";
