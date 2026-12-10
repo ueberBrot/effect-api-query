@@ -12,6 +12,7 @@ import type { MutationLeaf, QueryView, SupportedQueryView } from "./inference";
 import type { MutationInterceptor, QueryInterceptor } from "./interceptor";
 import {
   configurationViews,
+  hasLeafViews,
   materializeLeaf,
   readLeafRecipe,
 } from "./leaf-recipe";
@@ -579,11 +580,8 @@ const planConfiguration = (
   node: RuntimeUtilityNode,
   configuration: RuntimePolicyMap
 ): ConfigurationPlan => {
-  const leaf = configurationViews.some((view) =>
-    Object.hasOwn(node, `${view}Options`)
-  );
   const plan: ConfigurationPlan = {
-    options: snapshotConfiguration(configuration, !leaf),
+    options: snapshotConfiguration(configuration, !hasLeafViews(node)),
     children: new Map(),
   };
   const { paths } = configuration;
@@ -634,9 +632,7 @@ const configureNode = (
   if (names.length === 0) {
     return node;
   }
-  if (
-    configurationViews.some((view) => Object.hasOwn(node, `${view}Options`))
-  ) {
+  if (hasLeafViews(node)) {
     return configureLeafNode(node, configurations);
   }
   return (

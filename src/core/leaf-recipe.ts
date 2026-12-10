@@ -31,6 +31,9 @@ const queryViews: readonly QueryView[] = [
 ];
 export const configurationViews = [...queryViews, "mutation"] as const;
 
+export const hasLeafViews = (node: RuntimeUtilityNode) =>
+  configurationViews.some((view) => Object.hasOwn(node, `${view}Options`));
+
 export interface QueryBuilderEntry {
   readonly view: QueryView;
   readonly name: `${QueryView}Options`;
