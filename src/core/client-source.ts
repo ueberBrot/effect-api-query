@@ -13,7 +13,7 @@ import {
 } from "effect";
 
 import type { RunnerWrapper } from "./leaf-recipe";
-import { linkSignals } from "./linked-abort";
+import { linkRunner } from "./linked-abort";
 import { resolveRuntime } from "./runtime";
 import type { DisposeOptions, RunPromiseExit, RuntimeInput } from "./types";
 
@@ -207,22 +207,23 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
     await Promise.all([current.runtime.dispose(), ...retiring]);
   };
   const run = resolveRunner(undefined);
-  const runLinked =
-    ({ stop, drain }: DisposePolicy): RunPromiseExit<unknown> =>
+  const runLinked = ({
+    stop,
+    drain,
+  }: DisposePolicy): RunPromiseExit<unknown> => {
+    const linked = linkRunner(run, stop);
     // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
-    async (effect, options) => {
-      const controller = new AbortController();
-      const unlink = linkSignals(controller, [stop, options?.signal]);
+    return async (effect, options) => {
       // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
-      const execution = run(effect, { signal: controller.signal });
+      const execution = linked(effect, options);
       drain?.add(execution);
       try {
         return await execution;
       } finally {
         drain?.delete(execution);
-        unlink();
       }
     };
+  };
   const acquire = Effect.suspend(() => {
     if (disposed) {
       return Effect.die(setup.disposed());

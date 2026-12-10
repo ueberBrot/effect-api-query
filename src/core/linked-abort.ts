@@ -1,4 +1,6 @@
-export const linkSignals = (
+import type { RunPromiseExit } from "./types";
+
+const linkSignals = (
   controller: AbortController,
   signals: readonly (AbortSignal | undefined)[]
 ) => {
@@ -17,3 +19,15 @@ export const linkSignals = (
     }
   };
 };
+
+export const linkRunner =
+  <R>(runner: RunPromiseExit<R>, stop: AbortSignal): RunPromiseExit<R> =>
+  async (effect, options) => {
+    const controller = new AbortController();
+    const unlink = linkSignals(controller, [stop, options?.signal]);
+    try {
+      return await runner(effect, { signal: controller.signal });
+    } finally {
+      unlink();
+    }
+  };

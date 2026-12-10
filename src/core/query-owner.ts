@@ -15,7 +15,7 @@ import type { RuntimeOptions } from "./configure";
 import { getExecutionCause } from "./declared-error";
 import { materializeLeaf, queryBuilders, readLeafRecipe } from "./leaf-recipe";
 import type { GeneratedLeaf, LeafOwner } from "./leaf-recipe";
-import { linkSignals } from "./linked-abort";
+import { linkRunner } from "./linked-abort";
 import { resolveRuntime } from "./runtime";
 import type { RunPromiseExit, RuntimeInput } from "./types";
 import { isUtilityNode, mapUtilityChildren } from "./utility-node";
@@ -186,6 +186,7 @@ export const acquireQueryOwner = async <A>(
   };
   const wrapRunner: QueryOwner<A>["wrapRunner"] = (input, wrapOptions) => {
     const runner = resolveRuntime(input);
+    const linked = linkRunner(runner, retiring.signal);
     const interruptOnRetire = wrapOptions?.interruptOnRetire;
     return async (effect, options) =>
       track(
@@ -200,16 +201,7 @@ export const acquireQueryOwner = async <A>(
                 : { signal: options.signal }
             );
           }
-          const controller = new AbortController();
-          const unlink = linkSignals(controller, [
-            retiring.signal,
-            options?.signal,
-          ]);
-          try {
-            return await runner(effect, { signal: controller.signal });
-          } finally {
-            unlink();
-          }
+          return await linked(effect, options);
         },
         undefined,
         failedExitCause
