@@ -28,7 +28,7 @@ A buffered multipart alternative makes an endpoint mutation-only even if it also
 | `keyPrefix` | Optional non-empty JSON tuple of safe identity values. |
 | `keyEncoders` | Synchronous encoders, as in the ready-client form. |
 
-The option type is `CreateHttpApiQueryUtilsLayerOptions`. `HttpApiLayerClientOptions` types `baseUrl`, `transformClient`, and `transformResponse`. The result has the type `LayerOwnedUtils<HttpApiQueryUtils<...>>` and adds `dispose(): Promise<void>`. `dispose` closes the runtime, the client, and the resources of the Layer. It is idempotent. Do not run requests after it. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose).
+The option type is `CreateHttpApiQueryUtilsLayerOptions`. `HttpApiLayerClientOptions` types `baseUrl`, `transformClient`, and `transformResponse`. The result has the type `LayerOwnedUtils<HttpApiQueryUtils<...>>` and adds `dispose(options?: DisposeOptions): Promise<void>` and `Symbol.asyncDispose`, so `await using` can release it. `dispose` rejects new executions, interrupts running queries and streams, and waits for mutations and `call` executions. Then it closes the runtime, the client, and the resources of the Layer. `timeout` in `DisposeOptions` limits the wait in milliseconds. Repeated calls share one outcome. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose).
 
 The error type of each execution adds the error type of the Layer. If the Layer fails to build, the execution error carries the Layer error in its Cause. If the Layer lacks an `HttpClient` at runtime, the Cause contains an `EffectHttpApiQueryConfigError` defect with code `InvalidHttpClient`.
 

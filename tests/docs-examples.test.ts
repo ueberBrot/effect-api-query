@@ -141,6 +141,10 @@ describe("documentation excerpts", () => {
     ],
     ["guides/http-metadata", ["tests/types/docs-functionality"]],
     ["guides/http-queries-and-mutations", ["tests/types/docs-functionality"]],
+    [
+      "concepts/client-lifecycle",
+      ["tests/types/docs-client-lifecycle", "tests/types/docs-request-handler"],
+    ],
     ["guides/retry-queries", ["tests/types/docs-retry"]],
     [
       "guides/handle-failures",
@@ -218,6 +222,7 @@ describe("documentation excerpts", () => {
               "./feed-contract.ts"
             )
             .replaceAll("./docs-react-setup.tsx", "./users-app.tsx")
+            .replaceAll("./docs-account-contract.ts", "./account-contract.ts")
             .replaceAll("../fixtures/user-events.ts", "./user-events.ts"),
           fixturePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS
         )

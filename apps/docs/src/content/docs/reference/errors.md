@@ -11,7 +11,7 @@ Factory or builder configuration failures throw synchronously. Incompatible hash
 - `InvalidRefetchMode`: a streamed-query mode is not `reset`, `append`, or `replace`.
 - `InvalidKeyPrefix`
 - `InvalidRpcClient`: the client is not a usable RPC client. In the Layer form, this means the Layer did not provide `RpcClient.Protocol` at runtime. The error is a defect in the execution Cause.
-- `UtilsDisposed`: a Layer-owned tree ran an execution after `dispose()`. The error is a defect in the execution Cause.
+- `UtilsDisposed`: a Layer-owned tree started an execution after `dispose()` was called. The error is a defect in the execution Cause.
 - `InvalidRpcPath`
 - `RpcPathCollision`: two paths collide. In the Layer form, a top-level path named `dispose` also collides.
 - `MissingKeyEncoder`
@@ -51,7 +51,7 @@ HTTP factory and builder failures throw synchronously. Incompatible hashing can 
 - `InvalidSseOptions`: `sseOptions.dispatchEmptyNamedEvents` is not a boolean.
 - `InvalidKeyPrefix`
 - `InvalidHttpClient`: in the Layer form, the Layer did not provide an `HttpClient` at runtime. The error is a defect in the execution Cause.
-- `UtilsDisposed`: a Layer-owned tree ran an execution after `dispose()`. The error is a defect in the execution Cause.
+- `UtilsDisposed`: a Layer-owned tree started an execution after `dispose()` was called. The error is a defect in the execution Cause.
 - `InvalidEndpointPath`
 - `EndpointPathCollision`: two paths collide. In the Layer form, a top-level path named `dispose` also collides.
 - `MissingKeyEncoder`

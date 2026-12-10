@@ -3,7 +3,7 @@ title: Hydrate Unary Data
 description: Transfer DTOs or rich Schema values with dehydrateQueries and hydrateQueries, and keep them consistent with client refetch.
 ---
 
-Choose a cache data shape before you add server rendering. Use the same contract, prefix, and inputs on both sides. Give server and browser separate QueryClients. Cancel outstanding queries before you dispose of resources.
+Choose a cache data shape before you add server rendering. Use the same contract, prefix, and inputs on both sides. Give server and browser separate QueryClients. Cancel outstanding queries before you dispose of resources. For a handler that calls the API with the user's token, see [create a tree for each server request](/effect-api-query/concepts/client-lifecycle/#create-a-tree-for-each-server-request).
 
 These examples transfer successful profile reads and omit mutations. For pages, stream data, and HTTP metadata, see [hydrate query views](/effect-api-query/guides/hydrate-query-views/).
 

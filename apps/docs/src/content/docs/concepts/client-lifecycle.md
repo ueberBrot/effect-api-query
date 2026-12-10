@@ -14,24 +14,67 @@ Pass a Layer to the factory. The tree builds the client from the Layer and owns 
 
 The factory call is synchronous and does not connect, so you can create the tree at module level. The first execution builds the Layer. A query, mutation, `call`, and `effect` are all executions. The tree builds the Layer once and shares the client with every later execution.
 
-In a browser app, the tree lives as long as the page. You do not close it. The tree also has `dispose(): Promise<void>` for the few cases that need cleanup. See [when to call dispose()](#when-to-call-dispose).
+In a browser app, the tree lives as long as the page. You do not close it. The tree also has `dispose(options?): Promise<void>` and `Symbol.asyncDispose` for the few cases that need cleanup. See [when to call dispose()](#when-to-call-dispose).
 
-If the Layer fails to build, executions reject with `EffectRpcQueryError` or `EffectHttpApiQueryError`. The Layer error is inside the Cause. The tree releases the failed build, so the next execution builds the Layer again. TanStack retries can therefore recover from a temporary failure. After `dispose()`, every execution fails with a `UtilsDisposed` configuration defect. The inferred error types include the Layer error. If the Layer type is correct but the protocol or `HttpClient` is missing at runtime, the Cause contains a defect. The defect is `EffectRpcQueryConfigError` with code `InvalidRpcClient`, or `EffectHttpApiQueryConfigError` with code `InvalidHttpClient`.
+If the Layer fails to build, executions reject with `EffectRpcQueryError` or `EffectHttpApiQueryError`. The Layer error is inside the Cause. The tree releases the failed build, so the next execution builds the Layer again. TanStack retries can therefore recover from a temporary failure. After you call `dispose()`, every new execution fails with a `UtilsDisposed` configuration defect. The inferred error types include the Layer error. If the Layer type is correct but the protocol or `HttpClient` is missing at runtime, the Cause contains a defect. The defect is `EffectRpcQueryConfigError` with code `InvalidRpcClient`, or `EffectHttpApiQueryConfigError` with code `InvalidHttpClient`.
 
 ## When to call dispose()
 
-`dispose()` closes the runtime, the client, and every resource that the Layer acquired. Call it only in these cases:
+Call `dispose()` only in these cases:
 
 - In tests, in `afterEach` or `afterAll`.
-- When a server shuts down, or at the end of a request if you create a tree for each request.
-- When you replace a tree, for example after a logout or a tenant switch.
-- In `import.meta.hot.dispose` during development, so hot reload does not keep old clients open.
+- When a server shuts down, or at the end of a request if you [create a tree for each request](#create-a-tree-for-each-server-request).
+- When you replace a tree, for example after a logout or a [tenant switch](/effect-api-query/guides/switch-cache-owners/).
+- In `import.meta.hot.dispose` during development, so hot reload does not keep old clients open. See [dispose during hot reload](#dispose-during-hot-reload).
 
 Never call `dispose()` from a component or a `useEffect` cleanup. React can run cleanups and mount components again, and the tree must stay usable.
 
-A second call does nothing. Do not run requests after `dispose()`. A copy from `configureUtils` has the same `dispose`, so dispose of the tree once.
+### What dispose() does
 
-Before you call it, stop consumers and cancel queries. Wait for local stream cleanup and accepted mutations, and clear the cache if it will not be used again.
+`dispose()` drains the tree before it closes the client:
+
+1. It rejects new executions with a `UtilsDisposed` defect.
+2. It interrupts the running query, infinite, metadata, live, and streamed executions that this tree started.
+3. It waits for the mutations and direct `call` executions that this tree started.
+4. It closes the runtime, the client, and every resource that the Layer acquired.
+
+A mutation that is already in flight therefore finishes before the client closes. An interrupted query fails with an interrupt-only Cause. The tree does not track Effects that you run from `effect()`. They see the closed runtime.
+
+The wait has no limit. To set one, pass `timeout` in milliseconds. After the timeout, `dispose` interrupts the mutations and calls that still run.
+
+```ts
+await rpc.dispose({ timeout: 5000 });
+```
+
+A second call shares the outcome of the first, and it can pass a shorter `timeout`. A copy from `configureUtils` has the same `dispose`, so dispose of the tree once.
+
+`dispose()` does not touch the QueryClient. Unmount consumers first, and clear the cache if you do not use it again.
+
+### Release a tree at the end of a block
+
+A Layer-owned tree implements `Symbol.asyncDispose`. Declare it with `await using`, and the tree calls `dispose()` when the block exits, also after an error. `protocol` is the Layer from the [RPC quick start](/effect-api-query/getting-started/quick-start/#create-the-utilities).
+
+```ts
+export const printUser = async (id: number) => {
+  await using rpc = createRpcQueryUtils(AppRpcs, { layer: protocol });
+  const user = await rpc.users.get.call({ input: { id } });
+  console.log(user.name);
+};
+```
+
+`await using` waits without a timeout. It needs TypeScript 5.2 or later, and the `esnext.disposable` lib or `@types/node`.
+
+### Dispose during hot reload
+
+In a Vite app, dispose of the module-level tree when Vite replaces the module.
+
+```ts
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => rpc.dispose());
+}
+```
+
+Vite calls the callback before it loads the new module, so the old client closes. TypeScript knows `import.meta.hot` only with the Vite client types. Add `"vite/client"` to `types` in `tsconfig.json`, or add `/// <reference types="vite/client" />` to a `.d.ts` file.
 
 ## Use a ready client
 
@@ -44,9 +87,56 @@ With a ready client, use this order:
 3. Keep these resources alive while queries, streams, or mutations use them.
 4. Stop consumers and cancel queries. Wait for local stream cleanup and accepted mutations. Clear the cache, then release the client and runtime.
 
+A ready client does not drain for you. Only a Layer-owned tree drains in `dispose()`.
+
 ## Choose an owner for each environment
 
-Give each server request its own QueryClient. A module-level tree can serve many requests if its Layer holds no per-user credentials. Keep browser resources alive for the lifetime of the app or cache owner. A browser window and a dedicated worker each own their own client, runner, Scope, and QueryClient. Wait for local cleanup before you terminate a worker.
+Give each server request its own QueryClient. A module-level tree can serve many requests if its Layer holds no per-user credentials. If a request sends the user's token, [create a tree for that request](#create-a-tree-for-each-server-request). Keep browser resources alive for the lifetime of the app or cache owner. A browser window and a dedicated worker each own their own client, runner, Scope, and QueryClient. Wait for local cleanup before you terminate a worker.
+
+## Create a tree for each server request
+
+A server handler that calls the API with the user's token creates its own tree. Keep the token and the user's data out of module scope. A module-level registry is safe because it holds no user data.
+
+This handler uses `AccountApi` and `Auth` from the [HTTP quick start](/effect-api-query/getting-started/http-quick-start/#authenticate-requests). Export them from `account-contract.ts`. Replace `readSessionToken` with your session lookup.
+
+```ts
+import { QueryClient } from "@tanstack/query-core";
+import {
+  createContractHydrationRegistry,
+  createHttpApiQueryUtils,
+  dehydrateQueries,
+} from "@ueberbrot/effect-api-query";
+import { Effect, Layer, Redacted } from "effect";
+import { FetchHttpClient } from "effect/http";
+import { HttpApiMiddleware } from "effect/http-api";
+
+import { AccountApi, Auth } from "./account-contract.ts";
+
+const registry = createContractHydrationRegistry(AccountApi);
+
+export const renderAccount = async (request: Request) => {
+  const token = readSessionToken(request);
+  if (token === undefined) {
+    return new Response(null, { status: 401 });
+  }
+  await using http = createHttpApiQueryUtils(AccountApi, {
+    baseUrl: "http://localhost:3000",
+    layer: Layer.merge(
+      FetchHttpClient.layer,
+      HttpApiMiddleware.layerClientSecurity(
+        Auth,
+        "bearer",
+        Effect.succeed(Redacted.make(token))
+      )
+    ),
+  });
+  const queryClient = new QueryClient();
+  await queryClient.prefetchQuery(http.me.get.queryOptions());
+  return Response.json(await dehydrateQueries(queryClient, registry));
+};
+```
+
+Each request gets its own tree, Layer, and QueryClient, so one user never sees the data of another. `dehydrateQueries` encodes the successful queries. The browser restores them with `hydrateQueries` and a registry from the same contract and `keyPrefix`. When the handler returns, `await using` disposes of the tree and closes its client.
 
 ## HTTP clients and execution services
 

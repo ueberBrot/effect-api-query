@@ -36,7 +36,7 @@ For a browser-only Router app, use the loader and hook above. In Start, connect 
 
 ### Own request lifetimes and hydration
 
-For each request, create a QueryClient, ready client, runner, and utility tree. Keep authentication in that request's client or runner. A user or tenant prefix partitions keys within a cache. Use request-local resources as well.
+For each request, create a QueryClient, ready client, runner, and utility tree. Keep authentication in that request's client or runner. For a Layer-owned tree with the user's token, see [create a tree for each server request](/effect-api-query/concepts/client-lifecycle/#create-a-tree-for-each-server-request). A user or tenant prefix partitions keys within a cache. Use request-local resources as well.
 
 Connect the router to the request's QueryClient with TanStack's SSR integration.
 
