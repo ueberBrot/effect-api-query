@@ -1,3 +1,4 @@
+import { describe, expect, it } from "@effect/vitest";
 import { QueryClient } from "@tanstack/query-core";
 import { Effect, Layer, Schema } from "effect";
 import {
@@ -24,7 +25,6 @@ import {
   RpcServer,
 } from "effect/rpc";
 import { Socket } from "effect/socket";
-import { describe, expect, it } from "vite-plus/test";
 
 import {
   createHttpApiQueryUtils,
@@ -183,16 +183,20 @@ const json =
 
 const request = HttpClientRequest.get("http://test.local/users/1");
 
+const statusResponse = (status: number) =>
+  HttpClientResponse.fromWeb(request, new Response(null, { status }));
+
 const httpFailure = (status: number) =>
   new HttpClientError.HttpClientError({
     reason: new HttpClientError.StatusCodeError({
       request,
-      response: HttpClientResponse.fromWeb(
-        request,
-        new Response(null, { status })
-      ),
+      response: statusResponse(status),
     }),
   });
+
+const ResponseStatus = Schema.Int.check(
+  Schema.isBetween({ minimum: 200, maximum: 599 })
+);
 
 const rpcHttpFailure = (status: number) =>
   new RpcClientError.RpcClientError({
@@ -278,6 +282,18 @@ describe("retrying transient transport failures", () => {
   ])(
     "classifies HTTP status %i over HTTP and RPC as retryable: %s",
     (status, retryable) => {
+      expect({
+        http: isRetryableFailure(httpFailure(status)),
+        rpc: isRetryableFailure(rpcHttpFailure(status)),
+      }).toStrictEqual({ http: retryable, rpc: retryable });
+    }
+  );
+
+  it.prop(
+    "classifies every response status like Effect's transient response check over HTTP and RPC",
+    { status: ResponseStatus },
+    ({ status }) => {
+      const retryable = HttpClient.isTransientResponse(statusResponse(status));
       expect({
         http: isRetryableFailure(httpFailure(status)),
         rpc: isRetryableFailure(rpcHttpFailure(status)),

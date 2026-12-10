@@ -37,6 +37,8 @@ const effectTestBlocks = [
   "it.scopedLive",
   "it.effect.each",
   "it.live.each",
+  "it.prop",
+  "it.effect.prop",
 ];
 const applicationBuildTasks = ["vite-react-build", "tanstack-start-build"];
 
