@@ -219,7 +219,7 @@ See [RPC builders](https://ueberbrot.github.io/effect-api-query/reference/genera
 
 ## Prepare a reused input
 
-For a reused input, call `prepareInput(leaf, input)` from `@ueberbrot/effect-api-query/advanced`. Pass the handle to the same leaf's query keys or ordinary, metadata, live, and streamed options. For HTTP, supply decoded request parts. Keep retained inputs unchanged. Build a fresh handle if request values change.
+For a reused input, call `prepareInput(leaf, input)` from `@ueberbrot/effect-api-query/advanced`. Pass the handle to the same leaf's query keys or ordinary, metadata, live, and streamed options. For HTTP, supply decoded request parts. Keep retained inputs unchanged. Build a fresh handle if request values change. Infinite page input functions return input values; a returned handle throws a `TypeError`.
 
 Configured copies of a leaf share its handle owner. Other leaves and utility trees reject the handle. Mutations and infinite page mappers take payload constructor input (RPC) or HTTP request input, not a handle. `InferInput` describes that input, not the handle. Use hydration codecs to transfer data.
 
