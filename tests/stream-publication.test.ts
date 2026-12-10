@@ -17,6 +17,7 @@ import {
 import { captureFailure } from "./fixtures/async";
 import {
   makeRpcTestClient,
+  makeUnusedRpcClient,
   makeWatchUtils,
   watchGroup,
 } from "./fixtures/effect-rpc";
@@ -286,6 +287,56 @@ it.effect("rejects invalid publication batch sizes during preparation", () =>
       ).toThrow(RangeError);
     }
   })
+);
+
+const validationWatch = createRpcQueryUtils(watchGroup, {
+  client: makeUnusedRpcClient(watchGroup),
+  keyPrefix: ["publication-validation"],
+}).watch;
+
+const accepts = (prepare: () => object) => {
+  try {
+    prepare();
+    return true;
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return false;
+    }
+    throw error;
+  }
+};
+
+const isPositiveSafeInteger = (value: number) =>
+  Number.isSafeInteger(value) && value > 0;
+
+it.prop(
+  "accepts publication sizes and deadlines exactly in their documented integer ranges",
+  // oxlint-disable-next-line effecttsgo/schema-number
+  { value: Schema.Union([Schema.Int, Schema.Number]) },
+  ({ value }) => {
+    expect({
+      publicationBatchSize: accepts(() =>
+        validationWatch.streamedOptions({
+          maxChunks: "unbounded",
+          publicationBatchSize: value,
+        })
+      ),
+      publicationMaxWaitMs: accepts(() =>
+        validationWatch.streamedOptions({
+          maxChunks: "unbounded",
+          publicationMaxWaitMs: value,
+        })
+      ),
+      coalesceMs: accepts(() =>
+        validationWatch.liveOptions({ coalesceMs: value })
+      ),
+    }).toStrictEqual({
+      publicationBatchSize: isPositiveSafeInteger(value),
+      publicationMaxWaitMs:
+        isPositiveSafeInteger(value) && value <= 2_147_483_647,
+      coalesceMs: isPositiveSafeInteger(value) && value <= 2_147_483_647,
+    });
+  }
 );
 
 it.effect(
