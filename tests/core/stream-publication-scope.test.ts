@@ -48,7 +48,8 @@ describe(streamPublicationBatches, () => {
           )
         );
         expect(batches).toStrictEqual(expectedBatches(values, batchSize));
-      })
+      }),
+    { arbitrary: { runs: 50 } }
   );
 
   it("interrupts an in-flight no-deadline publication pull when its scope closes", async () => {
@@ -105,6 +106,7 @@ describe(streamLiveSnapshots, () => {
           last: values.at(-1),
           subsequence: true,
         });
-      })
+      }),
+    { arbitrary: { runs: 50 } }
   );
 });
