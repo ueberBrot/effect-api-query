@@ -191,9 +191,73 @@ For public snapshots, select successful queries and require both `state.error` a
 
 For a shared directory, fetch a bounded first page in the loader and let the browser request later pages. Bound field lengths in the contract and enforce storage capacity and write quotas in the shared write path. Successful queries can still contain too much data for a snapshot.
 
+## Create a tree for each server request
+
+A server handler that calls the API with the user's token creates its own tree, Layer, and QueryClient, so one user never sees another user's data. Keep the token out of module scope. A module-level registry is safe because it holds no user data. The contract declares bearer security as in [HTTP authentication](http.md#authenticate-requests). Replace `readSessionToken` with your session lookup.
+
+```ts
+import { QueryClient } from "@tanstack/query-core";
+import {
+  createContractHydrationRegistry,
+  createHttpApiQueryUtils,
+  dehydrateQueries,
+} from "@ueberbrot/effect-api-query";
+import { Effect, Layer, Redacted, Schema } from "effect";
+import { FetchHttpClient } from "effect/http";
+import {
+  HttpApi,
+  HttpApiEndpoint,
+  HttpApiGroup,
+  HttpApiMiddleware,
+  HttpApiSecurity,
+} from "effect/http-api";
+
+class Auth extends HttpApiMiddleware.Service<Auth>()("Auth", {
+  requiredForClient: true,
+  security: { bearer: HttpApiSecurity.bearer },
+}) {}
+
+const AccountApi = HttpApi.make("account").add(
+  HttpApiGroup.make("me")
+    .add(
+      HttpApiEndpoint.get("get", "/me", {
+        success: Schema.Struct({ name: Schema.String }),
+      })
+    )
+    .middleware(Auth)
+);
+
+const registry = createContractHydrationRegistry(AccountApi);
+
+export const renderAccount = async (request: Request) => {
+  const token = readSessionToken(request);
+  if (token === undefined) {
+    return new Response(null, { status: 401 });
+  }
+  await using http = createHttpApiQueryUtils(AccountApi, {
+    baseUrl: "http://localhost:3000",
+    layer: Layer.merge(
+      FetchHttpClient.layer,
+      HttpApiMiddleware.layerClientSecurity(
+        Auth,
+        "bearer",
+        Effect.succeed(Redacted.make(token))
+      )
+    ),
+  });
+  const queryClient = new QueryClient();
+  await queryClient.prefetchQuery(http.me.get.queryOptions());
+  return Response.json(await dehydrateQueries(queryClient, registry));
+};
+
+declare const readSessionToken: (request: Request) => string | undefined;
+```
+
+When the handler returns or throws, `await using` disposes of the tree, which drains its executions and closes its client. The browser restores the snapshot with `hydrateQueries` and a registry from the same contract and `keyPrefix`.
+
 ## Drain request work before disposal
 
-On request completion or abort, drain the request's work: stop accepting work, abort preparation and captures, cancel queries, and await accepted mutations, preparation, and local cleanup. Then clear the private cache and close the client.
+On request completion or abort, abort preparation and stream captures and await them. A Layer-owned request tree drains its own executions in `dispose()`. With a ready client, also cancel queries and await accepted mutations and local cleanup before you close the client. Then clear the private cache.
 
 When adding persistence to Start, compose the example's persister so it still tracks query and iterator cleanup.
 

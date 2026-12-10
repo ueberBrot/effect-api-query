@@ -255,7 +255,7 @@ A cursor records local acceptance of an invalidation request. Replay ordered eve
 
 ## Replace an owner in order
 
-Put a safe identity in `keyPrefix` for each of tenant, user, backend, session, or permission generation that affects data. Keep credentials out of keys. To replace an owner after logout or a tenant switch, work in this order: capture and unmount the old owner, drain it, release its resources (await `dispose()` for a Layer-owned tree), then create, acquire, and mount the replacement.
+Put a safe identity in `keyPrefix` for each of tenant, user, backend, session, or permission generation that affects data. Keep credentials out of keys. To replace a Layer-owned tree after logout or a tenant switch, [create the new tree first](#switch-a-layer-owned-tree). To replace a query owner or a ready client, work in this order: capture and unmount the old owner, drain it, release its resources, then create, acquire, and mount the replacement.
 
 Remount consumers even when identity stays the same because hooks can retain the old QueryClient. Guard late commit, rollback, and settlement callbacks.
 
@@ -268,6 +268,37 @@ Keep restored directory rows read-only until that view refreshes successfully. P
 Finish resource cleanup even if storage fails. Handle disposal rejections from explicit shutdown, pagehide, and HMR.
 
 See [cache filters](https://ueberbrot.github.io/effect-api-query/guides/cache-filters/), [optimistic writes](https://ueberbrot.github.io/effect-api-query/guides/optimistic-writes/), [owner replacement](https://ueberbrot.github.io/effect-api-query/guides/switch-cache-owners/), and [event refresh](https://ueberbrot.github.io/effect-api-query/guides/refresh-from-events/) for complete examples.
+
+### Switch a Layer-owned tree
+
+Replace the tree in this order, so consumers always hold a tree that accepts executions and old mutations can finish while the new screen works:
+
+1. Create the new tree with the new safe identity in `keyPrefix`, or give it its own QueryClient.
+2. Switch consumers to the new tree.
+3. Await `dispose()` on the old tree.
+4. Remove the old entries with `removeQueries({ queryKey: previous.key() })`, or call `clear()` on the old QueryClient.
+
+`AppRpcs` and `protocol` come from [RPC setup](rpc.md). Replace `showTree` with the code that hands the tree to consumers, such as React state or context.
+
+```ts
+const makeRpc = (tenantId: string) =>
+  createRpcQueryUtils(AppRpcs, {
+    layer: protocol,
+    keyPrefix: ["tenant", tenantId],
+  });
+
+let current = makeRpc("acme");
+
+const switchTenant = async (tenantId: string) => {
+  const previous = current;
+  current = makeRpc(tenantId);
+  showTree(current);
+  await previous.dispose();
+  queryClient.removeQueries({ queryKey: previous.key() });
+};
+```
+
+For a logout, use an anonymous identity in `keyPrefix`. In React, give the provider subtree a new `key` when the QueryClient changes. A late mutation callback can still write under the old prefix, so guard late callbacks as described above. If each user needs a separate QueryClient, client, and resources, use a [query owner](#opt-in-to-query-owner-setup).
 
 ## Compose cache operations in Effect
 

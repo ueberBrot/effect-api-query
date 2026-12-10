@@ -105,9 +105,21 @@ In React, render only TanStack's `QueryClientProvider`; the library needs no pro
 
 The factory call is synchronous and does not connect. The first execution builds the Layer and the client; later executions share them. Every operation, including `call` and `effect`, receives the Layer context, so the Effect from an RPC `effect()` needs no services.
 
-The root of a Layer-owned tree has `dispose(): Promise<void>`, typed as `LayerOwnedUtils`. It closes the runtime, the client, and every Layer resource. [Drain](#handle-failures-and-cleanup) the tree first, and call it only in tests, at server shutdown or the end of a per-request tree, when you replace the tree after logout or a tenant switch, and in `import.meta.hot.dispose`. React can run effect cleanups and remount, and a disposed tree stays disposed, so keep `dispose` out of components and effect cleanups. Configured copies share the same `dispose`.
+The root of a Layer-owned tree, typed as `LayerOwnedUtils`, has `dispose(options?): Promise<void>` and `Symbol.asyncDispose`. `dispose()` [drains](#handle-failures-and-cleanup) the tree by itself: it rejects new executions, interrupts the queries and streams the tree started, waits for its mutations and `call` executions, then closes the runtime, the client, and every Layer resource. `dispose({ timeout })` interrupts mutations and calls still running after `timeout` milliseconds. Repeated calls share one outcome, and configured copies share the same `dispose`. The QueryClient stays as it is, so unmount consumers first and clear a cache you will not reuse.
 
-If the app already owns a client in a Scope, a ManagedRuntime, or a query owner, pass `client` instead of `layer`. Pass a ManagedRuntime with a `never` layer error as `runtime` if execution needs services. If you pass a runner function, forward its `signal`. That tree has no `dispose`; the app releases the client. Passing `layer` with `client` or `runtime` is a type error and throws `TypeError`.
+Dispose a Layer-owned tree only when its owner ends, with the matching recipe:
+
+| Owner that ends | Recipe |
+| --- | --- |
+| Test or script | `await using rpc = createRpcQueryUtils(AppRpcs, { layer })`, or `await rpc.dispose()` in `afterEach` |
+| Server request that sends the user's token | [Per-request tree](references/hydration-and-ssr.md#create-a-tree-for-each-server-request) |
+| Server process | `await rpc.dispose({ timeout })` at shutdown |
+| Tenant or signed-in user | [Switch a Layer-owned tree](references/cache-workflows.md#switch-a-layer-owned-tree), creating the new tree first |
+| Vite module on hot reload | [Hot reload](references/frameworks-and-hosts.md#dispose-during-hot-reload) |
+
+`await using` needs TypeScript 5.2 or later and the `esnext.disposable` lib or `@types/node`. React can run effect cleanups and remount, and a disposed tree stays disposed, so keep `dispose` out of components and effect cleanups.
+
+If the app already owns a client in a Scope, a ManagedRuntime, or a query owner, pass `client` instead of `layer`. Pass a ManagedRuntime with a `never` layer error as `runtime` if execution needs services. If you pass a runner function, forward its `signal`. That tree has no `dispose`; drain it, then the app releases the client. Passing `layer` with `client` or `runtime` is a type error and throws `TypeError`.
 
 Import specialist tools from `@ueberbrot/effect-api-query/advanced`: `acquireQueryOwner`, `prepareInput`, `recoverStream`, `consumeEvents`, `runQueryEvents`, `queryEffects`, `QueryClientService`, `QueryClientOperationError`, `createQueryDescriptor`, `QueryDescriptorError`, `bindReactivityInvalidation`, `schemaStructuralSharing`, `fetchStreamSnapshot`, `viewPrefix`, `createQueryFilter`, `createHydrationRegistry`, `queryViewCodec`, `infiniteQueryCodec`, `hydrationCallbacks`, and their option and result types. The root entry point does not export them.
 
@@ -143,8 +155,8 @@ Unary RPC and buffered HTTP without multipart support reads, writes, and pages. 
 - Read a contract-declared failure with `getDeclaredError(query.error)`. It accepts `null` and returns the single typed failure, or `undefined` for other errors, defects, interruptions, and composite Causes. Name the union with `InferDeclaredError<typeof leaf>`.
 - Use `isEffectApiQueryError` for failed Effect Exits from either adapter and `getExecutionCause` to read the original Cause. Runner rejections without an Exit pass through.
 - A Layer that fails to build rejects every execution with the Layer error in the Cause, and its type joins the error union. The tree releases the failed build, and the next execution builds the Layer again. After `dispose()`, executions fail with a `UtilsDisposed` configuration defect. A Layer that lacks the protocol or `HttpClient` at runtime fails with an `InvalidRpcClient` or `InvalidHttpClient` configuration defect.
-- Drain a tree or owner before you dispose or replace it: stop consumers and new work, cancel its queries, then await accepted mutations, pending preparation, and local cleanup (the stream finalizers that run in this process). Native cancellation can settle before finalizers finish. Use an application command protocol to stop server work.
+- To drain a tree or owner, stop consumers and new work, cancel its queries, then await accepted mutations, pending preparation, and local cleanup (the stream finalizers that run in this process). `dispose()` on a Layer-owned tree or a query owner drains the executions it tracks. Drain by hand before you release a ready client, and for work no tree tracks: Effects you run from `effect()`, stream captures, and snapshot preparation. Native cancellation can settle before finalizers finish. Use an application command protocol to stop server work.
 
 ## Done when
 
-One call type-checks against the installed package under strict settings, and its result and cache behavior work at runtime. If you changed key identity or lifetime, entries stay separate and disposal completes.
+One call type-checks against the installed package under strict settings, and its result and cache behavior work at runtime. If you changed key identity or lifetime, entries stay separate, `dispose()` resolves, and no mounted consumer fails with `UtilsDisposed`.

@@ -87,7 +87,7 @@ In React 18 or 19, render TanStack's `QueryClientProvider` with the module-level
 
 Use the `@ueberbrot/effect-api-query/react` subpath only for per-user caches and owner swaps. Start an owner with `acquireQueryOwner` from `@ueberbrot/effect-api-query/advanced`, then expose it with `createQueryUtilsContext`, `QueryOwnerProvider`, or `useQueryOwner`. The subpath uses optional React and React Query peers. The provider's QueryClient boundary remounts observers when the client changes. If the host already provides the cache, set `provideQueryClient={false}`. App code calls `owner.dispose()` on retirement. Strict Mode and Activity effect cleanup do not retire the owner. See [per-user caches and owner swaps](https://ueberbrot.github.io/effect-api-query/guides/react-query/#per-user-caches-and-owner-swaps). If one QueryClient serves every user, clear it on sign-out or put the user's safe identity in `keyPrefix` instead.
 
-For Next.js App Router, share one module-level tree and contract registry between Server and Client Components. Give each server render its own QueryClient and keep one in the browser. Prefetch in a Server Component, send `dehydrateQueries` output, and restore it with `hydrateQueries` before the client reads the cache. Keep per-user credentials out of a server tree's Layer. See [Next.js App Router](https://ueberbrot.github.io/effect-api-query/guides/nextjs/).
+For Next.js App Router, share one module-level tree and contract registry between Server and Client Components. Give each server render its own QueryClient and keep one in the browser. Prefetch in a Server Component, send `dehydrateQueries` output, and restore it with `hydrateQueries` before the client reads the cache. Keep per-user credentials out of a module-level server tree's Layer; for the user's token, use a [per-request tree](hydration-and-ssr.md#create-a-tree-for-each-server-request). See [Next.js App Router](https://ueberbrot.github.io/effect-api-query/guides/nextjs/).
 
 Wrap the React error boundary and Suspense in `QueryErrorResetBoundary`. On retry, reset both error states. If a background refetch fails while data exists, the screen can still render that data. Show the error locally after fetching stops, or explicitly throw it for boundary recovery.
 
@@ -98,6 +98,18 @@ Run the [HTTP workflows](https://ueberbrot.github.io/effect-api-query/examples/h
 Use the Vite proxy for same-origin access to the standalone API. For direct cross-origin reads, follow the explicit allowlist setup in [Run Vite React](https://ueberbrot.github.io/effect-api-query/examples/#run-vite-react).
 
 To enable user deletion and shared workflow writes in the runnable demos, set `EXAMPLE_WRITE_TOKEN` on the server and enter it under **Demo write access** on the same origin. The server verifies the credential and issues a short-lived HttpOnly session.
+
+## Dispose during hot reload
+
+In a Vite app, dispose of the module-level tree when Vite replaces its module, so the old client closes before the new module loads.
+
+```ts no-check
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => rpc.dispose());
+}
+```
+
+TypeScript knows `import.meta.hot` only with the Vite client types: add `"vite/client"` to `types` in `tsconfig.json`, or add `/// <reference types="vite/client" />` to a `.d.ts` file.
 
 ## Match application dependencies
 
@@ -118,7 +130,7 @@ Choose the transport your application already owns.
 - HTTP RPC needs a protocol Layer with matching serialization, or a ready client in a live Scope. Follow [RPC setup](rpc.md).
 - With a shared WebSocket, unary and stream requests keep distinct keys and cancellation. Retire the old owner before replacing connections. Set reconnect, backoff, authentication, and replay in the app. Wait for a server acknowledgement if you need proof of cleanup.
 - Server-local RPC can use public decoded messages inside the request Scope. Server-owned services define authority. Use a schema-aware protocol when wire validation or codec effects matter.
-- A module-level server tree can serve many requests if its Layer holds no per-user credentials. Give each request its own QueryClient. A browser window or dedicated worker owns its client, runtime, Scope, and cache. Configure cross-host transport, authentication, and synchronization separately. Wait for worker cleanup before termination.
+- A module-level server tree can serve many requests if its Layer holds no per-user credentials. Give each request its own QueryClient. If a request sends the user's token, create a [tree for that request](hydration-and-ssr.md#create-a-tree-for-each-server-request). A browser window or dedicated worker owns its client, runtime, Scope, and cache. Configure cross-host transport, authentication, and synchronization separately. Wait for worker cleanup before termination.
 
 The app supplies transport batching, platform services, and providers. Execution guards use same-realm `instanceof`. Across realms, transfer a safe error DTO.
 
