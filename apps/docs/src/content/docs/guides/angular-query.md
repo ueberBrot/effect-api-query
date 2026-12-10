@@ -32,16 +32,24 @@ For an HTTP API, call `createHttpApiQueryUtils(AppApi, { layer: FetchHttpClient.
 
 ## Create queries in an injection context
 
-Register `provideTanStackQuery(() => new QueryClient())` in the app providers. Import `rpc` from `api.ts`. In an Angular injection context, read signals inside the `injectQuery` accessor. Import `signal` from `@angular/core`. Import `QueryClient`, `provideTanStackQuery`, and `injectQuery` from `@tanstack/angular-query`. The example's `users.read` takes a numeric ID and returns a user. Use `select` to read the name.
+Register `provideTanStackQuery(() => new QueryClient())` in the app providers. Import `QueryClient` and `provideTanStackQuery` from `@tanstack/angular-query`. In a component, field initializers run in an injection context, so `injectQuery` works there. Read signals inside the `injectQuery` accessor. The example's `users.read` takes a numeric ID and returns a user. Use `select` to read the name.
 
 ```ts
-readonly id = signal(1)
-readonly user = injectQuery(() =>
-  rpc.users.read.queryOptions({
-    input: { id: this.id() },
-    select: (user) => user.name,
-  }),
-)
+import { Component, signal } from "@angular/core";
+import { injectQuery } from "@tanstack/angular-query";
+
+import { rpc } from "./api.ts";
+
+@Component({ selector: "app-user-name", template: "{{ user.data() }}" })
+export class UserName {
+  readonly id = signal(1);
+  readonly user = injectQuery(() =>
+    rpc.users.read.queryOptions({
+      input: { id: this.id() },
+      select: (user) => user.name,
+    })
+  );
+}
 ```
 
 Use `injectInfiniteQuery` with `infiniteOptions` for pages. Use `injectMutation` with `mutationOptions` for writes. Pass variables each time the mutation runs. Read query results with signals such as `data()`, `error()`, and `fetchStatus()`.

@@ -54,7 +54,12 @@ await withArtifactDirectory(
             extends: "./tsconfig.json",
             include: [
               "./contracts.ts",
-              ...selected.map((framework) => `./${framework}.ts`),
+              "./contract.ts",
+              "./api.ts",
+              ...selected.flatMap((framework) => [
+                `./${framework}.ts`,
+                `./${framework}-docs.ts`,
+              ]),
             ],
           },
           null,

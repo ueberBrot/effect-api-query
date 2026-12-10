@@ -166,6 +166,20 @@ const verifiedPages = [
     ["tests/fixtures/socket-client", "tests/fixtures/docs-websocket-use"],
   ],
   ["guides/stream-snapshots", ["tests/types/docs-stream-snapshot"]],
+  ["guides/conditional-queries", ["tests/types/docs-conditional-queries"]],
+  [
+    "guides/vue-query",
+    ["tests/framework-consumers/api", "tests/framework-consumers/vue-docs"],
+  ],
+  ["guides/svelte-query", ["tests/framework-consumers/api"]],
+  [
+    "guides/solid-query",
+    ["tests/framework-consumers/api", "tests/framework-consumers/solid-docs"],
+  ],
+  [
+    "guides/angular-query",
+    ["tests/framework-consumers/api", "tests/framework-consumers/angular-docs"],
+  ],
   [
     "guides/hydrate-query-views",
     ["tests/types/docs-hydration-views", "tests/types/hydration-contract"],
@@ -183,17 +197,12 @@ const verifiedPages = [
 const unverifiedPages = new Set([
   "concepts/semantic-keys",
   "examples/cancellable-commands",
-  "guides/angular-query",
   "guides/cache-filters",
   "guides/cancellation",
   "guides/choose-stream-history",
-  "guides/conditional-queries",
   "guides/custom-key-encoders",
   "guides/reconnect-streams",
-  "guides/solid-query",
-  "guides/svelte-query",
   "guides/tanstack-start",
-  "guides/vue-query",
   "reference/factory",
   "reference/http-builders",
   "reference/performance",
