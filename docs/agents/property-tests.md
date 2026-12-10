@@ -5,6 +5,6 @@ Property tests (`it.prop` and `it.effect.prop` from `@effect/vitest`) run with t
 - Generate inputs from the Schemas the test already uses. Write a custom Arbitrary only when no Schema describes the input.
 - Keep example tests that pin a specific edge case or regression; add the property next to them.
 - Pass `{ arbitrary: { runs: 50 } }` to properties that start streams, clients, or QueryClients.
-- The unstable-API override in `tsconfig.json` covers every file under `tests/`, and the `vite.config.ts` lint override reads the same list, so a new property test file needs no override entry.
+- Add new property test files anywhere under `tests/`. The unstable-API override in `tsconfig.json` and the `vite.config.ts` lint override cover that folder.
 
 To explore other inputs, run `ARBITRARY_SEED=<integer> vp test --run`. To replay one failure, pass the `Replay` token from its message as `{ arbitrary: { replay: "<token>" } }`.
