@@ -11,6 +11,7 @@ import {
 } from "@ueberbrot/effect-api-query";
 import type { RuntimeInput } from "@ueberbrot/effect-api-query";
 import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
+import type { QueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import { ManagedRuntime } from "effect";
 import { HttpApiClient } from "effect/http-api";
 
@@ -65,18 +66,31 @@ export interface StartViteReactApplicationOptions {
   readonly directoryStorage?: DirectoryStorage;
 }
 
-export const startViteReactApplication = async ({
-  rpcUrl,
-  httpBaseUrl = new URL(rpcUrl, globalThis.location?.href).origin,
-  identity = {
-    tenantId: "example-team",
-    userId: "example-user",
-    sessionGeneration: 1,
-    permissionGeneration: 1,
-  },
+const defaultIdentity: ApplicationOwnerIdentity = {
+  tenantId: "example-team",
+  userId: "example-user",
+  sessionGeneration: 1,
+  permissionGeneration: 1,
+};
+
+export interface ViteReactApplicationClients {
+  readonly rpc: {
+    readonly client: ExampleRpcClient;
+    readonly runtime: RuntimeInput;
+  };
+  readonly http: {
+    readonly client: HttpApiClient.ForApi<typeof exampleHttpApi>;
+    readonly runtime: RuntimeInput;
+  };
+}
+
+export const prepareViteReactApplication = ({
+  identity = defaultIdentity,
   directoryStorage,
-  fetch: applicationFetch,
-}: StartViteReactApplicationOptions): Promise<ViteReactApplication> => {
+}: {
+  readonly identity?: ApplicationOwnerIdentity | undefined;
+  readonly directoryStorage?: DirectoryStorage | undefined;
+}) => {
   const keyPrefix = ownerKeyPrefix(identity);
   const capturedIdentity = Object.freeze({
     tenantId: keyPrefix[1],
@@ -84,6 +98,72 @@ export const startViteReactApplication = async ({
     sessionGeneration: keyPrefix[3],
     permissionGeneration: keyPrefix[4],
   });
+  return (
+    lifecycle: QueryOwner<unknown>,
+    clients: ViteReactApplicationClients
+  ): ViteReactApplication => {
+    const { queryClient } = lifecycle;
+    const httpQuery = lifecycle.trackUtils(
+      makeExampleHttpQueryUtils(
+        clients.http.client,
+        clients.http.runtime,
+        keyPrefix
+      )
+    );
+    const rpcQuery = lifecycle.trackUtils(
+      makeExampleRpcQueryUtils(
+        clients.rpc.client,
+        clients.rpc.runtime,
+        keyPrefix
+      )
+    );
+    const owner = makeOwnerCache({
+      identity: capturedIdentity,
+      directoryKeys: {
+        rpc: rpcQuery.users.list.queryKey(),
+        http: httpQuery.users.list.queryKey(),
+      },
+      storage: directoryStorage,
+      lifecycle,
+    });
+    owner.restoreDirectory();
+    const invalidateUsers = makeUsersInvalidator({
+      queryClient,
+      rpcQuery,
+      httpQuery,
+      isActive: owner.isActive,
+    });
+    return {
+      httpQuery,
+      identity: owner.identity,
+      isActive: owner.isActive,
+      persistDirectory: owner.persistDirectory,
+      runMutation: owner.runMutation,
+      trackMutationOptions: owner.trackMutationOptions,
+      userWrites: makeUserWrites({
+        queryClient,
+        rpcQuery,
+        httpQuery,
+        isActive: owner.isActive,
+        invalidateUsers,
+        trackMutationOptions: owner.trackMutationOptions,
+      }),
+      invalidateUsers,
+      dispose: owner.retire,
+      queryClient,
+      rpcQuery,
+    };
+  };
+};
+
+export const startViteReactApplication = async ({
+  rpcUrl,
+  httpBaseUrl = new URL(rpcUrl, globalThis.location?.href).origin,
+  identity,
+  directoryStorage,
+  fetch: applicationFetch,
+}: StartViteReactApplicationOptions): Promise<ViteReactApplication> => {
+  const assemble = prepareViteReactApplication({ identity, directoryStorage });
   const lifecycle = await acquireQueryOwner(
     async (setup) => {
       const rpcClient = await setup.acquire(
@@ -109,61 +189,14 @@ export const startViteReactApplication = async ({
     }
   );
   const { rpcClient, httpRuntime, httpClient } = lifecycle.resources;
-  const { queryClient } = lifecycle;
-  let owner: ReturnType<typeof makeOwnerCache> | undefined;
-  const dispose = async (options?: {
-    readonly discardPersistence?: boolean;
-  }) => {
-    await (owner === undefined ? lifecycle.dispose() : owner.retire(options));
-  };
-
   try {
-    const httpQuery = lifecycle.trackUtils(
-      makeExampleHttpQueryUtils(httpClient, httpRuntime, keyPrefix)
-    );
-    const rpcQuery = lifecycle.trackUtils(
-      makeExampleRpcQueryUtils(rpcClient.client, rpcClient.runtime, keyPrefix)
-    );
-    owner = makeOwnerCache({
-      identity: capturedIdentity,
-      directoryKeys: {
-        rpc: rpcQuery.users.list.queryKey(),
-        http: httpQuery.users.list.queryKey(),
-      },
-      storage: directoryStorage,
-      lifecycle,
+    return assemble(lifecycle, {
+      rpc: { client: rpcClient.client, runtime: rpcClient.runtime },
+      http: { client: httpClient, runtime: httpRuntime },
     });
-    owner.restoreDirectory();
-    const capturedOwner = owner;
-    const invalidateUsers = makeUsersInvalidator({
-      queryClient,
-      rpcQuery,
-      httpQuery,
-      isActive: capturedOwner.isActive,
-    });
-    return {
-      httpQuery,
-      identity: capturedOwner.identity,
-      isActive: capturedOwner.isActive,
-      persistDirectory: capturedOwner.persistDirectory,
-      runMutation: capturedOwner.runMutation,
-      trackMutationOptions: capturedOwner.trackMutationOptions,
-      userWrites: makeUserWrites({
-        queryClient,
-        rpcQuery,
-        httpQuery,
-        isActive: capturedOwner.isActive,
-        invalidateUsers,
-        trackMutationOptions: capturedOwner.trackMutationOptions,
-      }),
-      invalidateUsers,
-      dispose,
-      queryClient,
-      rpcQuery,
-    };
   } catch (error) {
     try {
-      await dispose();
+      await lifecycle.dispose();
     } catch (cleanupError) {
       throw new AggregateError(
         [error, cleanupError],
