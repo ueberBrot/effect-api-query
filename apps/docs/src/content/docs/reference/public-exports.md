@@ -100,6 +100,13 @@ Use `UnaryRpcOptions` for local headers and Context. `StreamingRpcOptions` adds 
 
 Import `createQueryUtilsContext`, `QueryOwnerProvider`, and `useQueryOwner` from `@ueberbrot/effect-api-query/react`. They pass a query owner to components. An app with a module-level tree needs only `QueryClientProvider` from TanStack Query. See [per-user caches and owner swaps](/effect-api-query/guides/react-query/#per-user-caches-and-owner-swaps).
 
+| Export | Purpose |
+| --- | --- |
+| `QueryOwnerProvider`, `QueryOwnerProviderProps` | Passes a caller-owned query owner to components. Set `provideQueryClient: false` when an outer host already provides the QueryClient. |
+| `useQueryOwner` | Reads the nearest query owner. |
+| `createQueryUtilsContext`, `QueryUtilsContext` | Creates a typed `Provider` and `useQueryUtils` pair for one utility tree or resource bundle. |
+| `QueryUtilsProviderProps` | Props of that `Provider`: either an `owner`, or `utils` with an optional `client`. |
+
 ## fetchStreamSnapshot
 
 `fetchStreamSnapshot(queryClient, options, controls?)` comes from the advanced subpath. It returns `Promise<TData>` and applies native `select`. Pass options with a callable query function, usually from `streamedOptions` or `liveOptions`. Skipped and infinite options are not accepted.
