@@ -30,6 +30,7 @@ import type {
 } from "@ueberbrot/effect-api-query";
 import { viewPrefix } from "@ueberbrot/effect-api-query/advanced";
 import { Effect, Schema } from "effect";
+import { HttpStatus } from "effect/http";
 import {
   HttpApi,
   HttpApiEndpoint,
@@ -362,7 +363,8 @@ type MultipartInput = Assert<
 type HttpStreamInput = Assert<Equal<InferInput<typeof http.items.watch>, void>>;
 configureUtils(http.items.read, {
   metadata: {
-    staleTime: (query) => (query.state.data?.status === 200 ? 30000 : 0),
+    staleTime: (query) =>
+      query.state.data?.status === HttpStatus.fromLiteral("OK") ? 30000 : 0,
     retry: (_count, error) => {
       error satisfies EffectHttpApiQueryError<unknown>;
       return false;

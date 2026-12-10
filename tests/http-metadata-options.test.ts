@@ -7,7 +7,7 @@ import {
 } from "@tanstack/query-core";
 import type { QueryOptions } from "@tanstack/query-core";
 import { Deferred, Effect, Predicate, Schema } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import { HttpClient, HttpClientResponse, HttpStatus } from "effect/http";
 import {
   HttpApi,
   HttpApiClient,
@@ -56,7 +56,7 @@ describe.each([
       const queryClient = yield* makeQueryClient();
       const fetch = async () => await queryClient.query(read.metadataOptions());
       let seedEtag = etag;
-      let seedStatus = 200;
+      let seedStatus: number = HttpStatus.fromLiteral("OK");
       const matchingHeaders = {
         ["__proto__"]: "raw header",
         "content-type": "application/json",
@@ -85,7 +85,7 @@ describe.each([
       }
       const initial = {
         data: { title },
-        status: 200,
+        status: HttpStatus.fromLiteral("OK"),
         headers: Object.freeze(initialHeaders),
       };
       if (seed === "live status") {
@@ -104,7 +104,7 @@ describe.each([
       queryClient.setQueryData(read.metadataKey(), Object.freeze(initial));
       const first = yield* Effect.promise(fetch);
       seedEtag = "changed";
-      seedStatus = 203;
+      seedStatus = HttpStatus.fromLiteral("NonAuthoritativeInformation");
       const seeded = queryClient.getQueryData(read.metadataKey());
       expect({
         ownHeader: Object.hasOwn(first.headers, "__proto__"),
@@ -116,7 +116,7 @@ describe.each([
         ownHeader: true,
         headers: first.headers,
         extra: undefined,
-        status: 200,
+        status: HttpStatus.fromLiteral("OK"),
         dataShared: true,
       });
 
@@ -177,7 +177,7 @@ it.effect(
       const hydratedClient = new QueryClient();
       const initialData = {
         data: { title: "initial" },
-        status: 203,
+        status: HttpStatus.fromLiteral("NonAuthoritativeInformation"),
         headers: { etag: "initial" },
       };
       const observer = new QueryObserver(
@@ -212,7 +212,7 @@ it.effect(
         });
         const manual = {
           data: { title: "manual" },
-          status: 207,
+          status: HttpStatus.fromLiteral("MultiStatus"),
           headers: { etag: "manual" },
         };
         queryClient.setQueryData(http.documents.read.metadataKey(), manual);
@@ -225,7 +225,7 @@ it.effect(
           headersFrozen: Object.isFrozen(cached?.headers),
           dataFrozen: Object.isFrozen(manual.data),
         }).toStrictEqual({
-          status: 207,
+          status: HttpStatus.fromLiteral("MultiStatus"),
           cachedFrozen: false,
           headersFrozen: false,
           dataFrozen: false,
@@ -315,7 +315,7 @@ describe.each(metadataReplacements)(
         yield* Effect.promise(async () => await queryClient.query(options()));
         expect(
           queryClient.getQueryData(http.documents.read.metadataKey())?.status
-        ).toBe(defaults === "local" ? 200 : 211);
+        ).toBe(defaults === "local" ? HttpStatus.fromLiteral("OK") : 211);
         const observer = new QueryObserver(queryClient, options());
         const stop = observer.subscribe(() => {});
         try {
@@ -336,7 +336,7 @@ describe.each(metadataReplacements)(
           );
           expect(cached).toMatchObject({
             data: { title: "document" },
-            status: defaults === "local" ? 200 : 211,
+            status: defaults === "local" ? HttpStatus.fromLiteral("OK") : 211,
             headers: { etag: defaults === "local" ? "server" : "selected" },
           });
           expect({
@@ -405,7 +405,11 @@ describe.each([
           );
         }
         const data = { title: mode };
-        const envelope = { data, status: 200, headers };
+        const envelope = {
+          data,
+          status: HttpStatus.fromLiteral("OK"),
+          headers,
+        };
         class MetadataFallback {
           readonly #envelope = envelope;
           get data() {
@@ -442,7 +446,7 @@ describe.each([
           sourceHeadersFrozen: Object.isFrozen(sourceHeaders),
           dataFrozen: Object.isFrozen(data),
         }).toStrictEqual({
-          status: 200,
+          status: HttpStatus.fromLiteral("OK"),
           sameData: true,
           envelopeFrozen: true,
           headersFrozen: true,
@@ -476,7 +480,7 @@ describe.each([
         });
         queryClient.setQueryData(http.documents.read.metadataKey(), {
           data: { title: "manual" },
-          status: 207,
+          status: HttpStatus.fromLiteral("MultiStatus"),
           headers: {},
         });
         expect({

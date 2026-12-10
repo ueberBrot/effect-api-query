@@ -1,7 +1,7 @@
 import { it } from "@effect/vitest";
 import { QueryClient } from "@tanstack/query-core";
 import { Deferred, Effect, Exit, Schema, Scope, Stream } from "effect";
-import { HttpServer } from "effect/http";
+import { HttpServer, HttpStatus } from "effect/http";
 import {
   HttpApi,
   HttpApiBuilder,
@@ -39,7 +39,7 @@ it.effect(
               }),
               HttpApiSchema.WithHeaders(ArchivedProfile, {
                 "x-version": Schema.FiniteFromString,
-              }).pipe(HttpApiSchema.status(203)),
+              }).pipe(HttpApiSchema.status("NonAuthoritativeInformation")),
             ],
           })
         )
@@ -160,7 +160,7 @@ it.effect(
       }).toStrictEqual({
         cached: true,
         profile: true,
-        status: 200,
+        status: HttpStatus.fromLiteral("OK"),
       });
       server.clear();
       yield* Scope.close(serverScope, Exit.void);
@@ -200,7 +200,7 @@ it.effect(
         metadataSummary: "Ada: 9007199254740993 credits",
         bufferedAvatar: new Uint8Array([0, 1, 255]),
         metadataAvatar: new Uint8Array([0, 1, 255]),
-        status: 200,
+        status: HttpStatus.fromLiteral("OK"),
         rawVersion: "4",
         browserReads: 0,
       });
@@ -242,7 +242,7 @@ it.effect(
           archivedProfile: true,
           summary: "Grace: 42 archived credits",
           decodedVersion: 7,
-          status: 203,
+          status: HttpStatus.fromLiteral("NonAuthoritativeInformation"),
           rawVersion: "7",
           frozen: true,
           headersFrozen: true,
@@ -274,7 +274,7 @@ it.effect(
         }),
         archivedProfile: true,
         summary: "Grace: 42 archived credits",
-        status: 203,
+        status: HttpStatus.fromLiteral("NonAuthoritativeInformation"),
         rawVersion: "7",
         decodedVersion: 7,
       });

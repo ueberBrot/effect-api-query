@@ -7,6 +7,7 @@ import {
   skipToken,
 } from "@tanstack/query-core";
 import { Effect, Predicate, Schema, Stream } from "effect";
+import { HttpStatus } from "effect/http";
 import {
   HttpApi,
   HttpApiEndpoint,
@@ -266,7 +267,7 @@ describe("query filters", () => {
     queryClient.setQueryData(http.users.read.queryKey({ input }), "one");
     queryClient.setQueryData(http.users.read.metadataKey({ input }), {
       data: "one",
-      status: 200,
+      status: HttpStatus.fromLiteral("OK"),
       headers: {},
     });
     const locale = createQueryFilter(
@@ -392,7 +393,7 @@ describe("query filters", () => {
       await queryClient.query({ ...read, queryFn });
       queryClient.setQueryData(metadata, {
         data: "metadata",
-        status: 200,
+        status: HttpStatus.fromLiteral("OK"),
         headers: {},
       });
       await queryClient.refetchQueries(filter);

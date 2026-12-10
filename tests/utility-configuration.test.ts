@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { skipToken } from "@tanstack/query-core";
 import { Effect, Schema, Stream } from "effect";
+import { HttpStatus } from "effect/http";
 import {
   HttpApi,
   HttpApiEndpoint,
@@ -290,7 +291,7 @@ it.effect(
         () =>
           new Response(sseBody, {
             headers: { "content-type": "text/event-stream" },
-            status: 200,
+            status: HttpStatus.fromLiteral("OK"),
           })
       );
       const base = createHttpApiQueryUtils(api, {

@@ -6,6 +6,7 @@ import {
   HttpClientError,
   HttpClientRequest,
   HttpClientResponse,
+  HttpStatus,
 } from "effect/http";
 import {
   HttpApi,
@@ -40,7 +41,7 @@ const usersApi = HttpApi.make("retry-api").add(
     HttpApiEndpoint.get("read", "/users/:id", {
       params: { id: Schema.Int },
       success: Schema.Int,
-      error: NotFound.pipe(HttpApiSchema.status(404)),
+      error: NotFound.pipe(HttpApiSchema.status("NotFound")),
     }),
     HttpApiEndpoint.get("plain", "/plain/:id", {
       params: { id: Schema.Int },
@@ -183,7 +184,7 @@ const rpcHttpFailure = (status: number) =>
 const gatewayUnavailable: Reply = async () =>
   await Promise.resolve(
     new Response("<html><body>503 Service Unavailable</body></html>", {
-      status: 503,
+      status: HttpStatus.fromLiteral("ServiceUnavailable"),
       headers: { "content-type": "text/html" },
     })
   );
@@ -191,7 +192,10 @@ const gatewayUnavailable: Reply = async () =>
 describe("retrying transient transport failures", () => {
   it("does not retry a declared HTTP error", async () => {
     await expect(
-      httpAttempts(json({ _tag: "NotFound", id: 1 }, 404), readUser)
+      httpAttempts(
+        json({ _tag: "NotFound", id: 1 }, HttpStatus.fromLiteral("NotFound")),
+        readUser
+      )
     ).resolves.toBe(1);
   });
 
@@ -200,11 +204,18 @@ describe("retrying transient transport failures", () => {
   });
 
   it("does not retry an undeclared HTTP 404", async () => {
-    await expect(httpAttempts(json({}, 404), readPlain)).resolves.toBe(1);
+    await expect(
+      httpAttempts(json({}, HttpStatus.fromLiteral("NotFound")), readPlain)
+    ).resolves.toBe(1);
   });
 
   it("retries an undeclared HTTP 503", async () => {
-    await expect(httpAttempts(json({}, 503), readPlain)).resolves.toBe(4);
+    await expect(
+      httpAttempts(
+        json({}, HttpStatus.fromLiteral("ServiceUnavailable")),
+        readPlain
+      )
+    ).resolves.toBe(4);
   });
 
   it("does not retry a declared RPC error", async () => {
@@ -236,16 +247,16 @@ describe("retrying transient transport failures", () => {
   });
 
   it.each([
-    [408, true],
-    [429, true],
-    [500, true],
-    [502, true],
-    [503, true],
-    [504, true],
-    [409, false],
-    [501, false],
-    [505, false],
-    [511, false],
+    [HttpStatus.fromLiteral("RequestTimeout"), true],
+    [HttpStatus.fromLiteral("TooManyRequests"), true],
+    [HttpStatus.fromLiteral("InternalServerError"), true],
+    [HttpStatus.fromLiteral("BadGateway"), true],
+    [HttpStatus.fromLiteral("ServiceUnavailable"), true],
+    [HttpStatus.fromLiteral("GatewayTimeout"), true],
+    [HttpStatus.fromLiteral("Conflict"), false],
+    [HttpStatus.fromLiteral("NotImplemented"), false],
+    [HttpStatus.fromLiteral("HttpVersionNotSupported"), false],
+    [HttpStatus.fromLiteral("NetworkAuthenticationRequired"), false],
   ])(
     "classifies HTTP status %i over HTTP and RPC as retryable: %s",
     (status, retryable) => {

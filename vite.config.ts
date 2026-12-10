@@ -385,6 +385,7 @@ export default defineConfig({
           "tests/layer-setup.test.ts",
           "tests/hydration-snapshot.test.ts",
           "tests/retry-transient-failures.test.ts",
+          "tests/docs-release.test.ts",
           "tests/layer-dispose-drain.test.ts",
           "tests/stream-stale-time.test.ts",
           "src/core/declared-error.ts",

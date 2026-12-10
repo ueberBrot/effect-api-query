@@ -14,6 +14,7 @@ import {
   Stream,
 } from "effect";
 import { Sse } from "effect/encoding";
+import { HttpStatus } from "effect/http";
 import {
   HttpApi,
   HttpApiEndpoint,
@@ -413,15 +414,16 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
         HttpApiGroup.make("values").add(
           HttpApiEndpoint.get("read", "/value", {
             success: [
-              HttpApiSchema.status(200)(Schema.BigInt),
-              HttpApiSchema.status(201)(Schema.String),
+              HttpApiSchema.status("OK")(Schema.BigInt),
+              HttpApiSchema.status("Created")(Schema.String),
             ],
           })
         )
       );
       const client = yield* makeStubHttpClient(
         api,
-        () => new Response(null, { status: 204 })
+        () =>
+          new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
       );
       const { read } = createHttpApiQueryUtils(api, { client }).values;
       const queryKey = read.queryKey();
@@ -429,7 +431,11 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
       const server = new QueryClient();
       const browser = new QueryClient();
       server.setQueryData(queryKey, "42");
-      server.setQueryData(metadataKey, { data: 42n, status: 200, headers: {} });
+      server.setQueryData(metadataKey, {
+        data: 42n,
+        status: HttpStatus.fromLiteral("OK"),
+        headers: {},
+      });
       yield* roundTripJson(
         createContractHydrationRegistry(api, {
           views: { metadata: { headers: [] } },
@@ -450,8 +456,8 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           HttpApiGroup.make("values").add(
             HttpApiEndpoint.get("read", "/value", {
               success: [
-                HttpApiSchema.status(200)(Schema.Struct({ id: Schema.Int })),
-                HttpApiSchema.status(201)(
+                HttpApiSchema.status("OK")(Schema.Struct({ id: Schema.Int })),
+                HttpApiSchema.status("Created")(
                   Schema.Struct({ id: Schema.Int, flag: Schema.Boolean })
                 ),
               ],
@@ -459,7 +465,10 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           )
         );
         const client = yield* makeStubHttpClient(api, () =>
-          Response.json({ id: 1, flag: true }, { status: 201 })
+          Response.json(
+            { id: 1, flag: true },
+            { status: HttpStatus.fromLiteral("Created") }
+          )
         );
         const { read } = createHttpApiQueryUtils(api, { client }).values;
         const query = read.queryOptions();
@@ -480,7 +489,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           browser
         );
         expect(queryData).toStrictEqual({ id: 1, flag: true });
-        expect(metadataData.status).toBe(201);
+        expect(metadataData.status).toBe(HttpStatus.fromLiteral("Created"));
         expect({
           data: browser.getQueryData(query.queryKey),
           metadata: browser.getQueryData(metadata.queryKey),
@@ -498,13 +507,17 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
         const api = HttpApi.make("statuses").add(
           HttpApiGroup.make("values").add(
             HttpApiEndpoint.get("read", "/value", {
-              success: [Unselected, HttpApiSchema.status(201)(Schema.String)],
+              success: [
+                Unselected,
+                HttpApiSchema.status("Created")(Schema.String),
+              ],
             })
           )
         );
         const client = yield* makeStubHttpClient(
           api,
-          () => new Response(null, { status: 204 })
+          () =>
+            new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
         );
         const key = createHttpApiQueryUtils(api, {
           client,
@@ -513,7 +526,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
         const browser = new QueryClient();
         const metadata = {
           data: "created",
-          status: 201,
+          status: HttpStatus.fromLiteral("Created"),
           headers: { etag: "1" },
         };
         server.setQueryData(key, metadata);
@@ -542,7 +555,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
             HttpApiEndpoint.get("read", "/value", {
               success: [
                 Schema.BigInt,
-                HttpApiSchema.status(201)(Schema.String),
+                HttpApiSchema.status("Created")(Schema.String),
               ],
             }).middleware(Authorization)
           )
@@ -565,7 +578,11 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           null,
           "metadata",
         ];
-        const metadata = { data: "42", status: 201, headers: {} };
+        const metadata = {
+          data: "42",
+          status: HttpStatus.fromLiteral("Created"),
+          headers: {},
+        };
         const server = new QueryClient();
         const browser = new QueryClient();
         server.setQueryData(queryKey, 42n);
@@ -591,13 +608,14 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           HttpApiGroup.make("values").add(
             HttpApiEndpoint.get("single", "/single", { success: Union }),
             HttpApiEndpoint.get("multiple", "/multiple", {
-              success: [Union, HttpApiSchema.status(201)(Schema.Boolean)],
+              success: [Union, HttpApiSchema.status("Created")(Schema.Boolean)],
             })
           )
         );
         const client = yield* makeStubHttpClient(
           api,
-          () => new Response(null, { status: 204 })
+          () =>
+            new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
         );
         const { single, multiple } = createHttpApiQueryUtils(api, {
           client,
@@ -608,12 +626,12 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
         server.setQueryData(multiple.queryKey(), "42");
         server.setQueryData(single.metadataKey(), {
           data: "42",
-          status: 200,
+          status: HttpStatus.fromLiteral("OK"),
           headers: {},
         });
         server.setQueryData(multiple.metadataKey(), {
           data: 42n,
-          status: 200,
+          status: HttpStatus.fromLiteral("OK"),
           headers: {},
         });
         yield* roundTripJson(
@@ -650,7 +668,8 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
       );
       const client = yield* makeStubHttpClient(
         api,
-        () => new Response(null, { status: 204 })
+        () =>
+          new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
       );
       const { ndjson, sse } = createHttpApiQueryUtils(api, { client }).values;
       const server = new QueryClient();
@@ -704,7 +723,8 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
       );
       const client = yield* makeStubHttpClient(
         api,
-        () => new Response(null, { status: 204 })
+        () =>
+          new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
       );
       const { watch } = createHttpApiQueryUtils(api, { client }).events;
       const live = watch.liveKey();
@@ -996,7 +1016,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
               HttpApiEndpoint.get("multi", "/multi", {
                 success: [
                   HttpApiSchema.NoContent,
-                  HttpApiSchema.status(200)(Profile),
+                  HttpApiSchema.status("OK")(Profile),
                 ],
               }),
               HttpApiEndpoint.post("upload", "/upload", {
@@ -1015,7 +1035,13 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           );
 
         const responses = new Map<string, () => Response>([
-          ["/ping", () => new Response(null, { status: 204 })],
+          [
+            "/ping",
+            () =>
+              new Response(null, {
+                status: HttpStatus.fromLiteral("NoContent"),
+              }),
+          ],
           [
             "/json",
             () =>
@@ -1064,7 +1090,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
             "/wrapped-empty",
             () =>
               new Response(null, {
-                status: 204,
+                status: HttpStatus.fromLiteral("NoContent"),
                 headers: { "x-etag": "empty-tag" },
               }),
           ],
@@ -1082,7 +1108,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
             "/multi",
             () =>
               Response.json(Schema.encodeSync(Profile)(profile), {
-                status: 200,
+                status: HttpStatus.fromLiteral("OK"),
               }),
           ],
         ]);
@@ -1091,7 +1117,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           const { pathname } = new URL(request.url);
           const build = responses.get(pathname);
           return build === undefined
-            ? new Response(null, { status: 404 })
+            ? new Response(null, { status: HttpStatus.fromLiteral("NotFound") })
             : build();
         });
 
@@ -1191,7 +1217,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           ping: null,
           json: expect.any(Profile),
           jsonMetaData: expect.any(Profile),
-          jsonMetaStatus: 200,
+          jsonMetaStatus: HttpStatus.fromLiteral("OK"),
           jsonMetaHeader: "server",
           jsonMetaFrozen: true,
           jsonMetaHeadersFrozen: true,
@@ -1258,7 +1284,8 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
 
         const client = yield* makeStubHttpClient(
           api,
-          () => new Response(null, { status: 204 })
+          () =>
+            new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
         );
         const http = createHttpApiQueryUtils(api, { client });
         const registry = createContractHydrationRegistry(api, {
@@ -1354,7 +1381,8 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
         );
         const client = yield* makeStubHttpClient(
           api,
-          () => new Response(null, { status: 204 })
+          () =>
+            new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
         );
         const http = createHttpApiQueryUtils(api, { client });
         const registry = createContractHydrationRegistry(api, {
@@ -1372,7 +1400,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
         const infKey = http.items.get.infiniteKey();
         server.setQueryData(metaKey, {
           data: "hello",
-          status: 200,
+          status: HttpStatus.fromLiteral("OK"),
           headers: { etag: "1" },
         });
         server.setQueryData(infKey, {
@@ -1400,7 +1428,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
         }).toStrictEqual({
           encodedMeta: {
             data: "override:hello",
-            status: 200,
+            status: HttpStatus.fromLiteral("OK"),
             headers: { etag: "1" },
           },
           encodedInf: {
@@ -1409,7 +1437,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           },
           restoredMeta: {
             data: "hello",
-            status: 200,
+            status: HttpStatus.fromLiteral("OK"),
             headers: { etag: "1" },
           },
           metaFrozen: true,
@@ -1831,7 +1859,8 @@ describe("composable createHydrationRegistry", () => {
         });
         const httpClient = yield* makeStubHttpClient(
           httpApi,
-          () => new Response(null, { status: 204 })
+          () =>
+            new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
         );
 
         const runtime = ManagedRuntime.make(
@@ -2018,7 +2047,7 @@ describe("composable createHydrationRegistry", () => {
               return { stamp: stampCalls };
             },
           }),
-          HttpApiSchema.status(204)
+          HttpApiSchema.status("NoContent")
         );
         const SynthesizedProfile = Profile.pipe(
           HttpApiSchema.asNoContent({
@@ -2031,7 +2060,7 @@ describe("composable createHydrationRegistry", () => {
               });
             },
           }),
-          HttpApiSchema.status(204)
+          HttpApiSchema.status("NoContent")
         );
         const api = HttpApi.make("no-content-hydration").add(
           HttpApiGroup.make("items").add(
@@ -2048,7 +2077,8 @@ describe("composable createHydrationRegistry", () => {
         );
         const client = yield* makeStubHttpClient(
           api,
-          () => new Response(null, { status: 204 })
+          () =>
+            new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
         );
         const http = createHttpApiQueryUtils(api, { client });
         const registry = createContractHydrationRegistry(api, {
@@ -2075,7 +2105,7 @@ describe("composable createHydrationRegistry", () => {
         );
         server.setQueryData(http.items.synthesized.metadataKey(), {
           data: queryResult,
-          status: 204,
+          status: HttpStatus.fromLiteral("NoContent"),
           headers: {},
         });
         server.setQueryData(http.items.synthesized.infiniteKey(), {
@@ -2084,7 +2114,7 @@ describe("composable createHydrationRegistry", () => {
         });
         server.setQueryData(http.items.empty.metadataKey(), {
           data: null,
-          status: 204,
+          status: HttpStatus.fromLiteral("NoContent"),
           headers: {},
         });
         server.setQueryData(http.items.empty.infiniteKey(), {
@@ -2207,7 +2237,7 @@ describe("composable createHydrationRegistry", () => {
           leakedInternal: false,
           hydrated: {
             data: "doc-body",
-            status: 200,
+            status: HttpStatus.fromLiteral("OK"),
             headers: { etag: '"v1"', "x-public": "visible" },
           },
           frozen: true,
@@ -2322,7 +2352,8 @@ describe("composable createHydrationRegistry", () => {
 
         const client = yield* makeStubHttpClient(
           api,
-          () => new Response(null, { status: 204 })
+          () =>
+            new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
         );
         const http = createHttpApiQueryUtils(api, { client });
         const registry = createContractHydrationRegistry(api);

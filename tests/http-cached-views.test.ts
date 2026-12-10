@@ -9,7 +9,7 @@ import {
   Schema,
   SchemaTransformation,
 } from "effect";
-import { HttpClient } from "effect/http";
+import { HttpClient, HttpStatus } from "effect/http";
 import {
   HttpApi,
   HttpApiClient,
@@ -54,7 +54,7 @@ const api = HttpApi.make("cached-views").add(
     HttpApiEndpoint.get("read", "/read", {
       success: HttpApiSchema.WithHeaders(Schema.String, {
         etag: Schema.String,
-      }).pipe(HttpApiSchema.status(203)),
+      }).pipe(HttpApiSchema.status("NonAuthoritativeInformation")),
     })
   )
 );
@@ -570,7 +570,7 @@ it.effect(
       let revision = 1;
       const client = yield* makeStubHttpClient(api, () =>
         Response.json("document", {
-          status: 203,
+          status: HttpStatus.fromLiteral("NonAuthoritativeInformation"),
           headers: {
             "content-type": "application/json",
             etag: `"revision-${revision}"`,
@@ -593,7 +593,7 @@ it.effect(
       }).toMatchObject({
         view: {
           data: { body: "document", headers: { etag: '"revision-1"' } },
-          status: 203,
+          status: HttpStatus.fromLiteral("NonAuthoritativeInformation"),
           headers: { etag: '"revision-1"' },
         },
         frozen: true,
@@ -625,7 +625,7 @@ it.effect("freezes metadata after changing the prefix sharing policy", () =>
   Effect.gen(function* freezeMetadataAfterPolicyChange() {
     const client = yield* makeStubHttpClient(api, () =>
       Response.json("document", {
-        status: 203,
+        status: HttpStatus.fromLiteral("NonAuthoritativeInformation"),
         headers: { etag: "revision" },
       })
     );
@@ -671,7 +671,7 @@ describe.each(["global", "prefix"] as const)(
           if (request.url.endsWith("/read")) {
             reads += 1;
             return Response.json("server", {
-              status: 203,
+              status: HttpStatus.fromLiteral("NonAuthoritativeInformation"),
               headers: { etag: "server" },
             });
           }

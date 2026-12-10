@@ -10,6 +10,7 @@ import {
   HttpClientError,
   HttpClientRequest,
   HttpClientResponse,
+  HttpStatus,
 } from "effect/http";
 import {
   HttpApi,
@@ -63,7 +64,7 @@ const FailureApi = HttpApi.make("failure").add(
       params: { scenario: Schema.String },
       success: Schema.FiniteFromString,
       error: Schema.TaggedStruct("Denied", { message: Schema.String }).pipe(
-        HttpApiSchema.status(400)
+        HttpApiSchema.status("BadRequest")
       ),
     }).middleware(Authentication)
   )
@@ -97,7 +98,7 @@ const makeFailureClient = async (
               request,
               Response.json(
                 { _tag: "Denied", message: "access denied" },
-                { status: 400 }
+                { status: HttpStatus.fromLiteral("BadRequest") }
               )
             )
           );
@@ -114,7 +115,10 @@ const makeFailureClient = async (
           return Effect.succeed(
             HttpClientResponse.fromWeb(
               request,
-              Response.json({ unexpected: true }, { status: 400 })
+              Response.json(
+                { unexpected: true },
+                { status: HttpStatus.fromLiteral("BadRequest") }
+              )
             )
           );
         }
@@ -122,7 +126,9 @@ const makeFailureClient = async (
           return Effect.succeed(
             HttpClientResponse.fromWeb(
               request,
-              new Response("unavailable", { status: 503 })
+              new Response("unavailable", {
+                status: HttpStatus.fromLiteral("ServiceUnavailable"),
+              })
             )
           );
         }
@@ -272,7 +278,7 @@ describe("HTTP execution", () => {
           );
         })
       ),
-      HttpApiSchema.status(403)
+      HttpApiSchema.status("Forbidden")
     );
     class Authorization extends HttpApiMiddleware.Service<Authorization>()(
       "HttpExecution/Authorization",
@@ -286,7 +292,9 @@ describe("HTTP execution", () => {
       )
     );
     const client = await Effect.runPromise(
-      makeStubHttpClient(api, () => Response.json("denied", { status: 403 }))
+      makeStubHttpClient(api, () =>
+        Response.json("denied", { status: HttpStatus.fromLiteral("Forbidden") })
+      )
     );
     const runPromiseExit: RunPromiseExit<ErrorTranslation> = async (
       effect,

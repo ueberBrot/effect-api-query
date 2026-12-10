@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import nodePath from "node:path";
 
 import { Predicate } from "effect";
+import { HttpStatus } from "effect/http";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { isScalar, visit } from "yaml";
 
@@ -133,7 +134,9 @@ const createFetchFixture = (
         new Response(new Uint8Array(options.tarball ?? tarball))
       );
     }
-    return await Promise.resolve(new Response("not found", { status: 404 }));
+    return await Promise.resolve(
+      new Response("not found", { status: HttpStatus.fromLiteral("NotFound") })
+    );
   });
 
 const runGitFixture = (
