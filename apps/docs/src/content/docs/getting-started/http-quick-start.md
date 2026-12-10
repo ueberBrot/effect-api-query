@@ -50,12 +50,17 @@ Install React, React DOM, and `@tanstack/react-query`. Save this code as `api.ts
 
 ```ts
 import { QueryClient } from "@tanstack/react-query";
-import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";
+import {
+  createHttpApiQueryUtils,
+  retryExecutionError,
+} from "@ueberbrot/effect-api-query";
 import { FetchHttpClient } from "effect/http";
 
 import { AppApi } from "./http-contract.ts";
 
-export const queryClient = new QueryClient();
+export const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: retryExecutionError() } },
+});
 
 export const http = createHttpApiQueryUtils(AppApi, {
   baseUrl: "http://localhost:3000",
@@ -66,6 +71,8 @@ export const http = createHttpApiQueryUtils(AppApi, {
 Pass the whole HttpApi that the server serves, not one group. Each group and endpoint becomes a nested leaf, such as `http.users.get` and `http.orders.list`. The tree builds each leaf on first access, so a large contract costs little. Create a separate tree only for a separate API or service.
 
 `FetchHttpClient.layer` provides the `HttpClient` that sends the requests. The factory does not connect yet, so `queryClient` and `http` can live at module level. The first query builds the Layer and the HttpApiClient.
+
+`retryExecutionError()` tells TanStack Query which failed queries to retry. It retries a transport failure, such as a lost connection or a timeout, up to three times. A declared error, such as `NotFound`, shows at once, because another attempt gets the same answer. See [retry queries](/effect-api-query/guides/retry-queries/).
 
 ## Show a user
 

@@ -3,6 +3,7 @@ import {
   createRpcQueryUtils,
   findDeclaredError,
   getDeclaredError,
+  isRetryableFailure,
   matchDeclaredError,
 } from "@ueberbrot/effect-api-query";
 import type {
@@ -40,6 +41,8 @@ if (failure?._tag === "NotFound") {
 
 type UserFailure = InferDeclaredError<typeof rpc.users.get>;
 
+const canRetry = failure !== undefined && isRetryableFailure(failure);
+
 const describeFailure = (failure: UserFailure) =>
   `No user has ID ${failure.id}`;
 
@@ -58,3 +61,4 @@ const message = matchDeclaredError(
 
 void describeFailure;
 void message;
+void canRetry;

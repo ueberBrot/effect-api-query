@@ -1,8 +1,10 @@
+import { QueryClient } from "@tanstack/query-core";
 import {
   configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
   getExecutionCause,
+  isRetryableFailure,
   retryExecutionError,
 } from "@ueberbrot/effect-api-query";
 import { Cause, Result, Schema } from "effect";
@@ -46,6 +48,14 @@ const readApi = HttpApi.make("profile-api").add(
     })
   )
 );
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: retryExecutionError() } },
+});
+const retryLater = retryExecutionError({
+  maxRetries: 2,
+  shouldRetry: (failure) =>
+    Schema.is(RetryLater)(failure) || isRetryableFailure(failure),
+});
 const retryPolicy = (isTransient: (failure: unknown) => boolean) => ({
   retry: retryExecutionError({
     maxRetries: 2,
@@ -98,3 +108,6 @@ const httpReadOptions = (client: HttpApiClient.ForApi<typeof readApi>) => {
   });
   return read.queryOptions();
 };
+
+void queryClient;
+void retryLater;

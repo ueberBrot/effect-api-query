@@ -30,6 +30,16 @@ The return type is the union of typed failures for that leaf. It includes declar
 type UserFailure = InferDeclaredError<typeof rpc.users.get>;
 ```
 
+## Decide whether a retry can help
+
+Import `isRetryableFailure` from `@ueberbrot/effect-api-query`. Pass it the failure from `getDeclaredError`. It returns `true` for RPC and HTTP transport failures, such as a lost connection or a timeout, and for HTTP status 408, 429, and 500 or above. It returns `false` for declared errors, such as `NotFound`.
+
+```ts
+const canRetry = failure !== undefined && isRetryableFailure(failure);
+```
+
+Show a retry button only when `canRetry` is `true`. A defect or an interruption gives `undefined` from `getDeclaredError`, so `canRetry` is `false`. To retry queries automatically with the same rule, set `retry: retryExecutionError()` on the QueryClient. See [retry queries](/effect-api-query/guides/retry-queries/#retry-only-transient-failures).
+
 ## Inspect the complete Cause
 
 When an RPC returns a failed `Exit`, the query rejects with `EffectRpcQueryError`. Read the RPC tag, operation, and original Effect `Cause` from the error.
