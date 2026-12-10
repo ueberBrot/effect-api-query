@@ -134,6 +134,20 @@ skills:
         source: docs/adr/0060-let-factories-own-a-layer-built-client.md
         priority: MEDIUM
         status: active
+      - mistake: Reuse a tenant prefix across tree switches
+        mechanism: The switch removes entries under the old tree's prefix after it drains. When the new tree has the same prefix, as after switching back to a tenant or switching twice before the first drain ends, that removal deletes the newer tree's entries and cancels its fetches.
+        wrong_pattern: 'keyPrefix: ["tenant", tenantId]'
+        correct_pattern: 'keyPrefix: ["tenant", tenantId, (generation += 1)]'
+        source: apps/docs/src/content/docs/guides/switch-cache-owners.md
+        priority: MEDIUM
+        status: active
+      - mistake: Keep the cache after a different user signs in
+        mechanism: layerClientSecurity reads the new token before the next request, but cached results stay under the same keys and still show the previous user's data.
+        wrong_pattern: Swap the stored token and keep the same tree and keys.
+        correct_pattern: Switch to a new tree with the new user's safe identity in keyPrefix, as in the owner-switch recipe.
+        source: apps/docs/src/content/docs/getting-started/http-quick-start.md
+        priority: MEDIUM
+        status: active
       - mistake: Hand-roll a drain before disposing a Layer-owned tree
         mechanism: ADR 0065 makes dispose reject new executions, interrupt the tree's queries and streams, and wait for its started mutations and calls before it closes the runtime. Extra cancellation code duplicates that drain and can interrupt work dispose would let finish.
         wrong_pattern: "await queryClient.cancelQueries(); await rpc.dispose()"

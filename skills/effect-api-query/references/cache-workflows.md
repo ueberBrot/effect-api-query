@@ -306,7 +306,7 @@ See [cache filters](https://ueberbrot.github.io/effect-api-query/guides/cache-fi
 
 Replace the tree in this order, so consumers always hold a tree that accepts executions and old mutations can finish while the new screen works:
 
-1. Create the new tree with the new safe identity in `keyPrefix`, or give it its own QueryClient.
+1. Create the new tree with the new safe identity and a new generation number in `keyPrefix`, or give it its own QueryClient.
 2. Switch consumers to the new tree.
 3. Wait until `queryClient.isMutating({ mutationKey: previous.key() })` is 0.
 4. Await `dispose()` on the old tree.
@@ -315,10 +315,12 @@ Replace the tree in this order, so consumers always hold a tree that accepts exe
 `AppRpcs` and `protocol` come from [RPC setup](rpc.md). Replace `showTree` with the code that hands the tree to consumers, such as React state or context.
 
 ```ts
+let generation = 0;
+
 const makeRpc = (tenantId: string) =>
   createRpcQueryUtils(AppRpcs, {
     layer: protocol,
-    keyPrefix: ["tenant", tenantId],
+    keyPrefix: ["tenant", tenantId, (generation += 1)],
   });
 
 let current = makeRpc("acme");
@@ -345,7 +347,7 @@ const switchTenant = async (tenantId: string) => {
 };
 ```
 
-Step 3 exists because `dispose()` drains only executions whose `mutationFn` already started. TanStack holds an accepted mutation before that while it queues behind the same `scope.id`, pauses offline, or awaits `onMutate`; disposing first makes it fail with `UtilsDisposed`. `isMutating` counts these as pending, and a mutation paused offline keeps the wait open until it runs. With a separate QueryClient per tree, wait on the old QueryClient without a filter.
+The generation counter keeps every tree's prefix unique: switching back to a tenant, or switching twice before the first drain ends, would otherwise make step 5 remove the newer tree's entries. Step 3 exists because `dispose()` drains only executions whose `mutationFn` already started. TanStack holds an accepted mutation before that while it queues behind the same `scope.id`, pauses offline, or awaits `onMutate`; disposing first makes it fail with `UtilsDisposed`. `isMutating` counts these as pending, and a mutation paused offline keeps the wait open until it runs. With a separate QueryClient per tree, wait on the old QueryClient without a filter.
 
 For a logout, use an anonymous identity in `keyPrefix`. In React, give the provider subtree a new `key` when the QueryClient changes. A late mutation callback can still write under the old prefix, so guard late callbacks as described above. If each user needs a separate QueryClient, client, and resources, use a [query owner](#opt-in-to-query-owner-setup).
 

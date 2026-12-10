@@ -15,10 +15,12 @@ const queryClient = new QueryClient();
 
 declare const showTree: (rpc: ReturnType<typeof makeRpc>) => void;
 
+let generation = 0;
+
 const makeRpc = (tenantId: string) =>
   createRpcQueryUtils(AppRpcs, {
     layer: protocol,
-    keyPrefix: ["tenant", tenantId],
+    keyPrefix: ["tenant", tenantId, (generation += 1)],
   });
 
 let current = makeRpc("acme");

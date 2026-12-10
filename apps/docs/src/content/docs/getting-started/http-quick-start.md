@@ -183,7 +183,7 @@ const http = createHttpApiQueryUtils(AccountApi, {
 });
 ```
 
-The example reads the token from `sessionStorage`. Replace that with the place where your app keeps its token. The credential Effect runs before each request, so a new token applies to the next request. If the Layer does not include the client middleware, TypeScript reports an error. Keep tokens out of `keyPrefix` and out of the query input, because both become part of the cache key.
+The example reads the token from `sessionStorage`. Replace that with the place where your app keeps its token. The credential Effect runs before each request, so a new token applies to the next request. If a different user signs in, the cache still holds the data of the previous user. Switch to a new tree as described in [switch cache owners](/effect-api-query/guides/switch-cache-owners/). If the Layer does not include the client middleware, TypeScript reports an error. Keep tokens out of `keyPrefix` and out of the query input, because both become part of the cache key.
 
 ### Handle a signed-out user
 

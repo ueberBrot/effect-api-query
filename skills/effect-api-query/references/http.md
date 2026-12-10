@@ -103,7 +103,7 @@ If the app owns an HttpApiClient, pass `client` and an optional `runtime` instea
 
 ## Authenticate requests
 
-For a declared security scheme, merge `HttpApiMiddleware.layerClientSecurity(Auth, "bearer", credential)` into the Layer. The credential Effect runs before each request and encodes the credential where the scheme declares it, so a new token applies to the next request. TypeScript rejects a Layer that lacks required client middleware. Keep tokens out of `keyPrefix` and input, because both enter the cache key.
+For a declared security scheme, merge `HttpApiMiddleware.layerClientSecurity(Auth, "bearer", credential)` into the Layer. The credential Effect runs before each request and encodes the credential where the scheme declares it, so a new token applies to the next request. When the token belongs to a different user, cached data still belongs to the previous user: switch trees as in the owner-switch recipe in [cache workflows](cache-workflows.md). TypeScript rejects a Layer that lacks required client middleware. Keep tokens out of `keyPrefix` and input, because both enter the cache key.
 
 Declare a `clientError` on the middleware and fail the credential Effect with it when no user is signed in. The client then sends no request, the query fails with that typed error, and `retryExecutionError()` leaves it alone.
 
