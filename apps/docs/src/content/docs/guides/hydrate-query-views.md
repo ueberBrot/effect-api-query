@@ -9,7 +9,7 @@ This example extends the [Profile codec](/effect-api-query/guides/hydrate-unary-
 
 ## Derive a registry from the contract
 
-Pass the RPC group or HttpApi directly. The registry uses the same keys as the utility tree. If you set `keyPrefix` on the utilities, pass it here too. Import `createContractHydrationRegistry`, `dehydrateQueries`, and `hydrateQueries` from `@ueberbrot/effect-api-query`.
+Pass the RPC group or HttpApi directly. The registry uses the same keys as the utility tree. If you set `keyPrefix` on the utilities, pass it here too. Use the contract and `keyPrefix` of the tree that reads the cache. Call `dehydrateQueries(queryClient, registry)` on the server and `hydrateQueries(queryClient, registry, state)` in the browser. Import `createContractHydrationRegistry`, `dehydrateQueries`, and `hydrateQueries` from `@ueberbrot/effect-api-query`.
 
 ```ts
 const contractRegistry = createContractHydrationRegistry(group, {
@@ -35,7 +35,7 @@ Derivation preserves union members that share a JSON representation, such as `42
 
 Use matching package versions and contract declarations on both sides of the snapshot.
 
-Set a global view in `views` to `false` to omit it, or set a path or one of its views to `false`. Set overrides directly on their configuration objects. Use `Schema.Json` for JSON values. For a `Schema.Unknown` field, write `Schema.Json.pipe(Schema.decodeTo(Schema.Unknown))`. Schemas such as `Schema.Any` and `Redacted` require an override or opt-out. The cache keeps an `HttpApiSchema.encodeToWithHeaders` success as its decoded value, without the field encodings. If such a success has a `Schema.Unknown` field, give it a codec override. The registry throws `HydrationCodecError` during setup if it cannot derive a codec.
+Set a global view in `views` to `false` to omit it, or set a path or one of its views to `false`. Set overrides directly on their configuration objects. Use `Schema.Json` for JSON values. Its decoded type is `Schema.Json`. For a `Schema.Unknown` field, write `Schema.Json.pipe(Schema.decodeTo(Schema.Unknown))`. Its decoded type is `unknown`. Schemas such as `Schema.Any` and `Redacted` require an override or opt-out. The cache keeps an `HttpApiSchema.encodeToWithHeaders` success as its decoded value, without the field encodings. If such a success has a `Schema.Unknown` field, give it a codec override. The registry throws `HydrationCodecError` during setup if it cannot derive a codec.
 
 ### Register a hand-written codec
 

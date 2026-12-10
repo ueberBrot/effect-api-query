@@ -44,11 +44,20 @@ const receiveProfiles = async (queryClient: QueryClient, json: string) =>
 
 On the server, prefetch with `profileRpcOptions` from the [rich-value example](https://github.com/ueberBrot/effect-api-query/blob/main/tests/types/docs-hydration-rich.ts), then await `sendProfiles`. In the browser, await `receiveProfiles` before the first query reads the cache. Both the hydrated value and a later refetch contain a `Profile` with bigint credits and bytes.
 
+The helpers take these arguments:
+
+- `dehydrateQueries(queryClient, registry)` returns a `Promise<DehydratedState>` with encoded data.
+- `hydrateQueries(queryClient, registry, state)` decodes `state` into `queryClient` and returns a `Promise<void>`.
+
+Create the registry from the same contract and with the same `keyPrefix` as the tree that reads the cache. A registry recognizes only the keys of that tree. With another prefix, `dehydrateQueries` leaves the queries out, and `hydrateQueries` rejects with a `HydrationCodecError` that has the code `UnknownQuery`.
+
 `dehydrateQueries` keeps only successful, settled queries that the registry recognizes. It leaves out mutations, failed queries, queries that are still fetching, and queries from other trees. It encodes the data of each query. `hydrateQueries` decodes every entry first and then hydrates the cache in one step. If one entry fails to decode, the Promise rejects and the cache stays unchanged.
 
 A registry covers one utility tree. For RPC and HTTP trees in one snapshot, combine their registries with `createHydrationRegistry` from `@ueberbrot/effect-api-query/advanced`. See the [Start snapshot module](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/lib/snapshot-preparation.ts).
 
 The two Promise helpers work only when the codecs need no services. If a codec needs services, see [finish effectful preparation](#finish-effectful-preparation-before-publishing-or-hydrating).
+
+A contract registry also derives codecs for untyped JSON fields. `Schema.Json` and `Schema.Json.pipe(Schema.decodeTo(Schema.Unknown))` both work, but they decode to different types. `Schema.Json` gives the `Schema.Json` type, a JSON value. The second form gives `unknown`. A plain `Schema.Unknown` field needs a codec override. See [hydrate query views](/effect-api-query/guides/hydrate-query-views/#derive-a-registry-from-the-contract).
 
 `structuredClone` preserves bigint and typed arrays in memory. It copies class properties without their prototype and methods. Use a codec to send those values as JSON and restore the same representation as a later fetch.
 
