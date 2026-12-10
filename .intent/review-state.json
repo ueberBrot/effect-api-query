@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "490368978860a1dc0e8dbc6975b82b1e7f5ce116320fbd7f4f5e212d9d3398f1",
+      "fingerprint": "ff51bf1a492bec666217484987c1d98c40693e4744bb3930363270ed3e0125bc",
       "snapshot": {
         "GLOSSARY.md": "bb37eb4daa3cdc194f933af1a7c9b790d5fe8fa25a008ea8d856d2fe017dbfbf",
         "README.md": "084f1453a3ca57083dd45686e1fa9b69dfcf87d6db7676c20dabca801d5a76ad",
@@ -299,7 +299,7 @@
         "src/http/create-utils.ts": "d3082f1792e7cb3bc6574f12e2ced00bf0fec7311ddb327bc56e1f77a18447f2",
         "src/http/endpoint.ts": "101ffd12723b4ffed9a8176aee7b862ea11d00578d36563bcc57f7b5c842ac5f",
         "src/http/errors.ts": "f0ec7f294d9deb04c5d30db87e61338387e6149a94deb5f77b8cd13f7e8b0fcd",
-        "src/http/operation.ts": "4da7080d1e59f00c60659fa39cbef9a7eb9b15fe958b80fae6fa2d1c4b51da66",
+        "src/http/operation.ts": "2c556bf3995dde5068db862629adf8395d12cd442a6a849c98192c3221f63359",
         "src/http/request.ts": "32e7e858f0f38ee3d7ffc43f40a5411bba729521c86c977c6caa8c1a405b27d1",
         "src/http/streamed-query.ts": "3c20f27932243d2e8d530ec540bebd41292e09bfebd3dd86b892b4da56f21a97",
         "src/http/types.ts": "40d999443ecc0f695d0ed14acc6007a5bea468018ced81fe8af49bbf5e3557c5",
@@ -509,17 +509,13 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "1c3c750bcab3e3274c6c0485850e68c8cc1e382f",
-      "outcome": "updated",
-      "reason": "The query-patterns reference states that infinite page input functions return input values and that a returned prepared handle throws a TypeError. The stream-dispose and tree-error refactors keep public behavior, so they need no guidance.",
-      "evidence": [
-        "skills/effect-api-query/references/query-patterns.md",
-        "tests/core/query-usability.test.ts",
-        "tests/core/layer-dispose-drain.test.ts"
-      ]
+      "head": "b190919a5eb454d41bd4e550380878aa091d9cef",
+      "outcome": "no-change",
+      "reason": "Exporting the internal HTTP operation type from src/http/operation.ts changes no public entry point or behavior, so neither guidance nor planning records change.",
+      "evidence": ["src/http/operation.ts"]
     },
     "planning:_artifacts": {
-      "fingerprint": "298ef296d4eacc53c9cffc340708f974dd74530d0f4dbb33032e36a19fe7dbd7",
+      "fingerprint": "6715d6f5b75749f6da1c08fb7dcbc3f8a9374bfb5c5b5a22c4e00aa4f0b16d6d",
       "snapshot": {
         "GLOSSARY.md": "bb37eb4daa3cdc194f933af1a7c9b790d5fe8fa25a008ea8d856d2fe017dbfbf",
         "README.md": "084f1453a3ca57083dd45686e1fa9b69dfcf87d6db7676c20dabca801d5a76ad",
@@ -818,7 +814,7 @@
         "src/http/create-utils.ts": "d3082f1792e7cb3bc6574f12e2ced00bf0fec7311ddb327bc56e1f77a18447f2",
         "src/http/endpoint.ts": "101ffd12723b4ffed9a8176aee7b862ea11d00578d36563bcc57f7b5c842ac5f",
         "src/http/errors.ts": "f0ec7f294d9deb04c5d30db87e61338387e6149a94deb5f77b8cd13f7e8b0fcd",
-        "src/http/operation.ts": "4da7080d1e59f00c60659fa39cbef9a7eb9b15fe958b80fae6fa2d1c4b51da66",
+        "src/http/operation.ts": "2c556bf3995dde5068db862629adf8395d12cd442a6a849c98192c3221f63359",
         "src/http/request.ts": "32e7e858f0f38ee3d7ffc43f40a5411bba729521c86c977c6caa8c1a405b27d1",
         "src/http/streamed-query.ts": "3c20f27932243d2e8d530ec540bebd41292e09bfebd3dd86b892b4da56f21a97",
         "src/http/types.ts": "40d999443ecc0f695d0ed14acc6007a5bea468018ced81fe8af49bbf5e3557c5",
@@ -1028,10 +1024,10 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "1c3c750bcab3e3274c6c0485850e68c8cc1e382f",
-      "outcome": "updated",
-      "reason": "skill_spec.md records architecture pass 1 of the second series; the domain map and skill tree stay accurate because existing source globs cover the changed files and no task or failure mode changed.",
-      "evidence": ["_artifacts/skill_spec.md"]
+      "head": "b190919a5eb454d41bd4e550380878aa091d9cef",
+      "outcome": "no-change",
+      "reason": "Exporting the internal HTTP operation type from src/http/operation.ts changes no public entry point or behavior, so neither guidance nor planning records change.",
+      "evidence": ["src/http/operation.ts"]
     },
     "source:vite.config.ts": {
       "fingerprint": "75593b95771ae10684dca292a91b514dd958ca345291b52ed23a7369e79f0fa6",
