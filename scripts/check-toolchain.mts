@@ -1,12 +1,6 @@
 import { ok } from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -52,7 +46,6 @@ for (const [name, expected] of [
     `Catalog ${name} is ${catalog[name]}, but vite-plus ${vitePlus.version} uses ${expected}. Run pnpm dlx --package=vite-plus@<version> vp migrate --no-interactive.`
   );
 }
-mkdirSync(path.join(root, ".artifacts"), { recursive: true });
 const directory = mkdtempSync(path.join(root, "scripts/toolchain-"));
 const source = path.join(directory, "consumer.mts");
 const config = path.join(directory, "tsconfig.json");
