@@ -113,7 +113,7 @@ Use a tagged codec for `undefined` history elements so JSON distinguishes them f
 
 ## Derive query-view codecs and prepare the native snapshot
 
-Call `createContractHydrationRegistry(contract)` without a client. Pass the same contract as the utility tree. If the tree uses a `keyPrefix`, supply the same tuple to the registry. One registry covers one tree. Combine RPC and HTTP registries and manual codecs with `createHydrationRegistry` from `@ueberbrot/effect-api-query/advanced`.
+Call `createContractHydrationRegistry(contract)` without a client. Use the contract and `keyPrefix` of the tree that reads the cache, because a registry recognizes only that tree's keys. With another prefix, `dehydrateQueries` leaves the queries out, and `hydrateQueries` rejects with a `HydrationCodecError` whose code is `UnknownQuery`. One registry covers one tree. Combine RPC and HTTP registries and manual codecs with `createHydrationRegistry` from `@ueberbrot/effect-api-query/advanced`.
 
 If every codec is synchronous and service-free, use the Promise helpers from the root entry point. This is the default for contract-derived registries.
 
@@ -145,7 +145,7 @@ export const receiveSnapshot = (queryClient: QueryClient, json: string) =>
   hydrateQueries(queryClient, registry, JSON.parse(json));
 ```
 
-The derived codec sends `joined` as an ISO string and restores a `Date` in the browser. `dehydrateQueries(queryClient, registry)` keeps successful, settled queries that the registry recognizes, leaves out mutations and queries that are still fetching, and encodes each value. `hydrateQueries(queryClient, registry, state)` decodes every entry before one native `hydrate` call. A failure rejects with the squashed Cause and leaves the cache unchanged. Await `hydrateQueries` before the first query reads the cache. If a codec needs services, run `registry.encodeQueries` and `registry.decodeQueries` with your runtime instead.
+The derived codec sends `joined` as an ISO string and restores a `Date` in the browser. `dehydrateQueries(queryClient, registry)` returns a `Promise<DehydratedState>`. It keeps successful, settled queries that the registry recognizes, leaves out mutations and queries that are still fetching, and encodes each value. `hydrateQueries(queryClient, registry, state)` returns a `Promise<void>` and decodes every entry before one native `hydrate` call. A failure rejects with the squashed Cause and leaves the cache unchanged. Await `hydrateQueries` before the first query reads the cache. If a codec needs services, run `registry.encodeQueries` and `registry.decodeQueries` with your runtime instead.
 
 Derivation covers buffered queries, live values, and accumulated history by default. Derivation preserves decoded header wrappers, `HttpApiSchema.asNoContent` cached decoded values, overlapping union members in objects and arrays, and distinct `undefined` and `null` stream elements. Buffered HTTP query data has no status, so derivation prefers a success schema that accepts all cached fields.
 
@@ -153,7 +153,7 @@ HTTP metadata hydration is opt-in so unfiltered server-only response headers nev
 
 Use matching package versions and contract declarations on both sides of the snapshot. For the upgrade from the original flat key format, see [SKILL.md](../SKILL.md#build-the-options). Restore application-owned DTOs with current generated keys only if the stored identity is explicit.
 
-Add `paths["users.page"].infinite: { pageParam: Cursor }` for infinite data. A custom query codec supplies the default metadata data and infinite page codec. Set `views` or path settings directly on the configuration objects to opt out with `false`. Use `Schema.Json` for JSON values, and encode a `Schema.Unknown` field explicitly as `Schema.Json.pipe(Schema.decodeTo(Schema.Unknown))`. An `HttpApiSchema.encodeToWithHeaders` success is derived from its decoded type, because Effect builds it with `Schema.toType`; such a success with a `Schema.Unknown` field needs a codec override. Supply a JSON codec or opt out for unrestricted `Schema.Any`, `Schema.Unknown`, `Schema.ObjectKeyword`, opaque schemas, or `Redacted` schemas (including nested `Redacted` inside `Option`, structs, unions, arrays, or `Schema.suspend`).
+Add `paths["users.page"].infinite: { pageParam: Cursor }` for infinite data. A custom query codec supplies the default metadata data and infinite page codec. Set `views` or path settings directly on the configuration objects to opt out with `false`. Use `Schema.Json` for JSON values; its decoded type is `Schema.Json`. Encode a `Schema.Unknown` field explicitly as `Schema.Json.pipe(Schema.decodeTo(Schema.Unknown))`; its decoded type is `unknown`. An `HttpApiSchema.encodeToWithHeaders` success is derived from its decoded type, because Effect builds it with `Schema.toType`; such a success with a `Schema.Unknown` field needs a codec override. Supply a JSON codec or opt out for unrestricted `Schema.Any`, `Schema.Unknown`, `Schema.ObjectKeyword`, opaque schemas, or `Redacted` schemas (including nested `Redacted` inside `Option`, structs, unions, arrays, or `Schema.suspend`).
 
 ### Register a custom view
 
