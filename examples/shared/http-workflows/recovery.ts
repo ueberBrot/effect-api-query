@@ -27,16 +27,9 @@ export const recoveredEvents = (
     Effect.asVoid
   );
   const source = recoverStream({
-    initialCursor: "0",
-    cursorPolicy: {
-      accept: (previous, next) => BigInt(next) > BigInt(previous),
-      isGap: (previous, next) => BigInt(next) > BigInt(previous) + 1n,
-    },
     connect: (after) =>
-      Stream.unwrap(
-        client.feeds.events({ query: { after: Number(after), scenario } })
-      ),
-    cursor: (event) => String(event.sequence),
+      Stream.unwrap(client.feeds.events({ query: { after, scenario } })),
+    cursor: (event) => event.sequence,
     retryDelay: (cause, attempt) =>
       Cause.hasDies(cause) || attempt > 3 ? undefined : 200,
     isReplayExpired: (cause) => {
@@ -49,7 +42,7 @@ export const recoveredEvents = (
     onReplayExpired: () =>
       http.feeds.snapshot.effect().pipe(
         Effect.tap(() => refresh),
-        Effect.map(({ cursor }) => String(cursor))
+        Effect.map(({ cursor }) => cursor)
       ),
     onState: (state) =>
       Effect.sync(() => {
