@@ -10,11 +10,12 @@ import {
   HttpApiSchema,
   HttpApiTest,
 } from "effect/http-api";
-import { expect, vi } from "vite-plus/test";
+import { expect } from "vite-plus/test";
 
 import { createHttpApiQueryUtils } from "#effect-api-query";
 import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
+import { trackSnapshotSubscriptions } from "./fixtures/query-cache";
 import { Profile } from "./types/docs-hydration-rich.ts";
 import {
   ArchivedProfile,
@@ -24,25 +25,6 @@ import {
   SnapshotDecoding,
   SnapshotEncoding,
 } from "./types/docs-hydration-views.ts";
-
-const trackSnapshotSubscriptions = (queryClient: QueryClient) => {
-  const cache = queryClient.getQueryCache();
-  const originalSubscribe = cache.subscribe.bind(cache);
-  const subscribe = vi.spyOn(cache, "subscribe");
-  return {
-    subscribe,
-    capture: () => {
-      const callback = vi.fn<Parameters<typeof originalSubscribe>[0]>();
-      const unsubscribe = vi.fn<() => void>();
-      subscribe.mockImplementationOnce((listener) => {
-        callback.mockImplementation(listener);
-        unsubscribe.mockImplementation(originalSubscribe(callback));
-        return unsubscribe;
-      });
-      return { callback, unsubscribe };
-    },
-  };
-};
 
 it.effect(
   "hydrates buffered and metadata views and refetches an alternate declared success",

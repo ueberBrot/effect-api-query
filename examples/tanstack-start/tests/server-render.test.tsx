@@ -7,37 +7,12 @@ import { Deferred, Effect, Exit, Schema, Scope, Stream } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
 import { renderToString } from "react-dom/server";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { fetchStreamSnapshot as captureStreamSnapshot } from "../../../src/advanced.ts";
 import type { StreamSnapshotOptions } from "../../../src/advanced.ts";
+import { trackSnapshotSubscriptions } from "../../../tests/fixtures/query-cache.ts";
 import { createTanStackStartRouter } from "../src/router.tsx";
-
-const trackSnapshotSubscriptions = (queryClient: QueryClient) => {
-  const cache = queryClient.getQueryCache();
-  const originalSubscribe = cache.subscribe.bind(cache);
-  const subscribe = vi.spyOn(cache, "subscribe");
-  return {
-    subscribe,
-    capture: () => {
-      const callback = vi.fn<Parameters<typeof originalSubscribe>[0]>();
-      const unsubscribe = vi.fn<() => void>();
-      subscribe.mockImplementationOnce((listener) => {
-        callback.mockImplementation(listener);
-        unsubscribe.mockImplementation(originalSubscribe(callback));
-        return unsubscribe;
-      });
-      return { callback, unsubscribe };
-    },
-  };
-};
 
 describe("TanStack Start server rendering", () => {
   let serverScope: Scope.Closeable | undefined;
