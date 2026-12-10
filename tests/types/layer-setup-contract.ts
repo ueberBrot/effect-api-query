@@ -217,6 +217,19 @@ true satisfies Assert<"offline" extends HttpLayerFailure ? true : false>;
 
 const configured = configureUtils(rpc, { query: { staleTime: 1 } });
 true satisfies Assert<Equal<typeof configured.dispose, () => Promise<void>>>;
+true satisfies Assert<
+  Equal<(typeof configured)[typeof Symbol.asyncDispose], () => Promise<void>>
+>;
+const scopedRead = async () => {
+  await using scopedRpc = createRpcQueryUtils(group, { layer: protocol });
+  await using scopedHttp = createHttpApiQueryUtils(api, { layer: httpClient });
+  await using scopedConfigured = configureUtils(scopedRpc, {
+    query: { staleTime: 1 },
+  });
+  void scopedHttp.users.get;
+  return await scopedConfigured.users.get.call({ input: { id: 1 } });
+};
+true satisfies Assert<Equal<Awaited<ReturnType<typeof scopedRead>>, string>>;
 void acquireQueryOwner(async (setup) => {
   const tracked = setup.trackUtils(rpc);
   true satisfies Assert<Equal<typeof tracked.dispose, () => Promise<void>>>;

@@ -641,6 +641,7 @@ const createTree = (
   const tree = buildBranch(prefix);
   if (dispose !== undefined) {
     tree.node["dispose"] = dispose;
+    Object.defineProperty(tree.node, Symbol.asyncDispose, { value: dispose });
   }
 
   for (const operation of operations) {

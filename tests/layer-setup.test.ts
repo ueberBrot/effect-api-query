@@ -309,6 +309,29 @@ describe("Layer-owned utility trees", () => {
     await configured.dispose();
   });
 
+  it("disposes a tree when an await using scope exits", async () => {
+    const events: string[] = [];
+    const server = makeServer();
+    const tracked = Layer.effectDiscard(
+      Effect.acquireRelease(
+        Effect.sync(() => events.push("acquire")),
+        () => Effect.sync(() => events.push("release"))
+      )
+    );
+    const read = async () => {
+      await using rpc = createRpcQueryUtils(usersRpc, {
+        layer: Layer.merge(rpcLayer(server.handler), tracked),
+      });
+      await using configured = configureUtils(rpc, {
+        query: { staleTime: 10 },
+      });
+      return await configured.users.get.call({ input: { id: 1 } });
+    };
+    await expect(read()).resolves.toStrictEqual({ id: 1, name: "Ada" });
+    expect(events).toStrictEqual(["acquire", "release"]);
+    await server.dispose();
+  });
+
   it("rejects contracts with a top-level dispose path", () => {
     const group = RpcGroup.make(Rpc.make("dispose", { success: Schema.Int }));
     expect(() => createRpcQueryUtils(group, { layer: unusedLayer })).toThrow(

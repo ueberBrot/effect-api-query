@@ -55,6 +55,12 @@ const buildBranchFrom = (
       Object.defineProperty(next, name, descriptor);
     }
   }
+  for (const symbol of Object.getOwnPropertySymbols(source)) {
+    const descriptor = Object.getOwnPropertyDescriptor(source, symbol);
+    if (descriptor !== undefined) {
+      Object.defineProperty(next, symbol, descriptor);
+    }
+  }
   const frozen = Object.freeze(next);
   if (!isUtilityNode(frozen)) {
     throw new TypeError("Utility branches require a key builder");

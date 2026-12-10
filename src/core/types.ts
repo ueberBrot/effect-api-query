@@ -878,4 +878,6 @@ export type ContainsRedacted<A, Seen = never> = A extends object
 export type LayerOwnedUtils<Utils> = Utils & {
   /** Closes the runtime, the client, and every resource the Layer acquired. */
   readonly dispose: () => Promise<void>;
+  /** Calls `dispose`, so `await using` releases the tree when its scope exits. */
+  readonly [Symbol.asyncDispose]: () => Promise<void>;
 };
