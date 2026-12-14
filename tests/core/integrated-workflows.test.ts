@@ -26,20 +26,26 @@ it.effect(
   () =>
     Effect.gen(function* integratedOwners() {
       const value = Schema.Struct({ id: Schema.Int, name: Schema.String });
+
       const group = RpcGroup.make(
         Rpc.make("read", { payload: { id: Schema.Int }, success: value }),
         Rpc.make("watch", { success: Schema.Int, stream: true })
       );
+
       let requests = 0;
+
       const client = yield* makeRpcTestClient(group, {
         read: ({ id }) => {
           requests += 1;
+
           return Effect.succeed({ id, name: "initial" });
         },
         watch: () => Stream.make(1, 2, 3),
       });
+
       const context = yield* Effect.context();
       const run = Effect.runPromiseWith(context);
+
       const acquire = async () =>
         await acquireQueryOwner(async (setup) => {
           const raw = createRpcQueryUtils(group, {
@@ -47,6 +53,7 @@ it.effect(
             keyPrefix: ["combined"],
             runtime: setup.wrapRunner(Effect.runPromiseExit),
           });
+
           const policy = defineRpcPolicy.withClientError<never>()(
             group,
             {
@@ -54,25 +61,32 @@ it.effect(
             },
             { keyPrefix: ["combined"] }
           );
+
           return await Promise.resolve(configureUtils(raw, policy));
         });
+
       yield* Effect.promise(async () => {
         const server = await acquire();
         const browser = await acquire();
+
         try {
           const descriptor = (leaf: typeof server.resources.read) =>
             createQueryDescriptor(leaf, "query", {
               contract: "combined-v1",
               input: Schema.Struct({ id: Schema.Int }),
             });
+
           const selected = descriptor(server.resources.read).capture({ id: 7 });
           const bound = descriptor(server.resources.read).bind(selected);
+
           const loaded = await server.queryClient.query(
             bound.leaf.queryOptions({ input: bound.input })
           );
+
           hydrate(browser.queryClient, dehydrate(server.queryClient));
           const received = descriptor(browser.resources.read).bind(selected);
           const options = received.leaf.queryOptions({ input: received.input });
+
           const cached = await run(
             queryEffects
               .query({ ...options, staleTime: "static" })
@@ -80,24 +94,29 @@ it.effect(
                 Effect.provideService(QueryClientService, browser.queryClient)
               )
           );
+
           expect(cached).toStrictEqual(loaded);
           expect({
             requests,
             cache: server.queryClient.getQueryCache().getAll().length,
           }).toStrictEqual({ requests: 1, cache: 1 });
+
           const sharing = schemaStructuralSharing(value, {
             equivalence: Equivalence.make(
               (a, b) => a.id === b.id && a.name === b.name
             ),
           });
+
           browser.queryClient.setQueryDefaults(options.queryKey, {
             structuralSharing: sharing,
           });
           const events: string[] = [];
+
           const stored: (
             | { readonly id: number; readonly name: string }
             | undefined
           )[] = [];
+
           const consumed = await runQueryEvents(
             browser,
             recoverStream({
@@ -123,6 +142,7 @@ it.effect(
             },
             Effect.runPromiseExit
           );
+
           const updated = browser.queryClient.getQueryData(options.queryKey);
           expect({
             success: Exit.isSuccess(consumed),
@@ -149,6 +169,7 @@ it.effect(
           await server.dispose();
           await browser.dispose();
         }
+
         expect(browser.queryClient.getQueryCache().getAll()).toHaveLength(0);
       });
     })

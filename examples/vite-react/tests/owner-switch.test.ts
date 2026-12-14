@@ -20,16 +20,20 @@ describe("existing Vite application owner handoff", () => {
   it("captures the original identity before acquiring clients", async () => {
     await using server = await startScoped(startExampleRpcServer());
     let application: ViteReactApplication | undefined;
+
     try {
       const callerIdentity = { ...identity };
+
       const starting = startViteReactApplication({
         rpcUrl: server.rpcUrl,
         identity: callerIdentity,
       });
+
       callerIdentity.permissionGeneration = 7;
       application = await starting;
       expect(application.identity).toStrictEqual(identity);
       expect(Object.isFrozen(application.identity)).toBe(true);
+
       const expectedNamespace = `effect-api-query:v2:${JSON.stringify([
         "vite-react",
         identity.tenantId,
@@ -37,6 +41,7 @@ describe("existing Vite application owner handoff", () => {
         identity.sessionGeneration,
         identity.permissionGeneration,
       ])}`;
+
       expect(application.rpcQuery.key()[0]).toBe(expectedNamespace);
       expect(application.httpQuery.key()[0]).toBe(expectedNamespace);
     } finally {
@@ -48,16 +53,19 @@ describe("existing Vite application owner handoff", () => {
     await using server = await startScoped(startExampleRpcServer());
     let application: ViteReactApplication | undefined;
     onlineManager.setOnline(false);
+
     try {
       application = await startViteReactApplication({
         rpcUrl: server.rpcUrl,
         identity,
       });
       const { queryClient } = application;
+
       const mutation = new MutationObserver(
         queryClient,
         application.rpcQuery.users.create.mutationOptions()
       );
+
       const created = await mutation.mutate({ name: "Written offline" });
       expect(created.name).toBe("Written offline");
       await application.dispose();
@@ -74,6 +82,7 @@ describe("existing Vite application owner handoff", () => {
     const removalFailure = new Error("Storage removal failed");
     let removalFails = false;
     let application: ViteReactApplication | undefined;
+
     try {
       application = await startViteReactApplication({
         rpcUrl: server.rpcUrl,
@@ -84,6 +93,7 @@ describe("existing Vite application owner handoff", () => {
             if (removalFails) {
               throw removalFailure;
             }
+
             persisted.removeItem(key);
           },
         },
@@ -92,10 +102,12 @@ describe("existing Vite application owner handoff", () => {
         application.rpcQuery.users.list.queryOptions()
       );
       removalFails = true;
+
       const results = await Promise.allSettled([
         application.dispose(),
         application.dispose(),
       ]);
+
       expect(results).toStrictEqual([
         { status: "rejected", reason: removalFailure },
         { status: "rejected", reason: removalFailure },
@@ -115,6 +127,7 @@ describe("existing Vite application owner handoff", () => {
     const persisted = makeMemoryStorage();
     let previous: ViteReactApplication | undefined;
     let current: ViteReactApplication | undefined;
+
     try {
       previous = await startViteReactApplication({
         rpcUrl: server.rpcUrl,
@@ -127,9 +140,11 @@ describe("existing Vite application owner handoff", () => {
       );
       captured.persistDirectory();
       const streamOptions = captured.rpcQuery.diagnostics.stream.liveOptions();
+
       const streaming = captured.queryClient
         .query(streamOptions)
         .catch(() => null);
+
       await vi.waitFor(() => {
         expect({
           snapshots: persisted.values.size,
@@ -138,17 +153,20 @@ describe("existing Vite application owner handoff", () => {
           }),
         }).toStrictEqual({ snapshots: 1, fetching: 1 });
       });
+
       const mutation = new MutationObserver(captured.queryClient, {
         ...captured.rpcQuery.users.create.mutationOptions(),
         onSuccess: async (user) => {
           await Effect.runPromise(Deferred.succeed(callbackEntered, true));
           await Effect.runPromise(Deferred.await(releaseCallback));
+
           if (captured.isActive()) {
             captured.queryClient.setQueryData(
               captured.rpcQuery.users.get.queryKey({ input: { id: user.id } }),
               user
             );
           }
+
           await captured.invalidateUsers();
           captured.persistDirectory();
         },
@@ -157,6 +175,7 @@ describe("existing Vite application owner handoff", () => {
           captured.persistDirectory();
         },
       });
+
       const writing = mutation.mutate({ name: "Completed before handoff" });
       await Effect.runPromise(Deferred.await(callbackEntered));
       await captured.dispose();
@@ -182,9 +201,11 @@ describe("existing Vite application owner handoff", () => {
       expect(current.httpQuery.key()).not.toStrictEqual(
         captured.httpQuery.key()
       );
+
       const users = await current.queryClient.query(
         current.rpcQuery.users.list.queryOptions()
       );
+
       const completedName = users.at(-1)?.name;
       const newKey = current.rpcQuery.users.list.queryKey();
       current.persistDirectory();
@@ -217,12 +238,14 @@ describe("existing Vite application owner handoff", () => {
     const entered = Deferred.makeUnsafe<boolean>();
     const release = Deferred.makeUnsafe<boolean>();
     let application: ViteReactApplication | undefined;
+
     try {
       application = await startViteReactApplication({
         rpcUrl: server.rpcUrl,
         identity,
       });
       let downstreamCalls = 0;
+
       const trackedHttp = configureUtils(application.httpQuery, {
         metadata: {
           interceptors: [
@@ -231,20 +254,26 @@ describe("existing Vite application owner handoff", () => {
               const result = await execute();
               await Effect.runPromise(Deferred.succeed(entered, true));
               await Effect.runPromise(Deferred.await(release));
+
               return result;
             },
           ],
         },
       });
+
       const inFlight = application.queryClient
         .query(trackedHttp.users.list.metadataOptions())
         .catch(() => null);
+
       await Effect.runPromise(Deferred.await(entered));
       let disposed = false;
+
       const disposal = application.dispose().then(() => {
         disposed = true;
+
         return disposed;
       });
+
       await vi.waitFor(() => {
         expect(application?.isActive()).toBe(false);
       });

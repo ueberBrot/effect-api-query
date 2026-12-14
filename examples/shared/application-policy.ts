@@ -30,7 +30,9 @@ export const applicationQueries = (
     client,
     keyPrefix: ["policy-app"],
   });
+
   const configured = configureUtils(base, applicationPolicy);
+
   const create = configureUtils(configured.users.create, {
     mutation: {
       callbacks: "compose",
@@ -47,6 +49,7 @@ export const applicationQueries = (
       },
     },
   });
+
   return {
     rpc: configured,
     selectedUser: (id: number) =>

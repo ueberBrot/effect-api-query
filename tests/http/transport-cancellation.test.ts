@@ -40,18 +40,23 @@ describe("HTTP transport cancellation", () => {
           const runSync = Effect.runSyncWith(context);
           const runExit = Effect.runPromiseExitWith(context);
           const paths: string[] = [];
+
           const server = createServer((request, response) => {
             paths.push(request.url ?? "");
+
             if (request.url === "/pages/0") {
               response.setHeader("content-type", "application/json");
               response.end(JSON.stringify("first"));
+
               return;
             }
+
             response.on("close", () => {
               runSync(Deferred.succeed(requestDisconnected, true));
             });
             runSync(Deferred.succeed(requestReceived, true));
           });
+
           yield* NodeHttpServer.make(() => server, {
             host: "127.0.0.1",
             port: 0,
@@ -63,27 +68,36 @@ describe("HTTP transport cancellation", () => {
             })
           );
           const address = server.address();
+
           if (address === null || Predicate.isString(address)) {
             throw new Error("Expected TCP address");
           }
+
           const queryClient = yield* makeQueryClient();
+
           const client = yield* HttpApiClient.make(Api, {
             baseUrl: `http://127.0.0.1:${address.port}`,
           }).pipe(Effect.provide(FetchHttpClient.layer));
+
           let requestSignal: AbortSignal | undefined;
+
           const runPromiseExit: RunPromiseExit = async (effect, options) => {
             requestSignal = options?.signal;
             const exit = await runExit(effect, options);
+
             if (Exit.isFailure(exit)) {
               runSync(Deferred.succeed(interruption, exit.cause));
             }
+
             return exit;
           };
+
           const utils = createHttpApiQueryUtils(Api, {
             client,
             keyPrefix: ["test"],
             runtime: runPromiseExit,
           });
+
           const pending =
             mode === "query"
               ? queryClient.query(
@@ -99,6 +113,7 @@ describe("HTTP transport cancellation", () => {
                   }),
                   pages: 2,
                 });
+
           const result = captureFailure(pending);
           yield* Deferred.await(requestReceived);
           expect(requestSignal?.aborted).toBe(false);

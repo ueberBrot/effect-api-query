@@ -62,6 +62,7 @@ const makeServer = (gate: Gate, events: string[]) =>
           Effect.andThen(
             Effect.sync(() => {
               events.push("renamed");
+
               return id;
             })
           )
@@ -105,6 +106,7 @@ const makeHttpUtils = (gate: Gate) =>
           Effect.runSync(enter(gate));
         },
       });
+
       return await Promise.resolve(
         new Response(body, {
           headers: { "content-type": "text/event-stream" },
@@ -120,11 +122,13 @@ const setup = () => {
   const events: string[] = [];
   const server = makeServer(gate, events);
   servers.push(server);
+
   return { gate, events, rpc: makeUtils(server, events) };
 };
 
 const disposedCode = async (execution: Promise<unknown>) => {
   const defect = dieDefect(await captureFailure(execution));
+
   return defect instanceof Error && "code" in defect ? defect.code : undefined;
 };
 
@@ -140,16 +144,20 @@ describe("draining dispose", () => {
   it("finishes an in-flight mutation before closing the runtime", async () => {
     const { gate, events, rpc } = setup();
     const queryClient = new QueryClient();
+
     const rename = new MutationObserver(
       queryClient,
       rpc.accounts.rename.mutationOptions()
     );
+
     const renamed = captureFailure(rename.mutate({ id: 7 }));
     await awaitEntered(gate);
+
     const disposed = (async () => {
       await rpc.dispose();
       events.push("disposed");
     })();
+
     await expect(
       disposedCode(rpc.accounts.read.call({ input: { id: 1 } }))
     ).resolves.toBe("UtilsDisposed");
@@ -173,9 +181,11 @@ describe("draining dispose", () => {
 
   it("interrupts in-flight mutations after timeoutMs", async () => {
     const { gate, events, rpc } = setup();
+
     const called = captureFailure(
       rpc.accounts.rename.call({ input: { id: 9 } })
     );
+
     await awaitEntered(gate);
     await rpc.dispose({ timeoutMs: 5 });
     const cause = getExecutionCause(await called);
@@ -214,12 +224,14 @@ describe("draining dispose", () => {
   it("interrupts a running query", async () => {
     const { gate, rpc } = setup();
     const queryClient = new QueryClient();
+
     const read = captureFailure(
       queryClient.query({
         ...rpc.accounts.read.queryOptions({ input: { id: 1 } }),
         retry: false,
       })
     );
+
     await awaitEntered(gate);
     await rpc.dispose();
     const cause = getExecutionCause(await read);
@@ -229,9 +241,11 @@ describe("draining dispose", () => {
   it("interrupts a running stream", async () => {
     const { gate, rpc } = setup();
     const queryClient = new QueryClient();
+
     const watch = captureFailure(
       queryClient.query({ ...rpc.accounts.watch.liveOptions(), retry: false })
     );
+
     await awaitEntered(gate);
     await rpc.dispose();
     const cause = getExecutionCause(await watch);
@@ -244,6 +258,7 @@ describe("draining dispose", () => {
       const gate = makeGate();
       const http = makeHttpUtils(gate);
       const queryClient = new QueryClient();
+
       const watch = captureFailure(
         view === "live"
           ? queryClient.query({
@@ -255,6 +270,7 @@ describe("draining dispose", () => {
               retry: false,
             })
       );
+
       await awaitEntered(gate);
       await http.dispose();
       const cause = getExecutionCause(await watch);

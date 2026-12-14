@@ -4,7 +4,7 @@ import {
   QueryObserver,
 } from "@tanstack/query-core";
 import type { Cause } from "effect";
-import { Context, Effect, Exit, Layer, Option, Schema } from "effect";
+import { Effect, Exit, Layer, Schema } from "effect";
 import {
   HttpClient,
   HttpClientError,
@@ -30,7 +30,10 @@ import type { RunPromiseExit } from "#effect-api-query";
 import { prepareInput } from "#effect-api-query/advanced";
 
 import { captureFailure } from "../fixtures/async";
+import { Authorization } from "../fixtures/http-authorization";
 import { makeStubHttpClient } from "../fixtures/http-client";
+import { Credentials } from "../fixtures/http-credentials";
+import { runWithErrorTranslation } from "../fixtures/http-error-translation";
 
 const BufferedApi = HttpApi.make("buffered").add(
   HttpApiGroup.make("responses").add(
@@ -47,11 +50,6 @@ const BufferedApi = HttpApi.make("buffered").add(
     })
   )
 );
-
-class Credentials extends Context.Service<
-  Credentials,
-  { readonly token: string }
->()("HttpExecution/Credentials") {}
 
 class Authentication extends HttpApiMiddleware.Service<Authentication>()(
   "HttpExecution/Authentication",
@@ -82,6 +80,7 @@ const makeFailureClient = async (
       baseUrl: "https://example.test",
       httpClient: HttpClient.make((request) => {
         requests.push(request);
+
         if (request.url.endsWith("/transport")) {
           return Effect.fail(
             new HttpClientError.HttpClientError({
@@ -92,6 +91,7 @@ const makeFailureClient = async (
             })
           );
         }
+
         if (request.url.endsWith("/declared")) {
           return Effect.succeed(
             HttpClientResponse.fromWeb(
@@ -103,6 +103,7 @@ const makeFailureClient = async (
             )
           );
         }
+
         if (request.url.endsWith("/decode")) {
           return Effect.succeed(
             HttpClientResponse.fromWeb(
@@ -111,6 +112,7 @@ const makeFailureClient = async (
             )
           );
         }
+
         if (request.url.endsWith("/malformed-error")) {
           return Effect.succeed(
             HttpClientResponse.fromWeb(
@@ -122,6 +124,7 @@ const makeFailureClient = async (
             )
           );
         }
+
         if (request.url.endsWith("/status")) {
           return Effect.succeed(
             HttpClientResponse.fromWeb(
@@ -132,6 +135,7 @@ const makeFailureClient = async (
             )
           );
         }
+
         return Effect.succeed(
           HttpClientResponse.fromWeb(request, Response.json("42"))
         );
@@ -145,12 +149,15 @@ const makeFailureClient = async (
             next,
           }) {
             const credentials = yield* Credentials;
+
             if (request.url.endsWith("/defect")) {
               return yield* Effect.die(middlewareDefect);
             }
+
             if (request.url.endsWith("/interrupt")) {
               return yield* Effect.interrupt;
             }
+
             return yield* next(
               HttpClientRequest.bearerToken(request, credentials.token)
             );
@@ -199,13 +206,17 @@ describe("HTTP execution", () => {
         })
       )
     );
+
     const readyClient = await Effect.runPromise(
       makeStubHttpClient(api, (request) => Response.json(request.url))
     );
+
     interface Receiver {
       readonly delegate: typeof readyClient.grouped.read;
     }
+
     const receivers: Receiver[] = [];
+
     const grouped = {
       delegate: readyClient.grouped.read,
       read<Mode extends HttpApiEndpoint.ClientResponseMode>(
@@ -216,9 +227,11 @@ describe("HTTP execution", () => {
         }
       ) {
         receivers.push(this);
+
         return this.delegate<Mode>(request);
       },
     };
+
     const client = {
       grouped,
       delegate: readyClient.readRoot,
@@ -230,17 +243,22 @@ describe("HTTP execution", () => {
         }
       ) {
         receivers.push(this);
+
         return this.delegate<Mode>(request);
       },
     } satisfies HttpApiClient.ForApi<typeof api> & Receiver;
+
     const utils = createHttpApiQueryUtils(api, { client, keyPrefix: ["test"] });
     const queryClient = new QueryClient();
+
     const input = Object.defineProperty({ params: { id: "query" } }, "params", {
       enumerable: false,
       get: () => ({ id: "query" }),
     });
+
     const mutationInput = { params: { id: "mutation" } };
     Object.defineProperty(mutationInput, "params", { enumerable: false });
+
     try {
       await expect(
         queryClient.query(utils.grouped.read.queryOptions({ input }))
@@ -265,25 +283,6 @@ describe("HTTP execution", () => {
   });
 
   it("uses the caller runner to decode serviceful middleware error responses", async () => {
-    class ErrorTranslation extends Context.Service<
-      ErrorTranslation,
-      { readonly prefix: string }
-    >()("HttpExecution/ErrorTranslation") {}
-    const errorSchema = Schema.String.pipe(
-      Schema.middlewareDecoding<Schema.String, ErrorTranslation>(
-        Effect.fn("ErrorTranslation.decode")(function* translateError(decode) {
-          const translation = yield* ErrorTranslation;
-          return (yield* decode).pipe(
-            Option.map((value) => `${translation.prefix}${value}`)
-          );
-        })
-      ),
-      HttpApiSchema.status("Forbidden")
-    );
-    class Authorization extends HttpApiMiddleware.Service<Authorization>()(
-      "HttpExecution/Authorization",
-      { error: errorSchema }
-    ) {}
     const api = HttpApi.make("translation").add(
       HttpApiGroup.make("account").add(
         HttpApiEndpoint.get("read", "/account", {
@@ -291,27 +290,21 @@ describe("HTTP execution", () => {
         }).middleware(Authorization)
       )
     );
+
     const client = await Effect.runPromise(
       makeStubHttpClient(api, () =>
         Response.json("denied", { status: HttpStatus.fromLiteral("Forbidden") })
       )
     );
-    const runPromiseExit: RunPromiseExit<ErrorTranslation> = async (
-      effect,
-      options
-    ) =>
-      await Effect.runPromiseExit(
-        effect.pipe(
-          Effect.provideService(ErrorTranslation, { prefix: "translated: " })
-        ),
-        options
-      );
+
     const utils = createHttpApiQueryUtils(api, {
       client,
       keyPrefix: ["test"],
-      runtime: runPromiseExit,
+      runtime: runWithErrorTranslation,
     });
+
     const queryClient = new QueryClient();
+
     try {
       await expect(
         queryClient.query(utils.account.read.queryOptions())
@@ -334,19 +327,24 @@ describe("HTTP execution", () => {
               headers: { "content-type": "text/plain" },
             });
           }
+
           if (request.url.endsWith("/bytes")) {
             return new Response(new Uint8Array([0, 128, 255]), {
               headers: { "content-type": "application/octet-stream" },
             });
           }
+
           return Response.json("42", { headers: { "x-version": "7" } });
         })
       );
+
       const utils = createHttpApiQueryUtils(BufferedApi, {
         client,
         keyPrefix: ["test"],
       });
+
       const queryClient = new QueryClient();
+
       try {
         const text =
           operation === "query"
@@ -355,7 +353,9 @@ describe("HTTP execution", () => {
                 queryClient,
                 utils.responses.text.mutationOptions()
               ).mutate();
+
         await expect(text).resolves.toBe("hello");
+
         const bytes =
           operation === "query"
             ? queryClient.query(utils.responses.bytes.queryOptions())
@@ -363,13 +363,16 @@ describe("HTTP execution", () => {
                 queryClient,
                 utils.responses.bytes.mutationOptions()
               ).mutate();
+
         await expect(bytes).resolves.toStrictEqual(
           new Uint8Array([0, 128, 255])
         );
+
         const expectedHeaders = HttpApiSchema.withHeaders({
           body: 42,
           headers: { "x-version": 7 },
         });
+
         const headers =
           operation === "query"
             ? queryClient.query(utils.responses.headers.queryOptions())
@@ -377,6 +380,7 @@ describe("HTTP execution", () => {
                 queryClient,
                 utils.responses.headers.mutationOptions()
               ).mutate();
+
         await expect(headers).resolves.toStrictEqual(expectedHeaders);
       } finally {
         queryClient.clear();
@@ -431,25 +435,32 @@ describe("HTTP execution", () => {
     async (scenario, reasons) => {
       const client = await makeFailureClient([]);
       let originalCause: Cause.Cause<unknown> | undefined;
+
       const runPromiseExit: RunPromiseExit = async (effect, options) => {
         const exit = await Effect.runPromiseExit(effect, options);
+
         if (Exit.isFailure(exit)) {
           originalCause = exit.cause;
         }
+
         return exit;
       };
+
       const utils = createHttpApiQueryUtils(FailureApi, {
         client,
         keyPrefix: ["test"],
         runtime: runPromiseExit,
       });
+
       const queryClient = new QueryClient({
         defaultOptions: {
           queries: { retry: false },
           mutations: { retry: false },
         },
       });
+
       const input = { params: { scenario } };
+
       try {
         for (const operation of ["query", "mutation"] as const) {
           /* oxlint-disable eslint/no-await-in-loop */
@@ -461,11 +472,14 @@ describe("HTTP execution", () => {
                   utils.actions.read.mutationOptions()
                 ).mutate(input)
           );
+
           /* oxlint-enable eslint/no-await-in-loop */
           expect(error).toBeInstanceOf(EffectHttpApiQueryError);
+
           if (!(error instanceof EffectHttpApiQueryError)) {
             throw error;
           }
+
           expect(error.cause).toBe(originalCause);
           expect(error.cause.reasons).toMatchObject(reasons);
           expect(error).toMatchObject({
@@ -495,17 +509,22 @@ describe("HTTP execution", () => {
     const requests: HttpClientRequest.HttpClientRequest[] = [];
     const client = await makeFailureClient(requests);
     const runnerOptions: ({ readonly signal?: AbortSignal } | undefined)[] = [];
+
     const runPromiseExit: RunPromiseExit = async (effect, options) => {
       runnerOptions.push(options);
+
       return await Effect.runPromiseExit(effect, options);
     };
+
     const utils = createHttpApiQueryUtils(FailureApi, {
       client,
       keyPrefix: ["test"],
       runtime: runPromiseExit,
     });
+
     const queryClient = new QueryClient();
     const input = { params: { scenario: "success" } };
+
     try {
       await expect(
         queryClient.query(utils.actions.read.queryOptions({ input }))
@@ -529,13 +548,16 @@ describe("HTTP execution", () => {
   it("passes runner rejections through for queries and mutations", async () => {
     const client = await makeFailureClient([]);
     const rejection = new Error("runner rejected");
+
     const utils = createHttpApiQueryUtils(FailureApi, {
       client,
       keyPrefix: ["test"],
       runtime: async (): Promise<never> => await Promise.reject(rejection),
     });
+
     const queryClient = new QueryClient();
     const input = { params: { scenario: "success" } };
+
     try {
       await expect(
         queryClient.query(utils.actions.read.queryOptions({ input }))
@@ -555,12 +577,15 @@ describe("HTTP execution", () => {
     "passes mutation %s callback failures through unchanged",
     async (lifecycle) => {
       const client = await makeFailureClient([]);
+
       const utils = createHttpApiQueryUtils(FailureApi, {
         client,
         keyPrefix: ["test"],
       });
+
       const queryClient = new QueryClient();
       const rejection = new Error(`${lifecycle} failed`);
+
       const mutation = new MutationObserver(
         queryClient,
         utils.actions.read.mutationOptions({
@@ -569,6 +594,7 @@ describe("HTTP execution", () => {
           },
         })
       );
+
       try {
         await expect(
           mutation.mutate({ params: { scenario: "success" } })
@@ -581,20 +607,25 @@ describe("HTTP execution", () => {
 
   it("leaves query selector errors to TanStack while caching the decoded response", async () => {
     const client = await makeFailureClient([]);
+
     const utils = createHttpApiQueryUtils(FailureApi, {
       client,
       keyPrefix: ["test"],
     });
+
     const queryClient = new QueryClient();
     const rejection = new Error("selection failed");
+
     const options = utils.actions.read.queryOptions({
       input: { params: { scenario: "success" } },
       select: () => {
         throw rejection;
       },
     });
+
     const observer = new QueryObserver(queryClient, options);
     const unsubscribe = observer.subscribe(() => {});
+
     try {
       const result = await observer.refetch();
       expect(result.error).toBe(rejection);
@@ -613,10 +644,13 @@ describe("HTTP execution", () => {
         })
       )
     );
+
     const baseClient = await Effect.runPromise(
       makeStubHttpClient(api, () => Response.json("bound-receiver"))
     );
+
     let observedReceiver: unknown;
+
     const items = {
       read: Object.assign(
         new Proxy(baseClient.items.read, {
@@ -626,17 +660,21 @@ describe("HTTP execution", () => {
             argArray: Parameters<typeof baseClient.items.read>
           ) {
             observedReceiver = thisArg;
+
             return target(...argArray);
           },
         }),
         { call: "wrapper metadata" }
       ),
     };
+
     const utils = createHttpApiQueryUtils(api, {
       client: { items },
       keyPrefix: ["receiver"],
     });
+
     const queryClient = new QueryClient();
+
     try {
       const value = await queryClient.query(utils.items.read.queryOptions());
       expect(value).toBe("bound-receiver");

@@ -19,9 +19,11 @@ const makeCache = async (
   owner = identity
 ) => {
   const prefix = ownerKeyPrefix(owner);
+
   const lifecycle = await acquireQueryOwner(
     async () => await Promise.resolve(null)
   );
+
   return {
     queryClient: lifecycle.queryClient,
     ...makeOwnerCache({
@@ -49,12 +51,15 @@ describe("application private cache owner", () => {
     expect(stored.values.size).toBe(1);
     const entered = Deferred.makeUnsafe<boolean>();
     const release = Deferred.makeUnsafe<number>();
+
     const mutation = new MutationObserver(queryClient, {
       mutationFn: async () => {
         await Effect.runPromise(Deferred.succeed(entered, true));
+
         return await Effect.runPromise(Deferred.await(release));
       },
     });
+
     const result = mutation.mutate();
     await Effect.runPromise(Deferred.await(entered));
     owner.persistDirectory();
@@ -102,6 +107,7 @@ describe("application private cache owner", () => {
     const storage = makeMemoryStorage();
     const owner = await makeCache(storage);
     const key = [...ownerKeyPrefix(identity), "rpc", "users", "list", "query"];
+
     const rows = Array.from(
       { length: directoryLimits.previewSize + 1 },
       (_, index) => ({
@@ -111,6 +117,7 @@ describe("application private cache owner", () => {
         locale: "en",
       })
     );
+
     storage.setItem(
       `effect-api-query:directory:${JSON.stringify(ownerKeyPrefix(identity))}`,
       JSON.stringify({
@@ -120,6 +127,7 @@ describe("application private cache owner", () => {
         directories: [{ adapter: "rpc", data: rows }],
       })
     );
+
     try {
       expect(owner.restoreDirectory()).toBe(true);
       expect({
@@ -145,9 +153,11 @@ describe("application private cache owner", () => {
     original.persistDirectory();
     const [saved] = [...storage.values.entries()];
     expect(saved).toBeDefined();
+
     if (saved === undefined) {
       throw new Error("Expected a persisted directory");
     }
+
     const [storageKey, json] = saved;
     const restored = await makeCache(storage);
     const { queryClient: browser } = restored;
@@ -156,6 +166,7 @@ describe("application private cache owner", () => {
       { id: 1, revision: "user-1", name: "Ada", locale: "en" },
     ]);
     browser.clear();
+
     const snapshot = {
       identity,
       schemaVersion: 2,
@@ -167,6 +178,7 @@ describe("application private cache owner", () => {
         },
       ],
     };
+
     for (const incompatible of [
       { ...snapshot, identity: { ...identity, tenantId: "team-b" } },
       { ...snapshot, identity: { ...identity, permissionGeneration: 8 } },
@@ -188,11 +200,14 @@ describe("application private cache owner", () => {
       expect(browser.getQueryCache().getAll()).toHaveLength(0);
       expect(storage.getItem(storageKey)).toBeNull();
     }
+
     storage.setItem(storageKey, json);
+
     const other = await makeCache(storage, {
       ...identity,
       tenantId: "team-b",
     });
+
     expect(other.restoreDirectory()).toBe(false);
     expect(storage.getItem(storageKey)).toBe(json);
     await Promise.all([original.retire(), restored.retire(), other.retire()]);

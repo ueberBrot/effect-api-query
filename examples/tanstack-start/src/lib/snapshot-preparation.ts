@@ -25,10 +25,12 @@ export const makeSnapshotPreparation = (
   services: SnapshotPreparation
 ): SnapshotCodecs => {
   const paths = { "users.page": { infinite: { pageParam: Schema.Int } } };
+
   const registry = createHydrationRegistry([
     createContractHydrationRegistry(exampleRpcGroup, { keyPrefix, paths }),
     createContractHydrationRegistry(exampleHttpApi, { keyPrefix, paths }),
   ]);
+
   return {
     encode: async (queries) =>
       await runPreparation(

@@ -36,6 +36,7 @@ const OptimisticUsers = ({
   const users = useQuery(
     application.rpcQuery.users.list.queryOptions({ staleTime: Infinity })
   );
+
   return (
     <>
       <CreateUserForm application={application} />
@@ -54,9 +55,11 @@ describe("plain Vite React integration", () => {
 
   beforeEach(async () => {
     serverScope = await Effect.runPromise(Scope.make());
+
     const server = await Effect.runPromise(
       startExampleRpcServer().pipe(Scope.provide(serverScope))
     );
+
     application = await startViteReactApplication({ rpcUrl: server.rpcUrl });
     render(<ViteReactExample application={application} />);
   });
@@ -64,6 +67,7 @@ describe("plain Vite React integration", () => {
   afterEach(async () => {
     cleanup();
     await application?.dispose();
+
     if (serverScope !== undefined) {
       await Effect.runPromise(Scope.close(serverScope, Exit.void));
     }
@@ -148,12 +152,14 @@ describe("plain Vite React integration", () => {
     cleanup();
     const fixture = await Effect.runPromise(makeControlledUserWrites());
     const owned = fixture.application;
+
     const ada = new User({
       id: 1,
       revision: "user-1",
       name: "Ada",
       locale: "en",
     });
+
     fixture.seed([ada]);
     owned.queryClient.setQueryData(owned.rpcQuery.users.list.queryKey(), [ada]);
     render(
@@ -161,6 +167,7 @@ describe("plain Vite React integration", () => {
         <OptimisticUsers application={owned} />
       </QueryClientProvider>
     );
+
     try {
       fireEvent.click(screen.getByRole("button", { name: "Delete Ada" }));
       const deletion = await fixture.nextDelete();
@@ -204,6 +211,7 @@ describe("featured user", () => {
         defaultOptions: { queries: { staleTime: Infinity, retry: false } },
       })
     );
+
     const list = application.rpcQuery.users.list.queryKey();
     application.queryClient.setQueryData(list, [
       new User({ id: 1, revision: "missing", name: "Missing", locale: "en" }),
@@ -213,6 +221,7 @@ describe("featured user", () => {
         <QueriesSection application={application} />
       </QueryClientProvider>
     );
+
     try {
       await expect(
         screen.findByText("Featured user unavailable.")
@@ -241,6 +250,7 @@ describe("HTTP user selection", () => {
     const deleted = Deferred.makeUnsafe<boolean>();
     const release = Deferred.makeUnsafe<boolean>();
     let application: ViteReactApplication | undefined;
+
     try {
       const owned = await startViteReactApplication({
         rpcUrl: server.rpcUrl,
@@ -248,21 +258,27 @@ describe("HTTP user selection", () => {
           if (init?.method !== "DELETE") {
             return await fetch(input, init);
           }
+
           const headers = new Headers(init.headers);
           headers.set("authorization", `Bearer ${writeToken}`);
           const response = await fetch(input, { ...init, headers });
           Deferred.doneUnsafe(deleted, Effect.succeed(response.ok));
           await Effect.runPromise(Deferred.await(release));
+
           return response;
         },
       });
+
       application = owned;
+
       const [previous] = await Effect.runPromise(
         seed({ users: [new SeedUser({ name: "Ada" })] })
       );
+
       if (previous === undefined) {
         throw new Error("Expected a seeded user");
       }
+
       render(
         <QueryClientProvider client={owned.queryClient}>
           <HttpSection application={owned} />
@@ -279,12 +295,15 @@ describe("HTTP user selection", () => {
           Deferred.await(deleted).pipe(Effect.timeout("3 seconds"))
         )
       ).resolves.toBe(true);
+
       const [replacement] = await Effect.runPromise(
         seed({ users: [new SeedUser({ name: "Grace" })] })
       );
+
       if (replacement === undefined) {
         throw new Error("Expected a replacement user");
       }
+
       fireEvent.click(
         screen.getByRole("button", { name: "Invalidate HTTP user queries" })
       );
@@ -318,6 +337,7 @@ describe("cancellable command status", () => {
       const finishStart = Deferred.makeUnsafe<boolean>();
       const deliverReservation = Deferred.makeUnsafe<null>();
       let statusReads = 0;
+
       const { application } = await Effect.runPromise(
         makeControlledUserWrites(undefined, {
           start: ({ operationId }) =>
@@ -331,24 +351,29 @@ describe("cancellable command status", () => {
           status: ({ operationId }) =>
             Effect.suspend(() => {
               statusReads += 1;
+
               if (statusReads === 2) {
                 return Deferred.await(deliverReservation);
               }
+
               return Effect.succeed(
                 statusReads === 1 ? null : completedCommandStatus(operationId)
               );
             }),
         })
       );
+
       try {
         render(
           <QueryClientProvider client={application.queryClient}>
             <CommandsSection application={application} />
           </QueryClientProvider>
         );
+
         const command = within(
           screen.getByRole("region", { name: "Command 1" })
         );
+
         fireEvent.click(command.getByRole("button", { name: "Start command" }));
         await waitFor(() => {
           expect(statusReads).toBe(2);
@@ -360,6 +385,7 @@ describe("cancellable command status", () => {
             queryKey: application.rpcQuery.commands.status.key(),
             exact: false,
           });
+
           expect(query?.state.isInvalidated).toBe(true);
         });
         await Effect.runPromise(Deferred.succeed(deliverReservation, null));

@@ -21,15 +21,19 @@ export const serveSocketGroup = Effect.fn("serveSocketGroup")(
       port: 0,
       disablePreemptiveShutdown: true,
     });
+
     if (server.address._tag === "UnixPathAddress") {
       return yield* Effect.die(new Error("Expected TCP address"));
     }
+
     const app = yield* RpcServer.toHttpEffectWebsocket(socketGroup).pipe(
       Effect.provide(
         Layer.merge(socketGroup.toLayer(handlers), RpcSerialization.layerJson)
       )
     );
+
     yield* server.serve(app);
+
     return `ws://127.0.0.1:${String(server.address.port)}/rpc`;
   }
 );

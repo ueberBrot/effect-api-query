@@ -11,6 +11,7 @@ export const EffectErrorDetails = ({
   readonly error: unknown;
 }) => {
   const description = describeEffectError(error);
+
   return description === undefined ? null : (
     <p
       className={

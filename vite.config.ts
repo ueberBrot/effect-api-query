@@ -16,6 +16,7 @@ import tsconfig from "./tsconfig.json" with { type: "json" };
 
 const tsrs = `tsrs@${currentCompiler.engineVersion}`;
 const tsrsLint = `--tsrs-lint=${currentCompiler.engineVersion}`;
+
 const ignoredPaths = [
   ".agents/**",
   ".artifacts/**",
@@ -38,7 +39,9 @@ const unstableApiFiles = tsconfig.compilerOptions.plugins
     (override) => override.options.diagnosticSeverity.unstableApiUsage === "off"
   )
   .flatMap((override) => override.include);
+
 const testFiles = ["tests/**/*.test.{ts,tsx}", "examples/**/*.test.{ts,tsx}"];
+
 const effectTestBlocks = [
   "it.effect",
   "it.live",
@@ -47,6 +50,7 @@ const effectTestBlocks = [
   "it.effect.each",
   "it.live.each",
 ];
+
 const propertyTestBlocks = ["it.prop", "it.effect.prop"];
 const applicationBuildTasks = ["vite-react-build", "tanstack-start-build"];
 
@@ -101,6 +105,7 @@ export default defineConfig({
     },
   },
   lint: {
+    categories: { correctness: "error", perf: "error", pedantic: "error" },
     extends: [
       ultraciteCore,
       ultraciteTanstack,
@@ -130,17 +135,15 @@ export default defineConfig({
       "apps/docs/**/*.astro",
     ],
     options: {
+      reportUnusedDisableDirectives: "error",
       typeAware: true,
       typeCheck: true,
     },
     rules: {
-      "anti-slop/require-readable-spacing": "off",
       "typescript/consistent-type-assertions": [
         "error",
         { assertionStyle: "never" },
       ],
-      "effecttsgo/any-unknown-in-error-context": "error",
-      "effecttsgo/unsafe-effect-type-assertion": "error",
       "repo/no-comments": [
         "error",
         {
@@ -149,29 +152,6 @@ export default defineConfig({
       ],
     },
     overrides: [
-      {
-        files: ["examples/shared/http-workflows/sharing.ts"],
-        rules: {
-          "anti-slop/no-unknown-parameters": "off",
-          "anti-slop/no-unknown-returns": "off",
-        },
-      },
-      {
-        files: ["examples/contracts/src/workflows.ts"],
-        rules: {
-          "eslint/max-classes-per-file": ["error", 6],
-          "unicorn/throw-new-error": "off",
-        },
-      },
-      {
-        files: [
-          "scripts/resolve-docs-release.mts",
-          "scripts/verify-docs-version.mts",
-        ],
-        rules: {
-          "anti-slop/no-runtime-typeof": "off",
-        },
-      },
       {
         files: [
           "src/**/*.{ts,tsx}",
@@ -202,43 +182,43 @@ export default defineConfig({
       },
       {
         files: [
-          "src/core/operation.ts",
-          "src/core/utility-tree.ts",
-          "src/core/metadata-query.ts",
-          "src/core/schema-structural-sharing.ts",
-          "src/core/configure-utils.ts",
           "src/core/contract-hydration.ts",
+          "src/core/metadata-query.ts",
+          "src/core/operation.ts",
           "src/core/reactivity-invalidation.ts",
+          "src/core/schema-structural-sharing.ts",
+          "src/core/utility-tree.ts",
         ],
-        rules: {
-          "anti-slop/no-unknown-parameters": "off",
-          "anti-slop/no-unknown-returns": "off",
-          "anti-slop/no-unsafe-dictionary-type": "off",
-        },
+        rules: { "anti-slop/no-unknown-parameters": "off" },
       },
       {
-        files: ["src/core/inference.ts"],
+        files: [
+          "src/core/configure-utils.ts",
+          "src/core/inference.ts",
+          "src/core/metadata-query.ts",
+          "src/core/operation.ts",
+          "src/core/schema-structural-sharing.ts",
+        ],
         rules: { "anti-slop/no-unknown-returns": "off" },
+      },
+      {
+        files: [
+          "src/core/contract-hydration.ts",
+          "src/core/schema-structural-sharing.ts",
+        ],
+        rules: { "anti-slop/no-unsafe-dictionary-type": "off" },
+      },
+      {
+        files: ["src/core/types.ts", "src/http/types.ts"],
+        rules: { "typescript/consistent-type-definitions": "off" },
       },
       {
         files: [
           "src/core/types.ts",
           "src/core/inference.ts",
           "src/http/types.ts",
-          "src/rpc/types.ts",
         ],
         rules: { "typescript/no-invalid-void-type": "off" },
-      },
-      {
-        files: ["src/http/types.ts", "src/rpc/types.ts"],
-        rules: { "typescript/no-redundant-type-constituents": "off" },
-      },
-      {
-        files: ["src/core/types.ts", "src/http/types.ts"],
-        rules: {
-          "typescript/consistent-type-definitions": "off",
-          "typescript/no-unnecessary-type-parameters": "off",
-        },
       },
       {
         files: ["examples/tanstack-start/**/*.{ts,tsx}"],
@@ -287,32 +267,8 @@ export default defineConfig({
         rules: ultraciteShadcn.rules ?? {},
       },
       {
-        files: ["examples/**/components/ui/**/*.{ts,tsx}"],
-        rules: {
-          "shadcn/no-arbitrary-values": "off",
-          "shadcn/no-restyle": "off",
-          "shadcn/require-static-classes": "off",
-        },
-      },
-      {
         files: unstableApiFiles,
         rules: { "effecttsgo/unstable-api-usage": "off" },
-      },
-      {
-        files: ["src/http/errors.ts", "src/rpc/errors.ts"],
-        rules: { "eslint/max-classes-per-file": ["error", 4] },
-      },
-      {
-        files: ["tests/rpc/create-utils-configuration.test.ts"],
-        rules: { "eslint/max-classes-per-file": ["error", 2] },
-      },
-      {
-        files: ["tests/rpc/create-utils-server-local.test.ts"],
-        rules: { "eslint/max-classes-per-file": ["error", 3] },
-      },
-      {
-        files: ["tests/http/execution.test.ts"],
-        rules: { "eslint/max-classes-per-file": ["error", 4] },
       },
     ],
   },

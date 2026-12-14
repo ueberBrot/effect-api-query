@@ -10,6 +10,7 @@ export const MutationsSection = ({
   readonly application: ViteReactApplication;
 }) => {
   const { rpcQuery } = application;
+
   const voidQuery = useQuery(
     rpcQuery.diagnostics.ping.queryOptions({
       enabled: false,

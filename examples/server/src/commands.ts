@@ -22,6 +22,7 @@ const validSteps = Schema.is(CommandSteps);
 
 const ownedCommand = Effect.fnUntraced(function* (operationId: string) {
   const owner = yield* requireOperationOwnerFor(operationId);
+
   return { owner, key: operationKey(owner, operationId) };
 });
 
@@ -47,10 +48,13 @@ export const makeCommands = Effect.fn("ExampleRpc.makeCommands")(function* () {
 
   const getLiveReservation = (key: string, now: number) => {
     const reservation = reservations.get(key) ?? null;
+
     if (reservation !== null && reservation.expiresAt <= now) {
       reservations.delete(key);
+
       return null;
     }
+
     return reservation;
   };
 
@@ -65,9 +69,11 @@ export const makeCommands = Effect.fn("ExampleRpc.makeCommands")(function* () {
           orElse: () => Effect.succeed(false),
         })
       );
+
       if (cancelled) {
         return "cancelled" as const;
       }
+
       command.status = new CommandStatus({
         operationId: command.status.operationId,
         state: "running",
@@ -75,6 +81,7 @@ export const makeCommands = Effect.fn("ExampleRpc.makeCommands")(function* () {
         completedSteps: step + 1,
       });
     }
+
     return "completed" as const;
   });
 
@@ -85,6 +92,7 @@ export const makeCommands = Effect.fn("ExampleRpc.makeCommands")(function* () {
   }) {
     const { owner, key } = yield* ownedCommand(operationId);
     const now = clock.currentTimeMillisUnsafe();
+
     if (
       running.has(key) ||
       history.has(key) ||
@@ -94,11 +102,13 @@ export const makeCommands = Effect.fn("ExampleRpc.makeCommands")(function* () {
     }
 
     let ownerReservations = 0;
+
     for (const reservedKey of reservations.keys()) {
       if (getLiveReservation(reservedKey, now)?.owner === owner) {
         ownerReservations += 1;
       }
     }
+
     if (
       reservations.size >= maxPendingCommandReservations ||
       ownerReservations >= maxPendingCommandReservationsPerOwner
@@ -111,6 +121,7 @@ export const makeCommands = Effect.fn("ExampleRpc.makeCommands")(function* () {
       expiresAt: now + commandReservationTtlMs,
       cancelled: null,
     });
+
     return yield* Effect.void;
   });
 
@@ -119,25 +130,34 @@ export const makeCommands = Effect.fn("ExampleRpc.makeCommands")(function* () {
     steps,
   }: CommandPayload) {
     const { owner, key } = yield* ownedCommand(operationId);
+
     if (!validSteps(steps)) {
       return yield* Effect.fail(InvalidOperationInput.literal);
     }
+
     const active = running.get(key);
+
     if (active !== undefined) {
       return yield* Effect.interruptible(Deferred.await(active.done));
     }
+
     const terminal = history.get(key);
+
     if (terminal !== undefined) {
       return terminal;
     }
+
     const cancelled =
       getLiveReservation(key, clock.currentTimeMillisUnsafe())?.cancelled ??
       null;
+
     if (cancelled !== null) {
       reservations.delete(key);
       retainRecentEntry(history, key, cancelled);
+
       return cancelled;
     }
+
     if (!admission.tryAcquire(owner)) {
       return yield* Effect.fail(OperationCapacityExceeded.literal);
     }
@@ -153,11 +173,14 @@ export const makeCommands = Effect.fn("ExampleRpc.makeCommands")(function* () {
       cancellation: Deferred.makeUnsafe<void>(),
       done: Deferred.makeUnsafe<CommandStatus>(),
     };
+
     reservations.delete(key);
     running.set(key, command);
+
     const fiber = yield* Effect.forkIn(work(command), scope, {
       uninterruptible: false,
     });
+
     fiber.addObserver((exit) => {
       const status = new CommandStatus({
         operationId,
@@ -165,6 +188,7 @@ export const makeCommands = Effect.fn("ExampleRpc.makeCommands")(function* () {
         completedSteps: command.status.completedSteps,
         state: Exit.isSuccess(exit) ? exit.value : "cancelled",
       });
+
       running.delete(key);
       admission.release(owner);
       retainRecentEntry(history, key, status);
@@ -181,27 +205,35 @@ export const makeCommands = Effect.fn("ExampleRpc.makeCommands")(function* () {
   }) {
     const { key } = yield* ownedCommand(operationId);
     const active = running.get(key);
+
     if (active !== undefined) {
       yield* Deferred.done(active.cancellation, Exit.void);
+
       return yield* Effect.interruptible(Deferred.await(active.done));
     }
+
     const terminal = history.get(key);
+
     if (terminal !== undefined) {
       return terminal;
     }
+
     const reservation = getLiveReservation(
       key,
       clock.currentTimeMillisUnsafe()
     );
+
     if (reservation === null) {
       return yield* Effect.fail(OperationNotFound.literal);
     }
+
     reservation.cancelled ??= new CommandStatus({
       operationId,
       state: "cancelled",
       completedSteps: 0,
       totalSteps: 0,
     });
+
     return reservation.cancelled;
   }, Effect.uninterruptible);
 
@@ -212,13 +244,16 @@ export const makeCommands = Effect.fn("ExampleRpc.makeCommands")(function* () {
   }) {
     const { key } = yield* ownedCommand(operationId);
     const current = running.get(key)?.status ?? history.get(key);
+
     if (current !== undefined) {
       return current;
     }
+
     const reservation = getLiveReservation(
       key,
       clock.currentTimeMillisUnsafe()
     );
+
     return reservation === null
       ? yield* Effect.fail(OperationNotFound.literal)
       : reservation.cancelled;
@@ -229,6 +264,7 @@ export const makeCommands = Effect.fn("ExampleRpc.makeCommands")(function* () {
       yield* Deferred.done(command.cancellation, Exit.void);
       yield* Deferred.await(command.done);
     }
+
     reservations.clear();
     history.clear();
   });

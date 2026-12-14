@@ -57,12 +57,15 @@ const registryMetadata = {
     },
   },
 };
+
 const metadata = JSON.stringify(registryMetadata);
+
 const validBundle = {
   mediaType: "application/vnd.dev.sigstore.bundle.v0.3+json",
   verificationMaterial: {},
   dsseEnvelope: {},
 };
+
 const validAttestations = JSON.stringify({
   attestations: [
     {
@@ -110,6 +113,7 @@ const requestUrl = (input: Parameters<typeof globalThis.fetch>[0]): string => {
   if (Predicate.isString(input)) {
     return input;
   }
+
   return input instanceof URL ? input.href : input.url;
 };
 
@@ -118,22 +122,27 @@ const createFetchFixture = (
 ): typeof globalThis.fetch =>
   vi.fn<typeof globalThis.fetch>(async (input, init) => {
     const url = requestUrl(input);
+
     if (init?.redirect !== "error") {
       throw new Error("Registry fetches must disallow redirects.");
     }
+
     if (url === metadataUrl) {
       return await Promise.resolve(new Response(options.metadata ?? metadata));
     }
+
     if (url === attestationUrl) {
       return await Promise.resolve(
         new Response(options.attestations ?? validAttestations)
       );
     }
+
     if (url === tarballUrl) {
       return await Promise.resolve(
         new Response(new Uint8Array(options.tarball ?? tarball))
       );
     }
+
     return await Promise.resolve(
       new Response("not found", { status: HttpStatus.fromLiteral("NotFound") })
     );
@@ -147,27 +156,34 @@ const runGitFixture = (
   switch (args[0] ?? "") {
     case "rev-parse": {
       const target = args.at(-1) ?? "";
+
       return target.startsWith("refs/tags/")
         ? (options.releaseRevision ?? release)
         : docs;
     }
+
     case "rev-list": {
       return `${(options.firstParents ?? [docs, release]).join("\n")}\n`;
     }
+
     case "show": {
       return args[1] === `${release}:package.json`
         ? (options.releaseManifest ?? manifest)
         : (options.docsManifest ?? manifest);
     }
+
     case "merge-base": {
       if (options.descendant === false) {
         throw new Error("The release is not an ancestor.");
       }
+
       return "";
     }
+
     case "diff": {
       return paths.map((path) => `${path}\0`).join("");
     }
+
     case "ls-tree": {
       return (
         options.tree ??
@@ -175,9 +191,11 @@ const runGitFixture = (
           `100644 blob ${docs}\tapps/docs/src/pages/package-version.json.ts\0`
       );
     }
+
     case "check-ref-format": {
       return "";
     }
+
     default: {
       throw new Error("Unexpected Git command.");
     }
@@ -194,8 +212,10 @@ const createCommandFixture = (
         if (options.ghError !== undefined) {
           throw options.ghError;
         }
+
         return options.ghOutput ?? verifiedOutput();
       }
+
       return runGitFixture(args, paths, options);
     }
   );
@@ -205,10 +225,12 @@ const createAdapters = (
   options: FixtureOptions = {}
 ) => {
   const runCommand = createCommandFixture(paths, options);
+
   const adapters: DocsReleaseAdapters = {
     fetch: options.fetch ?? createFetchFixture(options),
     runCommand,
   };
+
   return { adapters, runCommand };
 };
 
@@ -288,17 +310,21 @@ describe("automatic root publication", () => {
 
 const runVersionVerifier = (json?: string) => {
   const cwd = mkdtempSync(nodePath.join(tmpdir(), "docs-version-"));
+
   try {
     const verifier = nodePath.join(cwd, "verify-docs-version.mts");
+
     if (json !== undefined) {
       const dist = nodePath.join(cwd, "apps/docs/dist");
       mkdirSync(dist, { recursive: true });
       writeFileSync(nodePath.join(dist, "package-version.json"), json);
     }
+
     copyFileSync(
       new URL("../../scripts/verify-docs-version.mts", import.meta.url),
       verifier
     );
+
     return spawnSync(process.execPath, [verifier], {
       cwd,
       encoding: "utf-8",
@@ -463,6 +489,7 @@ describe("manual documentation revision", () => {
     const { adapters, runCommand } = createAdapters([], {
       tarball: Buffer.from("tampered-tarball", "utf-8"),
     });
+
     await expect(
       resolveDocsRelease({ DOCS_VERSION: version, DOCS_REF: "" }, adapters)
     ).rejects.toThrow("dist.integrity");
@@ -494,18 +521,24 @@ describe("manual documentation revision", () => {
 
   it("enforces streaming byte limits without buffering oversized registry responses", async () => {
     let chunksPulled = 0;
+
     const oversizedStream = new ReadableStream<Uint8Array>({
       pull(controller) {
         chunksPulled += 1;
+
         if (chunksPulled > 10) {
           controller.close();
+
           return;
         }
+
         controller.enqueue(new Uint8Array(600_000));
       },
     });
+
     const fetchOversized: typeof globalThis.fetch = async () =>
       await Promise.resolve(new Response(oversizedStream));
+
     await expect(
       resolveManual([], { fetch: fetchOversized }, "")
     ).rejects.toThrow("oversized");
@@ -655,11 +688,13 @@ describe("first-parent merge graph enforcement", () => {
   it("rejects intermediate PR commits and unmerged branches while accepting reviewed merges on main", async () => {
     const cwd = mkdtempSync(nodePath.join(tmpdir(), "docs-git-graph-"));
     const runGit = (args: readonly string[]) => capture("git", args, { cwd });
+
     const adapters: DocsReleaseAdapters = {
       fetch: createFetchFixture(),
       runCommand: (command, args) =>
         command === "gh" ? verifiedOutput() : runGit(args),
     };
+
     try {
       runGit(["init", "--initial-branch=main"]);
       runGit(["config", "user.name", "Test"]);
@@ -790,21 +825,26 @@ describe("documentation workflow boundaries", () => {
   const resolveSteps = workflowSteps(docsWorkflow, "resolve");
   const build = workflowSteps(docsWorkflow, "build");
   const deploy = workflowSteps(docsWorkflow, "deploy");
+
   const jobValue = (
     workflow: typeof docsWorkflow,
     job: string,
     ...fields: string[]
   ) => workflowValue(workflow, ["jobs", job, ...fields]);
+
   const uses = (step: (typeof build)[number], action: string) => {
     const reference = step.get("uses");
+
     return Predicate.isString(reference) && reference.startsWith(`${action}@`);
   };
+
   const download = (artifactName: string) =>
     build.find(
       (step) =>
         uses(step, "actions/download-artifact") &&
         step.getIn(["with", "name"]) === artifactName
     );
+
   const hasSameRunSource = (step: (typeof build)[number] | undefined) =>
     step !== undefined &&
     ["run-id", "github-token", "repository"].every(
@@ -837,6 +877,7 @@ describe("documentation workflow boundaries", () => {
     const publish = workflowSteps(releaseWorkflow, "publish").find(
       (step) => step.get("id") === "publish"
     );
+
     expect({
       prerequisite: jobValue(releaseWorkflow, "quality-and-pack", "needs"),
       published: jobValue(releaseWorkflow, "publish", "outputs", "published"),
@@ -868,9 +909,11 @@ describe("documentation workflow boundaries", () => {
   it("restores documentation and its trusted verifier from this run", () => {
     const artifact = download("documentation-build");
     const verifier = download("documentation-verifier");
+
     const upload = resolveSteps.find((step) =>
       uses(step, "actions/upload-artifact")
     );
+
     expect({
       condition: artifact?.get("if"),
       sameRunBuild: hasSameRunSource(artifact),
@@ -888,15 +931,18 @@ describe("documentation workflow boundaries", () => {
 
   it("builds manual docs only at the verified SHA and verifies the static version", () => {
     const checkout = build.find((step) => uses(step, "actions/checkout"));
+
     const buildDocs = build.find(
       (step) => step.get("run") === "vp run docs-build"
     );
+
     const verifiedNode = build.findIndex(
       (step) =>
         uses(step, "actions/setup-node") &&
         step.getIn(["with", "node-version"]) ===
           expression("needs.resolve.outputs.node-version")
     );
+
     const verifyVersion = build.findIndex(
       (step) =>
         step.get("run") ===
@@ -904,6 +950,7 @@ describe("documentation workflow boundaries", () => {
         step.getIn(["env", "DOCS_VERSION"]) ===
           expression("needs.resolve.outputs.version")
     );
+
     expect({
       revision: checkout?.getIn(["with", "ref"]),
       buildWhen: buildDocs?.get("if"),
@@ -922,9 +969,11 @@ describe("documentation workflow boundaries", () => {
         uses(step, "actions/setup-node") &&
         step.getIn(["with", "node-version-file"]) === ".node-version"
     );
+
     const resolveVersion = resolveSteps.findIndex(
       (step) => step.get("run") === "node scripts/resolve-docs-release.mts"
     );
+
     expect(node !== -1 && resolveVersion > node).toBe(true);
   });
 
@@ -952,13 +1001,16 @@ describe("documentation workflow boundaries", () => {
     expect(
       docsWorkflow.getIn(["on", "pull_request_target"], true)
     ).toBeUndefined();
+
     for (const steps of [resolveSteps, build]) {
       const checkout = steps.find((step) => uses(step, "actions/checkout"));
       expect(checkout?.getIn(["with", "persist-credentials"])).toBe(false);
     }
+
     const scripts = [...resolveSteps, ...build, ...deploy].map((step) =>
       step.get("run")
     );
+
     expect(
       scripts.some((run) => Predicate.isString(run) && /\$\{\{/u.test(run))
     ).toBe(false);
@@ -966,6 +1018,7 @@ describe("documentation workflow boundaries", () => {
 
   it("retains full action commit pins", () => {
     const references: string[] = [];
+
     for (const workflow of [releaseWorkflow, docsWorkflow]) {
       visit(workflow, {
         Pair: (_key, { key, value }) => {
@@ -981,6 +1034,7 @@ describe("documentation workflow boundaries", () => {
         },
       });
     }
+
     expect(references.length).toBeGreaterThan(0);
     expect(
       references.every((reference) => /@[\da-f]{40}$/u.test(reference))

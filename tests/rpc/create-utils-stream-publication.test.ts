@@ -14,15 +14,19 @@ it.live("appends decoded values without mutating seeded sparse history", () =>
         success: Schema.Finite,
         stream: true,
       });
+
       const group = RpcGroup.make(Watch);
+
       const client = yield* makeRpcTestClient(group, {
         "samples.watch": () => Stream.make(8),
       });
+
       const queryClient = yield* makeQueryClient();
       const initialData: number[] = [];
       initialData.length = 3;
       initialData[0] = 1;
       initialData[2] = 7;
+
       const options = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["stream-publication"],
@@ -31,9 +35,11 @@ it.live("appends decoded values without mutating seeded sparse history", () =>
         maxChunks: 4,
         refetchMode: "append",
       });
+
       const data = yield* Effect.promise(
         async () => await queryClient.query(options)
       );
+
       expect(data).toStrictEqual([1, undefined, 7, 8]);
       expect(initialData).toHaveLength(3);
       expect(initialData[0]).toBe(1);

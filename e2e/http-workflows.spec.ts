@@ -31,9 +31,11 @@ for (const application of [
       await expect(
         page.getByRole("heading", { name: "First read and write" })
       ).toBeVisible();
+
       const write = page.getByRole("button", {
         name: "Write and seed the cache",
       });
+
       await expect(write).toBeEnabled();
       await write.click();
       await expect(
@@ -89,16 +91,20 @@ for (const application of [
       const etag = '"document-1"';
       expect(before.headers()["etag"]).toBe(etag);
       const headers = { "if-match": etag, origin: exampleUrl };
+
       const write = async (title: string) =>
         await page.request.post(document, { data: { title }, headers });
+
       const deniedDocument = await write("Anonymous title");
       expect(deniedDocument.status()).toBe(
         HttpStatus.fromLiteral("Unauthorized")
       );
+
       const deniedReadings = await page.request.post(readings, {
         data: { room: "lab" },
         headers: { origin: exampleUrl },
       });
+
       expect(deniedReadings.status()).toBe(
         HttpStatus.fromLiteral("Unauthorized")
       );
@@ -106,17 +112,21 @@ for (const application of [
       expect(afterDenial.headers()["etag"]).toBe(etag);
 
       await enableDemoWrites(page, writeToken);
+
       const writes = await Promise.all([
         write("First title"),
         write("Second title"),
       ]);
+
       const statuses = writes.map((response) => response.status());
       expect(statuses).toContain(HttpStatus.fromLiteral("OK"));
       expect(statuses).toContain(HttpStatus.fromLiteral("PreconditionFailed"));
+
       const conflict = writes.find(
         (response) =>
           response.status() === HttpStatus.fromLiteral("PreconditionFailed")
       );
+
       expect(await conflict?.json()).toMatchObject({
         currentEtag: '"document-2"',
       });
@@ -187,9 +197,11 @@ for (const application of [
     }) => {
       await page.goto(`${exampleUrl}${application.path}?example=sharing`);
       await enableDemoWrites(page, writeToken);
+
       const cards = page
         .getByRole("list", { name: "Decoded readings" })
         .getByRole("listitem");
+
       await expect(cards).toHaveCount(2);
       const before = await cards.locator("output").allTextContents();
       const fetched = page.getByLabel("Last readings fetch");

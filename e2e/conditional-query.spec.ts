@@ -18,6 +18,7 @@ for (const [name, test] of [
     let lookupRequests = 0;
     page.on("request", (request) => {
       const body = request.postData();
+
       if (
         recordsRpc(body, "users.get") &&
         /"id"\s*:\s*2[,}]/u.test(body ?? "")
@@ -27,9 +28,11 @@ for (const [name, test] of [
     });
     await page.clock.install();
     await prepareExampleApplication(page, exampleUrl);
+
     const lookup = page.getByRole("region", {
       name: "Conditional user lookup",
     });
+
     const select = lookup.getByLabel("User to inspect");
     await expect(
       lookup.getByText("Choose a user to start the query.")

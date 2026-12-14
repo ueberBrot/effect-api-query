@@ -12,7 +12,7 @@ import type {
   RuntimeInput,
 } from "../core/types";
 import { createUtilityTree } from "../core/utility-tree";
-import { EffectHttpApiQueryConfigError } from "./errors";
+import { EffectHttpApiQueryConfigError } from "./config-error";
 import { compileHttpOperations } from "./operation";
 import type {
   CreateHttpApiQueryUtilsLayerOptions,
@@ -76,7 +76,9 @@ export function createHttpApiQueryUtils(
   if (!HttpApi.isHttpApi(api)) {
     throw new TypeError("Expected an Effect HttpApi declaration");
   }
+
   const { baseUrl, transformResponse } = options;
+
   const source = makeClientSource(options, {
     service: HttpClient.HttpClient,
     make: (httpClient, context) =>
@@ -101,8 +103,10 @@ export function createHttpApiQueryUtils(
         { apiId: api.identifier }
       ),
   });
+
   const { operations, errors, keyEncoders, checkClient } =
     compileHttpOperations(api, source, options.keyEncoders);
+
   const tree = createUtilityTree(operations, {
     prefixOptions: options,
     keyNamespace: httpKeyNamespace(api.identifier),
@@ -110,9 +114,11 @@ export function createHttpApiQueryUtils(
     source,
     errors,
   });
+
   if (options.layer === undefined) {
     checkClient(options.client);
   }
+
   return tree;
 }
 

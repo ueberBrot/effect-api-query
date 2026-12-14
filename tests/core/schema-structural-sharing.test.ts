@@ -18,9 +18,11 @@ const reading = (id: number) =>
 
 const isSnapshot = Schema.is(Snapshot);
 const equivalentReading = Schema.toEquivalence(Reading);
+
 const shareSnapshot = schemaStructuralSharing(Reading, {
   equivalence: equivalentReading,
 });
+
 const rebuild = ({
   id,
   observedAt,
@@ -30,6 +32,7 @@ const rebuild = ({
   attachment,
 }: Reading) =>
   new Reading({ id, observedAt, values, labels, note, attachment });
+
 const plainSnapshot = ({ revision, readings }: typeof Snapshot.Type) => ({
   revision,
   readings: [...readings],
@@ -41,6 +44,7 @@ describe("Schema structural sharing", () => {
     { generated: Snapshot },
     ({ generated }) => {
       const previous = plainSnapshot(generated);
+
       return (
         shareSnapshot(previous, {
           revision: previous.revision,
@@ -59,22 +63,28 @@ describe("Schema structural sharing", () => {
     },
     ({ previous: generated, incoming, reuse }) => {
       const previous = plainSnapshot(generated);
+
       const readings = incoming.readings.map((item, index) => {
         const old = previous.readings[index];
+
         return reuse[index] === true && old !== undefined ? rebuild(old) : item;
       });
+
       const shared = shareSnapshot(previous, {
         revision: incoming.revision,
         readings,
       });
+
       if (!isSnapshot(shared)) {
         throw new TypeError("Expected a shared snapshot");
       }
+
       expect({
         revision: shared.revision,
         references: shared.readings.map((item, index) => {
           const old = previous.readings[index];
           const next = readings[index];
+
           return (
             next !== undefined &&
             item ===
@@ -98,6 +108,7 @@ describe("Schema structural sharing", () => {
         },
       },
     });
+
     const key = ["readings"];
     const first = { readings: [reading(1), reading(2)] };
     client.setQueryData(key, first);
@@ -119,6 +130,7 @@ describe("Schema structural sharing", () => {
     static withState(state: string) {
       const value = new StatefulReading(reading(1));
       value.#state = state;
+
       return value;
     }
     state() {
@@ -128,6 +140,7 @@ describe("Schema structural sharing", () => {
 
   it("explicit equivalence includes private class state absent from the wire schema", () => {
     const fields = Schema.toEquivalence(Reading);
+
     const share = schemaStructuralSharing(Reading, {
       equivalence: (a, b) =>
         fields(a, b) &&
@@ -135,9 +148,11 @@ describe("Schema structural sharing", () => {
         b instanceof StatefulReading &&
         a.state() === b.state(),
     });
+
     const client = new QueryClient({
       defaultOptions: { queries: { structuralSharing: share } },
     });
+
     const key = ["state"];
     const first = StatefulReading.withState("first");
     client.setQueryData(key, [first]);
@@ -160,6 +175,7 @@ describe("Schema structural sharing", () => {
         },
       },
     });
+
     for (const [old, next] of [
       [reading(1), { id: "invalid" }],
       [new URL("https://example.test"), new URL("https://example.test")],
@@ -170,6 +186,7 @@ describe("Schema structural sharing", () => {
       client.setQueryData(key, next);
       expect(client.getQueryData(key)).toBe(next);
     }
+
     client.clear();
   });
 
@@ -183,15 +200,18 @@ describe("Schema structural sharing", () => {
         },
       },
     });
+
     const symbol = Symbol("state");
     const key = ["container"];
     client.setQueryData(key, { [symbol]: 1 });
     const next = { [symbol]: 2 };
     client.setQueryData(key, next);
     expect(client.getQueryData(key)).toBe(next);
+
     interface CyclicContainer {
       self?: CyclicContainer;
     }
+
     const cyclic: CyclicContainer = {};
     cyclic.self = cyclic;
     expect(() => client.setQueryData(key, cyclic)).toThrow(TypeError);
@@ -213,6 +233,7 @@ describe("Schema structural sharing", () => {
         },
       },
     });
+
     const shared = [reading(1)];
     const first = { left: shared, right: shared };
     client.setQueryData(["dag"], first);
@@ -245,11 +266,13 @@ describe("Schema structural sharing", () => {
         return reading(1);
       },
     };
+
     const getterNext = {
       get item() {
         return reading(1);
       },
     };
+
     client.setQueryData(["getter"], getterPrev);
     client.setQueryData(["getter"], getterNext);
 
@@ -261,6 +284,7 @@ describe("Schema structural sharing", () => {
         value: 1,
       }
     );
+
     const hiddenNext = Object.defineProperty(
       { visible: reading(1) },
       "hidden",
@@ -269,6 +293,7 @@ describe("Schema structural sharing", () => {
         value: 2,
       }
     );
+
     client.setQueryData(["non-enumerable"], hiddenPrev);
     client.setQueryData(["non-enumerable"], hiddenNext);
     expect({
@@ -301,6 +326,7 @@ describe("Schema structural sharing", () => {
         },
       },
     });
+
     const key = ["validation"];
     client.setQueryData(key, { value: -0 });
     client.setQueryData(key, { value: 0 });
@@ -321,8 +347,10 @@ describe("Schema structural sharing", () => {
       const array = Schema.Array(element);
       const schema = Schema.Union([array, Schema.Struct({ items: array })]);
       const share = schemaStructuralSharing(schema, { equivalence });
+
       const wrap = (items: readonly unknown[]) =>
         position === "root" ? items : { items };
+
       const plain = wrap([1]);
       const get = vi.fn<() => number>(() => 1);
       const accessor = wrap(Object.defineProperty([1], "0", { get }));
@@ -359,18 +387,23 @@ describe("Schema structural sharing", () => {
   it("checks both arrays before Schema validation and reuses equivalent arrays", () => {
     const schema = Schema.Array(Schema.Int);
     const checked = vi.fn<() => boolean>(() => true);
+
     const share = schemaStructuralSharing(
       schema.check(Schema.makeFilter(checked)),
       { equivalence: Schema.toEquivalence(schema) }
     );
+
     const previous = [1];
     const incoming = [1];
     const ownKeys = vi.spyOn(Reflect, "ownKeys");
+
     try {
       expect(share(previous, incoming)).toBe(previous);
+
       const previousInspection = ownKeys.mock.calls.findIndex(
         ([value]) => value === previous
       );
+
       expect(ownKeys.mock.invocationCallOrder[previousInspection]).toBeLessThan(
         checked.mock.invocationCallOrder[0] ?? 0
       );
@@ -397,26 +430,34 @@ describe("Schema structural sharing", () => {
     const share = schemaStructuralSharing(Reading, {
       equivalence: Schema.toEquivalence(Reading),
     });
+
     interface Diamond {
       readonly left: { readonly child: Graph };
       readonly right: readonly Graph[];
     }
+
     type Graph = readonly Reading[] | Diamond;
+
     let graph: Graph = [reading(1)];
     const containers = new Set<object>([graph]);
+
     for (let depth = 0; depth < 5; depth += 1) {
       const left: Diamond["left"] = { child: graph };
       const right: Diamond["right"] = [graph];
       graph = { left, right };
       containers.add(left).add(right).add(graph);
     }
+
     const ownKeys = vi.spyOn(Reflect, "ownKeys");
+
     try {
       for (const previous of [undefined, graph]) {
         expect(share(previous, graph)).toBe(graph);
+
         const inspections = ownKeys.mock.calls.filter(([value]) =>
           containers.has(value)
         );
+
         expect(new Set(inspections.map(([value]) => value)).size).toBe(
           containers.size
         );
@@ -432,6 +473,7 @@ describe("Schema structural sharing", () => {
     const schema = Schema.Struct({
       nested: Schema.Struct({ item: Schema.Int }),
     });
+
     const client = new QueryClient({
       defaultOptions: {
         queries: {
@@ -441,8 +483,10 @@ describe("Schema structural sharing", () => {
         },
       },
     });
+
     const key = ["accessor"];
     const plain = { nested: { item: 1 } };
+
     const accessor = {
       nested: {
         get item(): number {
@@ -450,6 +494,7 @@ describe("Schema structural sharing", () => {
         },
       },
     };
+
     try {
       client.setQueryData(key, plain);
       client.setQueryData(key, accessor);
@@ -465,6 +510,7 @@ describe("Schema structural sharing", () => {
     const share = schemaStructuralSharing(Reading, {
       equivalence: Schema.toEquivalence(Reading),
     });
+
     const cyclic: unknown[] = [];
     cyclic.push(cyclic);
     expect(() => share(cyclic, cyclic)).toThrow(TypeError);
@@ -472,17 +518,21 @@ describe("Schema structural sharing", () => {
 
   it("screens dense array elements by index rather than Symbol.iterator", () => {
     let filterCalls = 0;
+
     const watched = Schema.Unknown.pipe(
       Schema.check(
         Schema.makeFilter(() => {
           filterCalls += 1;
+
           return true;
         })
       )
     );
+
     const share = schemaStructuralSharing(watched, {
       equivalence: () => true,
     });
+
     const proxy: unknown[] = new Proxy([0], {
       get(target, property) {
         if (property === Symbol.iterator) {
@@ -490,16 +540,20 @@ describe("Schema structural sharing", () => {
             yield* [];
           };
         }
+
         if (property === "0") {
           return proxy;
         }
+
         if (property === "length") {
           return target.length;
         }
+
         // oxlint-disable-next-line unicorn/no-useless-undefined
         return undefined;
       },
     });
+
     expect(() => share([1], proxy)).toThrow(TypeError);
     expect(filterCalls).toBe(0);
   });

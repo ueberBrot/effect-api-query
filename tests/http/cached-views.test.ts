@@ -36,6 +36,7 @@ const UndefinedValue = Schema.Null.pipe(
     SchemaTransformation.transform({ decode: () => {}, encode: () => null })
   )
 );
+
 const api = HttpApi.make("cached-views").add(
   HttpApiGroup.make("items").add(
     HttpApiEndpoint.get("watch", "/watch", {
@@ -58,6 +59,7 @@ const api = HttpApi.make("cached-views").add(
     })
   )
 );
+
 const sse = (body: string, headers = {}) =>
   new Response(body, {
     headers: { "content-type": "text/event-stream", ...headers },
@@ -70,13 +72,16 @@ it.effect(
       const client = yield* makeStubHttpClient(api, () =>
         sse("data: 1\n\ndata: null\n\n", { "x-version": "4" })
       );
+
       const http = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["views"],
       });
+
       const queryClient = yield* makeQueryClient({
         defaultOptions: { queries: { retry: false } },
       });
+
       expect(
         yield* Effect.promise(
           async () =>
@@ -90,13 +95,16 @@ it.effect(
           async () => await queryClient.query(http.items.watch.liveOptions())
         )
       ).toBeNull();
+
       const wrapped = yield* makeStubHttpClient(api, () =>
         sse("data: 3\n\ndata: 7\n\n", { "x-version": "4" })
       );
+
       const wrappedHttp = createHttpApiQueryUtils(api, {
         client: wrapped,
         keyPrefix: ["wrapped"],
       });
+
       expect(
         yield* Effect.promise(
           async () =>
@@ -124,10 +132,12 @@ it.effect(
 it.effect("normalizes HTTP SSE decoder policies in cache keys", () =>
   Effect.gen(function* normalizeSseDecoderKeys() {
     const client = yield* makeStubHttpClient(api, () => sse("data: 1\n\n"));
+
     const http = createHttpApiQueryUtils(api, {
       client,
       keyPrefix: ["decoder-keys"],
     });
+
     expect(
       http.items.watch.streamedKey({ maxChunks: "unbounded" })
     ).toStrictEqual(
@@ -152,10 +162,12 @@ it.effect(
   () =>
     Effect.gen(function* reportInvalidStreamConfiguration() {
       const client = yield* makeStubHttpClient(api, () => sse("data: 1\n\n"));
+
       const http = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["invalid-stream-config"],
       });
+
       const identity = {
         _tag: "EffectHttpApiQueryConfigError",
         apiId: "cached-views",
@@ -163,6 +175,7 @@ it.effect(
         endpoint: "watch",
         method: "GET",
       };
+
       expect(() =>
         http.items.watch.liveOptions({ sseOptions: { maxEventSize: 0 } })
       ).toThrow(
@@ -223,19 +236,24 @@ it.effect("dispatches empty named SSE events only when requested", () =>
         })
       )
     );
+
     const client = yield* makeStubHttpClient(eventApi, () =>
       sse("event: complete\n\n")
     );
+
     const http = createHttpApiQueryUtils(eventApi, {
       client,
       keyPrefix: ["empty-named-events"],
     });
+
     const leaf = http.events.watch;
     const defaultKey = leaf.streamedKey({ maxChunks: "unbounded" });
+
     const enabledKey = leaf.streamedKey({
       maxChunks: "unbounded",
       sseOptions: { dispatchEmptyNamedEvents: true },
     });
+
     expect(defaultKey).toStrictEqual(
       leaf.streamedKey({
         maxChunks: "unbounded",
@@ -253,6 +271,7 @@ it.effect("dispatches empty named SSE events only when requested", () =>
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
+
     try {
       expect(
         yield* Effect.promise(
@@ -289,18 +308,22 @@ it.effect("dispatches empty named SSE events only when requested", () =>
 
     for (const order of ["root-first", "leaf-first"] as const) {
       const root = { streamed: { maxChunks: 2 } };
+
       const specific = {
         paths: {
           "events.watch": { streamed: { maxChunks: 1 } },
         },
       };
+
       const configured =
         order === "root-first"
           ? configureUtils(configureUtils(http, root), specific)
           : configureUtils(configureUtils(http, specific), root);
+
       const options = configured.events.watch.streamedOptions({
         sseOptions: { dispatchEmptyNamedEvents: true },
       });
+
       expect(
         configured.events.watch.streamedKey({
           sseOptions: { dispatchEmptyNamedEvents: true },
@@ -323,19 +346,23 @@ it.effect(
       const client = yield* makeStubHttpClient(api, () =>
         sse("data: 1\n\ndata: null\n\n", { "x-version": "4" })
       );
+
       const http = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["views"],
       });
+
       const queryClient = yield* makeQueryClient({
         defaultOptions: { queries: { retry: false } },
       });
+
       yield* Effect.promise(
         async () =>
           await queryClient.query(
             http.items.watch.streamedOptions({ maxChunks: "unbounded" })
           )
       );
+
       const decoderClient = yield* makeStubHttpClient(
         api,
         () =>
@@ -350,10 +377,12 @@ it.effect(
             { headers: { "content-type": "text/event-stream" } }
           )
       );
+
       const decoderHttp = createHttpApiQueryUtils(api, {
         client: decoderClient,
         keyPrefix: ["views"],
       });
+
       const failed = yield* Effect.promise(
         async () =>
           await captureFailure(
@@ -365,14 +394,17 @@ it.effect(
             )
           )
       );
+
       expect(failed).toMatchObject({
         _tag: "EffectHttpApiQueryError",
         operation: "streamed",
         endpoint: "watch",
       });
+
       if (!isEffectHttpApiQueryError(failed)) {
         throw new TypeError("Expected an HTTP execution error");
       }
+
       expect(failed.cause.reasons[0]).toMatchObject({
         _tag: "Fail",
         error: { _tag: "SseError" },
@@ -392,17 +424,21 @@ describe.each(["live", "streamed"] as const)(
       Effect.gen(function* preserveMixedAcquisitionCause() {
         const defect = new Error("transport defect");
         const cause = Cause.combine(Cause.interrupt(123), Cause.die(defect));
+
         const client = yield* HttpApiClient.makeWith(api, {
           baseUrl: "https://example.test",
           httpClient: HttpClient.make(() => Effect.failCause(cause)),
         });
+
         const http = createHttpApiQueryUtils(api, {
           client,
           keyPrefix: ["failure", view],
         });
+
         const queryClient = yield* makeQueryClient({
           defaultOptions: { queries: { retry: false } },
         });
+
         const error = yield* Effect.promise(
           async () =>
             await captureFailure(
@@ -413,6 +449,7 @@ describe.each(["live", "streamed"] as const)(
                   )
             )
         );
+
         expect(error).toMatchObject({
           _tag: "EffectHttpApiQueryError",
           apiId: "cached-views",
@@ -421,18 +458,22 @@ describe.each(["live", "streamed"] as const)(
           method: "GET",
           operation: view,
         });
+
         if (!isEffectHttpApiQueryError(error)) {
           throw new TypeError("Expected an HTTP execution error");
         }
+
         expect(error.cause.reasons.map((reason) => reason._tag)).toStrictEqual([
           "Interrupt",
           "Die",
         ]);
         expect(error.cause.reasons[0]).toMatchObject({ fiberId: 123 });
         const [, reason] = error.cause.reasons;
+
         if (reason?._tag !== "Die") {
           throw new TypeError("Expected the original defect");
         }
+
         expect(reason.defect).toBe(defect);
       })
     );
@@ -455,13 +496,16 @@ describe.each(
     it.effect("preserves the failure and previously published data", () =>
       Effect.gen(function* preserveFailureAndPriorPublication() {
         const client = yield* makeStubHttpClient(api, () => sse(body));
+
         const http = createHttpApiQueryUtils(api, {
           client,
           keyPrefix: ["decode", view],
         });
+
         const queryClient = yield* makeQueryClient({
           defaultOptions: { queries: { retry: false } },
         });
+
         const error = yield* Effect.promise(
           async () =>
             await captureFailure(
@@ -472,9 +516,11 @@ describe.each(
                   )
             )
         );
+
         if (!isEffectHttpApiQueryError(error)) {
           throw new TypeError("Expected an HTTP execution error");
         }
+
         expect(error.cause.reasons[0]).toMatchObject({
           _tag: "Fail",
           error: { _tag: tag },
@@ -500,10 +546,12 @@ describe.each(["live", "streamed"] as const)(
         const finalized = yield* Deferred.make<boolean>();
         let signal: AbortSignal | undefined;
         let closed = 0;
+
         const client = yield* makeStubHttpClient(
           api,
           (_request, transportSignal) => {
             signal = transportSignal;
+
             return new Response(
               new ReadableStream<Uint8Array>({
                 start(controller) {
@@ -518,23 +566,28 @@ describe.each(["live", "streamed"] as const)(
             );
           }
         );
+
         const http = createHttpApiQueryUtils(api, {
           client,
           keyPrefix: ["cancel", view],
         });
+
         const queryClient = new QueryClient({
           defaultOptions: { queries: { retry: false } },
         });
+
         const queryKey =
           view === "live"
             ? http.items.watch.liveKey()
             : http.items.watch.streamedKey({ maxChunks: "unbounded" });
+
         const pending =
           view === "live"
             ? queryClient.query(http.items.watch.liveOptions())
             : queryClient.query(
                 http.items.watch.streamedOptions({ maxChunks: "unbounded" })
               );
+
         try {
           yield* waitForQueryState(
             queryClient,
@@ -568,6 +621,7 @@ it.effect(
   () =>
     Effect.gen(function* captureImmutableMetadataWithNativeSharing() {
       let revision = 1;
+
       const client = yield* makeStubHttpClient(api, () =>
         Response.json("document", {
           status: HttpStatus.fromLiteral("NonAuthoritativeInformation"),
@@ -577,15 +631,19 @@ it.effect(
           },
         })
       );
+
       const http = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["metadata"],
       });
+
       const queryClient = yield* makeQueryClient();
       const options = http.items.read.metadataOptions();
+
       const first = yield* Effect.promise(
         async () => await queryClient.query(options)
       );
+
       expect({
         view: first,
         frozen: Object.isFrozen(first),
@@ -608,9 +666,11 @@ it.effect(
         queryClient.getQueryCache().findAll({ queryKey: http.items.read.key() })
       ).toHaveLength(2);
       revision = 2;
+
       const second = yield* Effect.promise(
         async () => await queryClient.query(options)
       );
+
       expect({
         first: first.headers["etag"],
         second: second.headers["etag"],
@@ -629,10 +689,12 @@ it.effect("freezes metadata after changing the prefix sharing policy", () =>
         headers: { etag: "revision" },
       })
     );
+
     const http = createHttpApiQueryUtils(api, {
       client,
       keyPrefix: ["metadata-sharing"],
     });
+
     const queryClient = yield* makeQueryClient();
     const options = http.items.read.metadataOptions();
     yield* Effect.promise(async () => await queryClient.query(options));
@@ -641,6 +703,7 @@ it.effect("freezes metadata after changing the prefix sharing policy", () =>
         if (!Predicate.isObject(data)) {
           throw new TypeError("Expected a metadata view");
         }
+
         return { ...data, status: 211 };
       },
     });
@@ -648,9 +711,11 @@ it.effect("freezes metadata after changing the prefix sharing policy", () =>
       async () => await queryClient.query(http.items.read.metadataOptions())
     );
     const shared = queryClient.getQueryData(options.queryKey);
+
     if (shared === undefined) {
       throw new TypeError("Expected cached metadata");
     }
+
     expect({
       status: shared.status,
       view: Object.isFrozen(shared),
@@ -667,14 +732,17 @@ describe.each(["global", "prefix"] as const)(
         const finalized = yield* Deferred.make<boolean>();
         let closed = 0;
         let reads = 0;
+
         const client = yield* makeStubHttpClient(api, (request) => {
           if (request.url.endsWith("/read")) {
             reads += 1;
+
             return Response.json("server", {
               status: HttpStatus.fromLiteral("NonAuthoritativeInformation"),
               headers: { etag: "server" },
             });
           }
+
           return new Response(
             new ReadableStream<Uint8Array>({
               start(controller) {
@@ -682,6 +750,7 @@ describe.each(["global", "prefix"] as const)(
               },
               cancel() {
                 closed += 1;
+
                 if (closed === 2) {
                   Deferred.doneUnsafe(finalized, Exit.succeed(true));
                 }
@@ -690,10 +759,12 @@ describe.each(["global", "prefix"] as const)(
             { headers: { "content-type": "text/event-stream" } }
           );
         });
+
         const http = createHttpApiQueryUtils(api, {
           client,
           keyPrefix: ["hashing-http"],
         });
+
         const queryClient = new QueryClient({
           defaultOptions: {
             queries: {
@@ -703,21 +774,26 @@ describe.each(["global", "prefix"] as const)(
             },
           },
         });
+
         if (mode === "prefix") {
           queryClient.setQueryDefaults(http.key(), {
             queryKeyHashFn: (key) => `prefix:${JSON.stringify(key)}`,
           });
         }
+
         const history = new QueryObserver(
           queryClient,
           http.items.watch.streamedOptions({ maxChunks: "unbounded" })
         );
+
         const latest = new QueryObserver(
           queryClient,
           http.items.watch.liveOptions()
         );
+
         const stopHistory = history.subscribe(() => {});
         const stopLatest = latest.subscribe(() => {});
+
         try {
           yield* waitForQueryState(
             queryClient,
@@ -744,14 +820,17 @@ describe.each(["global", "prefix"] as const)(
             latest: queryClient.getQueryData(http.items.watch.liveKey()),
           }).toStrictEqual({ history: [2], latest: 2 });
           const unary = http.items.read.queryOptions();
+
           const pages = http.items.read.infiniteOptions({
             initialPageParam: 0,
             getNextPageParam: () => {},
           });
+
           const returned = HttpApiSchema.withHeaders({
             body: "server",
             headers: { etag: "server" },
           });
+
           expect({
             unary: yield* Effect.promise(
               async () => await queryClient.query(unary)
@@ -763,10 +842,12 @@ describe.each(["global", "prefix"] as const)(
             unary: returned,
             infinite: { pages: [returned], pageParams: [0] },
           });
+
           const manual = HttpApiSchema.withHeaders({
             body: "native",
             headers: { etag: "native" },
           });
+
           queryClient.setQueryData(http.items.read.queryKey(), manual);
           queryClient.setQueryData(http.items.read.infiniteKey(), {
             pages: [manual],
@@ -810,11 +891,14 @@ it.effect("clears seeded HTTP history before a reset refetch fails", () =>
   Effect.gen(function* clearSeededHttpHistory() {
     const started =
       yield* Deferred.make<ReadableStreamDefaultController<Uint8Array>>();
+
     let refetch = false;
+
     const client = yield* makeStubHttpClient(api, () => {
       if (!refetch) {
         return sse("data: 1\n\n");
       }
+
       return new Response(
         new ReadableStream<Uint8Array>({
           start(controller) {
@@ -824,6 +908,7 @@ it.effect("clears seeded HTTP history before a reset refetch fails", () =>
         { headers: { "content-type": "text/event-stream" } }
       );
     });
+
     const options = createHttpApiQueryUtils(api, {
       client,
     }).items.watch.streamedOptions({
@@ -832,9 +917,11 @@ it.effect("clears seeded HTTP history before a reset refetch fails", () =>
       refetchOnMount: false,
       retry: false,
     });
+
     const queryClient = new QueryClient();
     const observer = new QueryObserver(queryClient, options);
     const stop = observer.subscribe(() => {});
+
     try {
       expect(
         yield* Effect.promise(async () => await queryClient.query(options))
@@ -877,37 +964,46 @@ describe.each(["reset", "append", "replace"] as const)(
     it.effect("publishes bounded histories through refetch completion", () =>
       Effect.gen(function* retainBoundedHttpRefetchHistory() {
         let calls = 0;
+
         const client = yield* makeStubHttpClient(api, () => {
           calls += 1;
+
           return sse(
             calls === 1
               ? "data: 1\n\ndata: 2\n\ndata: 3\n\n"
               : "data: 4\n\ndata: 5\n\ndata: 6\n\n"
           );
         });
+
         const http = createHttpApiQueryUtils(api, {
           client,
           keyPrefix: ["http-refetch"],
         });
+
         const options = http.items.watch.streamedOptions({
           maxChunks: 2,
           refetchMode,
         });
+
         const queryClient = yield* makeQueryClient();
         const publications: unknown[] = [];
         expect(
           yield* Effect.promise(async () => await queryClient.query(options))
         ).toStrictEqual([2, 3]);
+
         const stop = queryClient.getQueryCache().subscribe((event) => {
           if (event.type === "updated" && event.action.type === "success") {
             publications.push(event.query.state.data);
           }
         });
+
         try {
           const refetched = yield* Effect.promise(
             async () => await queryClient.query(options)
           );
+
           expect(publications.length).toBeGreaterThan(0);
+
           if (refetchMode === "replace") {
             expect(
               publications.every((data) => JSON.stringify(data) === "[5,6]")
@@ -917,6 +1013,7 @@ describe.each(["reset", "append", "replace"] as const)(
               refetchMode === "reset" ? [4] : [3, 4]
             );
           }
+
           expect({
             returned: refetched,
             cached: queryClient.getQueryData(
@@ -944,15 +1041,20 @@ it.effect(
           })
         )
       );
+
       let requests = 0;
+
       const client = yield* makeStubHttpClient(inputApi, () => {
         requests += 1;
+
         return sse("data: 1\n\n");
       });
+
       const http = createHttpApiQueryUtils(inputApi, {
         client,
         keyPrefix: ["skipped-http"],
       });
+
       for (const input of [
         { query: { channel: "news" } },
         skipToken,
@@ -960,6 +1062,7 @@ it.effect(
         for (const maxChunks of [0, Number.NaN, Number.MAX_SAFE_INTEGER + 1]) {
           const build = () =>
             http.events.watch.streamedOptions({ input, maxChunks });
+
           expect(build).toThrow(
             expect.objectContaining({
               code: "InvalidMaxChunks",
@@ -969,7 +1072,9 @@ it.effect(
           );
         }
       }
+
       const queryClient = new QueryClient();
+
       const observer = new QueryObserver(
         queryClient,
         http.events.watch.streamedOptions({
@@ -979,7 +1084,9 @@ it.effect(
           refetchMode: "append",
         })
       );
+
       const stop = observer.subscribe(() => {});
+
       try {
         expect(observer.getCurrentResult()).toMatchObject({
           data: [9],
@@ -1009,25 +1116,32 @@ it.effect(
           })
         )
       );
+
       const client = yield* makeStubHttpClient(eventApi, () =>
         sse(
           "event: state\n\nevent: state\ndata: one\n\nevent: state\ndata: two\n\n"
         )
       );
+
       const http = createHttpApiQueryUtils(eventApi, {
         client,
         keyPrefix: ["coalesced"],
       });
+
       const leaf = http.events.watch;
+
       const policy = {
         coalesceMs: 1000,
         sseOptions: { maxEventSize: 128, dispatchEmptyNamedEvents: true },
       };
+
       const configured = configureUtils(leaf, {
         live: { coalesceMs: 1000 },
       });
+
       const queryClient = new QueryClient();
       const publications: unknown[] = [];
+
       const stop = queryClient.getQueryCache().subscribe((event) => {
         if (
           event.type === "updated" &&
@@ -1037,13 +1151,16 @@ it.effect(
           publications.push(event.query.state.data);
         }
       });
+
       try {
         const options = configured.liveOptions({
           sseOptions: policy.sseOptions,
         });
+
         const result = yield* Effect.promise(
           async () => await queryClient.query(options)
         );
+
         expect({
           key: options.queryKey,
           configuredKey: configured.liveKey({ sseOptions: policy.sseOptions }),
@@ -1066,14 +1183,18 @@ it.effect(
           leaf.liveKey({ coalesceMs: 1000 })
         );
         publications.length = 0;
+
         const override = {
           coalesceMs: undefined,
           sseOptions: { maxEventSize: 64, dispatchEmptyNamedEvents: false },
         };
+
         const local = configured.liveOptions(override);
+
         const localResult = yield* Effect.promise(
           async () => await queryClient.query(local)
         );
+
         expect({
           key: local.queryKey,
           configuredKey: configured.liveKey(override),

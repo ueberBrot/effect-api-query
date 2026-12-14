@@ -9,20 +9,25 @@ export const makeServerLocalRpcClient = Effect.fnUntraced(function* <
   const serverContext = yield* Effect.context<
     Rpc.ToHandler<Rpcs> | Rpc.Middleware<Rpcs> | Scope.Scope
   >();
+
   const reply =
     yield* Deferred.make<
       (message: RpcMessage.FromServer<Rpcs>) => Effect.Effect<void>
     >();
+
   const server = yield* RpcServer.makeNoSerialization(group, {
     disableFatalDefects: true,
     onFromServer: (response) =>
       Deferred.await(reply).pipe(Effect.flatMap((write) => write(response))),
   });
+
   const { client, write } = yield* RpcClient.makeNoSerialization(group, {
     supportsAck: true,
     onFromClient: ({ message }) =>
       Effect.provideContext(server.write(0, message), serverContext),
   });
+
   yield* Deferred.succeed(reply, write);
+
   return client;
 });

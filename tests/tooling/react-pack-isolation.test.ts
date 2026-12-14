@@ -20,12 +20,15 @@ describe("packed React subpath isolation", () => {
     const { Provider, useQueryUtils } = createQueryUtilsContext<{
       readonly label: string;
     }>();
+
     const owner = await acquireQueryOwner(
       async (setup) => await Promise.resolve(setup.borrow({ label: "ssr" }))
     );
+
     const Child = () => {
       const { label } = useQueryUtils();
       const active = useQueryOwner().isActive();
+
       return createElement("span", null, `${label}:${active}`);
     };
 
@@ -49,7 +52,9 @@ describe("packed React subpath isolation", () => {
     const jsOutputs = readdirSync(distDir).filter(
       (entry) => entry.endsWith(".mjs") && entry !== "react.mjs"
     );
+
     expect(jsOutputs).toContain("index.mjs");
+
     for (const file of jsOutputs) {
       const content = readFileSync(path.join(distDir, file), "utf-8");
       expect(content).not.toMatch(/['"]use client['"]/u);
@@ -63,6 +68,7 @@ describe("packed React subpath isolation", () => {
         entry !== "react.mjs" &&
         entry !== "react.d.mts"
     );
+
     expect(coreOutputs).toContain("index.mjs");
     expect(coreOutputs).toContain("index.d.mts");
 
@@ -75,6 +81,7 @@ describe("packed React subpath isolation", () => {
 
     for (const file of coreOutputs) {
       const content = readFileSync(path.join(distDir, file), "utf-8");
+
       for (const pattern of forbidden) {
         expect(content).not.toMatch(pattern);
       }

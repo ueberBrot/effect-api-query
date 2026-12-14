@@ -39,15 +39,20 @@ export const acquireDirectoryEvents = async (
     const connection = await setup.acquire(acquire, async (value) => {
       await value.close();
     });
+
     const rpc = setup.trackUtils(
       createRpcQueryUtils(directory, { client: connection.client })
     );
+
     return { connection, rpc };
   });
+
   const { connection, rpc } = owner.resources;
+
   const invalidate = queryEffects.invalidate(
     rpc.users.read.queryFilter({ view: "query", refetchType: "none" })
   );
+
   const source = recoverStream({
     initialCursor: "0",
     cursorPolicy: {
@@ -63,16 +68,20 @@ export const acquireDirectoryEvents = async (
     onReplayExpired: () =>
       Effect.gen(function* onReplayExpired() {
         const snapshot = yield* connection.refresh;
+
         for (const user of snapshot.users) {
           yield* queryEffects.setData(
             rpc.users.read.queryKey({ input: { id: user.id } }),
             user
           );
         }
+
         yield* invalidate;
+
         return snapshot.cursor;
       }),
   });
+
   const completion = runQueryEvents(
     owner,
     source,
@@ -91,5 +100,6 @@ export const acquireDirectoryEvents = async (
     },
     Effect.runPromiseExit
   );
+
   return { owner, completion };
 };

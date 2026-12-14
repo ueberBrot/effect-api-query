@@ -25,10 +25,12 @@ export const ConditionalUserQuery = <
   readonly users: readonly User[];
 }) => {
   const [userId, setUserId] = useState("");
+
   const options = rpcQuery.users.get.queryOptions({
     ...displayOptions,
     input: userId === "" ? skipToken : { id: Number(userId) },
   });
+
   const user = useQuery(options);
 
   return (

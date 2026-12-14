@@ -26,6 +26,7 @@ const queryViews: readonly QueryView[] = [
   "live",
   "streamed",
 ];
+
 export const configurationViews = [...queryViews, "mutation"] as const;
 
 export const hasLeafViews = (node: RuntimeUtilityNode) =>
@@ -41,6 +42,7 @@ export const queryBuilders = (leaf: GeneratedLeaf): QueryBuilderEntry[] =>
   queryViews.flatMap((view) => {
     const name = `${view}Options` as const;
     const builder = leaf[name];
+
     return builder === undefined ? [] : [{ view, name, builder }];
   });
 
@@ -81,13 +83,17 @@ const scopeConfigurations = (
   layers: readonly ConfigurationLayer[]
 ): readonly RuntimeConfiguration[] => {
   const scopes = new Map<number, RuntimeConfiguration>();
+
   for (const { depth, options } of layers) {
     const scope = scopes.get(depth) ?? {};
+
     for (const view of configurationViews) {
       const entry = options[view];
+
       if (entry === undefined) {
         continue;
       }
+
       const previous = scope[view];
       scope[view] = {
         policy: { ...previous?.policy, ...entry.policy },
@@ -98,8 +104,10 @@ const scopeConfigurations = (
         callbacks: entry.callbacks ?? previous?.callbacks,
       };
     }
+
     scopes.set(depth, scope);
   }
+
   return [...scopes.values()];
 };
 
@@ -110,10 +118,13 @@ const inheritedPolicy = (
   const inherited = configurations.flatMap((entry) =>
     entry[view] === undefined ? [] : [entry[view]]
   );
+
   const policy: RuntimeOptions = {};
+
   for (const entry of inherited) {
     Object.assign(policy, entry.policy);
   }
+
   return inherited.length === 0
     ? undefined
     : {
@@ -127,6 +138,7 @@ const streamDefaultsOf = (
 ): StreamDefaults | undefined => {
   const live = inheritedPolicy(configurations, "live")?.policy;
   const streamed = inheritedPolicy(configurations, "streamed")?.policy;
+
   return live === undefined && streamed === undefined
     ? undefined
     : { live, streamed };
@@ -137,16 +149,21 @@ const configureLeaf = (
   configurations: readonly RuntimeConfiguration[]
 ): GeneratedLeaf => {
   const configured = { ...node };
+
   for (const { view, name, builder } of queryBuilders(node)) {
     const inherited = inheritedPolicy(configurations, view);
+
     if (inherited !== undefined) {
       configured[name] = configureQuery(builder, view, inherited);
     }
   }
+
   const mutations = configurations.flatMap((entry) =>
     entry.mutation === undefined ? [] : [entry.mutation]
   );
+
   let { mutationOptions } = node;
+
   if (mutationOptions !== undefined && mutations.length > 0) {
     for (const entry of mutations) {
       mutationOptions = configureMutation(mutationOptions, {
@@ -154,27 +171,36 @@ const configureLeaf = (
         callbacks: entry.callbacks,
       });
     }
+
     const interceptors = mutations.flatMap((entry) => entry.interceptors ?? []);
+
     if (interceptors.length > 0) {
       mutationOptions = configureMutation(mutationOptions, { interceptors });
     }
+
     configured.mutationOptions = mutationOptions;
   }
+
   return configured;
 };
 
 export const materializeLeaf = (recipe: LeafRecipe): RuntimeUtilityNode => {
   const { layers, owner } = recipe;
   const configurations = scopeConfigurations(layers);
+
   const base = recipe.rebuild(
     owner?.wrapRunner,
     streamDefaultsOf(configurations)
   );
+
   const configured =
     layers.length === 0 ? base : configureLeaf(base, configurations);
+
   const derived =
     owner === undefined ? configured : owner.wrapExecution(configured);
+
   const leaf = derived === base ? base : Object.freeze(derived);
   recipes.set(leaf, recipe);
+
   return leaf;
 };

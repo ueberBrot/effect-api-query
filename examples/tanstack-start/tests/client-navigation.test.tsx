@@ -15,12 +15,14 @@ describe("TanStack Start client navigation", () => {
 
   beforeEach(async () => {
     window.scrollTo = () => {};
+
     serverScope = await Effect.runPromise(Scope.make());
   });
 
   afterEach(async () => {
     cleanup();
     await browserApplication?.dispose();
+
     if (serverScope !== undefined) {
       await Effect.runPromise(Scope.close(serverScope, Exit.void));
     }
@@ -30,18 +32,22 @@ describe("TanStack Start client navigation", () => {
     if (serverScope === undefined) {
       throw new Error("Server scope was not initialized");
     }
+
     const server = await Effect.runPromise(
       startExampleRpcServer().pipe(Scope.provide(serverScope))
     );
+
     const router = await createTanStackStartRouter({
       history: createMemoryHistory({ initialEntries: [path] }),
       rpcUrl: server.rpcUrl,
       scrollRestoration: false,
     });
+
     browserApplication = router.options.context;
 
     await router.load();
     render(<RouterProvider router={router} />);
+
     return router;
   };
 

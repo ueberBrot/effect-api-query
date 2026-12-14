@@ -34,13 +34,16 @@ import {
 const handlers = group.toLayer({
   "values.read": ({ id }) => Effect.succeed(id),
 });
+
 const textEncoder = new TextEncoder();
 
 const headerBytes = (request: IncomingMessage) => {
   let headers = `${request.method ?? ""} ${request.url ?? ""} HTTP/${request.httpVersion}\r\n`;
+
   for (let index = 0; index < request.rawHeaders.length; index += 2) {
     headers += `${request.rawHeaders[index]}: ${request.rawHeaders[index + 1]}\r\n`;
   }
+
   return textEncoder.encode(`${headers}\r\n`).byteLength;
 };
 
@@ -59,24 +62,30 @@ const measureHttpCalls = Effect.fn("TransportOverhead.measureHttpCalls")(
       requests += 1;
       requestHeaderBytes += headerBytes(request);
     });
+
     const server = yield* NodeHttpServer.make(() => nodeServer, {
       host: "127.0.0.1",
       port: 0,
       disablePreemptiveShutdown: true,
     });
+
     if (server.address._tag === "UnixPathAddress") {
       return yield* Effect.die(new Error("Expected TCP address"));
     }
+
     const app = yield* RpcServer.toHttpEffect(group).pipe(
       Effect.provide(Layer.merge(handlers, RpcSerialization.layerJson))
     );
+
     yield* server.serve(app);
+
     const client = yield* RpcClient.make(group, {
       flatten: true,
       disableTracing: true,
       generateRequestId: () => {
         const id = RpcMessage.RequestId(nextRequestId);
         nextRequestId += 1;
+
         return id;
       },
     }).pipe(
@@ -88,7 +97,9 @@ const measureHttpCalls = Effect.fn("TransportOverhead.measureHttpCalls")(
               if (request.body._tag !== "Uint8Array") {
                 throw new Error("Expected encoded RPC byte body");
               }
+
               requestBodyBytes += request.body.body.byteLength;
+
               return request;
             }),
         }).pipe(
@@ -97,12 +108,14 @@ const measureHttpCalls = Effect.fn("TransportOverhead.measureHttpCalls")(
         )
       )
     );
+
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         nodeServer.closeAllConnections();
       })
     );
     const queries = yield* queryTransportCalls(client, count);
+
     return {
       ...queries,
       requests,
@@ -132,26 +145,33 @@ const measureWebSocketCalls = Effect.fn(
     upgradeHeaderBytes += headerBytes(request);
     connection = request.socket;
   });
+
   const server = yield* NodeHttpServer.make(() => nodeServer, {
     host: "127.0.0.1",
     port: 0,
     disablePreemptiveShutdown: true,
   });
+
   if (server.address._tag === "UnixPathAddress") {
     return yield* Effect.die(new Error("Expected TCP address"));
   }
+
   const app = yield* RpcServer.toHttpEffectWebsocket(group).pipe(
     Effect.provide(Layer.merge(handlers, RpcSerialization.layerJson))
   );
+
   yield* server.serve(app);
+
   const makeWebSocket = yield* Socket.WebSocketConstructor.pipe(
     Effect.provide(NodeWS.layerWebSocketConstructor)
   );
+
   const socket = yield* Socket.makeWebSocket(
     `ws://127.0.0.1:${String(server.address.port)}/rpc`
   ).pipe(
     Effect.provideService(Socket.WebSocketConstructor, (url, options) => {
       const webSocket = makeWebSocket(url, options);
+
       return {
         get readyState() {
           return webSocket.readyState;
@@ -175,7 +195,9 @@ const measureWebSocketCalls = Effect.fn(
       };
     })
   );
+
   const clientScope = yield* Scope.fork(yield* Effect.scope, "sequential");
+
   const protocolContext = yield* Layer.buildWithScope(
     RpcClient.layerProtocolSocket().pipe(
       Layer.provide(RpcSerialization.layerJson),
@@ -183,16 +205,20 @@ const measureWebSocketCalls = Effect.fn(
     ),
     clientScope
   );
+
   const client = yield* RpcClient.make(group, {
     flatten: true,
     disableTracing: true,
     generateRequestId: () => {
       const id = RpcMessage.RequestId(nextRequestId);
       nextRequestId += 1;
+
       return id;
     },
   }).pipe(Effect.provide(protocolContext), Scope.provide(clientScope));
+
   const queries = yield* queryTransportCalls(client, count);
+
   const measurement = {
     ...queries,
     writes,
@@ -201,7 +227,9 @@ const measureWebSocketCalls = Effect.fn(
     clientToServerBytes: connection?.bytesRead ?? 0,
     connections,
   };
+
   yield* Scope.close(clientScope, Exit.void);
+
   return measurement;
 });
 
@@ -216,6 +244,7 @@ const reportMeasurement = Effect.fn("TransportOverhead.reportMeasurement")(
     const reporting = yield* Config.String("RPC_TRANSPORT_MEASURE")
       .pipe(Config.option)
       .parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true }));
+
     if (Option.isSome(reporting) && reporting.value === "1") {
       const stdio = yield* Stdio.Stdio;
       yield* Stream.make(
@@ -231,11 +260,13 @@ const decodeBurst = Schema.decodeUnknownOption(
     values: Schema.NonEmptyArray(Schema.Int),
   })
 );
+
 const decodeUnaryExit = Schema.decodeUnknownOption(
   Schema.TaggedStruct("Exit", {
     exit: Schema.TaggedStruct("Success", { value: Schema.Literal(42) }),
   })
 );
+
 const decodeWireData = Schema.decodeUnknownSync(
   Schema.Union([Schema.String, Schema.Uint8Array])
 );
@@ -245,6 +276,7 @@ const settleSharedStream = Effect.fn("settleSharedStream")(
     let clientClosed = false;
     let serverClosed = false;
     let remoteFinalizers = 0;
+
     const result = yield* Effect.gen(function* observeSharedStream() {
       const unaryStarted = yield* Deferred.make<boolean>();
       const unaryRelease = yield* Deferred.make<boolean>();
@@ -253,6 +285,7 @@ const settleSharedStream = Effect.fn("settleSharedStream")(
       const serverAcknowledged = yield* Deferred.make<boolean>();
       const unaryOnWire = yield* Deferred.make<42>();
       const clientSocketClosed = yield* Deferred.make<boolean>();
+
       const cancellationHandlers = sharedStreamGroup.toLayer({
         burst: () =>
           (completion === "cancel"
@@ -287,6 +320,7 @@ const settleSharedStream = Effect.fn("settleSharedStream")(
             Stream.ensuring(
               Effect.sync(() => {
                 remoteFinalizers += 1;
+
                 return remoteFinalizers;
               }).pipe(
                 Effect.flatMap((count) =>
@@ -298,21 +332,26 @@ const settleSharedStream = Effect.fn("settleSharedStream")(
         read: Effect.fnUntraced(function* read() {
           yield* Deferred.succeed(unaryStarted, true);
           yield* Deferred.await(unaryRelease);
+
           return 42;
         }),
       });
+
       const nodeServer = createServer();
       nodeServer.on("close", () => {
         serverClosed = true;
       });
+
       const server = yield* NodeHttpServer.make(() => nodeServer, {
         host: "127.0.0.1",
         port: 0,
         disablePreemptiveShutdown: true,
       });
+
       if (server.address._tag === "UnixPathAddress") {
         return yield* Effect.die(new Error("Expected TCP address"));
       }
+
       const app = yield* RpcServer.toHttpEffectWebsocket(
         sharedStreamGroup
       ).pipe(
@@ -320,12 +359,16 @@ const settleSharedStream = Effect.fn("settleSharedStream")(
           Layer.merge(cancellationHandlers, RpcSerialization.layerJson)
         )
       );
+
       yield* server.serve(app);
+
       const makeWebSocket = yield* Socket.WebSocketConstructor.pipe(
         Effect.provide(NodeWS.layerWebSocketConstructor)
       );
+
       const runSync = Effect.runSyncWith(yield* Effect.context());
       const clientScope = yield* Scope.fork(yield* Effect.scope, "sequential");
+
       const socket = yield* Socket.makeWebSocket(
         `ws://127.0.0.1:${String(server.address.port)}/rpc`
       ).pipe(
@@ -340,10 +383,13 @@ const settleSharedStream = Effect.fn("settleSharedStream")(
           webSocket.addEventListener("message", (event) => {
             for (const message of parser.decode(decodeWireData(event.data))) {
               const burst = decodeBurst(message);
+
               if (Option.isSome(burst)) {
                 runSync(Deferred.succeed(burstOnWire, burst.value.values));
               }
+
               const unaryExit = decodeUnaryExit(message);
+
               if (Option.isSome(unaryExit)) {
                 runSync(
                   Deferred.succeed(unaryOnWire, unaryExit.value.exit.value)
@@ -351,9 +397,11 @@ const settleSharedStream = Effect.fn("settleSharedStream")(
               }
             }
           });
+
           return webSocket;
         })
       );
+
       const protocol = yield* Layer.buildWithScope(
         RpcClient.layerProtocolSocket().pipe(
           Layer.provide(RpcSerialization.layerJson),
@@ -361,16 +409,20 @@ const settleSharedStream = Effect.fn("settleSharedStream")(
         ),
         clientScope
       );
+
       const client = yield* RpcClient.make(sharedStreamGroup, {
         flatten: true,
         disableTracing: true,
       }).pipe(Effect.provide(protocol), Scope.provide(clientScope));
+
       const { queryClient, unary } = yield* startSharedTransportQuery(
         client,
         clientScope
       );
+
       yield* Deferred.await(unaryStarted).pipe(Effect.timeout("2 seconds"));
       const requestScope = yield* Scope.fork(clientScope, "sequential");
+
       const { values, bufferedAtCancellation } = yield* Effect.gen(
         function* settleStreamRequest() {
           if (completion === "cancel") {
@@ -383,37 +435,47 @@ const settleSharedStream = Effect.fn("settleSharedStream")(
             );
             const buffered = yield* Queue.size(queue);
             yield* Scope.close(requestScope, Exit.void);
+
             return { values: [], bufferedAtCancellation: buffered };
           }
-          // oxlint-disable-next-line unicorn/no-useless-undefined
+
           const completedValues = yield* client("burst", undefined).pipe(
             Stream.runCollect
           );
+
           return { values: completedValues, bufferedAtCancellation: undefined };
         }
       ).pipe(Scope.provide(requestScope), Effect.timeout("2 seconds"));
+
       const chunkOnWire = yield* Deferred.await(burstOnWire).pipe(
         Effect.timeout("2 seconds")
       );
+
       if (completion === "complete") {
         yield* Scope.close(requestScope, Exit.void);
       }
+
       yield* Deferred.await(serverFinalized).pipe(Effect.timeout("2 seconds"));
       yield* Deferred.succeed(unaryRelease, true);
+
       const wireValue = yield* Deferred.await(unaryOnWire).pipe(
         Effect.timeout("2 seconds")
       );
+
       const unaryResult = yield* Fiber.join(unary).pipe(
         Effect.timeout("1 second"),
         Effect.exit
       );
+
       const unaryExit = Exit.isSuccess(unaryResult)
         ? unaryResult.value
         : unaryResult;
+
       yield* Scope.close(clientScope, Exit.void);
       yield* Deferred.await(clientSocketClosed).pipe(
         Effect.timeout("2 seconds")
       );
+
       return {
         values,
         bufferedAtCancellation,
@@ -424,6 +486,7 @@ const settleSharedStream = Effect.fn("settleSharedStream")(
         unaryExit,
       };
     }).pipe(Effect.scoped);
+
     return { ...result, remoteFinalizers, serverClosed };
   }
 );
@@ -436,6 +499,7 @@ describe("shared RPC streams over WebSocket", () => {
         Effect.gen(function* preserveSharedUnaryQuery() {
           const { unaryExit, ...observations } =
             yield* settleSharedStream(completion);
+
           expect(observations).toStrictEqual({
             values:
               completion === "cancel"
@@ -494,9 +558,11 @@ describe("independent RPC request overhead", () => {
     it.live(`measures ${count} independent calls through both transports`, () =>
       Effect.gen(function* compareTransportMeasurements() {
         const http = yield* measureHttpCalls(count).pipe(Effect.scoped);
+
         const websocket = yield* measureWebSocketCalls(count).pipe(
           Effect.scoped
         );
+
         expect({
           requests: http.requests,
           writes: websocket.writes,

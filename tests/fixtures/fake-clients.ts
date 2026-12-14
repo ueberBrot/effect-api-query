@@ -31,6 +31,7 @@ export const fakeFlatClient = <Rpcs extends Rpc.Any>(
   function client(): unknown {
     return respond();
   }
+
   return client;
 };
 
@@ -40,9 +41,9 @@ export const fakeRunner = (value: unknown): RunPromiseExit => {
     effect: Effect.Effect<A, E>,
     options?: { readonly signal?: AbortSignal }
   ): Promise<Exit.Exit<A, E>>;
-  // oxlint-disable-next-line anti-slop/no-unknown-returns -- An overload implementation returns every overload's result.
   async function run(): Promise<Exit.Exit<unknown>> {
     return await Promise.resolve(Exit.succeed(value));
   }
+
   return run;
 };

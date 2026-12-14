@@ -37,13 +37,15 @@ const waitForStatus = Effect.fn("TestExampleRpc.waitForStatus")(
     predicate: (status: DiagnosticStatus) => boolean
   ) {
     for (let attempt = 0; attempt < 100; attempt += 1) {
-      // oxlint-disable-next-line unicorn/no-useless-undefined
       const status = yield* client["diagnostics.status"](undefined);
+
       if (predicate(status)) {
         return status;
       }
+
       yield* Effect.sleep("10 millis");
     }
+
     return yield* Effect.die(
       new Error("Timed out waiting for diagnostic status")
     );
@@ -103,6 +105,7 @@ describe("example RPC server", () => {
     () =>
       Effect.gen(function* rejectChunkedOverflow() {
         const server = yield* startExampleRpcServer();
+
         const status = yield* Effect.promise(
           async () =>
             // oxlint-disable-next-line promise/avoid-new
@@ -118,6 +121,7 @@ describe("example RPC server", () => {
                   });
                 }
               );
+
               request.once("error", reject);
               request.setTimeout(1000, () => {
                 request.destroy(new Error("Request timed out"));
@@ -125,6 +129,7 @@ describe("example RPC server", () => {
               request.write(" ".repeat(1024 * 1024 + 1));
             })
         );
+
         expect(status).toBe(HttpStatus.fromLiteral("PayloadTooLarge"));
         expect(
           (yield* Effect.promise(
@@ -142,6 +147,7 @@ describe("example RPC server", () => {
     it.live(`handles Expect: 100-continue for ${scenario}`, () =>
       Effect.gen(function* continueRequest() {
         const server = yield* startExampleRpcServer();
+
         const result = yield* Effect.tryPromise(
           async () =>
             // oxlint-disable-next-line promise/avoid-new
@@ -151,6 +157,7 @@ describe("example RPC server", () => {
               readonly status: number | undefined;
             }>((resolve, reject) => {
               const body = JSON.stringify({ name: "Grace Hopper" });
+
               const headers = {
                 "content-type": "application/json",
                 expect: "100-continue",
@@ -164,7 +171,9 @@ describe("example RPC server", () => {
                       ),
                     }),
               };
+
               let continues = 0;
+
               const request = nodeRequest(
                 `${server.httpApiUrl}/users`,
                 { headers, method: "POST" },
@@ -180,12 +189,14 @@ describe("example RPC server", () => {
                   });
                 }
               );
+
               request.once("error", reject);
               request.setTimeout(1000, () => {
                 request.destroy(new Error("Request timed out"));
               });
               request.on("continue", () => {
                 continues += 1;
+
                 if (scenario === "chunked overflow") {
                   request.write(" ".repeat(1024 * 1024 + 1));
                 } else if (scenario === "accepted") {
@@ -195,6 +206,7 @@ describe("example RPC server", () => {
               request.flushHeaders();
             })
         );
+
         expect(result).toStrictEqual({
           cacheControl:
             scenario === "declared overflow" ? "no-store" : undefined,
@@ -213,6 +225,7 @@ describe("example RPC server", () => {
     () =>
       Effect.gen(function* rejectMalformedTargets() {
         const server = yield* startExampleRpcServer();
+
         for (const [path, expectedStatus] of [
           ["//[", HttpStatus.fromLiteral("NotFound")],
           ["//localhost/rpc", HttpStatus.fromLiteral("NotFound")],
@@ -236,6 +249,7 @@ describe("example RPC server", () => {
                     });
                   }
                 );
+
                 request.once("error", reject);
                 request.setTimeout(1000, () => {
                   request.destroy(new Error("Request timed out"));
@@ -243,18 +257,19 @@ describe("example RPC server", () => {
                 request.end();
               })
           );
+
           expect({ path, status }).toStrictEqual({
             path,
             status: expectedStatus,
           });
         }
+
         expect(
           (yield* Effect.promise(
             async () => await fetch(`${server.url}/health`)
           )).status
         ).toBe(HttpStatus.fromLiteral("OK"));
         const client = yield* makeExampleRpcClient(server.rpcUrl);
-        // oxlint-disable-next-line unicorn/no-useless-undefined
         expect(yield* client["users.list"](undefined)).toHaveLength(12);
       })
   );
@@ -266,11 +281,15 @@ describe("example RPC server", () => {
       const readiness = yield* Effect.promise(
         async () => await fetch(`${server.url}/health`)
       );
+
       expect(readiness.status).toBe(HttpStatus.fromLiteral("OK"));
+
       const healthJson: unknown = yield* Effect.promise(async () => {
         const json: unknown = await readiness.json();
+
         return json;
       });
+
       expect(
         yield* Schema.decodeUnknownEffect(
           Schema.Struct({ status: Schema.Literal("ready") })
@@ -280,6 +299,7 @@ describe("example RPC server", () => {
       const missing = yield* Effect.promise(
         async () => await fetch(`${server.url}/missing`)
       );
+
       expect(missing.status).toBe(HttpStatus.fromLiteral("NotFound"));
     })
   );
@@ -292,9 +312,11 @@ describe("example RPC server", () => {
       expect(new URL(server.url).origin).toBe(origin);
       expect(new URL(server.httpApiUrl).href).toBe(`${origin}/api`);
       expect(new URL(server.rpcUrl).href).toBe(`${origin}/rpc`);
+
       const response = yield* Effect.promise(
         async () => await fetch(`${server.url}/health`)
       );
+
       expect(response.status).toBe(HttpStatus.fromLiteral("OK"));
     })
   );
@@ -303,6 +325,7 @@ describe("example RPC server", () => {
     Effect.gen(function* denyDefaultCors() {
       const server = yield* startExampleRpcServer();
       const origin = "http://127.0.0.1:5173";
+
       for (const url of [server.rpcUrl, `${server.httpApiUrl}/users`]) {
         const preflight = yield* Effect.promise(
           async () =>
@@ -315,16 +338,19 @@ describe("example RPC server", () => {
               method: "OPTIONS",
             })
         );
+
         expect(preflight.status).toBe(HttpStatus.fromLiteral("NoContent"));
         expect(preflight.headers.get("access-control-allow-origin")).toBeNull();
         expect(
           preflight.headers.get("access-control-allow-methods")
         ).toBeNull();
       }
+
       const response = yield* Effect.promise(
         async () =>
           await fetch(`${server.httpApiUrl}/users`, { headers: { origin } })
       );
+
       expect(response.status).toBe(HttpStatus.fromLiteral("OK"));
       expect(response.headers.get("access-control-allow-origin")).toBeNull();
     })
@@ -336,6 +362,7 @@ describe("example RPC server", () => {
         const error = yield* Effect.flip(
           startExampleRpcServer({ allowedOrigins: [origin] })
         );
+
         expect(error.message).toBe(
           "Example RPC server requires serialized HTTP(S) CORS origins"
         );
@@ -348,6 +375,7 @@ describe("example RPC server", () => {
       readonly annotations: unknown;
       readonly message: unknown;
     }[] = [];
+
     // oxlint-disable-next-line typescript/no-invalid-void-type
     const collectingLogger = Logger.make<unknown, void>((options) => {
       const entry = Logger.formatStructured.log(options);
@@ -360,7 +388,6 @@ describe("example RPC server", () => {
       const server = yield* startExampleRpcServer();
       const client = yield* makeExampleRpcClient(server.rpcUrl);
 
-      // oxlint-disable-next-line unicorn/no-useless-undefined
       yield* client["users.list"](undefined);
 
       const expectedAnnotations: unknown = expect.objectContaining({
@@ -368,6 +395,7 @@ describe("example RPC server", () => {
         "http.status": HttpStatus.fromLiteral("OK"),
         "http.url": "/rpc/",
       });
+
       expect(entries).toContainEqual({
         annotations: expectedAnnotations,
         message: "Sent HTTP response",
@@ -382,7 +410,6 @@ describe("example RPC server", () => {
         const { server, reset } = yield* startExampleServerFixture();
         const client = yield* makeExampleRpcClient(server.rpcUrl);
 
-        // oxlint-disable-next-line unicorn/no-useless-undefined
         const initialDirectory = yield* client["users.list"](undefined);
         expect({
           count: initialDirectory.length,
@@ -399,7 +426,6 @@ describe("example RPC server", () => {
         ).toMatchObject({ id: 13, locale: "en", name: "Grace Hopper" });
 
         yield* reset;
-        // oxlint-disable-next-line unicorn/no-useless-undefined
         const resetDirectory = yield* client["users.list"](undefined);
         expect(
           resetDirectory.map(({ id, locale, name }) => ({ id, locale, name }))
@@ -423,6 +449,7 @@ describe("example RPC server", () => {
           new SeedUser({ locale: "nl", name: "Dijkstra" }),
         ],
       });
+
       expect(seeded).toMatchObject([
         { id: 1, locale: "en", name: "Grace Hopper" },
         { id: 2, locale: "nl", name: "Dijkstra" },
@@ -435,6 +462,7 @@ describe("example RPC server", () => {
     Effect.gen(function* authorizeUserDeletion() {
       const { server, seed, writeToken } = yield* startExampleServerFixture();
       const client = yield* makeExampleRpcClient(server.rpcUrl);
+
       const seeded = yield* seed({
         users: [
           new SeedUser({ name: "Grace Hopper" }),
@@ -449,11 +477,13 @@ describe("example RPC server", () => {
         _tag: "ExampleAuthorizationError",
         reason: "missing-example-authorization",
       });
+
       const metadataOnly = yield* Effect.flip(
         RpcClient.withHeaders(client["users.delete"](input), {
           authorization: `Bearer ${writeToken}`,
         })
       );
+
       expect(metadataOnly).toMatchObject({ _tag: "ExampleAuthorizationError" });
 
       expect(
@@ -463,7 +493,6 @@ describe("example RPC server", () => {
           })
         )
       ).toBeUndefined();
-      // oxlint-disable-next-line unicorn/no-useless-undefined
       expect(yield* client["users.list"](undefined)).toStrictEqual([seeded[1]]);
     })
   );
@@ -474,19 +503,22 @@ describe("example RPC server", () => {
       const client = yield* makeExampleRpcClient(server.rpcUrl);
 
       const declaredFailure = yield* Effect.exit(
-        // oxlint-disable-next-line unicorn/no-useless-undefined
         client["diagnostics.fail"](undefined)
       );
+
       expect(Exit.isFailure(declaredFailure)).toBe(true);
+
       if (Exit.isSuccess(declaredFailure)) {
         return yield* Effect.die("Expected diagnostics.fail to fail");
       }
+
       expect(
         Result.getOrThrow(Cause.findError(declaredFailure.cause))
       ).toMatchObject({
         _tag: "DiagnosticFailure",
         reason: "requested-failure",
       });
+
       return yield* Effect.void;
     })
   );
@@ -497,9 +529,9 @@ describe("example RPC server", () => {
       const client = yield* makeExampleRpcClient(server.rpcUrl);
 
       const streamed = yield* Stream.runCollect(
-        // oxlint-disable-next-line unicorn/no-useless-undefined
         client["diagnostics.stream"](undefined)
       );
+
       expect([...streamed]).toStrictEqual([
         "Connection opened",
         "Permissions loaded",
@@ -512,9 +544,11 @@ describe("example RPC server", () => {
   it.live("reports slow-operation interruption through the RPC interface", () =>
     Effect.gen(function* reportSlowInterruption() {
       const server = yield* startExampleRpcServer();
+
       const session = yield* Effect.promise(
         async () => await openOperationSession(server.url)
       );
+
       const client = yield* makeExampleRpcClient(server.rpcUrl, session.fetch);
 
       const slow = yield* client["diagnostics.slow"]({
@@ -540,9 +574,11 @@ describe("example RPC server", () => {
   it.live("finishes active client fibers before closing their RPC scope", () =>
     Effect.gen(function* disposeActiveClient() {
       const server = yield* startExampleRpcServer();
+
       const session = yield* Effect.promise(
         async () => await openOperationSession(server.url)
       );
+
       const subject = yield* Effect.acquireRelease(
         Effect.promise(
           async () => await startExampleRpcClient(server.rpcUrl, session.fetch)
@@ -552,6 +588,7 @@ describe("example RPC server", () => {
             await client.dispose();
           }).pipe(Effect.orDie)
       );
+
       const observer = yield* makeExampleRpcClient(
         server.rpcUrl,
         session.fetch
@@ -589,13 +626,16 @@ describe("example RPC server", () => {
   it.live("tracks interruptions from independently created clients", () =>
     Effect.gen(function* interruptIndependentClients() {
       const server = yield* startExampleRpcServer();
+
       const session = yield* Effect.promise(
         async () => await openOperationSession(server.url)
       );
+
       const firstClient = yield* makeExampleRpcClient(
         server.rpcUrl,
         session.fetch
       );
+
       const secondClient = yield* makeExampleRpcClient(
         server.rpcUrl,
         session.fetch
@@ -604,6 +644,7 @@ describe("example RPC server", () => {
       const firstSlow = yield* firstClient["diagnostics.slow"]({
         durationMs: 60_000,
       }).pipe(Effect.forkChild);
+
       const secondSlow = yield* secondClient["diagnostics.slow"]({
         durationMs: 60_000,
       }).pipe(Effect.forkChild);
@@ -658,12 +699,14 @@ describe("example RPC server", () => {
   it.live("releases its listener when the owning fiber is interrupted", () =>
     Effect.gen(function* releaseInterruptedListener() {
       const listening = yield* Deferred.make<number>();
+
       const starting = yield* startExampleRpcServer().pipe(
         Effect.tap((server) => Deferred.succeed(listening, server.port)),
         Effect.andThen(Effect.never),
         Effect.scoped,
         Effect.forkChild
       );
+
       const port = yield* Deferred.await(listening);
       yield* Fiber.interrupt(starting);
 
@@ -682,13 +725,16 @@ describe("example RPC server", () => {
     () =>
       Effect.gen(function* interruptHostnameResolution() {
         const reservation = yield* Scope.make();
+
         const reserved = yield* startExampleRpcServer().pipe(
           Scope.provide(reservation)
         );
+
         const { port } = reserved;
         yield* Scope.close(reservation, Exit.void);
 
         const lookupRequested = yield* Deferred.make<() => void>();
+
         const lookup = yield* Effect.acquireRelease(
           Effect.sync(() => vi.spyOn(dns, "lookup")),
           (spy) =>
@@ -696,6 +742,7 @@ describe("example RPC server", () => {
               spy.mockRestore();
             })
         );
+
         /* oxlint-disable promise/prefer-await-to-callbacks */
         lookup.mockImplementationOnce(
           (
@@ -717,22 +764,28 @@ describe("example RPC server", () => {
               Effect.succeed(() => {
                 if (Predicate.isFunction(optionsOrCallback)) {
                   optionsOrCallback(null, "127.0.0.1", 4);
+
                   return;
                 }
+
                 callback?.(null, [{ address: "127.0.0.1", family: 4 }]);
               })
             );
           }
         );
+
         /* oxlint-enable promise/prefer-await-to-callbacks */
         const starting = yield* startExampleRpcServer({
           host: "localhost",
           port,
         }).pipe(Effect.scoped, Effect.forkChild);
+
         const completeLookup = yield* Deferred.await(lookupRequested);
+
         const interruption = yield* Fiber.interrupt(starting).pipe(
           Effect.forkChild({ startImmediately: true })
         );
+
         yield* Effect.yieldNow;
         yield* Effect.sync(completeLookup);
         yield* Fiber.join(interruption);

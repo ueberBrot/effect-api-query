@@ -25,35 +25,45 @@ import { makeQueryClient } from "../fixtures/query-cache";
 it.effect("reuses a loader selection across independent hydrated owners", () =>
   Effect.gen(function* hydrateIndependentOwners() {
     const input = Schema.Struct({ id: Schema.Int });
+
     const group = RpcGroup.make(
       Rpc.make("read", { payload: input, success: Schema.Int })
     );
+
     let browserFetches = 0;
+
     const serverClient = yield* makeRpcTestClient(group, {
       read: ({ id }) => Effect.succeed(id),
     });
+
     const browserClient = yield* makeRpcTestClient(group, {
       read: ({ id }) => {
         browserFetches += 1;
+
         return Effect.succeed(id);
       },
     });
+
     const server = createRpcQueryUtils(group, {
       client: serverClient,
       keyPrefix: ["loader"],
     });
+
     const browser = createRpcQueryUtils(group, {
       client: browserClient,
       keyPrefix: ["loader"],
     });
+
     const loader = createQueryDescriptor(server.read, "query", {
       contract: "users-v1",
       input,
     });
+
     const component = createQueryDescriptor(browser.read, "query", {
       contract: "users-v1",
       input,
     });
+
     const selection = { id: 7 };
     const descriptor = loader.capture(selection);
     selection.id = 99;
@@ -66,17 +76,21 @@ it.effect("reuses a loader selection across independent hydrated owners", () =>
           bound.leaf.queryOptions({ input: bound.input, staleTime: Infinity })
         )
     );
+
     const wire = JSON.stringify({
       descriptor,
       state: dehydrate(serverCache),
     });
+
     // oxlint-disable-next-line typescript/no-unsafe-assignment
     const transferred: {
       readonly descriptor: unknown;
       readonly state: ReturnType<typeof dehydrate>;
     } = JSON.parse(wire);
+
     hydrate(browserCache, transferred.state);
     const received = component.bind(transferred.descriptor);
+
     const value = yield* Effect.promise(
       async () =>
         await browserCache.query(
@@ -86,7 +100,9 @@ it.effect("reuses a loader selection across independent hydrated owners", () =>
           })
         )
     );
+
     expect(value).toBe(7);
+
     const Component = () => {
       const { data } = useSuspenseQuery(
         received.leaf.queryOptions({
@@ -94,8 +110,10 @@ it.effect("reuses a loader selection across independent hydrated owners", () =>
           staleTime: Infinity,
         })
       );
+
       return createElement("span", null, data);
     };
+
     expect(
       renderToString(
         createElement(
@@ -123,19 +141,25 @@ it.effect(
   () =>
     Effect.gen(function* rejectIncompatibleSelections() {
       const input = Schema.Struct({ id: Schema.Int });
+
       const group = RpcGroup.make(
         Rpc.make("read", { payload: input, success: Schema.Int })
       );
+
       const client = yield* makeRpcTestClient(group, {
         read: ({ id }) => Effect.succeed(id),
       });
+
       const rpc = createRpcQueryUtils(group, { client, keyPrefix: ["one"] });
       const other = createRpcQueryUtils(group, { client, keyPrefix: ["two"] });
+
       const registration = createQueryDescriptor(rpc.read, "query", {
         contract: "v1",
         input,
       });
+
       const descriptor = registration.capture({ id: 7 });
+
       const lossy = input.pipe(
         Schema.decodeTo(
           input,
@@ -145,23 +169,27 @@ it.effect(
           })
         )
       );
+
       expect(() =>
         createQueryDescriptor(rpc.read, "query", {
           contract: "v1",
           input: lossy,
         }).capture({ id: 7 })
       ).toThrow("Identity");
+
       const incompatibleEncoder = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["one"],
         keyEncoders: { read: () => "different" },
       });
+
       expect(() =>
         createQueryDescriptor(incompatibleEncoder.read, "query", {
           contract: "v1",
           input,
         }).bind(descriptor)
       ).toThrow("Identity");
+
       for (const value of [
         null,
         {},
@@ -173,12 +201,14 @@ it.effect(
           new QueryDescriptorError("Malformed")
         );
       }
+
       for (const value of [
         { ...descriptor, contract: "v2" },
         { ...descriptor, view: "metadata" },
       ]) {
         expect(() => registration.bind(value)).toThrow("Incompatible");
       }
+
       expect(() =>
         createQueryDescriptor(other.read, "query", {
           contract: "v1",
@@ -197,17 +227,22 @@ it.effect(
 it.effect("transfers rich decoded input with an explicit codec", () =>
   Effect.gen(function* transferRichInput() {
     const input = Schema.Struct({ id: Schema.BigIntFromString });
+
     const group = RpcGroup.make(
       Rpc.make("read", { payload: input, success: Schema.String })
     );
+
     const client = yield* makeRpcTestClient(group, {
       read: ({ id }) => Effect.succeed(String(id)),
     });
+
     const rpc = createRpcQueryUtils(group, { client, keyPrefix: ["rich"] });
+
     const registration = createQueryDescriptor(rpc.read, "query", {
       contract: "v1",
       input,
     });
+
     const descriptor = registration.capture({ id: 23n });
     expect(descriptor.input).toStrictEqual({ id: "23" });
     const wire = JSON.stringify(descriptor);
@@ -233,6 +268,7 @@ it.effect(
         () => Stream.make(1, 2),
         ["snapshot-descriptor"]
       );
+
       const input = Schema.Null.pipe(
         Schema.decodeTo(
           Schema.Void,
@@ -242,10 +278,12 @@ it.effect(
           })
         )
       );
+
       const registration = createQueryDescriptor(rpc.watch, "live", {
         contract: "v1",
         input,
       });
+
       const bound = registration.bind(registration.capture());
       const options = bound.leaf.liveOptions({ staleTime: Infinity });
       const cache = yield* makeQueryClient();
@@ -271,26 +309,33 @@ it.effect(
           })
         )
       );
+
       const client = yield* makeUnusedHttpClient(api);
+
       const server = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["http-loader"],
       });
+
       const browser = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["http-loader"],
       });
+
       const input = Schema.Struct({
         query: Schema.Struct({ id: Schema.FiniteFromString }),
       });
+
       const descriptor = createQueryDescriptor(server.users.read, "metadata", {
         contract: "v1",
         input,
       }).capture({ query: { id: 7 } });
+
       const bound = createQueryDescriptor(browser.users.read, "metadata", {
         contract: "v1",
         input,
       }).bind(descriptor);
+
       expect(descriptor.input).toStrictEqual({ query: { id: "7" } });
       expect(bound.leaf.metadataKey({ input: bound.input })).toStrictEqual(
         server.users.read.metadataKey({ input: { query: { id: 7 } } })

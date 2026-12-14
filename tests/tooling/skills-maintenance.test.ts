@@ -12,6 +12,7 @@ import {
 const workflow = ".github/workflows/ci.yml";
 const reviewState = ".intent/review-state.json";
 const skill = "skills/maintenance-fixture/SKILL.md";
+
 const environment = (overrides: NodeJS.ProcessEnv = {}) => ({
   ...fixtureGitEnvironment(),
   GITHUB_ACTIONS: "false",
@@ -19,6 +20,7 @@ const environment = (overrides: NodeJS.ProcessEnv = {}) => ({
   INTENT_REVIEW_BASE: "",
   ...overrides,
 });
+
 const {
   repository,
   fixture,
@@ -31,14 +33,17 @@ const {
   withCheckout,
   dispose,
 } = makeGitSandbox("skills-maintenance", environment());
+
 const intent = (cwd: string, ...args: string[]) =>
   run(cwd, "vp", ["exec", "intent", "maintainer", ...args]);
+
 const check = (cwd: string, env: NodeJS.ProcessEnv = {}) =>
   spawnSync("vp", ["run", "skills-maintenance-check"], {
     cwd,
     encoding: "utf-8",
     env: environment(env),
   });
+
 const changeWorkflow = (cwd: string) => {
   write(
     cwd,
@@ -47,6 +52,7 @@ const changeWorkflow = (cwd: string) => {
   );
   commit(cwd);
 };
+
 describe("Intent maintenance validation", () => {
   beforeAll(() => {
     init();
@@ -62,6 +68,7 @@ describe("Intent maintenance validation", () => {
         packageManager: "pnpm@12.13.0",
       })
     );
+
     for (const file of [
       "vite.config.ts",
       "tsconfig.json",
@@ -76,6 +83,7 @@ describe("Intent maintenance validation", () => {
       });
       cpSync(nodePath.join(repository, file), nodePath.join(fixture, file));
     }
+
     intent(
       fixture,
       "setup",
@@ -107,6 +115,7 @@ describe("Intent maintenance validation", () => {
         "Read src/index.ts and use its exported value."
       )
     );
+
     for (const file of [
       "_artifacts/domain_map.yaml",
       "_artifacts/skill_spec.md",
@@ -121,6 +130,7 @@ describe("Intent maintenance validation", () => {
         )
       );
     }
+
     write(
       fixture,
       workflow,
@@ -177,11 +187,13 @@ describe("Intent maintenance validation", () => {
       withCheckout((cwd) => {
         changeWorkflow(cwd);
         const before = read(cwd, reviewState);
+
         const result = spawnSync(command, args, {
           cwd,
           encoding: "utf-8",
           env: environment(),
         });
+
         expect(result.status).toBe(1);
         expect(result.stdout).toContain(`Review unmapped change ${workflow}`);
         expect(read(cwd, reviewState)).toBe(before);
@@ -197,10 +209,12 @@ describe("Intent maintenance validation", () => {
       git(cwd, "update-ref", "refs/remotes/origin/main", "HEAD");
       expect(check(cwd).status).toBe(0);
       const before = read(cwd, reviewState);
+
       const result = check(cwd, {
         GITHUB_ACTIONS: "true",
         INTENT_REVIEW_BASE: base,
       });
+
       expect(result.status).toBe(1);
       expect(result.stdout).toContain(`Review unmapped change ${workflow}`);
       expect(read(cwd, reviewState)).toBe(before);

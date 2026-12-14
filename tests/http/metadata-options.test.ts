@@ -28,6 +28,7 @@ const api = HttpApi.make("metadata-options").add(
     })
   )
 );
+
 describe.each([
   "non-enumerable",
   "accessor",
@@ -39,6 +40,7 @@ describe.each([
     Effect.gen(function* preserveRawMetadataHeaders() {
       let etag = "first";
       let title = "document";
+
       const client = yield* makeStubHttpClient(api, () =>
         Response.json(
           { title },
@@ -50,19 +52,24 @@ describe.each([
           }
         )
       );
+
       const {
         documents: { read },
       } = createHttpApiQueryUtils(api, { client });
+
       const queryClient = yield* makeQueryClient();
       const fetch = async () => await queryClient.query(read.metadataOptions());
       let seedEtag = etag;
       let seedStatus: number = HttpStatus.fromLiteral("OK");
+
       const matchingHeaders = {
         ["__proto__"]: "raw header",
         "content-type": "application/json",
         etag,
       };
+
       let initialHeaders = matchingHeaders;
+
       if (seed === "accessor") {
         initialHeaders = {
           ...matchingHeaders,
@@ -83,11 +90,13 @@ describe.each([
           { value: "seed" }
         );
       }
+
       const initial = {
         data: { title },
         status: HttpStatus.fromLiteral("OK"),
         headers: Object.freeze(initialHeaders),
       };
+
       if (seed === "live status") {
         Object.defineProperty(initial, "status", {
           get: () => seedStatus,
@@ -101,6 +110,7 @@ describe.each([
           enumerable: true,
         });
       }
+
       queryClient.setQueryData(read.metadataKey(), Object.freeze(initial));
       const first = yield* Effect.promise(fetch);
       seedEtag = "changed";
@@ -149,6 +159,7 @@ describe.each([
     })
   );
 });
+
 it.effect(
   "keeps initial, hydrated, manual and selected metadata data application-owned",
   () =>
@@ -156,30 +167,38 @@ it.effect(
       const client = yield* makeStubHttpClient(api, () =>
         Response.json({ title: "fetched" }, { headers: { etag: "server" } })
       );
+
       const http = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["ownership"],
       });
+
       let inheritedCalls = 0;
+
       const queryClient = new QueryClient({
         defaultOptions: {
           queries: {
             structuralSharing: (_previous, data) => {
               inheritedCalls += 1;
+
               if (!Predicate.isObject(data)) {
                 throw new TypeError("Expected metadata");
               }
+
               return { ...data, status: 211 };
             },
           },
         },
       });
+
       const hydratedClient = new QueryClient();
+
       const initialData = {
         data: { title: "initial" },
         status: HttpStatus.fromLiteral("NonAuthoritativeInformation"),
         headers: { etag: "initial" },
       };
+
       const observer = new QueryObserver(
         queryClient,
         http.documents.read.metadataOptions({
@@ -188,7 +207,9 @@ it.effect(
           select: ({ data }) => ({ title: data.title }),
         })
       );
+
       const stop = observer.subscribe(() => {});
+
       try {
         expect({
           initialFrozen: Object.isFrozen(initialData),
@@ -210,15 +231,19 @@ it.effect(
           selectedFrozen: false,
           inheritedCalls: 1,
         });
+
         const manual = {
           data: { title: "manual" },
           status: HttpStatus.fromLiteral("MultiStatus"),
           headers: { etag: "manual" },
         };
+
         queryClient.setQueryData(http.documents.read.metadataKey(), manual);
+
         const cached = queryClient.getQueryData(
           http.documents.read.metadataKey()
         );
+
         expect({
           status: cached?.status,
           cachedFrozen: Object.isFrozen(cached),
@@ -244,6 +269,7 @@ it.effect(
       }
     })
 );
+
 const metadataReplacements = (["global", "prefix", "local"] as const).flatMap(
   (defaults) =>
     (["builder", "tree"] as const).map((replacement) => ({
@@ -251,6 +277,7 @@ const metadataReplacements = (["global", "prefix", "local"] as const).flatMap(
       replacement,
     }))
 );
+
 describe.each(metadataReplacements)(
   "pending metadata $replacement replacement with $defaults sharing",
   ({ defaults, replacement }) => {
@@ -260,25 +287,31 @@ describe.each(metadataReplacements)(
         const release = yield* Deferred.make<boolean>();
         let requests = 0;
         let sharingCalls = 0;
+
         const sharing: Exclude<
           QueryOptions["structuralSharing"],
           boolean | undefined
         > = (_previous, data) => {
           sharingCalls += 1;
+
           if (!Predicate.isObject(data)) {
             throw new TypeError("Expected metadata");
           }
+
           return { ...data, status: 211, headers: { etag: "selected" } };
         };
+
         const client = yield* HttpApiClient.makeWith(api, {
           baseUrl: "https://example.test",
           httpClient: HttpClient.make((request) =>
             Effect.gen(function* respondAfterMetadataReplacement() {
               requests += 1;
+
               if (requests === 2) {
                 yield* Deferred.succeed(started, true);
                 yield* Deferred.await(release);
               }
+
               return HttpClientResponse.fromWeb(
                 request,
                 Response.json(
@@ -289,12 +322,15 @@ describe.each(metadataReplacements)(
             })
           ),
         });
+
         const makeTree = () =>
           createHttpApiQueryUtils(api, {
             client,
             keyPrefix: ["metadata-options"],
           });
+
         const http = makeTree();
+
         const queryClient = new QueryClient({
           defaultOptions: {
             queries: {
@@ -303,21 +339,25 @@ describe.each(metadataReplacements)(
             },
           },
         });
+
         if (defaults === "prefix") {
           queryClient.setQueryDefaults(http.documents.read.key(), {
             structuralSharing: sharing,
           });
         }
+
         const options = () =>
           http.documents.read.metadataOptions(
             defaults === "local" ? { structuralSharing: false } : undefined
           );
+
         yield* Effect.promise(async () => await queryClient.query(options()));
         expect(
           queryClient.getQueryData(http.documents.read.metadataKey())?.status
         ).toBe(defaults === "local" ? HttpStatus.fromLiteral("OK") : 211);
         const observer = new QueryObserver(queryClient, options());
         const stop = observer.subscribe(() => {});
+
         try {
           yield* Deferred.await(started);
           const next = replacement === "tree" ? makeTree() : http;
@@ -331,9 +371,11 @@ describe.each(metadataReplacements)(
             queryClient,
             () => observer.getCurrentResult().fetchStatus === "idle"
           );
+
           const cached = queryClient.getQueryData(
             http.documents.read.metadataKey()
           );
+
           expect(cached).toMatchObject({
             data: { title: "document" },
             status: defaults === "local" ? HttpStatus.fromLiteral("OK") : 211,
@@ -358,6 +400,7 @@ describe.each(metadataReplacements)(
     );
   }
 );
+
 describe.each([
   { mode: "replace", source: "getter" },
   { mode: "replace", source: "hidden getter" },
@@ -371,26 +414,33 @@ describe.each([
         const client = yield* makeStubHttpClient(api, () =>
           Response.json({ title: "fetched" })
         );
+
         const http = createHttpApiQueryUtils(api, {
           client,
           keyPrefix: ["intercepted-metadata"],
         });
+
         let sharingCalls = 0;
+
         const queryClient = yield* makeQueryClient({
           defaultOptions: {
             queries: {
               structuralSharing: (_previous, data) => {
                 sharingCalls += 1;
+
                 if (!Predicate.isObject(data)) {
                   throw new TypeError("Expected metadata");
                 }
+
                 return { ...data, status: 211 };
               },
             },
           },
         });
+
         const sourceHeaders = { etag: "intercepted" };
         let headers = sourceHeaders;
+
         if (source === "getter") {
           headers = Object.freeze({
             get etag() {
@@ -404,12 +454,15 @@ describe.each([
             })
           );
         }
+
         const data = { title: mode };
+
         const envelope = {
           data,
           status: HttpStatus.fromLiteral("OK"),
           headers,
         };
+
         class MetadataFallback {
           readonly #envelope = envelope;
           get data() {
@@ -422,8 +475,10 @@ describe.each([
             return this.#envelope.headers;
           }
         }
+
         const replacement =
           source === "class" ? new MetadataFallback() : envelope;
+
         const read = configureUtils(http.documents.read, {
           metadata: {
             interceptors: [
@@ -434,9 +489,11 @@ describe.each([
             ],
           },
         }).metadataOptions;
+
         const result = yield* Effect.promise(
           async () => await queryClient.query(read())
         );
+
         expect({
           status: result.status,
           sameData: result.data === data,
@@ -456,9 +513,11 @@ describe.each([
         });
         sourceHeaders.etag = "changed";
         expect(result.headers).toStrictEqual({ etag: "intercepted" });
+
         const fetched = queryClient.getQueryData(
           http.documents.read.metadataKey()
         );
+
         expect({
           status: fetched?.status,
           sameData: fetched?.data === data,

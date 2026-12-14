@@ -14,6 +14,7 @@ const { Provider, useQueryUtils } =
 
 const ExampleContent = () => {
   const application = useQueryUtils();
+
   return (
     <div className="app-backdrop text-text-secondary min-h-screen antialiased">
       <main className="mx-auto grid max-w-7xl gap-5 px-5 py-12 md:grid-cols-2">

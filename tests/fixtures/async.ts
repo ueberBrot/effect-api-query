@@ -21,23 +21,28 @@ export const captureThrown = <E>(
     if (error instanceof ErrorClass) {
       return error;
     }
+
     throw error;
   }
+
   throw new Error(`Expected ${ErrorClass.name}`);
 };
 /* oxlint-enable anti-slop/no-unknown-returns */
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns
+// oxlint-disable-next-line anti-slop/no-unknown-parameters
 export const dieDefect = (error: unknown) => {
   const reason = getExecutionCause(error)?.reasons[0];
+
   return reason?._tag === "Die" ? reason.defect : undefined;
 };
 
 export const gate = () => {
   let open!: () => void;
+
   // oxlint-disable-next-line promise/avoid-new
   const promise = new Promise<void>((resolve) => {
     open = resolve;
   });
+
   return { promise, open };
 };

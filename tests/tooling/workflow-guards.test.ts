@@ -25,8 +25,10 @@ const script = path.resolve(
   import.meta.dirname,
   "../../scripts/check-workflow.mts"
 );
+
 const destination = "owner/repo";
 const topic = "feature/topic";
+
 const fixturePullRequest = (
   state: "OPEN" | "MERGED",
   repository = destination,
@@ -36,6 +38,7 @@ const fixturePullRequest = (
   headRepository: { nameWithOwner: repository },
   state,
 });
+
 const pullRequestPage = (nodes: readonly unknown[], hasNextPage = false) => ({
   data: {
     repository: {
@@ -44,24 +47,31 @@ const pullRequestPage = (nodes: readonly unknown[], hasNextPage = false) => ({
     },
   },
 });
+
 type GitHubResponse = readonly ReturnType<typeof pullRequestPage>[];
+
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, {
     cwd,
     encoding: "utf-8",
     env: fixtureGitEnvironment(),
   }).trim();
+
 const write = (cwd: string, file: string, content = "fixture\n") => {
   mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
   writeFileSync(path.join(cwd, file), content);
 };
+
 const save = (cwd: string) => {
   git(cwd, "add", ".");
   git(cwd, "-c", "core.hooksPath=/dev/null", "commit", "-qm", "Fixture");
+
   return git(cwd, "rev-parse", "HEAD");
 };
+
 const withRepository = (run: (cwd: string, base: string) => void) => {
   const cwd = mkdtempSync(path.join(tmpdir(), "workflow-guards-"));
+
   try {
     git(cwd, "init", "-q", "--initial-branch=main");
     git(cwd, "config", "user.name", "Fixture");
@@ -86,6 +96,7 @@ const withRepository = (run: (cwd: string, base: string) => void) => {
     rmSync(cwd, { recursive: true, force: true });
   }
 };
+
 const check = (
   cwd: string,
   args: string[] = [],
@@ -108,6 +119,7 @@ const check = (
       },
     }
   );
+
 const push = (
   cwd: string,
   base: string,
@@ -124,14 +136,17 @@ const push = (
 describe("repository workflow guards", () => {
   it("pins the Playwright image to the package version and a digest", () => {
     const workflow = readWorkflow("playwright");
+
     const image = workflowValue(workflow, [
       "jobs",
       "shards",
       "container",
       "image",
     ]);
+
     const reference =
       /^mcr\.microsoft\.com\/playwright:v(?<version>[^\s-]+)-noble@sha256:[\da-f]{64}$/u;
+
     expect(
       Predicate.isString(image)
         ? reference.exec(image)?.groups?.["version"]
@@ -200,6 +215,7 @@ describe("repository workflow guards", () => {
         path.resolve(import.meta.dirname, "../../node_modules"),
         path.join(cwd, "node_modules")
       );
+
       const result = spawnSync(
         "sh",
         [path.resolve(import.meta.dirname, "../../.vite-hooks/pre-commit")],
@@ -213,6 +229,7 @@ describe("repository workflow guards", () => {
           },
         }
       );
+
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("PLAN.md");
       expect(existsSync(path.join(cwd, ".git/checks"))).toBe(false);
@@ -229,6 +246,7 @@ describe("repository workflow guards", () => {
       ]) {
         write(cwd, file);
       }
+
       expect(check(cwd).status).toBe(0);
     });
   });
@@ -237,6 +255,7 @@ describe("repository workflow guards", () => {
     withRepository((cwd, base) => {
       write(cwd, "vite.config.ts", "export default {};\n");
       save(cwd);
+
       const result = push(cwd, base, [
         pullRequestPage([fixturePullRequest("OPEN", "fork/repo")], true),
         pullRequestPage([
@@ -244,6 +263,7 @@ describe("repository workflow guards", () => {
           fixturePullRequest("OPEN", destination, "feature/Topic"),
         ]),
       ]);
+
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("already merged");
       expect(existsSync(path.join(cwd, ".git/checks"))).toBe(false);
@@ -264,11 +284,14 @@ describe("repository workflow guards", () => {
           [pullRequestPage([fixturePullRequest("MERGED", "fork/repo")])],
           { remote }
         );
+
         expect(result.status).toBe(0);
+
         const args = readFileSync(
           path.join(cwd, ".git/gh-args"),
           "utf-8"
         ).split("\n");
+
         expect(args.slice(0, 6)).toStrictEqual([
           "api",
           "graphql",
@@ -377,6 +400,7 @@ describe("repository workflow guards", () => {
 describe("example import ownership", () => {
   it("rejects cross-app private imports while accepting the shared package", () => {
     const repository = path.resolve(import.meta.dirname, "../..");
+
     for (const [host, source, forbidden] of [
       [
         "tanstack-start",
@@ -397,9 +421,12 @@ describe("example import ownership", () => {
       const directory = mkdtempSync(
         path.join(repository, `examples/${host}/src/lint-fixture-`)
       );
+
       const file = path.join(directory, "probe.ts");
+
       try {
         writeFileSync(file, source);
+
         const result = spawnSync(
           process.execPath,
           [
@@ -418,6 +445,7 @@ describe("example import ownership", () => {
             encoding: "utf-8",
           }
         );
+
         expect(result.status).toBe(forbidden ? 1 : 0);
         expect(
           (result.stdout + result.stderr).includes("no-restricted-imports")

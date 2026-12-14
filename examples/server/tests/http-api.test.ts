@@ -26,6 +26,7 @@ describe("example HTTP API", () => {
         const writeToken = randomUUID();
         const server = yield* startExampleRpcServer({ writeToken });
         const rpc = yield* makeExampleRpcClient(server.rpcUrl);
+
         const created = yield* Effect.promise(
           async () =>
             await fetch(`${server.url}/api/users`, {
@@ -34,11 +35,15 @@ describe("example HTTP API", () => {
               body: JSON.stringify({ name: "Grace Hopper" }),
             })
         );
+
         expect(created.status).toBe(HttpStatus.fromLiteral("OK"));
+
         const createdJson: unknown = yield* Effect.promise(async () => {
           const json: unknown = await created.json();
+
           return json;
         });
+
         const user = yield* Schema.decodeUnknownEffect(User)(createdJson);
         expect(user).toMatchObject({
           id: 13,
@@ -48,6 +53,7 @@ describe("example HTTP API", () => {
         expect(yield* rpc["users.get"]({ id: 13 })).toMatchObject({
           name: "Grace Hopper",
         });
+
         const removed = yield* Effect.promise(
           async () =>
             await fetch(
@@ -58,6 +64,7 @@ describe("example HTTP API", () => {
               }
             )
         );
+
         expect({
           status: removed.status,
           body: yield* Effect.promise(async () => await removed.text()),
@@ -75,9 +82,11 @@ describe("example HTTP API", () => {
     Effect.gen(function* rejectStaleDirectoryDeletion() {
       const { server, seed, writeToken } = yield* startExampleServerFixture();
       const rpc = yield* makeExampleRpcClient(server.rpcUrl);
+
       const http = yield* HttpApiClient.make(exampleHttpApi, {
         baseUrl: server.url,
       }).pipe(Effect.provide(FetchHttpClient.layer));
+
       const headers = { authorization: `Bearer ${writeToken}` };
       const users = [new SeedUser({ name: "Grace Hopper" })];
       yield* seed({ users });
@@ -118,9 +127,11 @@ describe("example HTTP API", () => {
   it.effect("decodes params, query, and buffered pages", () =>
     Effect.gen(function* decodeHttpInputs() {
       const server = yield* startExampleRpcServer();
+
       const client = yield* HttpApiClient.make(exampleHttpApi, {
         baseUrl: server.url,
       }).pipe(Effect.provide(FetchHttpClient.layer));
+
       expect(yield* client.users.list()).toHaveLength(12);
       expect(
         yield* client.users.get({ params: { id: 1 }, query: { locale: "de" } })
@@ -141,16 +152,20 @@ describe("example HTTP API", () => {
   it.effect("preserves declared HTTP errors and authorization failures", () =>
     Effect.gen(function* declaredHttpFailures() {
       const server = yield* startExampleRpcServer();
+
       const client = yield* HttpApiClient.make(exampleHttpApi, {
         baseUrl: server.url,
       }).pipe(Effect.provide(FetchHttpClient.layer));
+
       expect(
         yield* Effect.flip(client.users.get({ params: { id: 99 }, query: {} }))
       ).toBe("user-not-found");
+
       const { revision } = yield* client.users.get({
         params: { id: 1 },
         query: {},
       });
+
       expect(
         yield* Effect.flip(
           client.users.delete({ params: { id: 1 }, query: { revision } })
@@ -170,13 +185,16 @@ describe("example HTTP API", () => {
   it.live("interrupts server work when the HTTP request is aborted", () =>
     Effect.gen(function* abortHttpServerWork() {
       const server = yield* startExampleRpcServer();
+
       const session = yield* Effect.promise(
         async () => await openOperationSession(server.url)
       );
+
       const rpc = yield* makeExampleRpcClient(server.rpcUrl, session.fetch);
       const context = yield* Effect.context();
       // @effect-diagnostics-next-line abortControllerInEffect:off
       const controller = new AbortController();
+
       const pending = session
         .fetch(
           `${server.url}/api/diagnostics/slow?durationMs=60000&operationId=http-abort`,
@@ -187,12 +205,12 @@ describe("example HTTP API", () => {
         )
         .then(() => "completed")
         .catch(() => "aborted");
+
       yield* Effect.promise(async () => {
         await expect
           .poll(
             async ({ signal }) =>
               await Effect.runPromiseWith(context)(
-                // oxlint-disable-next-line unicorn/no-useless-undefined
                 rpc["diagnostics.status"](undefined),
                 { signal }
               )
@@ -206,20 +224,23 @@ describe("example HTTP API", () => {
           .poll(
             async ({ signal }) =>
               await Effect.runPromiseWith(context)(
-                // oxlint-disable-next-line unicorn/no-useless-undefined
                 rpc["diagnostics.status"](undefined),
                 { signal }
               )
           )
           .toStrictEqual({ started: 1, interrupted: 1 });
       });
+
       const status = yield* Effect.promise(async () => {
         const response = await session.fetch(
           `${server.url}/api/diagnostics/status`
         );
+
         const json: unknown = await response.json();
+
         return json;
       });
+
       expect(
         yield* Schema.decodeUnknownEffect(DiagnosticStatus)(status)
       ).toStrictEqual({
@@ -234,6 +255,7 @@ describe("example HTTP API", () => {
     () =>
       Effect.gen(function* enforceHttpMountsAndLimits() {
         const handler = yield* makeExampleWebHandler();
+
         for (const path of [
           "/apiary/users",
           "/%61pi/users",
@@ -243,8 +265,10 @@ describe("example HTTP API", () => {
           const response = yield* Effect.promise(
             async () => await handler(new Request(`http://localhost${path}`))
           );
+
           expect(response.status).toBe(HttpStatus.fromLiteral("NotFound"));
         }
+
         const oversized = yield* Effect.promise(
           async () =>
             await handler(
@@ -255,9 +279,11 @@ describe("example HTTP API", () => {
               })
             )
         );
+
         expect(oversized.status).toBe(
           HttpStatus.fromLiteral("PayloadTooLarge")
         );
+
         const invalid = yield* Effect.promise(
           async () =>
             await handler(
@@ -266,6 +292,7 @@ describe("example HTTP API", () => {
               )
             )
         );
+
         expect(invalid.status).toBe(HttpStatus.fromLiteral("BadRequest"));
       })
   );
@@ -276,9 +303,11 @@ describe("example HTTP API", () => {
       Effect.gen(function* exposeHttpPreflight() {
         const origin = "http://127.0.0.1:5173";
         const otherAllowedOrigin = "https://example.com";
+
         const server = yield* startExampleRpcServer({
           allowedOrigins: [origin, otherAllowedOrigin],
         });
+
         const http = yield* Effect.promise(
           async () =>
             await fetch(`${server.httpApiUrl}/users`, {
@@ -290,6 +319,7 @@ describe("example HTTP API", () => {
               method: "OPTIONS",
             })
         );
+
         expect({
           methods: http.headers.get("access-control-allow-methods"),
           origin: http.headers.get("access-control-allow-origin"),
@@ -304,6 +334,7 @@ describe("example HTTP API", () => {
         expect(http.headers.get("access-control-allow-headers")).toContain(
           "if-match"
         );
+
         const rpc = yield* Effect.promise(
           async () =>
             await fetch(server.rpcUrl, {
@@ -314,6 +345,7 @@ describe("example HTTP API", () => {
               method: "OPTIONS",
             })
         );
+
         expect({
           headers: rpc.headers.get("access-control-allow-headers"),
           methods: rpc.headers.get("access-control-allow-methods"),
@@ -325,13 +357,17 @@ describe("example HTTP API", () => {
           origin: otherAllowedOrigin,
           status: HttpStatus.fromLiteral("NoContent"),
         });
+
         for (const requestOrigin of [origin, `${origin}0`, undefined]) {
           const expectedOrigin = requestOrigin === origin ? origin : null;
+
           const headers =
             requestOrigin === undefined ? {} : { origin: requestOrigin };
+
           const response = yield* Effect.promise(
             async () => await fetch(`${server.httpApiUrl}/users`, { headers })
           );
+
           expect(response.status).toBe(HttpStatus.fromLiteral("OK"));
           expect(response.headers.get("access-control-allow-origin")).toBe(
             expectedOrigin
@@ -341,6 +377,7 @@ describe("example HTTP API", () => {
           );
           expect(response.headers.get("vary")).toBe("Origin");
         }
+
         const denied = yield* Effect.promise(
           async () =>
             await fetch(server.rpcUrl, {
@@ -351,6 +388,7 @@ describe("example HTTP API", () => {
               method: "OPTIONS",
             })
         );
+
         expect({
           headers: denied.headers.get("access-control-allow-headers"),
           origin: denied.headers.get("access-control-allow-origin"),
@@ -370,9 +408,11 @@ describe("example HTTP API", () => {
       const owner = yield* Scope.make();
       yield* Effect.addFinalizer(() => Scope.close(owner, Exit.void));
       const server = yield* startExampleRpcServer().pipe(Scope.provide(owner));
+
       const session = yield* Effect.promise(
         async () => await openOperationSession(server.url)
       );
+
       const client = yield* HttpApiClient.make(exampleHttpApi, {
         baseUrl: server.url,
       }).pipe(
@@ -382,7 +422,9 @@ describe("example HTTP API", () => {
           )
         )
       );
+
       const context = yield* Effect.context();
+
       const pending = session
         .fetch(
           `${server.url}/api/diagnostics/slow?durationMs=60000&operationId=http-dispose`,
@@ -390,6 +432,7 @@ describe("example HTTP API", () => {
         )
         .then(() => "completed")
         .catch(() => "closed");
+
       yield* Effect.promise(async () => {
         await expect
           .poll(
@@ -416,13 +459,16 @@ describe("example HTTP API", () => {
   it.live("returns missing for an unused diagnostic operation", () =>
     Effect.gen(function* unusedDiagnosticOperation() {
       const server = yield* startExampleRpcServer();
+
       const session = yield* Effect.promise(
         async () => await openOperationSession(server.url)
       );
+
       const response = yield* Effect.promise(
         async () =>
           await session.fetch(`${server.url}/api/diagnostics/operations/unused`)
       );
+
       expect(response.status).toBe(HttpStatus.fromLiteral("NotFound"));
     })
   );
@@ -432,10 +478,13 @@ describe("example HTTP API", () => {
     () =>
       Effect.gen(function* cancelIndependentDiagnostics() {
         const { server, reset } = yield* startExampleServerFixture();
+
         const session = yield* Effect.promise(
           async () => await openOperationSession(server.url)
         );
+
         const rpc = yield* makeExampleRpcClient(server.rpcUrl, session.fetch);
+
         const readStatus = async (
           id: string,
           signal: AbortSignal | null = null
@@ -444,15 +493,20 @@ describe("example HTTP API", () => {
             `${server.url}/api/diagnostics/operations/${id}`,
             { signal }
           );
+
           const json: unknown = await response.json();
+
           return Schema.decodeUnknownSync(DiagnosticOperationStatus)(json);
         };
+
         const rpcSlow = yield* rpc["diagnostics.slow"]({
           durationMs: 60_000,
           operationId: "rpc-panel",
         }).pipe(Effect.forkChild);
+
         // @effect-diagnostics-next-line abortControllerInEffect:off
         const controller = new AbortController();
+
         const httpSlow = session
           .fetch(
             `${server.url}/api/diagnostics/slow?durationMs=60000&operationId=http-panel`,
@@ -463,6 +517,7 @@ describe("example HTTP API", () => {
           )
           .then(() => "completed")
           .catch(() => "aborted");
+
         yield* Effect.promise(async () => {
           await expect
             .poll(async ({ signal }) => ({
@@ -497,12 +552,10 @@ describe("example HTTP API", () => {
             .poll(async ({ signal }) => await readStatus("http-panel", signal))
             .toStrictEqual({ started: 1, interrupted: 1, completed: 0 });
         });
-        // oxlint-disable-next-line unicorn/no-useless-undefined
         const beforeReset = yield* rpc["diagnostics.status"](undefined);
         yield* reset;
         expect({
           beforeReset,
-          // oxlint-disable-next-line unicorn/no-useless-undefined
           afterReset: yield* rpc["diagnostics.status"](undefined),
         }).toStrictEqual({
           beforeReset: { started: 2, interrupted: 2 },

@@ -53,6 +53,7 @@ const Api = HttpApi.make("test").add(
     })
   )
 );
+
 const Handlers = HttpApiBuilder.group(Api, "users", (handlers) =>
   handlers
     .handle("get", ({ params }) =>
@@ -77,21 +78,26 @@ describe(createHttpApiQueryUtils, () => {
         return [this.#tenant] as const;
       }
     }
+
     const group = RpcGroup.make(Rpc.make("read"));
+
     const rpc = createRpcQueryUtils(
       group,
       Object.assign(new TenantOptions(), {
         client: { read: () => Effect.void },
       })
     );
+
     const http = createHttpApiQueryUtils(
       HttpApi.make("empty"),
       Object.assign(new TenantOptions(), { client: {} })
     );
+
     const registry = createContractHydrationRegistry(
       group,
       new TenantOptions()
     );
+
     const key = rpc.read.queryKey();
     expect(key).toStrictEqual([
       'effect-api-query:v2:["tenant"]',
@@ -174,14 +180,18 @@ describe(createHttpApiQueryUtils, () => {
 
   it("executes decoded reads and writes through the real HTTP pipeline and QueryClient", async () => {
     const scope = Scope.makeUnsafe();
+
     const client = await Effect.runPromise(
       makeClient.pipe(Effect.provideService(Scope.Scope, scope))
     );
+
     const utils = createHttpApiQueryUtils(Api, {
       client,
       keyPrefix: ["shared"],
     });
+
     const queryClient = new QueryClient();
+
     try {
       await expect(
         queryClient.query(
@@ -194,9 +204,11 @@ describe(createHttpApiQueryUtils, () => {
           })
         )
       ).resolves.toStrictEqual({ id: 1, name: "Ada" });
+
       const mutation = queryClient
         .getMutationCache()
         .build(queryClient, utils.users.create.mutationOptions());
+
       await expect(
         mutation.execute({
           payload: { name: "Grace" },
@@ -245,9 +257,11 @@ describe(createHttpApiQueryUtils, () => {
         }),
       ],
     });
+
     const wrapped = HttpApiEndpoint.get("wrapped", "/wrapped", {
       success: HttpApiSchema.WithHeaders(HttpApiSchema.StreamUint8Array(), {}),
     });
+
     const multipart = HttpApiEndpoint.post("upload", "/upload", {
       payload: [
         Schema.Struct({ title: Schema.String }),
@@ -256,6 +270,7 @@ describe(createHttpApiQueryUtils, () => {
         ),
       ],
     });
+
     const multipartStream = HttpApiEndpoint.post(
       "uploadStream",
       "/upload-stream",
@@ -265,6 +280,7 @@ describe(createHttpApiQueryUtils, () => {
         ),
       }
     );
+
     const brandedMultipart = HttpApiEndpoint.post(
       "brandedUpload",
       "/branded-upload",
@@ -275,6 +291,7 @@ describe(createHttpApiQueryUtils, () => {
         ),
       }
     );
+
     const mixed = HttpApi.make("mixed").add(
       HttpApiGroup.make("uploads").add(
         streaming,
@@ -289,10 +306,12 @@ describe(createHttpApiQueryUtils, () => {
         streaming
       )
     );
+
     const utils = createHttpApiQueryUtils(mixed, {
       client: Effect.runSync(makeUnusedHttpClient(mixed)),
       keyPrefix: ["test"],
     });
+
     expect(Object.keys(utils)).toStrictEqual([
       "key",
       "queryFilter",
@@ -354,6 +373,7 @@ describe(createHttpApiQueryUtils, () => {
           },
         }),
     ];
+
     for (const payload of contradictory) {
       const api = HttpApi.make("invalid").add(
         HttpApiGroup.make("files").add(
@@ -361,6 +381,7 @@ describe(createHttpApiQueryUtils, () => {
           HttpApiEndpoint.post("upload", "/upload", { payload })
         )
       );
+
       expect(() =>
         createHttpApiQueryUtils(api, {
           client: Effect.runSync(makeUnusedHttpClient(api)),
@@ -424,6 +445,7 @@ describe(createHttpApiQueryUtils, () => {
         success: HttpApiSchema.Upgrade({ protocol: "tcp" }),
       }),
     ] as const;
+
     const api = HttpApi.make("resource-bodies").add(
       HttpApiGroup.make("views").add(
         HttpApiEndpoint.get("read", "/read", { success: Schema.String }),
@@ -434,10 +456,12 @@ describe(createHttpApiQueryUtils, () => {
       ),
       HttpApiGroup.make("omitted").add(...unsupported)
     );
+
     const utils = createHttpApiQueryUtils(api, {
       client: Effect.runSync(makeUnusedHttpClient(api)),
       keyPrefix: ["test"],
     });
+
     expect(Object.keys(utils)).toStrictEqual(["key", "queryFilter", "views"]);
     expect(Object.keys(utils.views)).toStrictEqual([
       "key",
@@ -458,18 +482,23 @@ describe(createHttpApiQueryUtils, () => {
         })
       )
     );
+
     const client = Effect.runSync(
       makeStubHttpClient(api, (request) =>
         Response.json(request.url.endsWith("/one") ? "one" : "healthy")
       )
     );
+
     const read = vi.spyOn(client["users.v1"], "read.one");
     const health = vi.spyOn(client, "health.check");
+
     const utils = createHttpApiQueryUtils(api, {
       client,
       keyPrefix: ["test"],
     });
+
     const queryClient = new QueryClient();
+
     try {
       await expect(
         queryClient.query(utils["users.v1"]["read.one"].queryOptions())
@@ -500,11 +529,13 @@ describe(createHttpApiQueryUtils, () => {
       const nested = HttpApi.make("invalid").add(
         HttpApiGroup.make(segment).add(HttpApiEndpoint.get("read", "/read"))
       );
+
       const topLevel = HttpApi.make("invalid").add(
         HttpApiGroup.make("root", { topLevel: true }).add(
           HttpApiEndpoint.get(segment, "/read")
         )
       );
+
       const nestedClient = Effect.runSync(makeUnusedHttpClient(nested));
       const topLevelClient = Effect.runSync(makeUnusedHttpClient(topLevel));
       expect(() =>
@@ -520,14 +551,17 @@ describe(createHttpApiQueryUtils, () => {
     const reservedGroup = HttpApi.make("invalid").add(
       HttpApiGroup.make("key").add(HttpApiEndpoint.get("read", "/read"))
     );
+
     const reservedEndpoint = HttpApi.make("invalid").add(
       HttpApiGroup.make("safe").add(HttpApiEndpoint.get("constructor", "/read"))
     );
+
     const emptyIdentifiers = HttpApi.make("invalid").add(
       HttpApiGroup.make("", { topLevel: true }).add(
         HttpApiEndpoint.get("", "/read")
       )
     );
+
     for (const [api, client] of [
       [reservedGroup, Effect.runSync(makeUnusedHttpClient(reservedGroup))],
       [
@@ -546,12 +580,15 @@ describe(createHttpApiQueryUtils, () => {
         })
       ).toThrow(expect.objectContaining({ code: "InvalidEndpointPath" }));
     }
+
     const topLevel = HttpApiGroup.make("top", { topLevel: true }).add(
       HttpApiEndpoint.get("users", "/top")
     );
+
     const nested = HttpApiGroup.make("users").add(
       HttpApiEndpoint.get("read", "/users")
     );
+
     for (const groups of [
       [topLevel, nested],
       [nested, topLevel],
@@ -576,12 +613,14 @@ describe(createHttpApiQueryUtils, () => {
         expect.objectContaining({ code: "EndpointPathCollision" })
       );
     }
+
     const duplicate = HttpApi.make("duplicate").add(
       topLevel,
       HttpApiGroup.make("another", { topLevel: true }).add(
         HttpApiEndpoint.get("users", "/another")
       )
     );
+
     expect(() =>
       createHttpApiQueryUtils(duplicate, {
         client: Effect.runSync(makeUnusedHttpClient(duplicate)),
@@ -599,10 +638,12 @@ describe(createHttpApiQueryUtils, () => {
         })
       )
     );
+
     const cause = Cause.combine(
       Cause.fail("denied"),
       Cause.die(new Error("defect"))
     );
+
     const client = Effect.runSync(
       HttpApiClient.makeWith(api, {
         baseUrl: "https://example.test",
@@ -614,15 +655,19 @@ describe(createHttpApiQueryUtils, () => {
         transformResponse: () => Effect.failCause(cause),
       })
     );
+
     const utils = createHttpApiQueryUtils(api, {
       client,
       keyPrefix: ["test"],
     });
+
     const queryClient = new QueryClient();
+
     try {
       const error = await captureFailure(
         queryClient.query(utils.actions.fail.queryOptions())
       );
+
       expect(error).toBeInstanceOf(EffectHttpApiQueryError);
       expect(isEffectHttpApiQueryError(error)).toBe(true);
       expect(error).toMatchObject({
@@ -633,9 +678,11 @@ describe(createHttpApiQueryUtils, () => {
         operation: "query",
         cause,
       });
+
       if (!isEffectHttpApiQueryError(error)) {
         throw new Error("Expected HTTP execution error");
       }
+
       expect(error.cause).toBe(cause);
     } finally {
       queryClient.clear();
@@ -652,31 +699,37 @@ describe(createHttpApiQueryUtils, () => {
         HttpApiEndpoint.get("list", "/users", { success: Schema.String })
       )
     );
+
     const http = createHttpApiQueryUtils(api, {
       client: Effect.runSync(makeUnusedHttpClient(api)),
       keyPrefix: ["shared"],
     });
+
     const group = RpcGroup.make(
       Rpc.make("users.get", {
         payload: Schema.Struct({ id: Schema.Finite }),
         success: Schema.String,
       })
     );
+
     const rpc = createRpcQueryUtils(group, {
       client: () => {
         throw new Error("RPC execution is not used by cache invalidation");
       },
       keyPrefix: ["shared"],
     });
+
     const queryClient = new QueryClient();
     const first = http.users.get.queryKey({ input: { params: { id: 1 } } });
     const second = http.users.get.queryKey({ input: { params: { id: 2 } } });
     const other = http.users.list.queryKey();
     const rpcKey = rpc.users.get.queryKey({ input: { id: 1 } });
+
     try {
       for (const key of [first, second, other, rpcKey]) {
         queryClient.setQueryData(key, "cached");
       }
+
       expect(http.users.get.mutationKey()).not.toStrictEqual(
         http.users.get.queryKey({ input: { params: { id: 1 } } })
       );
@@ -709,6 +762,7 @@ describe(createHttpApiQueryUtils, () => {
         })
       )
     );
+
     expect(() =>
       // @ts-expect-error Runtime validation requires a key encoder for payload alternatives.
       createHttpApiQueryUtils(api, {
@@ -723,11 +777,13 @@ describe(createHttpApiQueryUtils, () => {
         endpoint: "submit",
       })
     );
+
     const utils = createHttpApiQueryUtils(api, {
       client: Effect.runSync(makeUnusedHttpClient(api)),
       keyPrefix: ["test"],
       keyEncoders: { forms: { submit: ({ payload }) => ({ payload }) } },
     });
+
     expect(utils.submit.queryKey({ input: { payload: "yes" } })).toStrictEqual([
       'effect-api-query:v2:["test"]',
       "http",
@@ -738,6 +794,7 @@ describe(createHttpApiQueryUtils, () => {
       { payload: "yes" },
     ]);
     const cause = new Error("encoder");
+
     const invalid = createHttpApiQueryUtils(api, {
       client: Effect.runSync(makeUnusedHttpClient(api)),
       keyPrefix: ["test"],
@@ -749,6 +806,7 @@ describe(createHttpApiQueryUtils, () => {
         },
       },
     });
+
     expect(() => invalid.submit.queryKey({ input: { payload: 1 } })).toThrow(
       expect.objectContaining({
         _tag: "EffectHttpApiQueryKeyError",
@@ -772,16 +830,19 @@ describe(createHttpApiQueryUtils, () => {
         })
       )
     );
+
     const utils = createHttpApiQueryUtils(api, {
       client: Effect.runSync(makeUnusedHttpClient(api)),
       keyPrefix: ["test"],
     });
+
     const input = {
       params: { id: 1 },
       query: { page: 2 },
       headers: { "x-version": 3 },
       payload: { name: "Ada" },
     };
+
     const key = utils.users.save.queryKey({ input });
     expect(key.at(-1)).toStrictEqual({
       params: { id: "1" },
@@ -802,11 +863,13 @@ describe(createHttpApiQueryUtils, () => {
         endpoint: "save",
       })
     );
+
     const unsafe = createHttpApiQueryUtils(api, {
       client: Effect.runSync(makeUnusedHttpClient(api)),
       keyPrefix: ["test"],
       keyEncoders: { users: { save: () => Number.NaN } },
     });
+
     expect(() => unsafe.users.save.queryKey({ input })).toThrow(
       expect.objectContaining({ code: "InvalidKeyValue" })
     );
@@ -825,15 +888,19 @@ describe(createHttpApiQueryUtils, () => {
   it("omits keyPrefix to produce ['http', api.identifier] roots and supports ManagedRuntime and object runtimes", async () => {
     const managed = ManagedRuntime.make(Layer.empty);
     const queryClient = new QueryClient();
+
     try {
       const client = await Effect.runPromise(Effect.scoped(makeClient));
+
       const unprefixed = createHttpApiQueryUtils(Api, {
         client,
         runtime: managed,
       });
+
       const fetched = await queryClient.query(
         unprefixed.users.get.queryOptions({ input: { params: { id: 5 } } })
       );
+
       expect({
         rootKey: unprefixed.key(),
         queryKey: unprefixed.users.get.queryKey({
@@ -864,6 +931,7 @@ describe(createHttpApiQueryUtils, () => {
       ).toThrow(expect.objectContaining({ code: "InvalidKeyPrefix" }));
 
       let observedTag: string | undefined;
+
       const objectRuntime = {
         tag: "http-object-runtime",
         async runPromiseExit<A, E>(
@@ -872,16 +940,20 @@ describe(createHttpApiQueryUtils, () => {
           options?: { readonly signal?: AbortSignal }
         ) {
           observedTag = this.tag;
+
           return await Effect.runPromiseExit(effect, options);
         },
       };
+
       const withReceiver = createHttpApiQueryUtils(Api, {
         client,
         runtime: objectRuntime,
       });
+
       const metadata = await queryClient.query(
         withReceiver.users.get.metadataOptions({ input: { params: { id: 6 } } })
       );
+
       expect({ data: metadata.data, observedTag }).toStrictEqual({
         data: { id: 6, name: "Ada" },
         observedTag: "http-object-runtime",
@@ -890,11 +962,13 @@ describe(createHttpApiQueryUtils, () => {
       const owner = await acquireQueryOwner(
         async (setup) => await Promise.resolve(setup.trackUtils(unprefixed))
       );
+
       const trackedMeta = await owner.queryClient.query(
         owner.resources.users.get.metadataOptions({
           input: { params: { id: 7 } },
         })
       );
+
       expect(trackedMeta.data).toStrictEqual({ id: 7, name: "Ada" });
       await owner.dispose();
       await expect(

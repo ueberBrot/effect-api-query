@@ -32,15 +32,21 @@ const SampleSchema = Schema.Struct({
   }),
   labels: Schema.Array(Schema.String),
 });
+
 type Sample = typeof SampleSchema.Type;
+
 type Value = number | Sample;
+
 type Data = Value | null | readonly Value[];
+
 const Watch = Rpc.make("samples.watch", {
   payload: { workload: Schema.Literals(["numbers", "objects"]) },
   success: Schema.Union([Schema.Finite, SampleSchema]),
   stream: true,
 });
+
 const group = RpcGroup.make(Watch);
+
 const values = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((value) =>
   Array.from({ length: 8 }, () => value)
 );
@@ -51,6 +57,7 @@ const modes = [
   { view: "bounded-16", maxChunks: 16 },
   { view: "live", maxChunks: undefined },
 ] as const;
+
 const cases = (["numbers", "objects"] as const).flatMap((workload) =>
   modes.flatMap((mode) =>
     ([true, false] as const).map((structuralSharing) => ({
@@ -60,12 +67,14 @@ const cases = (["numbers", "objects"] as const).flatMap((workload) =>
     }))
   )
 );
+
 type Case = (typeof cases)[number];
 
 const retainedValues = (data: Data | undefined): readonly Value[] => {
   if (data === undefined || data === null) {
     return [];
   }
+
   return EffectArray.isArray<Data>(data) ? data : [data];
 };
 
@@ -79,6 +88,7 @@ const observedObjects = () => {
   let sampleReferences = 0;
   let readingReferences = 0;
   let labelArrayReferences = 0;
+
   const observe = (data: Data | undefined) => {
     for (const value of retainedValues(data)) {
       if (!Predicate.isNumber(value)) {
@@ -86,10 +96,12 @@ const observedObjects = () => {
           samples.add(value);
           sampleReferences += 1;
         }
+
         if (!readings.has(value.reading)) {
           readings.add(value.reading);
           readingReferences += 1;
         }
+
         if (!labels.has(value.labels)) {
           labels.add(value.labels);
           labelArrayReferences += 1;
@@ -97,6 +109,7 @@ const observedObjects = () => {
       }
     }
   };
+
   return {
     observe,
     result: () => ({
@@ -110,11 +123,13 @@ const observedObjects = () => {
 const measure = Effect.fnUntraced(function* measure(scenario: Case) {
   let sourceEmissions = 0;
   let finalized = false;
+
   const client = yield* makeRpcTestClient(group, {
     "samples.watch": ({ workload }) =>
       Stream.fromIterable(values).pipe(
         Stream.map((version): Value => {
           sourceEmissions += 1;
+
           return workload === "numbers"
             ? version
             : {
@@ -130,12 +145,16 @@ const measure = Effect.fnUntraced(function* measure(scenario: Case) {
         )
       ),
   });
+
   const queryClient = new QueryClient();
+
   const leaf = createRpcQueryUtils(group, {
     client,
     keyPrefix: ["stream-baseline"],
   }).samples.watch;
+
   const input = { workload: scenario.workload };
+
   const queryKey =
     scenario.view === "live"
       ? leaf.liveKey({ input })
@@ -143,6 +162,7 @@ const measure = Effect.fnUntraced(function* measure(scenario: Case) {
           input,
           maxChunks: scenario.maxChunks ?? "unbounded",
         });
+
   const objects = observedObjects();
   let cacheNotifications = 0;
   let cacheUpdates = 0;
@@ -157,25 +177,32 @@ const measure = Effect.fnUntraced(function* measure(scenario: Case) {
   let previous: Data | undefined;
   let firstPublication: Data | undefined;
   const arrays = new WeakSet<readonly Value[]>();
+
   const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
     cacheNotifications += 1;
+
     if (event.type === "updated") {
       cacheUpdates += 1;
+
       if (event.action.type === "success") {
         dataWrites += 1;
+
         if (event.action.manual === true) {
           manualDataWrites += 1;
         } else {
           fetchCompletionWrites += 1;
         }
+
         const current = queryClient.getQueryData<Data>(queryKey);
         firstPublication ??= current;
         const retained = retainedValues(current).length;
         dataWriteElementSlots += retained;
         maxRetainedValues = Math.max(maxRetainedValues, retained);
+
         if (!Object.is(previous, current)) {
           dataReferenceChanges += 1;
           changedReferenceElementSlots += retained;
+
           if (
             EffectArray.isArray<Data | undefined>(current) &&
             !arrays.has(current)
@@ -184,11 +211,13 @@ const measure = Effect.fnUntraced(function* measure(scenario: Case) {
             publishedArrayReferences += 1;
           }
         }
+
         objects.observe(current);
         previous = current;
       }
     }
   });
+
   try {
     const data = yield* Effect.promise(async () =>
       scenario.view === "live"
@@ -206,7 +235,9 @@ const measure = Effect.fnUntraced(function* measure(scenario: Case) {
             })
           )
     );
+
     const retained = retainedValues(data);
+
     return {
       ...scenario,
       data,
@@ -250,6 +281,7 @@ const manifestVersion = Effect.fnUntraced(function* manifestVersion(
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+
   const manifest = yield* Schema.decodeEffect(
     Schema.fromJsonString(Schema.Struct({ version: Schema.String }))
   )(
@@ -261,36 +293,45 @@ const manifestVersion = Effect.fnUntraced(function* manifestVersion(
       )
     )
   );
+
   return manifest.version;
 });
 
 const context = Effect.fnUntraced(function* context() {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+
   const directory = yield* path.fromFileUrl(
     new URL("../../src/", import.meta.url)
   );
+
   const sources = EffectArray.sort(
     (yield* fs.readDirectory(directory, { recursive: true })).filter((source) =>
       source.endsWith(".ts")
     ),
     (left: string, right: string) => Order.Number(left.localeCompare(right), 0)
   );
+
   const parts: Uint8Array[] = [];
+
   for (const source of sources) {
     parts.push(
       new TextEncoder().encode(source),
       yield* fs.readFile(path.join(directory, source))
     );
   }
+
   const bytes = new Uint8Array(
     parts.reduce((size, part) => size + part.byteLength, 0)
   );
+
   let offset = 0;
+
   for (const part of parts) {
     bytes.set(part, offset);
     offset += part.byteLength;
   }
+
   return {
     node: process.version,
     platform: process.platform,
@@ -323,6 +364,7 @@ describe("stream baseline", () => {
             .pipe(Config.option)
             .parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true }))
         );
+
         if (output !== undefined && output !== "") {
           const fs = yield* FileSystem.FileSystem;
           yield* fs.writeFileString(
@@ -353,6 +395,7 @@ describe("stream baseline", () => {
           Effect.gen(function* verifyStreamBaseline() {
             const measurement = yield* measure(scenario);
             let expected = values;
+
             if (scenario.view === "live") {
               expected = [7];
             } else if (scenario.maxChunks === 4) {
@@ -360,11 +403,13 @@ describe("stream baseline", () => {
             } else if (scenario.maxChunks === 16) {
               expected = [6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7];
             }
+
             expect(measurement.retainedVersions).toStrictEqual(expected);
             expect(measurement.firstPublicationVersions).toStrictEqual([0]);
             expect(measurement.sourceEmissions).toBe(64);
             expect(measurement.finalized).toBe(true);
             expect(measurement.maxRetainedValues).toBe(expected.length);
+
             if (
               Option.isSome(
                 yield* Config.String("STREAM_MEASURE")

@@ -18,19 +18,23 @@ const remount = Effect.fnUntraced(function* remount(
 ) {
   const events = yield* PubSub.unbounded<number>();
   const state = { connections: 0 };
+
   const client = yield* makeRpcTestClient(group, {
     "users.watch": () =>
       Stream.unwrap(
         Effect.gen(function* subscribe() {
           const subscription = yield* PubSub.subscribe(events);
           state.connections += 1;
+
           return Stream.fromSubscription(subscription);
         })
       ),
   });
+
   const runtime = Effect.runPromiseExitWith(yield* Effect.context());
   const leaf = createRpcQueryUtils(group, { client, runtime }).users.watch;
   const queryClient = new QueryClient();
+
   const mount = () =>
     view === "live"
       ? new QueryObserver(queryClient, {
@@ -41,8 +45,10 @@ const remount = Effect.fnUntraced(function* remount(
           ...leaf.streamedOptions({ maxChunks: "unbounded" }),
           staleTime,
         }).subscribe(() => {});
+
   const query = () =>
     queryClient.getQueryCache().find({ queryKey: leaf.key(), exact: false });
+
   const connected = (count: number) =>
     Effect.sleep("1 millis").pipe(
       Effect.repeat({
@@ -60,10 +66,12 @@ const remount = Effect.fnUntraced(function* remount(
           ),
       })
     );
+
   const publish = Effect.fnUntraced(function* publish(value: number) {
     yield* PubSub.publish(events, value);
     yield* waitForQueryState(queryClient, () => {
       const data = query()?.state.data;
+
       return Array.isArray(data) ? data.includes(value) : data === value;
     }).pipe(
       Effect.mapError(
@@ -86,17 +94,21 @@ const remount = Effect.fnUntraced(function* remount(
   yield* PubSub.publish(events, 2);
 
   const unmountAgain = mount();
+
   if (query()?.state.fetchStatus === "fetching") {
     yield* connected(2);
     yield* publish(3);
   }
+
   const result = {
     reconnected: state.connections === 2,
     fetchStatus: query()?.state.fetchStatus,
     data: query()?.state.data,
   };
+
   unmountAgain();
   queryClient.clear();
+
   return result;
 });
 

@@ -29,9 +29,11 @@ describe("TanStack Start router dehydration", () => {
         await dispose();
       })
     );
+
     if (serverScope !== undefined) {
       await Effect.runPromise(Scope.close(serverScope, Exit.void));
     }
+
     vi.unstubAllGlobals();
   });
 
@@ -39,17 +41,21 @@ describe("TanStack Start router dehydration", () => {
     if (serverScope === undefined) {
       throw new Error("Server scope was not initialized");
     }
+
     const server = await Effect.runPromise(
       startExampleRpcServer().pipe(Scope.provide(serverScope))
     );
+
     const router = await createTanStackStartRouter({
       history: createMemoryHistory({ initialEntries: ["/"] }),
       rpcUrl: server.rpcUrl,
       scrollRestoration: false,
     });
+
     const application = router.options.context;
     applications.push(application);
     attachRouterServerSsrUtils({ manifest: undefined, router });
+
     try {
       const options = application.rpcQuery.users.list.queryOptions();
       const failure = new Error("Server-only failure");
@@ -87,41 +93,51 @@ describe("TanStack Start router dehydration", () => {
       if (serverScope === undefined) {
         throw new Error("Server scope was not initialized");
       }
+
       const server = await Effect.runPromise(
         startExampleRpcServer().pipe(Scope.provide(serverScope))
       );
+
       const serverRouter = await createTanStackStartRouter({
         history: createMemoryHistory({ initialEntries: [route] }),
         rpcUrl: server.rpcUrl,
         scrollRestoration: false,
       });
+
       const serverApplication = serverRouter.options.context;
       applications.push(serverApplication);
       attachRouterServerSsrUtils({ manifest: undefined, router: serverRouter });
 
       await serverRouter.load();
       const dehydrated = await serverRouter.options.dehydrate?.();
+
       if (dehydrated === undefined) {
         throw new Error("Router dehydration is not configured");
       }
+
       serverRouter.serverSsr?.setRenderFinished();
 
       const browserWindow = Object.assign(new EventTarget(), {
         origin: "http://localhost",
       });
+
       vi.stubGlobal("window", browserWindow);
+
       const browserRouter = await createTanStackStartRouter({
         history: createMemoryHistory({ initialEntries: [route] }),
         isServer: false,
         rpcUrl: server.rpcUrl,
         scrollRestoration: false,
       });
+
       const browserApplication = browserRouter.options.context;
       applications.push(browserApplication);
+
       const usersKey =
         adapter === "http"
           ? browserApplication.httpQuery.users.list.queryKey()
           : browserApplication.rpcQuery.users.list.queryKey();
+
       const pagesKey =
         adapter === "http"
           ? browserApplication.httpQuery.users.page.infiniteKey({
@@ -133,8 +149,10 @@ describe("TanStack Start router dehydration", () => {
                 pageSize: 4,
               },
             });
+
       const watchedKeys: readonly QueryKey[] = [usersKey, pagesKey];
       let duplicateFetches = 0;
+
       const unsubscribe = browserApplication.queryClient
         .getQueryCache()
         .subscribe((event) => {
@@ -185,23 +203,28 @@ describe("TanStack Start router dehydration", () => {
       if (serverScope === undefined) {
         throw new Error("Server scope was not initialized");
       }
+
       const server = await Effect.runPromise(
         startExampleRpcServer().pipe(Scope.provide(serverScope))
       );
+
       const router = await createTanStackStartRouter({
         history: createMemoryHistory({ initialEntries: [route] }),
         rpcUrl: server.rpcUrl,
         scrollRestoration: false,
       });
+
       const application = router.options.context;
       applications.push(application);
       attachRouterServerSsrUtils({ manifest: undefined, router });
 
       await router.load();
+
       const failureKey =
         adapter === "http"
           ? application.httpQuery.diagnostics.fail.queryKey()
           : application.rpcQuery.diagnostics.fail.queryKey();
+
       const dehydrated = await router.options.dehydrate?.();
 
       expect(application.queryClient.getQueryState(failureKey)?.status).toBe(

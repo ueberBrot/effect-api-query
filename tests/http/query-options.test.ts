@@ -20,6 +20,7 @@ const Page = Schema.Struct({
   items: Schema.Array(Schema.String),
   next: Schema.NullOr(Schema.Finite),
 });
+
 const Api = HttpApi.make("pages").add(
   HttpApiGroup.make("users").add(
     HttpApiEndpoint.get("list", "/users", {
@@ -33,34 +34,43 @@ const Api = HttpApi.make("pages").add(
 describe("HTTP query options", () => {
   it("maps HTTP page requests, partitions stable filters, and refetches through native invalidation", async () => {
     const requests: { cursor: number; filter: string }[] = [];
+
     const handlers = HttpApiBuilder.group(Api, "users", (group) =>
       group.handle("list", ({ query }) => {
         requests.push(query);
+
         return Effect.succeed({
           items: [`${query.filter}:${query.cursor}`],
           next: query.cursor < 1 ? query.cursor + 1 : null,
         });
       })
     );
+
     const scope = Scope.makeUnsafe();
+
     const client = await Effect.runPromise(
       HttpApiTest.groups(Api, ["users"]).pipe(
         Effect.provide(Layer.mergeAll(handlers, HttpServer.layerServices)),
         Effect.provideService(Scope.Scope, scope)
       )
     );
+
     const utils = createHttpApiQueryUtils(Api, { client, keyPrefix: ["test"] });
+
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
+
     const options = utils.users.list.infiniteOptions({
       initialPageParam: 0,
       input: (cursor) => ({ query: { cursor, filter: "active" } }),
       getNextPageParam: (lastPage) => lastPage.next,
       staleTime: Infinity,
     });
+
     const observer = new InfiniteQueryObserver(queryClient, options);
     const unsubscribe = observer.subscribe(() => {});
+
     try {
       await observer.refetch();
       await observer.fetchNextPage();
@@ -120,20 +130,25 @@ describe("HTTP query options", () => {
             : Effect.fail("page unavailable")
         )
       );
+
       const scope = Scope.makeUnsafe();
+
       const client = await Effect.runPromise(
         HttpApiTest.groups(Api, ["users"]).pipe(
           Effect.provide(Layer.mergeAll(handlers, HttpServer.layerServices)),
           Effect.provideService(Scope.Scope, scope)
         )
       );
+
       const utils = createHttpApiQueryUtils(Api, {
         client,
         keyPrefix: ["test"],
       });
+
       const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false } },
       });
+
       try {
         const options = utils.users.list.infiniteOptions({
           initialPageParam: 0,
@@ -146,6 +161,7 @@ describe("HTTP query options", () => {
           }),
           getNextPageParam: (page) => page.next,
         });
+
         await queryClient.infiniteQuery(options);
         const observer = new InfiniteQueryObserver(queryClient, options);
         const result = await observer.fetchNextPage();
@@ -158,13 +174,17 @@ describe("HTTP query options", () => {
           method: "GET",
         });
         const { error } = result;
+
         if (error === null) {
           throw new Error("Expected the later HTTP page request to fail");
         }
+
         const cause = Cause.squash(error.cause);
+
         const normalizedCause = Predicate.isObject(cause)
           ? { _tag: cause["_tag"] }
           : cause;
+
         expect(normalizedCause).toStrictEqual(
           failure === "declared" ? "page unavailable" : { _tag: "SchemaError" }
         );
@@ -182,19 +202,24 @@ describe("HTTP query options", () => {
   it("skips HTTP queries without encoding or execution and retains native options", async () => {
     let requests = 0;
     let encodings = 0;
+
     const handlers = HttpApiBuilder.group(Api, "users", (group) =>
       group.handle("list", () => {
         requests += 1;
+
         return Effect.succeed({ items: [], next: null });
       })
     );
+
     const scope = Scope.makeUnsafe();
+
     const client = await Effect.runPromise(
       HttpApiTest.groups(Api, ["users"]).pipe(
         Effect.provide(Layer.mergeAll(handlers, HttpServer.layerServices)),
         Effect.provideService(Scope.Scope, scope)
       )
     );
+
     const utils = createHttpApiQueryUtils(Api, {
       client,
       keyPrefix: ["test"],
@@ -202,27 +227,33 @@ describe("HTTP query options", () => {
         users: {
           list: (input) => {
             encodings += 1;
+
             return input.query;
           },
         },
       },
     });
+
     const queryClient = new QueryClient();
+
     const options = utils.users.list.queryOptions({
       input: skipToken,
       staleTime: 123,
       meta: { label: "waiting" },
     });
+
     const infinite = utils.users.list.infiniteOptions({
       input: skipToken,
       initialPageParam: 0,
       getNextPageParam: (page) => page.next,
       retry: false,
     });
+
     const observer = new QueryObserver(queryClient, options);
     const pages = new InfiniteQueryObserver(queryClient, infinite);
     const unsubscribe = observer.subscribe(() => {});
     const unsubscribePages = pages.subscribe(() => {});
+
     try {
       expect(options).toMatchObject({
         queryFn: skipToken,
@@ -281,24 +312,30 @@ describe("HTTP query options", () => {
         HttpApiEndpoint.post("refresh", "/refresh")
       )
     );
+
     const handlers = HttpApiBuilder.group(api, "actions", (group) =>
       group.handle("refresh", () => Effect.void)
     );
+
     const scope = Scope.makeUnsafe();
+
     const client = await Effect.runPromise(
       HttpApiTest.groups(api, ["actions"]).pipe(
         Effect.provide(Layer.mergeAll(handlers, HttpServer.layerServices)),
         Effect.provideService(Scope.Scope, scope)
       )
     );
+
     const utils = createHttpApiQueryUtils(api, { client, keyPrefix: ["test"] });
     const queryClient = new QueryClient();
+
     try {
       // oxlint-disable-next-line anti-slop/no-known-value-widening
       const replacement: object = {
         queryKey: ["replacement"],
         queryFn: () => "replacement",
       };
+
       const options = utils.refresh.infiniteOptions({
         initialPageParam: 0,
         getNextPageParam: (_last, _pages, page) =>
@@ -307,6 +344,7 @@ describe("HTTP query options", () => {
         meta: { label: "refresh" },
         ...replacement,
       });
+
       expect(options.queryKey).toStrictEqual(utils.refresh.infiniteKey());
       expect(options).not.toHaveProperty("queryKeyHashFn");
       expect(options).toMatchObject({

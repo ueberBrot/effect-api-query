@@ -25,9 +25,11 @@ describe("Start request-local execution", () => {
 
   it("rejects RPC page inputs that cannot advance through the directory", async () => {
     await using host = await startScoped(makeExampleHost());
+
     const application = await startServerApplication({
       host,
     });
+
     try {
       for (const input of [
         { cursor: -1, pageSize: 4 },
@@ -38,6 +40,7 @@ describe("Start request-local execution", () => {
           application.rpcQuery.users.page.queryOptions({ input })
         ).toThrow("Could not construct the payload for RPC users.page");
       }
+
       await expect(
         application.queryClient.query(
           application.rpcQuery.users.page.queryOptions({
@@ -72,6 +75,7 @@ describe("Start request-local execution", () => {
     );
     const writeToken = randomUUID();
     await using host = await startScoped(makeExampleHost(writeToken));
+
     try {
       const allowed = await startServerApplication({
         host,
@@ -80,21 +84,27 @@ describe("Start request-local execution", () => {
           headers: { authorization: `Bearer ${writeToken}` },
         }),
       });
+
       const denied = await startServerApplication({
         host,
         identity: "restricted",
         request: new Request("http://example.local/"),
       });
+
       applications.push(allowed, denied);
       const create = allowed.rpcQuery.users.create.mutationOptions().mutationFn;
+
       if (create === undefined) {
         throw new Error("Mutation function is missing");
       }
+
       await create({ name: "Shared SSR user" });
+
       const router = await createTanStackStartRouter({
         application: allowed,
         history: createMemoryHistory({ initialEntries: ["/"] }),
       });
+
       await router.load();
       expect({
         allowedCount: allowed.queryClient.getQueryData(
@@ -107,15 +117,19 @@ describe("Start request-local execution", () => {
       expect(allowed.rpcQuery.users.list.queryKey()).not.toStrictEqual(
         denied.rpcQuery.users.list.queryKey()
       );
+
       const remove = denied.rpcQuery.users.delete.mutationOptions({
         rpcOptions: { headers: { authorization: `Bearer ${writeToken}` } },
       }).mutationFn;
+
       if (remove === undefined) {
         throw new Error("Mutation function is missing");
       }
+
       const { id, revision } = await allowed.queryClient.query(
         allowed.rpcQuery.users.get.queryOptions({ input: { id: 1 } })
       );
+
       const target = { id, revision };
       await expect(remove(target)).rejects.toMatchObject({
         name: "EffectRpcQueryError",
@@ -138,11 +152,13 @@ describe("Start request-local execution", () => {
   it("settles an aborted capture before releasing its request clients", async () => {
     await using host = await startScoped(makeExampleHost());
     const events: string[] = [];
+
     const application = await startServerApplication({
       host: {
         ...host,
         forRequest: (request) => {
           const local = host.forRequest(request);
+
           return {
             ...local,
             makeRpcClient: Effect.fnUntraced(function* makeRpcClient() {
@@ -151,12 +167,14 @@ describe("Start request-local execution", () => {
                   events.push("released");
                 })
               );
+
               return yield* local.makeRpcClient();
             }),
           };
         },
       },
     });
+
     try {
       const capture = application.captureSnapshot(
         application.queryClient,
@@ -164,9 +182,11 @@ describe("Start request-local execution", () => {
           maxChunks: "unbounded",
         })
       );
+
       const failure = (async () => {
         try {
           await capture;
+
           return null;
         } catch (error) {
           return error;
@@ -174,6 +194,7 @@ describe("Start request-local execution", () => {
           events.push("settled");
         }
       })();
+
       expect(application.queryClient.isFetching()).toBe(1);
       await application.dispose();
       await expect(failure).resolves.toMatchObject({ name: "AbortError" });
@@ -190,18 +211,22 @@ describe("Start request-local execution", () => {
   it("finishes interrupted local work while another request remains usable", async () => {
     await using host = await startScoped(makeExampleHost());
     const abort = new AbortController();
+
     const session = await openOperationSession(
       "http://localhost",
       host.handleRequest
     );
+
     const first = await startServerApplication({
       host,
       request: session.request("/", { signal: abort.signal }),
     });
+
     const second = await startServerApplication({
       host,
       request: session.request("/"),
     });
+
     try {
       const read = first.queryClient.query(
         first.rpcQuery.diagnostics.slow.queryOptions({
@@ -211,9 +236,11 @@ describe("Start request-local execution", () => {
           },
         })
       );
+
       const rejected = (async () => {
         await expect(read).rejects.toMatchObject({ message: "CancelledError" });
       })();
+
       await expect
         .poll(
           async () =>
@@ -251,14 +278,17 @@ describe("Start request-local execution", () => {
   it("isolates omitted diagnostic IDs and forwards the verified session to local HTTP", async () => {
     await using host = await startScoped(makeExampleHost());
     const origin = "http://localhost";
+
     const [session, otherSession] = await Promise.all([
       openOperationSession(origin, host.handleRequest),
       openOperationSession(origin, host.handleRequest),
     ]);
+
     const [owner, other] = await Promise.all([
       startServerApplication({ host, request: session.request("/") }),
       startServerApplication({ host, request: otherSession.request("/") }),
     ]);
+
     try {
       await Promise.all([
         owner.rpcQuery.diagnostics.slow.call({ input: { durationMs: 0 } }),
@@ -281,17 +311,19 @@ describe("Start request-local execution", () => {
     await using host = await startScoped(makeExampleHost());
     const abort = new AbortController();
     const failure = new Error("Request resource finalizer failed");
-    // oxlint-disable-next-line unicorn/no-useless-undefined
     const log = vi.spyOn(console, "error").mockReturnValue(undefined);
+
     const application = await startServerApplication({
       host: {
         ...host,
         forRequest: (request) => {
           const local = host.forRequest(request);
+
           return {
             ...local,
             makeRpcClient: Effect.fnUntraced(function* makeRpcClient() {
               yield* Effect.addFinalizer(() => Effect.die(failure));
+
               return yield* local.makeRpcClient();
             }),
           };
@@ -299,6 +331,7 @@ describe("Start request-local execution", () => {
       },
       request: new Request("http://example.local/", { signal: abort.signal }),
     });
+
     try {
       abort.abort();
       await expect(application.dispose()).rejects.toBe(failure);

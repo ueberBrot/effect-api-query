@@ -32,10 +32,12 @@ export const startSharedTransportQuery = Effect.fnUntraced(
         queryClient.clear();
       })
     );
+
     const utils = createRpcQueryUtils(sharedStreamGroup, {
       client,
       keyPrefix: ["shared-transport"],
     });
+
     const unary = yield* Effect.forkIn(
       Effect.promise(
         async () =>
@@ -43,6 +45,7 @@ export const startSharedTransportQuery = Effect.fnUntraced(
       ).pipe(Effect.exit),
       clientScope
     );
+
     return { queryClient, unary };
   }
 );
@@ -56,10 +59,12 @@ export const queryTransportCalls = Effect.fnUntraced(
     count: number
   ) {
     const queryClient = yield* makeQueryClient();
+
     const utils = createRpcQueryUtils(transportGroup, {
       client,
       keyPrefix: ["overhead"],
     });
+
     const values = yield* Effect.promise(
       async () =>
         await Promise.all(
@@ -72,6 +77,7 @@ export const queryTransportCalls = Effect.fnUntraced(
           )
         )
     );
+
     return {
       values,
       cacheEntries: queryClient.getQueryCache().getAll().length,

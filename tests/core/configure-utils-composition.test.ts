@@ -28,16 +28,19 @@ const around =
     calls.push(`${label} start`);
     const result = await execute();
     calls.push(`${label} end`);
+
     return result;
   };
 
 const expectedCalls = ["root start", "leaf start", "leaf end", "root end"];
 const rpcGroup = RpcGroup.make(Rpc.make("users.get", { success: Schema.Int }));
+
 const httpApi = HttpApi.make("configuration").add(
   HttpApiGroup.make("users").add(
     HttpApiEndpoint.get("get", "/users", { success: Schema.Int })
   )
 );
+
 const httpHandlers = HttpApiBuilder.group(httpApi, "users", (group) =>
   group.handle("get", () => Effect.succeed(42))
 );
@@ -50,11 +53,14 @@ for (const order of ["root-first", "leaf-first"] as const) {
         const client = yield* makeRpcTestClient(rpcGroup, {
           "users.get": () => Effect.succeed(42),
         });
+
         const base = createRpcQueryUtils(rpcGroup, {
           client,
           keyPrefix: ["composition"],
         });
+
         const calls: string[] = [];
+
         const root = defineRpcPolicy.withClientError<never>()(
           rpcGroup,
           {
@@ -69,6 +75,7 @@ for (const order of ["root-first", "leaf-first"] as const) {
           },
           { keyPrefix: ["composition"] }
         );
+
         const leaf = defineRpcPolicy.withClientError<never>()(
           rpcGroup,
           {
@@ -87,10 +94,12 @@ for (const order of ["root-first", "leaf-first"] as const) {
           },
           { keyPrefix: ["composition"] }
         );
+
         const configured =
           order === "root-first"
             ? configureUtils(configureUtils(base, root), leaf)
             : configureUtils(configureUtils(base, leaf), root);
+
         const queryClient = new QueryClient();
         const query = configured.users.get.queryOptions();
         expect({
@@ -125,11 +134,14 @@ for (const order of ["root-first", "leaf-first"] as const) {
         const client = yield* HttpApiTest.groups(httpApi, ["users"]).pipe(
           Effect.provide(Layer.mergeAll(httpHandlers, HttpServer.layerServices))
         );
+
         const base = createHttpApiQueryUtils(httpApi, {
           client,
           keyPrefix: ["composition"],
         });
+
         const calls: string[] = [];
+
         const root = defineHttpApiPolicy(
           httpApi,
           {
@@ -144,6 +156,7 @@ for (const order of ["root-first", "leaf-first"] as const) {
           },
           { keyPrefix: ["composition"] }
         );
+
         const leaf = defineHttpApiPolicy(
           httpApi,
           {
@@ -162,10 +175,12 @@ for (const order of ["root-first", "leaf-first"] as const) {
           },
           { keyPrefix: ["composition"] }
         );
+
         const configured =
           order === "root-first"
             ? configureUtils(configureUtils(base, root), leaf)
             : configureUtils(configureUtils(base, leaf), root);
+
         const queryClient = new QueryClient();
         const query = configured.users.get.queryOptions();
         expect({
@@ -199,11 +214,14 @@ it.effect(
       const client = yield* makeRpcTestClient(rpcGroup, {
         "users.get": () => Effect.succeed(42),
       });
+
       const base = createRpcQueryUtils(rpcGroup, {
         client,
         keyPrefix: ["snapshot"],
       });
+
       const calls: string[] = [];
+
       const settings = {
         query: {
           staleTime: 100,
@@ -212,6 +230,7 @@ it.effect(
         },
         mutation: { retry: 3 },
       };
+
       const queryClient = new QueryClient();
       const first = configureUtils(base.users.get, settings);
       settings.query.staleTime = 999;
@@ -222,9 +241,11 @@ it.effect(
           .staleTime,
         retry: first.mutationOptions().retry,
       }).toStrictEqual({ staleTime: 100, retry: 3 });
+
       const next = configureUtils(first, {
         query: { staleTime: 200, retry: 1 },
       });
+
       expect({
         staleTime: queryClient.defaultQueryOptions(next.queryOptions())
           .staleTime,
@@ -254,13 +275,16 @@ it.effect(
       const streamGroup = RpcGroup.make(
         Rpc.make("events", { success: Schema.Int, stream: true })
       );
+
       const client = yield* makeRpcTestClient(streamGroup, {
         events: () => Stream.empty,
       });
+
       const base = createRpcQueryUtils(streamGroup, {
         client,
         keyPrefix: ["clear-controls"],
       });
+
       const first = configureUtils(base, {
         streamed: {
           maxChunks: 2,
@@ -268,13 +292,16 @@ it.effect(
           publicationMaxWaitMs: 50,
         },
       });
+
       const next = configureUtils(first.events, {
         streamed: { refetchMode: undefined, publicationMaxWaitMs: undefined },
       });
+
       const expected = base.events.streamedKey({
         maxChunks: 2,
         refetchMode: "reset",
       });
+
       expect(next.streamedKey()).toStrictEqual(expected);
       expect(next.streamedOptions().queryKey).toStrictEqual(expected);
       expect(first.events.streamedKey()).not.toStrictEqual(expected);
@@ -300,11 +327,14 @@ for (const composeRoot of [false, true]) {
         const client = yield* makeRpcTestClient(rpcGroup, {
           "users.get": () => Effect.succeed(42),
         });
+
         const calls: string[] = [];
+
         const base = createRpcQueryUtils(rpcGroup, {
           client,
           keyPrefix: ["scope-callbacks"],
         });
+
         const policy = defineRpcPolicy.withClientError<never>()(
           rpcGroup,
           {
@@ -327,8 +357,10 @@ for (const composeRoot of [false, true]) {
           },
           { keyPrefix: ["scope-callbacks"] }
         );
+
         const configured = configureUtils(base, policy);
         const queryClient = yield* makeQueryClient();
+
         const mutation = new MutationObserver(
           queryClient,
           configured.users.get.mutationOptions(
@@ -341,6 +373,7 @@ for (const composeRoot of [false, true]) {
                 }
           )
         );
+
         yield* Effect.promise(async () => await mutation.mutate());
         expect(calls).toStrictEqual(
           composeRoot ? ["root", "leaf"] : ["leaf", "local"]
@@ -357,11 +390,14 @@ for (const replaceCallback of [false, true]) {
         const client = yield* makeRpcTestClient(rpcGroup, {
           "users.get": () => Effect.succeed(42),
         });
+
         const base = createRpcQueryUtils(rpcGroup, {
           client,
           keyPrefix: ["same-scope-callbacks"],
         });
+
         const calls: string[] = [];
+
         const first = configureUtils(base.users.get, {
           mutation: {
             callbacks: replaceCallback ? "compose" : "replace",
@@ -370,6 +406,7 @@ for (const replaceCallback of [false, true]) {
             },
           },
         });
+
         const second = replaceCallback
           ? configureUtils(first, {
               mutation: {
@@ -382,6 +419,7 @@ for (const replaceCallback of [false, true]) {
           : configureUtils(first, {
               mutation: { callbacks: "compose", retry: 1 },
             });
+
         const queryClient = yield* makeQueryClient();
         yield* Effect.promise(
           async () =>
@@ -418,7 +456,9 @@ for (const overrideScope of [false, true]) {
         const client = yield* makeRpcTestClient(rpcGroup, {
           "users.get": () => Effect.succeed(42),
         });
+
         const calls: string[] = [];
+
         const first = configureUtils(
           createRpcQueryUtils(rpcGroup, {
             client,
@@ -433,15 +473,19 @@ for (const overrideScope of [false, true]) {
             },
           }
         );
+
         const override = {
           onSuccess: () => {
             calls.push("replacement");
           },
         };
+
         Object.defineProperty(override, "onSuccess", { value: undefined });
+
         const leaf = overrideScope
           ? configureUtils(first.users.get, { mutation: override })
           : first.users.get;
+
         const queryClient = yield* makeQueryClient();
         const options = leaf.mutationOptions(overrideScope ? {} : override);
         yield* Effect.promise(
@@ -457,6 +501,7 @@ it.effect("retains callback-only scopes for later mutation policies", () =>
     const client = yield* makeRpcTestClient(rpcGroup, {
       "users.get": () => Effect.succeed(42),
     });
+
     const first = configureUtils(
       createRpcQueryUtils(rpcGroup, {
         client,
@@ -468,7 +513,9 @@ it.effect("retains callback-only scopes for later mutation policies", () =>
         },
       }
     );
+
     const calls: string[] = [];
+
     const second = configureUtils(first, {
       paths: {
         "users.get": {
@@ -480,6 +527,7 @@ it.effect("retains callback-only scopes for later mutation policies", () =>
         },
       },
     });
+
     const queryClient = yield* makeQueryClient();
     yield* Effect.promise(
       async () =>
@@ -501,12 +549,15 @@ it.effect("preserves native failures from assembled mutation callbacks", () =>
     const client = yield* makeRpcTestClient(rpcGroup, {
       "users.get": () => Effect.succeed(42),
     });
+
     const base = createRpcQueryUtils(rpcGroup, {
       client,
       keyPrefix: ["failure-policy"],
     });
+
     const calls: string[] = [];
     const failure = new Error("application callback failed");
+
     const leaf = configureUtils(base.users.get, {
       mutation: {
         callbacks: "compose",
@@ -517,12 +568,15 @@ it.effect("preserves native failures from assembled mutation callbacks", () =>
         },
       },
     });
+
     const queryClient = yield* makeQueryClient();
+
     const mutation = new MutationObserver(
       queryClient,
       leaf.mutationOptions({
         onMutate: () => {
           calls.push("local prepare");
+
           return { previous: 7 };
         },
         onSuccess: () => {
@@ -538,6 +592,7 @@ it.effect("preserves native failures from assembled mutation callbacks", () =>
         },
       })
     );
+
     yield* Effect.promise(async () => {
       await expect(mutation.mutate()).rejects.toBe(failure);
     });
@@ -558,11 +613,14 @@ it.effect("applies assembled tree, branch, leaf and call-site defaults", () =>
     const client = yield* makeRpcTestClient(rpcGroup, {
       "users.get": () => Effect.succeed(42),
     });
+
     const base = createRpcQueryUtils(rpcGroup, {
       client,
       keyPrefix: ["assembled-options"],
     });
+
     const calls: string[] = [];
+
     const policy = defineRpcPolicy.withClientError<never>()(
       rpcGroup,
       {
@@ -588,15 +646,19 @@ it.effect("applies assembled tree, branch, leaf and call-site defaults", () =>
       },
       { keyPrefix: ["assembled-options"] }
     );
+
     const configured = configureUtils(base, policy);
+
     const queryClient = yield* makeQueryClient({
       defaultOptions: { queries: { staleTime: 50, retry: false } },
     });
+
     const options = configured.users.get.queryOptions({
       staleTime: 0,
       initialData: 5,
       select: (value) => `value ${value}`,
     });
+
     const final = queryClient.defaultQueryOptions(options);
     expect({
       staleTime: final.staleTime,
@@ -630,11 +692,14 @@ it.effect("keeps local onMutate failures ahead of assembled execution", () =>
     const client = yield* makeRpcTestClient(rpcGroup, {
       "users.get": () => Effect.succeed(42),
     });
+
     const base = createRpcQueryUtils(rpcGroup, {
       client,
       keyPrefix: ["prepare-failure"],
     });
+
     const calls: string[] = [];
+
     const leaf = configureUtils(base.users.get, {
       mutation: {
         callbacks: "compose",
@@ -644,8 +709,10 @@ it.effect("keeps local onMutate failures ahead of assembled execution", () =>
         },
       },
     });
+
     const failure = new Error("optimistic preparation failed");
     const queryClient = yield* makeQueryClient();
+
     const mutation = new MutationObserver(
       queryClient,
       leaf.mutationOptions({
@@ -662,6 +729,7 @@ it.effect("keeps local onMutate failures ahead of assembled execution", () =>
         },
       })
     );
+
     yield* Effect.promise(async () => {
       await expect(mutation.mutate()).rejects.toBe(failure);
     });

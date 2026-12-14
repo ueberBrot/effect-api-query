@@ -34,12 +34,15 @@ const sanitizeKeys = (
   if (Arr.isArray<typeof keys>(keys)) {
     return keys.length === 0 ? undefined : keys;
   }
+
   const entries: [string, readonly unknown[]][] = [];
+
   for (const [key, ids] of Object.entries(keys)) {
     if (ids !== undefined) {
       entries.push([key, ids]);
     }
   }
+
   return entries.length === 0 ? undefined : Object.fromEntries(entries);
 };
 
@@ -68,6 +71,7 @@ const bindInvalidations =
     let closed = false;
 
     const isActive = () => !closed && options?.isActive?.() !== false;
+
     const onError: ((error: unknown) => void | PromiseLike<void>) | undefined =
       options?.onError;
 
@@ -93,6 +97,7 @@ const bindInvalidations =
           Effect.suspend(() => {
             const invalidateOptions =
               binding.options ?? options?.invalidateOptions;
+
             return Effect.forEach(
               Arr.ensure<InvalidateQueryFilters>(binding.filter),
               (filter) => invalidateFilter(filter, invalidateOptions),
@@ -107,19 +112,24 @@ const bindInvalidations =
       );
 
     const isIdle = () => pending.size === 0 && inFlight === 0;
+
     const signalIdle = () => {
       if (isIdle()) {
         idle.openUnsafe();
       }
     };
+
     const dispatch = Effect.suspend(() => {
       ready.closeUnsafe();
+
       if (closed || pending.size === 0) {
         return Effect.void;
       }
+
       const batch = [...pending];
       pending.clear();
       inFlight += 1;
+
       return Effect.suspend(() => runPass(batch)).pipe(
         Effect.catchCause((cause) =>
           reportFailure(onError, Cause.squash(cause))
@@ -144,9 +154,11 @@ const bindInvalidations =
     const close = () => {
       closed = true;
       pending.clear();
+
       for (const release of unregister) {
         release();
       }
+
       unregister.length = 0;
       signalIdle();
     };
@@ -155,11 +167,13 @@ const bindInvalidations =
       if (!isActive()) {
         return;
       }
+
       if (pending.size === 0) {
         queueMicrotask(() => {
           ready.openUnsafe();
         });
       }
+
       pending.add(binding);
       idle.closeUnsafe();
     };
@@ -169,6 +183,7 @@ const bindInvalidations =
         try {
           for (const binding of bindings) {
             const keys = sanitizeKeys(binding.keys);
+
             if (keys !== undefined) {
               unregister.push(
                 reactivity.registerUnsafe(keys, () => {
@@ -188,6 +203,7 @@ const bindInvalidations =
     const flush: Effect.Effect<void> = Effect.suspend(() =>
       isIdle() ? Effect.void : idle.await.pipe(Effect.andThen(flush))
     );
+
     return { flush };
   });
 
@@ -211,6 +227,8 @@ export const bindReactivityInvalidation: (
     const { Reactivity: tag } = yield* Effect.promise(
       async () => await import("effect/reactivity/Reactivity")
     );
+
     const reactivity = yield* tag;
+
     return yield* bindInvalidations(reactivity, bindings, options);
   });

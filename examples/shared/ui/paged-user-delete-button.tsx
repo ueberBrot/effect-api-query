@@ -18,6 +18,7 @@ export const PagedUserDeleteButton = ({
   if (user.id <= 0 || previewIds.has(user.id)) {
     return null;
   }
+
   return (
     <ActionButton
       aria-label={`Delete ${transport === "http" ? "HTTP " : ""}${user.name}`}

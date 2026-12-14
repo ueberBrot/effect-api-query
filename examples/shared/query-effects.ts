@@ -25,23 +25,28 @@ export const directoryEffects = (
     client,
     keyPrefix: ["directory"],
   });
+
   const renameFromEvent = Effect.fn("Directory.renameFromEvent")(
     function* renameFromEvent(id: number, name: string) {
       const options = rpc.users.read.queryOptions({
         input: { id },
       });
+
       const user = yield* queryEffects.query({
         ...options,
         staleTime: "static",
       });
+
       yield* queryEffects.setData(options.queryKey, { ...user, name });
       yield* queryEffects.invalidate(
         rpc.users.read.queryFilter({ view: "query", refetchType: "none" })
       );
+
       return yield* queryEffects.getData(options.queryKey);
     },
     Effect.provideService(QueryClientService, queryClient)
   );
+
   const bindUserRefresh = (id: number) =>
     bindReactivityInvalidation([
       {
@@ -49,5 +54,6 @@ export const directoryEffects = (
         filter: rpc.users.read.queryFilter({ view: "query", input: { id } }),
       },
     ]).pipe(Effect.provideService(QueryClientService, queryClient));
+
   return { rpc, renameFromEvent, bindUserRefresh };
 };

@@ -33,6 +33,7 @@ export const positiveIntegers = (
   fallback: readonly number[]
 ): readonly number[] => {
   const value = process.env[name];
+
   return value === undefined
     ? fallback
     : Schema.decodeSync(
@@ -88,6 +89,7 @@ export const installLibraryBuild = (directory: string, sourceRoot: string) => {
     path.join(directory, "package.json"),
     JSON.stringify({ private: true, type: "module" })
   );
+
   return path.join(library, "dist");
 };
 
@@ -107,9 +109,11 @@ export const writeReport = <Measurement, Workload>(
 ): void => {
   const json = `${JSON.stringify(report, null, 2)}\n`;
   const output = process.env["PERFORMANCE_OUTPUT"];
+
   if (output !== undefined && output.length > 0) {
     mkdirSync(path.dirname(output), { recursive: true });
     writeFileSync(output, json);
   }
+
   process.stdout.write(json);
 };

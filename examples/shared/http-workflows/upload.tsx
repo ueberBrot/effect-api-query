@@ -14,18 +14,24 @@ export const UploadExample = ({
   const mutation = useMutation(
     application.http.uploads.upload.mutationOptions()
   );
+
   const [validation, setValidation] = useState<string>();
+
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const payload = new FormData(event.currentTarget);
     const file = payload.get("file");
+
     if (!(file instanceof File) || file.size === 0 || file.size > 65_536) {
       setValidation("Choose a nonempty file up to 64 KiB.");
+
       return;
     }
+
     setValidation(undefined);
     mutation.mutate({ payload });
   };
+
   return (
     <section className="grid gap-4">
       <p>

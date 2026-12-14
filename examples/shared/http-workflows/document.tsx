@@ -24,6 +24,7 @@ const DocumentEditor = ({
 }) => {
   const [title, setTitle] = useState("");
   const [staleEtag, setStaleEtag] = useState<string>();
+
   const write = useMemo(
     () =>
       configureUtils(application.http.documents.write, {
@@ -37,17 +38,22 @@ const DocumentEditor = ({
       }),
     [application]
   );
+
   const mutation = useMutation(write.mutationOptions());
+
   const rejected = isEffectHttpApiQueryError(mutation.error)
     ? findDeclaredError(mutation.error, "TitleRejected")
     : Option.none();
+
   const conflict = isEffectHttpApiQueryError(mutation.error)
     ? findDeclaredError(mutation.error, "RevisionConflict")
     : Option.none();
+
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     mutation.mutate({ headers: { "if-match": etag }, payload: { title } });
   };
+
   return (
     <div className="mt-5 grid gap-4">
       <p>Current title: {document.title}</p>
@@ -117,6 +123,7 @@ export const DocumentExample = ({
 }) => {
   const { http, queryClient } = application;
   const document = useQuery(http.documents.read.metadataOptions());
+
   return (
     <section className="grid gap-4">
       <p>
@@ -162,6 +169,7 @@ export const MinimalExample = ({
   readonly application: HttpWorkflows;
 }) => {
   const document = useQuery(application.http.documents.read.metadataOptions());
+
   const mutation = useMutation(
     application.http.documents.write.mutationOptions({
       onSuccess: async (saved) => {
@@ -176,6 +184,7 @@ export const MinimalExample = ({
       },
     })
   );
+
   return (
     <section className="grid gap-4">
       <p>

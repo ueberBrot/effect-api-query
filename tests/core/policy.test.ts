@@ -13,22 +13,27 @@ it.effect(
     Effect.gen(function* inheritsQueryDefaults() {
       const group = RpcGroup.make(Rpc.make("read", { success: Schema.Int }));
       let version = 0;
+
       const client = yield* makeRpcTestClient(group, {
         read: () =>
           Effect.sync(() => {
             version += 1;
+
             return version;
           }),
       });
+
       const utils = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["query-policy"],
       });
+
       const read = configureUtils(utils.read, {
         query: {
           staleTime: Infinity,
         },
       }).queryOptions;
+
       const queryClient = new QueryClient();
       expect(
         yield* Effect.promise(async () => await queryClient.query(read()))
@@ -43,6 +48,7 @@ it.effect(
       ).toBe(2);
     })
 );
+
 it.effect(
   "applies a reusable typed retry policy during native query execution",
   () =>
@@ -50,31 +56,38 @@ it.effect(
       const group = RpcGroup.make(
         Rpc.make("read", { success: Schema.Int, error: Schema.Literal("busy") })
       );
+
       let attempts = 0;
+
       const client = yield* makeRpcTestClient(group, {
         read: () =>
           Effect.suspend(() => {
             attempts += 1;
+
             return attempts === 1
               ? Effect.fail("busy" as const)
               : Effect.succeed(42);
           }),
       });
+
       const utils = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["retry-policy"],
       });
+
       const read = configureUtils(utils.read, {
         query: {
           retry: (count, error) => count === 0 && error.operation === "query",
           retryDelay: 0,
         },
       }).queryOptions;
+
       expect(
         yield* Effect.promise(async () => await new QueryClient().query(read()))
       ).toBe(42);
     })
 );
+
 it.effect(
   "shares mutation invalidation while call-site callbacks replace policy callbacks",
   () =>
@@ -86,25 +99,32 @@ it.effect(
           success: Schema.Int,
         })
       );
+
       let value = 1;
+
       const client = yield* makeRpcTestClient(group, {
         read: () => Effect.sync(() => value),
         write: ({ value: nextValue }) =>
           Effect.sync(() => {
             value = nextValue;
+
             return value;
           }),
       });
+
       const utils = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["mutation-policy"],
       });
+
       const queryClient = new QueryClient();
+
       const read = configureUtils(utils.read, {
         query: {
           staleTime: Infinity,
         },
       }).queryOptions;
+
       const write = configureUtils(utils.write, {
         mutation: {
           onSuccess: async (_data, _variables, _result, context) => {
@@ -114,6 +134,7 @@ it.effect(
           },
         },
       }).mutationOptions;
+
       yield* Effect.promise(async () => await queryClient.query(read()));
       const shared = new MutationObserver(queryClient, write());
       expect(
@@ -123,6 +144,7 @@ it.effect(
         yield* Effect.promise(async () => await queryClient.query(read()))
       ).toBe(2);
       let optimisticResult: number | undefined;
+
       const local = new MutationObserver(
         queryClient,
         write({
@@ -132,6 +154,7 @@ it.effect(
           },
         })
       );
+
       expect(
         yield* Effect.promise(async () => await local.mutate({ value: 3 }))
       ).toBe(3);

@@ -32,6 +32,7 @@ const expectRequestAbortedOnDeparture = async (
     "requestfailed",
     (failed) => failed === request
   );
+
   await page.evaluate(() => {
     window.dispatchEvent(
       new PageTransitionEvent("pagehide", { persisted: false })
@@ -53,9 +54,11 @@ test("restored Start app can fetch and still disposes on permanent departure", a
   await expect(page.getByText("8 of 12 loaded")).toBeVisible();
 
   await page.getByRole("link", { name: "Diagnostics", exact: true }).click();
+
   const started = page.waitForRequest((request) =>
     recordsRpc(request.postData(), "diagnostics.slow")
   );
+
   await page.getByRole("button", { name: "Start slow query" }).click();
   const request = await started;
   await expect(page.getByText("Ready to cancel")).toBeVisible();
@@ -85,6 +88,7 @@ test("restored workflows can stream and still dispose on permanent departure", a
   const started = page.waitForRequest((request) =>
     isHttpRequest(request, "GET", "/workflows/ndjson")
   );
+
   await start.click();
   const request = await started;
   await expectRequestAbortedOnDeparture(page, request);
@@ -156,9 +160,11 @@ test("Start rejects an oversized upload before the sender ends the request", asy
         request.destroy();
       }
     );
+
     request.once("error", reject);
     request.write(" ".repeat(1024 * 1024 + 1));
   });
+
   expect(status).toBe(HttpStatus.fromLiteral("PayloadTooLarge"));
 });
 
@@ -167,19 +173,24 @@ test("SSR keeps its RPC destination independent of incoming host headers", async
   request,
 }) => {
   let redirectedRequests = 0;
+
   const destination = createServer((_request, response) => {
     redirectedRequests += 1;
     response.writeHead(HttpStatus.fromLiteral("InternalServerError")).end();
   });
+
   // oxlint-disable-next-line promise/avoid-new
   await new Promise<void>((resolve) => {
     destination.listen(0, "127.0.0.1", resolve);
   });
+
   try {
     const address = Schema.decodeUnknownSync(
       Schema.Struct({ port: Schema.Int })
     )(destination.address());
+
     const host = `127.0.0.1:${String(address.port)}`;
+
     const response = await request.get(`${exampleUrl}/details`, {
       headers: {
         host,
@@ -187,6 +198,7 @@ test("SSR keeps its RPC destination independent of incoming host headers", async
         "x-forwarded-proto": "http",
       },
     });
+
     expect(redirectedRequests).toBe(0);
     expect(response.ok()).toBe(true);
     expect(await response.text()).toContain("Ada Lovelace");
@@ -218,6 +230,7 @@ test.describe("TanStack Start application", () => {
     const serverRenderedContext = await browser.newContext({
       javaScriptEnabled: false,
     });
+
     try {
       const serverRenderedPage = await serverRenderedContext.newPage();
       const serverRenderedResponse = await serverRenderedPage.goto(exampleUrl);
@@ -267,6 +280,7 @@ test.describe("TanStack Start application", () => {
     const history = page.getByRole("region", {
       name: "Accumulated stream history",
     });
+
     await page.getByRole("button", { name: "Replay newest 2" }).click();
     await expect(history.getByRole("listitem")).toHaveText([
       /Workspace synchronized$/u,
@@ -327,6 +341,7 @@ test.describe("TanStack Start application", () => {
       (response) =>
         response.ok() && recordsRpc(response.request().postData(), "users.page")
     );
+
     await page.getByRole("button", { name: "Load next 4 users" }).click();
     const rpcResponse = await nextPageResponse;
 
@@ -346,6 +361,7 @@ test.describe("TanStack Start application", () => {
       (response) =>
         response.ok() && recordsRpc(response.request().postData(), "users.list")
     );
+
     await page.getByRole("button", { name: "Add Grace Hopper" }).click();
     await listResponse;
 

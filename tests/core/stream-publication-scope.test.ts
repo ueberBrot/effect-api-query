@@ -7,6 +7,7 @@ import {
 } from "#effect-api-query/core/stream-publication";
 
 const Size = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 }));
+
 const Deadline = Schema.Int.check(
   Schema.isBetween({ minimum: 1, maximum: 1000 })
 );
@@ -16,9 +17,11 @@ const expectedBatches = (
   batchSize: number
 ): readonly (readonly number[])[] => {
   const batches: (readonly number[])[] = [];
+
   for (let start = 1; start < values.length; start += batchSize) {
     batches.push(values.slice(start, start + batchSize));
   }
+
   return values.length === 0 ? [] : [values.slice(0, 1), ...batches];
 };
 
@@ -27,11 +30,13 @@ const isSubsequence = (
   source: readonly number[]
 ): boolean => {
   let position = 0;
+
   for (const value of source) {
     if (position < values.length && values[position] === value) {
       position += 1;
     }
   }
+
   return position === values.length;
 };
 
@@ -47,6 +52,7 @@ describe(streamPublicationBatches, () => {
             batchSize
           )
         );
+
         expect(batches).toStrictEqual(expectedBatches(values, batchSize));
       }),
     { arbitrary: { runs: 50 } }
@@ -56,14 +62,17 @@ describe(streamPublicationBatches, () => {
     await Effect.runPromise(
       Effect.gen(function* interruptsPullOnScopeClose() {
         const entered = yield* Deferred.make<undefined>();
+
         const source: Stream.Stream<number> = Stream.fromEffect(
           Effect.gen(function* blockOnSource() {
             yield* Deferred.succeed(entered, undefined);
+
             return yield* Effect.never;
           })
         );
 
         const scope = yield* Scope.make();
+
         const pull = yield* Stream.toPull(
           streamPublicationBatches(source, 2)
         ).pipe(Effect.provideService(Scope.Scope, scope));
@@ -71,6 +80,7 @@ describe(streamPublicationBatches, () => {
         const pullFiber = yield* Effect.forkChild(pull, {
           startImmediately: true,
         });
+
         yield* Deferred.await(entered);
         yield* Scope.close(scope, Exit.void);
 
@@ -97,6 +107,7 @@ describe(streamLiveSnapshots, () => {
             coalesceMs
           )
         );
+
         expect({
           first: snapshots[0],
           last: snapshots.at(-1),

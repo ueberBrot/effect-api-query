@@ -21,21 +21,26 @@ import { group, makeClient } from "../fixtures/effect-rpc";
 describe("query owners", () => {
   it("uses supplied cache callbacks with fresh caches for each owner", async () => {
     const observed: string[] = [];
+
     const onSuccess = () => {
       observed.push("fetched");
     };
+
     const caches = {
       queryCache: new QueryCache({ onSuccess }),
       mutationCache: new MutationCache(),
     };
+
     const old = await acquireQueryOwner(
       async () => await Promise.resolve("old"),
       caches
     );
+
     const next = await acquireQueryOwner(
       async () => await Promise.resolve("next"),
       caches
     );
+
     try {
       old.queryClient.setQueryData(["private"], "old");
       expect(next.queryClient.getQueryData(["private"])).toBeUndefined();
@@ -62,6 +67,7 @@ describe("query owners", () => {
   it("retires once, rejects new work and releases acquired resources but not borrowed ones", async () => {
     const released: string[] = [];
     const borrowed = { close: () => released.push("borrowed") };
+
     const owner = await acquireQueryOwner(async (setup) => {
       setup.borrow(borrowed);
       await setup.acquire(
@@ -70,8 +76,10 @@ describe("query owners", () => {
           released.push(value);
         }
       );
+
       return new QueryClient();
     });
+
     await Promise.all([owner.dispose(), owner.dispose()]);
     await expect(
       owner.runMutation(async () => await Promise.resolve(1))
@@ -83,6 +91,7 @@ describe("query owners", () => {
     const released: string[] = [];
     const startError = new Error("startup");
     const closeError = new Error("close");
+
     const started = acquireQueryOwner(async (setup) => {
       await setup.acquire(
         () => "first",
@@ -98,6 +107,7 @@ describe("query owners", () => {
       );
       throw startError;
     });
+
     await expect(started).rejects.toMatchObject({
       errors: [startError, { errors: [closeError] }],
     });
@@ -108,15 +118,19 @@ describe("query owners", () => {
     const old = await acquireQueryOwner(
       async () => await Promise.resolve("tenant-a")
     );
+
     const next = await acquireQueryOwner(
       async () => await Promise.resolve("tenant-b")
     );
+
     const response = gate();
     const callback = gate();
     const entered = gate();
+
     const observer = new MutationObserver(old.queryClient, {
       mutationFn: async () => {
         await response.promise;
+
         return "old";
       },
       onSuccess: async () => {
@@ -129,11 +143,13 @@ describe("query owners", () => {
       networkMode: "always",
       retry: false,
     });
+
     const accepted = old.runMutation(async () => await observer.mutate());
     const disposed = old.dispose();
     let released = false;
     void disposed.then(() => {
       released = true;
+
       return true;
     });
     response.open();
@@ -153,6 +169,7 @@ describe("query owners", () => {
   it("drains work that synchronously retires its own owner", async () => {
     const finish = gate();
     const released: string[] = [];
+
     const owner = await acquireQueryOwner(
       async (setup) =>
         await setup.acquire(
@@ -162,11 +179,14 @@ describe("query owners", () => {
           }
         )
     );
+
     const accepted = owner.runMutation(async () => {
       void owner.dispose();
       await finish.promise;
+
       return "finished";
     });
+
     expect(owner.isActive()).toBe(false);
     expect(released).toStrictEqual([]);
     finish.open();
@@ -180,6 +200,7 @@ describe("query owners", () => {
     const finalizing = gate();
     const cleanup = gate();
     const events: string[] = [];
+
     const owner = await acquireQueryOwner(
       async (setup) =>
         await setup.acquire(
@@ -189,7 +210,9 @@ describe("query owners", () => {
           }
         )
     );
+
     const run = owner.wrapRunner(Effect.runPromiseExit);
+
     const query = owner.queryClient.query({
       queryKey: ["pending"],
       retry: false,
@@ -209,9 +232,11 @@ describe("query owners", () => {
           ),
           { signal }
         );
+
         return Exit.isSuccess(exit) ? exit.value : null;
       },
     });
+
     const cancelled = query.catch(() => null);
     await started.promise;
     const disposed = owner.dispose();
@@ -226,6 +251,7 @@ describe("query owners", () => {
   it("reports drain and release failures while attempting every release exactly once", async () => {
     const finish = gate();
     const events: string[] = [];
+
     const owner = await acquireQueryOwner(async (setup) => {
       await setup.acquire(
         () => "first",
@@ -240,10 +266,12 @@ describe("query owners", () => {
         }
       );
     });
+
     const mutation = owner.runMutation(async () => {
       await finish.promise;
       throw new Error("drain");
     });
+
     const observed = mutation.catch(() => null);
     const disposed = owner.dispose();
     finish.open();
@@ -258,9 +286,11 @@ describe("query owners", () => {
   it("reports one failure once when a tracked mutation also runs through runMutation", async () => {
     const finish = gate();
     const failure = new Error("write failed");
+
     const owner = await acquireQueryOwner(
       async () => await Promise.resolve(null)
     );
+
     const mutation = owner.runMutation(
       async () =>
         await owner.runMutation(async () => {
@@ -268,6 +298,7 @@ describe("query owners", () => {
           throw failure;
         })
     );
+
     const observed = mutation.catch(() => null);
     const disposed = owner.dispose();
     finish.open();
@@ -280,10 +311,13 @@ describe("query owners", () => {
 
   it("preserves a cancelled query's failed finalizer Cause in the retirement outcome", async () => {
     const started = gate();
+
     const owner = await acquireQueryOwner(
       async () => await Promise.resolve(null)
     );
+
     const run = owner.wrapRunner(Effect.runPromiseExit);
+
     const result = run(
       Effect.sync(() => {
         started.open();
@@ -293,6 +327,7 @@ describe("query owners", () => {
       ),
       { signal: new AbortController().signal }
     );
+
     await started.promise;
     const disposed = owner.dispose();
     const exit = await result;
@@ -309,6 +344,7 @@ describe("query owners", () => {
         Effect.gen(function* verifyGeneratedQueryCleanup() {
           const client = yield* makeClient();
           const run = Effect.runPromiseExitWith(yield* Effect.context());
+
           const utilities = createRpcQueryUtils(group, {
             client,
             runtime: async (effect, options) =>
@@ -322,14 +358,17 @@ describe("query owners", () => {
                 options
               ),
           });
+
           yield* Effect.promise(async () => {
             const owner = await acquireQueryOwner(
               async (setup) =>
                 await Promise.resolve(setup.trackUtils(utilities))
             );
+
             const query = owner.queryClient
               .query(owner.resources.health.ping.queryOptions({ retry: false }))
               .catch(() => null);
+
             await started.promise;
             await expect(owner.dispose()).rejects.toMatchObject({
               errors: [
@@ -360,6 +399,7 @@ describe("query owners", () => {
           const finalizing = gate();
           let released = false;
           const release = gate();
+
           const base = yield* makeClient({
             "events.watch": () =>
               Stream.fromEffect(
@@ -376,6 +416,7 @@ describe("query owners", () => {
                 )
               ),
           });
+
           yield* Effect.promise(async () => {
             const owner = await acquireQueryOwner(async (setup) => {
               await setup.acquire(
@@ -385,6 +426,7 @@ describe("query owners", () => {
                   release.open();
                 }
               );
+
               return configureUtils(
                 createRpcQueryUtils(group, {
                   client: base,
@@ -401,12 +443,14 @@ describe("query owners", () => {
                 }
               );
             });
+
             const pending = owner.queryClient.query(
               owner.resources.events.watch.streamedOptions({
                 retry: false,
                 maxChunks: 10,
               })
             );
+
             const settled = pending.catch(() => null);
             await started.promise;
             const disposing = owner.dispose();
@@ -436,6 +480,7 @@ describe("query owners", () => {
             const finalizing = gate();
             let released = false;
             const release = gate();
+
             const base = yield* makeClient({
               "events.watch": () =>
                 Stream.fromEffect(
@@ -452,6 +497,7 @@ describe("query owners", () => {
                   )
                 ),
             });
+
             yield* Effect.promise(async () => {
               const owner = await acquireQueryOwner(async (setup) => {
                 await setup.acquire(
@@ -461,6 +507,7 @@ describe("query owners", () => {
                     release.open();
                   }
                 );
+
                 return configureUtils(
                   createRpcQueryUtils(group, {
                     client: base,
@@ -477,12 +524,14 @@ describe("query owners", () => {
                   }
                 );
               });
+
               const pending = owner.queryClient.query(
                 owner.resources.events.watch.liveOptions({
                   retry: false,
                   ...(coalesceMs === undefined ? undefined : { coalesceMs }),
                 })
               );
+
               const settled = pending.catch(() => null);
               await started.promise;
               const disposing = owner.dispose();
@@ -518,15 +567,19 @@ describe("query owners", () => {
     "does not classify %s empty-stream package errors as cancellations during retirement",
     async (_adapter, createError) => {
       const finish = gate();
+
       const owner = await acquireQueryOwner(
         async () => await Promise.resolve(null)
       );
+
       const controller = new AbortController();
       const emptyError = createError();
+
       const tracked = owner.runQuery(async () => {
         await finish.promise;
         throw emptyError;
       }, controller.signal);
+
       const observed = tracked.catch(() => null);
       controller.abort();
       const disposing = owner.dispose();
@@ -540,14 +593,17 @@ describe("query owners", () => {
 
   it("wrapRunner accepts ManagedRuntime and object runtimes with receiver preserved", async () => {
     const managed = ManagedRuntime.make(Layer.empty);
+
     const owner = await acquireQueryOwner(
       async () => await Promise.resolve(null)
     );
+
     try {
       const wrappedManaged = owner.wrapRunner(managed);
       const exit = await wrappedManaged(Effect.succeed(42));
 
       let observedTag: string | undefined;
+
       const objRuntime = {
         tag: "owner-object-runtime",
         async runPromiseExit<A, E>(
@@ -556,9 +612,11 @@ describe("query owners", () => {
           options?: { readonly signal?: AbortSignal }
         ) {
           observedTag = this.tag;
+
           return await Effect.runPromiseExit(effect, options);
         },
       };
+
       const wrappedObj = owner.wrapRunner(objRuntime);
       const objExit = await wrappedObj(Effect.succeed("bound"));
       expect({
@@ -610,6 +668,7 @@ describe("query owners", () => {
                   await mutationFinish.promise;
                   events.push("mutation-finished");
                 }
+
                 return {
                   id: input.id,
                   locale: input.locale ?? "en",
@@ -620,6 +679,7 @@ describe("query owners", () => {
 
           yield* Effect.promise(async () => {
             const raw = createRpcQueryUtils(group, { client });
+
             const owner = await acquireQueryOwner(async (setup) => {
               await setup.acquire(
                 () => "transport",
@@ -627,13 +687,16 @@ describe("query owners", () => {
                   events.push("released");
                 }
               );
+
               return setup.trackUtils(raw);
             });
 
             const tracked = owner.resources;
+
             const user = await owner.queryClient.query(
               tracked.users.get.queryOptions({ input: { id: 1 } })
             );
+
             const infinite = await owner.queryClient.infiniteQuery(
               tracked.users.get.infiniteOptions({
                 initialPageParam: 2,
@@ -648,6 +711,7 @@ describe("query owners", () => {
                 maxChunks: 10,
               })
             );
+
             const settledStream = pendingStream.catch(() => null);
             await streamStarted.promise;
 
@@ -655,6 +719,7 @@ describe("query owners", () => {
               owner.queryClient,
               tracked.users.get.mutationOptions()
             ).mutate({ id: 99 });
+
             await mutationStarted.promise;
 
             const disposing = owner.dispose();
@@ -710,14 +775,17 @@ describe("query owners", () => {
               const intercepted = gate();
               const resume = gate();
               const events: string[] = [];
+
               const raw = createRpcQueryUtils(group, {
                 client,
                 runtime: async (effect) => {
                   const exit = await Effect.runPromiseExit(effect);
                   events.push("wrote");
+
                   return exit;
                 },
               });
+
               const owner = await acquireQueryOwner(async (setup) => {
                 await setup.acquire(
                   () => "transport",
@@ -725,6 +793,7 @@ describe("query owners", () => {
                     events.push("released");
                   }
                 );
+
                 const config = {
                   mutation: {
                     interceptors: [
@@ -740,14 +809,17 @@ describe("query owners", () => {
                     ],
                   },
                 };
+
                 return order === "configure first"
                   ? setup.trackUtils(configureUtils(raw.health.ping, config))
                   : configureUtils(setup.trackUtils(raw.health.ping), config);
               });
+
               const observer = new MutationObserver(
                 owner.queryClient,
                 owner.resources.mutationOptions({ retry: false })
               );
+
               const mutation = observer.mutate();
               await intercepted.promise;
               const disposal = owner.dispose();
@@ -773,14 +845,18 @@ describe("query owners", () => {
 
           yield* Effect.promise(async () => {
             const raw = createRpcQueryUtils(group, { client });
+
             const ownerA = await acquireQueryOwner(
               async () => await Promise.resolve("a")
             );
+
             const ownerB = await acquireQueryOwner(
               async () => await Promise.resolve("b")
             );
+
             try {
               const interceptorCalls: string[] = [];
+
               const config = {
                 query: {
                   interceptors: [
@@ -790,6 +866,7 @@ describe("query owners", () => {
                       readonly next: () => Promise<T>;
                     }) => {
                       interceptorCalls.push("query");
+
                       return await next();
                     },
                   ],
@@ -800,12 +877,14 @@ describe("query owners", () => {
               const configuredThenTracked = ownerA.trackUtils(
                 configureUtils(raw, config)
               );
+
               const trackedThenConfigured = configureUtils(
                 ownerA.trackUtils(raw),
                 config
               );
 
               const preparedFromRaw = prepareInput(raw.users.get, { id: 10 });
+
               const preparedFromTracked = prepareInput(
                 configuredThenTracked.users.get,
                 { id: 11 }
@@ -816,26 +895,33 @@ describe("query owners", () => {
                   input: preparedFromRaw,
                 })
               );
+
               const res2 = await ownerA.queryClient.query(
                 trackedThenConfigured.users.get.queryOptions({
                   input: preparedFromTracked,
                 })
               );
+
               const chunks1 = await ownerA.queryClient.query(
                 configuredThenTracked.events.watch.streamedOptions()
               );
+
               const chunks2 = await ownerA.queryClient.query(
                 trackedThenConfigured.events.watch.streamedOptions()
               );
+
               const trackedRoot = ownerA.trackUtils(raw);
               const trackedBranch = ownerA.trackUtils(raw.users);
               const trackedLeaf = ownerA.trackUtils(raw.users.get);
+
               const branchRes = await ownerA.queryClient.query(
                 trackedBranch.get.queryOptions({ input: { id: 12 } })
               );
+
               const leafRes = await ownerA.queryClient.query(
                 trackedLeaf.queryOptions({ input: { id: 13 } })
               );
+
               expect({
                 ids: [res1.id, res2.id, branchRes.id, leafRes.id],
                 interceptorCalls,
@@ -887,6 +973,7 @@ describe("query owners", () => {
     const finalizing = gate();
     const cleanup = gate();
     const events: string[] = [];
+
     const owner = await acquireQueryOwner(
       async (setup) =>
         await setup.acquire(
@@ -896,9 +983,11 @@ describe("query owners", () => {
           }
         )
     );
+
     const run = owner.wrapRunner(Effect.runPromiseExit, {
       interruptOnRetire: true,
     });
+
     const result = run(
       Effect.sync(() => {
         started.open();
@@ -913,6 +1002,7 @@ describe("query owners", () => {
         )
       )
     );
+
     await started.promise;
     const disposed = owner.dispose();
     await finalizing.promise;
@@ -926,19 +1016,24 @@ describe("query owners", () => {
 
   it("wrapRunner with interruptOnRetire still honors a caller AbortSignal before retirement", async () => {
     const started = gate();
+
     const owner = await acquireQueryOwner(
       async () => await Promise.resolve(null)
     );
+
     const run = owner.wrapRunner(Effect.runPromiseExit, {
       interruptOnRetire: true,
     });
+
     const controller = new AbortController();
+
     const result = run(
       Effect.sync(() => {
         started.open();
       }).pipe(Effect.flatMap(() => Effect.never)),
       { signal: controller.signal }
     );
+
     await started.promise;
     controller.abort();
     const exit = await result;
@@ -951,6 +1046,7 @@ describe("query owners", () => {
     const started = gate();
     const finish = gate();
     const events: string[] = [];
+
     const owner = await acquireQueryOwner(
       async (setup) =>
         await setup.acquire(
@@ -960,19 +1056,24 @@ describe("query owners", () => {
           }
         )
     );
+
     const run = owner.wrapRunner(Effect.runPromiseExit, {
       interruptOnRetire: false,
     });
+
     const controller = new AbortController();
+
     const result = run(
       Effect.promise(async () => {
         started.open();
         await finish.promise;
         events.push("finished");
+
         return "done";
       }),
       { signal: controller.signal }
     );
+
     await started.promise;
     const disposed = owner.dispose();
     await Promise.resolve();

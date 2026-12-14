@@ -26,6 +26,7 @@ const UploadResult = Schema.Struct({
   fileName: Schema.String,
   contents: Schema.String,
 });
+
 const UploadApi = HttpApi.make("uploads").add(
   HttpApiGroup.make("files").add(
     HttpApiEndpoint.post("upload", "/folders/:id/uploads", {
@@ -48,6 +49,7 @@ describe("HTTP multipart mutations", () => {
       keyPrefix: ["test"],
       keyEncoders: { files: { upload: () => null } },
     };
+
     // @ts-expect-error Runtime validation rejects key encoders for multipart mutations.
     expect(() => createHttpApiQueryUtils(UploadApi, options)).toThrow(
       expect.objectContaining({
@@ -67,16 +69,21 @@ describe("HTTP multipart mutations", () => {
             const web = yield* HttpClientRequest.toWeb(request).pipe(
               Effect.orDie
             );
+
             const body = yield* Effect.promise(
               async () => await web.formData()
             );
+
             const file = body.get("file");
+
             if (!(file instanceof File)) {
               return yield* Effect.die(new Error("Expected a multipart file"));
             }
+
             const contents = yield* Effect.promise(
               async () => await file.text()
             );
+
             return HttpClientResponse.fromWeb(
               request,
               Response.json({
@@ -91,22 +98,26 @@ describe("HTTP multipart mutations", () => {
         ),
       })
     );
+
     const utils = createHttpApiQueryUtils(UploadApi, {
       client,
       keyPrefix: ["test"],
     });
+
     const payload = new FormData();
     payload.set("title", "Release notes");
     payload.set(
       "file",
       new File(["first upload"], "notes.txt", { type: "text/plain" })
     );
+
     const input = {
       params: { id: 7 },
       query: { revision: 3 },
       headers: { "x-kind": "document" },
       payload,
     };
+
     const result = {
       url: "https://example.test/folders/7/uploads?revision=3",
       kind: "document",
@@ -114,6 +125,7 @@ describe("HTTP multipart mutations", () => {
       fileName: "notes.txt",
       contents: "first upload",
     };
+
     await expect(utils.files.upload.call({ input })).resolves.toStrictEqual(
       result
     );
@@ -121,6 +133,7 @@ describe("HTTP multipart mutations", () => {
       Effect.runPromise(utils.files.upload.effect({ input }))
     ).resolves.toStrictEqual(result);
     const queryClient = new QueryClient();
+
     try {
       await expect(
         new MutationObserver(

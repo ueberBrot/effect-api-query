@@ -10,6 +10,7 @@ export const resolveRuntime = <R>(
   if (Predicate.isFunction(runtime)) {
     return runtime;
   }
+
   if (
     Predicate.isObject(runtime) &&
     Predicate.hasProperty(runtime, "runPromiseExit") &&
@@ -20,6 +21,7 @@ export const resolveRuntime = <R>(
         ? await runtime.runPromiseExit(effect)
         : await runtime.runPromiseExit(effect, options);
   }
+
   throw new TypeError(
     "runtime must be a runPromiseExit function or an object with a runPromiseExit method"
   );
@@ -45,6 +47,7 @@ export const executeBuffered = async <Operation extends string>(
 ) => {
   // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
   const effect = description.invoke(input, requestOptions);
+
   const exit = await runPromiseExit(
     // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
     effect,

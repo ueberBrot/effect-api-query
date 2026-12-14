@@ -22,14 +22,18 @@ test("shares the first operation session across tabs and renews it before cancel
   exampleUrl,
 }) => {
   const otherTab = await page.context().newPage();
+
   const issuedSession = async (tab: typeof page) => {
     const response = await tab.waitForResponse(
       (candidate) => new URL(candidate.url()).pathname === operationSessionPath
     );
+
     expect(response.status()).toBe(HttpStatus.fromLiteral("NoContent"));
     const cookie = await response.headerValue("set-cookie");
+
     return cookie?.split(".")[0];
   };
+
   try {
     const initial = Promise.all([issuedSession(page), issuedSession(otherTab)]);
     await Promise.all([
@@ -67,6 +71,7 @@ test("isolates command cancellation and same-ID reuse on the Start RPC route", a
     openOperationSession(exampleUrl),
     openOperationSession(exampleUrl),
   ]);
+
   await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* verifyStartRpcOwnership() {
@@ -106,6 +111,7 @@ test.describe("TanStack Start HTTP API example", () => {
     page,
   }) => {
     const context = await browser.newContext({ javaScriptEnabled: false });
+
     try {
       const serverPage = await context.newPage();
       const response = await serverPage.goto(`${exampleUrl}/http`);
@@ -198,6 +204,7 @@ test.describe("TanStack Start HTTP API example", () => {
       (response) =>
         response.ok() && isHttpRequest(response.request(), "GET", "/users/page")
     );
+
     await page.getByRole("button", { name: "Load next HTTP page" }).click();
     const response = await nextPage;
     const url = new URL(response.url());
@@ -214,12 +221,15 @@ test.describe("TanStack Start HTTP API example", () => {
   }) => {
     const { origin } = new URL(page.url());
     const directoryResponse = await page.request.get(`${origin}/api/users`);
+
     const [first, second] = Schema.decodeUnknownSync(Schema.Array(User))(
       await directoryResponse.json()
     );
+
     if (first === undefined || second === undefined) {
       throw new Error("Expected two users in the directory");
     }
+
     const deleteRpcUser = async () => {
       const response = await page.request.post(`${origin}/rpc`, {
         headers: { origin },
@@ -233,30 +243,38 @@ test.describe("TanStack Start HTTP API example", () => {
           },
         ],
       });
+
       expect(response.ok()).toBe(true);
       const result: unknown = await response.json();
+
       return result;
     };
+
     const failedSignIn = await page.request.post(`${origin}/api/demo-access`, {
       headers: { origin, authorization: "Bearer invalid-token" },
     });
+
     expect(failedSignIn.status()).toBe(HttpStatus.fromLiteral("Unauthorized"));
     expect(failedSignIn.headers()["set-cookie"]).toBeUndefined();
     expect(await deleteRpcUser()).toMatchObject([
       { exit: { _tag: "Failure" } },
     ]);
+
     const unauthorized = await page.request.delete(
       `${origin}/api/users/${String(first.id)}?revision=${first.revision}`
     );
+
     expect(unauthorized.status()).toBe(HttpStatus.fromLiteral("Unauthorized"));
     await enableDemoWrites(page, writeToken);
     expect(await deleteRpcUser()).toMatchObject([
       { exit: { _tag: "Success" } },
     ]);
+
     const refreshed = page.waitForResponse(
       (response) =>
         response.ok() && isHttpRequest(response.request(), "GET", "/users")
     );
+
     await page.getByLabel("HTTP name", { exact: true }).fill("Start pioneer");
     await page
       .getByRole("button", { name: "Add HTTP user", exact: true })
@@ -270,6 +288,7 @@ test.describe("TanStack Start HTTP API example", () => {
       (response) =>
         response.ok() && isHttpRequest(response.request(), "GET", "/users")
     );
+
     await page
       .getByRole("button", { name: "Invalidate HTTP user queries" })
       .click();
@@ -280,6 +299,7 @@ test.describe("TanStack Start HTTP API example", () => {
         response.request().method() === "DELETE" &&
         /\/api\/users\/\d+$/u.test(new URL(response.url()).pathname)
     );
+
     await page
       .getByRole("button", { name: "Delete HTTP Start pioneer", exact: true })
       .click();
@@ -307,13 +327,16 @@ test.describe("TanStack Start HTTP API example", () => {
     const started = page.waitForRequest((request) =>
       isHttpRequest(request, "POST", "/diagnostics/slow")
     );
+
     await page.getByRole("button", { name: "Start slow HTTP query" }).click();
     const request = await started;
     await expect(page.getByText("HTTP: Ready to cancel")).toBeVisible();
+
     const aborted = page.waitForEvent(
       "requestfailed",
       (failed) => failed === request
     );
+
     await page.getByRole("button", { name: "Cancel HTTP query" }).click();
     await aborted;
     expect(request.failure()).not.toBeNull();
@@ -331,6 +354,7 @@ test.describe("TanStack Start HTTP API example", () => {
           .getByRole("link", { name: "Diagnostics", exact: true })
           .click();
       }
+
       let statusRequests = 0;
       page.on("request", (request) => {
         if (
@@ -342,11 +366,13 @@ test.describe("TanStack Start HTTP API example", () => {
           statusRequests += 1;
         }
       });
+
       const started = page.waitForRequest((request) =>
         transport === "http"
           ? isHttpRequest(request, "POST", "/diagnostics/slow")
           : recordsRpc(request.postData(), "diagnostics.slow")
       );
+
       await page
         .getByRole("button", {
           name:
@@ -355,16 +381,20 @@ test.describe("TanStack Start HTTP API example", () => {
         })
         .click();
       const request = await started;
+
       const operationId =
         transport === "http"
           ? new URL(request.url()).searchParams.get("operationId")
           : /"operationId"\s*:\s*"(?<operationId>[^"]+)"/u.exec(
               request.postData() ?? ""
             )?.groups?.["operationId"];
+
       expect(operationId).toBeTruthy();
+
       if (operationId === null || operationId === undefined) {
         throw new Error("The started query must include its operation ID");
       }
+
       await expect(
         page.getByText(
           transport === "http" ? "HTTP: Ready to cancel" : "Ready to cancel",
@@ -376,6 +406,7 @@ test.describe("TanStack Start HTTP API example", () => {
       expect(statusRequests).toBeGreaterThan(0);
       const statusUrl = `${exampleUrl}/api/diagnostics/operations/${encodeURIComponent(operationId)}`;
       const otherCaller = await browser.newContext();
+
       try {
         const session = await otherCaller.request.post(
           `${exampleUrl}${operationSessionPath}`,
@@ -383,13 +414,16 @@ test.describe("TanStack Start HTTP API example", () => {
             headers: { origin: exampleUrl },
           }
         );
+
         expect(session.status()).toBe(HttpStatus.fromLiteral("NoContent"));
+
         const [foreign, unknown] = await Promise.all([
           otherCaller.request.get(statusUrl),
           otherCaller.request.get(
             `${exampleUrl}/api/diagnostics/operations/unknown`
           ),
         ]);
+
         expect(foreign.status()).toBe(HttpStatus.fromLiteral("NotFound"));
         expect(await foreign.text()).toBe(await unknown.text());
       } finally {
@@ -400,6 +434,7 @@ test.describe("TanStack Start HTTP API example", () => {
         "requestfailed",
         (failed) => failed === request
       );
+
       await page
         .getByRole("link", { name: "Featured user", exact: true })
         .click();
@@ -412,6 +447,7 @@ test.describe("TanStack Start HTTP API example", () => {
         .poll(async () => {
           const response = await page.request.get(statusUrl);
           expect(response.ok()).toBe(true);
+
           return Schema.decodeUnknownSync(DiagnosticOperationStatus)(
             await response.json()
           );
@@ -428,6 +464,7 @@ test.describe("TanStack Start HTTP API example", () => {
   }) => {
     const url = `${exampleUrl}/http-failure`;
     const context = await browser.newContext({ javaScriptEnabled: false });
+
     try {
       const serverPage = await context.newPage();
       const response = await serverPage.goto(url);

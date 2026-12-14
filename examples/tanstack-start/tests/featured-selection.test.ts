@@ -14,39 +14,49 @@ import { createTanStackStartRouter } from "../src/router.tsx";
 describe("featured user loader", () => {
   it("rebinds the featured loader selection to a hydrated browser cache without fetching", async () => {
     await using host = await startScoped(makeExampleHost());
+
     const server = await startServerApplication({
       host,
     });
+
     const browser = await startServerApplication({
       host,
     });
+
     try {
       const router = await createTanStackStartRouter({
         application: server,
         history: createMemoryHistory({ initialEntries: ["/details"] }),
       });
+
       await router.load();
+
       // oxlint-disable-next-line unicorn/prefer-structured-clone
       const selection: unknown = JSON.parse(
         JSON.stringify(router.state.matches.at(-1)?.loaderData)
       );
+
       const preparation = {
         beforeEncode: Effect.void,
         beforeDecode: Effect.void,
       };
+
       const queries = await makeSnapshotPreparation(server, preparation).encode(
         dehydrate(server.queryClient).queries
       );
+
       vi.stubGlobal(
         "window",
         Object.assign(new EventTarget(), { origin: "http://localhost" })
       );
+
       const browserRouter = await createTanStackStartRouter({
         application: browser,
         isServer: false,
         scrollRestoration: false,
         history: createMemoryHistory({ initialEntries: ["/details"] }),
       });
+
       await browserRouter.options.hydrate?.({
         query: {
           initial: queries,
@@ -61,6 +71,7 @@ describe("featured user loader", () => {
       const options = bound.leaf.queryOptions({ input: bound.input });
       const hydrated = browser.queryClient.getQueryData(options.queryKey);
       const fetched: string[] = [];
+
       const unsubscribe = browser.queryClient
         .getQueryCache()
         .subscribe((event) => {
@@ -68,6 +79,7 @@ describe("featured user loader", () => {
             fetched.push(event.query.queryHash);
           }
         });
+
       try {
         const user = await browser.queryClient.query(options);
         expect(user).toBeInstanceOf(User);

@@ -34,6 +34,7 @@ const withUsers = async (
 ) => {
   const scope = await Effect.runPromise(Scope.make());
   const queryClient = new QueryClient();
+
   try {
     const client = await Effect.runPromise(
       makeRpcTestClient(
@@ -41,6 +42,7 @@ const withUsers = async (
         suspenseGroup.of({ "users.get": ({ id }) => read(id) })
       ).pipe(Scope.provide(scope))
     );
+
     await run(makeSuspenseQueries(client), queryClient);
   } finally {
     cleanup();
@@ -113,9 +115,11 @@ describe("Suspense recovery recipe", () => {
       (id) =>
         Effect.gen(function* resolveIndependentSuspenseQueries() {
           started.add(id);
+
           while (started.size < 2) {
             yield* Effect.yieldNow;
           }
+
           return { id, name: id === 1 ? "Ada" : "Grace" };
         }),
       async (rpc, queryClient) => {

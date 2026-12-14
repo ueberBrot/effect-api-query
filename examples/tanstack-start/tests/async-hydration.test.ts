@@ -24,12 +24,15 @@ describe("Start snapshot preparation", () => {
     const decodingStarted = Deferred.makeUnsafe<boolean>();
     const encode = Deferred.makeUnsafe<boolean>();
     const decode = Deferred.makeUnsafe<boolean>();
+
     const server = await startServerApplication({
       host,
     });
+
     const browser = await startServerApplication({
       host,
     });
+
     try {
       const serverRouter = await createTanStackStartRouter({
         application: server,
@@ -43,31 +46,39 @@ describe("Start snapshot preparation", () => {
         },
         history: createMemoryHistory({ initialEntries: ["/"] }),
       });
+
       attachRouterServerSsrUtils({ manifest: undefined, router: serverRouter });
       await serverRouter.load();
       let published = false;
+
       const dehydrate:
         | (() =>
             | RouterSnapshot
             | undefined
             | Promise<RouterSnapshot | undefined>)
         | undefined = serverRouter.options.dehydrate;
+
       const publication = Promise.resolve(dehydrate?.()).then((value) => {
         published = true;
+
         return value;
       });
+
       await Effect.runPromise(Deferred.await(encodingStarted));
       expect(published).toBe(false);
       await Effect.runPromise(Deferred.succeed(encode, true));
       const snapshot = await publication;
+
       if (snapshot?.query?.initial === undefined) {
         throw new Error("Snapshot was not published");
       }
+
       serverRouter.serverSsr?.setRenderFinished();
       vi.stubGlobal(
         "window",
         Object.assign(new EventTarget(), { origin: "http://localhost" })
       );
+
       const browserRouter = await createTanStackStartRouter({
         application: browser,
         scrollRestoration: false,
@@ -81,10 +92,13 @@ describe("Start snapshot preparation", () => {
         isServer: false,
         history: createMemoryHistory({ initialEntries: ["/"] }),
       });
+
       const json = JSON.stringify(snapshot.query.initial);
+
       const initial = Schema.decodeUnknownSync(Schema.Array(Schema.Unknown))(
         JSON.parse(json)
       );
+
       const hydration = browserRouter.options.hydrate?.({
         ...snapshot,
         query: {
@@ -92,15 +106,18 @@ describe("Start snapshot preparation", () => {
           initial,
         },
       });
+
       await Effect.runPromise(Deferred.await(decodingStarted));
       expect(
         browser.queryClient.getQueryData(browser.rpcQuery.users.list.queryKey())
       ).toBeUndefined();
       await Effect.runPromise(Deferred.succeed(decode, true));
       await hydration;
+
       const users = browser.queryClient.getQueryData(
         browser.rpcQuery.users.list.queryKey()
       );
+
       expect(users?.[0]).toBeInstanceOf(User);
       expect(users?.[0]?.name).toBe("Ada Lovelace");
       expect(
@@ -119,47 +136,59 @@ describe("Start snapshot preparation", () => {
 
   it("rejects malformed later data before hydrating any earlier query", async () => {
     await using host = await startScoped(makeExampleHost());
+
     const server = await startServerApplication({
       host,
     });
+
     const browser = await startServerApplication({
       host,
     });
+
     try {
       const serverRouter = await createTanStackStartRouter({
         application: server,
         history: createMemoryHistory({ initialEntries: ["/"] }),
         scrollRestoration: false,
       });
+
       attachRouterServerSsrUtils({ manifest: undefined, router: serverRouter });
       await serverRouter.load();
+
       const dehydrate:
         | (() =>
             | RouterSnapshot
             | undefined
             | Promise<RouterSnapshot | undefined>)
         | undefined = serverRouter.options.dehydrate;
+
       const snapshot = await dehydrate?.();
+
       if (snapshot?.query?.initial === undefined) {
         throw new Error("Snapshot was not published");
       }
+
       serverRouter.serverSsr?.setRenderFinished();
       const lastIndex = snapshot.query.initial.length - 1;
+
       const initial = snapshot.query.initial.map((query, index) =>
         index === lastIndex
           ? { ...query, state: { ...query.state, data: { malformed: true } } }
           : query
       );
+
       vi.stubGlobal(
         "window",
         Object.assign(new EventTarget(), { origin: "http://localhost" })
       );
+
       const browserRouter = await createTanStackStartRouter({
         application: browser,
         isServer: false,
         history: createMemoryHistory({ initialEntries: ["/"] }),
         scrollRestoration: false,
       });
+
       await expect(
         browserRouter.options.hydrate?.({
           ...snapshot,
@@ -179,11 +208,13 @@ describe("Start snapshot preparation", () => {
     const started = Deferred.makeUnsafe<boolean>();
     const permit = Deferred.makeUnsafe<boolean>();
     const events: string[] = [];
+
     const application = await startServerApplication({
       host: {
         ...host,
         forRequest: (request) => {
           const local = host.forRequest(request);
+
           return {
             ...local,
             makeRpcClient: Effect.fnUntraced(function* makeRpcClient() {
@@ -192,13 +223,16 @@ describe("Start snapshot preparation", () => {
                   events.push("clients-released");
                 })
               );
+
               return yield* local.makeRpcClient();
             }),
           };
         },
       },
     });
+
     let publishing: Promise<unknown> | undefined;
+
     try {
       const router = await createTanStackStartRouter({
         application,
@@ -215,11 +249,13 @@ describe("Start snapshot preparation", () => {
           beforeDecode: Effect.void,
         },
       });
+
       attachRouterServerSsrUtils({ manifest: undefined, router });
       await router.load();
       publishing = (async () => {
         try {
           await router.options.dehydrate?.();
+
           return null;
         } catch (error) {
           return error;

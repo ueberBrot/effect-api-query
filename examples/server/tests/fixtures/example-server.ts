@@ -9,15 +9,19 @@ export const startExampleServerFixture = Effect.fn("startExampleServerFixture")(
   function* startFixture() {
     const scope = yield* Scope.Scope;
     const context = yield* Layer.buildWithScope(ExampleDomain.layer, scope);
+
     const { users, diagnostics, commands } = Context.get(
       context,
       ExampleDomain
     );
+
     const writeToken = randomUUID();
+
     const server = yield* startExampleRpcServer({
       writeToken,
       domainLayer: Layer.succeedContext(context),
     });
+
     return {
       server,
       writeToken,
@@ -35,11 +39,14 @@ export const startScoped = async <A extends object, E>(
   start: Effect.Effect<A, E, Scope.Scope>
 ): Promise<A & AsyncDisposable> => {
   const scope = await Effect.runPromise(Scope.make());
+
   const close = async () => {
     await Effect.runPromise(Scope.close(scope, Exit.void));
   };
+
   try {
     const value = await Effect.runPromise(start.pipe(Scope.provide(scope)));
+
     return { ...value, [Symbol.asyncDispose]: close };
   } catch (error) {
     await close();

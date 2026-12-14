@@ -23,26 +23,33 @@ it.effect(
           error: Schema.Literal("busy"),
         })
       );
+
       let attempts = 0;
+
       const client = yield* makeRpcTestClient(group, {
         read: ({ id }) =>
           Effect.suspend(() => {
             attempts += 1;
+
             return attempts === 1
               ? Effect.fail("busy" as const)
               : Effect.succeed(id);
           }),
       });
+
       const rpc = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["interceptors"],
       });
+
       const events: string[] = [];
+
       const read = configureUtils(rpc.read, {
         query: {
           interceptors: [
             async ({ context, next }) => {
               events.push(context.signal.aborted ? "aborted" : "start");
+
               try {
                 return await next();
               } finally {
@@ -52,6 +59,7 @@ it.effect(
           ],
         },
       }).queryOptions;
+
       const skipped = read({ input: skipToken });
       expect(skipped.queryFn).toBe(skipToken);
       const options = read({ input: { id: 42 }, retry: 1, retryDelay: 0 });
@@ -66,6 +74,7 @@ it.effect(
       queryClient.clear();
     })
 );
+
 it.effect(
   "composes awaited shared mutation callbacks before local optimistic callbacks",
   () =>
@@ -77,19 +86,24 @@ it.effect(
           success: Schema.Int,
         })
       );
+
       let value = 1;
+
       const client = yield* makeRpcTestClient(group, {
         read: () => Effect.sync(() => value),
         write: ({ value: nextValue }) =>
           Effect.sync(() => {
             value = nextValue;
+
             return value;
           }),
       });
+
       const rpc = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["interceptors"],
       });
+
       const queryClient = new QueryClient();
       const events: string[] = [];
       yield* Effect.promise(
@@ -98,6 +112,7 @@ it.effect(
             rpc.read.queryOptions({ staleTime: Infinity })
           )
       );
+
       const write = configureUtils(rpc.write, {
         mutation: {
           onSuccess: async (_data, _input, _optimistic, context) => {
@@ -110,6 +125,7 @@ it.effect(
           callbacks: "compose",
         },
       }).mutationOptions;
+
       const observer = new MutationObserver(
         queryClient,
         write({
@@ -119,6 +135,7 @@ it.effect(
           onSettled: () => events.push("local settled"),
         })
       );
+
       expect(
         yield* Effect.promise(async () => await observer.mutate({ value: 2 }))
       ).toBe(2);
@@ -139,6 +156,7 @@ it.effect(
       queryClient.clear();
     })
 );
+
 it.effect(
   "keeps mutation interceptors active with local callbacks and optional native context",
   () =>
@@ -149,20 +167,26 @@ it.effect(
           success: Schema.Int,
         })
       );
+
       let writes = 0;
+
       const client = yield* makeRpcTestClient(group, {
         write: ({ value }) =>
           Effect.sync(() => {
             writes += 1;
+
             return value;
           }),
       });
+
       const rpc = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["interceptors"],
       });
+
       const events: string[] = [];
       const contexts: boolean[] = [];
+
       const write = configureUtils(rpc.write, {
         mutation: {
           interceptors: [
@@ -171,16 +195,20 @@ it.effect(
               contexts.push(context !== undefined);
               context?.client.setQueryData(["written"], input.value);
               events.push("interceptor");
+
               return value;
             },
           ],
         },
       }).mutationOptions;
+
       const queryClient = new QueryClient();
+
       const observer = new MutationObserver(
         queryClient,
         write({ onSuccess: () => events.push("local success") })
       );
+
       expect(
         yield* Effect.promise(async () => await observer.mutate({ value: 7 }))
       ).toBe(7);
@@ -198,31 +226,38 @@ it.effect(
       queryClient.clear();
     })
 );
+
 it.effect("rejects duplicate execution within one mutation attempt", () =>
   Effect.gen(function* rejectsDuplicateMutationExecution() {
     const group = RpcGroup.make(Rpc.make("write", { success: Schema.Int }));
     let writes = 0;
+
     const client = yield* makeRpcTestClient(group, {
       write: () =>
         Effect.sync(() => {
           writes += 1;
+
           return writes;
         }),
     });
+
     const rpc = createRpcQueryUtils(group, {
       client,
       keyPrefix: ["duplicate-interceptor"],
     });
+
     const duplicate = configureUtils(rpc.write, {
       mutation: {
         interceptors: [
           async ({ next: execute }) => {
             await execute();
+
             return await execute();
           },
         ],
       },
     }).mutationOptions;
+
     const queryClient = yield* makeQueryClient();
     const mutation = new MutationObserver(queryClient, duplicate());
     yield* Effect.promise(async () => {

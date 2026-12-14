@@ -25,10 +25,13 @@ const startSelectedExample = async () => {
   const page = Schema.decodeUnknownResult(WorkflowPage)(
     new URL(globalThis.location.href).searchParams.get("example")
   );
+
   const httpBaseUrl =
     import.meta.env.VITE_HTTP_BASE_URL ?? globalThis.location.origin;
+
   if (Result.isSuccess(page)) {
     const application = await startHttpWorkflows(httpBaseUrl);
+
     return {
       content: (
         <HttpWorkflowsExample application={application} page={page.success} />
@@ -36,27 +39,34 @@ const startSelectedExample = async () => {
       dispose: application.dispose,
     };
   }
+
   const sessionFetch = await startOperationSession(rpcUrl);
+
   const application = await startViteReactApplication({
     rpcUrl,
     fetch: sessionFetch,
     httpBaseUrl,
     directoryStorage: globalThis.sessionStorage,
   });
+
   return {
     content: <ViteReactExample application={application} />,
     dispose: async () => application.dispose({ discardPersistence: false }),
   };
 };
+
 const application = await startSelectedExample();
 const root = createRoot(container);
+
 root.render(<StrictMode>{application.content}</StrictMode>);
 
 let disposed = false;
+
 const dispose = () => {
   if (disposed) {
     return;
   }
+
   disposed = true;
   root.unmount();
   void (async () => {
@@ -69,6 +79,7 @@ const dispose = () => {
 };
 
 onPermanentPageHide(dispose);
+
 if (import.meta.hot !== undefined) {
   import.meta.hot.dispose(dispose);
 }

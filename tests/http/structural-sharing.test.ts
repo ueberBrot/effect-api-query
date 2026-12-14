@@ -24,6 +24,7 @@ it.effect(
   () =>
     Effect.gen(function* shareRichMetadata() {
       let revision = 1;
+
       const client = yield* makeStubHttpClient(api, () =>
         Response.json(
           {
@@ -42,40 +43,51 @@ it.effect(
           { headers: { etag: `revision-${revision}` } }
         )
       );
+
       const base = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["metadata-sharing"],
       });
+
       const http = configureUtils(base, {
         metadata: { structuralSharing: shareMetadataSnapshot },
       });
+
       const queryClient = new QueryClient();
+
       const observer = new QueryObserver(
         queryClient,
         http.readings.read.metadataOptions({ enabled: false })
       );
+
       const stop = observer.subscribe(() => {});
+
       try {
         const first = yield* Effect.promise(
           async () =>
             await queryClient.query(http.readings.read.metadataOptions())
         );
+
         yield* Effect.promise(
           async () =>
             await queryClient.query(http.readings.read.metadataOptions())
         );
+
         const equal = queryClient.getQueryData(
           http.readings.read.metadataKey()
         );
+
         expect(equal).toBe(first);
         revision = 2;
         yield* Effect.promise(
           async () =>
             await queryClient.query(http.readings.read.metadataOptions())
         );
+
         const changed = queryClient.getQueryData(
           http.readings.read.metadataKey()
         );
+
         expect(changed?.data.readings).toBe(first.data.readings);
         expect(changed?.headers["etag"]).toBe("revision-2");
         expect({

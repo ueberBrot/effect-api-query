@@ -50,6 +50,7 @@ const DIRECTIVE_PATTERNS = [
 
 const isDirectiveComment = (comment: SourceComment): boolean => {
   const trimmed = comment.value.trim();
+
   return DIRECTIVE_PATTERNS.some((pattern) => pattern.test(trimmed));
 };
 
@@ -97,6 +98,7 @@ const noCommentsRule = {
     const ratchet = options.ratchet ?? {};
     const relativePath = normalizeRelativePath(context.cwd, context.filename);
     const allowJsDoc = isPublicApiFile(relativePath, publicApiPrefixes);
+
     const allowedCount = Object.hasOwn(ratchet, relativePath)
       ? (ratchet[relativePath] ?? 0)
       : 0;
@@ -104,13 +106,16 @@ const noCommentsRule = {
     return {
       Program(node: ProgramNode) {
         const comments = context.sourceCode.getAllComments();
+
         const disallowed = comments.filter((comment) => {
           if (allowJsDoc && isJsDocComment(comment)) {
             return false;
           }
+
           if (isDirectiveComment(comment)) {
             return false;
           }
+
           return true;
         });
 
@@ -124,6 +129,7 @@ const noCommentsRule = {
                   : `Comment count (${String(disallowed.length)}) exceeds ratchet limit (${String(allowedCount)}) for ${relativePath}. Remove the extra comment or run /delete-comment.`,
             });
           }
+
           return;
         }
 

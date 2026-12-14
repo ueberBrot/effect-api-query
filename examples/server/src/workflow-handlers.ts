@@ -19,6 +19,7 @@ import {
 import { HttpApiBuilder } from "effect/http-api";
 
 const documentEtag = (revision: number) => `"document-${String(revision)}"`;
+
 const documentResponse = (document: Document) =>
   HttpServerResponse.jsonUnsafe(document, {
     headers: {
@@ -34,10 +35,12 @@ const documents = HttpApiBuilder.group(
     const state = yield* Ref.make(
       new Document({ title: "Release notes", revision: 1 })
     );
+
     return handlers.handleAll({
       read: () => Ref.get(state).pipe(Effect.map(documentResponse)),
       write: Effect.fnUntraced(function* ({ headers, payload }) {
         const title = payload.title.trim();
+
         if (
           title.length === 0 ||
           title.length > 80 ||
@@ -47,20 +50,25 @@ const documents = HttpApiBuilder.group(
             message: "Use 1–80 characters and omit the word blocked.",
           });
         }
+
         const result = yield* Ref.modify(
           state,
           (current): readonly [Document | RevisionConflict, Document] => {
             const currentEtag = documentEtag(current.revision);
+
             if (headers["if-match"] !== currentEtag) {
               return [new RevisionConflict({ currentEtag }), current];
             }
+
             const next = new Document({
               title,
               revision: current.revision + 1,
             });
+
             return [next, next];
           }
         );
+
         return result instanceof RevisionConflict
           ? yield* result
           : documentResponse(result);
@@ -84,6 +92,7 @@ const updates = (after: number, scenario: "normal" | "gap", limit = 8) =>
       )
     )
   );
+
 const feed = (
   after: number,
   scenario: "normal" | "disconnect" | "gap" | "expired"
@@ -91,13 +100,16 @@ const feed = (
   if (scenario === "expired" && after > 0 && after < 5) {
     return Stream.fail(new ReplayExpired());
   }
+
   const disconnect =
     (scenario === "disconnect" || scenario === "expired") && after < 3;
+
   const events = updates(
     after,
     scenario === "gap" ? "gap" : "normal",
     disconnect ? 3 : 8
   );
+
   return disconnect
     ? Stream.concat(events, Stream.fail(new FeedDisconnected()))
     : events;
@@ -117,6 +129,7 @@ const uploads = HttpApiBuilder.group(workflowsApi, "uploads", (handlers) =>
     "upload",
     Effect.fnUntraced(function* ({ request }) {
       const fs = yield* FileSystem.FileSystem;
+
       return yield* request.multipart.pipe(
         Effect.provideContext(Multipart.limitsServices(uploadLimits)),
         Effect.flatMap(Schema.decodeUnknownEffect(UploadPayload)),
@@ -147,6 +160,7 @@ const readings = HttpApiBuilder.group(
   "readings",
   Effect.fnUntraced(function* (handlers) {
     const value = yield* Ref.make({ lab: 20, office: 25 });
+
     return handlers.handleAll({
       read: ({ query }) =>
         Ref.get(value).pipe(

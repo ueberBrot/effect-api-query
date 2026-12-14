@@ -10,9 +10,11 @@ export default defineConfig({
       configurePreviewServer(server) {
         server.middlewares.use((request, _response, next) => {
           const path = request.url?.split("?")[0] ?? "";
+
           if (path.startsWith("/api/") || path === "/rpc" || path === "/rpc/") {
             request.headers["accept-encoding"] = "identity";
           }
+
           next();
         });
       },

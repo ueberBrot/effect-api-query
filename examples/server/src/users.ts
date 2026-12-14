@@ -39,6 +39,7 @@ interface ServerState {
 }
 
 export type UserInput = typeof UserWriteInput.Type;
+
 type CreateLimitError =
   | typeof DirectoryCapacityExceeded.Type
   | typeof DirectoryWriteQuotaExceeded.Type;
@@ -58,6 +59,7 @@ const makeUser = (id: number, { locale, name }: UserInput): User =>
 
 export const makeUsers = Effect.fn("ExampleUsers.make")(function* () {
   const state = yield* Ref.make(initialState());
+
   return {
     reset: Ref.update(state, initialState),
     seed: Effect.fn("ExampleUsers.seed")(function* ({
@@ -68,24 +70,30 @@ export const makeUsers = Effect.fn("ExampleUsers.make")(function* () {
       if (users.length > directoryLimits.users) {
         return yield* Effect.fail(DirectoryCapacityExceeded.literal);
       }
+
       if (!isSeedInput(users)) {
         return yield* Effect.fail(InvalidUserInput.literal);
       }
+
       const seeded = Object.freeze(
         users.map((user, index) => makeUser(index + 1, user))
       );
+
       yield* Ref.update(state, (current) => ({
         ...current,
         nextUserId: seeded.length + 1,
         users: seeded,
       }));
+
       return seeded;
     }),
     create: Effect.fn("ExampleUsers.create")(function* (payload: UserInput) {
       if (!isUserInput(payload)) {
         return yield* Effect.fail(InvalidUserInput.literal);
       }
+
       const now = yield* Clock.currentTimeMillis;
+
       return yield* Ref.modify<
         ServerState,
         Result.Result<User, CreateLimitError>
@@ -96,17 +104,21 @@ export const makeUsers = Effect.fn("ExampleUsers.make")(function* () {
             current,
           ] as const;
         }
+
         const window =
           now < current.createWindow.expiresAt
             ? current.createWindow
             : { accepted: 0, expiresAt: now + directoryWriteQuota.windowMs };
+
         if (window.accepted >= directoryWriteQuota.creates) {
           return [
             Result.fail(DirectoryWriteQuotaExceeded.literal),
             current,
           ] as const;
         }
+
         const user = makeUser(current.nextUserId, payload);
+
         return [
           Result.succeed(user),
           {
@@ -123,6 +135,7 @@ export const makeUsers = Effect.fn("ExampleUsers.make")(function* () {
           const exists = current.users.some(
             (user) => user.id === id && user.revision === revision
           );
+
           return [
             exists,
             exists
@@ -148,11 +161,14 @@ export const makeUsers = Effect.fn("ExampleUsers.make")(function* () {
       if (locale !== undefined && !isUserLocale(locale)) {
         return yield* Effect.fail(InvalidUserInput.literal);
       }
+
       const current = yield* Ref.get(state);
       const user = current.users.find((candidate) => candidate.id === id);
+
       if (user === undefined) {
         return yield* Effect.fail("user-not-found" as const);
       }
+
       return new User({
         id: user.id,
         name: user.name,
@@ -178,6 +194,7 @@ export const makeUsers = Effect.fn("ExampleUsers.make")(function* () {
         Ref.get(state).pipe(
           Effect.map((current) => {
             const nextCursor = cursor + pageSize;
+
             return new UserPage({
               nextCursor: nextCursor < current.users.length ? nextCursor : null,
               total: current.users.length,

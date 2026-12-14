@@ -28,6 +28,7 @@ describe("publication deadlines with TestClock", () => {
       Effect.gen(function* flushesElapsedDeadline() {
         let elapsed = 0n;
         const monotonicTimeNanosUnsafe = () => elapsed;
+
         const clock: Clock.Clock = {
           currentTimeMillisUnsafe: () => 0,
           currentTimeMillis: Effect.succeed(0),
@@ -37,6 +38,7 @@ describe("publication deadlines with TestClock", () => {
           monotonicTimeNanos: Effect.sync(monotonicTimeNanosUnsafe),
           sleep: () => Effect.never,
         };
+
         const source = Stream.make(1, 2, 3).pipe(
           Stream.rechunk(1),
           Stream.tap((value) =>
@@ -47,9 +49,11 @@ describe("publication deadlines with TestClock", () => {
             })
           )
         );
+
         const snapshots = yield* Stream.runCollect(
           streamLiveSnapshots(source, 20)
         ).pipe(Effect.provideService(Clock.Clock, clock));
+
         expect(snapshots).toStrictEqual([1, 2, 3]);
       })
   );
@@ -62,6 +66,7 @@ describe("publication deadlines with TestClock", () => {
           Stream.rechunk(1),
           Stream.mapEffect((value) => Effect.sleep(30).pipe(Effect.as(value)))
         );
+
         const fiber = yield* Stream.runCollect(
           streamPublicationBatches(source, 10, 50)
         ).pipe(Effect.forkChild);
@@ -84,11 +89,13 @@ describe("publication deadlines with TestClock", () => {
         const queue = yield* Queue.unbounded<number>();
         let pulls = 0;
         let closed = 0;
+
         const source = Stream.fromPull(
           Effect.succeed(
             Effect.gen(function* pullOne() {
               pulls += 1;
               const value = yield* Queue.take(queue);
+
               return [value] as const;
             })
           )
@@ -101,6 +108,7 @@ describe("publication deadlines with TestClock", () => {
         );
 
         const pullScope = yield* Scope.fork(yield* Scope.Scope);
+
         const pull = yield* Stream.toPull(
           streamPublicationBatches(source, 10, 50)
         ).pipe(Scope.provide(pullScope));
@@ -148,11 +156,13 @@ describe("publication deadlines with TestClock", () => {
     () =>
       Effect.gen(function* coalescesLiveSnapshotsWithTestClock() {
         const queue = yield* Queue.unbounded<number>();
+
         const source = Stream.fromPull(
           Effect.succeed(
             Queue.take(queue).pipe(Effect.map((value) => [value] as const))
           )
         );
+
         const pull = yield* Stream.toPull(streamLiveSnapshots(source, 20));
 
         const firstFiber = yield* Effect.forkChild(pull);
@@ -180,9 +190,11 @@ describe("publication deadlines with TestClock", () => {
     () =>
       Effect.gen(function* flushesPendingBeforeFailure() {
         const failure = new Error("stream exploded");
+
         const source = Stream.make(1, 2, 3).pipe(
           Stream.concat(Stream.die(failure))
         );
+
         const pull = yield* Stream.toPull(
           streamPublicationBatches(source, 10, 50)
         );
@@ -191,6 +203,7 @@ describe("publication deadlines with TestClock", () => {
         expect(yield* pull).toStrictEqual([[2, 3]]);
         const exit = yield* Effect.exit(pull);
         expect(Exit.isFailure(exit)).toBe(true);
+
         if (Exit.isFailure(exit)) {
           expect(Cause.squash(exit.cause)).toBe(failure);
         }
@@ -202,10 +215,12 @@ describe("publication deadlines with TestClock", () => {
       const interruptedFiber = yield* Stream.runCollect(
         streamLiveSnapshots(Stream.never, 20)
       ).pipe(Effect.forkChild);
+
       yield* TestClock.adjust(0);
       yield* Fiber.interrupt(interruptedFiber);
       const interruptedExit = yield* Fiber.await(interruptedFiber);
       expect(Exit.isFailure(interruptedExit)).toBe(true);
+
       if (Exit.isFailure(interruptedExit)) {
         expect(Cause.hasInterruptsOnly(interruptedExit.cause)).toBe(true);
       }
@@ -217,11 +232,13 @@ describe("publication deadlines with TestClock", () => {
     () =>
       Effect.gen(function* clearsDeadlineOnCountFlush() {
         const queue = yield* Queue.unbounded<number>();
+
         const source = Stream.fromPull(
           Effect.succeed(
             Queue.take(queue).pipe(Effect.map((value) => [value] as const))
           )
         );
+
         const pull = yield* Stream.toPull(
           streamPublicationBatches(source, 2, 50)
         );
@@ -253,9 +270,11 @@ describe("publication deadlines with TestClock", () => {
     () =>
       Effect.gen(function* skipsPendingBatchOnUpstreamInterrupt() {
         const emitted: (readonly number[])[] = [];
+
         const source = Stream.make(1, 2).pipe(
           Stream.concat(Stream.fromEffect(Effect.interrupt))
         );
+
         const exit = yield* Effect.exit(
           streamPublicationBatches(source, 5, 50).pipe(
             Stream.runForEach((batch) =>
@@ -267,9 +286,11 @@ describe("publication deadlines with TestClock", () => {
         );
 
         expect(Exit.isFailure(exit)).toBe(true);
+
         if (Exit.isFailure(exit)) {
           expect(Cause.hasInterruptsOnly(exit.cause)).toBe(true);
         }
+
         expect(emitted).toStrictEqual([[1]]);
       })
   );
@@ -280,6 +301,7 @@ describe("publication deadlines with TestClock", () => {
       Effect.gen(function* drivesLiveQueryWithTestClock() {
         const queue = yield* Queue.unbounded<number>();
         const finalized = yield* Deferred.make<boolean>();
+
         const client = yield* makeRpcTestClient(watchGroup, {
           watch: () =>
             Stream.fromPull(
@@ -288,18 +310,22 @@ describe("publication deadlines with TestClock", () => {
               )
             ).pipe(Stream.ensuring(Deferred.succeed(finalized, true))),
         });
+
         const runPromiseExit = Effect.runPromiseExitWith(
           yield* Effect.context()
         );
+
         const rpc = createRpcQueryUtils(watchGroup, {
           client,
           keyPrefix: ["test-clock-live"],
           runtime: runPromiseExit,
         });
+
         const options = rpc.watch.liveOptions({ coalesceMs: 20 });
         const queryClient = new QueryClient();
         const observer = new QueryObserver(queryClient, options);
         const stop = observer.subscribe(() => {});
+
         try {
           yield* Queue.offer(queue, 1);
           yield* TestClock.adjust(0);
@@ -337,6 +363,7 @@ describe("publication deadlines with TestClock", () => {
       Effect.gen(function* drivesQueryClientWithTestClock() {
         const waiting = yield* Deferred.make<boolean>();
         const finalized = yield* Deferred.make<boolean>();
+
         const client = yield* makeRpcTestClient(watchGroup, {
           watch: () =>
             Stream.make(1, 2).pipe(
@@ -350,22 +377,27 @@ describe("publication deadlines with TestClock", () => {
               Stream.ensuring(Deferred.succeed(finalized, true))
             ),
         });
+
         const runPromiseExit = Effect.runPromiseExitWith(
           yield* Effect.context()
         );
+
         const rpc = createRpcQueryUtils(watchGroup, {
           client,
           keyPrefix: ["test-clock-deadline"],
           runtime: runPromiseExit,
         });
+
         const options = rpc.watch.streamedOptions({
           maxChunks: "unbounded",
           publicationBatchSize: 10,
           publicationMaxWaitMs: 50,
         });
+
         const queryClient = new QueryClient();
         const observer = new QueryObserver(queryClient, options);
         const stop = observer.subscribe(() => {});
+
         try {
           yield* Deferred.await(waiting);
           yield* TestClock.adjust(49);

@@ -60,6 +60,7 @@ const profile = new Profile({
 const DiagnosticEvent = Schema.Struct({
   __effectApiQueryHydration: Schema.Literal("undefined"),
 });
+
 const diagnosticEvent = DiagnosticEvent.make({
   __effectApiQueryHydration: "undefined",
 });
@@ -69,6 +70,7 @@ class DecodeSvc extends Context.Service<DecodeSvc, { readonly tag: string }>()(
 ) {}
 
 const NestedMember = Schema.Union([Schema.BigInt, Schema.String]);
+
 const Nested = Schema.Struct({
   optional: Schema.optionalKey(NestedMember),
   values: Schema.Array(NestedMember),
@@ -76,6 +78,7 @@ const Nested = Schema.Struct({
   json: Schema.Json,
   jsonObject: Schema.JsonObject,
 });
+
 const nestedGroup = RpcGroup.make(Rpc.make("read", { success: Nested }));
 const nestedKey = ["effect-api-query:v2:[]", "rpc", "read", null, "query"];
 
@@ -88,9 +91,11 @@ const UnionMember = Schema.Union([
   Schema.Undefined,
   Schema.Null,
 ]);
+
 const unionGroup = RpcGroup.make(
   Rpc.make("watch", { success: UnionMember, stream: true })
 );
+
 const unionWatch = createRpcQueryUtils(unionGroup, {
   client: makeUnusedRpcClient(unionGroup),
 }).watch;
@@ -104,6 +109,7 @@ describe("createContractHydrationRegistry — RPC contracts", () => {
         json: [null, { count: 1 }],
         jsonObject: { count: 1 },
       });
+
       const server = new QueryClient();
       const browser = new QueryClient();
       const registry = createContractHydrationRegistry(nestedGroup);
@@ -168,6 +174,7 @@ describe("createContractHydrationRegistry — RPC contracts", () => {
     const group = RpcGroup.make(
       Rpc.make("watch", { success: Schema.Any, stream: true })
     );
+
     expect(() => createContractHydrationRegistry(group)).toThrow(
       expect.objectContaining({ code: "UnencodableSchema", path: "watch" })
     );
@@ -183,14 +190,17 @@ describe("createContractHydrationRegistry — RPC contracts", () => {
           Schema.Undefined,
           Schema.Null,
         ]);
+
         const group = RpcGroup.make(
           Rpc.make("read", { success: Value }),
           Rpc.make("watch", { success: Value, stream: true })
         );
+
         const client = yield* makeRpcTestClient(group, {
           read: () => Effect.succeed("42"),
           watch: () => Stream.make(42n, undefined, null, "42"),
         });
+
         const { read, watch } = createRpcQueryUtils(group, { client });
         const query = read.queryOptions();
         const live = watch.liveOptions();
@@ -220,6 +230,7 @@ describe("createContractHydrationRegistry — RPC contracts", () => {
         const OptionalName: Schema.Codec<string | undefined> = Schema.suspend(
           () => Schema.Union([Schema.String, Schema.Undefined, OptionalName])
         );
+
         const group = RpcGroup.make(
           Rpc.make("users.read", {
             payload: { id: Schema.Int },
@@ -240,6 +251,7 @@ describe("createContractHydrationRegistry — RPC contracts", () => {
             stream: true,
           })
         );
+
         const client = yield* makeRpcTestClient(group, {
           "users.read": () => Effect.succeed(profile),
           "health.ping": () => Effect.void,
@@ -248,7 +260,9 @@ describe("createContractHydrationRegistry — RPC contracts", () => {
           "events.watch": () =>
             Stream.fromIterable([profile, diagnosticEvent, undefined, null]),
         });
+
         const rpc = createRpcQueryUtils(group, { client });
+
         const registry = createContractHydrationRegistry(group, {
           paths: {
             "users.read": {
@@ -256,33 +270,41 @@ describe("createContractHydrationRegistry — RPC contracts", () => {
             },
           },
         });
+
         const server = yield* makeQueryClient();
         const browser = yield* makeQueryClient();
+
         const readOpts = rpc.users.read.queryOptions({
           input: { id: 1 },
           staleTime: Infinity,
         });
+
         const pingOpts = rpc.health.ping.queryOptions({
           staleTime: Infinity,
         });
+
         const optOpts = rpc.users.optional.queryOptions({
           input: { id: 1 },
           staleTime: Infinity,
         });
+
         const namedOpts = rpc.users.optional.queryOptions({
           input: { id: 2 },
           staleTime: Infinity,
         });
+
         const infOpts = rpc.users.read.infiniteOptions({
           initialPageParam: new Cursor({ offset: 0n }),
           input: (cursor) => ({ id: Number(cursor.offset) }),
           getNextPageParam: () => null,
           staleTime: Infinity,
         });
+
         const streamedOpts = rpc.events.watch.streamedOptions({
           maxChunks: "unbounded",
           staleTime: Infinity,
         });
+
         const liveOpts = rpc.events.watch.liveOptions({
           staleTime: Infinity,
         });
@@ -343,20 +365,24 @@ describe("createContractHydrationRegistry — RPC contracts", () => {
             })
           )
         );
+
         const group = RpcGroup.make(
           Rpc.make("items.get", { success: Schema.String }),
           Rpc.make("items.skip", { success: Schema.String }),
           Rpc.make("events.feed", { success: Schema.String, stream: true })
         );
+
         const client = yield* makeRpcTestClient(group, {
           "items.get": () => Effect.succeed("hello"),
           "items.skip": () => Effect.succeed("skipped"),
           "events.feed": () => Stream.fromIterable(["a", "b"]),
         });
+
         const rpc = createRpcQueryUtils(group, {
           client,
           keyPrefix: ["tenant-a"],
         });
+
         const registry = createContractHydrationRegistry(group, {
           keyPrefix: ["tenant-a"],
           views: { streamed: false },
@@ -387,10 +413,12 @@ describe("createContractHydrationRegistry — RPC contracts", () => {
 
         const server = yield* makeQueryClient();
         const browser = yield* makeQueryClient();
+
         const infOpts = rpc.items.get.infiniteOptions({
           initialPageParam: 1,
           getNextPageParam: () => null,
         });
+
         yield* Effect.promise(async () => await server.infiniteQuery(infOpts));
         const snapshot = dehydrate(server);
         const encoded = yield* registry.encodeQueries(snapshot.queries);
@@ -420,11 +448,13 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           })
         )
       );
+
       const client = yield* makeStubHttpClient(
         api,
         () =>
           new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
       );
+
       const { read } = createHttpApiQueryUtils(api, { client }).values;
       const queryKey = read.queryKey();
       const metadataKey = read.metadataKey();
@@ -464,23 +494,28 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
             })
           )
         );
+
         const client = yield* makeStubHttpClient(api, () =>
           Response.json(
             { id: 1, flag: true },
             { status: HttpStatus.fromLiteral("Created") }
           )
         );
+
         const { read } = createHttpApiQueryUtils(api, { client }).values;
         const query = read.queryOptions();
         const metadata = read.metadataOptions();
         const server = new QueryClient();
         const browser = new QueryClient();
+
         const queryData = yield* Effect.promise(
           async () => await server.query(query)
         );
+
         const metadataData = yield* Effect.promise(
           async () => await server.query(metadata)
         );
+
         yield* roundTripJson(
           createContractHydrationRegistry(api, {
             views: { metadata: { headers: ["content-type"] } },
@@ -504,6 +539,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
         const Unselected = Schema.String.pipe(
           Schema.middlewareEncoding(() => Effect.die("unexpected 200 encoder"))
         );
+
         const api = HttpApi.make("statuses").add(
           HttpApiGroup.make("values").add(
             HttpApiEndpoint.get("read", "/value", {
@@ -514,21 +550,26 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
             })
           )
         );
+
         const client = yield* makeStubHttpClient(
           api,
           () =>
             new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
         );
+
         const key = createHttpApiQueryUtils(api, {
           client,
         }).values.read.metadataKey();
+
         const server = new QueryClient();
         const browser = new QueryClient();
+
         const metadata = {
           data: "created",
           status: HttpStatus.fromLiteral("Created"),
           headers: { etag: "1" },
         };
+
         server.setQueryData(key, metadata);
         yield* roundTripJson(
           createContractHydrationRegistry(api, {
@@ -546,10 +587,12 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
     () =>
       Effect.gen(function* ignoresMiddlewareErrors() {
         const detail = Symbol("detail");
+
         const Authorization = HttpApiMiddleware.Service<never>()(
           "ContractHydration/Authorization",
           { error: Schema.Struct({ [detail]: Schema.String }) }
         );
+
         const api = HttpApi.make("middleware-errors").add(
           HttpApiGroup.make("values").add(
             HttpApiEndpoint.get("read", "/value", {
@@ -560,6 +603,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
             }).middleware(Authorization)
           )
         );
+
         const queryKey = [
           "effect-api-query:v2:[]",
           "http",
@@ -569,6 +613,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           null,
           "query",
         ];
+
         const metadataKey = [
           "effect-api-query:v2:[]",
           "http",
@@ -578,11 +623,13 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           null,
           "metadata",
         ];
+
         const metadata = {
           data: "42",
           status: HttpStatus.fromLiteral("Created"),
           headers: {},
         };
+
         const server = new QueryClient();
         const browser = new QueryClient();
         server.setQueryData(queryKey, 42n);
@@ -604,6 +651,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
     () =>
       Effect.gen(function* preservesHttpUnionMembers() {
         const Union = Schema.Union([Schema.BigInt, Schema.String]);
+
         const api = HttpApi.make("unions").add(
           HttpApiGroup.make("values").add(
             HttpApiEndpoint.get("single", "/single", { success: Union }),
@@ -612,14 +660,17 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
             })
           )
         );
+
         const client = yield* makeStubHttpClient(
           api,
           () =>
             new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
         );
+
         const { single, multiple } = createHttpApiQueryUtils(api, {
           client,
         }).values;
+
         const server = new QueryClient();
         const browser = new QueryClient();
         server.setQueryData(single.queryKey(), "42");
@@ -653,6 +704,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
   it.effect("preserves union members in HTTP NDJSON and SSE data views", () =>
     Effect.gen(function* preservesHttpStreamUnionMembers() {
       const Value = Schema.Union([Schema.BigInt, Schema.String]);
+
       const api = HttpApi.make("stream-unions").add(
         HttpApiGroup.make("values").add(
           HttpApiEndpoint.get("ndjson", "/ndjson", {
@@ -666,18 +718,22 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           })
         )
       );
+
       const client = yield* makeStubHttpClient(
         api,
         () =>
           new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
       );
+
       const { ndjson, sse } = createHttpApiQueryUtils(api, { client }).values;
       const server = new QueryClient();
       const browser = new QueryClient();
+
       const wrapped = HttpApiSchema.withHeaders({
         body: "42",
         headers: { "x-stream-id": "s-1" },
       });
+
       const ndjsonStreamed = ndjson.streamedKey({ maxChunks: 4 });
       const ndjsonLive = ndjson.liveKey();
       const sseStreamed = sse.streamedKey({ maxChunks: 4 });
@@ -705,6 +761,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
   it.effect("preserves a transformed SSE data codec's encoded union", () =>
     Effect.gen(function* preservesTransformedSseData() {
       const Value = Schema.Union([Schema.BigInt, Schema.String]);
+
       const Data = Value.pipe(
         Schema.decodeTo(
           Schema.Struct({ value: Value }),
@@ -714,6 +771,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           })
         )
       );
+
       const api = HttpApi.make("sse-encoded-union").add(
         HttpApiGroup.make("events").add(
           HttpApiEndpoint.get("watch", "/events", {
@@ -721,11 +779,13 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           })
         )
       );
+
       const client = yield* makeStubHttpClient(
         api,
         () =>
           new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
       );
+
       const { watch } = createHttpApiQueryUtils(api, { client }).events;
       const live = watch.liveKey();
       const streamed = watch.streamedKey({ maxChunks: 3 });
@@ -754,6 +814,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
         DecodeSvc.pipe(Effect.andThen(decode))
       )
     );
+
     const group = RpcGroup.make(Rpc.make("read", { success }));
     const views = { query: false } as const;
     const inheritedOptions = { views };
@@ -770,6 +831,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
         group,
         options
       );
+
       expect(
         registry.matches([
           "effect-api-query:v2:[]",
@@ -788,28 +850,35 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
         DecodeSvc.pipe(Effect.andThen(decode))
       )
     );
+
     const group = RpcGroup.make(Rpc.make("read", { success }));
+
     const api = HttpApi.make("getter-paths").add(
       HttpApiGroup.make("values", { topLevel: true }).add(
         HttpApiEndpoint.get("read", "/value", { success })
       )
     );
+
     const prototype = {
       get paths() {
         return { read: false } as const;
       },
     };
+
     const options = { paths: prototype.paths };
     Object.setPrototypeOf(options, prototype);
     Reflect.deleteProperty(options, "paths");
+
     const rpc: HydrationRegistry = createContractHydrationRegistry(
       group,
       options
     );
+
     const http: HydrationRegistry = createContractHydrationRegistry(
       api,
       options
     );
+
     expect([
       rpc.matches(["effect-api-query:v2:[]", "rpc", "read", null, "query"]),
       http.matches([
@@ -834,11 +903,13 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
   it("reads each own hydration view override once", () => {
     const group = RpcGroup.make(Rpc.make("read", { success: Schema.String }));
     let reads = 0;
+
     const registry = createContractHydrationRegistry(group, {
       paths: {
         read: {
           get query() {
             reads += 1;
+
             return reads === 1 ? false : undefined;
           },
         },
@@ -853,23 +924,28 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
 
   it("ignores inherited view overrides on accepted RPC and HTTP paths", () => {
     const group = RpcGroup.make(Rpc.make("read", { success: Schema.String }));
+
     const api = HttpApi.make("own-views").add(
       HttpApiGroup.make("values", { topLevel: true }).add(
         HttpApiEndpoint.get("read", "/value", { success: Schema.String })
       )
     );
+
     const inherited = {
       query: false,
       infinite: { pageParam: Schema.Int },
     };
+
     const config = {};
     Object.setPrototypeOf(config, { ...inherited, metadata: false });
     const options = { paths: { read: config } };
     const rpcRegistry = createContractHydrationRegistry(group, options);
+
     const httpRegistry = createContractHydrationRegistry(api, {
       views: { metadata: { headers: [] } },
       ...options,
     });
+
     expect([
       rpcRegistry.matches([
         "effect-api-query:v2:[]",
@@ -916,6 +992,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
     const group = RpcGroup.make(
       Rpc.make("toString", { success: Schema.String })
     );
+
     const api = HttpApi.make("inherited").add(
       HttpApiGroup.make("root", { topLevel: true }).add(
         HttpApiEndpoint.get("toString", "/text", { success: Schema.String })
@@ -923,6 +1000,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
     );
 
     const rpcKey = ["effect-api-query:v2:[]", "rpc", "toString", null, "query"];
+
     const httpKey = [
       "effect-api-query:v2:[]",
       "http",
@@ -931,6 +1009,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
       null,
       "query",
     ];
+
     expect(createContractHydrationRegistry(group).matches(rpcKey)).toBe(true);
     expect(createContractHydrationRegistry(api).matches(httpKey)).toBe(true);
     expect(
@@ -1098,6 +1177,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
             "/encoded-headers",
             () => {
               const encodedProfile = Schema.encodeSync(Profile)(profile);
+
               return Response.json(
                 { name: encodedProfile.name, avatar: encodedProfile.avatar },
                 { headers: { "x-credits": "23" } }
@@ -1116,12 +1196,14 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
         const client = yield* makeStubHttpClient(api, (request) => {
           const { pathname } = new URL(request.url);
           const build = responses.get(pathname);
+
           return build === undefined
             ? new Response(null, { status: HttpStatus.fromLiteral("NotFound") })
             : build();
         });
 
         const http = createHttpApiQueryUtils(api, { client });
+
         const registry = createContractHydrationRegistry(api, {
           views: { metadata: { headers: ["x-source", "etag"] } },
         });
@@ -1170,12 +1252,15 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
 
         const jsonMeta = browser.getQueryData(http.data.json.metadataKey());
         const wrapped = browser.getQueryData(http.data.wrapped.queryKey());
+
         const wrappedMeta = browser.getQueryData(
           http.data.wrapped.metadataKey()
         );
+
         const wrappedEmpty = browser.getQueryData(
           http.data.wrappedEmpty.queryKey()
         );
+
         const encodedHeaders = browser.getQueryData(
           http.data.encodedHeaders.queryKey()
         );
@@ -1251,6 +1336,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           event: Schema.Literal("tick"),
           data: Schema.fromJsonString(Schema.toCodecJson(Profile)),
         });
+
         const api = HttpApi.make("hydration-streams").add(
           HttpApiGroup.make("streams").add(
             HttpApiEndpoint.get("sseData", "/sse-data", {
@@ -1287,22 +1373,30 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           () =>
             new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
         );
+
         const http = createHttpApiQueryUtils(api, { client });
+
         const registry = createContractHydrationRegistry(api, {
           views: { metadata: { headers: ["x-source", "etag"] } },
         });
+
         const server = yield* makeQueryClient();
         const browser = yield* makeQueryClient();
+
         const sseDataStreamKey = http.streams.sseData.streamedKey({
           maxChunks: "unbounded",
         });
+
         const sseDataLiveKey = http.streams.sseData.liveKey();
+
         const sseEventsStreamKey = http.streams.sseEvents.streamedKey({
           maxChunks: "unbounded",
         });
+
         const ndjsonStreamKey = http.streams.ndjson.streamedKey({
           maxChunks: "unbounded",
         });
+
         const ndjsonLiveKey = http.streams.ndjson.liveKey();
         const ndjsonHeadersKey = http.streams.ndjsonHeaders.liveKey();
 
@@ -1374,17 +1468,21 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
             })
           )
         );
+
         const api = HttpApi.make("inherit-http").add(
           HttpApiGroup.make("items").add(
             HttpApiEndpoint.get("get", "/items", { success: Schema.String })
           )
         );
+
         const client = yield* makeStubHttpClient(
           api,
           () =>
             new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
         );
+
         const http = createHttpApiQueryUtils(api, { client });
+
         const registry = createContractHydrationRegistry(api, {
           paths: {
             "items.get": {
@@ -1394,6 +1492,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
             },
           },
         });
+
         const server = yield* makeQueryClient();
         const browser = yield* makeQueryClient();
         const metaKey = http.items.get.metadataKey();
@@ -1409,12 +1508,15 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
         });
         const snapshot = dehydrate(server);
         const encoded = yield* registry.encodeQueries(snapshot.queries);
+
         const encodedMeta = encoded.find(
           (q) => JSON.stringify(q.queryKey) === JSON.stringify(metaKey)
         );
+
         const encodedInf = encoded.find(
           (q) => JSON.stringify(q.queryKey) === JSON.stringify(infKey)
         );
+
         const decoded = yield* registry.decodeQueries(encoded);
         hydrate(browser, { ...snapshot, queries: decoded });
         const restoredMeta = browser.getQueryData(metaKey);
@@ -1452,14 +1554,17 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
 });
 
 const opaqueBrand = Symbol("OpaqueBox");
+
 interface OpaqueBox {
   readonly [opaqueBrand]: true;
   readonly secret: string;
 }
+
 const makeOpaqueBox = (secret: string): OpaqueBox => ({
   [opaqueBrand]: true,
   secret,
 });
+
 const isOpaqueBox = (value: unknown): value is OpaqueBox =>
   Predicate.isObject(value) && value[opaqueBrand] === true;
 
@@ -1467,6 +1572,7 @@ describe("eager validation & HydrationCodecError", () => {
   it.effect("derives explicitly JSON-backed opaque and unknown schemas", () =>
     Effect.gen(function* roundTripsExplicitJsonCodecs() {
       const decodeString = SchemaParser.decodeUnknownEffect(Schema.String);
+
       const opaque = Schema.Json.pipe(
         Schema.decodeTo(
           Schema.declare(isOpaqueBox),
@@ -1476,21 +1582,25 @@ describe("eager validation & HydrationCodecError", () => {
           })
         )
       );
+
       const success = Schema.Struct({
         box: Schema.optionalKey(opaque),
         value: Schema.Json.pipe(Schema.decodeTo(Schema.Unknown)),
         object: Schema.JsonObject.pipe(Schema.decodeTo(Schema.ObjectKeyword)),
       });
+
       const group = RpcGroup.make(Rpc.make("read", { success }));
       const registry = createContractHydrationRegistry(group);
       const key = ["effect-api-query:v2:[]", "rpc", "read", null, "query"];
       const server = new QueryClient();
       const browser = new QueryClient();
+
       const value = {
         box: makeOpaqueBox("42"),
         value: [null, 42],
         object: { ready: true },
       };
+
       server.setQueryData(key, value);
       yield* roundTripJson(registry, server, browser);
       expect(browser.getQueryData(key)).toStrictEqual(value);
@@ -1503,6 +1613,7 @@ describe("eager validation & HydrationCodecError", () => {
       Effect.gen(function* roundTripsJsonStringThroughUnknown() {
         const Point = Schema.Struct({ x: Schema.Finite });
         const decodePoint = SchemaParser.decodeUnknownEffect(Point);
+
         const point = Schema.fromJsonString(
           Schema.Unknown.pipe(
             Schema.decodeTo(
@@ -1514,9 +1625,11 @@ describe("eager validation & HydrationCodecError", () => {
             )
           )
         );
+
         const group = RpcGroup.make(
           Rpc.make("read", { success: Schema.Struct({ point }) })
         );
+
         const registry = createContractHydrationRegistry(group);
         const key = ["effect-api-query:v2:[]", "rpc", "read", null, "query"];
         const server = new QueryClient();
@@ -1535,6 +1648,7 @@ describe("eager validation & HydrationCodecError", () => {
           success: Schema.Struct({ value: Schema.optionalKey(fallback) }),
         })
       );
+
       expect(() => createContractHydrationRegistry(group)).toThrow(
         expect.objectContaining({ code: "UnencodableSchema", path: "read" })
       );
@@ -1544,9 +1658,11 @@ describe("eager validation & HydrationCodecError", () => {
   it.effect("derives an explicit JSON codec with a union on the wire", () =>
     Effect.gen(function* roundTripsExplicitUnionCodec() {
       const wire = Schema.Union([Schema.String, Schema.Finite]);
+
       const decodeValue = SchemaParser.decodeUnknownEffect(
         Schema.Struct({ value: wire })
       );
+
       const success = wire.pipe(
         Schema.decodeTo(
           Schema.Unknown,
@@ -1557,6 +1673,7 @@ describe("eager validation & HydrationCodecError", () => {
           })
         )
       );
+
       const group = RpcGroup.make(Rpc.make("read", { success }));
       const registry = createContractHydrationRegistry(group);
       const key = ["effect-api-query:v2:[]", "rpc", "read", null, "query"];
@@ -1570,6 +1687,7 @@ describe("eager validation & HydrationCodecError", () => {
 
   it("rejects opaque Schema.declare, Redacted, and unencodable encodeToWithHeaders unless overridden or opted out", () => {
     const OpaqueSchema = Schema.declare(isOpaqueBox);
+
     const OpaqueCodec = Schema.String.pipe(
       Schema.decodeTo(
         OpaqueSchema,
@@ -1583,6 +1701,7 @@ describe("eager validation & HydrationCodecError", () => {
     const opaqueGroup = RpcGroup.make(
       Rpc.make("opaque.get", { success: OpaqueSchema })
     );
+
     const opaqueErr = captureThrown(HydrationCodecError, () => {
       createContractHydrationRegistry(opaqueGroup);
     });
@@ -1592,6 +1711,7 @@ describe("eager validation & HydrationCodecError", () => {
         success: Schema.Struct({ token: Schema.Redacted(Schema.String) }),
       })
     );
+
     const redactedErr = captureThrown(HydrationCodecError, () => {
       createContractHydrationRegistry(redactedGroup);
     });
@@ -1608,6 +1728,7 @@ describe("eager validation & HydrationCodecError", () => {
         }
       )
     );
+
     const badHttpApi = HttpApi.make("bad-http").add(
       HttpApiGroup.make("boxes").add(
         HttpApiEndpoint.get("get", "/box", {
@@ -1615,6 +1736,7 @@ describe("eager validation & HydrationCodecError", () => {
         })
       )
     );
+
     const headersErr = captureThrown(HydrationCodecError, () => {
       createContractHydrationRegistry(badHttpApi);
     });
@@ -1705,10 +1827,12 @@ describe("eager validation & HydrationCodecError", () => {
       // @ts-expect-error runtime empty keyPrefix check
       createContractHydrationRegistry(group, { keyPrefix: [] });
     });
+
     const nonJsonPrefixErr = captureThrown(HydrationCodecError, () => {
       // @ts-expect-error runtime non-JSON keyPrefix check
       createContractHydrationRegistry(group, { keyPrefix: [new Date(0)] });
     });
+
     const unknownPathErr = captureThrown(HydrationCodecError, () => {
       // @ts-expect-error runtime unknown path check
       createContractHydrationRegistry(group, {
@@ -1733,8 +1857,10 @@ describe("eager validation & HydrationCodecError", () => {
         paths: { "a.b.c": false },
       });
     });
+
     const hiddenPaths = { "a.b.c": false } as const;
     Object.defineProperty(hiddenPaths, "a.b.c", { enumerable: false });
+
     const hiddenAmbiguousErr = captureThrown(HydrationCodecError, () => {
       createContractHydrationRegistry(ambiguousApi, { paths: hiddenPaths });
     });
@@ -1781,6 +1907,7 @@ it.effect(
   () =>
     Effect.gen(function* roundTripsTransformedUnion() {
       const Value = Schema.Union([Schema.BigInt, Schema.String]);
+
       const Transformed = Value.pipe(
         Schema.decodeTo(
           Schema.Struct({ value: Value }),
@@ -1804,24 +1931,31 @@ it.effect(
           })
         )
       );
+
       const group = RpcGroup.make(Rpc.make("read", { success: Transformed }));
       const registry = createContractHydrationRegistry(group);
       const key = ["effect-api-query:v2:[]", "rpc", "read", null, "query"];
       const server = new QueryClient();
       server.setQueryData(key, { value: "42" });
       const snapshot = dehydrate(server);
+
       const encoded = yield* registry
         .encodeQueries(snapshot.queries)
         .pipe(Effect.provideService(EncodeSvc, { offset: 1n }));
+
       const json = JSON.stringify({ ...snapshot, queries: encoded });
+
       const strictJson = yield* Schema.decodeEffect(
         Schema.fromJsonString(Schema.Json)
       )(json);
+
       const wire = parseSnapshot(json);
       expect(wire).toStrictEqual(strictJson);
+
       const decoded = yield* registry
         .decodeQueries(wire.queries)
         .pipe(Effect.provideService(DecodeSvc, { tag: "1" }));
+
       const browser = new QueryClient();
       hydrate(browser, { ...snapshot, queries: decoded });
       expect(browser.getQueryData(key)).toStrictEqual({ value: "42" });
@@ -1842,11 +1976,13 @@ describe("composable createHydrationRegistry", () => {
         const rpcGroup = RpcGroup.make(
           Rpc.make("users.read", { success: Profile })
         );
+
         const httpApi = HttpApi.make("compose-http").add(
           HttpApiGroup.make("items").add(
             HttpApiEndpoint.get("get", "/items", { success: ServiceString })
           )
         );
+
         const extraGroup = RpcGroup.make(
           Rpc.make("extra.read", { success: Schema.String })
         );
@@ -1854,9 +1990,11 @@ describe("composable createHydrationRegistry", () => {
         const rpcClient = yield* makeRpcTestClient(rpcGroup, {
           "users.read": () => Effect.succeed(profile),
         });
+
         const extraClient = yield* makeRpcTestClient(extraGroup, {
           "extra.read": () => Effect.succeed("extra-val"),
         });
+
         const httpClient = yield* makeStubHttpClient(
           httpApi,
           () =>
@@ -1866,11 +2004,14 @@ describe("composable createHydrationRegistry", () => {
         const runtime = ManagedRuntime.make(
           Layer.succeed(DecodeSvc, { tag: "ok" })
         );
+
         const rpcUtils = createRpcQueryUtils(rpcGroup, { client: rpcClient });
+
         const httpUtils = createHttpApiQueryUtils(httpApi, {
           client: httpClient,
           runtime,
         });
+
         const extraUtils = createRpcQueryUtils(extraGroup, {
           client: extraClient,
           keyPrefix: ["extra"],
@@ -1878,6 +2019,7 @@ describe("composable createHydrationRegistry", () => {
 
         const rpcReg = createContractHydrationRegistry(rpcGroup);
         const httpReg = createContractHydrationRegistry(httpApi);
+
         const customCodec = queryViewCodec(
           extraUtils.extra.read,
           "query",
@@ -1892,6 +2034,7 @@ describe("composable createHydrationRegistry", () => {
 
         const server = new QueryClient();
         const browser = new QueryClient();
+
         try {
           server.setQueryData(rpcUtils.users.read.queryKey(), profile);
           server.setQueryData(httpUtils.items.get.queryKey(), "svc-item");
@@ -1899,9 +2042,11 @@ describe("composable createHydrationRegistry", () => {
 
           const snapshot = dehydrate(server);
           const encoded = yield* combined.encodeQueries(snapshot.queries);
+
           const decoded = yield* combined
             .decodeQueries(encoded)
             .pipe(Effect.provideService(DecodeSvc, { tag: "ok" }));
+
           hydrate(browser, { ...snapshot, queries: decoded });
 
           const duplicateManual = queryViewCodec(
@@ -1909,6 +2054,7 @@ describe("composable createHydrationRegistry", () => {
             "query",
             Profile
           );
+
           const fakeStructuralRegistry = {
             matches: () => true,
             encodeQueries: (q: Parameters<typeof rpcReg.encodeQueries>[0]) =>
@@ -1961,9 +2107,11 @@ describe("composable createHydrationRegistry", () => {
 
   it("rejects nested Redacted schemas inside Option, unions, structs, declarations, and suspended schemas", () => {
     const redactedValue = Schema.RedactedFromValue(Schema.String);
+
     const suspendedNested = Schema.suspend(() =>
       Schema.Struct({ token: Schema.Option(redactedValue) })
     );
+
     const rpcCases = [
       RpcGroup.make(
         Rpc.make("opt.get", { success: Schema.Option(redactedValue) })
@@ -1991,6 +2139,7 @@ describe("composable createHydrationRegistry", () => {
         })
       ),
     ];
+
     const httpOptionApi = HttpApi.make("nested-redacted-http").add(
       HttpApiGroup.make("secrets").add(
         HttpApiEndpoint.get("get", "/secret", {
@@ -2010,6 +2159,7 @@ describe("composable createHydrationRegistry", () => {
         createContractHydrationRegistry(httpOptionApi);
       }).code,
     ];
+
     const optedOut = createContractHydrationRegistry(httpOptionApi, {
       paths: { "secrets.get": false },
     }).matches([
@@ -2021,6 +2171,7 @@ describe("composable createHydrationRegistry", () => {
       null,
       "query",
     ]);
+
     expect({ results, optedOut }).toStrictEqual({
       results: [
         "UnencodableSchema",
@@ -2040,19 +2191,23 @@ describe("composable createHydrationRegistry", () => {
       Effect.gen(function* preservesAsNoContentValues() {
         let stampCalls = 0;
         let profileCalls = 0;
+
         const Synthesized = Schema.Struct({ stamp: Schema.Finite }).pipe(
           HttpApiSchema.asNoContent({
             decode: () => {
               stampCalls += 1;
+
               return { stamp: stampCalls };
             },
           }),
           HttpApiSchema.status("NoContent")
         );
+
         const SynthesizedProfile = Profile.pipe(
           HttpApiSchema.asNoContent({
             decode: () => {
               profileCalls += 1;
+
               return new Profile({
                 name: `cached-${profileCalls}`,
                 credits: BigInt(profileCalls),
@@ -2062,6 +2217,7 @@ describe("composable createHydrationRegistry", () => {
           }),
           HttpApiSchema.status("NoContent")
         );
+
         const api = HttpApi.make("no-content-hydration").add(
           HttpApiGroup.make("items").add(
             HttpApiEndpoint.get("synthesized", "/synthesized", {
@@ -2075,12 +2231,15 @@ describe("composable createHydrationRegistry", () => {
             })
           )
         );
+
         const client = yield* makeStubHttpClient(
           api,
           () =>
             new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
         );
+
         const http = createHttpApiQueryUtils(api, { client });
+
         const registry = createContractHydrationRegistry(api, {
           views: { metadata: { headers: [] } },
           paths: {
@@ -2092,17 +2251,22 @@ describe("composable createHydrationRegistry", () => {
             },
           },
         });
+
         const server = yield* makeQueryClient();
         const browser = yield* makeQueryClient();
+
         const queryResult = yield* Effect.promise(
           async () => await server.query(http.items.synthesized.queryOptions())
         );
+
         const profileResult = yield* Effect.promise(
           async () => await server.query(http.items.profile.queryOptions())
         );
+
         const emptyResult = yield* Effect.promise(
           async () => await server.query(http.items.empty.queryOptions())
         );
+
         server.setQueryData(http.items.synthesized.metadataKey(), {
           data: queryResult,
           status: HttpStatus.fromLiteral("NoContent"),
@@ -2128,6 +2292,7 @@ describe("composable createHydrationRegistry", () => {
         const hydratedProfile = browser.getQueryData(
           http.items.profile.queryKey()
         );
+
         expect({
           emptyResult,
           callsBeforeHydration,
@@ -2176,6 +2341,7 @@ describe("composable createHydrationRegistry", () => {
             HttpApiEndpoint.get("other", "/other", { success: Schema.String })
           )
         );
+
         const client = yield* makeStubHttpClient(api, () =>
           Response.json("doc-body", {
             headers: {
@@ -2186,24 +2352,30 @@ describe("composable createHydrationRegistry", () => {
             },
           })
         );
+
         const http = createHttpApiQueryUtils(api, { client });
         const defaultRegistry = createContractHydrationRegistry(api);
+
         const allowlistedRegistry = createContractHydrationRegistry(api, {
           views: { metadata: { headers: ["ETag", "x-public"] } },
           paths: { "docs.other": { metadata: false } },
         });
+
         const server = yield* makeQueryClient();
         const browser = yield* makeQueryClient();
         yield* Effect.promise(
           async () => await server.query(http.docs.read.metadataOptions())
         );
         const snapshot = dehydrate(server);
+
         const unknownErr = yield* Effect.flip(
           defaultRegistry.encodeQueries(snapshot.queries)
         );
+
         const encoded = yield* allowlistedRegistry.encodeQueries(
           snapshot.queries
         );
+
         const encodedJson = JSON.stringify(encoded);
         const decoded = yield* allowlistedRegistry.decodeQueries(encoded);
         hydrate(browser, { ...snapshot, queries: decoded });
@@ -2211,6 +2383,7 @@ describe("composable createHydrationRegistry", () => {
 
         const invalidViews = { metadata: false } as const;
         Reflect.set(invalidViews, "metadata", true);
+
         const invalidMetadataErr = captureThrown(HydrationCodecError, () => {
           createContractHydrationRegistry(api, { views: invalidViews });
         });
@@ -2253,22 +2426,26 @@ describe("composable createHydrationRegistry", () => {
         let unionFactoryCalls = 0;
         let transformedUnionFactoryCalls = 0;
         let voidFactoryCalls = 0;
+
         const SynthesizedUnion = Schema.Union([
           Schema.String.pipe(
             HttpApiSchema.asNoContent({
               decode: () => {
                 unionFactoryCalls += 1;
+
                 return "factory";
               },
             })
           ),
           Schema.Finite,
         ]);
+
         const TransformedUnion = Schema.Union([
           Schema.String.pipe(
             HttpApiSchema.asNoContent({
               decode: () => {
                 transformedUnionFactoryCalls += 1;
+
                 return `factory-${transformedUnionFactoryCalls}`;
               },
             })
@@ -2285,6 +2462,7 @@ describe("composable createHydrationRegistry", () => {
             })
           )
         );
+
         const WrappedVoid = HttpApiSchema.WithHeaders(
           Schema.Void.pipe(
             HttpApiSchema.asNoContent({
@@ -2295,6 +2473,7 @@ describe("composable createHydrationRegistry", () => {
           ),
           { "x-id": Schema.String }
         );
+
         const ThroughVoid = Schema.String.pipe(
           Schema.decodeTo(
             Schema.Void,
@@ -2311,6 +2490,7 @@ describe("composable createHydrationRegistry", () => {
             })
           )
         );
+
         const api = HttpApi.make("edge-cases").add(
           HttpApiGroup.make("items").add(
             HttpApiEndpoint.get("union", "/union", {
@@ -2327,6 +2507,7 @@ describe("composable createHydrationRegistry", () => {
             })
           )
         );
+
         const redactedEncodedHeadersApi = HttpApi.make("encoded-redacted").add(
           HttpApiGroup.make("items").add(
             HttpApiEndpoint.get("read", "/read", {
@@ -2356,6 +2537,7 @@ describe("composable createHydrationRegistry", () => {
           () =>
             new Response(null, { status: HttpStatus.fromLiteral("NoContent") })
         );
+
         const http = createHttpApiQueryUtils(api, { client });
         const registry = createContractHydrationRegistry(api);
         const server = yield* makeQueryClient();
@@ -2381,11 +2563,13 @@ describe("composable createHydrationRegistry", () => {
         Object.setPrototypeOf(inheritedViews, {
           metadata: { headers: ["etag"] },
         });
+
         const ownGetterViews = {
           get metadata() {
             return { headers: ["etag"] } as const;
           },
         };
+
         const ownNonEnumViews = {};
         Object.defineProperty(ownNonEnumViews, "metadata", {
           value: { headers: ["etag"] },
@@ -2446,46 +2630,59 @@ it.effect(
       const group = RpcGroup.make(
         Rpc.make("directory.read", { success: Schema.String })
       );
+
       const rpcClient = yield* makeRpcTestClient(group, {
         "directory.read": () => Effect.succeed("rpc"),
       });
+
       const api = HttpApi.make("directory").add(
         HttpApiGroup.make("entries").add(
           HttpApiEndpoint.get("read", "/entries", { success: Schema.Finite })
         )
       );
+
       const httpClient = yield* makeUnusedHttpClient(api);
+
       const regional = {
         keyPrefix: ["region", { id: 7, locale: "en" }],
       } as const;
+
       const local = {
         keyPrefix: ["region", { locale: "en", id: 7 }, "local"],
       } as const;
+
       const rpc = createRpcQueryUtils(group, {
         client: rpcClient,
         ...regional,
       });
+
       const regionHttp = createHttpApiQueryUtils(api, {
         client: httpClient,
         ...regional,
       });
+
       const localHttp = createHttpApiQueryUtils(api, {
         client: httpClient,
         ...local,
       });
+
       const rpcRegistry = createContractHydrationRegistry(group, {
         keyPrefix: ["region", { locale: "en", id: 7 }],
       });
+
       const regionRegistry = createContractHydrationRegistry(api, regional);
       const localRegistry = createContractHydrationRegistry(api, local);
+
       const registry = createHydrationRegistry([
         rpcRegistry,
         regionRegistry,
         localRegistry,
       ]);
+
       const rpcKey = rpc.directory.read.queryKey();
       const regionKey = regionHttp.entries.read.queryKey();
       const localKey = localHttp.entries.read.queryKey();
+
       const legacy = [
         "region",
         { id: 7, locale: "en" },
@@ -2494,6 +2691,7 @@ it.effect(
         "read",
         "query",
       ];
+
       const server = yield* makeQueryClient();
       const browser = yield* makeQueryClient();
       server.setQueryData(rpcKey, "rpc");

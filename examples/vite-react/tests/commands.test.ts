@@ -16,6 +16,7 @@ describe("Cancellable commands", () => {
     await using server = await startScoped(startExampleRpcServer());
     let previous: ViteReactApplication | undefined;
     let current: ViteReactApplication | undefined;
+
     try {
       const session = await openOperationSession(server.url);
       previous = await startViteReactApplication({
@@ -24,6 +25,7 @@ describe("Cancellable commands", () => {
       });
       const captured = previous;
       const input = { operationId: "owner-handoff", steps: 10 };
+
       const start = new MutationObserver(
         captured.queryClient,
         captured.rpcQuery.commands.start.mutationOptions({
@@ -38,13 +40,17 @@ describe("Cancellable commands", () => {
           },
         })
       );
+
       const accepted = start.mutate(input);
+
       const statusOptions = captured.rpcQuery.commands.status.queryOptions({
         input,
       });
+
       await expect
         .poll(async () => {
           const status = await captured.queryClient.query(statusOptions);
+
           return status?.completedSteps ?? 0;
         })
         .toBeGreaterThan(0);
@@ -82,10 +88,12 @@ describe("Cancellable commands", () => {
         fetch: session.fetch,
         identity: { ...captured.identity, permissionGeneration: 2 },
       });
+
       const replacementStart = new MutationObserver(
         current.queryClient,
         current.rpcQuery.commands.start.mutationOptions()
       );
+
       expect({
         mutation: replacementStart.getCurrentResult().status,
         mutations: current.queryClient.getMutationCache().getAll(),
@@ -102,20 +110,25 @@ describe("Cancellable commands", () => {
   it("cancels a pending command, reconciles cached progress, and isolates another command", async () => {
     await using server = await startScoped(startExampleRpcServer());
     const session = await openOperationSession(server.url);
+
     const application = await startViteReactApplication({
       rpcUrl: server.rpcUrl,
       fetch: session.fetch,
     });
+
     const { queryClient, rpcQuery } = application;
     const firstInput = { operationId: "first", steps: 40 };
     const secondInput = { operationId: "second", steps: 10 };
+
     const statusOptions = rpcQuery.commands.status.queryOptions({
       input: firstInput,
       staleTime: Infinity,
     });
+
     const observer = new QueryObserver(queryClient, statusOptions);
     const unsubscribe = observer.subscribe(() => {});
     const events: string[] = [];
+
     const first = new MutationObserver(
       queryClient,
       rpcQuery.commands.start.mutationOptions({
@@ -127,10 +140,12 @@ describe("Cancellable commands", () => {
         },
       })
     );
+
     const second = new MutationObserver(
       queryClient,
       rpcQuery.commands.start.mutationOptions()
     );
+
     try {
       const firstResult = first.mutate(firstInput);
       const secondResult = second.mutate(secondInput);
@@ -139,6 +154,7 @@ describe("Cancellable commands", () => {
           await queryClient.invalidateQueries({
             queryKey: statusOptions.queryKey,
           });
+
           return (
             queryClient.getQueryData(statusOptions.queryKey)?.completedSteps ??
             0
@@ -146,6 +162,7 @@ describe("Cancellable commands", () => {
         })
         .toBeGreaterThan(0);
       const pendingStatus = first.getCurrentResult().status;
+
       const cancel = new MutationObserver(
         queryClient,
         rpcQuery.commands.cancel.mutationOptions({
@@ -158,6 +175,7 @@ describe("Cancellable commands", () => {
           },
         })
       );
+
       const cancelled = await cancel.mutate(firstInput);
       expect({
         pendingStatus,
@@ -198,20 +216,26 @@ describe("Cancellable commands", () => {
     await using fixture = await startScoped(startExampleServerFixture());
     const { server, reset } = fixture;
     const session = await openOperationSession(server.url);
+
     const application = await startViteReactApplication({
       rpcUrl: server.rpcUrl,
       fetch: session.fetch,
     });
+
     const { queryClient, rpcQuery } = application;
+
     const start = new MutationObserver(
       queryClient,
       rpcQuery.commands.start.mutationOptions()
     );
+
     const cancel = new MutationObserver(
       queryClient,
       rpcQuery.commands.cancel.mutationOptions()
     );
+
     const input = { operationId: "repeat", steps: 2 };
+
     try {
       await expect(
         queryClient.query(rpcQuery.commands.status.queryOptions({ input }))
@@ -228,10 +252,12 @@ describe("Cancellable commands", () => {
       }).toStrictEqual({ started: cancelled, cancelled });
 
       await Effect.runPromise(reset);
+
       const [completed, duplicate] = await Promise.all([
         start.mutate(input),
         start.mutate(input),
       ]);
+
       expect(completed).toMatchObject({
         state: "completed",
         completedSteps: 2,
@@ -255,22 +281,27 @@ describe("Cancellable commands", () => {
     await using fixture = await startScoped(startExampleServerFixture());
     const { server, reset } = fixture;
     const session = await openOperationSession(server.url);
+
     const application = await startViteReactApplication({
       rpcUrl: server.rpcUrl,
       fetch: session.fetch,
     });
+
     const { queryClient, rpcQuery } = application;
     const input = { operationId: "reset-running" };
     const options = rpcQuery.commands.status.queryOptions({ input });
+
     try {
       const start = new MutationObserver(
         queryClient,
         rpcQuery.commands.start.mutationOptions()
       );
+
       const running = start.mutate(input);
       await expect
         .poll(async () => {
           const status = await queryClient.query(options);
+
           return status?.completedSteps ?? 0;
         })
         .toBeGreaterThan(0);

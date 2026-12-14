@@ -4,6 +4,7 @@ import { RpcSchema } from "effect/rpc";
 
 import type { ClientSource } from "../core/client-source";
 import { isCallback } from "../core/configure";
+import type { RuntimeOptions } from "../core/configure";
 import type {
   OperationDescription,
   OperationErrors,
@@ -11,14 +12,12 @@ import type {
   TreeErrors,
 } from "../core/operation";
 import { createSchemaKeyEncoding } from "../core/schema-key";
+import { EffectRpcQueryConfigError } from "./config-error";
 import { rpcContractOperations } from "./contract";
 import type { RpcContractOperation } from "./contract";
-import {
-  EffectRpcQueryConfigError,
-  EffectRpcQueryEmptyStreamError,
-  EffectRpcQueryError,
-  EffectRpcQueryKeyError,
-} from "./errors";
+import { EffectRpcQueryEmptyStreamError } from "./empty-stream-error";
+import { EffectRpcQueryError } from "./errors";
+import { EffectRpcQueryKeyError } from "./key-error";
 
 type RpcRequest = Pick<
   Rpc.AnyWithProps,
@@ -36,10 +35,13 @@ const rpcInputs = new WeakMap<RpcRequest, OperationInput>();
 
 const compileRpcInput = (definition: RpcRequest): OperationInput => {
   const { payloadSchema, _tag: rpcTag } = definition;
+
   if (SchemaAST.isVoid(payloadSchema.ast)) {
     return { _tag: "Inputless" };
   }
+
   const keyEncoding = createSchemaKeyEncoding(payloadSchema);
+
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
   const construct = (input: unknown) => {
     try {
@@ -69,6 +71,7 @@ const compileRpcInput = (definition: RpcRequest): OperationInput => {
     prepare: (input, encoder) => {
       const normalized = construct(input);
       let keyValue: unknown;
+
       try {
         keyValue = encoder
           ? encoder(normalized)
@@ -81,6 +84,7 @@ const compileRpcInput = (definition: RpcRequest): OperationInput => {
           error
         );
       }
+
       return { input: normalized, keyValue };
     },
   };
@@ -88,19 +92,22 @@ const compileRpcInput = (definition: RpcRequest): OperationInput => {
 
 const createRpcInput = (definition: RpcRequest): OperationInput => {
   let input = rpcInputs.get(definition);
+
   if (input === undefined) {
     input = compileRpcInput(definition);
+
     if (input._tag === "Inputless" || input.cacheable) {
       rpcInputs.set(definition, input);
     }
   }
+
   return input;
 };
 
-// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type
-const takeRpcOptions = (options: Record<string, unknown>) => {
+const takeRpcOptions = (options: RuntimeOptions) => {
   const { rpcOptions } = options;
   delete options["rpcOptions"];
+
   return rpcOptions;
 };
 
@@ -117,11 +124,14 @@ const createRpcInvoker = <Result>(
         `RPC client returned an unexpected value for tag ${rpcTag}`
       );
     }
+
     return result;
   };
+
   if (isCallback(client)) {
     return (input, options) => checked(client(rpcTag, input, options));
   }
+
   if (!Predicate.isObject(client)) {
     throw new EffectRpcQueryConfigError(
       "InvalidRpcClient",
@@ -129,7 +139,9 @@ const createRpcInvoker = <Result>(
       { rpcTag }
     );
   }
+
   const candidate = client[rpcTag];
+
   if (
     !isCallback(candidate) ||
     (!Object.hasOwn(client, rpcTag) &&
@@ -142,6 +154,7 @@ const createRpcInvoker = <Result>(
       { rpcTag }
     );
   }
+
   return (input, options) => checked(candidate.call(client, input, options));
 };
 
@@ -164,6 +177,7 @@ const describeRpc = (
     errors: rpcOperationErrors(rpcTag),
     takeOptions: takeRpcOptions,
   };
+
   if (!RpcSchema.isStreamSchema(definition.successSchema)) {
     return {
       ...identity,
@@ -173,11 +187,13 @@ const describeRpc = (
       ),
     };
   }
+
   const stream = {
     open: source.bindStream((client) =>
       createRpcInvoker(rpcTag, client, Stream.isStream)
     ),
   };
+
   return {
     ...identity,
     kind: "Streaming",
@@ -214,6 +230,7 @@ export const rpcTreeErrors: TreeErrors = {
     ),
   pathCollision: ({ id: rpcTag }, segments, relation) => {
     const path = segments.join(".");
+
     return new EffectRpcQueryConfigError(
       "RpcPathCollision",
       `RPC tag ${rpcTag} ${relation} utility path ${path}`,

@@ -18,14 +18,17 @@ it.effect(
       const queryClient = new QueryClient();
       const reactivity = yield* Reactivity.make;
       const client = yield* makeClient();
+
       const current = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["current"],
       });
+
       const other = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["other"],
       });
+
       const input = { id: 1 };
       const user = current.users.get.queryKey({ input });
       const otherUser = other.users.get.queryKey({ input });
@@ -85,6 +88,7 @@ it.effect(
       const key = ["users"];
       queryClient.setQueryData(key, 1);
       let matches = 0;
+
       const bridge = yield* bindReactivityInvalidation([
         {
           keys: ["users:1", "users:2"],
@@ -93,6 +97,7 @@ it.effect(
             refetchType: "none",
             predicate: () => {
               matches += 1;
+
               return true;
             },
           },
@@ -137,7 +142,9 @@ it.effect("drops queued and later invalidations when the Scope closes", () =>
         const scopedBridge = yield* bindReactivityInvalidation([
           { keys: ["users:1"], filter: { queryKey: key, refetchType: "none" } },
         ]);
+
         reactivity.invalidateUnsafe(["users:1"]);
+
         return scopedBridge;
       })
     ).pipe(
@@ -162,6 +169,7 @@ it.effect(
       const key = ["users"];
       queryClient.setQueryData(key, 1);
       let active = true;
+
       const bridge = yield* bindReactivityInvalidation(
         [{ keys: ["users:1"], filter: { queryKey: key, refetchType: "none" } }],
         { isActive: () => active }
@@ -198,6 +206,7 @@ it.effect("strips undefined record entries and ignores empty bindings", () =>
     const empty = {};
     Reflect.set(empty, "missing", undefined);
     const filter = { queryKey: key, refetchType: "none" } as const;
+
     const bridge = yield* bindReactivityInvalidation([
       { keys, filter },
       { keys: empty, filter },
@@ -239,6 +248,7 @@ it.effect(
       });
       queryClient.setQueryData(user, 1);
       queryClient.setQueryData(groupKey, 1);
+
       const bridge = yield* bindReactivityInvalidation([
         { keys: ["users:1"], filter: { queryKey: user, refetchType: "all" } },
         {
@@ -252,12 +262,14 @@ it.effect(
 
       reactivity.invalidateUnsafe(["users:1"]);
       yield* Deferred.await(started);
+
       const waiter = yield* Effect.forkChild(
         bridge.flush.pipe(
           Effect.andThen(Deferred.succeed(finished, undefined))
         ),
         { startImmediately: true }
       );
+
       expect(yield* Deferred.isDone(finished)).toBe(false);
       reactivity.invalidateUnsafe(["groups"]);
       yield* Deferred.succeed(release, 2);
@@ -281,6 +293,7 @@ it.effect(
       const errors: unknown[] = [];
       const user = ["user"];
       const groupKey = ["group"];
+
       for (const key of [user, groupKey]) {
         queryClient.setQueryDefaults(key, {
           queryFn: async () => await Promise.reject(rejection),
@@ -288,6 +301,7 @@ it.effect(
         });
         queryClient.setQueryData(key, 1);
       }
+
       const bridge = yield* bindReactivityInvalidation(
         [
           {
@@ -319,6 +333,7 @@ it.effect(
         Effect.provideService(Reactivity.Reactivity, reactivity),
         Effect.provideService(QueryClientService, queryClient)
       );
+
       const mutation = queryClient.getMutationCache().build(queryClient, {
         mutationFn: async () => {
           await runPromise(
@@ -328,6 +343,7 @@ it.effect(
           );
         },
       });
+
       const running = mutation.execute(undefined);
 
       try {
@@ -392,6 +408,7 @@ it.effect(
               refetchType: "none",
               predicate: () => {
                 groupMatches += 1;
+
                 return true;
               },
             },
@@ -414,6 +431,7 @@ it.effect(
       const firstWaiter = yield* Effect.forkChild(bridge.flush, {
         startImmediately: true,
       });
+
       const secondWaiter = yield* Effect.forkChild(bridge.flush, {
         startImmediately: true,
       });
@@ -423,11 +441,13 @@ it.effect(
       yield* Effect.promise(async () => {
         await Promise.resolve();
       });
+
       const beforeRelease = {
         invalidated: queryClient.getQueryState(groupKey)?.isInvalidated,
         matches: groupMatches,
         flushed: firstWaiter.pollUnsafe() !== undefined,
       };
+
       yield* Deferred.succeed(release, 2);
       expect(beforeRelease).toStrictEqual({
         invalidated: true,
@@ -470,6 +490,7 @@ it.effect(
       queryClient.setQueryData(groupKey, 1);
 
       const scope = yield* Scope.make();
+
       const bridge = yield* bindReactivityInvalidation(
         [
           { keys: ["users:1"], filter: { queryKey: user, refetchType: "all" } },
@@ -492,16 +513,20 @@ it.effect(
 
       reactivity.invalidateUnsafe(["users:1"]);
       yield* Deferred.await(started);
+
       const waiter = yield* Effect.forkChild(bridge.flush, {
         startImmediately: true,
       });
+
       reactivity.invalidateUnsafe(["groups"]);
 
       yield* Scope.close(scope, Exit.void);
+
       const beforeRelease = {
         invalidated: queryClient.getQueryState(groupKey)?.isInvalidated,
         flushed: waiter.pollUnsafe() !== undefined,
       };
+
       yield* Deferred.fail(release, failure);
       yield* Fiber.join(waiter);
       expect(beforeRelease).toStrictEqual({
@@ -523,14 +548,17 @@ it.effect(
       const errors: unknown[] = [];
       let checks = 0;
       queryClient.setQueryData(key, 1);
+
       const bridge = yield* bindReactivityInvalidation(
         [{ keys: ["users:1"], filter: { queryKey: key, refetchType: "none" } }],
         {
           isActive: () => {
             checks += 1;
+
             if (checks === 2) {
               throw failure;
             }
+
             return true;
           },
           onError: (error) => {

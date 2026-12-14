@@ -5,10 +5,12 @@ import ts from "typescript";
 import { describe, expect, it } from "vite-plus/test";
 
 const root = path.join(import.meta.dirname, "../..");
+
 const referenceDirectory = path.join(
   root,
   "apps/docs/src/content/docs/reference"
 );
+
 const entryPoints = ["src/index.ts", "src/advanced.ts", "src/react/index.tsx"];
 
 const isExported = (node: ts.Node) =>
@@ -25,22 +27,28 @@ const exportedNames = (entryPoint: string) => {
     false,
     entryPoint.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS
   );
+
   return source.statements.flatMap((statement) => {
     if (ts.isExportDeclaration(statement)) {
       const clause = statement.exportClause;
+
       if (clause === undefined || !ts.isNamedExports(clause)) {
         throw new TypeError(`${entryPoint} must name its re-exports`);
       }
+
       return clause.elements.map((element) => element.name.text);
     }
+
     if (!isExported(statement)) {
       return [];
     }
+
     if (ts.isVariableStatement(statement)) {
       return statement.declarationList.declarations.flatMap((declaration) =>
         ts.isIdentifier(declaration.name) ? [declaration.name.text] : []
       );
     }
+
     if (
       (ts.isFunctionDeclaration(statement) ||
         ts.isClassDeclaration(statement) ||
@@ -50,6 +58,7 @@ const exportedNames = (entryPoint: string) => {
     ) {
       return [statement.name.text];
     }
+
     return [];
   });
 };
@@ -71,11 +80,13 @@ const documentedNames = () =>
 describe("public export reference", () => {
   it("names every export of each entry point in the reference pages", () => {
     const documented = documentedNames();
+
     const missing = entryPoints.flatMap((entryPoint) =>
       exportedNames(entryPoint)
         .filter((name) => !documented.has(name))
         .map((name) => `${entryPoint}: ${name}`)
     );
+
     expect(missing).toStrictEqual([]);
   });
 });

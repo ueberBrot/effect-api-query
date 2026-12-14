@@ -28,6 +28,7 @@ const api = HttpApi.make("empty-live").add(
     })
   )
 );
+
 const handlers = HttpApiBuilder.group(api, "events", (group) =>
   group.handle("watch", () => Effect.succeed(Stream.empty))
 );
@@ -41,21 +42,26 @@ describe.each([
     () =>
       Effect.gen(function* reportEmptyHttpLiveStream() {
         const client = yield* HttpApiTest.groups(api, ["events"]);
+
         const http = createHttpApiQueryUtils(api, {
           client,
           keyPrefix: ["test", coalesceMs ?? "none"],
         });
+
         expect(http.events.watch).not.toHaveProperty("call");
         expect(http.events.watch).not.toHaveProperty("effect");
+
         const queryClient = yield* makeQueryClient({
           defaultOptions: { queries: { retry: false } },
         });
+
         yield* Effect.promise(async () => {
           const pending = queryClient.query(
             http.events.watch.liveOptions(
               coalesceMs === undefined ? undefined : { coalesceMs }
             )
           );
+
           await expect(pending).rejects.toBeInstanceOf(
             EffectHttpApiQueryEmptyStreamError
           );
@@ -80,6 +86,7 @@ describe.each([
       Effect.gen(function* abortHttpLiveBeforeFirstEmission() {
         const started = yield* Deferred.make<boolean>();
         const finalized = yield* Deferred.make<boolean>();
+
         const pendingHandlers = HttpApiBuilder.group(api, "events", (group) =>
           group.handle("watch", () =>
             Effect.succeed(
@@ -91,14 +98,17 @@ describe.each([
             )
           )
         );
+
         const client = yield* HttpApiTest.groups(api, ["events"]).pipe(
           Effect.provide(
             Layer.mergeAll(pendingHandlers, HttpServer.layerServices)
           )
         );
+
         let executionError: unknown;
         const executionDone = yield* Deferred.make<boolean>();
         const runPromise = Effect.runPromiseWith(yield* Effect.context());
+
         const http = configureUtils(
           createHttpApiQueryUtils(api, {
             client,
@@ -121,20 +131,25 @@ describe.each([
             },
           }
         );
+
         const queryClient = yield* makeQueryClient({
           defaultOptions: { queries: { retry: false } },
         });
+
         const options = http.events.watch.liveOptions(
           coalesceMs === undefined ? undefined : { coalesceMs }
         );
+
         const pending = queryClient.query(options);
         yield* Deferred.await(started);
         yield* Effect.promise(async () => {
           await queryClient.cancelQueries({ queryKey: options.queryKey });
         });
+
         const queryError = yield* Effect.promise(
           async () => await captureFailure(pending)
         );
+
         yield* Deferred.await(finalized);
         yield* Deferred.await(executionDone);
         expect(queryError).toBeInstanceOf(CancelledError);

@@ -59,8 +59,11 @@ const consumers = {
 } as const;
 
 const artifacts = path.join(repositoryRoot, ".artifacts", "performance");
+
 mkdirSync(artifacts, { recursive: true });
+
 const directory = mkdtempSync(path.join(artifacts, "bundles-"));
+
 const measure = async (
   entry: string,
   consumer: (typeof consumers)[keyof typeof consumers],
@@ -70,6 +73,7 @@ const measure = async (
     consumer === consumers.hydration
       ? `import { createHydrationRegistry, queryViewCodec } from "${packageName}/advanced";\n`
       : "";
+
   writeFileSync(
     entry,
     `import { Schema } from "effect";
@@ -86,6 +90,7 @@ export const create = client => {
 };
 `
   );
+
   const bundle = await rolldown({
     input: entry,
     platform: "browser",
@@ -99,12 +104,15 @@ export const create = client => {
       define: { "process.env.NODE_ENV": '"production"' },
     },
   });
+
   try {
     const result = await bundle.generate({ format: "esm", minify: true });
+
     const code = result.output
       .filter((output) => output.type === "chunk")
       .map((output) => output.code)
       .join("\n");
+
     return {
       minifiedBytes: Buffer.byteLength(code),
       gzipBytes: gzipSync(code).byteLength,
@@ -129,12 +137,15 @@ try {
   )
     .trim()
     .split("\n");
+
   const mainRef = mainRefs.includes("refs/remotes/origin/main")
     ? "refs/remotes/origin/main"
     : "refs/heads/main";
+
   const mainRevision = capture("git", ["rev-parse", "--verify", mainRef], {
     cwd: repositoryRoot,
   }).trim();
+
   const mainSource = path.join(directory, "main-source");
   const archive = path.join(directory, "main.tar");
   mkdirSync(mainSource);
@@ -166,20 +177,24 @@ try {
       [false, true].map(async (externalPeers) => {
         const peers = externalPeers ? "external" : "included";
         const entry = `${name}-${peers}.mjs`;
+
         const main = await measure(
           path.join(mainDirectory, entry),
           consumer,
           externalPeers
         );
+
         const current = await measure(
           path.join(currentDirectory, entry),
           consumer,
           externalPeers
         );
+
         ok(
           !current.reactivityBridge,
           `${name} (${peers}) retained an unused Reactivity bridge`
         );
+
         return {
           consumer: name,
           peers,
@@ -199,10 +214,12 @@ try {
       })
     )
   );
+
   const measurements = comparisons.map((comparison) => {
     if (comparison.status === "rejected") {
       throw comparison.reason;
     }
+
     return comparison.value;
   });
 

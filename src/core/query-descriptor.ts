@@ -76,6 +76,7 @@ export const createQueryDescriptor = <
   const operation = canonicalizeArray(leaf.key());
   const { contract } = options;
   const prefix = viewPrefix(leaf, view);
+
   if (
     !["query", "metadata", "streamed", "live"].includes(view) ||
     !(`${view}Options` in leaf) ||
@@ -83,8 +84,10 @@ export const createQueryDescriptor = <
   ) {
     throw new QueryDescriptorError("Incompatible");
   }
+
   const encode = Schema.encodeUnknownSync(options.input);
   const decode = Schema.decodeUnknownSync(options.input);
+
   const prepare = (input: InferInput<Leaf>) => {
     try {
       return descriptorInput(leaf.key, input);
@@ -92,15 +95,18 @@ export const createQueryDescriptor = <
       throw new QueryDescriptorError("Input");
     }
   };
+
   return Object.freeze({
     capture: (input: InferInput<Leaf>): QueryDescriptor<Leaf, View> => {
       try {
         const prepared = prepare(input);
         const encoded = canonicalize(encode(input));
         const restored = prepare(decode(encoded));
+
         if (hashKey([prepared.identity]) !== hashKey([restored.identity])) {
           throw new QueryDescriptorError("Identity");
         }
+
         return Object.freeze({
           version: 1,
           contract,
@@ -113,12 +119,14 @@ export const createQueryDescriptor = <
         if (error instanceof QueryDescriptorError) {
           throw error;
         }
+
         throw new QueryDescriptorError("Input");
       }
     },
     // oxlint-disable-next-line anti-slop/no-unknown-parameters
     bind: (value: unknown) => {
       let descriptor;
+
       try {
         descriptor = Schema.decodeUnknownSync(envelope, {
           onExcessProperty: "error",
@@ -126,6 +134,7 @@ export const createQueryDescriptor = <
       } catch {
         throw new QueryDescriptorError("Malformed");
       }
+
       if (
         descriptor.contract !== contract ||
         descriptor.view !== view ||
@@ -133,17 +142,23 @@ export const createQueryDescriptor = <
       ) {
         throw new QueryDescriptorError("Incompatible");
       }
+
       let input: InferInput<Leaf>;
+
       try {
         input = decode(descriptor.input);
       } catch {
         throw new QueryDescriptorError("Input");
       }
+
       const prepared = prepare(input);
+
       if (hashKey([prepared.identity]) !== hashKey([descriptor.identity])) {
         throw new QueryDescriptorError("Identity");
       }
+
       const boundInput = prepared.token?.();
+
       if (
         !isBoundDescriptorInput<Leaf, View>(
           boundInput,
@@ -152,6 +167,7 @@ export const createQueryDescriptor = <
       ) {
         throw new QueryDescriptorError("Input");
       }
+
       return Object.freeze({
         leaf,
         view,

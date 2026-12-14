@@ -40,7 +40,6 @@ type StreamQueryPolicy =
     }
   | { readonly _tag: "Live"; readonly coalesceMs: number | undefined };
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters
 const validatePublicationDeadline: (
   value: unknown,
   option?: string
@@ -80,9 +79,11 @@ const omitStreamPolicy = <Options extends object>(
   options: Options
 ): Options => {
   const rest = { ...options };
+
   for (const key of policyFields) {
     Reflect.deleteProperty(rest, key);
   }
+
   return rest;
 };
 
@@ -105,12 +106,12 @@ const accumulatedHistory = ({
 });
 
 const prepareStreamPolicy = (
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type
-  options: Record<string, unknown>,
+  options: RuntimeOptions,
   operation: StreamQueryOperation,
   invalid: OperationErrors["config"]
 ) => {
   let policy: StreamQueryPolicy;
+
   if (operation === "streamed") {
     const {
       maxChunks,
@@ -118,6 +119,7 @@ const prepareStreamPolicy = (
       publicationBatchSize = 1,
       publicationMaxWaitMs,
     } = options;
+
     if (
       maxChunks !== "unbounded" &&
       (!Predicate.isNumber(maxChunks) ||
@@ -129,6 +131,7 @@ const prepareStreamPolicy = (
         "maxChunks must be a positive safe integer or 'unbounded'"
       );
     }
+
     if (
       refetchMode !== "reset" &&
       refetchMode !== "append" &&
@@ -139,6 +142,7 @@ const prepareStreamPolicy = (
         "refetchMode must be reset, append, or replace"
       );
     }
+
     if (
       !Predicate.isNumber(publicationBatchSize) ||
       !Number.isSafeInteger(publicationBatchSize) ||
@@ -148,6 +152,7 @@ const prepareStreamPolicy = (
         "publicationBatchSize must be a positive safe integer"
       );
     }
+
     validatePublicationDeadline(publicationMaxWaitMs);
     policy = {
       _tag: "Accumulated",
@@ -160,6 +165,7 @@ const prepareStreamPolicy = (
     validatePublicationDeadline(options["coalesceMs"], "coalesceMs");
     policy = { _tag: "Live", coalesceMs: options["coalesceMs"] };
   }
+
   if (policy._tag === "Live") {
     return {
       policy,
@@ -169,6 +175,7 @@ const prepareStreamPolicy = (
           : { coalesceMs: policy.coalesceMs },
     };
   }
+
   return { policy, history: accumulatedHistory(policy) };
 };
 
@@ -187,16 +194,20 @@ const consumeQueryStream = async <A, Data>(
   reducer: (previous: Data, value: A) => Data
 ): Promise<Data> => {
   const { client, queryKey, signal } = context;
+
   for await (const value of stream) {
     if (signal.aborted) {
       break;
     }
+
     client.setQueryData<Data>(queryKey, (previous) =>
       // oxlint-disable-next-line typescript/prefer-nullish-coalescing
       reducer(previous === undefined ? initialValue : previous, value)
     );
   }
+
   const data = client.getQueryData<Data>(queryKey);
+
   // oxlint-disable-next-line typescript/prefer-nullish-coalescing
   return data === undefined ? initialValue : data;
 };
@@ -208,10 +219,12 @@ const consumeReplacement = async <A>(
 ): Promise<A[]> => {
   const history: A[] = [];
   let start = 0;
+
   for await (const batch of batches) {
     if (signal.aborted) {
       break;
     }
+
     for (const value of batch) {
       if (maxChunks === undefined || history.length < maxChunks) {
         history.push(value);
@@ -221,6 +234,7 @@ const consumeReplacement = async <A>(
       }
     }
   }
+
   if (!signal.aborted) {
     client.setQueryData<A[]>(
       queryKey,
@@ -229,6 +243,7 @@ const consumeReplacement = async <A>(
         : [...history.slice(start), ...history.slice(0, start)]
     );
   }
+
   return client.getQueryData<A[]>(queryKey) ?? [];
 };
 
@@ -241,10 +256,11 @@ const streamQueryIterable = <A>(
     const iterator = source[Symbol.asyncIterator]();
     let closePromise: Promise<IteratorResult<A>> | undefined;
     let emitted = false;
+
     const detach = () => {
-      // oxlint-disable-next-line eslint/no-use-before-define
       signal.removeEventListener("abort", onAbort);
     };
+
     const close = async () => {
       closePromise ??= (async () => {
         try {
@@ -255,17 +271,20 @@ const streamQueryIterable = <A>(
           detach();
         }
       })();
+
       return await closePromise;
     };
+
     const onAbort = () => {
-      // oxlint-disable-next-line promise/prefer-await-to-then
       void Promise.resolve().then(close).catch(detach);
     };
+
     signal.addEventListener("abort", onAbort, { once: true });
 
     return {
       async next() {
         let result: IteratorResult<A>;
+
         if (signal.aborted) {
           result = await close();
         } else {
@@ -276,22 +295,27 @@ const streamQueryIterable = <A>(
             throw error;
           }
         }
+
         if (result.done === true) {
           detach();
+
           if (!emitted && !signal.aborted && onEmpty !== undefined) {
             throw onEmpty();
           }
         } else {
           emitted = true;
         }
+
         return result;
       },
       return: close,
       async throw(cause?: unknown) {
         detach();
+
         if (iterator.throw !== undefined) {
           return await iterator.throw(cause);
         }
+
         await close();
         throw cause;
       },
@@ -321,12 +345,15 @@ const initialLiveState = <TData>({
   initialDataUpdatedAt,
 }: QueryOptions<TData, Error, TData>): Partial<QueryState<TData>> => {
   const data = isInitialDataFunction(initialData) ? initialData() : initialData;
+
   if (data === undefined) {
     return { data, dataUpdatedAt: 0, status: "pending" };
   }
+
   const updatedAt = Predicate.isFunction(initialDataUpdatedAt)
     ? initialDataUpdatedAt()
     : initialDataUpdatedAt;
+
   return { data, dataUpdatedAt: updatedAt ?? Date.now(), status: "success" };
 };
 
@@ -339,6 +366,7 @@ const makeStreamQuery = ({
 }: MakeStreamQueryOptions) => {
   const executionError = (cause: Cause.Cause<unknown>) =>
     errors.execution(operation, cause);
+
   const validateHash = (context: QueryFunctionContext) =>
     validateStreamHash(context, () =>
       errors.config(
@@ -346,6 +374,7 @@ const makeStreamQuery = ({
         "Stream queries require consistent QueryClient hashing"
       )
     );
+
   const guardedStream = (signal: AbortSignal) =>
     Stream.unwrap(
       Effect.gen(function* consumeStream() {
@@ -357,6 +386,7 @@ const makeStreamQuery = ({
         );
         // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
         const pull = yield* Stream.toPull(source).pipe(Scope.provide(scope));
+
         return Stream.fromPull(
           Effect.succeed(
             Effect.uninterruptibleMask((restore) =>
@@ -364,6 +394,7 @@ const makeStreamQuery = ({
               closeScopeOnPullEnd(scope, restore(pull)).pipe(
                 Effect.catchCause((cause) => {
                   const completion = Pull.filterDone(cause);
+
                   if (
                     Result.isFailure(completion) &&
                     (!signal.aborted ||
@@ -371,6 +402,7 @@ const makeStreamQuery = ({
                   ) {
                     return Effect.fail(executionError(completion.failure));
                   }
+
                   // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
                   return Effect.failCause(cause);
                 })
@@ -380,6 +412,7 @@ const makeStreamQuery = ({
         );
       })
     );
+
   const openStream = async <A>(
     stream: Stream.Stream<A, unknown, unknown>,
     signal: AbortSignal,
@@ -389,21 +422,25 @@ const makeStreamQuery = ({
     const exit = await runPromiseExit(Stream.toAsyncIterableEffect(stream), {
       signal,
     });
+
     if (Exit.isFailure(exit)) {
       throw executionError(exit.cause);
     }
+
     return streamQueryIterable(exit.value, signal, onEmpty);
   };
 
   if (policy._tag === "Live") {
     return async (context: QueryFunctionContext) => {
       const query = validateHash(context);
+
       if (query?.isFetched() === true) {
         query.setState({
           ...restartedFetchState,
           ...initialLiveState(query.options),
         });
       }
+
       return await consumeQueryStream(
         context,
         await openStream(
@@ -421,10 +458,12 @@ const makeStreamQuery = ({
 
   const { maxChunks, refetchMode, publicationBatchSize, publicationMaxWaitMs } =
     policy;
+
   return async (context: QueryFunctionContext) => {
     const query = validateHash(context);
     const isRefetch = query?.isFetched() === true;
     const reset = refetchMode === "reset" && isRefetch;
+
     if (reset) {
       query.setState({
         ...restartedFetchState,
@@ -433,6 +472,7 @@ const makeStreamQuery = ({
         status: "pending",
       });
     }
+
     const batches = await openStream(
       streamPublicationBatches(
         guardedStream(context.signal),
@@ -441,11 +481,14 @@ const makeStreamQuery = ({
       ),
       context.signal
     );
+
     if (isRefetch && refetchMode === "replace") {
       return await consumeReplacement(context, batches, maxChunks);
     }
+
     let emitted = false;
     const initialValue: unknown[] = [];
+
     const result = await consumeQueryStream(
       context,
       batches,
@@ -453,12 +496,15 @@ const makeStreamQuery = ({
       (values: unknown[], batch: readonly unknown[]) => {
         const history = reset && !emitted ? [] : values;
         emitted = true;
+
         if (maxChunks === undefined) {
           return [...history, ...batch];
         }
+
         const start = Math.max(0, history.length + batch.length - maxChunks);
         // oxlint-disable-next-line unicorn/no-new-array
         const next = new Array<unknown>(history.length + batch.length - start);
+
         for (
           let index = start;
           index < history.length + batch.length;
@@ -469,26 +515,30 @@ const makeStreamQuery = ({
               ? history[index]
               : batch[index - history.length];
         }
+
         return next;
       }
     );
+
     return reset && !emitted ? [] : result;
   };
 };
 
 export const prepareStream = (
   { errors, stream }: StreamingOperation,
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type
-  options: Record<string, unknown>,
+  options: RuntimeOptions,
   operation: StreamQueryOperation
 ): StreamPreparation => {
   const { sseOptions } = options;
+
   const { policy, history } = prepareStreamPolicy(
     options,
     operation,
     errors.config
   );
+
   const source = stream(sseOptions);
+
   return {
     identity:
       history === undefined && source.identity === undefined

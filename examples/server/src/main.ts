@@ -14,6 +14,7 @@ const serverOptions = {
   port: 3001,
   writeToken: process.env["EXAMPLE_WRITE_TOKEN"],
 } satisfies StartExampleRpcServerOptions;
+
 const developmentLogger = Logger.layer([
   Logger.consolePretty(),
   Logger.tracerLogger,
@@ -23,7 +24,9 @@ const program = Effect.scoped(
   Effect.gen(function* () {
     const server: RunningExampleRpcServer =
       yield* startExampleRpcServer(serverOptions);
+
     yield* Effect.logInfo(`Example RPC server ready at ${server.rpcUrl}`);
+
     return yield* Effect.never;
   })
 );

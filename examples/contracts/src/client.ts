@@ -32,8 +32,10 @@ export const startExampleHttpClient = async <Client, E>(
   fetch?: typeof globalThis.fetch
 ) => {
   const runtime = ManagedRuntime.make(makeExampleFetchLayer(fetch));
+
   try {
     const client = await runtime.runPromise(makeClient);
+
     return { client, runtime };
   } catch (error) {
     await runtime.dispose();
@@ -52,6 +54,7 @@ export const makeExampleRpcClient = Effect.fn(
   const client = yield* RpcClient.make(exampleRpcGroup).pipe(
     Effect.provide(protocolLayer)
   );
+
   const slow: ExampleRpcClient["diagnostics.slow"] = (payload, options) => {
     const operationId = payload.operationId ?? globalThis.crypto.randomUUID();
 
@@ -84,6 +87,7 @@ export const startExampleRpcClient = async (
   const clientScope = await Effect.runPromise(Scope.make());
   const runtime = ManagedRuntime.make(Layer.empty);
   let disposal: Promise<void> | undefined;
+
   const dispose = async () => {
     disposal ??= (async () => {
       try {
@@ -100,8 +104,10 @@ export const startExampleRpcClient = async (
             }
           );
         }
+
         throw error;
       }
+
       await Effect.runPromise(Scope.close(clientScope, Exit.void));
     })();
     await disposal;
@@ -111,6 +117,7 @@ export const startExampleRpcClient = async (
     const client = await runtime.runPromise(
       makeExampleRpcClient(rpcUrl, fetch).pipe(Scope.provide(clientScope))
     );
+
     return {
       client,
       dispose,
@@ -128,6 +135,7 @@ export const startExampleRpcClient = async (
         }
       );
     }
+
     throw error;
   }
 };

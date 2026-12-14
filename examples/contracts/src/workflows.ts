@@ -7,43 +7,18 @@ import {
   HttpApiSchema,
 } from "effect/http-api";
 
+import { Document } from "./document.ts";
+import { FeedDisconnected } from "./feed-disconnected.ts";
 import { ExampleHttpAuthorization } from "./http-api.ts";
-
-export class Document extends Schema.Class<
-  Document,
-  { readonly brand: unique symbol }
->("Document")({
-  title: Schema.String,
-  revision: Schema.Int,
-}) {}
-
-export class RevisionConflict extends Schema.TaggedError<
-  RevisionConflict,
-  { readonly brand: unique symbol }
->()("RevisionConflict", {
-  currentEtag: Schema.String,
-}) {}
-
-export class TitleRejected extends Schema.TaggedError<
-  TitleRejected,
-  { readonly brand: unique symbol }
->()("TitleRejected", {
-  message: Schema.String,
-}) {}
-
-export class FeedDisconnected extends Schema.TaggedError<
-  FeedDisconnected,
-  { readonly brand: unique symbol }
->()("FeedDisconnected", {}) {}
-export class ReplayExpired extends Schema.TaggedError<
-  ReplayExpired,
-  { readonly brand: unique symbol }
->()("ReplayExpired", {}) {}
+import { ReplayExpired } from "./replay-expired.ts";
+import { RevisionConflict } from "./revision-conflict.ts";
+import { TitleRejected } from "./title-rejected.ts";
 
 export const FeedEvent = Schema.Struct({
   sequence: Schema.Int,
   message: Schema.String,
 });
+
 export const FeedScenario = Schema.Literals([
   "normal",
   "disconnect",
@@ -59,6 +34,7 @@ export class Reading extends Schema.Class<
   observedAt: Schema.DateFromString,
   value: Schema.Int,
 }) {}
+
 export const Room = Schema.Literals(["lab", "office"]);
 const Readings = Schema.Struct({ readings: Schema.Array(Reading) });
 
@@ -67,6 +43,7 @@ export const uploadLimits = {
   maxFieldSize: "4 KiB",
   maxParts: 2,
 } as const;
+
 export const UploadPayload = Schema.Struct({
   title: Schema.String,
   file: Multipart.SingleFileSchema,

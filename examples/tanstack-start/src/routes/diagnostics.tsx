@@ -11,11 +11,13 @@ import { PageLayout, Panel } from "../components/page-layout.tsx";
 
 const DiagnosticsPage = () => {
   const application = Route.useRouteContext();
+
   const declaredFailure = useMutation(
     application.rpcQuery.diagnostics.fail.mutationOptions({
       rpcOptions: { headers: { "x-request-source": "diagnostics-panel" } },
     })
   );
+
   const slowQuery = useSlowQueryCancellation(application);
   const cancellationMessage = describeSlowQueryCancellation(slowQuery.state);
 

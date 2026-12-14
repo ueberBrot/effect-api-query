@@ -60,15 +60,22 @@ interface ProvenanceVerificationInput {
   readonly tarball: Buffer;
 }
 
+const isMetadataObject = (value: unknown): value is object =>
+  typeof value === "object" && value !== null;
+
+const isMetadataString = (value: unknown): value is string =>
+  typeof value === "string";
+
 // oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns
 const field = (value: unknown, ...path: readonly string[]): unknown => {
   let current = value;
+
   for (const key of path) {
-    current =
-      typeof current === "object" && current !== null
-        ? Object.getOwnPropertyDescriptor(current, key)?.value
-        : undefined;
+    current = isMetadataObject(current)
+      ? Object.getOwnPropertyDescriptor(current, key)?.value
+      : undefined;
   }
+
   return current;
 };
 
@@ -76,6 +83,7 @@ const validateRevision = (revision: string): string => {
   if (!shaPattern.test(revision)) {
     throw new Error("A full lowercase commit SHA is required.");
   }
+
   return revision;
 };
 
@@ -105,9 +113,11 @@ const readMainFirstParents = (
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "");
+
   if (commits.length === 0) {
     throw new Error("Could not resolve the protected main branch history.");
   }
+
   return new Set(commits.map((commit) => validateRevision(commit)));
 };
 
@@ -117,27 +127,34 @@ const publishedRootVersion = (
 ): string => {
   const { version } = parseManifest(manifest);
   const parsed: unknown = JSON.parse(publishedPackages);
+
   if (!Array.isArray(parsed)) {
     throw new TypeError("Changesets must report the published packages.");
   }
+
   const packages: readonly unknown[] = parsed;
+
   const roots = packages.filter(
     (entry) => field(entry, "name") === packageName
   );
+
   if (roots.length !== 1 || field(roots[0], "version") !== version) {
     throw new Error("Changesets did not publish this root package version.");
   }
+
   return version;
 };
 
 const parseIntegritySha512 = (integrity: string): string => {
   const match = integrityPattern.exec(integrity);
   const digest = match?.groups?.["digest"];
+
   if (digest === undefined) {
     throw new Error(
       "npm metadata must identify this repository's released package."
     );
   }
+
   return Buffer.from(digest, "base64").toString("hex");
 };
 
@@ -147,28 +164,36 @@ const validateRegistryMetadata = (
   json: string
 ): string => {
   const metadata = parseManifest(json);
+
   if (metadata.version !== version) {
     throw new Error("npm returned a different package version.");
   }
+
   const integrity = field(metadata, "dist", "integrity");
+
   if (
     field(metadata, "_id") !== `${packageName}@${version}` ||
     field(metadata, "repository", "url") !== repository ||
-    typeof integrity !== "string" ||
+    !isMetadataString(integrity) ||
     field(metadata, "dist", "tarball") !== expectedTarballUrl(version)
   ) {
     throw new Error(
       "npm metadata must identify this repository's released package."
     );
   }
+
   const expectedSha512 = parseIntegritySha512(integrity);
+
   if ("gitHead" in metadata) {
     const { gitHead } = metadata;
-    if (typeof gitHead !== "string" || validateRevision(gitHead) !== revision) {
+
+    if (!isMetadataString(gitHead) || validateRevision(gitHead) !== revision) {
       throw new Error("npm gitHead does not match the release tag.");
     }
   }
+
   const attestations = field(metadata, "dist", "attestations");
+
   if (
     field(attestations, "url") !== expectedAttestationsUrl(version) ||
     field(attestations, "provenance", "predicateType") !== slsaPredicateType
@@ -177,28 +202,31 @@ const validateRegistryMetadata = (
       "npm metadata lacks verifiable SLSA provenance for this release."
     );
   }
+
   return expectedSha512;
 };
 
 const extractSlsaBundleJson = (attestationsJson: string): string => {
   const attestations = field(JSON.parse(attestationsJson), "attestations");
+
   if (!Array.isArray(attestations)) {
     throw new TypeError("npm provenance response must include attestations.");
   }
+
   const entries: readonly unknown[] = attestations;
+
   const slsaEntries = entries.filter(
     (entry) => field(entry, "predicateType") === slsaPredicateType
   );
+
   const bundle = field(slsaEntries[0], "bundle");
-  if (
-    slsaEntries.length !== 1 ||
-    typeof bundle !== "object" ||
-    bundle === null
-  ) {
+
+  if (slsaEntries.length !== 1 || !isMetadataObject(bundle)) {
     throw new Error(
       "npm provenance must contain a single SLSA v1 attestation bundle."
     );
   }
+
   return JSON.stringify(bundle);
 };
 
@@ -208,23 +236,30 @@ const verifyVerifiedStatementSubject = (
   expectedSha512: string
 ): void => {
   const parsed: unknown = JSON.parse(ghOutputJson);
+
   if (!Array.isArray(parsed) || parsed.length === 0) {
     throw new Error("gh attestation verify returned no verified attestations.");
   }
+
   const expectedPurl = `pkg:npm/${purlPackageName}@${version}`;
   const results: readonly unknown[] = parsed;
+
   const hasMatchingSubject = results.some((entry) => {
     const subjects = field(entry, "verificationResult", "statement", "subject");
+
     if (!Array.isArray(subjects)) {
       return false;
     }
+
     const candidates: readonly unknown[] = subjects;
+
     return candidates.some(
       (subject) =>
         field(subject, "name") === expectedPurl &&
         field(subject, "digest", "sha512") === expectedSha512
     );
   });
+
   if (!hasMatchingSubject) {
     throw new Error(
       "Verified npm provenance subject does not match the published package artifact."
@@ -237,15 +272,19 @@ const verifySlsaAttestation = (
   runCommand: (command: "git" | "gh", args: readonly string[]) => string
 ): void => {
   const actualSha512 = createHash("sha512").update(input.tarball).digest("hex");
+
   if (actualSha512 !== input.expectedSha512) {
     throw new Error("Downloaded npm tarball does not match dist.integrity.");
   }
+
   const workDir = mkdtempSync(nodePath.join(tmpdir(), "docs-provenance-"));
+
   try {
     const tarballPath = nodePath.join(workDir, "package.tgz");
     const bundlePath = nodePath.join(workDir, "bundle.json");
     writeFileSync(tarballPath, input.tarball);
     writeFileSync(bundlePath, input.bundleJson, "utf-8");
+
     const output = runCommand("gh", [
       "attestation",
       "verify",
@@ -270,6 +309,7 @@ const verifySlsaAttestation = (
       "--format",
       "json",
     ]);
+
     verifyVerifiedStatementSubject(output, input.version, input.expectedSha512);
   } finally {
     rmSync(workDir, { recursive: true, force: true });
@@ -278,6 +318,7 @@ const verifySlsaAttestation = (
 
 const permittedDocumentationPath = (path: string): boolean => {
   const basename = path.slice(path.lastIndexOf("/") + 1);
+
   if (
     /^(?:package\.json|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.(?:yaml|yml)|pnpm-workspace\.(?:yaml|yml)|yarn\.lock|bun\.lockb?)$/u.test(
       basename
@@ -285,6 +326,7 @@ const permittedDocumentationPath = (path: string): boolean => {
   ) {
     return false;
   }
+
   return (
     /^apps\/docs\/(?:src|public)\/.+$/u.test(path) ||
     path === "apps/docs/astro.config.mts" ||
@@ -300,27 +342,36 @@ const readBoundedResponse = async (
   oversizedMessage: string
 ): Promise<Buffer> => {
   const declaredLength = response.headers.get("content-length");
+
   if (declaredLength !== null && Number(declaredLength) > maxBytes) {
     await response.body?.cancel();
     throw new Error(oversizedMessage);
   }
+
   if (response.body === null) {
     const bytes = Buffer.from(await response.arrayBuffer());
+
     if (bytes.length > maxBytes) {
       throw new Error(oversizedMessage);
     }
+
     return bytes;
   }
+
   const chunks: Buffer[] = [];
   let total = 0;
+
   for await (const chunk of response.body) {
     const buffer = Buffer.from(chunk);
     total += buffer.byteLength;
+
     if (total > maxBytes) {
       throw new Error(oversizedMessage);
     }
+
     chunks.push(buffer);
   }
+
   return Buffer.concat(chunks, total);
 };
 
@@ -335,10 +386,12 @@ const fetchRegistryBytes = async (
     redirect: "error",
     signal: AbortSignal.timeout(15_000),
   });
+
   if (!response.ok) {
     await response.body?.cancel();
     throw new Error(unavailableMessage);
   }
+
   return readBoundedResponse(response, maxBytes, oversizedMessage);
 };
 
@@ -349,13 +402,16 @@ const resolveDocsRefRevision = (
   mainFirstParents: ReadonlySet<string>
 ): string => {
   let ref = docsRef;
+
   if (!shaPattern.test(ref)) {
     if (ref.length > 255 || !/^[\da-zA-Z_][\da-zA-Z_./-]*$/u.test(ref)) {
       throw new Error("docs-ref must be a branch name or a full commit SHA.");
     }
+
     readGit(["check-ref-format", `refs/heads/${ref}`]);
     ref = `refs/remotes/origin/${ref}`;
   }
+
   const revision = validateRevision(
     readGit([
       "rev-parse",
@@ -364,17 +420,20 @@ const resolveDocsRefRevision = (
       `${ref}^{commit}`,
     ]).trim()
   );
+
   assertAncestor(
     readGit,
     release,
     revision,
     "The released commit must be an ancestor of docs-ref."
   );
+
   if (!mainFirstParents.has(revision)) {
     throw new Error(
       "docs-ref must be on the protected main branch's first-parent history."
     );
   }
+
   const changes = readGit([
     "diff",
     "--name-only",
@@ -386,11 +445,13 @@ const resolveDocsRefRevision = (
   ])
     .split("\0")
     .filter((path) => path !== "");
+
   if (changes.some((path) => !permittedDocumentationPath(path))) {
     throw new Error(
       "docs-ref changes files outside the documentation allowlist."
     );
   }
+
   return revision;
 };
 
@@ -402,6 +463,7 @@ const resolveManualDocsRelease = async (
 ) => {
   validateVersion(version);
   const readGit = (args: readonly string[]) => runCommand("git", args);
+
   const metadataBytes = await fetchRegistryBytes(
     fetchImpl,
     `https://registry.npmjs.org/${encodedPackageName}/${version}`,
@@ -409,6 +471,7 @@ const resolveManualDocsRelease = async (
     "The exact package version is unavailable from npm.",
     "npm returned oversized package metadata."
   );
+
   const attestationsBytes = await fetchRegistryBytes(
     fetchImpl,
     expectedAttestationsUrl(version),
@@ -416,6 +479,7 @@ const resolveManualDocsRelease = async (
     "npm provenance attestations are unavailable for this package version.",
     "npm returned oversized provenance attestations."
   );
+
   const tarball = await fetchRegistryBytes(
     fetchImpl,
     expectedTarballUrl(version),
@@ -423,6 +487,7 @@ const resolveManualDocsRelease = async (
     "The exact package tarball is unavailable from npm.",
     "npm returned an oversized package tarball."
   );
+
   const release = validateRevision(
     readGit([
       "rev-parse",
@@ -430,32 +495,38 @@ const resolveManualDocsRelease = async (
       `refs/tags/${packageName}@${version}^{commit}`,
     ]).trim()
   );
+
   const expectedSha512 = validateRegistryMetadata(
     version,
     release,
     metadataBytes.toString("utf-8")
   );
+
   const bundleJson = extractSlsaBundleJson(attestationsBytes.toString("utf-8"));
   verifySlsaAttestation(
     { version, revision: release, expectedSha512, bundleJson, tarball },
     runCommand
   );
   const mainFirstParents = readMainFirstParents(readGit);
+
   if (!mainFirstParents.has(release)) {
     throw new Error(
       "The release commit must be on the protected main branch's first-parent history."
     );
   }
+
   if (
     parseManifest(readGit(["show", `${release}:package.json`])).version !==
     version
   ) {
     throw new Error("The release tag's root package does not match npm.");
   }
+
   const revision =
     docsRef === ""
       ? release
       : resolveDocsRefRevision(readGit, release, docsRef, mainFirstParents);
+
   const tree = readGit([
     "ls-tree",
     "-r",
@@ -466,11 +537,13 @@ const resolveManualDocsRelease = async (
     "tests/tooling/docs-examples.test.ts",
     "tests/types",
   ]).split("\0");
+
   if (
     tree.some((entry) => entry !== "" && !/^100(?:644|755) blob /u.test(entry))
   ) {
     throw new Error("Documentation trees must contain regular files only.");
   }
+
   if (
     docsRef === "" &&
     !tree.some((entry) =>
@@ -481,6 +554,7 @@ const resolveManualDocsRelease = async (
       "The released documentation lacks static version metadata. Supply docs-ref with a docs-only correction that emits package-version.json and displays the built package version."
     );
   }
+
   if (
     parseManifest(readGit(["show", `${revision}:package.json`])).version !==
     version
@@ -489,6 +563,7 @@ const resolveManualDocsRelease = async (
       "The documentation revision's root package does not match npm."
     );
   }
+
   return { revision, version };
 };
 
@@ -497,6 +572,7 @@ export const resolveDocsRelease = async (
   adapters: DocsReleaseAdapters = {}
 ) => {
   const artifact = env.BUILD_ARTIFACT ?? "";
+
   if (artifact === "") {
     return resolveManualDocsRelease(
       env.DOCS_VERSION ?? "",
@@ -505,6 +581,7 @@ export const resolveDocsRelease = async (
       adapters.runCommand ?? capture
     );
   }
+
   if (
     artifact !== "documentation-build" ||
     env.GITHUB_EVENT_NAME !== "push" ||
@@ -514,8 +591,10 @@ export const resolveDocsRelease = async (
       "Automatic documentation must use the release run's CI artifact."
     );
   }
+
   const readManifest =
     adapters.readManifest ?? (() => readFileSync("package.json", "utf-8"));
+
   return {
     revision: validateRevision(env.GITHUB_SHA ?? ""),
     version: publishedRootVersion(readManifest(), env.PUBLISHED_PACKAGES ?? ""),
@@ -525,9 +604,11 @@ export const resolveDocsRelease = async (
 if (import.meta.main) {
   const release = await resolveDocsRelease(process.env);
   const output = process.env["GITHUB_OUTPUT"];
+
   if (output === undefined || output === "") {
     throw new Error("GITHUB_OUTPUT is required.");
   }
+
   appendFileSync(
     output,
     `revision=${release.revision}\nversion=${release.version}\n`

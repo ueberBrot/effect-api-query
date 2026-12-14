@@ -88,10 +88,13 @@ export const entryKey = <const View extends QueryKey>(
   policy: readonly JsonValue[]
 ): View | readonly [...View, ...JsonValue[]] => {
   const slots: readonly JsonValue[] = [...input, ...policy];
+
   if (slots.length === 0) {
     return view;
   }
+
   const key: readonly [...View, ...JsonValue[]] = [...view, ...slots];
+
   return Object.freeze(key);
 };
 
@@ -115,6 +118,7 @@ export const generatedViewKeyLimit = (prefix: QueryKey): number => {
   const [namespace, adapter] = prefix;
   const shortestLength = shortestViewKeyLengths.get(adapter);
   const slots = trailingSlots.get(prefix.at(-1));
+
   if (
     !Predicate.isString(namespace) ||
     !namespace.startsWith(keyVersion) ||
@@ -126,5 +130,6 @@ export const generatedViewKeyLimit = (prefix: QueryKey): number => {
   ) {
     return Number.POSITIVE_INFINITY;
   }
+
   return prefix.length + slots;
 };

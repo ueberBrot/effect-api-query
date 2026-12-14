@@ -37,23 +37,28 @@ const digestGeneratedPatch = async (
     [...diff, base, "--", ".", ":(exclude).intent/review-state.json"],
     { ...options, stdio: ["ignore", "pipe", "inherit"] }
   );
+
   const hash = createHash("sha256");
   await Promise.all([once(child, "close"), pipeline(child.stdout, hash)]);
   ok(
     child.exitCode === 0,
     `git diff failed (${child.signalCode ?? `exit ${child.exitCode}`}).`
   );
+
   return hash.digest("hex");
 };
 
 const linkNodeModules = (sourceDir: string, targetDir: string) => {
   mkdirSync(targetDir);
+
   for (const entry of readdirSync(sourceDir)) {
     const sourceEntry = nodePath.join(sourceDir, entry);
+
     const type =
       statSync(sourceEntry, { throwIfNoEntry: false })?.isDirectory() === true
         ? "junction"
         : "file";
+
     symlinkSync(sourceEntry, nodePath.join(targetDir, entry), type);
   }
 };
@@ -73,13 +78,17 @@ export const withVersioningCheckout = async (
     "GIT_NOGLOB_PATHSPECS",
     "GIT_ICASE_PATHSPECS",
   ]);
+
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !gitLocalVariables.has(name))
   );
+
   const cwd = capture("git", ["rev-parse", "--show-toplevel"], {
     env,
   }).replace(/\r?\n$/u, "");
+
   const git = (...args: string[]) => capture("git", args, { cwd, env });
+
   const assertClean = () => {
     ok(
       !git("status", "--porcelain", "--untracked-files=all").trim(),
@@ -89,13 +98,16 @@ export const withVersioningCheckout = async (
 
   assertClean();
   const base = git("rev-parse", "HEAD").trim();
+
   const directory = mkdtempSync(
     nodePath.join(tmpdir(), "versioning-checkout-")
   );
+
   const worktree = nodePath.join(directory, "checkout");
   const patch = nodePath.join(directory, "release.patch");
   const paths = nodePath.join(directory, "release-paths");
   const options = { cwd: worktree, env };
+
   try {
     git(
       "-c",
@@ -108,6 +120,7 @@ export const withVersioningCheckout = async (
       base
     );
     const linkedNodeModules = nodePath.join(worktree, "node_modules");
+
     try {
       linkNodeModules(nodePath.join(cwd, "node_modules"), linkedNodeModules);
       await generate({
@@ -127,9 +140,11 @@ export const withVersioningCheckout = async (
       "The original checkout changed HEAD during versioning."
     );
     assertClean();
+
     if (statSync(patch).size > 0) {
       const apply = ["--whitespace=nowarn", patch];
       run("git", ["apply", "--check", ...apply], { cwd, env });
+
       const candidate = {
         cwd,
         env: {
@@ -137,8 +152,10 @@ export const withVersioningCheckout = async (
           GIT_INDEX_FILE: nodePath.join(directory, "candidate-index"),
         },
       };
+
       run("git", ["read-tree", base], candidate);
       run("git", ["apply", "--cached", ...apply], candidate);
+
       try {
         run("git", ["apply", ...apply], { cwd, env });
       } catch (error) {
@@ -148,9 +165,11 @@ export const withVersioningCheckout = async (
             "The original checkout changed HEAD during patch application."
           );
           const list = ["diff", "--no-renames", "--name-only", "-z"];
+
           const differsFromCandidate = new Set(
             capture("git", list, candidate).split("\0")
           );
+
           const generatedPaths = capture(
             "git",
             [...list, "--cached", base],
@@ -158,6 +177,7 @@ export const withVersioningCheckout = async (
           )
             .split("\0")
             .filter(Boolean);
+
           const recreatedPaths = new Set(
             capture(
               "git",
@@ -173,10 +193,12 @@ export const withVersioningCheckout = async (
                   }) !== undefined
               )
           );
+
           const appliedPaths = generatedPaths.filter(
             (path) =>
               !differsFromCandidate.has(path) && !recreatedPaths.has(path)
           );
+
           if (appliedPaths.length > 0) {
             writeFileSync(paths, `${appliedPaths.join("\0")}\0`);
             run(
@@ -192,6 +214,7 @@ export const withVersioningCheckout = async (
               { cwd, env }
             );
           }
+
           ok(
             !git(...list, base)
               .split("\0")
@@ -205,6 +228,7 @@ export const withVersioningCheckout = async (
             { cause: restoreError }
           );
         }
+
         throw error;
       }
     }

@@ -28,10 +28,12 @@ import { makeStubHttpClient } from "../fixtures/http-client";
 import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache.ts";
 
 const Record = Schema.Struct({ id: Schema.FiniteFromString });
+
 class RecordScale extends Context.Service<
   RecordScale,
   { readonly factor: number }
 >()("Ndjson/RecordScale") {}
+
 const api = HttpApi.make("ndjson-views").add(
   HttpApiGroup.make("records").add(
     HttpApiEndpoint.get("watch", "/watch", {
@@ -57,6 +59,7 @@ const ndjson = (chunks: readonly string[], headers = {}) =>
         for (const chunk of chunks) {
           controller.enqueue(new TextEncoder().encode(chunk));
         }
+
         controller.close();
       },
     }),
@@ -77,6 +80,7 @@ it.effect(
           })
         )
       );
+
       const serviceApi = HttpApi.make("ndjson-services").add(
         HttpApiGroup.make("records").add(
           HttpApiEndpoint.get("watch", "/watch", {
@@ -89,9 +93,11 @@ it.effect(
           })
         )
       );
+
       const client = yield* makeStubHttpClient(serviceApi, () =>
         ndjson(['{"id":"2"}\n'], { "x-version": "4" })
       );
+
       const http = createHttpApiQueryUtils(serviceApi, {
         client,
         keyPrefix: ["services"],
@@ -99,6 +105,7 @@ it.effect(
           Context.make(RecordScale, { factor: 3 })
         ),
       });
+
       const queryClient = yield* makeQueryClient();
       expect(
         yield* Effect.promise(
@@ -118,10 +125,12 @@ it.effect("preserves decoded NDJSON header wrappers in both views", () =>
     const client = yield* makeStubHttpClient(api, () =>
       ndjson(['{"id":"1"}\n', '{"id":"2"}\n'], { "x-version": "4" })
     );
+
     const http = createHttpApiQueryUtils(api, {
       client,
       keyPrefix: ["headers"],
     });
+
     const queryClient = yield* makeQueryClient();
     expect(
       yield* Effect.promise(
@@ -169,14 +178,18 @@ describe.each(
         const client = yield* makeStubHttpClient(api, () =>
           ndjson(['{"id":"1"}\n', '{"id":"2"}\n', body])
         );
+
         const http = createHttpApiQueryUtils(api, {
           client,
           keyPrefix: ["decode", view, tag],
         });
+
         const input = { query: { channel: "news" } };
+
         const queryClient = yield* makeQueryClient({
           defaultOptions: { queries: { retry: false } },
         });
+
         const options =
           view === "live"
             ? http.records.watch.liveOptions({ input })
@@ -185,6 +198,7 @@ describe.each(
                 maxChunks: 2,
                 publicationBatchSize: 3,
               });
+
         const error = yield* Effect.promise(
           async () =>
             await captureFailure(
@@ -199,15 +213,18 @@ describe.each(
                   )
             )
         );
+
         expect(error).toMatchObject({
           _tag: "EffectHttpApiQueryError",
           apiId: "ndjson-views",
           endpoint: "watch",
           operation: view,
         });
+
         if (!isEffectHttpApiQueryError(error)) {
           throw new TypeError("Expected an HTTP execution error");
         }
+
         expect(error.cause.reasons[0]).toMatchObject({
           _tag: "Fail",
           error: { _tag: tag },
@@ -225,13 +242,16 @@ it.effect(
   () =>
     Effect.gen(function* completeEmptyNdjson() {
       const client = yield* makeStubHttpClient(api, () => ndjson([]));
+
       const http = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["empty"],
       });
+
       const queryClient = yield* makeQueryClient({
         defaultOptions: { queries: { retry: false } },
       });
+
       const input = { query: { channel: "empty" } };
       expect(
         yield* Effect.promise(
@@ -241,12 +261,14 @@ it.effect(
             )
         )
       ).toStrictEqual([]);
+
       const error = yield* Effect.promise(
         async () =>
           await captureFailure(
             queryClient.query(http.records.watch.liveOptions({ input }))
           )
       );
+
       expect(error).toMatchObject({
         _tag: "EffectHttpApiQueryEmptyStreamError",
         apiId: "ndjson-views",
@@ -260,12 +282,15 @@ it.effect(
 it.effect("appends bounded NDJSON history through native QueryClient", () =>
   Effect.gen(function* retainNdjsonHistory() {
     let calls = 0;
+
     const client = yield* makeStubHttpClient(api, () => {
       calls += 1;
+
       return ndjson(
         calls === 1 ? ['{"id":"1"}\n{"id":"2"}\n'] : ['{"id":"3"}\n']
       );
     });
+
     const http = configureUtils(
       createHttpApiQueryUtils(api, { client, keyPrefix: ["retention"] }),
       {
@@ -276,20 +301,24 @@ it.effect("appends bounded NDJSON history through native QueryClient", () =>
         },
       }
     );
+
     const input = { query: { channel: "news" } };
     const options = http.records.watch.streamedOptions({ input });
     const queryClient = yield* makeQueryClient();
     const publications: unknown[] = [];
     yield* Effect.promise(async () => await queryClient.query(options));
+
     const stop = queryClient.getQueryCache().subscribe((event) => {
       if (event.type === "updated" && event.action.type === "success") {
         publications.push(event.query.state.data);
       }
     });
+
     try {
       const result = yield* Effect.promise(
         async () => await queryClient.query(options)
       );
+
       const expected = [{ id: 2 }, { id: 3 }];
       expect(result).toStrictEqual(expected);
       expect(
@@ -315,6 +344,7 @@ describe.each(
       const finalized = yield* Deferred.make<boolean>();
       const aborted = yield* Deferred.make<boolean>();
       let transportSignal: AbortSignal | undefined;
+
       const client = yield* makeStubHttpClient(api, (_request, signal) => {
         transportSignal = signal;
         signal.addEventListener(
@@ -324,6 +354,7 @@ describe.each(
           },
           { once: true }
         );
+
         return new Response(
           new ReadableStream<Uint8Array>({
             start(controller) {
@@ -338,23 +369,30 @@ describe.each(
           { headers: { "content-type": "application/x-ndjson" } }
         );
       });
+
       const http = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["cleanup", view, mode],
       });
+
       const input = { query: { channel: "news" } };
       const liveOptions = http.records.watch.liveOptions({ input });
+
       const streamedOptions = http.records.watch.streamedOptions({
         input,
         maxChunks: 2,
       });
+
       const queryKey =
         view === "live" ? liveOptions.queryKey : streamedOptions.queryKey;
+
       const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false } },
       });
+
       let settled = false;
       let execution: Promise<unknown>;
+
       if (mode === "snapshot") {
         execution =
           view === "live"
@@ -366,25 +404,32 @@ describe.each(
             ? queryClient.query(liveOptions)
             : queryClient.query(streamedOptions);
       }
+
       const pending = execution.then((data) => {
         settled = true;
+
         return data;
       });
+
       try {
         yield* waitForQueryState(
           queryClient,
           () => queryClient.getQueryState(queryKey)?.status === "success"
         );
+
         if (mode === "cancel") {
           yield* Effect.promise(async () => {
             await queryClient.cancelQueries({ queryKey, exact: true });
           });
         }
+
         yield* Deferred.await(closing);
         expect(Deferred.isDoneUnsafe(finalized)).toBe(false);
+
         if (mode === "snapshot") {
           expect(settled).toBe(false);
         }
+
         yield* Deferred.succeed(release, true);
         yield* Deferred.await(finalized);
         expect(yield* Effect.promise(async () => await pending)).toStrictEqual(
@@ -402,18 +447,22 @@ describe.each(
     })
   );
 });
+
 it.effect("caches decoded NDJSON records in accumulated and live views", () =>
   Effect.gen(function* cacheDecodedNdjson() {
     const client = yield* makeStubHttpClient(api, () =>
       ndjson(['{"id":"1"}\n{"i', 'd":"2"}\n\n{"id":"3"}'])
     );
+
     const http = createHttpApiQueryUtils(api, {
       client,
       keyPrefix: ["ndjson"],
     });
+
     const queryClient = yield* makeQueryClient({
       defaultOptions: { queries: { retry: false } },
     });
+
     const input = { query: { channel: "news" } };
     expect(
       yield* Effect.promise(
@@ -453,17 +502,22 @@ it.effect(
       const client = yield* makeStubHttpClient(api, () =>
         ndjson(['{"id":"1"}\n{"id":"2"}\n{"id":"3"}\n'])
       );
+
       const http = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["coalesced"],
       });
+
       const leaf = http.records.watch;
+
       const configured = configureUtils(leaf, {
         live: { coalesceMs: 1000 },
       });
+
       const input = { query: { channel: "news" } };
       const queryClient = new QueryClient();
       const publications: unknown[] = [];
+
       const stop = queryClient.getQueryCache().subscribe((event) => {
         if (
           event.type === "updated" &&
@@ -473,11 +527,14 @@ it.effect(
           publications.push(event.query.state.data);
         }
       });
+
       try {
         const options = configured.liveOptions({ input });
+
         const result = yield* Effect.promise(
           async () => await queryClient.query(options)
         );
+
         expect({
           key: options.queryKey,
           configuredKey: configured.liveKey({ input }),
@@ -494,9 +551,11 @@ it.effect(
         expect(options.queryKey).not.toStrictEqual(leaf.liveKey({ input }));
         publications.length = 0;
         const local = configured.liveOptions({ input, coalesceMs: undefined });
+
         const localResult = yield* Effect.promise(
           async () => await queryClient.query(local)
         );
+
         expect({
           key: local.queryKey,
           configuredKey: configured.liveKey({ input, coalesceMs: undefined }),

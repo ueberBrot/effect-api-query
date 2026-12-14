@@ -25,9 +25,11 @@ export const dehydrateQueries = async (
       query.state.fetchFailureReason === null &&
       registry.matches(query.queryKey),
   });
+
   const queries = await Effect.runPromise(
     registry.encodeQueries(snapshot.queries)
   );
+
   return { ...snapshot, queries };
 };
 
@@ -43,6 +45,7 @@ export const hydrateQueries = async (
   const queries = await Effect.runPromise(
     registry.decodeQueries(state.queries)
   );
+
   hydrate(
     queryClient,
     { ...state, queries },

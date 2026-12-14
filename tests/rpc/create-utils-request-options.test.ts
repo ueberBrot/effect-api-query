@@ -32,24 +32,31 @@ it.effect(
           { headers }: { readonly headers: Headers.Headers }
         ) => Stream.succeed(headers["x-request-id"] ?? "missing"),
       });
+
       const requests: unknown[] = [];
+
       const client: typeof readyClient = (tag, payload, options) => {
         requests.push(options);
+
         return readyClient(tag, payload, options);
       };
+
       const utils = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["requests"],
       });
+
       const rpcOptions = {
         headers: { "x-request-id": "query" },
         context: Context.empty(),
       } satisfies UnaryRpcOptions;
+
       const options = utils.read.queryOptions({
         input: { page: 0 },
         rpcOptions,
         staleTime: 0,
       });
+
       const queryClient = new QueryClient();
       expect(
         yield* Effect.promise(async () => await queryClient.query(options))
@@ -79,19 +86,25 @@ const makeExecutionFixture = Effect.fnUntraced(
         { headers }: { readonly headers: Headers.Headers }
       ) => Stream.succeed(headers["x-request-id"] ?? "missing"),
     });
+
     const rpcOptions = {
       context: Context.make(RequestId, "local-context"),
       headers: { "x-request-id": "pages" },
     };
+
     const requests: unknown[] = [];
+
     const client: typeof readyClient = (tag, payload, options) => {
       requests.push(options);
+
       return readyClient(tag, payload, options);
     };
+
     const utils = createRpcQueryUtils(group, {
       client,
       keyPrefix: ["requests"],
     });
+
     return { queryClient: new QueryClient(), requests, rpcOptions, utils };
   }
 );
@@ -100,12 +113,14 @@ it.effect("forwards static request options to every infinite page", () =>
   Effect.gen(function* forwardInfinitePageRequestOptions() {
     const { queryClient, requests, rpcOptions, utils } =
       yield* makeExecutionFixture();
+
     const infinite = utils.read.infiniteOptions({
       input: (page: number) => ({ page }),
       initialPageParam: 0,
       getNextPageParam: (_last, _all, page) => page + 1,
       rpcOptions,
     });
+
     expect(
       yield* Effect.promise(
         async () => await queryClient.infiniteQuery({ ...infinite, pages: 2 })
@@ -121,6 +136,7 @@ it.effect("forwards static request options to every mutation", () =>
   Effect.gen(function* forwardMutationRequestOptions() {
     const { queryClient, requests, rpcOptions, utils } =
       yield* makeExecutionFixture();
+
     const mutation = utils.read.mutationOptions({ rpcOptions });
     const observer = new MutationObserver(queryClient, mutation);
     expect(
@@ -150,19 +166,23 @@ it.effect("forwards static request options to both stream views", () =>
   Effect.gen(function* forwardStreamRequestOptions() {
     const { queryClient, requests, rpcOptions, utils } =
       yield* makeExecutionFixture();
+
     const streamOptions = {
       ...rpcOptions,
       streamBufferSize: 3,
     } satisfies StreamingRpcOptions;
+
     const streamed = utils.watch.streamedOptions({
       maxChunks: "unbounded",
       input: { page: 0 },
       rpcOptions: streamOptions,
     });
+
     const live = utils.watch.liveOptions({
       input: { page: 0 },
       rpcOptions: streamOptions,
     });
+
     expect(
       yield* Effect.promise(async () => await queryClient.query(streamed))
     ).toStrictEqual(["pages"]);
@@ -170,9 +190,11 @@ it.effect("forwards static request options to both stream views", () =>
       yield* Effect.promise(async () => await queryClient.query(live))
     ).toBe("pages");
     expect(requests).toStrictEqual([streamOptions, streamOptions]);
+
     for (const options of [streamed, live]) {
       expect(options).not.toHaveProperty("rpcOptions");
     }
+
     expect(Context.get(rpcOptions.context, RequestId)).toBe("local-context");
   })
 );
@@ -181,7 +203,9 @@ it.effect("consumes request options when skipping every query view", () =>
   Effect.gen(function* consumeSkippedRequestOptions() {
     const { queryClient, requests, rpcOptions, utils } =
       yield* makeExecutionFixture();
+
     const streamOptions = { ...rpcOptions, streamBufferSize: 3 };
+
     const skipped = [
       utils.read.queryOptions({ input: skipToken, rpcOptions }),
       utils.read.infiniteOptions({
@@ -197,10 +221,12 @@ it.effect("consumes request options when skipping every query view", () =>
       }),
       utils.watch.liveOptions({ input: skipToken, rpcOptions: streamOptions }),
     ];
+
     for (const options of skipped) {
       expect(options.queryFn).toBe(skipToken);
       expect(options).not.toHaveProperty("rpcOptions");
     }
+
     yield* Effect.promise(
       async () =>
         await queryClient.query(utils.read.queryOptions({ input: { page: 9 } }))

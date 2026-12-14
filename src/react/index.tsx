@@ -15,12 +15,15 @@ let nextQueryClientToken = 1;
 
 const getQueryClientKey = (client: QueryClient): number => {
   const existing = queryClientTokens.get(client);
+
   if (existing !== undefined) {
     return existing;
   }
+
   const token = nextQueryClientToken;
   nextQueryClientToken += 1;
   queryClientTokens.set(client, token);
+
   return token;
 };
 
@@ -39,6 +42,7 @@ const provideKeyedQueryClient = (
 const QueryOwnerContext = createContext<
   QueryOwner<unknown> | typeof missingQueryOwner
 >(missingQueryOwner);
+
 QueryOwnerContext.displayName = "QueryOwnerContext";
 
 /**
@@ -122,11 +126,13 @@ export const QueryOwnerProvider = ({
  */
 export const useQueryOwner = (): QueryOwner<unknown> => {
   const owner = useContext(QueryOwnerContext);
+
   if (owner === missingQueryOwner) {
     throw new Error(
       "useQueryOwner must be used within a QueryOwnerProvider or a query utils Provider given an owner."
     );
   }
+
   return owner;
 };
 
@@ -138,9 +144,11 @@ export const createQueryUtilsContext = <Utils,>(options?: {
   readonly displayName?: string;
 }): QueryUtilsContext<Utils> => {
   const displayName = options?.displayName;
+
   const UtilsContext = createContext<Utils | typeof missingQueryUtils>(
     missingQueryUtils
   );
+
   if (displayName !== undefined) {
     UtilsContext.displayName = displayName;
   }
@@ -172,11 +180,14 @@ export const createQueryUtilsContext = <Utils,>(options?: {
 
   const useQueryUtils = (): Utils => {
     const value = useContext(UtilsContext);
+
     if (value === missingQueryUtils) {
       const target =
         displayName === undefined ? "its Provider" : `${displayName}.Provider`;
+
       throw new Error(`useQueryUtils must be used within ${target}.`);
     }
+
     return value;
   };
 

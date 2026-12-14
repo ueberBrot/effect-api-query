@@ -49,6 +49,7 @@ export function serveRpc(
   options: ServeOptions = {}
 ): InProcessServer {
   const serialization = serializations[options.serialization ?? "json"];
+
   const server = HttpRouter.toWebHandler(
     Layer.mergeAll(
       RpcServer.layerHttp({ group, path: "/rpc", protocol: "http" }).pipe(
@@ -59,6 +60,7 @@ export function serveRpc(
     ).pipe(Layer.provide(HttpServer.layerServices)),
     { disableLogger: true }
   );
+
   return {
     handler: server.handler,
     http: fetchLayer(server.handler),

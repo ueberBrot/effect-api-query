@@ -20,11 +20,13 @@ for (const exampleHost of ["start", "standalone"] as const) {
     }) => {
       const extraUsers = directoryLimits.previewSize - 12 + 2;
       const lastName = `Additional user ${String(extraUsers)}`;
+
       for (let index = 1; index <= extraUsers; index += 1) {
         // oxlint-disable-next-line eslint/no-await-in-loop
         const created = await page.request.post(`${exampleUrl}/api/users`, {
           data: { name: `Additional user ${String(index)}` },
         });
+
         expect(created.ok()).toBe(true);
       }
 
@@ -40,11 +42,13 @@ for (const exampleHost of ["start", "standalone"] as const) {
         }
       });
       const document = await page.goto(exampleUrl);
+
       if (exampleHost === "start") {
         const html = await document?.text();
         expect(html).toContain("Additional user 1");
         expect(html).not.toContain(lastName);
       }
+
       await expect(page.getByText("16 users in one response")).toBeVisible();
       await expect(
         page.getByText("4 of 18 loaded", { exact: true })
@@ -54,6 +58,7 @@ for (const exampleHost of ["start", "standalone"] as const) {
         .click();
       await expect(page.getByText("Cached directory: 16 users")).toBeVisible();
       await expect(page.getByText(lastName, { exact: false })).toHaveCount(0);
+
       if (exampleHost === "start") {
         expect(requests).toEqual([]);
       }
@@ -65,6 +70,7 @@ for (const exampleHost of ["start", "standalone"] as const) {
           page.getByText(`${String(loaded)} of 18 loaded`, { exact: true })
         ).toBeVisible();
       }
+
       /* oxlint-enable eslint/no-await-in-loop */
       await page.getByRole("button", { name: "Load next 2 users" }).click();
       await expect(
@@ -78,6 +84,7 @@ for (const exampleHost of ["start", "standalone"] as const) {
         expect(html).toContain("Additional user 1");
         expect(html).not.toContain(lastName);
       }
+
       await page
         .getByRole("button", { name: "Read cached HTTP directory" })
         .click();
@@ -85,6 +92,7 @@ for (const exampleHost of ["start", "standalone"] as const) {
         page.getByText("HTTP cached directory: 16 users")
       ).toBeVisible();
       await expect(page.getByText("HTTP: 4 of 18 loaded")).toBeVisible();
+
       if (exampleHost === "start") {
         expect(requests).toEqual([]);
       } else {
@@ -92,7 +100,9 @@ for (const exampleHost of ["start", "standalone"] as const) {
           page.getByRole("button", { name: `Delete ${lastName}`, exact: true })
         ).toBeVisible();
       }
+
       await enableDemoWrites(page, writeToken);
+
       /* oxlint-disable eslint/no-await-in-loop */
       for (const loaded of [8, 12, 16, 18]) {
         await page.getByRole("button", { name: "Load next HTTP page" }).click();
@@ -100,16 +110,20 @@ for (const exampleHost of ["start", "standalone"] as const) {
           page.getByText(`HTTP: ${String(loaded)} of 18 loaded`)
         ).toBeVisible();
       }
+
       /* oxlint-enable eslint/no-await-in-loop */
       const httpDelete = page.getByRole("button", {
         name: `Delete HTTP ${lastName}`,
       });
+
       await expect(httpDelete).toBeVisible();
+
       const deletion = page.waitForResponse((response) =>
         exampleHost === "start"
           ? isHttpRequest(response.request(), "DELETE", "/users/18")
           : recordsRpc(response.request().postData(), "users.delete")
       );
+
       await (
         exampleHost === "start"
           ? httpDelete
@@ -124,19 +138,23 @@ for (const exampleHost of ["start", "standalone"] as const) {
       expect(missing.status()).toBe(HttpStatus.fromLiteral("NotFound"));
       await expect(page.getByText("HTTP: 17 of 17 loaded")).toBeVisible();
       await expect(page.getByText(lastName, { exact: false })).toHaveCount(0);
+
       if (exampleHost === "standalone") {
         const httpDeletion = page.waitForResponse((response) =>
           isHttpRequest(response.request(), "DELETE", "/users/17")
         );
+
         await page
           .getByRole("button", {
             name: `Delete HTTP Additional user ${String(extraUsers - 1)}`,
           })
           .click();
         const httpDeleted = await httpDeletion;
+
         const httpMissing = await page.request.get(
           `${exampleUrl}/api/users/17`
         );
+
         expect(httpDeleted.ok()).toBe(true);
         expect(httpMissing.status()).toBe(HttpStatus.fromLiteral("NotFound"));
         await expect(page.getByText("HTTP: 16 of 16 loaded")).toBeVisible();

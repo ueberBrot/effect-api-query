@@ -2,7 +2,7 @@ import { Effect, Predicate, Stream } from "effect";
 import { HttpApiSchema } from "effect/http-api";
 
 import type { StreamingOperation } from "../core/operation";
-import type { EffectHttpApiQueryConfigErrorCode } from "./errors";
+import type { EffectHttpApiQueryConfigErrorCode } from "./config-error";
 import type { HttpSseDecoderOptions } from "./types";
 
 export type HttpConfigError = (
@@ -19,6 +19,7 @@ const decoderOptions = (
   const maxEventSize = decoder?.["maxEventSize"];
   const dispatchEmptyNamedEvents = decoder?.["dispatchEmptyNamedEvents"];
   const limit = maxEventSize === undefined ? 10 * 1024 * 1024 : maxEventSize;
+
   if (
     !Predicate.isNumber(limit) ||
     !Number.isSafeInteger(limit) ||
@@ -29,6 +30,7 @@ const decoderOptions = (
       "sseOptions.maxEventSize must be a positive safe integer"
     );
   }
+
   if (
     dispatchEmptyNamedEvents !== undefined &&
     !Predicate.isBoolean(dispatchEmptyNamedEvents)
@@ -38,6 +40,7 @@ const decoderOptions = (
       "sseOptions.dispatchEmptyNamedEvents must be a boolean"
     );
   }
+
   return Object.freeze({
     maxEventSize: limit,
     dispatchEmptyNamedEvents: dispatchEmptyNamedEvents ?? false,
@@ -66,11 +69,13 @@ export const endpointStream = (
             )
           );
         }
+
         if (!Stream.isStream(value)) {
           throw new TypeError(
             `HTTP ${stream === "StreamSse" ? "SSE" : "NDJSON"} clients must return a Stream`
           );
         }
+
         return value;
       })
     )
@@ -89,6 +94,7 @@ export const createHttpStreamSource =
   (decoder) => {
     const sseOptions =
       stream === "StreamSse" ? decoderOptions(config, decoder) : undefined;
+
     return {
       identity: {
         ...(sseOptions === undefined

@@ -135,9 +135,11 @@ export class HydrationCodecError extends Error {
     );
     this.name = "HydrationCodecError";
     this.code = code;
+
     if (details?.path !== undefined) {
       this.path = details.path;
     }
+
     if (details?.view !== undefined) {
       this.view = details.view;
     }
@@ -214,6 +216,7 @@ export const compileHydrationCodec = (
 ): CompiledHydrationCodec => {
   const decode = Schema.decodeUnknownEffect(schema);
   const postDecode = options?.postDecode;
+
   return {
     prefix,
     encode: Schema.encodeUnknownEffect(schema),
@@ -233,6 +236,7 @@ export const buildHydrationRegistry = (
     codecs.map((codec) => [codec.prefix, codec] as const),
     { duplicateError: () => new HydrationCodecError("DuplicateCodec") }
   );
+
   const transform = <R>(
     queries: DehydratedState["queries"],
     convert: (
@@ -246,14 +250,19 @@ export const buildHydrationRegistry = (
         if (query.state.status !== "success" || query.promise !== undefined) {
           return yield* Effect.fail(new HydrationCodecError("UnsettledQuery"));
         }
+
         const codec = codecFor(query.queryKey);
+
         if (codec === undefined) {
           return yield* Effect.fail(new HydrationCodecError("UnknownQuery"));
         }
+
         const data = yield* convert(codec, query.state.data);
+
         return { ...query, state: { ...query.state, data } };
       })
     )(queries);
+
   const registry: HydrationRegistry<unknown, unknown> = {
     matches: (key) => codecFor(key) !== undefined,
     encodeQueries: (queries) =>
@@ -263,7 +272,9 @@ export const buildHydrationRegistry = (
       // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
       transform(queries, (codec, data) => codec.decode(data)),
   };
+
   packageRegistries.set(registry, codecs);
+
   return registry;
 };
 
@@ -291,22 +302,27 @@ export function createHydrationRegistry(
   entries: readonly HydrationRegistryEntry[]
 ): HydrationRegistry<unknown, unknown> {
   const compiled: CompiledHydrationCodec[] = [];
+
   for (const entry of entries) {
     if (Predicate.isObject(entry)) {
       const existing = packageRegistries.get(entry);
+
       if (existing !== undefined) {
         compiled.push(...existing);
         continue;
       }
     }
+
     if (isHydrationCodec(entry)) {
       compiled.push(compileHydrationCodec(entry.prefix, entry.schema));
       continue;
     }
+
     throw new HydrationCodecError("UnencodableSchema", {
       message:
         "Hydration registry entries must be HydrationCodec values or package-created HydrationRegistry instances",
     });
   }
+
   return buildHydrationRegistry(compiled);
 }
