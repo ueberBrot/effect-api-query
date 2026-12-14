@@ -1,5 +1,11 @@
 # effect-api-query
 
+## 0.11.1
+
+### Patch Changes
+
+- [#285](https://github.com/ueberBrot/effect-api-query/pull/285) [`3529ed0`](https://github.com/ueberBrot/effect-api-query/commit/3529ed0e90219d81092ea20f9108fdf32263271e) - Speed up branch and root query filters and hydration registries by matching generated view keys without serializing each cache entry's prefix.
+
 ## 0.11.0
 
 ### Minor Changes
