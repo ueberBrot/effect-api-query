@@ -13,6 +13,7 @@ it.effect(
   () =>
     Effect.gen(function* gradesDashboard() {
       const second = yield* Deferred.make<number>();
+
       const client = yield* makeRpcTestClient(group, {
         "users.read": () => Effect.succeed(7),
         "users.nested.read": () => Effect.succeed(8),
@@ -22,19 +23,24 @@ it.effect(
             Stream.concat(Stream.never)
           ),
       });
+
       const rpc = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["dashboard"],
       });
+
       const queryClient = new QueryClient();
       const calls: number[] = [];
+
       const result = dashboard(rpc, queryClient, (value) => {
         calls.push(value);
       });
+
       try {
         const value = yield* Effect.promise(
           async () => await queryClient.query(result.read.queryOptions())
         );
+
         queryClient.setQueryData(rpc.users.nested.read.queryKey(), 8);
         queryClient.setQueryData(rpc.users.watch.liveKey(), 9);
         yield* Effect.promise(async () => {
@@ -74,6 +80,7 @@ it.effect(
         );
         const observer = new QueryObserver(queryClient, result.watch);
         const stop = observer.subscribe(() => {});
+
         try {
           const readWatch = () => observer.getCurrentResult();
           yield* waitForQueryState(queryClient, () => readWatch().isSuccess);

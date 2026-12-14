@@ -25,10 +25,12 @@ const frameworks = ["vue", "solid", "svelte", "angular"];
 const args = process.argv.slice(2).filter((arg) => arg !== "--");
 const keep = args.includes("--keep");
 const selected = args.filter((arg) => arg !== "--keep");
+
 ok(
   selected.every((framework) => frameworks.includes(framework)),
   `Expected framework names (${frameworks.join(", ")}) or --keep.`
 );
+
 await withArtifactDirectory(
   "framework-consumers",
   { keep, label: "Framework consumer directory" },
@@ -37,6 +39,7 @@ await withArtifactDirectory(
       directory,
       selected.length > 0 ? "tsconfig.selected.json" : "tsconfig.json"
     );
+
     for (const entry of readdirSync(fixtures)) {
       if (entry !== "node_modules") {
         cpSync(
@@ -46,6 +49,7 @@ await withArtifactDirectory(
         );
       }
     }
+
     if (selected.length > 0) {
       writeFileSync(
         project,
@@ -72,9 +76,11 @@ await withArtifactDirectory(
     installDependencies(directory);
     addPackedLibrary(directory, tarball);
     const library = nodePath.join(directory, "node_modules", manifest.name);
+
     const entry = realpathSync(
       fileURLToPath(resolveModule(directory, manifest.name))
     );
+
     ok(
       entry.startsWith(`${realpathSync(library)}${nodePath.sep}`) &&
         !existsSync(nodePath.join(library, "src")),

@@ -32,17 +32,21 @@ const missingAuthorization = () =>
 
 export const requireDemoWriter = Effect.gen(function* () {
   const caller = yield* VerifiedCaller;
+
   if (caller.writerId === null) {
     return yield* missingAuthorization();
   }
+
   return yield* Effect.void;
 });
 
 export const requireOperationOwner = Effect.gen(function* () {
   const caller = yield* VerifiedCaller;
+
   if (caller.operationOwner === null) {
     return yield* missingAuthorization();
   }
+
   return caller.operationOwner;
 });
 
@@ -52,18 +56,24 @@ export const requireOperationOwnerFor = Effect.fnUntraced(function* (
   operationId: string
 ) {
   const owner = yield* requireOperationOwner;
+
   if (!validOperationId(operationId)) {
     return yield* Effect.fail(InvalidOperationInput.literal);
   }
+
   return owner;
 });
 
 const writeCookie = "example-write-session";
+
 const operationCookie = (request: Request) => {
   const { port, protocol } = new URL(request.url);
+
   return `example-operation-session-${port || (protocol === "https:" ? "443" : "80")}`;
 };
+
 const sessionLifetimeSeconds = 3600;
+
 const decodeSession = Schema.decodeUnknownOption(
   Schema.Tuple([
     Schema.String.check(Schema.isUUID(4)),
@@ -85,13 +95,17 @@ export const makeCallerVerifier = (
     writeToken === undefined || writeToken === ""
       ? undefined
       : digest(`Bearer ${writeToken}`);
+
   const key = randomBytes(32);
   const operatorId = randomUUID();
   const nowSeconds = () => Math.floor(clock.currentTimeMillisUnsafe() / 1000);
+
   const sign = (name: string, session: string) =>
     createHmac("sha256", key).update(`${name}:${session}`).digest("base64url");
+
   const verifyBearer = (request: Request) => {
     const header = request.headers.get("authorization");
+
     return (
       header !== null &&
       tokenHash !== undefined &&
@@ -104,10 +118,13 @@ export const makeCallerVerifier = (
     name: string
   ) => {
     const session = decodeSession(cookies[name]?.split("."));
+
     if (Option.isNone(session)) {
       return null;
     }
+
     const [id, expires, signature] = session.value;
+
     if (
       Number(expires) <= nowSeconds() ||
       !timingSafeEqual(
@@ -117,6 +134,7 @@ export const makeCallerVerifier = (
     ) {
       return null;
     }
+
     return id;
   };
 
@@ -124,6 +142,7 @@ export const makeCallerVerifier = (
     if (verifyBearer(request)) {
       return { writerId: operatorId, operationOwner: operatorId };
     }
+
     if (
       request.method !== "GET" &&
       request.method !== "HEAD" &&
@@ -131,8 +150,10 @@ export const makeCallerVerifier = (
     ) {
       return anonymousCaller;
     }
+
     const cookies = Cookies.parseHeader(request.headers.get("cookie") ?? "");
     const writerId = readSession(cookies, writeCookie);
+
     return {
       writerId,
       operationOwner: readSession(cookies, operationCookie(request)),
@@ -148,6 +169,7 @@ export const makeCallerVerifier = (
     const secure = url.protocol === "https:";
     const loopback = ["127.0.0.1", "[::1]", "localhost"].includes(url.hostname);
     const headers = { "cache-control": "no-store" };
+
     if (
       !(secure || loopback) ||
       !sameOrigin(request) ||
@@ -158,12 +180,16 @@ export const makeCallerVerifier = (
         status: HttpStatus.fromLiteral("Unauthorized"),
       });
     }
+
     const cookies = Cookies.parseHeader(request.headers.get("cookie") ?? "");
+
     const id =
       scope === "operations"
         ? (readSession(cookies, name) ?? randomUUID())
         : randomUUID();
+
     const session = `${id}.${nowSeconds() + sessionLifetimeSeconds}`;
+
     return new Response(null, {
       status: HttpStatus.fromLiteral("NoContent"),
       headers: {

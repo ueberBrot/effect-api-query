@@ -71,22 +71,27 @@ export const startTanStackStartApplication = async ({
 }: StartTanStackStartApplicationOptions): Promise<TanStackStartApplication> => {
   const rpcClient =
     readyRpcClient ?? (await startExampleRpcClient(rpcUrl, applicationFetch));
+
   const httpRuntime = ManagedRuntime.make(
     makeExampleFetchLayer(applicationFetch)
   );
+
   const keyPrefix: StartKeyPrefix = ["tanstack-start", identity];
   const abort = new AbortController();
   const pendingWork = new Set<Promise<unknown>>();
+
   const trackWork = async <A>(execute: () => A | Promise<A>): Promise<A> => {
     abort.signal.throwIfAborted();
     const execution = Promise.resolve(execute());
     pendingWork.add(execution);
+
     try {
       return await execution;
     } finally {
       pendingWork.delete(execution);
     }
   };
+
   const ownRunner =
     (runner: RunPromiseExit): RunPromiseExit =>
     async (effect, options) =>
@@ -98,6 +103,7 @@ export const startTanStackStartApplication = async ({
             : { signal: AbortSignal.any([abort.signal, options.signal]) }
         )
       );
+
   const queryClient = new QueryClient({
     defaultOptions: {
       mutations: { retry: false },
@@ -109,10 +115,12 @@ export const startTanStackStartApplication = async ({
       },
     },
   });
+
   const runPreparation: TanStackStartApplication["runPreparation"] = async (
     effect
   ) =>
     trackWork(async () => Effect.runPromise(effect, { signal: abort.signal }));
+
   const captureSnapshot: typeof fetchStreamSnapshot = async (
     owner,
     options,
@@ -121,6 +129,7 @@ export const startTanStackStartApplication = async ({
     if (owner !== queryClient) {
       throw new Error("Snapshot belongs to another request");
     }
+
     return trackWork(async () =>
       fetchStreamSnapshot(owner, options, {
         ...controls,
@@ -131,7 +140,9 @@ export const startTanStackStartApplication = async ({
       })
     );
   };
+
   let disposal: Promise<void> | undefined;
+
   const dispose = async () => {
     disposal ??= (async () => {
       try {
@@ -162,16 +173,19 @@ export const startTanStackStartApplication = async ({
         baseUrl: httpBaseUrl,
       })
     );
+
     const httpQuery = makeExampleHttpQueryUtils(
       httpClient,
       ownRunner(httpRuntime.runPromiseExit),
       keyPrefix
     );
+
     const rpcQuery = makeExampleRpcQueryUtils(
       rpcClient.client,
       ownRunner(rpcClient.runtime),
       keyPrefix
     );
+
     return {
       keyPrefix,
       captureSnapshot,
@@ -199,6 +213,7 @@ export const startTanStackStartApplication = async ({
         }
       );
     }
+
     throw error;
   }
 };

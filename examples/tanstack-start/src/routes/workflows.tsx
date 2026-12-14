@@ -23,6 +23,7 @@ const WorkflowsPage = () => {
       try {
         const value = await startHttpWorkflows(window.location.origin);
         acquired = value;
+
         if (active) {
           setApplication(value);
         } else {
@@ -34,21 +35,27 @@ const WorkflowsPage = () => {
         }
       }
     })();
+
     const dispose = () => {
       if (!active) {
         return;
       }
+
       active = false;
+
       if (acquired !== undefined) {
         void reportCleanupFailure(acquired.dispose());
       }
     };
+
     const unsubscribe = onPermanentPageHide(dispose);
+
     return () => {
       unsubscribe();
       dispose();
     };
   }, []);
+
   return application === undefined ? (
     <main className="p-8">
       <p>Opening HTTP workflows…</p>
@@ -67,6 +74,7 @@ export const Route = createFileRoute("/workflows")({
   component: WorkflowsPage,
   validateSearch: (search: { readonly example?: unknown }) => {
     const result = Schema.decodeUnknownResult(WorkflowPage)(search.example);
+
     return {
       example: Result.isSuccess(result) ? result.success : ("events" as const),
     };

@@ -20,12 +20,15 @@ const withApplication = async (
   const writeToken = randomUUID();
   await using server = await startScoped(startExampleRpcServer({ writeToken }));
   let application: HttpWorkflows | undefined;
+
   try {
     application = await startHttpWorkflows(server.url, async (input, init) => {
       const request = new Request(input, init);
+
       if (new URL(request.url).origin === server.url) {
         request.headers.set("authorization", `Bearer ${writeToken}`);
       }
+
       return await fetch(request);
     });
     await run(application, server.url);
@@ -40,11 +43,14 @@ describe("runnable HTTP workflows", () => {
       const initial = await queryClient.query(
         http.documents.read.metadataOptions()
       );
+
       expect(initial.headers["etag"]).toBe('"document-1"');
+
       const mutation = new MutationObserver(
         queryClient,
         http.documents.write.mutationOptions()
       );
+
       await expect(
         mutation.mutate({
           headers: { "if-match": '"document-1"' },
@@ -93,6 +99,7 @@ describe("runnable HTTP workflows", () => {
         const received: number[] = [];
         const states: string[] = [];
         let refreshed = 0;
+
         const consumption = application.consume(
           recoveredEvents(application, scenario, {
             event: (event) => {
@@ -106,6 +113,7 @@ describe("runnable HTTP workflows", () => {
             },
           })
         );
+
         await consumption.done;
         expect(received).toStrictEqual(sequences);
         expect(refreshed).toBe(refreshes);
@@ -126,6 +134,7 @@ describe("runnable HTTP workflows", () => {
     await withApplication(async (application) => {
       const { http, queryClient } = application;
       await queryClient.query(http.documents.read.queryOptions());
+
       const consumption = application.consume(
         recoveredEvents(application, "normal", {
           event: () => {},
@@ -133,6 +142,7 @@ describe("runnable HTTP workflows", () => {
           refresh: () => {},
         })
       );
+
       await consumption.done;
       expect(
         queryClient.getQueryState(http.documents.read.queryKey())?.isInvalidated
@@ -146,6 +156,7 @@ describe("runnable HTTP workflows", () => {
         queryClient,
         http.uploads.upload.mutationOptions()
       );
+
       const payload = new FormData();
       payload.set("title", "Notes");
       payload.set(
@@ -160,10 +171,12 @@ describe("runnable HTTP workflows", () => {
       const oversized = new FormData();
       oversized.set("title", "Oversized");
       oversized.set("file", new File([new Uint8Array(65_537)], "large.txt"));
+
       const response = await fetch(`${baseUrl}/api/workflows/upload`, {
         method: "POST",
         body: oversized,
       });
+
       expect(response.status).toBe(HttpStatus.fromLiteral("PayloadTooLarge"));
     });
   });
@@ -174,16 +187,19 @@ describe("runnable HTTP workflows", () => {
         input: { query: { room: "lab" } },
         structuralSharing: shareReadings,
       });
+
       await queryClient.query(options);
       const before = queryClient.getQueryData(options.queryKey);
       await queryClient.query(options);
       const equal = queryClient.getQueryData(options.queryKey);
       expect(equal).toBe(before);
       expect(equal?.readings[0]).toBeInstanceOf(Reading);
+
       const change = new MutationObserver(
         queryClient,
         http.readings.change.mutationOptions()
       );
+
       await change.mutate({ payload: { room: "lab" } });
       await queryClient.query(options);
       const after = queryClient.getQueryData(options.queryKey);
@@ -195,6 +211,7 @@ describe("runnable HTTP workflows", () => {
   it("stops and drains an active notification consumer before disposal", async () => {
     await withApplication(async (application) => {
       const received: number[] = [];
+
       const consumer = application.consume(
         recoveredEvents(application, "normal", {
           event: (event) => {
@@ -204,14 +221,17 @@ describe("runnable HTTP workflows", () => {
           refresh: () => {},
         })
       );
+
       const completion = (async () => {
         try {
           await consumer.done;
         } catch {
           return "stopped";
         }
+
         return "completed";
       })();
+
       await expect.poll(() => received.length).toBeGreaterThan(0);
       await application.dispose();
       await expect(completion).resolves.toBe("stopped");
@@ -225,6 +245,7 @@ describe("runnable HTTP workflows", () => {
     const finalizing = Deferred.makeUnsafe<boolean>();
     const release = Deferred.makeUnsafe<boolean>();
     let finalized = 0;
+
     const consumer = application.consume(
       Deferred.succeed(entered, true).pipe(
         Effect.andThen(Effect.never),
@@ -240,17 +261,22 @@ describe("runnable HTTP workflows", () => {
         )
       )
     );
+
     const completion = consumer.done.catch(() => null);
+
     try {
       await Effect.runPromise(Deferred.await(entered));
       const disposal = application.dispose();
       expect(application.dispose()).toBe(disposal);
       expect(() => application.consume(Effect.void)).toThrow("closed");
       let disposed = false;
+
       const completedDisposal = disposal.then(() => {
         disposed = true;
+
         return true;
       });
+
       await Effect.runPromise(Deferred.await(finalizing));
       expect(disposed).toBe(false);
       expect(finalized).toBe(0);
@@ -269,6 +295,7 @@ describe("runnable HTTP workflows", () => {
     const application = await startHttpWorkflows("http://127.0.0.1");
     const entered = Deferred.makeUnsafe<boolean>();
     const failure = new Error("Raw consumer cleanup failed");
+
     try {
       const consumer = application.consume(
         Deferred.succeed(entered, true).pipe(
@@ -276,6 +303,7 @@ describe("runnable HTTP workflows", () => {
           Effect.ensuring(Effect.die(failure))
         )
       );
+
       const completion = consumer.done.catch(() => null);
       await Effect.runPromise(Deferred.await(entered));
       await expect(application.dispose()).rejects.toSatisfy(
@@ -284,11 +312,14 @@ describe("runnable HTTP workflows", () => {
           if (!(error instanceof AggregateError)) {
             return false;
           }
+
           return error.errors.some((cause: unknown) => {
             if (!Cause.isCause(cause)) {
               return false;
             }
+
             const defect = Cause.findDefect(cause);
+
             return Result.isSuccess(defect) && defect.success === failure;
           });
         }
@@ -304,6 +335,7 @@ describe("runnable HTTP workflows", () => {
     await withApplication(async (application) => {
       const entered = Deferred.makeUnsafe<boolean>();
       const release = Deferred.makeUnsafe<boolean>();
+
       const mutation = new MutationObserver(
         application.queryClient,
         application.http.documents.write.mutationOptions({
@@ -317,19 +349,24 @@ describe("runnable HTTP workflows", () => {
           },
         })
       );
+
       const current = await application.queryClient.query(
         application.http.documents.read.metadataOptions()
       );
+
       const writing = mutation.mutate({
         headers: { "if-match": current.headers["etag"] ?? "" },
         payload: { title: "Settled before disposal" },
       });
+
       await Effect.runPromise(Deferred.await(entered));
       let closed = false;
+
       const disposal = (async () => {
         await application.dispose();
         closed = true;
       })();
+
       try {
         await Promise.resolve();
         expect(closed).toBe(false);
@@ -338,6 +375,7 @@ describe("runnable HTTP workflows", () => {
         await writing;
         await disposal;
       }
+
       expect(application.queryClient.getQueryCache().getAll()).toHaveLength(0);
     });
   });

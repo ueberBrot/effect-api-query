@@ -37,12 +37,15 @@ const ReadLocalized = Rpc.make("read", {
   },
   success: Schema.String,
 });
+
 const localizedGroup = RpcGroup.make(ReadLocalized);
 const encodeUserId = (id: number) => ({ id: String(id) });
+
 const localizedKeys = createRpcQueryUtils(localizedGroup, {
   client: makeUnusedRpcClient(localizedGroup),
   keyPrefix: ["filters"],
 }).read;
+
 const localizedUserFilter = createQueryFilter(
   localizedKeys,
   "query",
@@ -57,10 +60,12 @@ describe("query filters", () => {
         const client = yield* makeRpcTestClient(localizedGroup, {
           read: ({ locale }) => Effect.succeed(locale),
         });
+
         const rpc = createRpcQueryUtils(localizedGroup, {
           client,
           keyPrefix: ["filters"],
         });
+
         const queryClient = new QueryClient();
         const english = rpc.read.queryKey({ input: { id: 1 } });
         const french = rpc.read.queryKey({ input: { id: 1, locale: "fr" } });
@@ -111,22 +116,27 @@ describe("query filters", () => {
             stream: true,
           })
         );
+
         const client = yield* makeRpcTestClient(group, {
           watch: () => Stream.empty,
         });
+
         const { watch } = configureUtils(
           createRpcQueryUtils(group, { client }),
           {
             streamed: { maxChunks: 2 },
           }
         );
+
         const input = prepareInput(watch, { id: 1 });
         const exactKey = watch.streamedKey({ input, refetchMode: "reset" });
         const queryClient = new QueryClient();
+
         const skipped = new QueryObserver(
           queryClient,
           watch.streamedOptions({ input: skipToken })
         );
+
         queryClient.setQueryData(exactKey, ["default"]);
         queryClient.setQueryData(
           watch.streamedKey({ input, publicationBatchSize: 2 }),
@@ -142,6 +152,7 @@ describe("query filters", () => {
           watch.streamedKey({ input: { id: 1, locale: "fr" } }),
           ["localized"]
         );
+
         const filter = {
           view: "streamed",
           input,
@@ -187,6 +198,7 @@ describe("query filters", () => {
         })
       )
     );
+
     const { watch } = configureUtils(
       createHttpApiQueryUtils(api, {
         client: Effect.runSync(makeUnusedHttpClient(api)),
@@ -197,6 +209,7 @@ describe("query filters", () => {
         },
       }
     ).events;
+
     const input = { params: { id: "one" } };
     const queryClient = new QueryClient();
     const one = watch.liveKey({ input });
@@ -258,10 +271,12 @@ describe("query filters", () => {
         })
       )
     );
+
     const http = createHttpApiQueryUtils(api, {
       client: Effect.runSync(makeUnusedHttpClient(api)),
       keyPrefix: ["filters"],
     });
+
     const input = { params: { id: 1 }, headers: { "X-Locale": "en" } };
     const queryClient = new QueryClient();
     queryClient.setQueryData(http.users.read.queryKey({ input }), "one");
@@ -270,6 +285,7 @@ describe("query filters", () => {
       status: HttpStatus.fromLiteral("OK"),
       headers: {},
     });
+
     const locale = createQueryFilter(
       http.users.read,
       "query",
@@ -277,6 +293,7 @@ describe("query filters", () => {
         headers: { "x-locale": language },
       })
     );
+
     expect(
       queryClient.getQueryCache().findAll(locale("en", { type: "inactive" }))
     ).toHaveLength(1);
@@ -295,11 +312,14 @@ describe("query filters", () => {
         HttpApiEndpoint.get("ping", "/ping", { success: Schema.String })
       )
     );
+
     const http = createHttpApiQueryUtils(api, {
       client: Effect.runSync(makeUnusedHttpClient(api)),
     });
+
     const queryClient = new QueryClient();
     const branch = http["users.v1"];
+
     const read = [
       "effect-api-query:v2:[]",
       "http",
@@ -309,6 +329,7 @@ describe("query filters", () => {
       null,
       "query",
     ];
+
     const metadata = [
       "effect-api-query:v2:[]",
       "http",
@@ -318,6 +339,7 @@ describe("query filters", () => {
       null,
       "metadata",
     ];
+
     const topLevel = [
       "effect-api-query:v2:[]",
       "http",
@@ -326,6 +348,7 @@ describe("query filters", () => {
       null,
       "query",
     ];
+
     const unrelated = [
       "effect-api-query:v2:[]",
       "http",
@@ -335,16 +358,19 @@ describe("query filters", () => {
       null,
       "query",
     ];
+
     queryClient.setQueryData(read, "read");
     queryClient.setQueryData(metadata, "metadata");
     queryClient.setQueryData(topLevel, "top-level");
     queryClient.setQueryData(unrelated, "unrelated");
 
     const freeze = vi.spyOn(Object, "freeze");
+
     const frozenLeaves = () =>
       freeze.mock.calls.filter(([value]) =>
         Predicate.hasProperty(value, "queryOptions")
       );
+
     try {
       expect({
         branchView: queryClient.getQueriesData(
@@ -378,17 +404,21 @@ describe("query filters", () => {
         HttpApiEndpoint.get("read", "/read", { success: Schema.String })
       )
     );
+
     const http = createHttpApiQueryUtils(api, {
       client: Effect.runSync(makeUnusedHttpClient(api)),
     });
+
     const queryClient = new QueryClient();
     const read = http.users.read.queryOptions();
     const metadata = http.users.read.metadataKey();
     const filter = http.users.queryFilter({ view: "query" });
+
     const queryFn = vi
       .fn<() => Promise<string>>()
       .mockResolvedValueOnce("1")
       .mockResolvedValueOnce("2");
+
     try {
       await queryClient.query({ ...read, queryFn });
       queryClient.setQueryData(metadata, {
@@ -400,13 +430,16 @@ describe("query filters", () => {
       expect(queryClient.getQueryData(read.queryKey)).toBe("2");
 
       const cancelled = vi.fn<() => void>();
+
       const pending = queryClient.query({
         ...read,
         queryFn: async ({ signal }) => {
           signal.addEventListener("abort", cancelled, { once: true });
+
           return await Effect.runPromise(Effect.never, { signal });
         },
       });
+
       const completion = pending.catch(() => null);
       await queryClient.cancelQueries(filter);
       await completion;
@@ -430,9 +463,11 @@ describe("query filters", () => {
             success: Schema.Int,
           })
         );
+
         const client = yield* makeRpcTestClient(group, {
           read: ({ id }) => Effect.succeed(id),
         });
+
         const rpc = createRpcQueryUtils(group, {
           client,
           keyPrefix: ["filters"],
@@ -440,12 +475,15 @@ describe("query filters", () => {
             read: ({ id, locale }) => ({ entity: { id }, locale }),
           },
         });
+
         const projection = { entity: { id: 1 } };
+
         const filter = createQueryFilter(
           rpc.read,
           "query",
           (_input: null) => projection
         )(null);
+
         projection.entity.id = 2;
         const queryClient = new QueryClient();
         queryClient.setQueryData(
@@ -466,29 +504,37 @@ describe("query filters", () => {
         const group = RpcGroup.make(
           Rpc.make("users.read", { success: Schema.String })
         );
+
         const rpcClient = yield* makeRpcTestClient(group, {
           "users.read": () => Effect.succeed("read"),
         });
+
         const api = HttpApi.make("directory").add(
           HttpApiGroup.make("users").add(
             HttpApiEndpoint.get("read", "/read", { success: Schema.String })
           )
         );
+
         const httpClient = yield* makeUnusedHttpClient(api);
         const keyPrefix = [{ scope: "directory" }, ["reader"]] as const;
+
         const withExtraField = [
           { scope: "directory", locale: "en" },
           ["reader"],
         ] as const;
+
         const withExtraElement = [
           { scope: "directory" },
           ["reader", "writer"],
         ] as const;
+
         const withExtraSegment = [...keyPrefix, "local"] as const;
+
         const rpc = createRpcQueryUtils(group, {
           client: rpcClient,
           keyPrefix,
         });
+
         const http = createHttpApiQueryUtils(api, {
           client: httpClient,
           keyPrefix,
@@ -522,10 +568,13 @@ describe("query filters", () => {
           }),
           createHttpApiQueryUtils(api, { client: httpClient }),
         ].map((tree) => tree.users.read.queryKey());
+
         const client = yield* makeQueryClient();
+
         for (const key of foreign) {
           client.setQueryData(key, "foreign");
         }
+
         for (const tree of [rpc, http]) {
           const key = tree.users.read.queryKey();
           const descendant = [...tree.users.key(), "local", "entry"];
@@ -576,6 +625,7 @@ describe("query filters", () => {
           client.removeQueries(tree.queryFilter());
           expect(client.getQueriesData(tree.queryFilter())).toStrictEqual([]);
         }
+
         expect(foreign.map((key) => client.getQueryData(key))).toStrictEqual(
           foreign.map(() => "foreign")
         );
@@ -588,20 +638,25 @@ describe("query filters", () => {
         HttpApiEndpoint.get("read", "/read", { success: Schema.String })
       )
     );
+
     const httpClient = Effect.runSync(makeUnusedHttpClient(api));
+
     const current = createHttpApiQueryUtils(api, {
       client: httpClient,
       keyPrefix: ["active"],
     });
+
     const foreign = createHttpApiQueryUtils(api, {
       client: httpClient,
       keyPrefix: ["archived"],
     });
+
     const client = new QueryClient({
       defaultOptions: {
         queries: { queryKeyHashFn: ([, adapter]) => hashKey([adapter]) },
       },
     });
+
     try {
       client.setQueryData(foreign.users.read.queryKey(), "archived");
       const predicate = vi.fn<() => boolean>(() => true);

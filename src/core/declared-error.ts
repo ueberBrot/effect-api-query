@@ -27,6 +27,7 @@ export type FailureOf<Error> = Error extends {
   : never;
 
 export type Tagged<Failure> = Extract<Failure, { readonly _tag: string }>;
+
 export type TaggedFailure<Error> = Tagged<ExecutionFailure<Error>>;
 
 export type DeclaredErrorHandler<Failure, Result> = (
@@ -74,6 +75,7 @@ export function getExecutionCause<Error>(error: Error) {
 const singleExecutionFailure = <Error>(error: Error) => {
   const cause = getExecutionCause(error);
   const reason = cause?.reasons[0];
+
   return cause?.reasons.length === 1 && reason?._tag === "Fail"
     ? Option.some(reason.error)
     : Option.none();
@@ -100,6 +102,7 @@ export function findDeclaredError<
 ): Option.Option<Extract<Tagged<FailureOf<Error>>, { readonly _tag: Tag }>>;
 export function findDeclaredError<Error>(error: Error, tag: string) {
   const failure = singleExecutionFailure(error);
+
   return Option.isSome(failure) &&
     Predicate.hasProperty(failure.value, "_tag") &&
     failure.value._tag === tag
@@ -133,6 +136,7 @@ export function matchDeclaredError<Error, Handlers, Fallback>(
   orElse: (error: Error) => Fallback
 ) {
   const failure = singleExecutionFailure(error);
+
   if (
     Option.isSome(failure) &&
     Predicate.hasProperty(failure.value, "_tag") &&
@@ -141,10 +145,12 @@ export function matchDeclaredError<Error, Handlers, Fallback>(
     Object.hasOwn(handlers, failure.value._tag)
   ) {
     const handler = handlers[failure.value._tag];
+
     if (isHandler(handler)) {
       return handler(failure.value);
     }
   }
+
   return orElse(error);
 }
 
@@ -205,6 +211,8 @@ export const retryExecutionError =
     if (!(failureCount < maxRetries)) {
       return false;
     }
+
     const failure = singleExecutionFailure(error);
+
     return Option.isSome(failure) && shouldRetry(failure.value, failureCount);
   };

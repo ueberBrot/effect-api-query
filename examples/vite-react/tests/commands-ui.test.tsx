@@ -15,36 +15,43 @@ describe("Cancellable command recovery", () => {
   it("stops polling a rejected command and retries with its original operation ID", async () => {
     const starts: string[] = [];
     let command: CommandStatus | null = null;
+
     const readStatus = vi.fn<() => Effect.Effect<CommandStatus | null>>(() =>
       Effect.succeed(command)
     );
+
     const fixture = await Effect.runPromise(
       makeControlledUserWrites(
         { defaultOptions: { queries: { retry: false } } },
         {
           start: ({ operationId, steps }) => {
             starts.push(operationId);
+
             if (starts.length === 1) {
               return Effect.interrupt;
             }
+
             command = new CommandStatus({
               operationId,
               state: "completed",
               completedSteps: steps,
               totalSteps: steps,
             });
+
             return Effect.succeed(command);
           },
           status: readStatus,
         }
       )
     );
+
     try {
       const view = render(
         <QueryClientProvider client={fixture.application.queryClient}>
           <CommandsSection application={fixture.application} />
         </QueryClientProvider>
       );
+
       const first = within(view.getByRole("region", { name: "Command 1" }));
       fireEvent.click(first.getByRole("button", { name: "Start command" }));
       await expect(
@@ -83,6 +90,7 @@ describe("Cancellable command recovery", () => {
     let command: CommandStatus | null = null;
     let reads = 0;
     let failedReads = 0;
+
     const fixture = await Effect.runPromise(
       makeControlledUserWrites(
         { defaultOptions: { queries: { retry: false } } },
@@ -94,14 +102,18 @@ describe("Cancellable command recovery", () => {
               completedSteps: 1,
               totalSteps: steps,
             });
+
             return Effect.interrupt;
           },
           status: () => {
             if (command !== null && failedReads === 0) {
               failedReads += 1;
+
               return Effect.interrupt;
             }
+
             reads += 1;
+
             if (command !== null && reads >= 3) {
               command = new CommandStatus({
                 operationId: command.operationId,
@@ -110,17 +122,20 @@ describe("Cancellable command recovery", () => {
                 completedSteps: command.totalSteps,
               });
             }
+
             return Effect.succeed(command);
           },
         }
       )
     );
+
     try {
       const view = render(
         <QueryClientProvider client={fixture.application.queryClient}>
           <CommandsSection application={fixture.application} />
         </QueryClientProvider>
       );
+
       const first = within(view.getByRole("region", { name: "Command 1" }));
       fireEvent.click(first.getByRole("button", { name: "Start command" }));
       await expect(
@@ -146,18 +161,21 @@ describe("Cancellable command recovery", () => {
     const readStatus = vi.fn<() => Effect.Effect<never, "operation-not-found">>(
       () => Effect.fail("operation-not-found")
     );
+
     const fixture = await Effect.runPromise(
       makeControlledUserWrites(
         { defaultOptions: { queries: { retry: false } } },
         { status: readStatus }
       )
     );
+
     try {
       const view = render(
         <QueryClientProvider client={fixture.application.queryClient}>
           <CommandsSection application={fixture.application} />
         </QueryClientProvider>
       );
+
       const first = within(view.getByRole("region", { name: "Command 1" }));
       fireEvent.click(first.getByRole("button", { name: "Start command" }));
       await expect(

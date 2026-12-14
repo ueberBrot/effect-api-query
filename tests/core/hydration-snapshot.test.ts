@@ -44,11 +44,13 @@ const makeTree = async () => {
         if (id === 0) {
           return Effect.fail("missing");
         }
+
         return id === 7 ? Effect.never : Effect.succeed(profile(id));
       },
       "profile.rename": () => Effect.succeed(profile(9)),
     }).pipe(Scope.provide(scope))
   );
+
   return createRpcQueryUtils(group, { client });
 };
 
@@ -95,9 +97,11 @@ describe("snapshot helpers", () => {
     expect(Schema.is(Schema.Json)(state.queries[0]?.state.data)).toBe(true);
     const browser = new QueryClient();
     await hydrateQueries(browser, registry, structuredClone(state));
+
     const cached = browser.getQueryData(
       rpc.profile.read.queryKey({ input: { id: 1 } })
     );
+
     expect(cached).toBeInstanceOf(Profile);
     expect(cached?.summary()).toBe("Ada 1: 10 credits");
   });
@@ -105,24 +109,29 @@ describe("snapshot helpers", () => {
   it("ignores the QueryClient serializer defaults", async () => {
     const rpc = await makeTree();
     const registry = createContractHydrationRegistry(group);
+
     const broken = {
       dehydrate: { serializeData: () => "serialized" },
       hydrate: { deserializeData: () => "deserialized" },
     };
+
     const server = new QueryClient({ defaultOptions: broken });
     await server.query(rpc.profile.read.queryOptions({ input: { id: 2 } }));
     const state = await dehydrateQueries(server, registry);
     const browser = new QueryClient({ defaultOptions: broken });
     await hydrateQueries(browser, registry, structuredClone(state));
+
     const cached = browser.getQueryData(
       rpc.profile.read.queryKey({ input: { id: 2 } })
     );
+
     expect(cached).toBeInstanceOf(Profile);
   });
 
   it("rejects an unknown entry without changing the cache", async () => {
     const registry = createContractHydrationRegistry(group);
     const browser = new QueryClient();
+
     const state: DehydratedState = {
       mutations: [],
       queries: [
@@ -147,9 +156,11 @@ describe("snapshot helpers", () => {
         },
       ],
     };
+
     const error = await captureFailure(
       hydrateQueries(browser, registry, state)
     );
+
     expect(error).toBeInstanceOf(HydrationCodecError);
     expect(browser.getQueryCache().getAll()).toStrictEqual([]);
   });

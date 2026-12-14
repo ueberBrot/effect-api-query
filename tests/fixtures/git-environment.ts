@@ -63,6 +63,7 @@ export const makeGitSandbox = (
   env: NodeJS.ProcessEnv = fixtureGitEnvironment()
 ): GitSandbox => {
   const fixture = mkdtempSync(nodePath.join(tmpdir(), `${name}-`));
+
   const run = (cwd: string, command: string, args: string[]) =>
     execFileSync(command, args, {
       cwd,
@@ -70,7 +71,9 @@ export const makeGitSandbox = (
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "pipe"],
     });
+
   const git = (cwd: string, ...args: string[]) => run(cwd, "git", args);
+
   return {
     repository,
     fixture,
@@ -90,6 +93,7 @@ export const makeGitSandbox = (
     },
     withCheckout: (test) => {
       const cwd = mkdtempSync(nodePath.join(tmpdir(), `${name}-case-`));
+
       try {
         git(cwd, "clone", "--shared", fixture, ".");
         configureIdentity(git, cwd);

@@ -13,6 +13,7 @@ import {
 
 const makeGate = () => {
   const gate = Deferred.makeUnsafe<boolean>();
+
   return {
     promise: Effect.runPromise(Deferred.await(gate)),
     resolve: () => Deferred.doneUnsafe(gate, Effect.succeed(true)),
@@ -34,6 +35,7 @@ test.describe("Vite React HTTP API example", () => {
       if (isHttpRequest(request, "GET", "/users")) {
         listRequests += 1;
       }
+
       if (
         request.method() === "GET" &&
         /\/api\/users\/\d+$/u.test(new URL(request.url()).pathname)
@@ -57,9 +59,11 @@ test.describe("Vite React HTTP API example", () => {
     expect(lookupRequests).toBe(0);
 
     const selection = http.getByLabel("HTTP user details");
+
     const lookup = page.waitForRequest((request) =>
       isHttpRequest(request, "GET", "/users/2")
     );
+
     await selection.selectOption({ label: "HTTP user 2: Edsger Dijkstra" });
     const lookupRequest = await lookup;
     expect(new URL(lookupRequest.url()).searchParams.get("locale")).toBe("fr");
@@ -122,6 +126,7 @@ test.describe("Vite React HTTP API example", () => {
         response.request().method() === "DELETE" &&
         /\/api\/users\/\d+$/u.test(new URL(response.url()).pathname)
     );
+
     await http
       .getByRole("button", { name: "Delete HTTP RPC pioneer", exact: true })
       .click();
@@ -137,10 +142,12 @@ test.describe("Vite React HTTP API example", () => {
       (response) =>
         response.ok() && isHttpRequest(response.request(), "GET", "/users")
     );
+
     const refreshedRpc = page.waitForResponse(
       (response) =>
         response.ok() && recordsRpc(response.request().postData(), "users.list")
     );
+
     await http
       .getByRole("button", { name: "Invalidate HTTP user queries" })
       .click();
@@ -167,11 +174,14 @@ test.describe("Vite React HTTP API example", () => {
       if (route.request().method() === "DELETE") {
         await release.promise;
       }
+
       await route.continue();
     });
+
     const started = page.waitForRequest((request) =>
       isHttpRequest(request, "DELETE", "/users/1")
     );
+
     try {
       await http
         .getByRole("button", { name: "Delete HTTP Ada Lovelace" })
@@ -184,6 +194,7 @@ test.describe("Vite React HTTP API example", () => {
     } finally {
       release.resolve();
     }
+
     await expect(http.getByText("HTTP delete result: undefined")).toBeVisible();
     await expect(selection.locator("option:checked")).toHaveText(
       "HTTP user 2: Edsger Dijkstra"
@@ -220,10 +231,12 @@ test.describe("Vite React HTTP API example", () => {
       name: "Delete Ada Lovelace",
       exact: true,
     });
+
     const httpDelete = page.getByRole("button", {
       name: "Delete HTTP Ada Lovelace",
       exact: true,
     });
+
     await expect(rpcDelete).toBeEnabled();
     await expect(httpDelete).toBeEnabled();
     const rpcRefresh = makeGate();
@@ -232,12 +245,14 @@ test.describe("Vite React HTTP API example", () => {
       if (recordsRpc(route.request().postData(), "users.list")) {
         await rpcRefresh.promise;
       }
+
       await route.continue();
     });
     await page.route("**/api/users", async (route) => {
       await httpRefresh.promise;
       await route.continue();
     });
+
     try {
       await page.reload();
       await expect(rpcDelete).toBeDisabled();
@@ -249,6 +264,7 @@ test.describe("Vite React HTTP API example", () => {
       rpcRefresh.resolve();
       httpRefresh.resolve();
     }
+
     await expect(httpDelete).toBeEnabled();
   });
 
@@ -261,6 +277,7 @@ test.describe("Vite React HTTP API example", () => {
       (response) =>
         response.ok() && isHttpRequest(response.request(), "GET", "/users/page")
     );
+
     await http.getByRole("button", { name: "Load next HTTP page" }).click();
     const response = await nextPage;
     expect(new URL(response.url()).searchParams.get("cursor")).toBe("4");
@@ -287,16 +304,20 @@ test.describe("Vite React HTTP API example", () => {
   }) => {
     const http = page.getByRole("region", { name: "HTTP API example" });
     let httpSettled = false;
+
     const observeCompletion = (completed: Request) => {
       if (isHttpRequest(completed, "POST", "/diagnostics/slow")) {
         httpSettled = true;
       }
     };
+
     page.on("requestfinished", observeCompletion);
     page.on("requestfailed", observeCompletion);
+
     const started = page.waitForRequest((request) =>
       isHttpRequest(request, "POST", "/diagnostics/slow")
     );
+
     await http.getByRole("button", { name: "Start slow HTTP query" }).click();
     const request = await started;
     await expect(http.getByText("HTTP: Ready to cancel")).toBeVisible();
@@ -316,9 +337,11 @@ test.describe("Vite React HTTP API example", () => {
     const statusUrl = new URL(request.url());
     const operationId = statusUrl.searchParams.get("operationId");
     expect(operationId).not.toBeNull();
+
     if (operationId === null) {
       throw new Error("The started HTTP query must include its operation ID");
     }
+
     statusUrl.pathname = `/api/diagnostics/operations/${encodeURIComponent(operationId)}`;
     statusUrl.search = "";
     const status = await page.request.get(statusUrl.toString());
@@ -338,6 +361,7 @@ test.describe("Vite React HTTP API example", () => {
       "requestfailed",
       (failed) => failed === request
     );
+
     await http.getByRole("button", { name: "Cancel HTTP query" }).click();
     await aborted;
     expect(request.failure()).not.toBeNull();

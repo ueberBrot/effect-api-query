@@ -1,4 +1,3 @@
-// @effect-diagnostics unstableApiUsage:off
 import { makeExampleRpcClient } from "@effect-api-query/contracts/client";
 import { startExampleRpcServer } from "@effect-api-query/server";
 import { makeExampleHost } from "@effect-api-query/server/web-handler";
@@ -15,6 +14,7 @@ describe("example operation ownership", () => {
     () =>
       Effect.gen(function* isolateCommands() {
         const server = yield* startExampleRpcServer();
+
         const [first, second] = yield* Effect.promise(
           async () =>
             await Promise.all([
@@ -22,6 +22,7 @@ describe("example operation ownership", () => {
               openOperationSession(server.url),
             ])
         );
+
         const a = yield* makeExampleRpcClient(server.rpcUrl, first.fetch);
         const b = yield* makeExampleRpcClient(server.rpcUrl, second.fetch);
         const anonymous = yield* makeExampleRpcClient(server.rpcUrl);
@@ -53,10 +54,12 @@ describe("example operation ownership", () => {
           ...input,
           steps: 40,
         }).pipe(Effect.forkChild);
+
         const duplicate = yield* b["commands.start"]({
           ...input,
           steps: 40,
         }).pipe(Effect.forkChild);
+
         const context = yield* Effect.context();
         yield* Effect.promise(async () => {
           await expect
@@ -101,6 +104,7 @@ describe("example operation ownership", () => {
     () =>
       Effect.gen(function* isolateDiagnostics() {
         const server = yield* startExampleRpcServer();
+
         const [first, second] = yield* Effect.promise(
           async () =>
             await Promise.all([
@@ -108,27 +112,34 @@ describe("example operation ownership", () => {
               openOperationSession(server.url),
             ])
         );
+
         const a = yield* makeExampleRpcClient(server.rpcUrl, first.fetch);
         const b = yield* makeExampleRpcClient(server.rpcUrl, second.fetch);
         const input = { operationId: "shared", durationMs: 60_000 };
         const statusUrl = `${server.url}/api/diagnostics/operations/shared`;
+
         const running = yield* a["diagnostics.slow"](input).pipe(
           Effect.forkChild
         );
+
         const waitForStart = (fetchStatus: typeof fetch) =>
           Effect.promise(async () => {
             await expect
               .poll(async () => {
                 const response = await fetchStatus(statusUrl);
                 const status: unknown = await response.json();
+
                 return status;
               })
               .toStrictEqual({ started: 1, interrupted: 0, completed: 0 });
           });
+
         yield* waitForStart(first.fetch);
+
         const missing = yield* Effect.promise(
           async () => await second.fetch(statusUrl)
         );
+
         expect({
           status: yield* Effect.flip(b["diagnostics.operationStatus"](input)),
           cancel: yield* Effect.flip(b["diagnostics.cancel"](input)),
@@ -143,12 +154,14 @@ describe("example operation ownership", () => {
 
         // @effect-diagnostics-next-line abortControllerInEffect:off
         const controller = new AbortController();
+
         const secondResult = second
           .fetch(
             `${server.url}/api/diagnostics/slow?operationId=shared&durationMs=60000`,
             { method: "POST", signal: controller.signal }
           )
           .catch(() => "aborted");
+
         try {
           yield* waitForStart(second.fetch);
           yield* a["diagnostics.cancel"](input);
@@ -163,6 +176,7 @@ describe("example operation ownership", () => {
           controller.abort();
           yield* Effect.promise(async () => await secondResult);
         }
+
         yield* a["diagnostics.slow"]({ durationMs: 0 });
         expect({
           owner: yield* a["diagnostics.status"](),
@@ -180,29 +194,36 @@ describe("example operation ownership", () => {
       Effect.gen(function* renewOperationSession() {
         const host = yield* makeExampleHost("write-token");
         const origin = "https://example.test";
+
         const session = yield* Effect.promise(
           async () => await openOperationSession(origin, host.handleRequest)
         );
+
         const client = yield* host
           .forRequest(session.request("/"))
           .makeRpcClient();
+
         const input = { operationId: "reserved" };
         yield* client["commands.reserve"](input);
         const { id, revision } = yield* client["users.get"]({ id: 1 });
         expect(
           yield* Effect.flip(client["users.delete"]({ id, revision }))
         ).toMatchObject({ _tag: "ExampleAuthorizationError" });
+
         const deleteStatus = yield* Effect.promise(async () => {
           const response = await host.handleRequest(
             session.request(`/api/users/1?revision=${revision}`, {
               method: "DELETE",
             })
           );
+
           return response.status;
         });
+
         expect(deleteStatus).toBe(HttpStatus.fromLiteral("Unauthorized"));
 
         yield* TestClock.adjust("30 minutes");
+
         const renewed = yield* Effect.promise(
           async () =>
             await openOperationSession(
@@ -211,16 +232,21 @@ describe("example operation ownership", () => {
               session.cookie
             )
         );
+
         yield* TestClock.adjust("30 minutes");
+
         const expired = yield* host
           .forRequest(session.request("/"))
           .makeRpcClient();
+
         expect(
           yield* Effect.flip(expired["commands.cancel"](input))
         ).toMatchObject({ _tag: "ExampleAuthorizationError" });
+
         const continued = yield* host
           .forRequest(renewed.request("/"))
           .makeRpcClient();
+
         expect(yield* continued["commands.cancel"](input)).toMatchObject({
           state: "cancelled",
         });
@@ -233,9 +259,11 @@ describe("example operation ownership", () => {
               session.cookie
             )
         );
+
         const fresh = yield* host
           .forRequest(replacement.request("/"))
           .makeRpcClient();
+
         expect(yield* Effect.flip(fresh["commands.cancel"](input))).toBe(
           "operation-not-found"
         );

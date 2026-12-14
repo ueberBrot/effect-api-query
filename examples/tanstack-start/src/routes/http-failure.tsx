@@ -1,5 +1,5 @@
 import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
-import { useQuery } from "@tanstack/react-query";
+import { noop, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PageLayout, Panel } from "../components/page-layout.tsx";
@@ -30,13 +30,8 @@ const HttpFailurePage = () => {
 export const Route = createFileRoute("/http-failure")({
   component: HttpFailurePage,
   loader: async ({ context }) => {
-    try {
-      await context.queryClient.query(
-        context.httpQuery.diagnostics.fail.queryOptions()
-      );
-    } catch {
-      // oxlint-disable-next-line eslint/no-useless-return
-      return;
-    }
+    await context.queryClient
+      .query(context.httpQuery.diagnostics.fail.queryOptions())
+      .catch(noop);
   },
 });

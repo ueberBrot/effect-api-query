@@ -14,6 +14,7 @@ export const dashboard = (
         async ({ next: execute }) => {
           const value = await execute();
           audit(value);
+
           return value;
         },
       ],

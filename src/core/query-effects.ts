@@ -1,4 +1,3 @@
-/* oxlint-disable eslint/max-classes-per-file */
 import type {
   CancelOptions,
   DefaultError,
@@ -20,8 +19,9 @@ import type {
   SkipToken,
   Updater,
 } from "@tanstack/query-core";
-import { Context, Data, Effect } from "effect";
+import { Context, Effect } from "effect";
 
+import { QueryClientOperationError } from "./query-client-operation-error";
 import { fetchStreamSnapshot } from "./stream-snapshot";
 import type {
   StreamSnapshotOptions,
@@ -41,28 +41,6 @@ const QueryClientServiceBase =
 
 /** The existing application cache; providing it does not acquire or dispose resources. */
 export class QueryClientService extends QueryClientServiceBase {}
-
-const QueryClientOperationErrorBase =
-  /* @__PURE__ */
-  Data.TaggedError("QueryClientOperationError")<{
-    readonly cause: unknown;
-    readonly message: string;
-  }>;
-
-/** A native QueryClient failure retaining the exact rejected value. */
-export class QueryClientOperationError extends QueryClientOperationErrorBase {
-  constructor(cause: unknown) {
-    super({
-      cause,
-      message: "QueryClient operation failed",
-    });
-  }
-
-  /** Serializes the wrapper without the original rejected value. */
-  override toJSON() {
-    return { _tag: this._tag, name: this.name };
-  }
-}
 
 const wrapError = (cause: unknown) => new QueryClientOperationError(cause);
 

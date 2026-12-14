@@ -42,19 +42,24 @@ it.effect(
     Effect.gen(function* shareDecodedRecords() {
       let next = snapshot(1);
       const group = RpcGroup.make(Rpc.make("read", { success: Snapshot }));
+
       const client = yield* makeRpcTestClient(group, {
         read: () => Effect.sync(() => next),
       });
+
       const base = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["sharing"],
       });
+
       const rpc = configureUtils(base, {
         paths: {
           read: { query: { structuralSharing: shareSnapshot } },
         },
       });
+
       const queryClient = new QueryClient();
+
       const observer = new QueryObserver(
         queryClient,
         rpc.read.queryOptions({
@@ -62,11 +67,14 @@ it.effect(
           select: (data) => data.readings[0],
         })
       );
+
       const stop = observer.subscribe(() => {});
+
       try {
         const first = yield* Effect.promise(
           async () => await queryClient.query(rpc.read.queryOptions())
         );
+
         next = snapshot(1);
         next.readings = next.readings.map(
           ({ id, observedAt, note, attachment }) =>
@@ -117,20 +125,26 @@ it.effect(
 it.effect("leaves sharing opt-in and honors a local native override", () =>
   Effect.gen(function* preserveNativeDefaults() {
     const group = RpcGroup.make(Rpc.make("read", { success: Snapshot }));
+
     const client = yield* makeRpcTestClient(group, {
       read: () => Effect.sync(() => snapshot(1)),
     });
+
     const rpc = createRpcQueryUtils(group, {
       client,
       keyPrefix: ["sharing-defaults"],
     });
+
     const configured = configureUtils(rpc.read, {
       query: { structuralSharing: shareSnapshot },
     });
+
     const queryClient = yield* makeQueryClient();
+
     const first = yield* Effect.promise(
       async () => await queryClient.query(rpc.read.queryOptions())
     );
+
     yield* Effect.promise(
       async () => await queryClient.query(rpc.read.queryOptions())
     );
@@ -166,27 +180,36 @@ describe.each([
       Effect.gen(function* retainChangedRichValues() {
         const attachment =
           "attachment" in fields ? new URL("https://example.test") : null;
+
         let next = snapshot(1, false, attachment);
         const group = RpcGroup.make(Rpc.make("read", { success: Snapshot }));
+
         const client = yield* makeRpcTestClient(group, {
           read: () => Effect.sync(() => next),
         });
+
         const rpc = createRpcQueryUtils(group, {
           client,
           keyPrefix: ["sharing-changes"],
         });
+
         const queryClient = yield* makeQueryClient();
+
         const options = rpc.read.queryOptions({
           structuralSharing: shareSnapshot,
         });
+
         const first = yield* Effect.promise(
           async () => await queryClient.query(options)
         );
+
         next = snapshot(1, false, attachment);
         const [, reading] = next.readings;
+
         if (reading === undefined) {
           throw new Error("Missing fixture reading");
         }
+
         next.readings[1] = new Reading({
           id: reading.id,
           observedAt: reading.observedAt,

@@ -24,11 +24,13 @@ export interface CreateRequest {
   readonly succeed: (user: User) => Promise<void>;
   readonly fail: () => Promise<void>;
 }
+
 export interface DeleteRequest {
   readonly id: number;
   readonly succeed: () => Promise<void>;
   readonly fail: () => Promise<void>;
 }
+
 export interface ListRequest {
   readonly signal: Deferred.Deferred<readonly User[]>;
   readonly succeed: (users: readonly User[]) => Promise<void>;
@@ -61,6 +63,7 @@ export const makeControlledUserWrites = Effect.fnUntraced(
           cacheConfig
         )
     );
+
     const scope = yield* Scope.make();
     const run = Effect.runPromiseWith(yield* Effect.context());
     const creates = yield* Queue.unbounded<CreateRequest>();
@@ -68,6 +71,7 @@ export const makeControlledUserWrites = Effect.fnUntraced(
     const lists = yield* Queue.unbounded<ListRequest>();
     let holdLists = false;
     let users: readonly User[] = [];
+
     const create = Effect.fnUntraced(function* create({
       name,
     }: {
@@ -87,8 +91,10 @@ export const makeControlledUserWrites = Effect.fnUntraced(
           await run(Deferred.interrupt(gate));
         },
       });
+
       return yield* Deferred.await(gate);
     });
+
     const remove = Effect.fnUntraced(function* remove({
       id,
       revision,
@@ -108,10 +114,12 @@ export const makeControlledUserWrites = Effect.fnUntraced(
       });
       yield* Deferred.await(gate);
     });
+
     const list = Effect.fnUntraced(function* list() {
       if (!holdLists) {
         return users;
       }
+
       const gate = yield* Deferred.make<readonly User[]>();
       yield* Queue.offer(lists, {
         signal: gate,
@@ -119,8 +127,10 @@ export const makeControlledUserWrites = Effect.fnUntraced(
           await run(Deferred.succeed(gate, snapshot));
         },
       });
+
       return yield* Deferred.await(gate);
     });
+
     const page = ({
       cursor,
       pageSize,
@@ -136,6 +146,7 @@ export const makeControlledUserWrites = Effect.fnUntraced(
             cursor + pageSize < users.length ? cursor + pageSize : null,
         })
       );
+
     const get = ({
       id,
       locale,
@@ -144,6 +155,7 @@ export const makeControlledUserWrites = Effect.fnUntraced(
       readonly locale?: string | undefined;
     }) => {
       const user = users.find((candidate) => candidate.id === id);
+
       return user === undefined
         ? Effect.fail("user-not-found" as const)
         : Effect.succeed(
@@ -155,6 +167,7 @@ export const makeControlledUserWrites = Effect.fnUntraced(
             })
           );
     };
+
     const rpcClient: ExampleRpcClient = yield* RpcTest.makeClient(
       exampleRpcGroup
     ).pipe(
@@ -205,6 +218,7 @@ export const makeControlledUserWrites = Effect.fnUntraced(
       ),
       Scope.provide(scope)
     );
+
     const httpHandlers = HttpApiBuilder.group(
       exampleHttpApi,
       "users",
@@ -218,6 +232,7 @@ export const makeControlledUserWrites = Effect.fnUntraced(
           .handle("list", list)
           .handle("page", ({ query }) => page(query))
     );
+
     const diagnostics = HttpApiBuilder.group(
       exampleHttpApi,
       "diagnostics",
@@ -232,6 +247,7 @@ export const makeControlledUserWrites = Effect.fnUntraced(
             Effect.succeed({ started: 0, interrupted: 0, completed: 0 })
           )
     );
+
     const httpClient = yield* HttpApiTest.groups(exampleHttpApi, [
       "users",
       "diagnostics",
@@ -245,10 +261,12 @@ export const makeControlledUserWrites = Effect.fnUntraced(
       ),
       Scope.provide(scope)
     );
+
     const assembled = prepareViteReactApplication({})(lifecycle, {
       rpc: { client: rpcClient, runtime: Effect.runPromiseExit },
       http: { client: httpClient, runtime: Effect.runPromiseExit },
     });
+
     return {
       application: {
         ...assembled,

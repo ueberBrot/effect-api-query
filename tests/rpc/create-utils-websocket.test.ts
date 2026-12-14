@@ -58,7 +58,9 @@ const describeRpcFailure = (
   if (settled.status === "success" || !isEffectRpcQueryError(settled.error)) {
     return settled;
   }
+
   const { rpcTag, operation, cause } = settled.error;
+
   return {
     rpcTag,
     operation,
@@ -73,6 +75,7 @@ it.live(
   () =>
     Effect.gen(function* checkSocketBufferCancellation() {
       const streamClosed = yield* Deferred.make<boolean>();
+
       const url = yield* serveSocketGroup({
         "values.read": ({ id }) => Effect.succeed(id * 10),
         "values.watch": () =>
@@ -83,29 +86,37 @@ it.live(
             )
           ),
       });
+
       const { client, queryClient, rpc, dispose } = yield* acquireSocketQueries(
         url,
         "overflow"
       );
+
       const streamScope = yield* Scope.fork(yield* Effect.scope, "sequential");
+
       const queue = yield* client(
         "values.watch",
         { channel: "paused" },
         { asQueue: true, streamBufferSize: 1 }
       ).pipe(Scope.provide(streamScope));
+
       yield* Effect.gen(function* waitForSocketBuffer() {
         while (!(yield* Queue.isFull(queue))) {
           yield* Effect.yieldNow;
         }
       }).pipe(Effect.timeout("5 seconds"));
+
       const read = queryClient.query(
         rpc.values.read.queryOptions({ input: { id: 3 } })
       );
+
       yield* Scope.close(streamScope, Exit.void);
       yield* wait(streamClosed);
+
       const unaffectedRead = yield* Effect.promise(async () => await read).pipe(
         Effect.timeout("5 seconds")
       );
+
       expect(unaffectedRead).toBe(30);
       yield* dispose;
     }).pipe(Effect.provide(NodeSocket.layerWebSocketConstructor))
@@ -119,12 +130,14 @@ it.live(
       const releaseRead = yield* Deferred.make<boolean>();
       const streamsClosed = yield* Deferred.make<boolean>();
       let closed = 0;
+
       const url = yield* serveSocketGroup({
         "values.read": Effect.fnUntraced(function* readAfterDecodeFailure({
           id,
         }) {
           yield* Deferred.succeed(readStarted, true);
           yield* Deferred.await(releaseRead);
+
           return id * 10;
         }),
         "values.watch": () =>
@@ -133,6 +146,7 @@ it.live(
             Stream.ensuring(
               Effect.suspend(() => {
                 closed += 1;
+
                 return closed === 2
                   ? Deferred.succeed(streamsClosed, true)
                   : Effect.void;
@@ -140,6 +154,7 @@ it.live(
             )
           ),
       });
+
       const strictGroup = RpcGroup.make(
         Rpc.make("values.read", {
           payload: { id: Schema.Int },
@@ -151,7 +166,9 @@ it.live(
           stream: true,
         })
       );
+
       const clientScope = yield* Scope.fork(yield* Effect.scope, "sequential");
+
       const protocol = yield* Layer.buildWithScope(
         RpcClient.layerProtocolSocket().pipe(
           Layer.provide(RpcSerialization.layerJson),
@@ -159,13 +176,16 @@ it.live(
         ),
         clientScope
       );
+
       const client = yield* RpcClient.make(strictGroup, { flatten: true }).pipe(
         Effect.provide(protocol),
         Scope.provide(clientScope)
       );
+
       const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false } },
       });
+
       yield* Scope.addFinalizer(
         clientScope,
         Effect.promise(async () => {
@@ -173,14 +193,17 @@ it.live(
           queryClient.clear();
         })
       );
+
       const rpc = createRpcQueryUtils(strictGroup, {
         client,
         keyPrefix: ["socket", "decode"],
       });
+
       const readOptions = rpc.values.read.queryOptions({ input: { id: 3 } });
       const read = settle(queryClient.query(readOptions));
       yield* wait(readStarted);
       const rejections = [];
+
       for (const view of ["streamed", "live"] as const) {
         const result = yield* Effect.promise(async () =>
           view === "streamed"
@@ -198,12 +221,14 @@ it.live(
                 )
               )
         );
+
         rejections.push({
           failure: describeRpcFailure(result, Exit.void),
           readFetchStatus: queryClient.getQueryState(readOptions.queryKey)
             ?.fetchStatus,
         });
       }
+
       expect(rejections).toStrictEqual(
         (["streamed", "live"] as const).map((operation) => ({
           failure: {
@@ -237,15 +262,19 @@ it.live(
       const historyClosed = yield* Deferred.make<boolean>();
       const liveClosed = yield* Deferred.make<boolean>();
       let started = 0;
+
       const url = yield* serveSocketGroup({
         "values.read": Effect.fnUntraced(function* readConcurrentRequests({
           id,
         }) {
           started += 1;
+
           if (started === 2) {
             yield* Deferred.succeed(readsStarted, true);
           }
+
           yield* Deferred.await(releaseReads);
+
           return id * 10;
         }),
         "values.watch": ({ channel }) =>
@@ -266,32 +295,39 @@ it.live(
             )
           ),
       });
+
       const { queryClient, rpc, dispose } = yield* acquireSocketQueries(
         url,
         "first"
       );
+
       const reads = [1, 2].map(
         async (id) =>
           await queryClient.query(
             rpc.values.read.queryOptions({ input: { id } })
           )
       );
+
       const historyOptions = rpc.values.watch.streamedOptions({
         maxChunks: "unbounded",
         input: { channel: "history" },
         rpcOptions: { streamBufferSize: 16 },
       });
+
       const liveOptions = rpc.values.watch.liveOptions({
         input: { channel: "live" },
         rpcOptions: { streamBufferSize: 16 },
       });
+
       const history = settle(queryClient.query(historyOptions));
       const live = settle(queryClient.query(liveOptions));
       yield* wait(readsStarted);
       yield* waitForData(queryClient, historyOptions.queryKey, [1]);
       yield* waitForData(queryClient, liveOptions.queryKey, 1);
+
       const observe = Effect.fnUntraced(function* observe(queryKey: QueryKey) {
         const state = queryClient.getQueryState(queryKey);
+
         return {
           status: state?.status,
           fetchStatus: state?.fetchStatus,
@@ -299,12 +335,14 @@ it.live(
           liveClosed: yield* Deferred.isDone(liveClosed),
         };
       });
+
       const open = {
         status: "success",
         fetchStatus: "fetching",
         historyClosed: false,
         liveClosed: false,
       };
+
       expect([
         yield* observe(historyOptions.queryKey),
         yield* observe(liveOptions.queryKey),
@@ -326,9 +364,11 @@ it.live(
       yield* Deferred.succeed(releaseSecond, true);
       yield* waitForData(queryClient, liveOptions.queryKey, 2);
       yield* Deferred.succeed(releaseReads, true);
+
       const values = yield* Effect.promise(
         async () => await Promise.all(reads)
       );
+
       yield* Effect.promise(async () => {
         await queryClient.cancelQueries({
           queryKey: liveOptions.queryKey,
@@ -363,11 +403,14 @@ it.live(
       const replacementClosed = yield* Deferred.make<boolean>();
       const releaseSecond = yield* Deferred.make<boolean>();
       const readStarted = yield* Deferred.make<boolean>();
+
       const disconnected = yield* Deferred.make<{
         readonly fetching: number | undefined;
         readonly cached: number | undefined;
       }>();
+
       const ownerFinalizers = [oldClosed, replacementClosed];
+
       const url = yield* serveSocketGroup({
         "values.read": () =>
           Deferred.succeed(readStarted, true).pipe(
@@ -376,9 +419,11 @@ it.live(
         "values.watch": ({ channel }) => {
           const finalized =
             channel === "owner-a" ? ownerFinalizers.shift() : unrelatedClosed;
+
           if (finalized === undefined) {
             return Stream.die(new Error("Unexpected owner acquisition"));
           }
+
           return Stream.succeed(1).pipe(
             Stream.concat(
               Stream.fromEffect(
@@ -392,7 +437,9 @@ it.live(
           );
         },
       });
+
       const retiringOwner: RetiringSocketOwner = { queryClient: undefined };
+
       const oldOwner = yield* acquireSocketQueries(url, "a").pipe(
         Effect.provideService(RpcClient.ConnectionHooks, {
           onConnect: Effect.void,
@@ -405,23 +452,30 @@ it.live(
           ),
         })
       );
+
       retiringOwner.queryClient = oldOwner.queryClient;
       const unrelatedOwner = yield* acquireSocketQueries(url, "b");
+
       const oldOptions = oldOwner.rpc.values.watch.liveOptions({
         input: { channel: "owner-a" },
       });
+
       const unrelatedOptions = unrelatedOwner.rpc.values.watch.liveOptions({
         input: { channel: "owner-b" },
       });
+
       const oldRead = settle(
         oldOwner.queryClient.query(
           oldOwner.rpc.values.read.queryOptions({ input: { id: 1 } })
         )
       );
+
       const oldStream = settle(oldOwner.queryClient.query(oldOptions));
+
       const unrelatedStream = settle(
         unrelatedOwner.queryClient.query(unrelatedOptions)
       );
+
       yield* wait(readStarted);
       yield* waitForData(oldOwner.queryClient, oldOptions.queryKey, 1);
       yield* waitForData(
@@ -451,14 +505,18 @@ it.live(
         unrelatedFetchStatus: "fetching",
       });
       const replacement = yield* acquireSocketQueries(url, "a");
+
       const replacementOptions = replacement.rpc.values.watch.liveOptions({
         input: { channel: "owner-a" },
       });
+
       expect(replacementOptions.queryKey).toStrictEqual(oldOptions.queryKey);
       expect(replacement.queryClient).not.toBe(oldOwner.queryClient);
+
       const replacementStream = settle(
         replacement.queryClient.query(replacementOptions)
       );
+
       yield* waitForData(
         replacement.queryClient,
         replacementOptions.queryKey,
@@ -492,6 +550,7 @@ it.live(
     Effect.gen(function* checkSocketInterruption() {
       const readStarted = yield* Deferred.make<boolean>();
       const releaseRead = yield* Deferred.make<boolean>();
+
       const url = yield* serveSocketGroup({
         "values.read": Effect.fnUntraced(function* readBeforeInterruption({
           id,
@@ -499,28 +558,36 @@ it.live(
           if (id < 0) {
             return yield* Effect.failCause(Cause.interrupt(42));
           }
+
           yield* Deferred.succeed(readStarted, true);
           yield* Deferred.await(releaseRead);
+
           return id * 10;
         }),
         "values.watch": ({ channel }) => {
           const interruption = Stream.failCause(Cause.interrupt(42));
+
           return channel.endsWith("emitted")
             ? Stream.succeed(7).pipe(Stream.concat(interruption))
             : interruption;
         },
       });
+
       const { client, rpc, queryClient, dispose } = yield* acquireSocketQueries(
         url,
         "interrupted"
       );
+
       const unaffected = queryClient.query(
         rpc.values.read.queryOptions({ input: { id: 3 } })
       );
+
       yield* wait(readStarted);
+
       const nativeUnary = yield* client("values.read", { id: -1 }).pipe(
         Effect.exit
       );
+
       const generatedUnary = yield* Effect.promise(
         async () =>
           await settle(
@@ -529,11 +596,13 @@ it.live(
             )
           )
       );
+
       const interrupted = {
         dies: false,
         interruptsOnly: true,
         nativeCause: true,
       };
+
       expect(describeRpcFailure(generatedUnary, nativeUnary)).toStrictEqual({
         rpcTag: "values.read",
         operation: "query",
@@ -541,12 +610,15 @@ it.live(
       });
       const streams = [];
       const expectedStreams = [];
+
       for (const view of ["streamed", "live"] as const) {
         for (const emitted of [false, true]) {
           const input = { channel: `${view}-${emitted ? "emitted" : "empty"}` };
+
           const nativeStream = yield* client("values.watch", input, {
             streamBufferSize: 16,
           }).pipe(Stream.runCollect, Effect.exit);
+
           const options =
             view === "streamed"
               ? rpc.values.watch.streamedOptions({
@@ -558,6 +630,7 @@ it.live(
                   input,
                   rpcOptions: { streamBufferSize: 16 },
                 });
+
           const generatedStream = yield* Effect.promise(
             async () =>
               await settle(
@@ -577,6 +650,7 @@ it.live(
                     )
               )
           );
+
           const state = queryClient.getQueryState(options.queryKey);
           streams.push({
             failure: describeRpcFailure(generatedStream, nativeStream),
@@ -603,11 +677,14 @@ it.live(
           });
         }
       }
+
       expect(streams).toStrictEqual(expectedStreams);
       yield* Deferred.succeed(releaseRead, true);
+
       const unaffectedRead = yield* Effect.promise(
         async () => await unaffected
       );
+
       expect(unaffectedRead).toBe(30);
       yield* dispose;
     }).pipe(Effect.provide(NodeSocket.layerWebSocketConstructor))

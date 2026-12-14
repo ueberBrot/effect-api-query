@@ -30,7 +30,9 @@ export const exampleTest = base.extend<{
           stdio: ["ignore", "ignore", "inherit", "ipc"],
         }
       );
+
       const exited = once(host, "exit");
+
       try {
         const message = await Promise.race([
           once(host, "message", { signal: AbortSignal.timeout(15_000) }),
@@ -41,20 +43,24 @@ export const exampleTest = base.extend<{
             );
           })(),
         ]);
+
         await use(decodeOrigin(message[0]));
       } finally {
         if (host.connected) {
           host.disconnect();
         }
+
         const forceExit = setTimeout(() => {
           host.kill("SIGKILL");
         }, 5000).unref();
+
         try {
           await exited;
         } finally {
           clearTimeout(forceExit);
         }
       }
+
       expect(host.exitCode, "example host exit code").toBe(0);
     },
     { auto: true },

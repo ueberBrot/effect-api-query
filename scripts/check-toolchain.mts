@@ -14,6 +14,7 @@ import {
 } from "./compiler.mts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+
 const vitePlus = Schema.decodeSync(
   Schema.fromJsonString(
     Schema.Struct({
@@ -27,6 +28,7 @@ const vitePlus = Schema.decodeSync(
 )(
   readFileSync(path.join(root, "node_modules/vite-plus/package.json"), "utf-8")
 );
+
 const { catalog } = Schema.decodeUnknownSync(
   Schema.Struct({
     catalog: Schema.Struct({
@@ -36,6 +38,7 @@ const { catalog } = Schema.decodeUnknownSync(
     }),
   })
 )(parse(readFileSync(path.join(root, "pnpm-workspace.yaml"), "utf-8")));
+
 for (const [name, expected] of [
   ["vite-plus", vitePlus.version],
   ["vite", vitePlus.dependencies.vite],
@@ -46,12 +49,15 @@ for (const [name, expected] of [
     `Catalog ${name} is ${catalog[name]}, but vite-plus ${vitePlus.version} uses ${expected}. Run pnpm dlx --package=vite-plus@<version> vp migrate --no-interactive.`
   );
 }
+
 const { scripts } = Schema.decodeSync(
   Schema.fromJsonString(
     Schema.Struct({ scripts: Schema.Struct({ prepare: Schema.String }) })
   )
 )(readFileSync(path.join(root, "package.json"), "utf-8"));
+
 const compilerInstall = `tsrs@${currentCompiler.engineVersion}`;
+
 for (const [name, content] of [
   ["package.json prepare", scripts.prepare],
   [
@@ -64,20 +70,25 @@ for (const [name, content] of [
     `${name} must install ${compilerInstall} from scripts/compiler.mts.`
   );
 }
+
 const directory = mkdtempSync(path.join(root, "scripts/toolchain-"));
 const source = path.join(directory, "consumer.mts");
 const config = path.join(directory, "tsconfig.json");
+
 const check = (args: string[]) => {
   const result = spawnSync(process.execPath, args, {
     cwd: root,
     encoding: "utf-8",
     timeout: 60_000,
   });
+
   if (result.error) {
     throw result.error;
   }
+
   return { status: result.status, output: result.stdout + result.stderr };
 };
+
 try {
   const version = check([...compilerCommand(root, "current"), "--version"]);
   ok(
@@ -88,11 +99,13 @@ try {
       version.output.includes(`tsrs ${currentCompiler.engineVersion}`),
     version.output
   );
+
   const declarationCompiler = spawnSync(compilerExecutable(), ["--version"], {
     cwd: root,
     encoding: "utf-8",
     timeout: 60_000,
   });
+
   ok(
     declarationCompiler.status === 0 &&
       declarationCompiler.stdout === version.output,
@@ -107,11 +120,13 @@ try {
     })
   );
   writeFileSync(source, "export const label: string = 42;\n");
+
   const ordinary = check([
     ...compilerCommand(root, "current"),
     "--project",
     config,
   ]);
+
   ok(
     ordinary.status !== 0 && ordinary.output.includes("TS2322"),
     ordinary.output
@@ -120,16 +135,19 @@ try {
     source,
     'import { Effect } from "effect";\nEffect.succeed(1);\n'
   );
+
   const effect = check([
     ...compilerCommand(root, "current"),
     "--project",
     config,
   ]);
+
   ok(
     effect.status !== 0 && effect.output.includes("floatingEffect"),
     effect.output
   );
   writeFileSync(source, "export async function value() { return 1; }\n");
+
   const lint = check([
     path.join(root, "node_modules/@effect/tsgo/dist/effect-tsgo.cjs"),
     `--tsrs-lint=${currentCompiler.engineVersion}`,
@@ -138,6 +156,7 @@ try {
     "--no-ignore",
     source,
   ]);
+
   ok(lint.status !== 0 && lint.output.includes("require-await"), lint.output);
   console.log(
     "TSRS identity and TypeScript, Effect, type-aware lint rejection checks passed."

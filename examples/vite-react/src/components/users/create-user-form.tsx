@@ -21,6 +21,7 @@ export const CreateUserForm = ({
     event.preventDefault();
     const userName = name.trim();
     const userLocale = locale.trim();
+
     if (userName.length === 0) {
       return;
     }
@@ -29,6 +30,7 @@ export const CreateUserForm = ({
       userLocale.length === 0
         ? { name: userName }
         : { name: userName, locale: userLocale };
+
     createUser.mutate(input, {
       onSuccess: () => {
         setLocale("");

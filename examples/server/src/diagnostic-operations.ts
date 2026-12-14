@@ -34,7 +34,6 @@ const initialStatus = (): DiagnosticStatus => ({ interrupted: 0, started: 0 });
 const validDuration = Schema.is(DiagnosticDuration);
 
 const signalCancellation = (active: readonly Deferred.Deferred<void>[]) =>
-  // oxlint-disable-next-line unicorn/no-array-method-this-argument
   Effect.forEach(
     active,
     (cancellation) => Deferred.done(cancellation, Exit.void),
@@ -50,15 +49,18 @@ export const makeDiagnosticOperations = Effect.sync(() => {
   const operationStatus = Effect.fn("ExampleDiagnostics.operationStatus")(
     function* (operationId: string) {
       const owner = yield* requireOperationOwnerFor(operationId);
+
       const status =
         owners.get(owner)?.operations.get(operationId)?.status ??
         retainedOperations.get(operationKey(owner, operationId));
+
       return status ?? (yield* Effect.fail(OperationNotFound.literal));
     }
   );
 
   const status = Effect.gen(function* () {
     const owner = yield* requireOperationOwner;
+
     return (
       owners.get(owner)?.total ?? retainedTotals.get(owner) ?? initialStatus()
     );
@@ -69,12 +71,15 @@ export const makeDiagnosticOperations = Effect.sync(() => {
   ) {
     const owner = yield* requireOperationOwnerFor(operationId);
     const operation = owners.get(owner)?.operations.get(operationId);
+
     if (operation !== undefined) {
       return yield* signalCancellation([...operation.active]);
     }
+
     if (!retainedOperations.has(operationKey(owner, operationId))) {
       return yield* Effect.fail(OperationNotFound.literal);
     }
+
     return yield* Effect.void;
   });
 
@@ -82,9 +87,11 @@ export const makeDiagnosticOperations = Effect.sync(() => {
     const active = [...owners.values()].flatMap(({ operations }) =>
       [...operations.values()].flatMap((operation) => [...operation.active])
     );
+
     owners.clear();
     retainedOperations.clear();
     retainedTotals.clear();
+
     return signalCancellation(active);
   }).pipe(Effect.uninterruptible);
 
@@ -93,20 +100,24 @@ export const makeDiagnosticOperations = Effect.sync(() => {
     operationId = "anonymous",
   }: SlowDiagnosticInput) {
     const owner = yield* requireOperationOwnerFor(operationId);
+
     if (!validDuration(durationMs)) {
       return yield* Effect.fail(InvalidOperationInput.literal);
     }
 
     const key = operationKey(owner, operationId);
+
     return yield* Effect.acquireUseRelease(
       Effect.suspend(() => {
         if (!admission.tryAcquire(owner)) {
           return Effect.fail(OperationCapacityExceeded.literal);
         }
+
         const state = owners.get(owner) ?? {
           total: retainedTotals.get(owner) ?? initialStatus(),
           operations: new Map<string, DiagnosticOperation>(),
         };
+
         const operation = state.operations.get(operationId) ?? {
           status: retainedOperations.get(key) ?? {
             ...initialStatus(),
@@ -114,6 +125,7 @@ export const makeDiagnosticOperations = Effect.sync(() => {
           },
           active: new Set<Deferred.Deferred<void>>(),
         };
+
         // oxlint-disable-next-line typescript/no-invalid-void-type
         const cancellation = Deferred.makeUnsafe<void>();
         operation.active.add(cancellation);
@@ -126,6 +138,7 @@ export const makeDiagnosticOperations = Effect.sync(() => {
         owners.set(owner, state);
         retainedOperations.delete(key);
         retainedTotals.delete(owner);
+
         return Effect.succeed({ state, operation, cancellation });
       }),
       ({ cancellation }) =>
@@ -140,15 +153,18 @@ export const makeDiagnosticOperations = Effect.sync(() => {
         Effect.sync(() => {
           operation.active.delete(cancellation);
           admission.release(owner);
+
           if (owners.get(owner) !== state) {
             return;
           }
+
           if (Exit.isSuccess(exit)) {
             operation.status = {
               ...operation.status,
               completed: operation.status.completed + 1,
             };
           }
+
           if (Exit.hasInterrupts(exit)) {
             operation.status = {
               ...operation.status,
@@ -159,10 +175,12 @@ export const makeDiagnosticOperations = Effect.sync(() => {
               interrupted: state.total.interrupted + 1,
             };
           }
+
           if (operation.active.size === 0) {
             state.operations.delete(operationId);
             retainRecentEntry(retainedOperations, key, operation.status);
           }
+
           if (state.operations.size === 0) {
             owners.delete(owner);
             retainRecentEntry(retainedTotals, owner, state.total);

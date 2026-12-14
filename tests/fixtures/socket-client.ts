@@ -17,9 +17,11 @@ export const socketGroup = RpcGroup.make(
 export const acquireSocketQueries = Effect.fn("acquireSocketQueries")(
   function* acquireSocketQueries(url: string, owner: string) {
     const clientScope = yield* Scope.fork(yield* Effect.scope, "sequential");
+
     const socket = yield* Socket.makeWebSocket(url).pipe(
       Scope.provide(clientScope)
     );
+
     const protocol = yield* Layer.buildWithScope(
       RpcClient.layerProtocolSocket().pipe(
         Layer.provide(RpcSerialization.layerJson),
@@ -27,17 +29,21 @@ export const acquireSocketQueries = Effect.fn("acquireSocketQueries")(
       ),
       clientScope
     );
+
     const client = yield* RpcClient.make(socketGroup, { flatten: true }).pipe(
       Effect.provide(protocol),
       Scope.provide(clientScope)
     );
+
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
+
     const rpc = createRpcQueryUtils(socketGroup, {
       client,
       keyPrefix: ["socket", owner],
     });
+
     yield* Scope.addFinalizer(
       clientScope,
       Effect.promise(async () => {
@@ -45,6 +51,7 @@ export const acquireSocketQueries = Effect.fn("acquireSocketQueries")(
         queryClient.clear();
       })
     );
+
     return {
       client,
       rpc,

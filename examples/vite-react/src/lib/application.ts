@@ -87,17 +87,20 @@ export const prepareViteReactApplication = ({
   readonly directoryStorage?: DirectoryStorage | undefined;
 }) => {
   const keyPrefix = ownerKeyPrefix(identity);
+
   const capturedIdentity = Object.freeze({
     tenantId: keyPrefix[1],
     userId: keyPrefix[2],
     sessionGeneration: keyPrefix[3],
     permissionGeneration: keyPrefix[4],
   });
+
   return (
     lifecycle: QueryOwner<unknown>,
     clients: ViteReactApplicationClients
   ): ViteReactApplication => {
     const { queryClient } = lifecycle;
+
     const httpQuery = lifecycle.trackUtils(
       makeExampleHttpQueryUtils(
         clients.http.client,
@@ -105,6 +108,7 @@ export const prepareViteReactApplication = ({
         keyPrefix
       )
     );
+
     const rpcQuery = lifecycle.trackUtils(
       makeExampleRpcQueryUtils(
         clients.rpc.client,
@@ -112,6 +116,7 @@ export const prepareViteReactApplication = ({
         keyPrefix
       )
     );
+
     const owner = makeOwnerCache({
       identity: capturedIdentity,
       directoryKeys: {
@@ -121,13 +126,16 @@ export const prepareViteReactApplication = ({
       storage: directoryStorage,
       lifecycle,
     });
+
     owner.restoreDirectory();
+
     const invalidateUsers = makeUsersInvalidator({
       queryClient,
       rpcQuery,
       httpQuery,
       isActive: owner.isActive,
     });
+
     return {
       httpQuery,
       identity: owner.identity,
@@ -156,12 +164,14 @@ export const startViteReactApplication = async ({
   fetch: applicationFetch,
 }: StartViteReactApplicationOptions): Promise<ViteReactApplication> => {
   const assemble = prepareViteReactApplication({ identity, directoryStorage });
+
   const lifecycle = await acquireQueryOwner(
     async (setup) => {
       const rpcClient = await setup.acquire(
         async () => startExampleRpcClient(rpcUrl, applicationFetch),
         async (acquired) => acquired.dispose()
       );
+
       const http = await setup.acquire(
         async () =>
           startExampleHttpClient(
@@ -170,6 +180,7 @@ export const startViteReactApplication = async ({
           ),
         async (acquired) => acquired.runtime.dispose()
       );
+
       return { rpcClient, http };
     },
     {
@@ -179,7 +190,9 @@ export const startViteReactApplication = async ({
       },
     }
   );
+
   const { rpcClient, http } = lifecycle.resources;
+
   try {
     return assemble(lifecycle, {
       rpc: { client: rpcClient.client, runtime: rpcClient.runtime },
@@ -197,6 +210,7 @@ export const startViteReactApplication = async ({
         }
       );
     }
+
     throw error;
   }
 };

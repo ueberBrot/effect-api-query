@@ -28,6 +28,7 @@ import type {
   DirectCall,
   InfiniteQueryBuilder,
   InfiniteQueryKey,
+  IsInputless,
   UnaryQueryBuilder,
   JsonValue,
   KeyBuilder,
@@ -44,11 +45,9 @@ import type {
   utilityPaths,
   ViewQueryKey,
 } from "../core/types";
-import type {
-  EffectRpcQueryConfigError,
-  EffectRpcQueryEmptyStreamError,
-  EffectRpcQueryError,
-} from "./errors";
+import type { EffectRpcQueryConfigError } from "./config-error";
+import type { EffectRpcQueryEmptyStreamError } from "./empty-stream-error";
+import type { EffectRpcQueryError } from "./errors";
 
 /** Request-local options for unary queries, infinite queries, and mutations. */
 export interface UnaryRpcOptions {
@@ -285,7 +284,7 @@ export type StreamingQueryBuilder<
   Key extends QueryKey,
   SkippedKey extends QueryKey,
   Policy = unknown,
-  Inputless extends boolean = void extends Input ? true : false,
+  Inputless extends boolean = IsInputless<Input>,
 > = UnaryQueryBuilder<
   Input,
   Data,

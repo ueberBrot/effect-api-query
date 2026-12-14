@@ -14,8 +14,10 @@ export const EventsExample = ({
   readonly application: HttpWorkflows;
 }) => {
   const document = useQuery(application.http.documents.read.queryOptions());
+
   const [scenario, setScenario] =
     useState<typeof FeedScenario.Type>("disconnect");
+
   const [run, setRun] = useState(0);
   const [state, setState] = useState("idle");
   const [events, setEvents] = useState<readonly number[]>([]);
@@ -23,6 +25,7 @@ export const EventsExample = ({
   const [error, setError] = useState<unknown>();
   useEffect(() => {
     let active = true;
+
     const consumer =
       run === 0
         ? undefined
@@ -45,6 +48,7 @@ export const EventsExample = ({
               },
             })
           );
+
     void (async () => {
       try {
         await consumer?.done;
@@ -54,11 +58,13 @@ export const EventsExample = ({
         }
       }
     })();
+
     return () => {
       active = false;
       consumer?.stop();
     };
   }, [application, scenario, run]);
+
   return (
     <section className="grid gap-5">
       <p>

@@ -1,101 +1,22 @@
-// oxlint-disable eslint/max-classes-per-file
 import { Effect, Schema } from "effect";
 import { Rpc, RpcGroup, RpcMiddleware } from "effect/rpc";
 
-export const directoryLimits = {
-  nameLength: 128,
-  localeLength: 32,
-  revisionLength: 64,
-  users: 128,
-  previewSize: 16,
-  maxPageSize: 100,
-} as const;
-
-export const UserLocale = Schema.String.check(
-  Schema.isMaxLength(directoryLimits.localeLength)
-);
-const UserName = Schema.String.check(
-  Schema.isMaxLength(directoryLimits.nameLength)
-);
-
-export const UserIdentity = {
-  id: Schema.Int,
-  revision: Schema.NonEmptyString.check(
-    Schema.isMaxLength(directoryLimits.revisionLength)
-  ),
-} as const;
-
-export class User extends Schema.Class<User, { readonly brand: unique symbol }>(
-  "User"
-)({
-  ...UserIdentity,
-  locale: UserLocale,
-  name: UserName,
-}) {}
-
-export class SeedUser extends Schema.Class<
-  SeedUser,
-  { readonly brand: unique symbol }
->("SeedUser")({
-  locale: UserLocale.pipe(
-    Schema.optionalKey,
-    Schema.withConstructorDefault(Effect.succeed("en"))
-  ),
-  name: UserName,
-}) {}
-
-export const UserWriteInput = Schema.Struct(SeedUser.fields);
-
-export const DirectoryFirstPage = Schema.Array(User).check(
-  Schema.isMaxLength(directoryLimits.previewSize)
-);
-
-export const UserPageInput = {
-  cursor: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  pageSize: Schema.Int.check(
-    Schema.isBetween({ minimum: 1, maximum: directoryLimits.maxPageSize })
-  ),
-};
-
-export class UserPage extends Schema.Class<
-  UserPage,
-  { readonly brand: unique symbol }
->("UserPage")({
-  nextCursor: Schema.NullOr(Schema.Int),
-  total: Schema.Int,
-  users: Schema.Array(User).check(
-    Schema.isMaxLength(directoryLimits.maxPageSize)
-  ),
-}) {}
+import { CommandStatus, CommandSteps, OperationId } from "./command-status.ts";
+import { DiagnosticFailure } from "./diagnostic-failure.ts";
+import { ExampleAuthorizationError } from "./example-authorization-error.ts";
+import { SeedUser } from "./seed-user.ts";
+import { DirectoryFirstPage, UserPage, UserPageInput } from "./user-page.ts";
+import { User, UserIdentity, UserLocale } from "./user.ts";
 
 export const DirectoryCapacityExceeded = Schema.Literal(
   "directory-capacity-exceeded"
 );
+
 export const DirectoryWriteQuotaExceeded = Schema.Literal(
   "directory-write-quota-exceeded"
 );
+
 export const InvalidUserInput = Schema.Literal("invalid-user-input");
-
-// oxlint-disable-next-line unicorn/throw-new-error
-export class DiagnosticFailure extends Schema.TaggedError<
-  DiagnosticFailure,
-  { readonly brand: unique symbol }
->()("DiagnosticFailure", {
-  reason: Schema.Literal("requested-failure"),
-}) {
-  // fallow-ignore-next-line unused-class-member
-  override get message(): string {
-    return this.reason;
-  }
-}
-
-// oxlint-disable-next-line unicorn/throw-new-error
-export class ExampleAuthorizationError extends Schema.TaggedError<
-  ExampleAuthorizationError,
-  { readonly brand: unique symbol }
->()("ExampleAuthorizationError", {
-  reason: Schema.Literal("missing-example-authorization"),
-}) {}
 
 export class ExampleAuthorization extends RpcMiddleware.Service<ExampleAuthorization>()(
   "@effect-api-query/contracts/ExampleAuthorization",
@@ -107,39 +28,30 @@ export const operationSessionPath = "/api/demo-operations";
 export const OperationNotFound = Schema.Literal("operation-not-found");
 
 export const InvalidOperationInput = Schema.Literal("invalid-operation-input");
+
 export const OperationCapacityExceeded = Schema.Literal(
   "operation-capacity-exceeded"
 );
 
 const operationInputErrors = [ExampleAuthorizationError, InvalidOperationInput];
+
 const operationLookupError = Schema.Union([
   ...operationInputErrors,
   OperationNotFound,
 ]);
+
 const operationAdmissionError = Schema.Union([
   ...operationInputErrors,
   OperationCapacityExceeded,
 ]);
 
-export const OperationId = Schema.String.check(Schema.isMaxLength(100));
-export const CommandSteps = Schema.Int.check(
-  Schema.isBetween({ minimum: 1, maximum: 100 })
-);
 export const maxDiagnosticDurationMs = 60_000;
+
 export const DiagnosticDuration = Schema.Int.check(
   Schema.isBetween({ minimum: 0, maximum: maxDiagnosticDurationMs })
 );
-const operationIdPayload = { operationId: OperationId };
 
-export class CommandStatus extends Schema.Class<
-  CommandStatus,
-  { readonly brand: unique symbol }
->("CommandStatus")({
-  operationId: OperationId,
-  state: Schema.Literals(["running", "completed", "cancelled"]),
-  completedSteps: Schema.Int,
-  totalSteps: Schema.Int,
-}) {}
+const operationIdPayload = { operationId: OperationId };
 
 const CommandsStart = Rpc.make("commands.start", {
   payload: {

@@ -35,9 +35,11 @@ const FeaturedUserPage = () => {
   const { rpcQuery } = Route.useRouteContext();
   const selection = Route.useLoaderData();
   const bound = featuredUserDescriptor(rpcQuery).bind(selection);
+
   const featured = useSuspenseQuery(
     bound.leaf.queryOptions({ input: bound.input })
   );
+
   if (isMissingUser(featured.error)) {
     return <MissingFeaturedUser />;
   }
@@ -60,6 +62,7 @@ export const Route = createFileRoute("/details")({
       const descriptor = featuredUserDescriptor(context.rpcQuery);
       const selection = descriptor.capture({ id: 1 });
       const bound = descriptor.bind(selection);
+
       try {
         await context.queryClient.query({
           ...bound.leaf.queryOptions({ input: bound.input }),
@@ -70,8 +73,10 @@ export const Route = createFileRoute("/details")({
           // oxlint-disable-next-line typescript/only-throw-error
           throw notFound();
         }
+
         throw error;
       }
+
       return selection;
     },
     staleReloadMode: "blocking",

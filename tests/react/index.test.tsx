@@ -29,6 +29,7 @@ const makeBorrowedOwner = async (label: string) =>
 
 const MissingOwner = () => {
   useQueryOwner();
+
   return null;
 };
 
@@ -41,6 +42,7 @@ describe("@ueberbrot/effect-api-query/react", () => {
     const { Provider, useQueryUtils } = createQueryUtilsContext<TestUtils>({
       displayName: "TestQueryUtils",
     });
+
     const owner = await makeBorrowedOwner("owner-a");
     let observedClient: QueryClient | undefined;
     let observedOwner: QueryOwner<unknown> | undefined;
@@ -55,6 +57,7 @@ describe("@ueberbrot/effect-api-query/react", () => {
         observedOwner = currentOwner;
         observedClient = client;
       }, [client, currentOwner, utils]);
+
       return <span>{utils.label}</span>;
     };
 
@@ -95,6 +98,7 @@ describe("@ueberbrot/effect-api-query/react", () => {
         observedOwner = currentOwner;
         observedClient = client;
       }, [client, currentOwner]);
+
       return <span>{utils.label}</span>;
     };
 
@@ -130,6 +134,7 @@ describe("@ueberbrot/effect-api-query/react", () => {
       useEffect(() => {
         observedClient = client;
       }, [client]);
+
       return <span>{read.label}</span>;
     };
 
@@ -141,6 +146,7 @@ describe("@ueberbrot/effect-api-query/react", () => {
           </Provider>
         </QueryClientProvider>
       );
+
       expect(screen.getByText("plain-utils")).toBeDefined();
       expect(observedClient).toBe(outerClient);
 
@@ -171,6 +177,7 @@ describe("@ueberbrot/effect-api-query/react", () => {
         observedOwner = currentOwner;
         observedClient = client;
       }, [client, currentOwner]);
+
       return <span>ok</span>;
     };
 
@@ -180,6 +187,7 @@ describe("@ueberbrot/effect-api-query/react", () => {
           <Reader />
         </QueryOwnerProvider>
       );
+
       expect({ observedClient, observedOwner }).toStrictEqual({
         observedClient: owner.queryClient,
         observedOwner: owner,
@@ -206,21 +214,25 @@ describe("@ueberbrot/effect-api-query/react", () => {
     const named = createQueryUtilsContext<TestUtils>({
       displayName: "BillingUtils",
     });
+
     const unnamed = createQueryUtilsContext<TestUtils>();
 
     const MissingNamedUtils = () => {
       named.useQueryUtils();
+
       return null;
     };
 
     const MissingUnnamedUtils = () => {
       unnamed.useQueryUtils();
+
       return null;
     };
 
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
+
     try {
       expect(() => render(<MissingNamedUtils />)).toThrow(/BillingUtils/u);
       expect(() => render(<MissingUnnamedUtils />)).toThrow(/Provider/u);
@@ -242,6 +254,7 @@ describe("@ueberbrot/effect-api-query/react", () => {
 
     const Observer = ({ tick }: { readonly tick: number }) => {
       const utils = useQueryUtils();
+
       const query = useQuery<string>({
         queryKey: ["greeting"],
         queryFn: () => "unexpected",
@@ -250,6 +263,7 @@ describe("@ueberbrot/effect-api-query/react", () => {
 
       useEffect(() => {
         mountCount += 1;
+
         return () => {
           unmountCount += 1;
         };
@@ -264,6 +278,7 @@ describe("@ueberbrot/effect-api-query/react", () => {
           <Observer tick={1} />
         </Provider>
       );
+
       expect({
         mountCount,
         text: screen.getByText("first:hello-first:t1").textContent,
@@ -320,10 +335,12 @@ describe("@ueberbrot/effect-api-query/react", () => {
     const Probe = ({ tick }: { readonly tick: number }) => {
       useEffect(() => {
         mounts += 1;
+
         return () => {
           unmounts += 1;
         };
       }, []);
+
       return <span>{`t${tick}`}</span>;
     };
 
@@ -333,6 +350,7 @@ describe("@ueberbrot/effect-api-query/react", () => {
           <Probe tick={1} />
         </Provider>
       );
+
       expect({
         mounts,
         text: screen.getByText("t1").textContent,
@@ -369,14 +387,17 @@ describe("@ueberbrot/effect-api-query/react", () => {
   it("stays lifecycle-neutral under React 19 StrictMode and Activity hiding", async () => {
     const { Provider, useQueryUtils } = createQueryUtilsContext<TestUtils>();
     const release = vi.fn<() => void>();
+
     const owner = await acquireQueryOwner(async (setup) => {
       await setup.acquire(() => "resource", release);
+
       return { label: "strict" };
     });
 
     const Child = () => {
       const utils = useQueryUtils();
       const currentOwner = useQueryOwner();
+
       return <span>{`${utils.label}:${currentOwner.isActive()}`}</span>;
     };
 
@@ -390,6 +411,7 @@ describe("@ueberbrot/effect-api-query/react", () => {
           </Activity>
         </StrictMode>
       );
+
       expect({
         active: owner.isActive(),
         releaseCalls: release.mock.calls.length,
@@ -428,6 +450,7 @@ describe("@ueberbrot/effect-api-query/react", () => {
     } finally {
       await owner.dispose();
     }
+
     expect(release).toHaveBeenCalledOnce();
   });
 
@@ -439,6 +462,7 @@ describe("@ueberbrot/effect-api-query/react", () => {
     const Status = () => {
       const utils = useQueryUtils();
       const currentOwner = useQueryOwner();
+
       return <span>{`${utils.label}:${currentOwner.isActive()}`}</span>;
     };
 
@@ -448,6 +472,7 @@ describe("@ueberbrot/effect-api-query/react", () => {
           <Status />
         </Provider>
       );
+
       expect(screen.getByText("outgoing:true")).toBeDefined();
 
       await outgoing.dispose();

@@ -48,15 +48,18 @@ describe("cache recipes", () => {
     const reactivity = Effect.runSync(Reactivity.make);
     const { application } = fixture;
     const { rpcQuery, httpQuery, queryClient } = application;
+
     const ada = new User({
       id: 1,
       revision: "user-1",
       name: "Ada",
       locale: "en",
     });
+
     const key = rpcQuery.users.get.queryKey({
       input: { id: 1, locale: "en" },
     });
+
     const diagnostic = rpcQuery.diagnostics.status.queryKey();
     fixture.seed([ada]);
     queryClient.setQueryData(key, ada);
@@ -64,12 +67,14 @@ describe("cache recipes", () => {
     queryClient.setQueryData(rpcQuery.users.list.queryKey(), [ada]);
     queryClient.setQueryData(httpQuery.users.list.queryKey(), [ada]);
     let finish: (() => Promise<void>) | undefined;
+
     try {
       const consumer = await Effect.runPromise(
         makeUserEventConsumer(application, reactivity).pipe(
           Scope.provide(scope)
         )
       );
+
       const event = {
         schema: "users.v1",
         ownerKey: consumer.ownerKey,
@@ -78,6 +83,7 @@ describe("cache recipes", () => {
         id: 1,
         locale: "en",
       } as const;
+
       const firstDelivery = await Effect.runPromise(consumer.deliver(event));
       await consumer.flush();
       expect({
@@ -85,20 +91,24 @@ describe("cache recipes", () => {
         invalidated: queryClient.getQueryState(key)?.isInvalidated,
       }).toStrictEqual({ delivered: true, invalidated: true });
       queryClient.setQueryData(key, ada);
+
       const duplicateDelivery = await Effect.runPromise(
         consumer.deliver(event)
       );
+
       await consumer.flush();
       expect({
         delivered: duplicateDelivery,
         invalidated: queryClient.getQueryState(key)?.isInvalidated,
       }).toStrictEqual({ delivered: false, invalidated: false });
+
       const mutation = new MutationObserver(
         queryClient,
         application.userWrites.rpcCreate()
       ).mutate({
         name: "Grace",
       });
+
       const creation = await fixture.nextCreate();
       finish = async () => {
         await creation.succeed(
@@ -106,9 +116,11 @@ describe("cache recipes", () => {
         );
         await mutation;
       };
+
       const gapDelivery = await Effect.runPromise(
         consumer.deliver({ ...event, cursor: 3 })
       );
+
       await consumer.flush();
       expect({
         delivered: gapDelivery,
@@ -132,9 +144,11 @@ describe("cache recipes", () => {
       queryClient.setQueryData(key, ada);
       reactivity.invalidateUnsafe([consumer.reactivityKeys.all]);
       await consumer.flush();
+
       const retiredDelivery = await Effect.runPromise(
         consumer.deliver({ ...event, cursor: 4 })
       );
+
       expect({
         resumedCursor,
         invalidated: queryClient.getQueryState(key)?.isInvalidated,
@@ -160,6 +174,7 @@ describe("cache recipes", () => {
           credits: 9_007_199_254_740_993n,
           avatar: new Uint8Array([0, 1, 255]),
         });
+
         const group = RpcGroup.make(
           Rpc.make("watch", { success: HistoryElement, stream: true }),
           Rpc.make("latest", {
@@ -171,11 +186,13 @@ describe("cache recipes", () => {
             success: ProfilePage,
           })
         );
+
         const client = yield* makeRpcTestClient(group, {
           watch: () => Stream.make(profile, undefined, null),
           latest: () => Stream.fromIterable([undefined]),
           page: () => Effect.succeed({ rows: [profile], next: null }),
         });
+
         const history = createRpcQueryUtils(group, {
           client,
           keyPrefix: ["hydration-views", "history"],
@@ -183,6 +200,7 @@ describe("cache recipes", () => {
           meta: { snapshotView: "history" },
           maxChunks: "unbounded",
         });
+
         const infinite = createRpcQueryUtils(group, {
           client,
           keyPrefix: ["hydration-views", "infinite"],
@@ -192,31 +210,39 @@ describe("cache recipes", () => {
           input: (cursor) => ({ offset: cursor.offset }),
           getNextPageParam: () => {},
         });
+
         const latest = createRpcQueryUtils(group, {
           client,
           keyPrefix: ["hydration-views", "live"],
         }).latest.liveOptions({ meta: { snapshotView: "live" } });
+
         const refreshed = new Profile({
           name: "Grace",
           credits: 42n,
           avatar: new Uint8Array([7]),
         });
+
         let browserReads = 0;
+
         const browserClient = yield* makeRpcTestClient(group, {
           watch: () => {
             browserReads += 1;
+
             return Stream.make(refreshed, undefined, null);
           },
           latest: () => {
             browserReads += 1;
+
             return Stream.succeed(refreshed);
           },
           page: () =>
             Effect.sync(() => {
               browserReads += 1;
+
               return { rows: [refreshed], next: null };
             }),
         });
+
         const browserHistory = createRpcQueryUtils(group, {
           client: browserClient,
           keyPrefix: ["hydration-views", "history"],
@@ -224,10 +250,12 @@ describe("cache recipes", () => {
           meta: { snapshotView: "history" },
           maxChunks: "unbounded",
         });
+
         const browserLatest = createRpcQueryUtils(group, {
           client: browserClient,
           keyPrefix: ["hydration-views", "live"],
         }).latest.liveOptions({ meta: { snapshotView: "live" } });
+
         const browserInfinite = createRpcQueryUtils(group, {
           client: browserClient,
           keyPrefix: ["hydration-views", "infinite"],
@@ -237,6 +265,7 @@ describe("cache recipes", () => {
           input: (cursor) => ({ offset: cursor.offset }),
           getNextPageParam: () => {},
         });
+
         const server = yield* makeQueryClient();
         const browser = yield* makeQueryClient();
         yield* Effect.promise(async () => await server.query(history));
@@ -244,11 +273,13 @@ describe("cache recipes", () => {
         expect(
           yield* Effect.promise(async () => await server.query(latest))
         ).toBeNull();
+
         const json = yield* prepareViewSnapshot(server).pipe(
           Effect.provideService(SnapshotEncoding, {
             beforeEncode: Effect.void,
           })
         );
+
         yield* prepareViewHydration(browser, json).pipe(
           Effect.provideService(SnapshotDecoding, {
             beforeDecode: Effect.void,
@@ -256,9 +287,11 @@ describe("cache recipes", () => {
         );
         const restored = browser.getQueryData(history.queryKey);
         const first = restored?.[0];
+
         if (!(first instanceof Profile)) {
           throw new TypeError("Expected a decoded Profile");
         }
+
         const page = browser.getQueryData(infinite.queryKey);
         /* oxlint-disable typescript/no-unsafe-assignment */
         expect({
@@ -280,20 +313,26 @@ describe("cache recipes", () => {
           latest: null,
           reads: 0,
         });
+
         /* oxlint-enable typescript/no-unsafe-assignment */
         const newHistory = yield* Effect.promise(
           async () => await browser.query(browserHistory)
         );
+
         const newPages = yield* Effect.promise(
           async () => await browser.infiniteQuery(browserInfinite)
         );
+
         const newLatest = yield* Effect.promise(
           async () => await browser.query(browserLatest)
         );
+
         const [newFirst] = newHistory;
+
         if (!(newFirst instanceof Profile) || !(newLatest instanceof Profile)) {
           throw new TypeError("Expected browser-refetched Profile instances");
         }
+
         /* oxlint-disable typescript/no-unsafe-assignment */
         expect({
           history: newHistory,
@@ -328,12 +367,16 @@ describe.each([
   it.effect("bounds generated RPC and HTTP query attempts for %s", () =>
     Effect.gen(function* boundsNativeQueryRetries() {
       const errors = Schema.Literals(["retry-later", "not-found"]);
+
       const failure: typeof errors.Type =
         scenario === "not-found" ? "not-found" : "retry-later";
+
       const failures = scenario === "eventual-success" ? 2 : Infinity;
+
       const group = RpcGroup.make(
         Rpc.make("read", { success: Schema.String, error: errors })
       );
+
       const api = HttpApi.make("retry-recipe").add(
         HttpApiGroup.make("items").add(
           HttpApiEndpoint.get("read", "/read", {
@@ -342,17 +385,22 @@ describe.each([
           })
         )
       );
+
       const attempts = { rpc: 0, http: 0 };
+
       const read = (adapter: "rpc" | "http") =>
         Effect.suspend(() => {
           attempts[adapter] += 1;
+
           return attempts[adapter] <= failures
             ? Effect.fail(failure)
             : Effect.succeed("server");
         });
+
       const rpcClient = yield* makeRpcTestClient(group, {
         read: () => read("rpc"),
       });
+
       const httpClient = yield* HttpApiTest.groups(api, ["items"]).pipe(
         Effect.provide(
           HttpApiBuilder.group(api, "items", (handlers) =>
@@ -360,22 +408,27 @@ describe.each([
           )
         )
       );
+
       const rpc = createRpcQueryUtils(group, {
         client: rpcClient,
         keyPrefix: ["retry-rpc"],
       });
+
       const http = createHttpApiQueryUtils(api, {
         client: httpClient,
         keyPrefix: ["retry-http"],
       });
+
       for (const adapter of ["rpc", "http"] as const) {
         const retryCounts: number[] = [];
         const delayIndexes: number[] = [];
+
         const retry = (
           count: number,
           error: EffectRpcQueryError<unknown> | EffectHttpApiQueryError<unknown>
         ) => {
           retryCounts.push(count);
+
           if (
             (!isEffectRpcQueryError(error) &&
               !isEffectHttpApiQueryError(error)) ||
@@ -383,17 +436,23 @@ describe.each([
           ) {
             return false;
           }
+
           const reason = Cause.findError(error.cause);
+
           return Result.isSuccess(reason) && reason.success === "retry-later";
         };
+
         const policy = {
           retry: scenario === "disabled" ? false : retry,
           retryDelay: (index: number) => {
             delayIndexes.push(index);
+
             return 0;
           },
         };
+
         const queryClient = yield* makeQueryClient();
+
         const result = yield* Effect.promise(
           async () =>
             await captureFailure(
@@ -402,17 +461,22 @@ describe.each([
                 : queryClient.query(http.items.read.queryOptions(policy))
             )
         );
+
         const expectedAttempts =
           scenario === "not-found" || scenario === "disabled" ? 1 : 3;
+
         expect(attempts[adapter]).toBe(expectedAttempts);
+
         const expectedCallbacks = {
           disabled: { retries: [], delays: [0] },
           "not-found": { retries: [0], delays: [0] },
           "eventual-success": { retries: [0, 1], delays: [0, 1] },
           "retry-exhausted": { retries: [0, 1, 2], delays: [0, 1, 2] },
         }[scenario];
+
         expect(retryCounts).toStrictEqual(expectedCallbacks.retries);
         expect(delayIndexes).toStrictEqual(expectedCallbacks.delays);
+
         if (scenario === "eventual-success") {
           expect(result).toBe("server");
         } else {
@@ -438,6 +502,7 @@ it.effect(
           success: Schema.String,
         })
       );
+
       const api = HttpApi.make("defaults-recipe").add(
         HttpApiGroup.make("users").add(
           HttpApiEndpoint.get("read", "/read/:id", {
@@ -446,15 +511,20 @@ it.effect(
           })
         )
       );
+
       const calls = { rpc: 0, http: 0 };
+
       const read = (adapter: "rpc" | "http") =>
         Effect.sync(() => {
           calls[adapter] += 1;
+
           return "server";
         });
+
       const rpcClient = yield* makeRpcTestClient(group, {
         "users.read": () => read("rpc"),
       });
+
       const httpClient = yield* HttpApiTest.groups(api, ["users"]).pipe(
         Effect.provide(
           HttpApiBuilder.group(api, "users", (handlers) =>
@@ -462,29 +532,37 @@ it.effect(
           )
         )
       );
+
       const rpc = createRpcQueryUtils(group, {
         client: rpcClient,
         keyPrefix: ["defaults-rpc"],
       });
+
       const http = createHttpApiQueryUtils(api, {
         client: httpClient,
         keyPrefix: ["defaults-http"],
       });
+
       for (const adapter of ["rpc", "http"] as const) {
         const queryClient = yield* makeQueryClient({
           defaultOptions: {
             queries: { staleTime: 30_000, gcTime: 600_000, retry: false },
           },
         });
+
         const rootKey = adapter === "rpc" ? rpc.key() : http.key();
+
         const branchKey =
           adapter === "rpc" ? rpc.users.key() : http.users.key();
+
         const leafKey =
           adapter === "rpc" ? rpc.users.read.key() : http.users.read.key();
+
         const key =
           adapter === "rpc"
             ? rpc.users.read.queryKey({ input: { id: 1 } })
             : http.users.read.queryKey({ input: { params: { id: 1 } } });
+
         queryClient.setQueryDefaults(rootKey, {
           staleTime: 60_000,
           queryKeyHashFn: (queryKey) => `defaults:${JSON.stringify(queryKey)}`,
@@ -515,6 +593,7 @@ it.effect(
           retry: 2,
         });
         queryClient.setQueryData(key, "native");
+
         const cached = yield* Effect.promise(async () =>
           adapter === "rpc"
             ? await queryClient.query(
@@ -526,6 +605,7 @@ it.effect(
                 })
               )
         );
+
         expect({ data: cached, calls: calls[adapter] }).toStrictEqual({
           data: "native",
           calls: 1,

@@ -32,10 +32,12 @@ describe.each(["rpc", "http"] as const)("publication adapter %s", (adapter) => {
         const client = yield* makeRpcTestClient(watchGroup, {
           watch: () => Stream.make(1, 2, 3, 4, 5, 6),
         });
+
         const rpc = createRpcQueryUtils(watchGroup, {
           client,
           keyPrefix: ["publication"],
         });
+
         const api = HttpApi.make("publication").add(
           HttpApiGroup.make("events").add(
             HttpApiEndpoint.get("watch", "/watch", {
@@ -43,6 +45,7 @@ describe.each(["rpc", "http"] as const)("publication adapter %s", (adapter) => {
             })
           )
         );
+
         const httpClient = yield* makeStubHttpClient(
           api,
           () =>
@@ -53,18 +56,23 @@ describe.each(["rpc", "http"] as const)("publication adapter %s", (adapter) => {
               }
             )
         );
+
         const http = createHttpApiQueryUtils(api, {
           client: httpClient,
           keyPrefix: ["publication"],
         });
+
         const leaf = adapter === "rpc" ? rpc.watch : http.events.watch;
+
         const policy = {
           maxChunks: "unbounded",
           publicationBatchSize: 3,
           publicationMaxWaitMs: 50,
         } as const;
+
         const queryClient = new QueryClient();
         const publications: unknown[] = [];
+
         const stop = queryClient.getQueryCache().subscribe((event) => {
           if (
             event.type === "updated" &&
@@ -74,15 +82,20 @@ describe.each(["rpc", "http"] as const)("publication adapter %s", (adapter) => {
             publications.push(event.query.state.data);
           }
         });
+
         try {
           const streamed = yield* Effect.promise(async () => {
             if (adapter === "rpc") {
               const options = rpc.watch.streamedOptions(policy);
+
               return { options, result: await queryClient.query(options) };
             }
+
             const options = http.events.watch.streamedOptions(policy);
+
             return { options, result: await queryClient.query(options) };
           });
+
           const { options: streamOptions, result } = streamed;
           expect({ result, publications }).toStrictEqual({
             result: [1, 2, 3, 4, 5, 6],
@@ -102,27 +115,33 @@ describe.each(["rpc", "http"] as const)("publication adapter %s", (adapter) => {
           );
 
           publications.length = 0;
+
           const config = {
             live: { coalesceMs: 100 },
           };
+
           const live = yield* Effect.promise(async () => {
             if (adapter === "rpc") {
               const configured = configureUtils(rpc.watch, config);
               const options = configured.liveOptions();
+
               return {
                 options,
                 configuredKey: configured.liveKey(),
                 result: await queryClient.query(options),
               };
             }
+
             const configured = configureUtils(http.events.watch, config);
             const options = configured.liveOptions();
+
             return {
               options,
               configuredKey: configured.liveKey(),
               result: await queryClient.query(options),
             };
           });
+
           expect({
             key: live.options.queryKey,
             configuredKey: live.configuredKey,
@@ -157,14 +176,17 @@ describe.each(["reset", "append", "replace"] as const)(
             () => Stream.make(1, 2, 3, 4, 5),
             ["publication-refetch"]
           );
+
           const options = rpc.watch.streamedOptions({
             refetchMode,
             maxChunks: 3,
             publicationBatchSize: 2,
           });
+
           const queryClient = new QueryClient();
           queryClient.setQueryData(options.queryKey, [9]);
           const publications: unknown[] = [];
+
           const stop = queryClient.getQueryCache().subscribe((event) => {
             if (
               event.type === "updated" &&
@@ -174,6 +196,7 @@ describe.each(["reset", "append", "replace"] as const)(
               publications.push(event.query.state.data);
             }
           });
+
           try {
             expect(
               yield* Effect.promise(
@@ -201,20 +224,25 @@ describe.each(["reset", "append", "replace"] as const)(
 it.effect("flushes a partial batch before propagating a stream failure", () =>
   Effect.gen(function* flushesBeforeStreamFailure() {
     const failure = new Error("disconnected");
+
     const rpc = yield* makeWatchUtils(
       () => Stream.make(1, 2, 3).pipe(Stream.concat(Stream.die(failure))),
       ["publication-failure"]
     );
+
     const queryClient = yield* makeQueryClient({
       defaultOptions: { queries: { retry: false } },
     });
+
     const options = rpc.watch.streamedOptions({
       maxChunks: "unbounded",
       publicationBatchSize: 10,
     });
+
     const error = yield* Effect.promise(
       async () => await captureFailure(queryClient.query(options))
     );
+
     expect(error).toMatchObject({ _tag: "EffectRpcQueryError" });
     expect(queryClient.getQueryData(options.queryKey)).toStrictEqual([1, 2, 3]);
   })
@@ -226,6 +254,7 @@ it.effect(
     Effect.gen(function* cancelsBufferedPublications() {
       const buffered = yield* Deferred.make<boolean>();
       const finalized = yield* Deferred.make<boolean>();
+
       const rpc = yield* makeWatchUtils(
         () =>
           Stream.make(1, 2).pipe(
@@ -240,13 +269,17 @@ it.effect(
           ),
         ["publication-cancel"]
       );
+
       const queryClient = new QueryClient();
+
       const options = rpc.watch.streamedOptions({
         maxChunks: "unbounded",
         publicationBatchSize: 10,
       });
+
       const observer = new QueryObserver(queryClient, options);
       const stop = observer.subscribe(() => {});
+
       try {
         yield* Deferred.await(buffered);
         yield* waitForQueryState(
@@ -278,6 +311,7 @@ it.effect("rejects invalid publication batch sizes during preparation", () =>
       () => Stream.empty,
       ["publication-validation"]
     );
+
     for (const publicationBatchSize of [0, -1, 1.5, Infinity, Number.NaN]) {
       expect(() =>
         rpc.watch.streamedOptions({
@@ -297,11 +331,13 @@ const validationWatch = createRpcQueryUtils(watchGroup, {
 const accepts = (prepare: () => object) => {
   try {
     prepare();
+
     return true;
   } catch (error) {
     if (error instanceof RangeError) {
       return false;
     }
+
     throw error;
   }
 };
@@ -345,16 +381,20 @@ describe("publication deadline keys", () => {
       client: makeUnusedRpcClient(watchGroup),
       keyPrefix: ["deadline-key"],
     });
+
     const key = (options: {
       readonly publicationBatchSize?: number;
       readonly publicationMaxWaitMs?: number;
     }) => rpc.watch.streamedKey({ maxChunks: 5, ...options });
+
     const queryClient = new QueryClient();
+
     const timed = rpc.watch.streamedOptions({
       maxChunks: 5,
       publicationBatchSize: 1,
       publicationMaxWaitMs: 50,
     });
+
     queryClient.setQueryData(timed.queryKey, [1]);
     expect({
       single: key({ publicationBatchSize: 1, publicationMaxWaitMs: 50 }),
@@ -387,6 +427,7 @@ it.effect(
   () =>
     Effect.gen(function* publishesQuietBatch() {
       const finalized = yield* Deferred.make<boolean>();
+
       const rpc = yield* makeWatchUtils(
         () =>
           Stream.make(1, 2).pipe(
@@ -395,11 +436,13 @@ it.effect(
           ),
         ["deadline"]
       );
+
       const options = rpc.watch.streamedOptions({
         maxChunks: "unbounded",
         publicationBatchSize: 10,
         publicationMaxWaitMs: 5,
       });
+
       expect(options.queryKey).toStrictEqual(
         rpc.watch.streamedKey({
           maxChunks: "unbounded",
@@ -417,6 +460,7 @@ it.effect(
       const queryClient = new QueryClient();
       const observer = new QueryObserver(queryClient, options);
       const stop = observer.subscribe(() => {});
+
       try {
         yield* waitForQueryState(
           queryClient,
@@ -430,6 +474,7 @@ it.effect(
           );
         });
         yield* Deferred.await(finalized);
+
         for (const publicationMaxWaitMs of [
           0,
           -1,

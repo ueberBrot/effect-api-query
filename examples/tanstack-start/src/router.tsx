@@ -42,6 +42,7 @@ const registerBrowserDisposal = (
   if (typeof window === "undefined") {
     return;
   }
+
   onPermanentPageHide(() => {
     void reportCleanupFailure(application.dispose());
   });
@@ -55,15 +56,19 @@ export const createTanStackStartRouter = async (
     isServer = typeof document === "undefined",
     scrollRestoration = true,
   } = options;
+
   const application =
     options.application ??
     (await startTanStackStartApplication({ rpcUrl: options.rpcUrl }));
+
   const navigation: {
     -readonly [Key in keyof RouterOptions]: RouterOptions[Key];
   } = {};
+
   if (history !== undefined) {
     navigation.history = history;
   }
+
   const router = createRouter({
     context: { ...application, isServer },
     defaultErrorComponent: ErrorPage,
@@ -103,6 +108,7 @@ const startApplication = createIsomorphicFn()
   .server(async () => await startRequestApplication(getRequest()))
   .client(async () => {
     const sessionFetch = await startOperationSession("/rpc");
+
     return await startTanStackStartApplication({
       rpcUrl: "/rpc",
       fetch: sessionFetch,

@@ -27,9 +27,11 @@ describe("TanStack Start application ownership", () => {
 
   beforeEach(async () => {
     serverScope = await Effect.runPromise(Scope.make());
+
     const server = await Effect.runPromise(
       startExampleRpcServer().pipe(Scope.provide(serverScope))
     );
+
     const session = await openOperationSession(server.url);
     application = await startTanStackStartApplication({
       rpcUrl: server.rpcUrl,
@@ -39,6 +41,7 @@ describe("TanStack Start application ownership", () => {
 
   afterEach(async () => {
     await application?.dispose();
+
     if (serverScope !== undefined) {
       await Effect.runPromise(Scope.close(serverScope, Exit.void));
     }
@@ -46,15 +49,19 @@ describe("TanStack Start application ownership", () => {
 
   it("interrupts both ready clients before clearing the disposed request cache", async () => {
     const owned = application;
+
     if (owned === undefined) {
       throw new Error("Application was not initialized");
     }
+
     const rpc = owned.rpcQuery.diagnostics.slow.queryOptions({
       input: { durationMs: 60_000, operationId: "dispose-rpc" },
     });
+
     const http = owned.httpQuery.diagnostics.slow.queryOptions({
       input: { query: { durationMs: 60_000, operationId: "dispose-http" } },
     });
+
     const rpcResult = owned.queryClient.query(rpc).catch(() => "interrupted");
     const httpResult = owned.queryClient.query(http).catch(() => "interrupted");
     await expect
@@ -75,11 +82,13 @@ describe("TanStack Start application ownership", () => {
   it("keeps a ready RPC client alive until idempotent disposal", async () => {
     const ownedApplication = application;
     expect(ownedApplication).toBeDefined();
+
     if (ownedApplication === undefined) {
       return;
     }
 
     const options = ownedApplication.rpcQuery.users.list.queryOptions();
+
     const users = await ownedApplication.queryClient.query({
       ...options,
       staleTime: "static",
@@ -111,6 +120,7 @@ describe("TanStack Start HTTP request ownership", () => {
     const writeToken = randomUUID();
     await using host = await startScoped(makeExampleHost(writeToken));
     const applications: TanStackStartApplication[] = [];
+
     try {
       const authorized = await startServerApplication({
         host,
@@ -119,24 +129,30 @@ describe("TanStack Start HTTP request ownership", () => {
           headers: { authorization: `Bearer ${writeToken}` },
         }),
       });
+
       applications.push(authorized);
+
       const anonymous = await startServerApplication({
         host,
         identity: "anonymous-reader",
         request: new Request("http://example.local/http"),
       });
+
       applications.push(anonymous);
       const first = authorized.httpQuery.users.list.queryOptions();
       const second = anonymous.httpQuery.users.list.queryOptions();
       expect(first.queryKey).not.toStrictEqual(second.queryKey);
       const [user] = await authorized.queryClient.query(first);
+
       if (user === undefined) {
         throw new Error("Expected a seeded user");
       }
+
       const target = {
         params: { id: user.id },
         query: { revision: user.revision },
       };
+
       expect({
         authorizedKey: anonymous.queryClient.getQueryData(first.queryKey),
         anonymousKey: anonymous.queryClient.getQueryData(second.queryKey),
@@ -180,20 +196,25 @@ describe("TanStack Start execution settlement", () => {
   it("releases the ready client when a cache subscriber fails during disposal", async () => {
     const rpcUrl = "http://example.test/rpc";
     const ready = await startExampleRpcClient(rpcUrl);
+
     const dispose = vi.fn<() => Promise<void>>(async () => {
       await ready.dispose();
     });
+
     const owned = await startTanStackStartApplication({
       rpcUrl,
       rpcClient: { ...ready, dispose },
     });
+
     const error = new Error("cache subscriber failed");
     owned.queryClient.setQueryData(["cached"], true);
+
     const stop = owned.queryClient.getQueryCache().subscribe((event) => {
       if (event.type === "removed") {
         throw error;
       }
     });
+
     try {
       await expect(owned.dispose()).rejects.toBe(error);
       expect(dispose).toHaveBeenCalledOnce();
@@ -210,10 +231,12 @@ describe("TanStack Start execution settlement", () => {
       const closing = Deferred.makeUnsafe<boolean>();
       const release = Deferred.makeUnsafe<boolean>();
       const events: string[] = [];
+
       const cleanup = Deferred.succeed(closing, true).pipe(
         Effect.andThen(Deferred.await(release)),
         Effect.andThen(Effect.sync(() => events.push("finalized")))
       );
+
       const source =
         view === "unary"
           ? Deferred.succeed(entered, true).pipe(
@@ -223,8 +246,10 @@ describe("TanStack Start execution settlement", () => {
           : Stream.fromEffect(
               Deferred.succeed(entered, true).pipe(Effect.as("ready"))
             ).pipe(Stream.concat(Stream.never), Stream.ensuring(cleanup));
+
       const rpcUrl = "http://example.test/rpc";
       const ready = await startExampleRpcClient(rpcUrl);
+
       const application = await startTanStackStartApplication({
         rpcUrl,
         rpcClient: {
@@ -242,6 +267,7 @@ describe("TanStack Start execution settlement", () => {
           },
         },
       });
+
       const options =
         view === "unary"
           ? application.rpcQuery.diagnostics.slow.queryOptions({
@@ -250,6 +276,7 @@ describe("TanStack Start execution settlement", () => {
           : application.rpcQuery.diagnostics.stream.streamedOptions({
               maxChunks: "unbounded",
             });
+
       const pending =
         view === "unary"
           ? application.queryClient.query(
@@ -262,7 +289,9 @@ describe("TanStack Start execution settlement", () => {
                 maxChunks: "unbounded",
               })
             );
+
       const outcome = Promise.allSettled([pending]);
+
       try {
         await Effect.runPromise(Deferred.await(entered));
         const disposal = application.dispose();
@@ -294,12 +323,15 @@ describe("TanStack Start execution settlement", () => {
       const entered = Deferred.makeUnsafe<boolean>();
       const release = Deferred.makeUnsafe<User>();
       const events: string[] = [];
+
       const mutation = Deferred.succeed(entered, true).pipe(
         Effect.andThen(Deferred.await(release)),
         Effect.tap(() => Effect.sync(() => events.push("completed")))
       );
+
       const rpcUrl = "http://example.test/rpc";
       const ready = await startExampleRpcClient(rpcUrl);
+
       const application = await startTanStackStartApplication({
         rpcUrl,
         rpcClient: {
@@ -318,9 +350,11 @@ describe("TanStack Start execution settlement", () => {
           await Effect.runPromise(Deferred.succeed(entered, true));
           const user = await Effect.runPromise(Deferred.await(release));
           events.push("completed");
+
           return Response.json(user);
         },
       });
+
       const pending =
         adapter === "rpc"
           ? new MutationObserver(
@@ -331,22 +365,27 @@ describe("TanStack Start execution settlement", () => {
               application.queryClient,
               application.httpQuery.users.create.mutationOptions()
             ).mutate({ payload: { name: "Ada" } });
+
       const outcome = Promise.allSettled([pending]);
+
       try {
         await Effect.runPromise(Deferred.await(entered));
         const disposal = application.dispose();
         await Effect.runPromise(Effect.sleep("20 millis"));
         expect(events).toStrictEqual([]);
+
         const user = new User({
           id: 1,
           revision: "user-1",
           name: "Ada",
           locale: "en",
         });
+
         await Effect.runPromise(Deferred.succeed(release, user));
         await expect(pending).resolves.toStrictEqual(user);
         await disposal;
         expect(events).toStrictEqual(["completed", "disposed"]);
+
         const late =
           adapter === "rpc"
             ? new MutationObserver(
@@ -357,6 +396,7 @@ describe("TanStack Start execution settlement", () => {
                 application.queryClient,
                 application.httpQuery.users.create.mutationOptions()
               ).mutate({ payload: { name: "late" } });
+
         await expect(late).rejects.toMatchObject({ name: "AbortError" });
         expect(events).toStrictEqual(["completed", "disposed"]);
       } finally {

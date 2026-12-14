@@ -60,6 +60,7 @@ export const createQueryFilter = <
   encode: QueryFilterEncoder<Input>
 ): ((input: Input, options?: QueryFilterOptions) => QueryFilter) => {
   const prefix = viewPrefix(leaf, view);
+
   return (input, options) => ({
     ...options,
     queryKey: entryKey(prefix, [canonicalize(encode(input))], []),

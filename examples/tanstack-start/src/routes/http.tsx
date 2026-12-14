@@ -28,6 +28,7 @@ const userPagesOptions = (httpQuery: TanStackStartApplication["httpQuery"]) =>
 
 const HttpPage = () => {
   const application = Route.useRouteContext();
+
   return (
     <PageLayout
       title="HTTP users"
@@ -51,16 +52,20 @@ const HttpDirectory = ({
   const { httpQuery, invalidateUsers, queryClient } = application;
   const users = useQuery(httpQuery.users.list.queryOptions());
   const [cacheMessage, setCacheMessage] = useState<string>();
+
   const deleteUser = useMutation(
     httpQuery.users.delete.mutationOptions({ onSuccess: invalidateUsers })
   );
+
   const readCache = async () => {
     const cached = await queryClient.query({
       ...httpQuery.users.list.queryOptions(),
       staleTime: Infinity,
     });
+
     setCacheMessage(`HTTP cached directory: ${String(cached.length)} users`);
   };
+
   const refresh = async () => {
     await invalidateUsers();
     setCacheMessage("HTTP and RPC user queries invalidated and refetched");
@@ -128,10 +133,12 @@ const HttpRequestInputs = ({
   const { httpQuery, invalidateUsers } = application;
   const users = useQuery(httpQuery.users.list.queryOptions());
   const [chosenId, setChosenId] = useState<number>();
+
   const selectedId =
     users.data?.some((user) => user.id === chosenId) === true
       ? chosenId
       : undefined;
+
   const selectedUser = useQuery(
     httpQuery.users.get.queryOptions({
       staleTime: 30_000,
@@ -141,22 +148,29 @@ const HttpRequestInputs = ({
           : { params: { id: selectedId }, query: { locale: "fr" } },
     })
   );
+
   const [name, setName] = useState("");
   const [locale, setLocale] = useState("");
+
   const createUser = useMutation(
     httpQuery.users.create.mutationOptions({ onSuccess: invalidateUsers })
   );
+
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const userName = name.trim();
+
     if (userName.length === 0) {
       return;
     }
+
     const userLocale = locale.trim();
+
     const payload =
       userLocale === ""
         ? { name: userName }
         : { name: userName, locale: userLocale };
+
     createUser.mutate(
       { payload },
       {
@@ -248,9 +262,11 @@ const HttpPagination = ({
   const preview = useQuery(httpQuery.users.list.queryOptions());
   const previewIds = new Set(preview.data?.map((user) => user.id));
   const pages = useInfiniteQuery(userPagesOptions(httpQuery));
+
   const deleteUser = useMutation(
     httpQuery.users.delete.mutationOptions({ onSuccess: invalidateUsers })
   );
+
   return (
     <HttpUserPages
       heading={<h2 className="text-xl font-bold">HTTP pagination</h2>}
@@ -276,6 +292,7 @@ const HttpDiagnostics = ({
   const failure = useMutation(
     application.httpQuery.diagnostics.fail.mutationOptions()
   );
+
   const slowQuery = useSlowQueryCancellation(application, "http");
   const slowMessage = describeSlowQueryCancellation(slowQuery.state);
 

@@ -102,6 +102,7 @@ const checkedCursor = (cursor: number): number => {
       "Stream recovery cursors must be nonnegative safe integers"
     );
   }
+
   return cursor;
 };
 
@@ -113,77 +114,98 @@ const recoverWithPolicy = <A, E, R, C, EG, RG, EF, RF, RS>(
 ): Stream.Stream<A, E | EG | EF, R | RG | RF | RS> => {
   const state = (value: StreamConnectionState<E | EG | EF, C>) =>
     options.onState?.(value) ?? Effect.void;
+
   return Stream.suspend(() => {
     let cursor = check(initialCursor);
+
     const recovered = Stream.unwrap(
       Effect.gen(function* recoveryPull() {
         const parent = yield* Scope.Scope;
+
         type Chunk = readonly [A, ...A[]];
+
         let attempt = 0;
         let current: Pull.Pull<Chunk, E | EG, void, R | RG | RS> | undefined;
+
         const open = Effect.gen(function* openAttempt() {
           yield* state({ status: "connecting", cursor, attempt });
           const scope = yield* Scope.fork(parent);
+
           const source = Stream.suspend(() => options.connect(cursor)).pipe(
             Stream.rechunk(1),
             Stream.mapEffect(
               Effect.fnUntraced(function* trackCursor(value: A) {
                 const next = check(options.cursor(value));
+
                 if (!policy.accept(cursor, next)) {
                   return Option.none<A>();
                 }
+
                 if (policy.isGap?.(cursor, next) === true) {
                   yield* options.onGap?.(cursor, next) ?? Effect.void;
                 }
+
                 cursor = next;
                 yield* state({ status: "connected", cursor, attempt });
+
                 return Option.some(value);
               })
             ),
             Stream.filter(Option.isSome),
             Stream.map((value) => value.value)
           );
+
           const pull = yield* Stream.toPull(source).pipe(
             Scope.provide(scope),
             Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause)))
           );
+
           return {
             pull: Effect.uninterruptibleMask((restore) =>
               closeScopeOnPullEnd(scope, restore(pull))
             ),
           };
         });
+
         const read = Effect.suspend(
           () =>
             current ??
             open.pipe(
               Effect.flatMap(({ pull }) => {
                 current = pull;
+
                 return pull;
               })
             )
         );
+
         const next: Pull.Pull<Chunk, E | EG | EF, void, R | RG | RF | RS> =
           read.pipe(
             Effect.catchCause((cause) => {
               const completion = Pull.filterDone(cause);
+
               if (Result.isSuccess(completion)) {
                 return Effect.failCause(cause);
               }
+
               const { failure } = completion;
+
               if (Cause.hasInterrupts(failure)) {
                 return Effect.failCause(failure);
               }
+
               current = undefined;
               const nextAttempt = attempt + 1;
               const delayInput = options.retryDelay(failure, nextAttempt);
               const expired = options.isReplayExpired?.(failure) === true;
+
               if (
                 delayInput === undefined ||
                 (expired && options.onReplayExpired === undefined)
               ) {
                 return Effect.failCause(failure);
               }
+
               return Effect.gen(function* retryAttempt() {
                 const delay = Duration.fromInputUnsafe(delayInput);
                 yield* state({
@@ -194,6 +216,7 @@ const recoverWithPolicy = <A, E, R, C, EG, RG, EF, RF, RS>(
                   cause: failure,
                 });
                 yield* Effect.sleep(delay);
+
                 if (expired && options.onReplayExpired !== undefined) {
                   yield* state({
                     status: "refreshing",
@@ -203,18 +226,22 @@ const recoverWithPolicy = <A, E, R, C, EG, RG, EF, RF, RS>(
                   });
                   cursor = check(yield* options.onReplayExpired(failure));
                 }
+
                 attempt = nextAttempt;
               }).pipe(Effect.andThen(Effect.suspend(() => next)));
             })
           );
+
         return Stream.fromPull(Effect.succeed(next));
       })
     );
+
     return recovered.pipe(
       Stream.onExit((exit) => {
         if (Exit.isSuccess(exit)) {
           return state({ status: "completed", cursor });
         }
+
         return state(
           Cause.hasInterrupts(exit.cause)
             ? { status: "stopped", cursor }
@@ -290,6 +317,7 @@ export function recoverStream<A, E, R, C, EG, RG, EF, RF, RS>(
       (cursor) => cursor
     );
   }
+
   return recoverWithPolicy(
     options,
     options.initialCursor ?? 0,

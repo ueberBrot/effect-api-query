@@ -19,10 +19,12 @@ export const startServerApplication = async ({
   signal?.throwIfAborted();
   const local = host.forRequest(request);
   const scope = Scope.makeUnsafe();
+
   try {
     const client = await Effect.runPromise(
       local.makeRpcClient().pipe(Scope.provide(scope))
     );
+
     const application = await startTanStackStartApplication({
       rpcUrl: "http://example.local/rpc",
       identity,
@@ -35,14 +37,18 @@ export const startServerApplication = async ({
         },
       },
     });
+
     const dispose = () => {
       void reportCleanupFailure(application.dispose());
     };
+
     signal?.addEventListener("abort", dispose, { once: true });
+
     if (signal?.aborted === true) {
       await application.dispose();
       signal.throwIfAborted();
     }
+
     return {
       ...application,
       dispose: async () => {

@@ -46,6 +46,7 @@ const profile = new Profile({
   credits: 23n,
   avatar: new Uint8Array([0, 128, 255]),
 });
+
 const group = RpcGroup.make(
   Rpc.make("read", { payload: { id: Schema.Int }, success: Profile }),
   Rpc.make("watch", {
@@ -58,10 +59,12 @@ const propertyRpc = createRpcQueryUtils(group, {
   client: makeUnusedRpcClient(group),
   keyPrefix: ["hydration-property"],
 });
+
 const propertyRegistry = createHydrationRegistry([
   queryViewCodec(propertyRpc.read, "query", Profile),
   queryViewCodec(propertyRpc.watch, "streamed", Schema.Array(HistoryElement)),
 ]);
+
 const propertyHistoryKey = propertyRpc.watch.streamedKey({
   maxChunks: "unbounded",
 });
@@ -73,6 +76,7 @@ describe("hydration prefix matching", () => {
       "query",
       Profile
     );
+
     const codec = queryViewCodec(propertyRpc.read, "query", Profile);
     const prefix = [...codec.prefix];
     const readPath = vi.fn<() => string>(() => propertyRpc.read.key()[2]);
@@ -85,6 +89,7 @@ describe("hydration prefix matching", () => {
     expect(readPath).toHaveBeenCalledTimes(reads);
 
     const key = propertyRpc.read.queryKey({ input: { id: 1 } });
+
     for (const registry of [first, last]) {
       expect(
         registry.matches(["custom", { id: 1, region: "eu" }, "query"])
@@ -102,6 +107,7 @@ describe("hydration prefix matching", () => {
       client.setQueryData(propertyHistoryKey, []);
       const filter = propertyRpc.queryFilter({ view: "query" });
       const stringify = vi.spyOn(JSON, "stringify");
+
       try {
         const matches = client.getQueryCache().findAll(filter);
         const registered = propertyRegistry.matches(key);
@@ -149,31 +155,39 @@ describe.each(["short-first", "nested-first"] as const)(
             read: () => Effect.succeed(profile),
             watch: () => Stream.empty,
           });
+
           const rpc = createRpcQueryUtils(group, {
             client,
             keyPrefix: ["nested"],
           });
+
           const nestedGroup = RpcGroup.make(
             Rpc.make("read", { success: Schema.String })
           );
+
           const nestedClient = yield* makeRpcTestClient(nestedGroup, {
             read: () => Effect.succeed("nested"),
           });
+
           const nested = createRpcQueryUtils(nestedGroup, {
             client: nestedClient,
             keyPrefix: [...viewPrefix(rpc.read, "query"), "application"],
           });
+
           const shortCodec = queryViewCodec(rpc.read, "query", Profile);
+
           const nestedCodec = queryViewCodec(
             nested.read,
             "query",
             Schema.String
           );
+
           const registry = createHydrationRegistry(
             order === "short-first"
               ? [shortCodec, nestedCodec]
               : [nestedCodec, shortCodec]
           );
+
           const queryClient = yield* makeQueryClient();
           queryClient.setQueryData(
             rpc.read.queryKey({ input: { id: 1 } }),
@@ -181,9 +195,11 @@ describe.each(["short-first", "nested-first"] as const)(
           );
           queryClient.setQueryData(nested.read.queryKey(), "nested");
           expect(shortCodec.matches(nested.read.queryKey())).toBe(false);
+
           const queries = yield* registry.encodeQueries(
             dehydrate(queryClient).queries
           );
+
           expect(queries.map((query) => query.state.data)).toStrictEqual([
             { avatar: "AID/", credits: "23", name: "Ada" },
             "nested",
@@ -201,29 +217,35 @@ it.effect(
         read: () => Effect.succeed(profile),
         watch: () => Stream.fromIterable([profile, undefined, null]),
       });
+
       const rpc = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["registry"],
       });
+
       const registry = createHydrationRegistry([
         queryViewCodec(rpc.read, "query", Profile),
         infiniteQueryCodec(rpc.read, { page: Profile, pageParam: Cursor }),
         queryViewCodec(rpc.watch, "streamed", Schema.Array(HistoryElement)),
         queryViewCodec(rpc.watch, "live", Schema.NullOr(Profile)),
       ]);
+
       const server = yield* makeQueryClient();
       const browser = yield* makeQueryClient();
+
       const ordinary = rpc.read.queryOptions({
         input: { id: 1 },
         select: (data) => data.summary(),
         staleTime: Infinity,
       });
+
       const pages = rpc.read.infiniteOptions({
         initialPageParam: new Cursor({ offset: 0n }),
         input: (cursor) => ({ id: Number(cursor.offset) }),
         getNextPageParam: () => null,
         staleTime: Infinity,
       });
+
       yield* Effect.promise(async () => await server.query(ordinary));
       yield* Effect.promise(async () => await server.infiniteQuery(pages));
       yield* Effect.promise(
@@ -242,9 +264,11 @@ it.effect(
       yield* roundTripJson(registry, server, browser);
       const restored = browser.getQueryData(ordinary.queryKey);
       const restoredPages = browser.getQueryData(pages.queryKey);
+
       const history = browser.getQueryData(
         rpc.watch.streamedKey({ maxChunks: "unbounded" })
       );
+
       /* oxlint-disable typescript/no-unsafe-assignment */
       expect({
         ordinary: restored,
@@ -293,6 +317,7 @@ it.effect(
     Effect.gen(function* hydratesDecodedHeaderWrappers() {
       const headers = Schema.Struct({ "x-version": Schema.FiniteFromString });
       const success = HttpApiSchema.WithHeaders(Profile, headers);
+
       const wrapped = Schema.Struct({ body: Profile, headers }).pipe(
         Schema.decodeTo(
           Schema.toType(success),
@@ -305,20 +330,24 @@ it.effect(
           })
         )
       );
+
       const api = HttpApi.make("registry-http").add(
         HttpApiGroup.make("profiles").add(
           HttpApiEndpoint.get("read", "/profile", { success })
         )
       );
+
       const client = yield* makeStubHttpClient(api, () =>
         Response.json(Schema.encodeSync(Profile)(profile), {
           headers: { "x-version": "7", etag: "public" },
         })
       );
+
       const http = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["registry"],
       });
+
       const codec = queryViewCodec(
         http.profiles.read,
         "metadata",
@@ -328,6 +357,7 @@ it.effect(
           headers: Schema.Record(Schema.String, Schema.String),
         })
       );
+
       const registry = createHydrationRegistry([codec]);
       const server = yield* makeQueryClient();
       const browser = yield* makeQueryClient();
@@ -357,10 +387,12 @@ it.effect(
         read: () => Effect.succeed(profile),
         watch: () => Stream.empty,
       });
+
       const rpc = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["callbacks"],
       });
+
       const codec = queryViewCodec(rpc.read, "query", Profile);
       const { serializeData, deserializeData } = hydrationCallbacks(codec);
       const server = yield* makeQueryClient();
@@ -369,12 +401,14 @@ it.effect(
         async () =>
           await server.query(rpc.read.queryOptions({ input: { id: 2 } }))
       );
+
       const snapshot = dehydrate(server, {
         shouldDehydrateMutation: () => false,
         shouldDehydrateQuery: (query) =>
           query.state.status === "success" && codec.matches(query.queryKey),
         serializeData,
       });
+
       const json = JSON.stringify(snapshot);
       // oxlint-disable-next-line typescript/no-unsafe-assignment
       const wire: typeof snapshot = JSON.parse(json);
@@ -400,10 +434,12 @@ it.effect(
         read: () => Effect.succeed(profile),
         watch: () => Stream.empty,
       });
+
       const rpc = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["preparation"],
       });
+
       const preparedProfile = Profile.pipe(
         Schema.middlewareDecoding((decode) =>
           Preparation.pipe(
@@ -411,9 +447,11 @@ it.effect(
           )
         )
       );
+
       const registry = createHydrationRegistry([
         queryViewCodec(rpc.read, "query", preparedProfile),
       ]);
+
       const server = yield* makeQueryClient();
       const browser = yield* makeQueryClient();
       yield* Effect.promise(
@@ -424,12 +462,15 @@ it.effect(
         async () =>
           await server.query(rpc.read.queryOptions({ input: { id: 2 } }))
       );
+
       const snapshot = dehydrate(server, {
         shouldDehydrateMutation: () => false,
       });
+
       const queries = yield* registry.encodeQueries(snapshot.queries);
       const started = yield* Deferred.make<boolean>();
       const release = yield* Deferred.make<boolean>();
+
       const hydration = yield* Effect.forkChild(
         registry.decodeQueries(queries).pipe(
           Effect.provideService(Preparation, {
@@ -444,6 +485,7 @@ it.effect(
           )
         )
       );
+
       yield* Deferred.await(started);
       expect(browser.getQueryCache().getAll()).toHaveLength(0);
       yield* Deferred.succeed(release, true);
@@ -454,11 +496,13 @@ it.effect(
       browser.clear();
       browser.setQueryData(["existing"], "untouched");
       const current = [...browser.getQueryCache().getAll()];
+
       const invalid = queries.map((query, index) =>
         index === 1
           ? { ...query, state: { ...query.state, data: { malformed: true } } }
           : query
       );
+
       const exit = yield* Effect.exit(
         registry.decodeQueries(invalid).pipe(
           Effect.provideService(Preparation, { ready: Effect.void }),
@@ -469,6 +513,7 @@ it.effect(
           )
         )
       );
+
       expect(exit._tag).toBe("Failure");
       expect(browser.getQueryCache().getAll()).toStrictEqual(current);
       expect({
@@ -486,10 +531,12 @@ it.effect(
         read: () => Effect.succeed(profile),
         watch: () => Stream.empty,
       });
+
       const rpc = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["registry-errors"],
       });
+
       const codec = queryViewCodec(rpc.read, "query", Profile);
       expect(() => createHydrationRegistry([codec, codec])).toThrow(
         HydrationCodecError
@@ -499,9 +546,11 @@ it.effect(
       queryClient.setQueryData(["foreign"], profile);
       expect(registry.matches(["foreign"])).toBe(false);
       const snapshot = dehydrate(queryClient);
+
       const unknown = yield* Effect.result(
         registry.encodeQueries(snapshot.queries)
       );
+
       expect(unknown).toMatchObject({
         _tag: "Failure",
         failure: { code: "UnknownQuery" },
@@ -511,10 +560,12 @@ it.effect(
         rpc.read.queryKey({ input: { id: 1 } }),
         profile
       );
+
       const queries = dehydrate(queryClient).queries.map((query) => ({
         ...query,
         promise: Promise.resolve(profile),
       }));
+
       const pending = yield* Effect.result(registry.encodeQueries(queries));
       expect(pending).toMatchObject({
         _tag: "Failure",
@@ -531,10 +582,12 @@ it.effect(
         read: () => Effect.succeed(profile),
         watch: () => Stream.empty,
       });
+
       const rpc = createRpcQueryUtils(group, {
         client,
         keyPrefix: [{ tenant: "one" }],
       });
+
       const codec = queryViewCodec(rpc.read, "query", Profile);
       const registry = createHydrationRegistry([codec]);
       const key = rpc.read.queryKey({ input: { id: 1 } });

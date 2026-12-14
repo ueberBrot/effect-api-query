@@ -23,11 +23,13 @@ export const startHttpWorkflows = async (
           ),
         async (acquired) => acquired.runtime.dispose()
       );
+
       const base = createHttpApiQueryUtils(workflowsApi, {
         client,
         keyPrefix: ["http-workflows"],
         runtime,
       });
+
       const policy = defineHttpApiPolicy(workflowsApi, {
         query: { retry: false },
         metadata: { retry: false },
@@ -44,6 +46,7 @@ export const startHttpWorkflows = async (
         },
         mutation: { retry: false },
       });
+
       return {
         runtime,
         client,
@@ -55,10 +58,13 @@ export const startHttpWorkflows = async (
       defaultOptions: { mutations: { networkMode: "always" } },
     }
   );
+
   const { queryClient } = owner;
   const { runtime, client, run, http } = owner.resources;
+
   const drainMutations = Effect.callback<boolean>((resume) => {
     const cache = queryClient.getMutationCache();
+
     const check = () => {
       if (
         !cache.getAll().some((mutation) => mutation.state.status === "pending")
@@ -66,10 +72,13 @@ export const startHttpWorkflows = async (
         resume(Effect.succeed(true));
       }
     };
+
     const unsubscribe = cache.subscribe(check);
     check();
+
     return Effect.sync(unsubscribe);
   });
+
   return {
     owner,
     client,
@@ -79,15 +88,19 @@ export const startHttpWorkflows = async (
       if (!owner.isActive()) {
         throw new Error("The HTTP example has closed");
       }
+
       const controller = new AbortController();
+
       const done = (async () => {
         const exit = await run(effect, {
           signal: controller.signal,
         });
+
         if (Exit.isFailure(exit)) {
           await Effect.runPromise(Effect.failCause(exit.cause));
         }
       })();
+
       return {
         done,
         stop: () => {
@@ -102,6 +115,7 @@ export const startHttpWorkflows = async (
           owner.runMutation(async () => runtime.runPromise(drainMutations)),
         ]);
       }
+
       return owner.dispose();
     },
   };

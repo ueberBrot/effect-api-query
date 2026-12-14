@@ -19,6 +19,7 @@ import {
 } from "../fixtures/git-environment";
 
 const fixtureEnv = fixtureGitEnvironment();
+
 const {
   repository,
   fixture,
@@ -31,8 +32,10 @@ const {
   withCheckout,
   dispose,
 } = makeGitSandbox("version-packages", fixtureEnv);
+
 const intent = (cwd: string, ...args: string[]) =>
   run(cwd, "vp", ["exec", "intent", "maintainer", ...args]);
+
 const version = (cwd: string, env?: NodeJS.ProcessEnv) =>
   env
     ? spawnSync("node", ["scripts/version-packages.mts"], {
@@ -52,6 +55,7 @@ const withCommand = (cwd: string, command: "git" | "vp", script: string) => {
   writeFileSync(nodePath.join(bin, command), `#!/bin/sh\n${script}\n`, {
     mode: 0o755,
   });
+
   return {
     ...fixtureEnv,
     PATH: `${bin}${nodePath.delimiter}${fixtureEnv["PATH"] ?? ""}`,
@@ -67,9 +71,11 @@ const withCommand = (cwd: string, command: "git" | "vp", script: string) => {
 describe("Changesets Intent review integration", () => {
   beforeAll(() => {
     init();
+
     const script = /"version-packages":\s*"(?<script>[^"]+)"/u.exec(
       read(repository, "package.json")
     )?.groups?.["script"];
+
     write(
       fixture,
       "package.json",
@@ -146,6 +152,7 @@ describe("Changesets Intent review integration", () => {
         "Read src/index.ts and use its exported value."
       )
     );
+
     for (const path of [
       "_artifacts/domain_map.yaml",
       "_artifacts/skill_spec.md",
@@ -160,6 +167,7 @@ describe("Changesets Intent review integration", () => {
         )
       );
     }
+
     write(
       fixture,
       ".changeset/release-fixture.md",
@@ -215,6 +223,7 @@ describe("Changesets Intent review integration", () => {
       withCheckout((cwd) => {
         const content =
           file === "new-api.ts" ? "export const extra = 2;\n" : read(cwd, file);
+
         write(
           cwd,
           file,
@@ -253,11 +262,13 @@ describe("Changesets Intent review integration", () => {
           `${read(cwd, ".changeset/release-fixture.md")}\n${directive}\n`
         );
         commit(cwd);
+
         const ci = spawnSync("node", ["scripts/check-changesets.mts"], {
           cwd,
           env: fixtureEnv,
           encoding: "utf-8",
         });
+
         expect(ci.status).toBe(1);
         expect(ci.stderr).toContain(`${path}: invalid commit directive`);
 
@@ -296,6 +307,7 @@ describe("Changesets Intent review integration", () => {
         { mode: 0o755 }
       );
       git(cwd, "config", "core.hooksPath", hooks);
+
       const result = version(cwd, {
         ...fixtureEnv,
         GIT_DIR: nodePath.join(fixture, ".git"),
@@ -304,6 +316,7 @@ describe("Changesets Intent review integration", () => {
         GIT_LITERAL_PATHSPECS: "1",
         FIXTURE_HOOK_MARKER: marker,
       });
+
       expect(result.status).toBe(0);
       expect(JSON.parse(read(cwd, "package.json"))).toMatchObject({
         version: "0.2.0",
@@ -350,6 +363,7 @@ fi
 exec "$FIXTURE_COMMAND" "$@"
 `
       );
+
       const result = version(cwd, env);
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("git diff failed (exit 23)");
@@ -361,6 +375,7 @@ exec "$FIXTURE_COMMAND" "$@"
   it("retries after validation fails following a recorded Intent review", () => {
     withCheckout((cwd) => {
       const worktrees = git(cwd, "worktree", "list", "--porcelain");
+
       const env = withCommand(
         cwd,
         "vp",
@@ -372,6 +387,7 @@ fi
 exec "$FIXTURE_COMMAND" "$@"
 `
       );
+
       const result = version(cwd, env);
       expect(result.status).toBe(1);
       expect(result.stderr).toContain(
@@ -397,6 +413,7 @@ exec "$FIXTURE_COMMAND" "$@"
         nodePath.join(cwd, ".git/local-excludes")
       );
       write(cwd, ".env", "GITHUB_SERVER_URL=https://fixture.invalid\n");
+
       const env = withCommand(
         cwd,
         "vp",
@@ -407,6 +424,7 @@ fi
 exec "$FIXTURE_COMMAND" "$@"
 `
       );
+
       expect(version(cwd, { ...env, GITHUB_SERVER_URL: "" }).status).toBe(0);
       expect(read(cwd, ".env")).toBe(
         "GITHUB_SERVER_URL=https://fixture.invalid\n"
@@ -427,6 +445,7 @@ fi
 exec "$FIXTURE_COMMAND" "$@"
 `
       );
+
       const result = version(cwd, env);
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("git apply --whitespace=nowarn");
@@ -450,6 +469,7 @@ fi
 exec "$FIXTURE_COMMAND" "$@"
 `
       );
+
       const result = version(cwd, env);
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("Git could not restore the checkout");
@@ -479,6 +499,7 @@ exec "$FIXTURE_COMMAND" "$@"
       for (let index = 0; index < 450; index += 1) {
         write(cwd, `src/value-${index}.ts`, "export const value = 1;\n");
       }
+
       commit(cwd);
       intent(
         cwd,
@@ -561,11 +582,13 @@ export default {
     withCheckout((cwd) => {
       run(cwd, "vp", ["run", "version-packages"]);
       write(cwd, "src/index.ts", "export const value = 2;\n");
+
       const result = spawnSync(
         "vp",
         ["exec", "intent", "maintainer", "check", "--base", "main"],
         { cwd, env: fixtureEnv, encoding: "utf-8" }
       );
+
       expect(result.status).toBe(1);
       expect(result.stdout).toContain("changed src/index.ts");
     });
@@ -577,6 +600,7 @@ export default {
       rmSync(nodeModules, { force: true });
       mkdirSync(nodeModules);
       const sourceModules = nodePath.join(repository, "node_modules");
+
       for (const entry of readdirSync(sourceModules)) {
         const sourceEntry = nodePath.join(sourceModules, entry);
         symlinkSync(

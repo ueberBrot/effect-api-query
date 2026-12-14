@@ -29,6 +29,7 @@ import { makeQueryClient } from "../fixtures/query-cache";
 it.effect("applies root, branch, leaf, and local query defaults in order", () =>
   Effect.gen(function* appliesDefaults() {
     const client = yield* makeClient();
+
     const rpc = configureUtils(
       createRpcQueryUtils(group, { client, keyPrefix: ["configured"] }),
       {
@@ -39,13 +40,16 @@ it.effect("applies root, branch, leaf, and local query defaults in order", () =>
         },
       }
     );
+
     const options = rpc.users.get.queryOptions({
       input: { id: 7 },
       staleTime: 2000,
     });
+
     const queryClient = yield* makeQueryClient({
       defaultOptions: { queries: { retry: 3, staleTime: 50 } },
     });
+
     expect(queryClient.defaultQueryOptions(options)).toMatchObject({
       gcTime: 5000,
       retry: false,
@@ -67,16 +71,20 @@ it.effect(
       const history = RpcGroup.make(
         Rpc.make("events", { success: Schema.Int, stream: true })
       );
+
       const client = yield* makeRpcTestClient(history, {
         events: () => Stream.make(1, 2, 3),
       });
+
       const base = createRpcQueryUtils(history, {
         client,
         keyPrefix: ["configured-history"],
       });
+
       const rpc = configureUtils(base, {
         streamed: { maxChunks: 2 },
       });
+
       const queryClient = yield* makeQueryClient();
       expect(rpc.events.streamedKey()).toStrictEqual(
         base.events.streamedKey({ maxChunks: 2 })
@@ -101,6 +109,7 @@ it.effect("runs inherited interceptors outside leaf interceptors", () =>
   Effect.gen(function* ordersInterceptors() {
     const client = yield* makeClient();
     const calls: string[] = [];
+
     const rpc = configureUtils(
       createRpcQueryUtils(group, { client, keyPrefix: ["configured-attempt"] }),
       {
@@ -110,6 +119,7 @@ it.effect("runs inherited interceptors outside leaf interceptors", () =>
               calls.push("root query");
               const data = await execute();
               calls.push("root query done");
+
               return data;
             },
           ],
@@ -122,6 +132,7 @@ it.effect("runs inherited interceptors outside leaf interceptors", () =>
           interceptors: [
             async ({ next: execute }) => {
               calls.push("root mutation");
+
               return await execute();
             },
           ],
@@ -132,6 +143,7 @@ it.effect("runs inherited interceptors outside leaf interceptors", () =>
               interceptors: [
                 async ({ next: execute }) => {
                   calls.push("leaf query");
+
                   return await execute();
                 },
               ],
@@ -144,6 +156,7 @@ it.effect("runs inherited interceptors outside leaf interceptors", () =>
               interceptors: [
                 async ({ next: execute }) => {
                   calls.push("leaf mutation");
+
                   return await execute();
                 },
               ],
@@ -152,6 +165,7 @@ it.effect("runs inherited interceptors outside leaf interceptors", () =>
         },
       }
     );
+
     const queryClient = yield* makeQueryClient();
     yield* Effect.promise(
       async () =>
@@ -159,6 +173,7 @@ it.effect("runs inherited interceptors outside leaf interceptors", () =>
           rpc.users.get.queryOptions({ input: { id: 1 } })
         )
     );
+
     const mutation = queryClient.getMutationCache().build(
       queryClient,
       rpc.users.get.mutationOptions({
@@ -167,6 +182,7 @@ it.effect("runs inherited interceptors outside leaf interceptors", () =>
         },
       })
     );
+
     yield* Effect.promise(async () => await mutation.execute({ id: 2 }));
     expect(calls).toStrictEqual([
       "root query",
@@ -184,21 +200,27 @@ it.effect("runs inherited interceptors outside leaf interceptors", () =>
 it.effect("reuses unaffected configured branches in a sparse snapshot", () =>
   Effect.gen(function* reusesBranches() {
     const client = yield* makeClient();
+
     const base = configureUtils(
       createRpcQueryUtils(group, { client, keyPrefix: ["sparse-snapshot"] }),
       { query: { staleTime: 100 } }
     );
+
     const input = prepareInput(base.users.get, { id: 9 });
     const settings = { query: { staleTime: 200 } };
+
     const configured = configureUtils(base, {
       paths: {
         "users.get": settings,
       },
     });
+
     settings.query.staleTime = 999;
+
     const later = configureUtils(configured, {
       query: { gcTime: 500 },
     });
+
     const queryClient = yield* makeQueryClient();
     expect({
       sameHealth: configured.health === base.health,
@@ -240,16 +262,19 @@ it.effect("reuses unaffected configured branches in a sparse snapshot", () =>
 it.effect("keeps the frozen tree for empty configuration scopes", () =>
   Effect.gen(function* keepsEmptyConfiguration() {
     const client = yield* makeClient();
+
     const base = createRpcQueryUtils(group, {
       client,
       keyPrefix: ["empty-configuration"],
     });
+
     const configured = configureUtils(base, {
       query: { interceptors: [] },
       paths: {
         "users.get": {},
       },
     });
+
     expect(configured).toBe(base);
     const queryClient = yield* makeQueryClient();
     expect(
@@ -269,6 +294,7 @@ it.effect(
         event: Schema.String,
         data: Schema.String,
       });
+
       const api = HttpApi.make("configured-sse").add(
         HttpApiGroup.make("events").add(
           HttpApiEndpoint.get("watch", "/watch", {
@@ -284,8 +310,10 @@ it.effect(
           })
         )
       );
+
       const sseBody =
         "event: state\n\nevent: state\ndata: one\n\nevent: state\ndata: two\n\n";
+
       const client = yield* makeStubHttpClient(
         api,
         () =>
@@ -294,19 +322,24 @@ it.effect(
             status: HttpStatus.fromLiteral("OK"),
           })
       );
+
       const base = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["configured-sse"],
       });
+
       const inheritedSse = {
         maxEventSize: 128,
         dispatchEmptyNamedEvents: true,
       };
+
       const callerSse = { ...inheritedSse };
+
       const overrideSse = {
         maxEventSize: 64,
         dispatchEmptyNamedEvents: false,
       };
+
       const policy = defineHttpApiPolicy(
         api,
         {
@@ -323,16 +356,20 @@ it.effect(
         },
         { keyPrefix: ["configured-sse"] }
       );
+
       const configured = configureUtils(base, policy);
       callerSse.maxEventSize = 256;
       callerSse.dispatchEmptyNamedEvents = false;
       const channelInput = { params: { id: "alpha" } };
       const queryClient = yield* makeQueryClient();
+
       const inheritedStreamedOptions =
         configured.events.watch.streamedOptions();
+
       const inheritedStreamedResult = yield* Effect.promise(
         async () => await queryClient.query(inheritedStreamedOptions)
       );
+
       expect({
         key: inheritedStreamedOptions.queryKey,
         configuredKey: configured.events.watch.streamedKey(),
@@ -362,9 +399,11 @@ it.effect(
       const overrideStreamedOptions = configured.events.watch.streamedOptions({
         sseOptions: overrideSse,
       });
+
       const overrideStreamedResult = yield* Effect.promise(
         async () => await queryClient.query(overrideStreamedOptions)
       );
+
       expect({
         key: overrideStreamedOptions.queryKey,
         configuredKey: configured.events.watch.streamedKey({
@@ -394,9 +433,11 @@ it.effect(
       });
 
       const inheritedLiveOptions = configured.events.watch.liveOptions();
+
       const inheritedLiveResult = yield* Effect.promise(
         async () => await queryClient.query(inheritedLiveOptions)
       );
+
       expect({
         key: inheritedLiveOptions.queryKey,
         configuredKey: configured.events.watch.liveKey(),
@@ -418,10 +459,12 @@ it.effect(
       const channelStreamedOptions = configured.events.channel.streamedOptions({
         input: channelInput,
       });
+
       const channelOverrideLiveOptions = configured.events.channel.liveOptions({
         input: channelInput,
         sseOptions: overrideSse,
       });
+
       expect({
         streamedKey: configured.events.channel.streamedKey({
           input: channelInput,
@@ -494,8 +537,10 @@ it.effect(
           HttpApiEndpoint.get("toString", "/name", { success: Schema.Int })
         )
       );
+
       const client = yield* makeUnusedHttpClient(api);
       const base = createHttpApiQueryUtils(api, { client });
+
       const policy = defineHttpApiPolicy(api, {
         paths: {
           "user.accounts.get.team": { query: { staleTime: 200 } },
@@ -504,6 +549,7 @@ it.effect(
           toString: { query: { staleTime: 400 } },
         },
       });
+
       const configured = configureUtils(base, policy);
       expect(configured.user).toBe(base.user);
       expect({
@@ -522,9 +568,11 @@ it.effect(
           paths: { "user.accounts.get.user": { query: { staleTime: 500 } } },
         })
       ).toThrow("Ambiguous utility path: user.accounts.get.user");
+
       const branch = configureUtils(configured["user.accounts"], {
         paths: { "get.user": { query: { staleTime: 600 } } },
       });
+
       expect(branch["get.user"].queryOptions()).toMatchObject({
         staleTime: 600,
       });
@@ -537,12 +585,15 @@ it.effect(
     Effect.gen(function* rejectsInvalidSettings() {
       const client = yield* makeClient();
       const base = createRpcQueryUtils(group, { client });
+
       const unknownPath = Object.fromEntries([
         ["paths", { "users.missing": {} }],
       ]);
+
       const unknownOption = Object.fromEntries([
         ["paths", { "users.get": { query: { retrry: false } } }],
       ]);
+
       const leafPaths = Object.fromEntries([["paths", {}]]);
       expect(() =>
         configureUtils<typeof base, object>(base, unknownPath)
@@ -570,6 +621,7 @@ it.effect("rejects non-generated query and mutation builders", () =>
         mutationFn: async () => await Promise.resolve(1),
       }),
     };
+
     expect(() =>
       configureUtils<typeof customLeaf, object>(customLeaf, {
         query: { staleTime: 100 },
@@ -591,14 +643,17 @@ it.effect("rejects copied leaves that were not generated", () =>
     expect(() => configureUtils(copy, { query: { staleTime: 1 } })).toThrow(
       new TypeError("Expected a generated utility leaf")
     );
+
     const failure = yield* Effect.promise(async () => {
       const outcome = await captureFailure(
         acquireQueryOwner(
           async (setup) => await Promise.resolve(setup.trackUtils(copy))
         )
       );
+
       return outcome;
     });
+
     expect(failure).toStrictEqual(
       new TypeError("Expected a generated utility leaf")
     );

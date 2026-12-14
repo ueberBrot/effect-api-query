@@ -19,6 +19,7 @@ describe("owner event consumption", () => {
     const owner = await acquireQueryOwner(
       async () => await Promise.resolve(null)
     );
+
     const source = recoverStream({
       initialCursor: "0",
       cursorPolicy: { accept: (previous, next) => next > previous },
@@ -31,7 +32,9 @@ describe("owner event consumption", () => {
       cursor: (event) => event.cursor,
       retryDelay: () => {},
     });
+
     const seen: string[] = [];
+
     const exit = await runQueryEvents(
       owner,
       source,
@@ -44,6 +47,7 @@ describe("owner event consumption", () => {
       },
       Effect.runPromiseExit
     );
+
     expect(Exit.isSuccess(exit)).toBe(true);
     expect(seen).toStrictEqual(["Ada", "Grace"]);
     expect(owner.queryClient.getQueryData(["user"])).toBe("Grace");
@@ -55,9 +59,11 @@ describe("owner event consumption", () => {
     const owner = await acquireQueryOwner(
       async () => await Promise.resolve(null)
     );
+
     const entered = gate();
     const resume = gate();
     const order: string[] = [];
+
     const result = runQueryEvents(
       owner,
       Stream.make(1, 2).pipe(
@@ -80,6 +86,7 @@ describe("owner event consumption", () => {
             yield* Effect.promise(async () => {
               await resume.promise;
             });
+
             return yield* Effect.fail("handler failed");
           }),
         onExit: () =>
@@ -89,6 +96,7 @@ describe("owner event consumption", () => {
       },
       Effect.runPromiseExit
     );
+
     await entered.promise;
     expect(order).toStrictEqual(["pulled 1"]);
     resume.open();
@@ -104,6 +112,7 @@ describe("owner event consumption", () => {
       const finalizing = gate();
       const cleanup = gate();
       const order: string[] = [];
+
       const old = await acquireQueryOwner(
         async (setup) =>
           await setup.acquire(
@@ -113,10 +122,13 @@ describe("owner event consumption", () => {
             }
           )
       );
+
       const next = await acquireQueryOwner(
         async () => await Promise.resolve(null)
       );
+
       next.queryClient.setQueryData(["user"], "replacement");
+
       const source = recoverStream({
         connect: () =>
           phase === "consumption"
@@ -136,6 +148,7 @@ describe("owner event consumption", () => {
               await gate().promise;
             });
             yield* queryEffects.setData(["user"], "late refresh");
+
             return 1;
           }),
         onState: (state) =>
@@ -153,7 +166,9 @@ describe("owner event consumption", () => {
           })
         )
       );
+
       const runtime = ManagedRuntime.make(Layer.empty);
+
       const result = runQueryEvents(
         old,
         source,
@@ -167,6 +182,7 @@ describe("owner event consumption", () => {
         },
         runtime
       );
+
       await entered.promise;
       const disposed = old.dispose();
       await finalizing.promise;
@@ -199,6 +215,7 @@ describe("owner event consumption", () => {
       const owner = await acquireQueryOwner(
         async () => await Promise.resolve(null)
       );
+
       const source = recoverStream({
         connect: () =>
           phase === "refresh" ? Stream.fail("expired") : Stream.make(1, 2),
@@ -213,7 +230,9 @@ describe("owner event consumption", () => {
             )
           ),
       });
+
       const thrown = new Error("update failed");
+
       const exit = await runQueryEvents(
         owner,
         source,
@@ -227,6 +246,7 @@ describe("owner event consumption", () => {
         },
         Effect.runPromiseExit
       );
+
       expect(exit).toStrictEqual(
         phase === "refresh"
           ? Exit.failCause(
@@ -249,8 +269,10 @@ describe("owner event consumption", () => {
           const client = yield* makeObjectRpcTestClient(directory, {
             "users.read": ({ id }) => Effect.succeed({ id, name: "server" }),
           });
+
           yield* Effect.promise(async () => {
             let closed = false;
+
             const app = await acquireDirectoryEvents(
               async () =>
                 await Promise.resolve({
@@ -276,16 +298,21 @@ describe("owner event consumption", () => {
                   },
                 })
             );
+
             const { owner } = app;
+
             const key = owner.resources.rpc.users.read.queryKey({
               input: { id: 1 },
             });
+
             const values: unknown[] = [];
+
             const unsubscribe = owner.queryClient
               .getQueryCache()
               .subscribe(() => {
                 values.push(owner.queryClient.getQueryData(key));
               });
+
             await app.completion;
 
             expect(values).toContainEqual({ id: 1, name: "snapshot" });
@@ -316,9 +343,11 @@ describe("owner event consumption", () => {
     const owner = await acquireQueryOwner(
       async () => await Promise.resolve(null)
     );
+
     const gap = gate();
     const resume = gate();
     owner.queryClient.setQueryData(["user"], "before gap");
+
     const source = recoverStream({
       initialCursor: 1,
       connect: () => Stream.succeed(3),
@@ -336,6 +365,7 @@ describe("owner event consumption", () => {
           });
         }),
     });
+
     const result = runQueryEvents(
       owner,
       source,
@@ -345,6 +375,7 @@ describe("owner event consumption", () => {
       },
       Effect.runPromiseExit
     );
+
     await gap.promise;
     expect({
       value: owner.queryClient.getQueryData(["user"]),

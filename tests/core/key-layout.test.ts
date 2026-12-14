@@ -18,13 +18,16 @@ it.effect(
           success: Schema.String,
         })
       );
+
       const client = yield* makeRpcTestClient(group, {
         "users.read": () => Effect.succeed("Ada"),
       });
+
       const utils = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["view-prefix"],
       });
+
       const queryClient = yield* makeQueryClient();
       const first = utils.users.read.queryKey({ input: { id: 1 } });
       const second = utils.users.read.queryKey({ input: { id: 2 } });

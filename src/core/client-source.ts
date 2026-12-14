@@ -75,6 +75,7 @@ const resolveRunner = (
 ): RunPromiseExit<unknown> => {
   const runner: RunPromiseExit =
     runtime === undefined ? Effect.runPromiseExit : resolveRuntime(runtime);
+
   // oxlint-disable-next-line anti-slop/require-safety-comment-for-type-assertion, typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- Effect services are type-only; the public overloads require a runtime for every service the client Effects need and R = never when none is supplied.
   return runner as RunPromiseExit<unknown>;
 };
@@ -96,13 +97,16 @@ const readySource = (
   runtime: RuntimeInput | undefined
 ): ClientSource<never> => {
   const runner = resolveRunner(runtime);
+
   return {
     bindEffect: (prepare) => {
       const invoke = prepare(client);
+
       return (...args) => Effect.suspend(() => invoke(...args));
     },
     bindStream: (prepare) => {
       const invoke = prepare(client);
+
       return (...args) => Stream.suspend(() => invoke(...args));
     },
     leafRunners: classifyRunners(runner, runner),
@@ -115,13 +119,17 @@ const perBuild = <Invoker>(
   prepare: (client: unknown) => Invoker
 ) => {
   const invokers = new WeakMap<BuiltClient, Invoker>();
+
   return (built: BuiltClient): Invoker => {
     const cached = invokers.get(built);
+
     if (cached !== undefined) {
       return cached;
     }
+
     const invoker = prepare(built.client);
     invokers.set(built, invoker);
+
     return invoker;
   };
 };
@@ -130,9 +138,11 @@ const maxTimerDelayMs = 2_147_483_647;
 
 const disposeDeadlineMs = (options: DisposeOptions | undefined) => {
   const timeoutMs = options?.timeoutMs ?? Number.POSITIVE_INFINITY;
+
   if (timeoutMs === Number.POSITIVE_INFINITY) {
     return timeoutMs;
   }
+
   if (
     !Predicate.isNumber(timeoutMs) ||
     !(timeoutMs >= 0 && timeoutMs <= maxTimerDelayMs)
@@ -141,6 +151,7 @@ const disposeDeadlineMs = (options: DisposeOptions | undefined) => {
       `timeoutMs must be Infinity or a number of milliseconds from 0 to ${maxTimerDelayMs}`
     );
   }
+
   return timeoutMs;
 };
 
@@ -149,12 +160,15 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
   setup: ClientSetup<Identifier, Service, MakeError>
 ): ClientSource<LayerError | MakeError> => {
   const candidate: unknown = layer;
+
   if (!Layer.isLayer(candidate)) {
     throw new TypeError("layer must be an Effect Layer");
   }
+
   const start = (): Generation<LayerError | MakeError> => {
     const runtime = ManagedRuntime.make(layer);
     let built = false;
+
     const build = runtime.contextEffect.pipe(
       Effect.flatMap((context) =>
         Option.match(Context.getOption(context, setup.service), {
@@ -172,12 +186,14 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
         })
       )
     );
+
     return {
       runtime,
       acquire: Effect.runSync(Effect.cached(build)),
       isBuilt: () => built,
     };
   };
+
   let disposed = false;
   let disposal: Promise<void> | undefined;
   let current = start();
@@ -186,37 +202,47 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
   const closing = new AbortController();
   const forcing = new AbortController();
   const streamsClosed = Deferred.makeUnsafe<never>();
+
   const retire = async (failed: Generation<LayerError | MakeError>) => {
     if (!disposed && current === failed) {
       current = start();
     }
+
     const retirement = failed.runtime.dispose();
     retiring.add(retirement);
+
     try {
       await retirement;
     } finally {
       retiring.delete(retirement);
     }
   };
+
   const closeAll = async () => {
     closing.abort();
     Deferred.doneUnsafe(streamsClosed, Exit.interrupt());
+
     if (current.isBuilt()) {
       await Promise.allSettled(draining);
     }
+
     await Promise.all([current.runtime.dispose(), ...retiring]);
   };
+
   const run = resolveRunner(undefined);
+
   const runLinked = ({
     stop,
     drain,
   }: DisposePolicy): RunPromiseExit<unknown> => {
     const linked = linkRunner(run, stop);
+
     // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
     return async (effect, options) => {
       // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
       const execution = linked(effect, options);
       drain?.add(execution);
+
       try {
         return await execution;
       } finally {
@@ -224,11 +250,14 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
       }
     };
   };
+
   const acquire = Effect.suspend(() => {
     if (disposed) {
       return Effect.die(setup.disposed());
     }
+
     const generation = current;
+
     return generation.acquire.pipe(
       Effect.tapCause((cause) =>
         Cause.hasInterruptsOnly(cause)
@@ -237,9 +266,11 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
       )
     );
   });
+
   return {
     bindEffect: (prepare) => {
       const invokerFor = perBuild(prepare);
+
       return (...args) =>
         acquire.pipe(
           Effect.flatMap((built) =>
@@ -251,6 +282,7 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
     },
     bindStream: (prepare) => {
       const invokerFor = perBuild(prepare);
+
       return (...args) =>
         Stream.unwrap(
           acquire.pipe(
@@ -270,12 +302,14 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
       const deadlineMs = disposeDeadlineMs(options);
       disposed = true;
       disposal ??= closeAll();
+
       const deadline =
         deadlineMs === Number.POSITIVE_INFINITY
           ? undefined
           : setTimeout(() => {
               forcing.abort();
             }, deadlineMs);
+
       try {
         await disposal;
       } finally {
@@ -291,13 +325,16 @@ export const makeClientSource = <LayerError, Identifier, Service, MakeError>(
 ): ClientSource<LayerError | MakeError> => {
   if (options.layer === undefined) {
     setup.checkClient?.(options.client);
+
     return readySource(options.client, options.runtime);
   }
+
   if (options.client !== undefined || options.runtime !== undefined) {
     throw new TypeError(
       "Pass either a layer or a ready client with its runtime, not both"
     );
   }
+
   return layerSource(options.layer, setup);
 };
 

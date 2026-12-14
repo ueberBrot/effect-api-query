@@ -1,4 +1,3 @@
-// @effect-diagnostics unstableApiUsage:off
 import { Buffer } from "node:buffer";
 
 import { exampleRpcGroup } from "@effect-api-query/contracts";
@@ -23,21 +22,28 @@ const bufferedRpcSerialization = RpcSerialization.RpcSerialization.of({
     const parser = json.makeUnsafe();
     let remaining = maxBufferedRpcResponseBytes - 1;
     let overflowed = false;
+
     return {
       decode: parser.decode,
       encode(response): Uint8Array | undefined {
         if (overflowed) {
           return undefined;
         }
+
         const encoded = JSON.stringify(response);
+
         if (encoded === undefined) {
           return undefined;
         }
+
         remaining -= Buffer.byteLength(encoded) + 1;
+
         if (remaining < 0) {
           overflowed = true;
+
           return Uint8Array.of(overflowMarker);
         }
+
         return encoder.encode(`${encoded},`);
       },
     };
@@ -67,12 +73,14 @@ const serveBufferedRpcBatch = Effect.fnUntraced(
   function* (handle: RpcHttpEffect) {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const body = yield* Effect.orDie(request.text);
+
     if (exceedsOperationLimit(body)) {
       return rejected("Too many RPC operations");
     }
 
     const response = yield* handle;
     const frames = response.body;
+
     if (frames._tag !== "Stream" && frames._tag !== "Uint8Array") {
       return response;
     }
@@ -80,18 +88,24 @@ const serveBufferedRpcBatch = Effect.fnUntraced(
     const chunks: Uint8Array[] = [];
     let size = 1;
     let overflowed = false;
+
     const collect = (chunk: Uint8Array) => {
       if (chunk.at(-1) === overflowMarker) {
         overflowed = true;
+
         return false;
       }
+
       if (chunk.byteLength === 0) {
         return true;
       }
+
       chunks.push(chunk);
       size += chunk.byteLength;
+
       return true;
     };
+
     if (frames._tag === "Uint8Array") {
       collect(frames.body);
     } else {
@@ -99,6 +113,7 @@ const serveBufferedRpcBatch = Effect.fnUntraced(
         Effect.sync(() => collect(chunk))
       );
     }
+
     if (overflowed) {
       return rejected("RPC response exceeds the byte limit");
     }
@@ -106,11 +121,14 @@ const serveBufferedRpcBatch = Effect.fnUntraced(
     const bytes = new Uint8Array(Math.max(2, size));
     bytes[0] = openArray;
     let offset = 1;
+
     for (const chunk of chunks) {
       bytes.set(chunk, offset);
       offset += chunk.byteLength;
     }
+
     bytes[bytes.length - 1] = closeArray;
+
     return HttpServerResponse.uint8Array(bytes, {
       contentType: json.contentType,
     });

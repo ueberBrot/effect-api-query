@@ -14,8 +14,8 @@ import type {
   RuntimeInput,
 } from "../core/types";
 import { createUtilityTree } from "../core/utility-tree";
+import { EffectRpcQueryConfigError } from "./config-error";
 import { isRpcGroup } from "./contract";
-import { EffectRpcQueryConfigError } from "./errors";
 import { checkRpcClient, extractRpcs, rpcTreeErrors } from "./operation";
 import type {
   CreateRpcQueryUtilsClientOptions,
@@ -76,7 +76,6 @@ export function createRpcQueryUtils<
 ): RpcQueryUtils<Group, Prefix, ClientError>;
 export function createRpcQueryUtils<
   const Group extends RpcGroup.Any,
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- Generic RPC groups can have no tags.
   Client extends ReadyRpcClient<RpcsOf<Group>, unknown>,
 >(
   group: Group,
@@ -106,7 +105,9 @@ export function createRpcQueryUtils(
   if (!isRpcGroup(group)) {
     throw new TypeError("Expected an Effect RPC group with a request map");
   }
+
   const { clientOptions } = options;
+
   const source = makeClientSource(options, {
     service: RpcClient.Protocol,
     make: (protocol, context) =>
@@ -126,7 +127,9 @@ export function createRpcQueryUtils(
       ),
     checkClient: checkRpcClient,
   });
+
   const rpcs = extractRpcs(group, source);
+
   return createUtilityTree(rpcs, {
     prefixOptions: options,
     keyNamespace: rpcKeyNamespace,

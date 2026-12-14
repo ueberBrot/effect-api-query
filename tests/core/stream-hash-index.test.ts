@@ -1,4 +1,3 @@
-/* oxlint-disable vitest/no-standalone-expect */
 import { describe, it } from "@effect/vitest";
 import {
   experimental_streamedQuery,
@@ -36,7 +35,7 @@ const cases = (["global", "prefix"] as const).flatMap((hashing) =>
   )
 );
 
-const verifyHashGuard = Effect.fnUntraced(function* verifyHashGuard<Data>(
+const verifyHashGuard = function* verifyHashGuard<Data>(
   options: {
     readonly queryKey: QueryKey;
     readonly queryFn: QueryFunction<Data>;
@@ -56,31 +55,39 @@ const verifyHashGuard = Effect.fnUntraced(function* verifyHashGuard<Data>(
       ? { queryKeyHashFn: (key: QueryKey) => `old:${JSON.stringify(key)}` }
       : undefined),
   };
+
   const defaults = {
     retry: false as const,
     queryKeyHashFn: (key: QueryKey) => `new:${JSON.stringify(key)}`,
   };
+
   const queryClient = new QueryClient({
     defaultOptions: { queries: initialDefaults },
   });
+
   if (order === "later") {
     queryClient.setDefaultOptions({ queries: defaults });
     queryClient.setQueryData(options.queryKey, currentData);
     queryClient.setDefaultOptions({ queries: initialDefaults });
   }
+
   queryClient.setQueryData(options.queryKey, historicalData);
+
   const observer = new QueryObserver(queryClient, {
     ...options,
     enabled: false,
   });
+
   const unsubscribe = observer.subscribe(() => {});
   const historical = observer.getCurrentQuery();
   const historicalState = { ...historical.state };
+
   if (hashing === "global") {
     queryClient.setDefaultOptions({ queries: defaults });
   } else {
     queryClient.setQueryDefaults(options.queryKey, defaults);
   }
+
   try {
     yield* Effect.promise(async () => {
       await expect(queryClient.query(options)).rejects.toMatchObject({
@@ -93,9 +100,11 @@ const verifyHashGuard = Effect.fnUntraced(function* verifyHashGuard<Data>(
       executions: executions(),
     }).toStrictEqual({ historical: historicalState, executions: 0 });
     queryClient.setQueryData(options.queryKey, currentData);
+
     const current = queryClient
       .getQueryCache()
       .get(defaults.queryKeyHashFn(options.queryKey));
+
     const currentState = { ...current?.state };
     yield* Effect.promise(async () => {
       await expect(
@@ -129,7 +138,7 @@ const verifyHashGuard = Effect.fnUntraced(function* verifyHashGuard<Data>(
     });
     queryClient.clear();
   }
-});
+};
 
 describe.each(cases)(
   "rejects $initialHash to $hashing hash changes with $order history in RPC $view streams",
@@ -138,11 +147,15 @@ describe.each(cases)(
       Effect.gen(function* rejectRpcHashChanges() {
         expect.assertions(5);
         let executions = 0;
+
         const rpc = yield* makeWatchUtils(() => {
           executions += 1;
+
           return Stream.succeed(2);
         }, ["stream-hashing"]);
+
         const identity = { _tag: "EffectRpcQueryConfigError", rpcTag: "watch" };
+
         const verification =
           view === "live"
             ? verifyHashGuard(
@@ -170,6 +183,7 @@ describe.each(cases)(
                 identity,
                 () => executions
               );
+
         yield* verification;
       })
     );
@@ -192,7 +206,7 @@ interface ForeignCycle {
 
 const nativeStreamFn = () => Stream.toAsyncIterable(Stream.succeed(2));
 
-const verifyForeignHash = Effect.fnUntraced(function* verifyForeignHash<Data>(
+const verifyForeignHash = function* verifyForeignHash<Data>(
   options: {
     readonly queryKey: QueryKey;
     readonly queryFn: QueryFunction<Data>;
@@ -203,20 +217,25 @@ const verifyForeignHash = Effect.fnUntraced(function* verifyForeignHash<Data>(
   foreign: "family" | "constant" | "bigint" | "cycle"
 ) {
   const results: Data[] = [];
+
   for (const queryFn of [options.queryFn, nativeQueryFn]) {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
+
     queryClient.setQueryData(options.queryKey, initialData);
     queryClient.setQueryDefaults(["foreign"], {
       queryKeyHashFn: (key) => {
         if (foreign !== "family") {
           return "foreign:constant";
         }
+
         const [, input] = key;
+
         if (!Predicate.isObject(input) || !Predicate.isNumber(input["id"])) {
           throw new TypeError("Foreign keys require an id");
         }
+
         return `foreign:${input["id"]}`;
       },
     });
@@ -225,14 +244,18 @@ const verifyForeignHash = Effect.fnUntraced(function* verifyForeignHash<Data>(
     const objectInput = foreign === "cycle" ? cycle : { id: 1 };
     const foreignKey = ["foreign", foreign === "bigint" ? 1n : objectInput];
     queryClient.setQueryData(foreignKey, "foreign data");
+
     const foreignQuery = queryClient
       .getQueryCache()
       .get(foreign === "family" ? "foreign:1" : "foreign:constant");
+
     const foreignState = { ...foreignQuery?.state };
+
     try {
       const result = yield* Effect.promise(
         async () => await queryClient.query({ ...options, queryFn })
       );
+
       results.push(result);
       expect(result).toStrictEqual(expectedData);
       expect(foreignQuery?.state).toStrictEqual(foreignState);
@@ -240,8 +263,9 @@ const verifyForeignHash = Effect.fnUntraced(function* verifyForeignHash<Data>(
       queryClient.clear();
     }
   }
+
   expect(results[0]).toStrictEqual(results[1]);
-});
+};
 
 describe.each(foreignCases)(
   "preserves native $adapter $view behavior with a later $foreign foreign hasher",
@@ -249,10 +273,12 @@ describe.each(foreignCases)(
     it.effect("matches native results and preserves foreign query state", () =>
       Effect.gen(function* preserveForeignHashBehavior() {
         expect.assertions(5);
+
         const rpc = yield* makeWatchUtils(
           () => Stream.succeed(2),
           ["stream-hashing"]
         );
+
         const api = HttpApi.make("stream-hashing").add(
           HttpApiGroup.make("events").add(
             HttpApiEndpoint.get("watch", "/watch", {
@@ -260,6 +286,7 @@ describe.each(foreignCases)(
             })
           )
         );
+
         const httpClient = yield* makeStubHttpClient(
           api,
           () =>
@@ -267,10 +294,12 @@ describe.each(foreignCases)(
               headers: { "content-type": "text/event-stream" },
             })
         );
+
         const http = createHttpApiQueryUtils(api, {
           client: httpClient,
           keyPrefix: ["stream-hashing"],
         });
+
         const verification =
           view === "live"
             ? verifyForeignHash(
@@ -304,6 +333,7 @@ describe.each(foreignCases)(
                 view === "append" ? [1, 2] : [2],
                 foreign
               );
+
         yield* verification;
       })
     );
@@ -316,6 +346,7 @@ describe.each(cases)(
     it.effect("guards cache identity before executing HTTP streams", () =>
       Effect.gen(function* rejectHttpHashChanges() {
         expect.assertions(5);
+
         const api = HttpApi.make("stream-hashing").add(
           HttpApiGroup.make("events").add(
             HttpApiEndpoint.get("watch", "/watch", {
@@ -323,17 +354,22 @@ describe.each(cases)(
             })
           )
         );
+
         let executions = 0;
+
         const client = yield* makeStubHttpClient(api, () => {
           executions += 1;
+
           return new Response("data: 2\n\n", {
             headers: { "content-type": "text/event-stream" },
           });
         });
+
         const http = createHttpApiQueryUtils(api, {
           client,
           keyPrefix: ["stream-hashing"],
         });
+
         const identity = {
           _tag: "EffectHttpApiQueryConfigError",
           apiId: "stream-hashing",
@@ -341,6 +377,7 @@ describe.each(cases)(
           endpoint: "watch",
           method: "GET",
         };
+
         const verification =
           view === "live"
             ? verifyHashGuard(
@@ -368,6 +405,7 @@ describe.each(cases)(
                 identity,
                 () => executions
               );
+
         yield* verification;
       })
     );
@@ -392,7 +430,7 @@ const defaultHashCases = (["rpc", "http"] as const).flatMap((adapter) =>
 
 const customDefaultHash = (key: QueryKey) => `stream:${hashKey(key)}`;
 
-const verifyDefaultHash = Effect.fnUntraced(function* verifyDefaultHash<Data>(
+const verifyDefaultHash = function* verifyDefaultHash<Data>(
   options: {
     readonly queryKey: QueryKey;
     readonly queryFn: QueryFunction<Data>;
@@ -407,14 +445,17 @@ const verifyDefaultHash = Effect.fnUntraced(function* verifyDefaultHash<Data>(
 ) {
   const queryKeyHashFn =
     effectiveHash === "custom" ? customDefaultHash : hashKey;
+
   const queryHash =
     consistency === "matching"
       ? queryKeyHashFn(options.queryKey)
       : "only-watch";
+
   const defaults = {
     queryHash,
     ...(effectiveHash === "custom" ? { queryKeyHashFn } : undefined),
   };
+
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -423,12 +464,15 @@ const verifyDefaultHash = Effect.fnUntraced(function* verifyDefaultHash<Data>(
       },
     },
   });
+
   if (hashing === "prefix") {
     queryClient.setQueryDefaults(options.queryKey, defaults);
   }
+
   queryClient.setQueryData(options.queryKey, initialData);
   const cached = queryClient.getQueryCache().get(queryHash);
   const initialUpdatedAt = cached?.state.dataUpdatedAt;
+
   try {
     if (consistency === "mismatched") {
       yield* Effect.promise(async () => {
@@ -450,7 +494,7 @@ const verifyDefaultHash = Effect.fnUntraced(function* verifyDefaultHash<Data>(
   } finally {
     queryClient.clear();
   }
-});
+};
 
 describe.each(defaultHashCases)(
   "handles $consistency $hashing default queryHash with $effectiveHash hashing in $adapter $view streams",
@@ -461,10 +505,13 @@ describe.each(defaultHashCases)(
         Effect.gen(function* verifyConfiguredHash() {
           expect.assertions(consistency === "matching" ? 3 : 4);
           let executions = 0;
+
           const rpc = yield* makeWatchUtils(() => {
             executions += 1;
+
             return Stream.succeed(2);
           }, ["stream-hashing"]);
+
           const api = HttpApi.make("stream-hashing").add(
             HttpApiGroup.make("events").add(
               HttpApiEndpoint.get("watch", "/watch", {
@@ -472,16 +519,20 @@ describe.each(defaultHashCases)(
               })
             )
           );
+
           const httpClient = yield* makeStubHttpClient(api, () => {
             executions += 1;
+
             return new Response("data: 2\n\n", {
               headers: { "content-type": "text/event-stream" },
             });
           });
+
           const http = createHttpApiQueryUtils(api, {
             client: httpClient,
             keyPrefix: ["stream-hashing"],
           });
+
           const identity =
             adapter === "rpc"
               ? { _tag: "EffectRpcQueryConfigError", rpcTag: "watch" }
@@ -492,6 +543,7 @@ describe.each(defaultHashCases)(
                   endpoint: "watch",
                   method: "GET",
                 };
+
           const verification =
             view === "live"
               ? verifyDefaultHash(
@@ -524,6 +576,7 @@ describe.each(defaultHashCases)(
                   identity,
                   () => executions
                 );
+
           yield* verification;
         })
     );
@@ -535,17 +588,22 @@ it.effect(
   () =>
     Effect.gen(function* rejectReentrantReplacement() {
       let executions = 0;
+
       const rpc = yield* makeWatchUtils(() => {
         executions += 1;
+
         return Stream.succeed(1);
       }, ["reentrant-collision"]);
+
       const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false } },
       });
+
       const cache = queryClient.getQueryCache();
       queryClient.setQueryDefaults(["foreign"], {
         queryKeyHashFn: () => "foreign-constant",
       });
+
       const unsubscribe = cache.subscribe((event) => {
         if (
           event.type === "removed" &&
@@ -554,6 +612,7 @@ it.effect(
           queryClient.setQueryData(["foreign"], "replacement");
         }
       });
+
       try {
         yield* Effect.promise(
           async () =>
@@ -565,10 +624,12 @@ it.effect(
         queryClient.removeQueries({ queryKey: ["foreign"] });
         const replacement = cache.get("foreign-constant");
         const state = { ...replacement?.state };
+
         const error = yield* Effect.promise(
           async () =>
             await captureFailure(queryClient.query(rpc.watch.liveOptions()))
         );
+
         expect(error).toMatchObject({ code: "UnsupportedQueryHash" });
         expect(executions).toBe(1);
         expect(cache.get("foreign-constant")).toBe(replacement);
@@ -590,17 +651,22 @@ it.effect(
   () =>
     Effect.gen(function* preserveReplacementOrder() {
       let executions = 0;
+
       const rpc = yield* makeWatchUtils(() => {
         executions += 1;
+
         return Stream.succeed(1);
       }, ["replacement-order"]);
+
       const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false } },
       });
+
       const cache = queryClient.getQueryCache();
       queryClient.setQueryDefaults(["foreign"], {
         queryKeyHashFn: () => "foreign-constant",
       });
+
       const unsubscribe = cache.subscribe((event) => {
         if (
           event.type === "removed" &&
@@ -609,6 +675,7 @@ it.effect(
           queryClient.setQueryData(["foreign"], "replacement");
         }
       });
+
       try {
         yield* Effect.promise(
           async () =>
@@ -641,14 +708,19 @@ it.effect(
   () =>
     Effect.gen(function* rebuildCacheIndex() {
       let executions = 0;
+
       const rpc = yield* makeWatchUtils(() => {
         executions += 1;
+
         return Stream.succeed(1);
       }, ["index-rebuild"]);
+
       const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false } },
       });
+
       const cache = queryClient.getQueryCache();
+
       try {
         yield* Effect.promise(
           async () =>
@@ -668,10 +740,12 @@ it.effect(
         queryClient.setQueryData(["foreign"], "untouched");
         const foreign = cache.get("foreign-constant");
         const state = { ...foreign?.state };
+
         const error = yield* Effect.promise(
           async () =>
             await captureFailure(queryClient.query(rpc.watch.liveOptions()))
         );
+
         expect(error).toMatchObject({ code: "UnsupportedQueryHash" });
         expect({
           executions,
@@ -702,10 +776,13 @@ it.effect(
         () => Stream.succeed(1),
         ["indexed-collisions"]
       );
+
       const options = rpc.watch.streamedOptions({ maxChunks: "unbounded" });
+
       const queryClient = yield* makeQueryClient({
         defaultOptions: { queries: { retry: false } },
       });
+
       queryClient.setQueryDefaults(["foreign"], {
         queryKeyHashFn: () => "unrelated-constant",
       });
@@ -716,15 +793,19 @@ it.effect(
       expect(
         yield* Effect.promise(async () => await queryClient.query(options))
       ).toStrictEqual([1]);
+
       const current = queryClient
         .getQueryCache()
         .get(hashKey(options.queryKey));
+
       if (current !== undefined) {
         queryClient.getQueryCache().remove(current);
       }
+
       const error = yield* Effect.promise(
         async () => await captureFailure(queryClient.query(options))
       );
+
       expect(error).toMatchObject({ code: "UnsupportedQueryHash" });
       expect(
         queryClient.getQueryCache().get("unrelated-constant")?.state.data
@@ -744,12 +825,16 @@ it.effect(
         () => Stream.succeed(1),
         ["indexed-scale"]
       );
+
       const options = rpc.watch.streamedOptions({ maxChunks: "unbounded" });
       const queryClient = new QueryClient();
+
       for (let index = 0; index < 1000; index += 1) {
         queryClient.setQueryData(["unrelated", index], index);
       }
+
       const enumerate = vi.spyOn(queryClient.getQueryCache(), "getAll");
+
       try {
         yield* Effect.promise(async () => await queryClient.query(options));
         enumerate.mockClear();

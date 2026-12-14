@@ -21,6 +21,7 @@ export interface SlowInput {
   readonly durationMs: number;
   readonly operationId: string;
 }
+
 export interface StatusInput {
   readonly operationId: string;
 }
@@ -68,27 +69,35 @@ export const describeSlowQueryCancellation = (
     case "Idle": {
       return undefined;
     }
+
     case "Starting": {
       return "Starting query…";
     }
+
     case "Ready": {
       return "Ready to cancel";
     }
+
     case "Cancelling": {
       return "Cancelling query…";
     }
+
     case "Completed": {
       return "Slow query completed";
     }
+
     case "OutcomeUnavailable": {
       return "Server outcome is no longer available";
     }
+
     case "Cancelled": {
       return `Server interruptions: ${String(state.interruptions)}`;
     }
+
     case "Failed": {
       return "Slow query failed";
     }
+
     default: {
       throw new Error("Unknown slow query cancellation state");
     }
@@ -112,6 +121,7 @@ const readBaseline = async (
     if (isOperationNotFound(error)) {
       return { started: 0, interrupted: 0, completed: 0 };
     }
+
     throw error;
   }
 };
@@ -122,6 +132,7 @@ const makeSlowQuery = (
 ) => {
   const operationId = globalThis.crypto.randomUUID();
   const input = { durationMs: 60_000, operationId };
+
   return transport === "http"
     ? {
         options: httpQuery.diagnostics.slow.queryOptions({
@@ -169,15 +180,18 @@ export const useSlowQueryCancellation = (
   const [state, setState] = useState<SlowQueryCancellationState>({
     _tag: "Idle",
   });
+
   const mounted = useRef(false);
   const current = useRef<SlowQueryRun | null>(null);
 
   useEffect(() => {
     mounted.current = true;
+
     return () => {
       mounted.current = false;
       const run = current.current;
       current.current = null;
+
       if (run !== null) {
         run.controller.abort();
         void queryClient.cancelQueries({ queryKey: run.queryKey, exact: true });
@@ -187,6 +201,7 @@ export const useSlowQueryCancellation = (
 
   const assertActive = (signal: AbortSignal) => {
     signal.throwIfAborted();
+
     if (!isActive()) {
       throw new Error("Owner is inactive");
     }
@@ -199,17 +214,22 @@ export const useSlowQueryCancellation = (
   ): Promise<DiagnosticOperationStatus> => {
     for (let attempt = 0; attempt < 100; attempt += 1) {
       assertActive(signal);
+
       // oxlint-disable-next-line eslint/no-await-in-loop
       const status = await (allowMissing
         ? readBaseline(readStatus, signal)
         : readStatus(signal));
+
       assertActive(signal);
+
       if (predicate(status)) {
         return status;
       }
+
       // oxlint-disable-next-line eslint/no-await-in-loop
       await delay(10);
     }
+
     throw new Error("Timed out waiting for diagnostic status");
   };
 
@@ -217,8 +237,10 @@ export const useSlowQueryCancellation = (
     if (current.current !== run) {
       return;
     }
+
     current.current = null;
     run.controller.abort();
+
     if (isActive()) {
       setState(next);
     }
@@ -228,17 +250,21 @@ export const useSlowQueryCancellation = (
     if (!mounted.current || current.current !== null || !isActive()) {
       return;
     }
+
     const { options, readStatus } = makeSlowQuery(
       { rpcQuery, httpQuery },
       transport
     );
+
     const run: SlowQueryRun = {
       controller: new AbortController(),
       queryKey: options.queryKey,
       phase: { _tag: "Starting" },
       readStatus,
     };
+
     const { signal } = run.controller;
+
     const trackSettlement = async () => {
       try {
         await queryClient.query(options);
@@ -252,8 +278,10 @@ export const useSlowQueryCancellation = (
         }
       }
     };
+
     current.current = run;
     setState({ _tag: "Starting" });
+
     try {
       const before = await readBaseline(readStatus, signal);
       assertActive(signal);
@@ -275,19 +303,24 @@ export const useSlowQueryCancellation = (
 
   const cancel = async () => {
     const run = current.current;
+
     if (run?.phase._tag !== "Ready" || !isActive()) {
       return;
     }
+
     const { before } = run.phase;
     run.phase = { _tag: "Cancelling" };
     setState({ _tag: "Cancelling" });
+
     try {
       await queryClient.cancelQueries({ queryKey: run.queryKey, exact: true });
+
       const status = await waitForStatus(
         run,
         ({ completed, interrupted }) =>
           completed > before.completed || interrupted > before.interrupted
       );
+
       finish(
         run,
         status.interrupted > before.interrupted

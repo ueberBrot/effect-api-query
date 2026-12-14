@@ -16,9 +16,11 @@ describe("minimal React setup recipe", () => {
 
   beforeAll(async () => {
     scope = await Effect.runPromise(Scope.make());
+
     const server = await Effect.runPromise(
       startExampleRpcServer().pipe(Scope.provide(scope))
     );
+
     const nativeFetch = globalThis.fetch;
     vi.stubGlobal(
       "fetch",
@@ -36,6 +38,7 @@ describe("minimal React setup recipe", () => {
     queryClient.clear();
     await http.dispose();
     vi.unstubAllGlobals();
+
     if (scope !== undefined) {
       await Effect.runPromise(Scope.close(scope, Exit.void));
     }
@@ -55,6 +58,7 @@ describe("minimal React setup recipe", () => {
         <UserCard id={404} />
       </QueryClientProvider>
     );
+
     await expect(view.findByRole("alert")).resolves.toHaveProperty(
       "textContent",
       "No user has ID 404."

@@ -3,25 +3,35 @@ export { skipToken } from "@tanstack/query-core";
 
 /** Creates the public RPC utility tree. @api public */
 export { createRpcQueryUtils } from "./rpc/create-utils";
+
 export { defineRpcPolicy } from "./rpc/create-utils";
+
 /** Creates the public HTTP utility tree. @api public */
 export { createHttpApiQueryUtils } from "./http/create-utils";
+
 export { defineHttpApiPolicy } from "./http/create-utils";
+
 export type {
   MutationPolicy,
   MutationPolicyOptions,
   QueryPolicy,
 } from "./core/policy";
+
 export type { MutationInterceptor, QueryInterceptor } from "./core/interceptor";
+
 export { HydrationCodecError } from "./core/hydration";
+
 export type {
   HydrationCodec,
   HydrationCodecErrorCode,
   HydrationRegistry,
   HydrationRegistryEntry,
 } from "./core/hydration";
+
 export { createContractHydrationRegistry } from "./core/contract-hydration";
+
 export { dehydrateQueries, hydrateQueries } from "./core/hydration-snapshot";
+
 export type {
   HttpContractHydrationOptions,
   HttpContractHydrationViews,
@@ -29,6 +39,7 @@ export type {
   RpcContractHydrationOptions,
   RpcContractHydrationViews,
 } from "./core/contract-hydration-types";
+
 export type {
   InferDeclaredError,
   InferInput,
@@ -37,17 +48,22 @@ export type {
   InferQueryData,
   InferQueryError,
 } from "./core/inference";
+
+export { EffectHttpApiQueryConfigError } from "./http/config-error";
+
+export { EffectHttpApiQueryEmptyStreamError } from "./http/empty-stream-error";
+
 export {
-  EffectHttpApiQueryConfigError,
-  EffectHttpApiQueryEmptyStreamError,
   EffectHttpApiQueryError,
-  EffectHttpApiQueryKeyError,
   isEffectHttpApiQueryError,
 } from "./http/errors";
-export type {
-  EffectHttpApiQueryConfigErrorCode,
-  EffectHttpApiQueryKeyErrorCode,
-} from "./http/errors";
+
+export { EffectHttpApiQueryKeyError } from "./http/key-error";
+
+export type { EffectHttpApiQueryConfigErrorCode } from "./http/config-error";
+
+export type { EffectHttpApiQueryKeyErrorCode } from "./http/key-error";
+
 export type {
   CreateHttpApiQueryUtilsLayerOptions,
   CreateHttpApiQueryUtilsOptions,
@@ -55,19 +71,21 @@ export type {
   HttpApiKeyEncoder,
   HttpApiQueryUtils,
 } from "./http/types";
+
 /** Errors raised by the public runtime API and guards for execution errors. @api public */
-export {
-  EffectRpcQueryConfigError,
-  EffectRpcQueryEmptyStreamError,
-  EffectRpcQueryError,
-  EffectRpcQueryKeyError,
-  isEffectRpcQueryError,
-} from "./rpc/errors";
+export { EffectRpcQueryConfigError } from "./rpc/config-error";
+
+export { EffectRpcQueryEmptyStreamError } from "./rpc/empty-stream-error";
+
+export { EffectRpcQueryError, isEffectRpcQueryError } from "./rpc/errors";
+
+export { EffectRpcQueryKeyError } from "./rpc/key-error";
+
 /** Stable error metadata exposed to downstream consumers. @api public */
-export type {
-  EffectRpcQueryConfigErrorCode,
-  EffectRpcQueryKeyErrorCode,
-} from "./rpc/errors";
+export type { EffectRpcQueryConfigErrorCode } from "./rpc/config-error";
+
+export type { EffectRpcQueryKeyErrorCode } from "./rpc/key-error";
+
 export type {
   DisposeOptions,
   JsonValue,
@@ -78,6 +96,7 @@ export type {
   RunPromiseExit,
   RuntimeInput,
 } from "./core/types";
+
 /** Types for annotating generated utilities and custom adapters. @api public */
 export type {
   CreateRpcQueryUtilsLayerOptions,
@@ -95,10 +114,12 @@ export type {
 export type { SkipToken } from "@tanstack/query-core";
 
 export { configureUtils } from "./core/configure-utils";
+
 export type {
   ConfiguredUtils,
   UtilsConfiguration,
 } from "./core/configure-utils";
+
 export {
   findDeclaredError,
   getDeclaredError,
@@ -108,5 +129,7 @@ export {
   matchDeclaredError,
   retryExecutionError,
 } from "./core/declared-error";
+
 export type { RetryExecutionErrorOptions } from "./core/declared-error";
+
 export type { PreparedInput } from "./core/prepared-input";

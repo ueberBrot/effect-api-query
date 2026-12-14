@@ -14,7 +14,9 @@ const ReplayValues = Rpc.make("watch", {
   success: Schema.Int,
   stream: true,
 });
+
 const replayGroup = RpcGroup.make(ReplayValues);
+
 const RetentionSize = Schema.Int.check(
   Schema.isBetween({ minimum: 1, maximum: 8 })
 );
@@ -31,12 +33,15 @@ it.effect.prop(
       const client = yield* makeRpcTestClient(replayGroup, {
         watch: ({ values }) => Stream.fromIterable(values),
       });
+
       const rpc = createRpcQueryUtils(replayGroup, {
         client,
         keyPrefix: ["retention"],
       });
+
       const queryClient = new QueryClient();
       const published: number[] = [];
+
       const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
         if (
           event.type === "updated" &&
@@ -46,6 +51,7 @@ it.effect.prop(
           published.push(event.query.state.data.length);
         }
       });
+
       try {
         const history = yield* Effect.promise(
           async () =>
@@ -57,6 +63,7 @@ it.effect.prop(
               })
             )
         );
+
         expect({
           history,
           bounded: published.every((length) => length <= maxChunks),
@@ -82,12 +89,16 @@ it.effect(
           stream: true,
         })
       );
+
       let values: readonly (string | null | undefined)[] = [];
+
       const client = yield* makeRpcTestClient(group, {
         watch: () => Stream.fromIterable(values),
       });
+
       const rpc = createRpcQueryUtils(group, { client, keyPrefix: ["values"] });
       const queryClient = yield* makeQueryClient();
+
       for (const emissions of [
         [null],
         [undefined],
@@ -96,22 +107,26 @@ it.effect(
         values = emissions;
         const recorded: unknown[] = [];
         const options = rpc.watch.liveOptions();
+
         const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
           if (event.type === "updated" && event.action.type === "success") {
             recorded.push(event.query.state.data);
           }
         });
+
         try {
           expect(
             yield* Effect.promise(async () => await queryClient.query(options))
           ).toBeNull();
           expect(queryClient.getQueryData(options.queryKey)).toBeNull();
+
           if (emissions.length === 2) {
             expect(recorded.slice(0, 2)).toStrictEqual(["first", null]);
           }
         } finally {
           unsubscribe();
         }
+
         expect(
           yield* Effect.promise(
             async () =>
@@ -134,8 +149,10 @@ describe.each(["global", "prefix"] as const)(
           Rpc.make("read", { success: Schema.String }),
           Rpc.make("watch", { success: Schema.Undefined, stream: true })
         );
+
         const finalized = yield* Deferred.make<boolean>();
         let closed = 0;
+
         const client = yield* makeRpcTestClient(group, {
           read: () => Effect.succeed("server"),
           watch: () =>
@@ -154,10 +171,12 @@ describe.each(["global", "prefix"] as const)(
               )
             ),
         });
+
         const rpc = createRpcQueryUtils(group, {
           client,
           keyPrefix: ["hashing"],
         });
+
         const queryClient = new QueryClient({
           defaultOptions: {
             queries: {
@@ -167,19 +186,24 @@ describe.each(["global", "prefix"] as const)(
             },
           },
         });
+
         if (mode === "prefix") {
           queryClient.setQueryDefaults(rpc.key(), {
             queryKeyHashFn: (key) => `prefix:${JSON.stringify(key)}`,
           });
         }
+
         const options = rpc.watch.liveOptions();
         const observer = new QueryObserver(queryClient, options);
         const unsubscribe = observer.subscribe(() => {});
+
         const history = new QueryObserver(
           queryClient,
           rpc.watch.streamedOptions({ maxChunks: "unbounded" })
         );
+
         const stopHistory = history.subscribe(() => {});
+
         try {
           yield* waitForQueryState(
             queryClient,
@@ -216,9 +240,11 @@ describe.each(["global", "prefix"] as const)(
               rpc.watch.streamedKey({ maxChunks: "unbounded" })
             )
           ).toStrictEqual([undefined, undefined]);
+
           const serverRead = yield* Effect.promise(
             async () => await queryClient.query(rpc.read.queryOptions())
           );
+
           queryClient.setQueryData(rpc.read.queryKey(), "native");
           expect({
             server: serverRead,
@@ -226,13 +252,16 @@ describe.each(["global", "prefix"] as const)(
               async () => await queryClient.query(rpc.read.queryOptions())
             ),
           }).toStrictEqual({ server: "server", cached: "native" });
+
           const pages = rpc.read.infiniteOptions({
             initialPageParam: 0,
             getNextPageParam: () => {},
           });
+
           const serverPages = yield* Effect.promise(
             async () => await queryClient.infiniteQuery(pages)
           );
+
           queryClient.setQueryData(rpc.read.infiniteKey(), {
             pages: ["native"],
             pageParams: [0],
@@ -272,6 +301,7 @@ it.effect(
   () =>
     Effect.gen(function* isolateRetentionViews() {
       const release = yield* Deferred.make<boolean>();
+
       const rpc = yield* makeWatchUtils(
         () =>
           Stream.make(1, 2, 3, 4).pipe(
@@ -281,17 +311,22 @@ it.effect(
           ),
         ["retention"]
       );
+
       const queryClient = new QueryClient();
+
       const narrow = new QueryObserver(
         queryClient,
         rpc.watch.streamedOptions({ maxChunks: 2 })
       );
+
       const wide = new QueryObserver(
         queryClient,
         rpc.watch.streamedOptions({ maxChunks: 4 })
       );
+
       const stopNarrow = narrow.subscribe(() => {});
       const stopWide = wide.subscribe(() => {});
+
       try {
         yield* waitForQueryState(
           queryClient,
@@ -325,13 +360,17 @@ describe.each([{ order: [4, 2] }, { order: [2, 4] }] as const)(
     it.effect("invalidates exact and broader retention views", () =>
       Effect.gen(function* invalidateRetentionPolicies() {
         let calls = 0;
+
         const rpc = yield* makeWatchUtils(() => {
           calls += 1;
+
           return Stream.make(1, 2, 3, 4);
         }, ["retention-order"]);
+
         const queryClient = yield* makeQueryClient({
           defaultOptions: { queries: { staleTime: Infinity } },
         });
+
         for (const maxChunks of order) {
           expect(
             yield* Effect.promise(
@@ -342,12 +381,15 @@ describe.each([{ order: [4, 2] }, { order: [2, 4] }] as const)(
             )
           ).toStrictEqual(maxChunks === 2 ? [3, 4] : [1, 2, 3, 4]);
         }
+
         const narrow = rpc.watch.streamedKey({ maxChunks: 2 });
         const wide = rpc.watch.streamedKey({ maxChunks: 4 });
+
         const append = rpc.watch.streamedOptions({
           maxChunks: 2,
           refetchMode: "append",
         });
+
         yield* Effect.promise(async () => await queryClient.query(append));
         yield* Effect.promise(
           async () => await queryClient.query(rpc.watch.liveOptions())
@@ -415,15 +457,19 @@ it.effect("restarts an observer without cancelling another live query", () =>
         stream: true,
       })
     );
+
     const firstClosed = yield* Deferred.make<boolean>();
     const otherClosed = yield* Deferred.make<boolean>();
     let firstRuns = 0;
+
     const client = yield* makeRpcTestClient(group, {
       watch: ({ id }) => {
         if (id === 1) {
           firstRuns += 1;
         }
+
         const value = id === 1 ? firstRuns : 100;
+
         return Stream.succeed(value).pipe(
           Stream.concat(Stream.never),
           Stream.ensuring(
@@ -432,21 +478,27 @@ it.effect("restarts an observer without cancelling another live query", () =>
         );
       },
     });
+
     const rpc = createRpcQueryUtils(group, {
       client,
       keyPrefix: ["observer-lifetimes"],
     });
+
     const queryClient = new QueryClient();
+
     const first = new QueryObserver(
       queryClient,
       rpc.watch.liveOptions({ input: { id: 1 } })
     );
+
     const other = new QueryObserver(
       queryClient,
       rpc.watch.liveOptions({ input: { id: 2 } })
     );
+
     let stopFirst = first.subscribe(() => {});
     const stopOther = other.subscribe(() => {});
+
     try {
       yield* waitForQueryState(
         queryClient,

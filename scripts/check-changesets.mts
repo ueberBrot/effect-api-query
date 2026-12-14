@@ -6,11 +6,14 @@ const pullDirective = /^\s*(?:pr|pull|pull\s+request):\s*#?\d+/im;
 
 export const checkChangesets = async (cwd: string) => {
   const invalid: string[] = [];
+
   for (const { id, summary } of await readChangesets(cwd)) {
     const withoutPull = summary.replace(pullDirective, "");
+
     const directive = /^\s*commit:[^\S\r\n\u2028\u2029]*(?<sha>[^\s]*)/imu.exec(
       withoutPull
     );
+
     if (
       directive &&
       !/^[a-f0-9]{4,40}$/iu.test(directive.groups?.["sha"] ?? "")
@@ -20,6 +23,7 @@ export const checkChangesets = async (cwd: string) => {
       );
     }
   }
+
   if (invalid.length > 0) {
     throw new Error(invalid.join("\n"));
   }

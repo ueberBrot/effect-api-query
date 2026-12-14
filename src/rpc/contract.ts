@@ -20,9 +20,12 @@ export const rpcContractOperations = (
     if (!Rpc.isRpc(rpc)) {
       throw new TypeError("Expected an Effect RPC declaration");
     }
+
     const tag: unknown = rpc._tag;
+
     if (!Predicate.isString(tag)) {
       throw new TypeError("Expected an Effect RPC declaration");
     }
+
     return { tag, path: tag.split("."), rpc };
   });

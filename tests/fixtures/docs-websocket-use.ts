@@ -10,7 +10,9 @@ export const readSocketSnapshot = Effect.fn("readSocketSnapshot")(
     const application = yield* acquireSocketQueries(url, "account-42").pipe(
       Effect.provide(Socket.layerWebSocketConstructorGlobal)
     );
+
     const { queryClient, rpc } = application;
+
     try {
       const reads = yield* Effect.promise(
         async () =>
@@ -23,7 +25,9 @@ export const readSocketSnapshot = Effect.fn("readSocketSnapshot")(
             ),
           ])
       );
+
       const input = { channel: "clock" };
+
       const history = yield* Effect.promise(
         async () =>
           await fetchStreamSnapshot(
@@ -34,6 +38,7 @@ export const readSocketSnapshot = Effect.fn("readSocketSnapshot")(
             }
           )
       );
+
       const latest = yield* Effect.promise(
         async () =>
           await fetchStreamSnapshot(
@@ -44,6 +49,7 @@ export const readSocketSnapshot = Effect.fn("readSocketSnapshot")(
             }
           )
       );
+
       return { reads, history, latest };
     } finally {
       yield* application.dispose;

@@ -31,16 +31,20 @@ const snapshot = (records: number, version: number, changed: number) => ({
 
 const program = Effect.gen(function* () {
   const group = RpcGroup.make(Rpc.make("read", { success: Snapshot }));
+
   const client = yield* RpcTest.makeClient(group, { flatten: true }).pipe(
     Effect.provide(
       group.toLayer({ read: () => Effect.succeed(snapshot(1, 0, 0)) })
     )
   );
+
   const rpc = createRpcQueryUtils(group, {
     client,
     keyPrefix: ["structural-sharing-measurement"],
   });
+
   const measurements = [];
+
   for (const records of [10, 1000]) {
     for (const workload of ["equal", "one-changed", "all-changed"] as const) {
       for (const policy of [
@@ -50,6 +54,7 @@ const program = Effect.gen(function* () {
         "disabled",
       ] as const) {
         const queryClient = new QueryClient();
+
         const read = configureUtils(rpc.read, {
           query: {
             structuralSharing: {
@@ -60,27 +65,37 @@ const program = Effect.gen(function* () {
             }[policy],
           },
         });
+
         const options = read.queryOptions();
+
         const changed = { equal: 0, "one-changed": 1, "all-changed": records }[
           workload
         ];
+
         const makeInput = (index: number) =>
           snapshot(records, workload === "equal" ? 0 : index, changed);
+
         try {
           yield* Effect.promise(async () => await queryClient.query(options));
+
           for (let index = 0; index < 20; index += 1) {
             queryClient.setQueryData(options.queryKey, makeInput(index));
           }
+
           const milliseconds = Array.from({ length: 5 }, () => {
             const inputs = Array.from({ length: 50 }, (_, index) =>
               makeInput(index)
             );
+
             const started = performance.now();
+
             for (const input of inputs) {
               queryClient.setQueryData(options.queryKey, input);
             }
+
             return performance.now() - started;
           });
+
           measurements.push({ records, workload, policy, milliseconds });
         } finally {
           queryClient.clear();
@@ -88,6 +103,7 @@ const program = Effect.gen(function* () {
       }
     }
   }
+
   console.log(
     JSON.stringify({
       samples: 5,
@@ -97,4 +113,5 @@ const program = Effect.gen(function* () {
     })
   );
 });
+
 await Effect.runPromise(program.pipe(Effect.scoped));

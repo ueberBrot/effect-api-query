@@ -26,6 +26,7 @@ export const recoveredEvents = (
     ),
     Effect.asVoid
   );
+
   const source = recoverStream({
     connect: (after) =>
       Stream.unwrap(client.feeds.events({ query: { after, scenario } })),
@@ -34,6 +35,7 @@ export const recoveredEvents = (
       Cause.hasDies(cause) || attempt > 3 ? undefined : 200,
     isReplayExpired: (cause) => {
       const failure = Cause.findError(cause);
+
       return (
         Result.isSuccess(failure) && Schema.is(ReplayExpired)(failure.success)
       );
@@ -49,6 +51,7 @@ export const recoveredEvents = (
         callbacks.state(state.status);
       }),
   });
+
   return Effect.promise(async (signal) =>
     runQueryEvents(
       owner,

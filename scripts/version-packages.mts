@@ -16,23 +16,53 @@ import { checkChangesets } from "./check-changesets.mts";
 import { capture, run as runCommand } from "./lib/exec.mts";
 import { withVersioningCheckout } from "./lib/versioning-checkout.mts";
 
-/* oxlint-disable anti-slop/no-runtime-typeof -- Parse the package manifest at the JSON input boundary. */
+const hasVersion = (value: unknown): value is { readonly version: string } =>
+  value !== null &&
+  typeof value === "object" &&
+  "version" in value &&
+  typeof value.version === "string";
+
 const manifest = (read: (path: string) => string) => {
   const value: unknown = JSON.parse(read("package.json"));
-  ok(
-    value !== null &&
-      typeof value === "object" &&
-      "version" in value &&
-      typeof value.version === "string",
-    "Expected a package manifest with a version."
-  );
-  return { ...value, version: value.version };
+
+  ok(hasVersion(value), "Expected a package manifest with a version.");
+
+  return value;
 };
 
-/* oxlint-enable anti-slop/no-runtime-typeof */
+const isReviewReport = (
+  value: unknown
+): value is { readonly items: readonly unknown[] } =>
+  value !== null &&
+  typeof value === "object" &&
+  "items" in value &&
+  Array.isArray(value.items);
+
+interface ReviewItem {
+  readonly id: string;
+  readonly kind: string;
+  readonly path: string;
+  readonly changedFiles: readonly unknown[];
+  readonly problems: readonly unknown[];
+}
+
+const isReviewItem = (item: unknown): item is ReviewItem =>
+  item !== null &&
+  typeof item === "object" &&
+  "id" in item &&
+  typeof item.id === "string" &&
+  "kind" in item &&
+  typeof item.kind === "string" &&
+  "path" in item &&
+  typeof item.path === "string" &&
+  "changedFiles" in item &&
+  Array.isArray(item.changedFiles) &&
+  "problems" in item &&
+  Array.isArray(item.problems);
 
 const changelogEnvironment = (source: string, env: NodeJS.ProcessEnv) => {
   let content: string;
+
   try {
     content = readFileSync(nodePath.join(source, ".env"), "utf-8");
   } catch {
@@ -41,6 +71,7 @@ const changelogEnvironment = (source: string, env: NodeJS.ProcessEnv) => {
 
   const file = parseEnv(content);
   const merged = { ...env };
+
   for (const name of [
     "GITHUB_GRAPHQL_URL",
     "GITHUB_REPOSITORY",
@@ -51,21 +82,26 @@ const changelogEnvironment = (source: string, env: NodeJS.ProcessEnv) => {
       merged[name] = file[name];
     }
   }
+
   return merged;
 };
 
 await withVersioningCheckout(async (checkout) => {
   const { base, options, source, digestGeneratedPatch } = checkout;
   const git = (...args: string[]) => capture("git", args, options);
+
   const run = (args: readonly string[]) => {
     runCommand("vp", args, options);
   };
+
   const read = (path: string) =>
     readFileSync(nodePath.resolve(options.cwd, path), "utf-8");
+
   await checkChangesets(options.cwd);
   run(["exec", "intent", "maintainer", "check"]);
   const { version: previousVersion, ...previousMetadata } = manifest(read);
   const previousChangelog = read("CHANGELOG.md");
+
   const checkGitState = () => {
     ok(git("rev-parse", "HEAD").trim() === base, "Versioning changed HEAD.");
     ok(
@@ -80,11 +116,13 @@ await withVersioningCheckout(async (checkout) => {
     const untracked = git("ls-files", "--others", "--exclude-standard", "-z")
       .split("\0")
       .filter(Boolean);
+
     ok(
       untracked.length === 0,
       `Versioning created unexpected untracked files: ${untracked.join(", ")}.`
     );
   };
+
   runCommand("vp", ["exec", "changeset", "version"], {
     ...options,
     env: changelogEnvironment(source, options.env),
@@ -96,7 +134,9 @@ await withVersioningCheckout(async (checkout) => {
   const changes = git("diff", "--no-renames", "--name-status", "-z", base)
     .split("\0")
     .filter(Boolean);
+
   const generated = new Set<string>();
+
   for (let index = 0; index < changes.length; index += 2) {
     const status = changes[index];
     const path = changes[index + 1] ?? "";
@@ -139,9 +179,11 @@ await withVersioningCheckout(async (checkout) => {
     const directory = mkdtempSync(
       nodePath.join(tmpdir(), "release-intent-review-")
     );
+
     try {
       const reportPath = nodePath.join(directory, "review.json");
       const output = openSync(reportPath, "wx");
+
       try {
         execFileSync(
           "vp",
@@ -154,44 +196,24 @@ await withVersioningCheckout(async (checkout) => {
       } finally {
         closeSync(output);
       }
-      /* oxlint-disable anti-slop/no-runtime-typeof, anti-slop/no-unknown-parameters -- Parse the installed Intent CLI JSON at the input boundary. */
+
       const input: unknown = JSON.parse(read(reportPath));
-      ok(
-        input !== null &&
-          typeof input === "object" &&
-          "items" in input &&
-          Array.isArray(input.items),
-        "Expected an Intent review report."
-      );
+
+      ok(isReviewReport(input), "Expected an Intent review report.");
+
       const report = {
         ...input,
-        items: input.items.map((item: unknown) => {
-          ok(
-            item !== null &&
-              typeof item === "object" &&
-              "id" in item &&
-              typeof item.id === "string" &&
-              "kind" in item &&
-              typeof item.kind === "string" &&
-              "path" in item &&
-              typeof item.path === "string" &&
-              "changedFiles" in item &&
-              Array.isArray(item.changedFiles) &&
-              "problems" in item &&
-              Array.isArray(item.problems),
-            "Expected a native Intent review item."
-          );
+        items: input.items.map((item) => {
+          ok(isReviewItem(item), "Expected a native Intent review item.");
+
           return {
             ...item,
-            id: item.id,
-            kind: item.kind,
-            path: item.path,
             changedFiles: item.changedFiles.map(String),
             problemCount: item.problems.length,
           };
         }),
       };
-      /* oxlint-enable anti-slop/no-runtime-typeof, anti-slop/no-unknown-parameters */
+
       const reviewed = report.items.map((item) => {
         ok(
           item.problemCount === 0 &&
@@ -205,6 +227,7 @@ await withVersioningCheckout(async (checkout) => {
               item.changedFiles.every((path) => path === "package.json")),
           `Unexpected release review item: ${item.id}`
         );
+
         return {
           ...item,
           outcome: "no-change",
@@ -220,6 +243,7 @@ await withVersioningCheckout(async (checkout) => {
           ],
         };
       });
+
       writeFileSync(reportPath, JSON.stringify({ ...report, items: reviewed }));
       run(["exec", "intent", "maintainer", "review", "--record", reportPath]);
       run(["fmt", ".intent/review-state.json"]);

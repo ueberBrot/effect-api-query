@@ -33,27 +33,34 @@ const drainAcceptedWork = async (
   accepted: readonly PendingWork[]
 ): Promise<unknown[]> => {
   const completions: PendingWork["result"][] = [];
+
   for (const { result } of accepted) {
     completions.push(result);
   }
+
   const settled = await Promise.allSettled(completions);
   const failures = new Set<unknown>();
   const wrappedCauses = new Set<Cause.Cause<unknown>>();
+
   for (const [index, work] of accepted.entries()) {
     const outcome = settled[index];
+
     if (outcome?.status === "rejected" && !work.cancelled) {
       failures.add(outcome.reason);
       const cause = getExecutionCause(outcome.reason);
+
       if (cause !== undefined) {
         wrappedCauses.add(cause);
       }
     }
   }
+
   for (const { failedExit } of accepted) {
     if (failedExit !== undefined && !wrappedCauses.has(failedExit)) {
       failures.add(failedExit);
     }
   }
+
   return [...failures];
 };
 
@@ -134,18 +141,22 @@ export const acquireQueryOwner = async <A>(
   const releases: (() => void | Promise<void>)[] = [];
   const pending = new Set<PendingWork>();
   const retiring = new AbortController();
+
   const queryClient = new QueryClient({
     ...cacheConfig,
     queryCache: new QueryCache({ ...cacheConfig?.queryCache?.config }),
     mutationCache: new MutationCache({ ...cacheConfig?.mutationCache?.config }),
   });
+
   let active = true;
   let disposal: Promise<void> | undefined;
+
   const assertActive = () => {
     if (!active) {
       throw new Error("Query owner is retired");
     }
   };
+
   const track = async <T>(
     execute: () => Promise<T>,
     signal?: AbortSignal,
@@ -155,19 +166,23 @@ export const acquireQueryOwner = async <A>(
     let complete!: (value: T | PromiseLike<T>) => void;
     // oxlint-disable-next-line anti-slop/no-unknown-parameters
     let fail!: (error: unknown) => void;
+
     // oxlint-disable-next-line promise/avoid-new
     const result = new Promise<T>((resolve, reject) => {
       complete = resolve;
       fail = reject;
     });
+
     const work: PendingWork = { result, cancelled: false };
     pending.add(work);
     void (async () => {
       try {
         const value = await execute();
+
         if (!active) {
           work.failedExit = readFailure?.(value);
         }
+
         complete(value);
       } catch (error) {
         const cause = getExecutionCause(error);
@@ -178,21 +193,25 @@ export const acquireQueryOwner = async <A>(
         fail(error);
       }
     })();
+
     try {
       return await result;
     } finally {
       pending.delete(work);
     }
   };
+
   const wrapRunner: QueryOwner<A>["wrapRunner"] = (input, wrapOptions) => {
     const runner = resolveRuntime(input);
     const linked = linkRunner(runner, retiring.signal);
     const interruptOnRetire = wrapOptions?.interruptOnRetire;
+
     return async (effect, options) =>
       track(
         async () => {
           const shouldInterruptOnRetire =
             interruptOnRetire ?? options?.signal !== undefined;
+
           if (!shouldInterruptOnRetire) {
             return await runner(
               effect,
@@ -201,12 +220,14 @@ export const acquireQueryOwner = async <A>(
                 : { signal: options.signal }
             );
           }
+
           return await linked(effect, options);
         },
         undefined,
         failedExitCause
       );
   };
+
   const trackQuery = async <Data>({
     context,
     next,
@@ -214,110 +235,143 @@ export const acquireQueryOwner = async <A>(
     readonly context: QueryFunctionContext;
     readonly next: () => Promise<Data>;
   }) => await track(next, context.signal);
+
   const trackMutation = async <Data>({
     next,
   }: {
     readonly next: () => Promise<Data>;
   }) => await track(next);
+
   const wrapExecution = (leaf: GeneratedLeaf): GeneratedLeaf => {
     const tracked = { ...leaf };
     const { call } = leaf;
+
     if (isCallback(call)) {
       tracked["call"] = async (options?: RuntimeOptions) => {
         assertActive();
+
         return await call(options);
       };
     }
+
     for (const { view, name, builder } of queryBuilders(leaf)) {
       tracked[name] = configureQuery(builder, view, {
         interceptors: [trackQuery],
       });
     }
+
     const { mutationOptions } = leaf;
+
     if (mutationOptions !== undefined) {
       tracked.mutationOptions = configureMutation(mutationOptions, {
         interceptors: [trackMutation],
       });
     }
+
     return tracked;
   };
+
   const leafOwner: LeafOwner = { token: ownerToken, wrapRunner, wrapExecution };
+
   const trackNode = (node: RuntimeUtilityNode): RuntimeUtilityNode => {
     const existingOwner = trackedOwners.get(node);
+
     if (existingOwner !== undefined) {
       if (existingOwner !== ownerToken) {
         throw new Error(
           "Utility node is already tracked by another query owner"
         );
       }
+
       return node;
     }
+
     const recipe = readLeafRecipe(node);
+
     if (recipe !== undefined) {
       if (recipe.owner === undefined) {
         return materializeLeaf({ ...recipe, owner: leafOwner });
       }
+
       if (recipe.owner.token !== ownerToken) {
         throw new Error(
           "Utility node is already tracked by another query owner"
         );
       }
+
       return node;
     }
+
     const frozen = mapUtilityChildren(node, trackNode, (slot) => {
       if (slot.ownerToken === undefined) {
         return { materialize: () => trackNode(slot.materialize()), ownerToken };
       }
+
       if (slot.ownerToken !== ownerToken) {
         throw new Error(
           "Utility node is already tracked by another query owner"
         );
       }
+
       return slot;
     });
+
     if (frozen === undefined) {
       throw new TypeError("Expected a generated utility leaf");
     }
+
     if (frozen === node) {
       return node;
     }
+
     trackedOwners.set(frozen, ownerToken);
+
     return frozen;
   };
+
   function trackUtils<Node extends UtilityNode>(node: Node): Node;
   function trackUtils(node: UtilityNode): UtilityNode {
     if (!isUtilityNode(node)) {
       throw new TypeError("Expected a generated utility tree, branch, or leaf");
     }
+
     return trackNode(node);
   }
+
   // oxlint-disable-next-line typescript/promise-function-async
   const dispose = () => {
     if (disposal !== undefined) {
       return disposal;
     }
+
     active = false;
     const draining = drainAcceptedWork([...pending]);
     disposal = (async () => {
       await Promise.resolve();
       const failures: unknown[] = [];
       retiring.abort();
+
       try {
         await queryClient.cancelQueries();
       } catch (error) {
         failures.push(error);
       }
+
       failures.push(...(await draining));
+
       try {
         queryClient.clear();
       } catch (error) {
         failures.push(error);
       }
+
       while (releases.length > 0) {
         const release = releases.pop();
+
         if (release === undefined) {
           break;
         }
+
         try {
           // oxlint-disable-next-line eslint/no-await-in-loop
           await release();
@@ -325,12 +379,15 @@ export const acquireQueryOwner = async <A>(
           failures.push(error);
         }
       }
+
       if (failures.length > 0) {
         throw new AggregateError(failures, "Query owner disposal failed");
       }
     })();
+
     return disposal;
   };
+
   const lifecycle: Omit<QueryOwner<A>, "resources" | "dispose"> = {
     queryClient,
     isActive: () => active,
@@ -344,6 +401,7 @@ export const acquireQueryOwner = async <A>(
     wrapRunner,
     trackUtils,
   };
+
   try {
     const resources = await acquire({
       ...lifecycle,
@@ -351,10 +409,12 @@ export const acquireQueryOwner = async <A>(
         assertActive();
         const resource = await start();
         releases.push(async () => release(resource));
+
         return resource;
       },
       borrow: (resource) => resource,
     });
+
     return { ...lifecycle, resources, dispose };
   } catch (error) {
     try {
@@ -366,6 +426,7 @@ export const acquireQueryOwner = async <A>(
         { cause: cleanupError }
       );
     }
+
     throw error;
   }
 };

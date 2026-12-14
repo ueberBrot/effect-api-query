@@ -17,6 +17,7 @@ export const WorkflowPage = Schema.Literals([
   "sharing",
   "events",
 ]);
+
 const pages = {
   minimal: { title: "First read and write", component: MinimalExample },
   metadata: { title: "HTTP metadata and ETags", component: DocumentExample },
@@ -51,6 +52,7 @@ export const HttpWorkflowsExample = ({
   readonly basePath?: string;
 }) => {
   const { title, component: Example } = pages[page];
+
   return (
     <QueryClientProvider client={application.queryClient}>
       <main className="mx-auto grid max-w-4xl gap-8 px-5 py-12">

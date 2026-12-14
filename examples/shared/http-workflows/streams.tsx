@@ -12,28 +12,36 @@ export const StreamsExample = ({
 }) => {
   const [format, setFormat] = useState<"sse" | "ndjson">("sse");
   const [running, setRunning] = useState(false);
+
   const sseHistoryOptions = application.http.feeds.sse.streamedOptions({
     enabled: running && format === "sse",
   });
+
   const ndjsonHistoryOptions = application.http.feeds.ndjson.streamedOptions({
     enabled: running && format === "ndjson",
   });
+
   const sseLatestOptions = application.http.feeds.sse.liveOptions({
     enabled: running && format === "sse",
   });
+
   const ndjsonLatestOptions = application.http.feeds.ndjson.liveOptions({
     enabled: running && format === "ndjson",
   });
+
   const sseHistory = useQuery(sseHistoryOptions);
   const ndjsonHistory = useQuery(ndjsonHistoryOptions);
   const sseLatest = useQuery(sseLatestOptions);
   const ndjsonLatest = useQuery(ndjsonLatestOptions);
   const history = format === "sse" ? sseHistory : ndjsonHistory;
   const latest = format === "sse" ? sseLatest : ndjsonLatest;
+
   const historyOptions =
     format === "sse" ? sseHistoryOptions : ndjsonHistoryOptions;
+
   const latestOptions =
     format === "sse" ? sseLatestOptions : ndjsonLatestOptions;
+
   const stop = async () => {
     setRunning(false);
     await Promise.all(
@@ -42,6 +50,7 @@ export const StreamsExample = ({
       })
     );
   };
+
   return (
     <section className="grid gap-5">
       <p>
@@ -71,6 +80,7 @@ export const StreamsExample = ({
           disabled={history.isFetching || latest.isFetching}
           onClick={() => {
             setRunning(true);
+
             if (running) {
               void history.refetch();
               void latest.refetch();

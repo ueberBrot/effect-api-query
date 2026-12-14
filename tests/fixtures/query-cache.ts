@@ -17,11 +17,13 @@ export const waitForQueryState = Effect.fnUntraced(function* waitForQueryState(
   check: () => boolean
 ) {
   const ready = yield* Deferred.make<boolean>();
+
   const observe = () => {
     if (check()) {
       Deferred.doneUnsafe(ready, Exit.succeed(true));
     }
   };
+
   yield* Effect.acquireRelease(
     Effect.sync(() => queryClient.getQueryCache().subscribe(observe)),
     (unsubscribe) => Effect.sync(unsubscribe)
@@ -34,6 +36,7 @@ export const trackSnapshotSubscriptions = (queryClient: QueryClient) => {
   const cache = queryClient.getQueryCache();
   const originalSubscribe = cache.subscribe.bind(cache);
   const subscribe = vi.spyOn(cache, "subscribe");
+
   return {
     subscribe,
     capture: () => {
@@ -42,8 +45,10 @@ export const trackSnapshotSubscriptions = (queryClient: QueryClient) => {
       subscribe.mockImplementationOnce((listener) => {
         callback.mockImplementation(listener);
         unsubscribe.mockImplementation(originalSubscribe(callback));
+
         return unsubscribe;
       });
+
       return { callback, unsubscribe };
     },
   };

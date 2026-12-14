@@ -44,16 +44,19 @@ it.effect(
           })
         )
       );
+
       const profile = new Profile({
         name: "Ada",
         credits: 9_007_199_254_740_993n,
         avatar: new Uint8Array([0, 1, 255]),
       });
+
       const archived = new ArchivedProfile({
         archived: true,
         name: "Grace",
         credits: 42n,
       });
+
       const serverScope = yield* Scope.make();
       const browserScope = yield* Scope.make();
       const server = new QueryClient();
@@ -72,22 +75,26 @@ it.effect(
       let browserReads = 0;
       let encoded = 0;
       let decoded = 0;
+
       const encoding = {
         beforeEncode: Effect.sync(() => {
           encoded += 1;
         }),
       };
+
       const decoding = {
         beforeDecode: Effect.sync(() => {
           decoded += 1;
         }),
       };
+
       const serverClient = yield* HttpApiTest.groups(api, ["profiles"]).pipe(
         Effect.provide(
           HttpApiBuilder.group(api, "profiles", (handlers) =>
             handlers.handle("read", () =>
               Effect.sync(() => {
                 serverReads += 1;
+
                 return HttpApiSchema.withHeaders({
                   body: profile,
                   headers: { "x-version": 4 },
@@ -98,12 +105,14 @@ it.effect(
         ),
         Effect.provideService(Scope.Scope, serverScope)
       );
+
       const browserClient = yield* HttpApiTest.groups(api, ["profiles"]).pipe(
         Effect.provide(
           HttpApiBuilder.group(api, "profiles", (handlers) =>
             handlers.handle("read", () =>
               Effect.sync(() => {
                 browserReads += 1;
+
                 return HttpApiSchema.withHeaders({
                   body: archived,
                   headers: { "x-version": 7 },
@@ -114,6 +123,7 @@ it.effect(
         ),
         Effect.provideService(Scope.Scope, browserScope)
       );
+
       const serverOptions = createHttpApiQueryUtils(api, {
         client: serverClient,
         keyPrefix: ["hydration-views", "metadata"],
@@ -122,6 +132,7 @@ it.effect(
         retry: false,
         staleTime: Infinity,
       });
+
       const browserOptions = createHttpApiQueryUtils(api, {
         client: browserClient,
         keyPrefix: ["hydration-views", "metadata"],
@@ -130,6 +141,7 @@ it.effect(
         retry: false,
         staleTime: Infinity,
       });
+
       const serverBuffered = createHttpApiQueryUtils(api, {
         client: serverClient,
         keyPrefix: ["hydration-views", "buffered"],
@@ -138,6 +150,7 @@ it.effect(
         retry: false,
         staleTime: Infinity,
       });
+
       const browserBuffered = createHttpApiQueryUtils(api, {
         client: browserClient,
         keyPrefix: ["hydration-views", "buffered"],
@@ -146,13 +159,17 @@ it.effect(
         retry: false,
         staleTime: Infinity,
       });
+
       const initial = yield* Effect.promise(
         async () => await server.query(serverOptions)
       );
+
       yield* Effect.promise(async () => await server.query(serverBuffered));
+
       const json = yield* prepareViewSnapshot(server).pipe(
         Effect.provideService(SnapshotEncoding, encoding)
       );
+
       expect({
         cached: server.getQueryData(serverOptions.queryKey) === initial,
         profile: initial.data.body instanceof Profile,
@@ -167,22 +184,28 @@ it.effect(
       yield* prepareViewHydration(browser, json).pipe(
         Effect.provideService(SnapshotDecoding, decoding)
       );
+
       const hydrated = yield* Effect.promise(
         async () => await browser.query(browserOptions)
       );
+
       const hydratedBuffered = yield* Effect.promise(
         async () => await browser.query(browserBuffered)
       );
+
       if (!(hydratedBuffered.body instanceof Profile)) {
         throw new TypeError("Expected a hydrated buffered Profile");
       }
+
       if (!(hydrated.data.body instanceof Profile)) {
         throw new TypeError("Expected a hydrated Profile");
       }
+
       const expectedHydrated = HttpApiSchema.withHeaders({
         body: profile,
         headers: { "x-version": 4 },
       });
+
       expect({
         buffered: hydratedBuffered,
         metadata: hydrated.data,
@@ -216,12 +239,15 @@ it.effect(
           refetchType: "none",
         });
       });
+
       const refreshed = yield* Effect.promise(
         async () => await browser.query(browserOptions)
       );
+
       const refreshedBuffered = yield* Effect.promise(
         async () => await browser.query(browserBuffered)
       );
+
       expect({
         metadata: {
           archivedProfile: refreshed.data.body instanceof ArchivedProfile,
@@ -253,9 +279,11 @@ it.effect(
           decodedVersion: 7,
         },
       });
+
       const refreshedJson = yield* prepareViewSnapshot(browser).pipe(
         Effect.provideService(SnapshotEncoding, encoding)
       );
+
       yield* prepareViewHydration(restored, refreshedJson).pipe(
         Effect.provideService(SnapshotDecoding, decoding)
       );
@@ -300,11 +328,13 @@ it.effect(
           })
         )
       );
+
       const profile = new Profile({
         name: "Ada",
         credits: 9_007_199_254_740_993n,
         avatar: new Uint8Array([0, 1, 255]),
       });
+
       const serverClosed = yield* Deferred.make<boolean>();
       const serverHistoryClosed = yield* Deferred.make<boolean>();
       const browserClosed = yield* Deferred.make<boolean>();
@@ -338,12 +368,14 @@ it.effect(
       );
       let serverReads = 0;
       let browserReads = 0;
+
       const serverClient = yield* HttpApiTest.groups(api, ["profiles"]).pipe(
         Effect.provide(
           HttpApiBuilder.group(api, "profiles", (handlers) =>
             handlers.handle("watch", () =>
               Effect.sync(() => {
                 serverReads += 1;
+
                 return HttpApiSchema.withHeaders({
                   body: Stream.make(profile).pipe(
                     Stream.concat(Stream.never),
@@ -362,12 +394,14 @@ it.effect(
         ),
         Effect.provideService(Scope.Scope, serverScope)
       );
+
       const browserClient = yield* HttpApiTest.groups(api, ["profiles"]).pipe(
         Effect.provide(
           HttpApiBuilder.group(api, "profiles", (handlers) =>
             handlers.handle("watch", () =>
               Effect.sync(() => {
                 browserReads += 1;
+
                 return HttpApiSchema.withHeaders({
                   body: Stream.fromIterable([undefined]).pipe(
                     Stream.concat(Stream.never),
@@ -388,6 +422,7 @@ it.effect(
         ),
         Effect.provideService(Scope.Scope, browserScope)
       );
+
       const serverOptions = createHttpApiQueryUtils(api, {
         client: serverClient,
         keyPrefix: ["hydration-views", "wrapped-live"],
@@ -395,6 +430,7 @@ it.effect(
         meta: { snapshotView: "wrapped-live" },
         retry: false,
       });
+
       const browserOptions = createHttpApiQueryUtils(api, {
         client: browserClient,
         keyPrefix: ["hydration-views", "wrapped-live"],
@@ -402,6 +438,7 @@ it.effect(
         meta: { snapshotView: "wrapped-live" },
         retry: false,
       });
+
       const serverHistory = createHttpApiQueryUtils(api, {
         client: serverClient,
         keyPrefix: ["hydration-views", "wrapped-history"],
@@ -410,6 +447,7 @@ it.effect(
         maxChunks: "unbounded",
         retry: false,
       });
+
       const browserHistory = createHttpApiQueryUtils(api, {
         client: browserClient,
         keyPrefix: ["hydration-views", "wrapped-history"],
@@ -418,28 +456,37 @@ it.effect(
         maxChunks: "unbounded",
         retry: false,
       });
+
       const serverLiveCapture = serverSubscriptions.capture();
+
       const initial = yield* Effect.promise(
         async () => await fetchStreamSnapshot(server, serverOptions)
       );
+
       const serverLiveState = {
         closed: Deferred.isDoneUnsafe(serverClosed),
         unsubscribeCalls: serverLiveCapture.unsubscribe.mock.calls.length,
         fetching: server.isFetching(),
       };
+
       serverLiveCapture.callback.mockClear();
       server.setQueryData(serverOptions.queryKey, initial);
+
       const serverLiveNotifications =
         serverLiveCapture.callback.mock.calls.length;
+
       const serverHistoryCapture = serverSubscriptions.capture();
+
       const initialHistory = yield* Effect.promise(
         async () => await fetchStreamSnapshot(server, serverHistory)
       );
+
       const serverHistoryState = {
         closed: Deferred.isDoneUnsafe(serverHistoryClosed),
         unsubscribeCalls: serverHistoryCapture.unsubscribe.mock.calls.length,
         fetching: server.isFetching(),
       };
+
       serverHistoryCapture.callback.mockClear();
       server.setQueryData(serverHistory.queryKey, initialHistory);
       expect({
@@ -472,11 +519,14 @@ it.effect(
           data: [initial],
         },
       });
+
       const json = yield* prepareViewSnapshot(server).pipe(
         Effect.provideService(SnapshotEncoding, { beforeEncode: Effect.void })
       );
+
       const serverSnapshotUnchanged =
         server.getQueryData(serverOptions.queryKey) === initial;
+
       server.clear();
       const serverListenersAfterClear = server.getQueryCache().hasListeners();
       yield* Scope.close(serverScope, Exit.void);
@@ -493,17 +543,21 @@ it.effect(
         Effect.provideService(SnapshotDecoding, { beforeDecode: Effect.void })
       );
       browserSubscriptions.subscribe.mockClear();
+
       const hydrated = yield* Effect.promise(
         async () =>
           await fetchStreamSnapshot(browser, browserOptions, { mode: "cached" })
       );
+
       if (!(hydrated.body instanceof Profile)) {
         throw new TypeError("Expected a hydrated Profile");
       }
+
       const hydratedHistory = yield* Effect.promise(
         async () =>
           await fetchStreamSnapshot(browser, browserHistory, { mode: "cached" })
       );
+
       expect({
         live: hydrated,
         history: hydratedHistory,
@@ -523,27 +577,35 @@ it.effect(
         browserReads: 0,
       });
       const browserLiveCapture = browserSubscriptions.capture();
+
       const fresh = yield* Effect.promise(
         async () => await fetchStreamSnapshot(browser, browserOptions)
       );
+
       const browserLiveState = {
         closed: Deferred.isDoneUnsafe(browserClosed),
         unsubscribeCalls: browserLiveCapture.unsubscribe.mock.calls.length,
         fetching: browser.isFetching(),
       };
+
       browserLiveCapture.callback.mockClear();
       browser.setQueryData(browserOptions.queryKey, fresh);
+
       const browserLiveNotifications =
         browserLiveCapture.callback.mock.calls.length;
+
       const browserHistoryCapture = browserSubscriptions.capture();
+
       const freshHistory = yield* Effect.promise(
         async () => await fetchStreamSnapshot(browser, browserHistory)
       );
+
       const browserHistoryState = {
         closed: Deferred.isDoneUnsafe(browserHistoryClosed),
         unsubscribeCalls: browserHistoryCapture.unsubscribe.mock.calls.length,
         fetching: browser.isFetching(),
       };
+
       browserHistoryCapture.callback.mockClear();
       browser.setQueryData(browserHistory.queryKey, freshHistory);
       expect({
@@ -577,9 +639,11 @@ it.effect(
           data: [fresh],
         },
       });
+
       const freshJson = yield* prepareViewSnapshot(browser).pipe(
         Effect.provideService(SnapshotEncoding, { beforeEncode: Effect.void })
       );
+
       yield* prepareViewHydration(restored, freshJson).pipe(
         Effect.provideService(SnapshotDecoding, { beforeDecode: Effect.void })
       );

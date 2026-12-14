@@ -19,6 +19,7 @@ export const withArtifactDirectory = async <Result,>(
   const artifacts = path.join(root, ".artifacts");
   mkdirSync(artifacts, { recursive: true });
   const directory = mkdtempSync(path.join(artifacts, `${name}-`));
+
   try {
     return await body(directory);
   } finally {
@@ -36,14 +37,17 @@ export const packLibrary = (destination: string): string => {
     ["pm", "pack", "--pack-destination", destination, "--", "--ignore-scripts"],
     { cwd: root, stdio: ["ignore", "pipe", "inherit"] }
   );
+
   const tarballs = readdirSync(destination).filter((entry) =>
     entry.endsWith(".tgz")
   );
+
   const [tarball] = tarballs;
   ok(
     tarballs.length === 1 && tarball !== undefined,
     "Expected one packed library tarball."
   );
+
   return path.join(destination, tarball);
 };
 

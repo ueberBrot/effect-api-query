@@ -28,12 +28,15 @@ describe("Schema sharing of unsupported array prototypes", () => {
         },
       },
     });
+
     const previous = new StatefulArray("previous");
     const incoming = new StatefulArray("incoming");
+
     if (length > 0) {
       previous.push(1);
       incoming.push(1);
     }
+
     const key = ["custom-array", length];
     client.setQueryData(key, previous);
     client.setQueryData(key, incoming);

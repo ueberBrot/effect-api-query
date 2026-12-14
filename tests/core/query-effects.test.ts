@@ -36,10 +36,12 @@ it.effect(
   () =>
     Effect.gen(function* scenario0() {
       const client = new QueryClient();
+
       const options = {
         queryKey: ["bridge"],
         queryFn: async () => await Promise.resolve(42),
       };
+
       const program = Effect.gen(function* scenario1() {
         expect(yield* queryEffects.query(options)).toBe(42);
         expect(yield* queryEffects.getData(options.queryKey)).toBe(42);
@@ -52,6 +54,7 @@ it.effect(
           refetchType: "none",
         });
       });
+
       yield* program.pipe(Effect.provideService(QueryClientService, client));
       expect(client.getQueryData(options.queryKey)).toBe(43);
       expect(client.getQueryState(options.queryKey)?.isInvalidated).toBe(true);
@@ -68,33 +71,42 @@ it.effect(
       const release = yield* Deferred.make<number>();
       const group = RpcGroup.make(Rpc.make("read", { success: Schema.Int }));
       let executions = 0;
+
       const ready = yield* makeRpcTestClient(group, {
         read: () =>
           Effect.gen(function* scenario3() {
             executions += 1;
             yield* Deferred.succeed(started, true);
+
             return yield* Deferred.await(release);
           }),
       });
+
       const utils = createRpcQueryUtils(group, {
         client: ready,
         keyPrefix: ["concurrent"],
       });
+
       const options = utils.read.queryOptions({
         select: (value) => `value:${value}`,
       });
+
       const observer = new QueryObserver(client, options);
       const unsubscribe = observer.subscribe(() => {});
+
       const run = queryEffects
         .query(options)
         .pipe(Effect.provideService(QueryClientService, client));
+
       const first = yield* Effect.forkChild(run);
       yield* Deferred.await(started);
+
       const second = yield* Effect.forkChild(
         queryEffects
           .query(options)
           .pipe(Effect.provideService(QueryClientService, client))
       );
+
       yield* Effect.yieldNow;
       yield* Fiber.interrupt(first);
       expect(client.getQueryState(options.queryKey)?.fetchStatus).toBe(
@@ -117,33 +129,43 @@ it.effect(
       const group = RpcGroup.make(
         Rpc.make("read", { success: Schema.Int, error: Schema.String })
       );
+
       const ready = yield* makeRpcTestClient(group, {
         read: () => Effect.fail("denied"),
       });
+
       const run = Effect.runPromiseExitWith(yield* Effect.context());
       let observedCause: unknown;
       const client = new QueryClient();
+
       const utils = createRpcQueryUtils(group, {
         client: ready,
         keyPrefix: ["failure"],
         runtime: async (effect, options) => {
           const exit = await run(effect, options);
+
           if (Exit.isFailure(exit)) {
             const cause = Cause.combine(
               exit.cause,
               Cause.die(new Error("defect"))
             );
+
             observedCause = cause;
+
             return Exit.failCause(cause);
           }
+
           return exit;
         },
       });
+
       const failure = yield* queryEffects
         .query(utils.read.queryOptions())
         .pipe(Effect.flip, Effect.provideService(QueryClientService, client));
+
       expect(failure).toBeInstanceOf(QueryClientOperationError);
       expect(failure.cause).toBeInstanceOf(EffectRpcQueryError);
+
       if (failure.cause instanceof EffectRpcQueryError) {
         expect(failure.cause.cause).toBe(observedCause);
         expect(failure.cause.cause.reasons).toHaveLength(2);
@@ -151,22 +173,28 @@ it.effect(
           failure.cause
         );
       }
+
       const rejection = new Error("runner rejected without Exit");
+
       const rejecting = createRpcQueryUtils(group, {
         client: ready,
         keyPrefix: ["rejection"],
         runtime: async () => await Promise.reject(rejection),
       });
+
       const runnerFailure = yield* queryEffects
         .query(rejecting.read.queryOptions())
         .pipe(Effect.flip, Effect.provideService(QueryClientService, client));
+
       expect(runnerFailure).toBeInstanceOf(QueryClientOperationError);
       expect(runnerFailure.cause).toBe(rejection);
+
       const callbackFailure = yield* queryEffects
         .setData(utils.read.queryKey(), () => {
           throw rejection;
         })
         .pipe(Effect.flip, Effect.provideService(QueryClientService, client));
+
       expect(callbackFailure.cause).toBe(rejection);
       client.clear();
     })
@@ -178,6 +206,7 @@ it.effect(
     Effect.gen(function* taggedErrorBehavior() {
       const client = new QueryClient();
       const rejection = new Error("native query rejection");
+
       const caught = yield* queryEffects
         .query({
           queryKey: ["tagged-error-catch"],
@@ -189,6 +218,7 @@ it.effect(
           ),
           Effect.provideService(QueryClientService, client)
         );
+
       expect(caught).toBeInstanceOf(Error);
       expect(caught).toBeInstanceOf(QueryClientOperationError);
       expect({
@@ -204,14 +234,17 @@ it.effect(
       });
 
       const falsyCause = 0;
+
       const yielded = yield* Effect.gen(function* yieldDirectly() {
         yield* Effect.void;
+
         return yield* new QueryClientOperationError(falsyCause);
       }).pipe(
         Effect.catchTag("QueryClientOperationError", (error) =>
           Effect.succeed(error)
         )
       );
+
       expect({
         isInstance: yielded instanceof QueryClientOperationError,
         _tag: yielded._tag,
@@ -250,17 +283,21 @@ it.effect(
     Effect.gen(function* activeRefetch() {
       const group = RpcGroup.make(Rpc.make("read", { success: Schema.Int }));
       let revision = 0;
+
       const ready = yield* makeRpcTestClient(group, {
         read: () =>
           Effect.sync(() => {
             revision += 1;
+
             return revision;
           }),
       });
+
       const utils = createRpcQueryUtils(group, {
         client: ready,
         keyPrefix: ["refresh"],
       });
+
       const client = new QueryClient();
       const options = utils.read.queryOptions({ staleTime: Infinity });
       const observer = new QueryObserver(client, options);
@@ -286,6 +323,7 @@ it.effect(
       const ready = yield* makeObjectRpcTestClient(directory, {
         "users.read": ({ id }) => Effect.succeed({ id, name: "Ada" }),
       });
+
       const client = new QueryClient();
       const application = directoryEffects(ready, client);
       expect(yield* application.renameFromEvent(1, "Grace")).toStrictEqual({
@@ -297,9 +335,11 @@ it.effect(
       expect(client.getQueryState(key)?.isInvalidated).toBe(true);
       client.setQueryData(key, { id: 1, name: "Grace" });
       const reactivity = yield* Reactivity.make;
+
       const bridge = yield* application
         .bindUserRefresh(1)
         .pipe(Effect.provideService(Reactivity.Reactivity, reactivity));
+
       reactivity.invalidateUnsafe(["users:2"]);
       yield* bridge.flush;
       expect(client.getQueryState(key)?.isInvalidated).toBe(false);
@@ -316,6 +356,7 @@ it.effect(
     Effect.gen(function* retiresSharedOwner() {
       const pending = yield* Deferred.make<boolean>();
       const events: string[] = [];
+
       const ready = yield* makeRpcTestClient(watchGroup, {
         watch: () =>
           Stream.make(1, 2).pipe(
@@ -333,6 +374,7 @@ it.effect(
             )
           ),
       });
+
       const owner = yield* Effect.promise(
         async () =>
           await acquireQueryOwner(async (setup) => {
@@ -342,6 +384,7 @@ it.effect(
                 events.push("released");
               }
             );
+
             return setup.trackUtils(
               createRpcQueryUtils(watchGroup, {
                 client: ready,
@@ -350,18 +393,22 @@ it.effect(
             );
           })
       );
+
       const options = owner.resources.watch.liveOptions({
         coalesceMs: 60_000,
         retry: false,
       });
+
       const observer = new QueryObserver(owner.queryClient, options);
       const stop = observer.subscribe(() => {});
+
       try {
         const waiter = yield* Effect.forkChild(
           queryEffects
             .query(options)
             .pipe(Effect.provideService(QueryClientService, owner.queryClient))
         );
+
         yield* Deferred.await(pending);
         yield* waitForQueryState(
           owner.queryClient,
@@ -408,18 +455,23 @@ for (const rejection of [
             error: Schema.Literal("missing"),
           })
         );
+
         const ready = yield* makeRpcTestClient(group, {
           read: () => Effect.fail("missing"),
         });
+
         const utils = createRpcQueryUtils(group, {
           client: ready,
           keyPrefix: ["foreign-rejection", rejection._tag],
           runtime: async () => await Promise.reject(rejection),
         });
+
         const client = new QueryClient();
+
         const failure = yield* queryEffects
           .query(utils.read.queryOptions({ retry: false }))
           .pipe(Effect.flip, Effect.provideService(QueryClientService, client));
+
         expect(failure).toBeInstanceOf(QueryClientOperationError);
         expect(failure.cause).toBe(rejection);
         expect(client.getQueryState(utils.read.queryKey())?.error).toBe(
@@ -433,15 +485,19 @@ for (const rejection of [
 it.effect("does not mutate caller-supplied query options in place", () =>
   Effect.gen(function* preservesCallerOptions() {
     const client = new QueryClient();
+
     const rawOptions = Object.freeze({
       queryKey: ["immutable-raw"] as const,
       queryFn: async () => await Promise.resolve(11),
       staleTime: 0,
     });
+
     const rawSnapshot = { ...rawOptions };
+
     const rawResult = yield* queryEffects
       .query(rawOptions)
       .pipe(Effect.provideService(QueryClientService, client));
+
     expect(rawResult).toBe(11);
     expect(rawOptions).toStrictEqual(rawSnapshot);
 
@@ -450,14 +506,18 @@ it.effect("does not mutate caller-supplied query options in place", () =>
       queryFn: async () => await Promise.resolve(22),
       staleTime: 0,
     };
+
     const defaultedOptions = Object.freeze({
       ...client.defaultQueryOptions(rawWithDefaults),
       queryFn: rawWithDefaults.queryFn,
     });
+
     const defaultedSnapshot = { ...defaultedOptions };
+
     const defaultedResult = yield* queryEffects
       .query(defaultedOptions)
       .pipe(Effect.provideService(QueryClientService, client));
+
     expect(defaultedResult).toBe(22);
     expect(defaultedOptions).toStrictEqual(defaultedSnapshot);
     client.clear();
@@ -469,14 +529,17 @@ it.effect("selects fresh and static results while caching decoded data", () =>
     const client = new QueryClient();
     const queryKey = ["cache-reuse"] as const;
     let executions = 0;
+
     const options = {
       queryKey,
       queryFn: async () => {
         executions += 1;
+
         return await Promise.resolve(executions);
       },
       select: (value: number) => `selected:${value}`,
     };
+
     yield* Effect.gen(function* reuse() {
       expect(
         yield* queryEffects.query({ ...options, staleTime: "static" })
@@ -498,6 +561,7 @@ it.effect("selects multiple pages from frozen infinite options", () =>
   Effect.gen(function* frozenInfinite() {
     const client = new QueryClient();
     const queryKey = ["frozen-infinite"] as const;
+
     const options = Object.freeze({
       queryKey,
       queryFn: async ({ pageParam }: { pageParam: string }) =>
@@ -507,9 +571,11 @@ it.effect("selects multiple pages from frozen infinite options", () =>
       pages: 2,
       select: ({ pages }: { pages: string[] }) => pages.join(","),
     });
+
     const selected = yield* queryEffects
       .infiniteQuery(options)
       .pipe(Effect.provideService(QueryClientService, client));
+
     expect(selected).toBe("a,ab");
     expect(client.getQueryData(queryKey)).toStrictEqual({
       pages: ["a", "ab"],
@@ -525,14 +591,17 @@ it.effect(
     Effect.gen(function* warmsCaches() {
       const client = new QueryClient();
       const failure = new Error("unavailable");
+
       const failing = {
         queryKey: ["failing-prefetch"],
         queryFn: async () => await Promise.reject(failure),
       };
+
       const infinite = {
         initialPageParam: 1,
         getNextPageParam: () => null,
       };
+
       yield* Effect.gen(function* prefetchQueries() {
         yield* queryEffects.prefetch({
           ...failing,
@@ -571,26 +640,33 @@ for (const abortFrom of ["fiber", "caller"] as const) {
     `cleans up an exclusive stream snapshot on ${abortFrom} abort`,
     () => {
       const controller = new AbortController();
+
       return Effect.gen(function* abortSnapshot() {
         const client = yield* makeQueryClient();
         const reason = new Error("capture stopped");
         const started = yield* Deferred.make<boolean>();
         const cleaned = yield* Deferred.make<boolean>();
+
         const ready = yield* makeRpcTestClient(watchGroup, {
           watch: () =>
             Stream.fromEffect(
               Deferred.succeed(started, true).pipe(Effect.andThen(Effect.never))
             ).pipe(Stream.ensuring(Deferred.succeed(cleaned, true))),
         });
+
         const utils = createRpcQueryUtils(watchGroup, { client: ready });
         const options = utils.watch.liveOptions();
+
         const capture = queryEffects.streamSnapshot(options, {
           signal: controller.signal,
         });
+
         const fiber = yield* Effect.forkChild(
           capture.pipe(Effect.provideService(QueryClientService, client))
         );
+
         yield* Deferred.await(started);
+
         if (abortFrom === "fiber") {
           yield* Fiber.interrupt(fiber);
           expect(controller.signal.aborted).toBe(false);
@@ -600,6 +676,7 @@ for (const abortFrom of ["fiber", "caller"] as const) {
           expect(failure).toBeInstanceOf(QueryClientOperationError);
           expect(failure.cause).toBe(reason);
         }
+
         yield* Deferred.await(cleaned);
         expect(client.getQueryState(options.queryKey)?.fetchStatus).toBe(
           "idle"
@@ -619,6 +696,7 @@ for (const operation of ["invalidate", "refetch", "reset"] as const) {
         const started = yield* Deferred.make<boolean>();
         const release = yield* Deferred.make<number>();
         const run = Effect.runPromiseWith(yield* Effect.context());
+
         const observer = new QueryObserver(client, {
           queryKey,
           initialData: 1,
@@ -631,12 +709,15 @@ for (const operation of ["invalidate", "refetch", "reset"] as const) {
               { signal }
             ),
         });
+
         const stop = observer.subscribe(() => {});
+
         try {
           yield* Effect.gen(function* refetch() {
             const waiter = yield* Effect.forkChild(
               queryEffects[operation]({ queryKey })
             );
+
             yield* Deferred.await(started);
             yield* Fiber.interrupt(waiter);
             expect(yield* queryEffects.isFetching({ queryKey })).toBe(1);
@@ -662,6 +743,7 @@ it.effect("cancels and removes only the matching cache entry", () =>
     const queryKey = ["cancel-me"] as const;
     const started = yield* Deferred.make<boolean>();
     const run = Effect.runPromiseWith(yield* Effect.context());
+
     const options = {
       queryKey,
       queryFn: async ({ signal }: { signal: AbortSignal }) =>
@@ -670,11 +752,14 @@ it.effect("cancels and removes only the matching cache entry", () =>
           { signal }
         ),
     };
+
     yield* Effect.gen(function* cancel() {
       yield* queryEffects.setData<number>(["keep-me"], 1);
+
       const waiter = yield* Effect.forkChild(
         queryEffects.query(options).pipe(Effect.flip)
       );
+
       yield* Deferred.await(started);
       yield* queryEffects.cancel({ queryKey });
       const failure = yield* Fiber.join(waiter);

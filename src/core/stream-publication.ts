@@ -27,9 +27,11 @@ const batchStream = <A, E, R>(
       let first = true;
       let pending: [A, ...A[]] | undefined;
       let chunkIterator: Iterator<A> | undefined;
+
       let pendingPull:
         | Fiber.Fiber<NonEmptyBatch<A>, E | Cause.Done>
         | undefined;
+
       let deadline:
         | {
             readonly at: bigint;
@@ -37,11 +39,13 @@ const batchStream = <A, E, R>(
             readonly fiber: Fiber.Fiber<void>;
           }
         | undefined;
+
       let terminalCause: Cause.Cause<E | Cause.Done> | undefined;
 
       const clearDeadline = Effect.suspend(() => {
         const fiber = deadline?.fiber;
         deadline = undefined;
+
         return fiber === undefined ? Effect.void : Fiber.interrupt(fiber);
       });
 
@@ -49,19 +53,23 @@ const batchStream = <A, E, R>(
         milliseconds: number
       ) {
         const gate = Deferred.makeUnsafe<undefined>();
+
         const at =
           clock.monotonicTimeNanosUnsafe() + BigInt(milliseconds) * 1_000_000n;
+
         const fiber = yield* Effect.sleep(Duration.millis(milliseconds)).pipe(
           Effect.andThen(Deferred.succeed(gate, undefined)),
           Effect.asVoid,
           Effect.forkIn(scope, { startImmediately: true })
         );
+
         deadline = { at, gate, fiber };
       });
 
       const takePending = (): NonEmptyBatch<A> | undefined => {
         const batch = pending;
         pending = undefined;
+
         return batch;
       };
 
@@ -78,24 +86,31 @@ const batchStream = <A, E, R>(
           if (pending !== undefined && isDeadlineReached()) {
             return takePending();
           }
+
           const next = chunkIterator.next();
+
           if (next.done === true) {
             chunkIterator = undefined;
             break;
           }
+
           if (pending === undefined || latestOnly) {
             pending = [next.value];
           } else {
             pending.push(next.value);
           }
+
           if (first || pending.length === batchSize) {
             first = false;
+
             return takePending();
           }
+
           if (deadline === undefined && maxWaitMs !== undefined) {
             yield* startDeadline(maxWaitMs);
           }
         }
+
         return pending !== undefined && isDeadlineReached()
           ? takePending()
           : undefined;
@@ -109,16 +124,21 @@ const batchStream = <A, E, R>(
           }));
 
         const polled = activePull.pollUnsafe();
+
         if (polled !== undefined) {
           pendingPull = undefined;
+
           return { _tag: "Pull" as const, exit: polled };
         }
+
         pendingPull = activePull;
 
         const gate = deadline?.gate;
+
         if (gate === undefined) {
           const exit = yield* Fiber.await(activePull);
           pendingPull = undefined;
+
           return { _tag: "Pull" as const, exit };
         }
 
@@ -132,9 +152,11 @@ const batchStream = <A, E, R>(
           ),
           Deferred.await(gate).pipe(Effect.as({ _tag: "Deadline" as const }))
         );
+
         if (outcome._tag === "Pull") {
           pendingPull = undefined;
         }
+
         return outcome;
       });
 
@@ -145,13 +167,16 @@ const batchStream = <A, E, R>(
           pendingPull = undefined;
           let cause = terminalCause;
           terminalCause = undefined;
+
           if (outstanding !== undefined) {
             yield* Fiber.interrupt(outstanding);
             const exit = yield* Fiber.await(outstanding);
+
             if (Exit.isFailure(exit)) {
               ({ cause } = exit);
             }
           }
+
           if (
             cause !== undefined &&
             !Pull.isDoneCause(cause) &&
@@ -159,6 +184,7 @@ const batchStream = <A, E, R>(
           ) {
             return yield* Effect.die(Cause.squash(cause));
           }
+
           return yield* Effect.void;
         })
       );
@@ -175,26 +201,33 @@ const batchStream = <A, E, R>(
               pending = undefined;
             } else {
               const batch = takePending();
+
               if (batch !== undefined) {
                 return yield* flushBatch(batch);
               }
             }
+
             const cause = terminalCause;
             terminalCause = undefined;
+
             return yield* Effect.failCause(cause);
           }
 
           const ready = yield* drainChunk;
+
           if (ready !== undefined) {
             return yield* flushBatch(ready);
           }
 
           const outcome = yield* pullOrWaitDeadline;
+
           if (outcome._tag === "Deadline") {
             const batch = takePending();
+
             if (batch !== undefined) {
               return yield* flushBatch(batch);
             }
+
             yield* clearDeadline;
             continue;
           }
@@ -203,6 +236,7 @@ const batchStream = <A, E, R>(
             terminalCause = outcome.exit.cause;
             continue;
           }
+
           chunkIterator = outcome.exit.value[Symbol.iterator]();
         }
       });

@@ -35,6 +35,7 @@ it.effect(
       let attempts = 0;
       let active = 0;
       let largest = 0;
+
       const values = yield* recoverStream({
         connect: () =>
           Stream.unwrap(
@@ -43,6 +44,7 @@ it.effect(
                 active += 1;
                 largest = Math.max(largest, active);
                 attempts += 1;
+
                 return attempts;
               }),
               () =>
@@ -58,6 +60,7 @@ it.effect(
         cursor: (value) => value,
         retryDelay: (_cause, attempt) => (attempt <= 100 ? 0 : undefined),
       }).pipe(Stream.take(1), Stream.runCollect);
+
       expect({ values, attempts, active, largest }).toStrictEqual({
         values: [1],
         attempts: 101,
@@ -74,10 +77,12 @@ it.effect(
       const connections: number[] = [];
       const states: StreamConnectionState<string>[] = [];
       const gaps: number[][] = [];
+
       const values = yield* Stream.runCollect(
         recoverStream({
           connect: (cursor) => {
             connections.push(cursor);
+
             return connections.length === 1
               ? Stream.make(1, 2).pipe(Stream.concat(Stream.fail("offline")))
               : Stream.make(1, 2, 3, 5);
@@ -94,6 +99,7 @@ it.effect(
             }),
         })
       );
+
       expect(values).toStrictEqual([1, 2, 3, 5]);
       expect(connections).toStrictEqual([0, 2]);
       expect(gaps).toStrictEqual([[3, 5]]);
@@ -112,11 +118,13 @@ it.effect(
   () =>
     Effect.gen(function* refreshesExpiredReplay() {
       const order: string[] = [];
+
       const values = yield* Stream.runCollect(
         recoverStream({
           initialCursor: 4,
           connect: (cursor) => {
             order.push(`connect:${cursor}`);
+
             return cursor === 4
               ? Stream.fail("expired" as const)
               : Stream.succeed(11);
@@ -127,10 +135,12 @@ it.effect(
           onReplayExpired: () =>
             Effect.sync(() => {
               order.push("refresh");
+
               return 10;
             }),
         })
       );
+
       expect(order).toStrictEqual(["connect:4", "refresh", "connect:10"]);
       expect(values).toStrictEqual([11]);
     })
@@ -144,12 +154,15 @@ it.effect(
         Cause.fail("offline"),
         Cause.die(new Error("defect"))
       );
+
       let connections = 0;
+
       const exit = yield* Effect.exit(
         Stream.runDrain(
           recoverStream({
             connect: () => {
               connections += 1;
+
               return Stream.succeed(connections).pipe(
                 Stream.concat(Stream.failCause(cause))
               );
@@ -159,6 +172,7 @@ it.effect(
           })
         )
       );
+
       expect(connections).toBe(3);
       expect(Exit.isFailure(exit) && Equal.equals(exit.cause, cause)).toBe(
         true
@@ -177,20 +191,25 @@ describe.each(finalizerStyles)("%s recovery cleanup", (finalizer) => {
             Cause.fail("offline"),
             Cause.die(new Error("source defect"))
           );
+
           const values =
             ending === "completion"
               ? Stream.succeed(1)
               : Stream.succeed(1).pipe(
                   Stream.concat(Stream.failCause(streamCause))
                 );
+
           const release = Effect.failCause(releaseDefects);
           const source = withFinalizer(finalizer, values, release);
           const direct = await Effect.runPromiseExit(Stream.runCollect(source));
+
           if (Exit.isSuccess(direct)) {
             throw new TypeError("Expected a failed client stream");
           }
+
           const retries: { cause: Cause.Cause<string>; attempt: number }[] = [];
           const states: StreamConnectionState<string>[] = [];
+
           const recovered = recoverStream({
             connect: () => source,
             cursor: (value) => value,
@@ -202,14 +221,18 @@ describe.each(finalizerStyles)("%s recovery cleanup", (finalizer) => {
                 states.push(state);
               }),
           });
+
           let terminalCause: Cause.Cause<unknown>;
+
           if (operation === "direct") {
             const exit = await Effect.runPromiseExit(
               Stream.runCollect(recovered)
             );
+
             if (Exit.isSuccess(exit)) {
               throw new TypeError("Expected stream recovery to fail");
             }
+
             terminalCause = exit.cause;
           } else {
             const group = RpcGroup.make(
@@ -219,14 +242,18 @@ describe.each(finalizerStyles)("%s recovery cleanup", (finalizer) => {
                 stream: true,
               })
             );
+
             const client = fakeFlatClient(group, () => recovered);
+
             const rpc = createRpcQueryUtils(group, {
               client,
               keyPrefix: ["recovery-cleanup", finalizer, ending, operation],
             });
+
             const queryClient = new QueryClient({
               defaultOptions: { queries: { retry: false } },
             });
+
             try {
               const error = await captureFailure(
                 operation === "live"
@@ -235,14 +262,17 @@ describe.each(finalizerStyles)("%s recovery cleanup", (finalizer) => {
                       rpc.watch.streamedOptions({ maxChunks: "unbounded" })
                     )
               );
+
               if (!isEffectRpcQueryError(error)) {
                 throw new TypeError("Expected an RPC execution error");
               }
+
               terminalCause = error.cause;
             } finally {
               queryClient.clear();
             }
           }
+
           expect(retries).toStrictEqual([{ cause: direct.cause, attempt: 1 }]);
           expect(Equal.equals(terminalCause, direct.cause)).toBe(true);
           expect(states.at(-1)).toStrictEqual({
@@ -264,10 +294,12 @@ it.effect(
       const states: string[] = [];
       let connections = 0;
       let refreshes = 0;
+
       const fiber = yield* Stream.runDrain(
         recoverStream({
           connect: () => {
             connections += 1;
+
             return Stream.fail("expired");
           },
           cursor: (value: number) => value,
@@ -276,17 +308,20 @@ it.effect(
           onReplayExpired: () =>
             Effect.sync(() => {
               refreshes += 1;
+
               return 100;
             }),
           onState: (state) =>
             Effect.gen(function* onState() {
               states.push(state.status);
+
               if (state.status === "backing-off") {
                 yield* Deferred.succeed(backingOff, true);
               }
             }),
         })
       ).pipe(Effect.forkChild);
+
       yield* Deferred.await(backingOff);
       yield* Fiber.interrupt(fiber);
       yield* TestClock.adjust("2 hours");
@@ -301,19 +336,23 @@ it.effect(
   () =>
     Effect.gen(function* isolatesConsumptionCursors() {
       const cursors: number[] = [];
+
       const source = recoverStream({
         initialCursor: 3,
         connect: (cursor) => {
           cursors.push(cursor);
+
           return Stream.make(3, 4);
         },
         cursor: (value) => value,
         retryDelay: (_cause, attempt) => (attempt < 1 ? 0 : undefined),
       });
+
       expect(yield* Stream.runCollect(source)).toStrictEqual([4]);
       expect(yield* Stream.runCollect(source)).toStrictEqual([4]);
       expect(cursors).toStrictEqual([3, 3]);
       const cause = Cause.fail("expired");
+
       const exit = yield* Stream.runDrain(
         recoverStream({
           connect: () => Stream.failCause(cause),
@@ -322,6 +361,7 @@ it.effect(
           isReplayExpired: () => true,
         })
       ).pipe(Effect.exit);
+
       expect(Exit.isFailure(exit) && Equal.equals(exit.cause, cause)).toBe(
         true
       );
@@ -335,9 +375,11 @@ it.effect(
       const refreshing = yield* Deferred.make<boolean>();
       const states: string[] = [];
       let connections = 0;
+
       const fiber = yield* recoverStream({
         connect: () => {
           connections += 1;
+
           return Stream.fail("expired");
         },
         cursor: (value: number) => value,
@@ -350,6 +392,7 @@ it.effect(
             states.push(state.status);
           }),
       }).pipe(Stream.runDrain, Effect.forkChild);
+
       yield* Deferred.await(refreshing);
       yield* Fiber.interrupt(fiber);
       expect(connections).toBe(1);
@@ -372,6 +415,7 @@ it.effect("uses the consumer runtime for connections and refresh hooks", () =>
       cursor: (value) => value,
       retryDelay: (_cause, attempt) => (attempt < 1 ? 0 : undefined),
     });
+
     expect(
       yield* recovered.pipe(
         Stream.runCollect,
@@ -393,12 +437,15 @@ it.effect(
           stream: true,
         })
       );
+
       const cursors: number[] = [];
+
       const client = yield* makeRpcTestClient(group, {
         watch: () =>
           recoverStream({
             connect: (cursor) => {
               cursors.push(cursor);
+
               return cursor === 0
                 ? Stream.make(1, 2).pipe(Stream.concat(Stream.fail("offline")))
                 : Stream.make(2, 3);
@@ -407,15 +454,18 @@ it.effect(
             retryDelay: (_cause, attempt) => (attempt === 1 ? 0 : undefined),
           }),
       });
+
       const rpc = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["recovered-feed"],
       });
+
       const options = rpc.watch.streamedOptions({
         maxChunks: "unbounded",
         input: { feed: "news" },
         retry: false,
       });
+
       const queryClient = yield* makeQueryClient();
       expect(
         yield* Effect.promise(async () => await queryClient.query(options))
@@ -441,6 +491,7 @@ it.effect(
     Effect.gen(function* opaqueRecovery() {
       const connections: string[] = [];
       const gaps: string[][] = [];
+
       const values = yield* recoverStream({
         initialCursor: "start",
         cursorPolicy: {
@@ -449,6 +500,7 @@ it.effect(
         },
         connect: (after) => {
           connections.push(after);
+
           return connections.length === 1
             ? Stream.make("id-z").pipe(Stream.concat(Stream.fail("offline")))
             : Stream.make("id-z", "id-a");
@@ -460,6 +512,7 @@ it.effect(
             gaps.push([previous, next]);
           }),
       }).pipe(Stream.runCollect);
+
       expect(values).toStrictEqual(["id-z", "id-a"]);
       expect(connections).toStrictEqual(["start", "id-z"]);
       expect(gaps).toStrictEqual([["id-z", "id-a"]]);
@@ -471,10 +524,12 @@ it.effect(
   () =>
     Effect.gen(function* failedOpaqueRefresh() {
       const order: string[] = [];
+
       const failure = Cause.combine(
         Cause.fail("refresh failed"),
         Cause.die("refresh defect")
       );
+
       const exit = yield* recoverStream({
         initialCursor: "checkpoint",
         cursorPolicy: { accept: (previous, next) => previous !== next },
@@ -489,6 +544,7 @@ it.effect(
         cursor: (value: string) => value,
         retryDelay: () => {
           order.push("retry");
+
           return 0;
         },
         isReplayExpired: () => true,
@@ -503,6 +559,7 @@ it.effect(
             }
           }),
       }).pipe(Stream.runDrain, Effect.exit);
+
       expect(order).toStrictEqual(["closed", "retry", "refresh", "failed"]);
       expect(Exit.isFailure(exit) && Equal.equals(exit.cause, failure)).toBe(
         true
@@ -515,6 +572,7 @@ it.effect(
   () =>
     Effect.gen(function* customNumericOrder() {
       const gaps: number[][] = [];
+
       const values = yield* recoverStream({
         initialCursor: -0.5,
         cursorPolicy: {
@@ -529,6 +587,7 @@ it.effect(
             gaps.push([previous, next]);
           }),
       }).pipe(Stream.runCollect);
+
       expect(values).toStrictEqual([-1, -2]);
       expect(gaps).toStrictEqual([[-1, -2]]);
     })
@@ -539,6 +598,7 @@ it.effect("retries a rejected gap from the previous structured cursor", () =>
     const cursors: { readonly offset: number }[] = [];
     const checkpoint = { offset: 10 };
     let gaps = 0;
+
     const source = recoverStream({
       initialCursor: checkpoint,
       cursorPolicy: {
@@ -547,6 +607,7 @@ it.effect("retries a rejected gap from the previous structured cursor", () =>
       },
       connect: (cursor) => {
         cursors.push(cursor);
+
         return Stream.succeed({ offset: 12 });
       },
       cursor: (value) => value,
@@ -554,9 +615,11 @@ it.effect("retries a rejected gap from the previous structured cursor", () =>
       onGap: () =>
         Effect.suspend(() => {
           gaps += 1;
+
           return gaps === 1 ? Effect.fail("gap refresh failed") : Effect.void;
         }),
     });
+
     expect(yield* Stream.runCollect(source)).toStrictEqual([{ offset: 12 }]);
     expect(yield* Stream.runCollect(source)).toStrictEqual([{ offset: 12 }]);
     expect(cursors).toStrictEqual([checkpoint, checkpoint, checkpoint]);

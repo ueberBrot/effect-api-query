@@ -21,11 +21,13 @@ describe("example RPC request body limit", () => {
     () =>
       Effect.gen(function* rejectFailedUploads() {
         const handler = yield* makeExampleRpcWebHandler();
+
         const failed = new ReadableStream<Uint8Array>({
           start(controller) {
             controller.error(new Error("Upload failed"));
           },
         });
+
         const failedResponse = yield* Effect.promise(
           async () =>
             await handler(
@@ -36,6 +38,7 @@ describe("example RPC request body limit", () => {
               })
             )
         );
+
         expect(failedResponse.status).toBe(
           HttpStatus.fromLiteral("BadRequest")
         );
@@ -43,11 +46,13 @@ describe("example RPC request body limit", () => {
         // @effect-diagnostics-next-line abortControllerInEffect:off
         const controller = new AbortController();
         let cancelled = false;
+
         const body = new ReadableStream<Uint8Array>({
           cancel() {
             cancelled = true;
           },
         });
+
         const response = handler(
           streamingRequest("http://localhost/rpc", {
             method: "POST",
@@ -56,6 +61,7 @@ describe("example RPC request body limit", () => {
             duplex: "half",
           })
         );
+
         controller.abort();
         expect((yield* Effect.promise(async () => await response)).status).toBe(
           HttpStatus.fromLiteral("BadRequest")
@@ -67,6 +73,7 @@ describe("example RPC request body limit", () => {
   it.effect("accepts bodies up to one MiB and rejects the next byte", () =>
     Effect.gen(function* enforceBodyByteBoundary() {
       const handler = yield* makeExampleRpcWebHandler();
+
       for (const size of [1024 * 1024 - 1, 1024 * 1024, 1024 * 1024 + 1]) {
         const response = yield* Effect.promise(
           async () =>
@@ -77,6 +84,7 @@ describe("example RPC request body limit", () => {
               })
             )
         );
+
         expect(response.status).toBe(
           size > 1024 * 1024
             ? HttpStatus.fromLiteral("PayloadTooLarge")
@@ -94,23 +102,29 @@ describe("example RPC request body limit", () => {
         const handler = yield* makeExampleRpcWebHandler();
         const bytes = new Uint8Array(1024);
         let chunks = 0;
+
         const body = new ReadableStream<Uint8Array>(
           {
             pull(controller) {
               if (chunks === 5) {
                 controller.close();
+
                 return;
               }
+
               bytes.fill(32);
+
               if (chunks === 0) {
                 bytes.set(new TextEncoder().encode("[]"));
               }
+
               controller.enqueue(bytes);
               chunks += 1;
             },
           },
           { highWaterMark: 0 }
         );
+
         const response = yield* Effect.promise(
           async () =>
             await handler(
@@ -121,6 +135,7 @@ describe("example RPC request body limit", () => {
               })
             )
         );
+
         expect(response.status).toBe(HttpStatus.fromLiteral("OK"));
         yield* Effect.promise(async () => await response.arrayBuffer());
       })
@@ -131,8 +146,10 @@ describe("example RPC request body limit", () => {
     () =>
       Effect.gen(function* countStreamedUploadBytes() {
         const handler = yield* makeExampleRpcWebHandler();
+
         for (const headers of [{}, { "content-length": "2" }]) {
           let cancelled = false;
+
           const body = new ReadableStream<Uint8Array>({
             pull(controller) {
               controller.enqueue(
@@ -143,6 +160,7 @@ describe("example RPC request body limit", () => {
               cancelled = true;
             },
           });
+
           const response = yield* Effect.promise(
             async () =>
               await handler(
@@ -154,6 +172,7 @@ describe("example RPC request body limit", () => {
                 })
               )
           );
+
           expect(response.status).toBe(
             HttpStatus.fromLiteral("PayloadTooLarge")
           );
@@ -167,9 +186,9 @@ describe("verified demo write sessions", () => {
   it.effect("allows same-origin writes until the issued session expires", () =>
     Effect.gen(function* verifySession() {
       const writeToken = randomUUID();
-      // oxlint-disable-next-line unicorn/no-useless-undefined
       const handle = yield* makeExampleWebHandler(undefined, writeToken);
       const origin = "https://example.test";
+
       const issued = yield* Effect.promise(
         async () =>
           await handle(
@@ -179,26 +198,34 @@ describe("verified demo write sessions", () => {
             })
           )
       );
+
       expect(issued.status).toBe(HttpStatus.fromLiteral("NoContent"));
       const cookie = issued.headers.get("set-cookie");
       expect(cookie).toMatch(
         /; HttpOnly; SameSite=Strict; Max-Age=3600; Secure$/u
       );
+
       if (cookie === null) {
         throw new Error("The host did not issue a session");
       }
+
       const { json } = yield* Effect.promise(async () => {
         const response = await handle(new Request(`${origin}/api/users`));
         const payload: unknown = await response.json();
+
         return { json: payload };
       });
+
       const directory = yield* Schema.decodeUnknownEffect(
         Schema.NonEmptyArray(User)
       )(json);
+
       const [first, second] = directory;
+
       if (second === undefined) {
         throw new Error("Expected a second user");
       }
+
       const remove = ({ id, revision }: User, requestOrigin: string) =>
         Effect.promise(
           async () =>
@@ -215,6 +242,7 @@ describe("verified demo write sessions", () => {
               )
             )
         );
+
       const crossOrigin = yield* remove(first, "https://other.example.test");
       expect(crossOrigin.status).toBe(HttpStatus.fromLiteral("Unauthorized"));
       const authorized = yield* remove(first, origin);

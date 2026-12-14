@@ -21,14 +21,18 @@ const Command = ({
   const { rpcQuery, queryClient } = application;
   const input = { operationId };
   const statusKey = rpcQuery.commands.status.queryKey({ input });
+
   const reconcile = async () => {
     const previous = queryClient.getQueryState(statusKey);
+
     if (!application.isActive() || previous?.status === "error") {
       return;
     }
+
     const filter = { queryKey: statusKey, exact: true } as const;
     await queryClient.invalidateQueries(filter, { cancelRefetch: false });
     const latest = queryClient.getQueryState(statusKey);
+
     if (
       previous?.fetchStatus === "fetching" &&
       latest?.fetchStatus === "idle" &&
@@ -42,6 +46,7 @@ const Command = ({
       );
     }
   };
+
   const start = useMutation(
     rpcQuery.commands.start.mutationOptions({
       onMutate: async () => {
@@ -51,9 +56,11 @@ const Command = ({
       onSettled: reconcile,
     })
   );
+
   const cancel = useMutation(
     rpcQuery.commands.cancel.mutationOptions({ onSettled: reconcile })
   );
+
   const status = useQuery(
     rpcQuery.commands.status.queryOptions({
       input,
@@ -73,6 +80,7 @@ const Command = ({
           : false,
     })
   );
+
   const command = status.data;
 
   return (

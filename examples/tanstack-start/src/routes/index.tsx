@@ -2,6 +2,7 @@ import { ActionButton } from "@effect-api-query/shared/ui/action-button.tsx";
 import { ConditionalUserQuery } from "@effect-api-query/shared/ui/conditional-user-query.tsx";
 import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
 import {
+  noop,
   useInfiniteQuery,
   useMutation,
   useSuspenseQuery,
@@ -32,12 +33,14 @@ const streamedDiagnosticsOptions = (
   } satisfies NonNullable<
     Parameters<typeof rpcQuery.diagnostics.stream.streamedOptions>[0]
   >;
+
   if (bounded) {
     return rpcQuery.diagnostics.stream.streamedOptions({
       ...options,
       maxChunks: 2,
     });
   }
+
   return rpcQuery.diagnostics.stream.streamedOptions(options);
 };
 
@@ -53,47 +56,56 @@ const UsersPage = () => {
   const { invalidateUsers, queryClient, rpcQuery } = Route.useRouteContext();
   const users = useSuspenseQuery(rpcQuery.users.list.queryOptions());
   const [boundedHistory, setBoundedHistory] = useState(false);
+
   const diagnostics = useSuspenseQuery(
     streamedDiagnosticsOptions(rpcQuery, boundedHistory)
   );
+
   const replayStream = async (bounded: boolean) => {
     setBoundedHistory(bounded);
-    try {
-      await queryClient.query(streamedDiagnosticsOptions(rpcQuery, bounded));
-    } catch {
-      // oxlint-disable-next-line eslint/no-useless-return
-      return;
-    }
+
+    await queryClient
+      .query(streamedDiagnosticsOptions(rpcQuery, bounded))
+      .catch(noop);
   };
+
   const liveDiagnostic = useSuspenseQuery(liveDiagnosticOptions(rpcQuery));
   const userPages = useInfiniteQuery(userPagesOptions(rpcQuery));
+
   const loaded =
     userPages.data?.pages.reduce(
       (count, page) => count + page.users.length,
       0
     ) ?? 0;
+
   const totalUsers = userPages.data?.pages[0]?.total ?? 0;
   const pageCount = userPages.data?.pages.length ?? 0;
   const remainingUsers = Math.max(0, totalUsers - loaded);
   const nextPageSize = Math.min(PAGE_SIZE, remainingUsers);
   let nextPageLabel = "All users loaded";
+
   if (userPages.hasNextPage) {
     nextPageLabel = `Load next ${String(nextPageSize)} users`;
   }
+
   if (userPages.isFetchingNextPage) {
     nextPageLabel = "Loading next page…";
   }
+
   const [message, setMessage] = useState<string>();
+
   const addGrace = useMutation(
     rpcQuery.users.create.mutationOptions({
       onSuccess: invalidateUsers,
     })
   );
+
   const reuseCachedUsers = async () => {
     const cached = await queryClient.query({
       ...rpcQuery.users.list.queryOptions(),
       staleTime: Infinity,
     });
+
     setMessage(`Cached directory: ${String(cached.length)} users`);
   };
 
@@ -292,6 +304,7 @@ export const Route = createFileRoute("/")({
   component: UsersPage,
   loader: async ({ context }) => {
     const { queryClient, rpcQuery } = context;
+
     const snapshots = context.isServer
       ? [
           context.captureSnapshot(
@@ -301,6 +314,7 @@ export const Route = createFileRoute("/")({
           context.captureSnapshot(queryClient, liveDiagnosticOptions(rpcQuery)),
         ]
       : [];
+
     await Promise.all([
       queryClient.query({
         ...rpcQuery.users.list.queryOptions(),

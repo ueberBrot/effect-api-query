@@ -55,13 +55,16 @@ test.describe("plain Vite React application", () => {
         Storage.prototype,
         "setItem"
       );
+
       if (setItem === undefined) {
         throw new Error("Storage.setItem is missing");
       }
+
       try {
         Storage.prototype.setItem = () => {
           throw new Error("Session storage write failed");
         };
+
         globalThis.dispatchEvent(new Event("pagehide"));
         globalThis.dispatchEvent(new Event("pagehide"));
       } finally {
@@ -101,6 +104,7 @@ test.describe("plain Vite React application", () => {
       (response) =>
         response.ok() && recordsRpc(response.request().postData(), "users.page")
     );
+
     await page.getByRole("button", { name: "Load next 4 users" }).click();
     await nextPageResponse;
 
@@ -119,6 +123,7 @@ test.describe("plain Vite React application", () => {
     const history = page.getByRole("region", {
       name: "Accumulated stream history",
     });
+
     await page.getByRole("button", { name: "Replay newest 2" }).click();
     await expect(history.getByRole("listitem")).toHaveText([
       /Workspace synchronized$/u,
@@ -144,6 +149,7 @@ test.describe("plain Vite React application", () => {
       (response) =>
         response.ok() && recordsRpc(response.request().postData(), "users.list")
     );
+
     await page.getByRole("button", { name: "Invalidate user queries" }).click();
     await listResponse;
     await expect(
@@ -177,9 +183,11 @@ test.describe("plain Vite React application", () => {
     await expect(first.getByText("Start mutation: success")).toBeVisible();
     await expect(first.getByText("Server state: cancelled")).toBeVisible();
     const stoppedProgress = await first.getByText(/^Progress:/u).textContent();
+
     if (stoppedProgress === null) {
       throw new Error("The cancelled command must display its progress");
     }
+
     await expect(second.getByText("Server state: completed")).toBeVisible();
     await expect(second.getByText("Progress: 40 / 40")).toBeVisible();
     await expect(first.getByText(/^Progress:/u)).toHaveText(stoppedProgress);
@@ -193,8 +201,10 @@ test.describe("plain Vite React application", () => {
     await page.route("**/rpc/", async (route) => {
       if (!recordsRpc(route.request().postData(), "commands.status")) {
         await route.continue();
+
         return;
       }
+
       attempts.push(performance.now());
       await (statusAvailable
         ? route.continue()
@@ -207,13 +217,16 @@ test.describe("plain Vite React application", () => {
       name: "Command 1",
       exact: true,
     });
+
     await command.getByRole("button", { name: "Start command" }).click();
     const refresh = command.getByRole("button", { name: "Refresh status" });
     await expect(refresh).toBeEnabled();
     expect(attempts).toHaveLength(4);
+
     const intervals = attempts
       .slice(1)
       .map((time, index) => time - (attempts[index] ?? time));
+
     expect(intervals[0]).toBeGreaterThanOrEqual(200);
     expect(intervals[1]).toBeGreaterThanOrEqual(450);
     expect(intervals[2]).toBeGreaterThanOrEqual(900);

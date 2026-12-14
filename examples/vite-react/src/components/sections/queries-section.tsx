@@ -4,6 +4,7 @@ import { ConditionalUserQuery } from "@effect-api-query/shared/ui/conditional-us
 import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
 import { PagedUserDeleteButton } from "@effect-api-query/shared/ui/paged-user-delete-button.tsx";
 import {
+  noop,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -61,9 +62,11 @@ const FeaturedUser = ({
   const featured = useSuspenseQuery(
     application.rpcQuery.users.get.queryOptions({ input: { id: user.id } })
   );
+
   if (featured.data.revision !== user.revision) {
     return <FeaturedUserUnavailable />;
   }
+
   return (
     <p className="text-muted-foreground text-sm">
       Featured: {featured.data.name}
@@ -85,6 +88,7 @@ const FeaturedUserPanel = ({
   const featuredUser = isSynced
     ? users?.find((user) => user.id > 0)
     : undefined;
+
   return featuredUser === undefined ? (
     <p className="text-muted-foreground text-sm">
       {isFetching ? "Loading featured user…" : "No featured user."}
@@ -114,6 +118,7 @@ const InfiniteUserQueries = ({
   const { rpcQuery, userWrites } = application;
   const deleteUser = useMutation(userWrites.rpcDelete());
   const previewIds = new Set(preview?.map((user) => user.id));
+
   const userPages = useInfiniteQuery(
     rpcQuery.users.page.infiniteOptions({
       getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -121,19 +126,23 @@ const InfiniteUserQueries = ({
       input: (cursor: number) => ({ cursor, pageSize: PAGE_SIZE }),
     })
   );
+
   const loaded =
     userPages.data?.pages.reduce(
       (count, page) => count + page.users.length,
       0
     ) ?? 0;
+
   const totalUsers = userPages.data?.pages[0]?.total ?? 0;
   const pageCount = userPages.data?.pages.length ?? 0;
   const remainingUsers = Math.max(0, totalUsers - loaded);
   const nextPageSize = Math.min(PAGE_SIZE, remainingUsers);
   let nextPageLabel = "All users loaded";
+
   if (userPages.hasNextPage) {
     nextPageLabel = `Load next ${String(nextPageSize)} users`;
   }
+
   if (userPages.isFetchingNextPage) {
     nextPageLabel = "Loading next page…";
   }
@@ -211,21 +220,23 @@ export const QueriesSection = ({
   const users = useQuery(rpcQuery.users.list.queryOptions());
   const isSynced = users.dataUpdatedAt !== 0;
   const [boundedHistory, setBoundedHistory] = useState(false);
+
   const diagnostics = useQuery(
     streamedDiagnosticsOptions(rpcQuery, boundedHistory)
   );
+
   const replayStream = async (bounded: boolean) => {
     setBoundedHistory(bounded);
-    try {
-      await queryClient.query(streamedDiagnosticsOptions(rpcQuery, bounded));
-    } catch {
-      // oxlint-disable-next-line eslint/no-useless-return
-      return;
-    }
+
+    await queryClient
+      .query(streamedDiagnosticsOptions(rpcQuery, bounded))
+      .catch(noop);
   };
+
   const liveDiagnostic = useQuery(rpcQuery.diagnostics.stream.liveOptions());
   const [cacheMessage, setCacheMessage] = useState<string>();
   const [invalidationMessage, setInvalidationMessage] = useState<string>();
+
   const invalidateUsers = async () => {
     await queryClient.invalidateQueries({ queryKey: rpcQuery.users.key() });
   };
@@ -235,6 +246,7 @@ export const QueriesSection = ({
       ...rpcQuery.users.list.queryOptions(),
       staleTime: Infinity,
     });
+
     setCacheMessage(`Cached directory: ${String(cached?.length ?? 0)} users`);
   };
 

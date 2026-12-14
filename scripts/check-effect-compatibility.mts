@@ -29,48 +29,61 @@ import {
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const workspace = readFileSync(path.join(root, "pnpm-workspace.yaml"), "utf-8");
+
 const floor = /^>=(?<version>\d+\.\d+\.\d+) </u.exec(
   manifest.peerDependencies.effect
 )?.groups?.["version"];
+
 const current = /^ {2}effect: (?<version>\d+\.\d+\.\d+)$/mu.exec(workspace)
   ?.groups?.["version"];
+
 ok(
   floor !== undefined && current !== undefined,
   "Expected explicit Effect versions."
 );
+
 const queryFloor = /^>=(?<version>\d+\.\d+\.\d+) </u.exec(
   manifest.peerDependencies["@tanstack/query-core"]
 )?.groups?.["version"];
+
 const queryCurrent =
   /^ {2}"@tanstack\/query-core": (?<version>\d+\.\d+\.\d+)$/mu.exec(workspace)
     ?.groups?.["version"];
+
 ok(
   queryFloor !== undefined && queryCurrent !== undefined,
   "Expected explicit Query Core versions."
 );
+
 const effectVersions = new Set([floor, current]);
+
 ok(
   manifest.peerDependencies.effect === ">=4.2.0 <4.3.0",
   "Review the Effect minor matrix when changing support."
 );
+
 ok(
   manifest.peerDependencies["@tanstack/query-core"] === ">=5.108.4 <6",
   "Review the Query Core matrix when changing support."
 );
+
 const { values } = parseArgs({
   options: {
     keep: { default: false, type: "boolean" },
     shard: { type: "string" },
   },
 });
+
 const matrix = [...effectVersions].flatMap((version) =>
   [...new Set([queryFloor, queryCurrent])].map((queryVersion) => ({
     queryVersion,
     version,
   }))
 );
+
 const shardSpec = values.shard ?? "1/1";
 const [shard, shardCount] = shardSpec.split("/").map(Number);
+
 ok(
   /^[1-9]\d*\/[1-9]\d*$/u.test(shardSpec) &&
     shard !== undefined &&
@@ -79,7 +92,9 @@ ok(
     shardCount <= matrix.length,
   `Expected --shard=<index>/<count>, with 1 <= index <= count <= ${matrix.length}.`
 );
+
 const selected = matrix.filter((_, index) => index % shardCount === shard - 1);
+
 const tests = [
   "rpc/create-utils-execution",
   "rpc/create-utils-streaming",
@@ -111,6 +126,7 @@ const tests = [
   "core/policy",
   "core/stream-publication-live-coalescing",
 ].map((name) => `tests/${name}.test.ts`);
+
 await withArtifactDirectory(
   "effect-compatibility",
   { keep: values.keep, label: "Effect compatibility consumer directory" },
@@ -123,6 +139,7 @@ await withArtifactDirectory(
       );
       const consumer = path.join(directory, `${version}-query-${queryVersion}`);
       mkdirSync(consumer);
+
       for (const entry of [
         "package.json",
         "pnpm-lock.yaml",
@@ -141,19 +158,23 @@ await withArtifactDirectory(
             !["node_modules", "dist", ".vite"].includes(path.basename(source)),
         });
       }
+
       installDependencies(consumer);
       const lockfilePath = path.join(consumer, "pnpm-lock.yaml");
       const lockfiles = parseAllDocuments(readFileSync(lockfilePath, "utf-8"));
+
       for (const application of ["vite-react", "tanstack-start"]) {
         for (const lockfile of lockfiles) {
           lockfile.deleteIn(["importers", `examples/${application}`]);
         }
+
         rmSync(path.join(consumer, "examples", application, "package.json"));
         rmSync(path.join(consumer, "examples", application, "node_modules"), {
           recursive: true,
           force: true,
         });
       }
+
       writeFileSync(
         lockfilePath,
         lockfiles.map((lockfile) => lockfile.toString()).join("")
@@ -209,6 +230,7 @@ await withArtifactDirectory(
       );
       addPackedLibrary(consumer, tarball);
       installDependencies(consumer);
+
       const installedEffect = capture(
         process.execPath,
         [
@@ -218,6 +240,7 @@ await withArtifactDirectory(
         ],
         { cwd: consumer }
       );
+
       ok(
         installedEffect === version,
         `Expected Effect ${version}, received ${installedEffect}.`
@@ -232,6 +255,7 @@ await withArtifactDirectory(
         resolvedEffect.includes(`/effect@${version}/`),
         "The packed library must resolve the selected Effect peer."
       );
+
       for (const peer of ["effect", "@tanstack/query-core"]) {
         ok(
           resolveModule(realpathSync(library), peer) ===
@@ -239,6 +263,7 @@ await withArtifactDirectory(
           `Packed ${peer} must share the consumer peer instance.`
         );
       }
+
       const installedQuery = capture(
         process.execPath,
         [
@@ -248,6 +273,7 @@ await withArtifactDirectory(
         ],
         { cwd: consumer }
       );
+
       ok(
         installedQuery === queryVersion,
         `Expected Query Core ${queryVersion}.`
@@ -262,6 +288,7 @@ await withArtifactDirectory(
         "tests/types/tsconfig.json",
         `public compiler fixtures: Effect ${version}, Query Core ${queryVersion}`
       );
+
       for (const compiler of ["current", "minimum"] as const) {
         const files = capture(
           process.execPath,
@@ -273,6 +300,7 @@ await withArtifactDirectory(
           ],
           { cwd: consumer }
         );
+
         ok(
           files.includes(path.join(realpathSync(library), "dist/index.d.mts")),
           "Compiler fixtures must load packed declarations."
@@ -282,6 +310,7 @@ await withArtifactDirectory(
           "Compiler fixtures must not resolve repository source."
         );
       }
+
       writeFileSync(
         path.join(consumer, "vite.config.ts"),
         `import { defineConfig } from "vite-plus";\nexport default defineConfig({ test: { include: ${JSON.stringify(tests)}, setupFiles: ["tests/setup/arbitrary-seed.ts"] } });\n`

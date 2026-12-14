@@ -17,9 +17,11 @@ interface SlowInput {
   readonly durationMs: number;
   readonly operationId: string;
 }
+
 interface StatusInput {
   readonly operationId: string;
 }
+
 type Transport = "rpc" | "http";
 
 const makeApplication = ({
@@ -36,12 +38,16 @@ const makeApplication = ({
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
   });
+
   const operations = new Map<string, DiagnosticOperationStatus>();
   const statusSignals: AbortSignal[] = [];
+
   const status = (operationId: string) =>
     operations.get(operationId) ?? { started: 0, interrupted: 0, completed: 0 };
+
   const slow = Effect.fnUntraced(function* slow({ operationId }: SlowInput) {
     operations.set(operationId, { ...status(operationId), started: 1 });
+
     return yield* slowResult.pipe(
       Effect.onInterrupt(() =>
         Effect.sync(() => {
@@ -53,17 +59,20 @@ const makeApplication = ({
       )
     );
   });
+
   const slowQuery = (transport: Transport, input: SlowInput) => ({
     queryKey: [transport, "slow", input.operationId],
     queryFn: async ({ signal }: QueryFunctionContext) =>
       await Effect.runPromise(slow(input), { signal }),
   });
+
   const callStatus = async (
     { operationId }: StatusInput,
     signal: AbortSignal
   ) => {
     statusSignals.push(signal);
     const current = status(operationId);
+
     return await Effect.runPromise(
       readStatus?.(current) ?? Effect.succeed(current),
       { signal }
@@ -111,6 +120,7 @@ const makeApplication = ({
       },
     },
   };
+
   return { application, operations, statusSignals };
 };
 
@@ -127,12 +137,15 @@ describe("shared slow-query cancellation lifetime", () => {
     async ({ transport, outcome }) => {
       const result = Deferred.makeUnsafe<string, Error>();
       const failure = new Error("slow query failed");
+
       const { application, operations } = makeApplication({
         slowResult: Deferred.await(result),
       });
+
       const hook = renderHook(() =>
         useSlowQueryCancellation(application, transport)
       );
+
       try {
         await act(async () => {
           await hook.result.current.start();
@@ -177,6 +190,7 @@ describe("shared slow-query cancellation lifetime", () => {
     "reports completion when the %s server finishes before Cancel aborts the response",
     async (transport) => {
       let serverCompleted = false;
+
       const { application } = makeApplication({
         readStatus: (status) =>
           Effect.succeed(
@@ -185,9 +199,11 @@ describe("shared slow-query cancellation lifetime", () => {
               : status
           ),
       });
+
       const hook = renderHook(() =>
         useSlowQueryCancellation(application, transport)
       );
+
       try {
         await act(async () => {
           await hook.result.current.start();
@@ -213,6 +229,7 @@ describe("shared slow-query cancellation lifetime", () => {
     async (transport) => {
       let retained = true;
       const cause = Cause.fail(OperationNotFound.literal);
+
       const missing =
         transport === "rpc"
           ? new EffectRpcQueryError(
@@ -230,13 +247,16 @@ describe("shared slow-query cancellation lifetime", () => {
               "call",
               cause
             );
+
       const { application } = makeApplication({
         readStatus: (status) =>
           retained ? Effect.succeed(status) : Effect.fail(missing),
       });
+
       const hook = renderHook(() =>
         useSlowQueryCancellation(application, transport)
       );
+
       try {
         await act(hook.result.current.start);
         expect(hook.result.current.canCancel).toBe(true);
@@ -257,12 +277,15 @@ describe("shared slow-query cancellation lifetime", () => {
 
   it("stops waiting for readiness when a query settles during a status request", async () => {
     const result = Deferred.makeUnsafe<string>();
+
     const { application, statusSignals } = makeApplication({
       slowResult: Deferred.await(result),
       readStatus: (status) =>
         status.started === 0 ? Effect.succeed(status) : Effect.never,
     });
+
     const hook = renderHook(() => useSlowQueryCancellation(application));
+
     try {
       const { start } = hook.result.current;
       await act(async () => {
@@ -286,12 +309,15 @@ describe("shared slow-query cancellation lifetime", () => {
     "unmounting one %s hook interrupts only its operation",
     async (transport) => {
       const { application, operations } = makeApplication();
+
       const first = renderHook(() =>
         useSlowQueryCancellation(application, transport)
       );
+
       const second = renderHook(() =>
         useSlowQueryCancellation(application, transport)
       );
+
       try {
         await act(async () => {
           await Promise.all([
@@ -347,10 +373,13 @@ describe("shared slow-query cancellation lifetime", () => {
       const { application, operations, statusSignals } = makeApplication({
         readStatus: () => Effect.never,
       });
+
       const hook = renderHook(() =>
         useSlowQueryCancellation(application, transport)
       );
+
       let starting: Promise<void> | undefined;
+
       try {
         act(() => {
           starting = hook.result.current.start();
@@ -375,17 +404,21 @@ describe("shared slow-query cancellation lifetime", () => {
     let active = true;
     let statusReads = 0;
     const release = Deferred.makeUnsafe<DiagnosticOperationStatus>();
+
     const { application, operations } = makeApplication({
       isActive: () => active,
       readStatus: (status) => {
         statusReads += 1;
+
         return statusReads === 1
           ? Effect.succeed(status)
           : Deferred.await(release);
       },
     });
+
     const hook = renderHook(() => useSlowQueryCancellation(application));
     let starting: Promise<void> | undefined;
+
     try {
       act(() => {
         starting = hook.result.current.start();

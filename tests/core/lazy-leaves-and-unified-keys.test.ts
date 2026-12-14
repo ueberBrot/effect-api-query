@@ -95,9 +95,11 @@ const isLazyLeafProperty = (
   key: string
 ): boolean => {
   const descriptor = Object.getOwnPropertyDescriptor(target, key);
+
   if (descriptor?.enumerable !== true || descriptor.configurable !== false) {
     return false;
   }
+
   // oxlint-disable-next-line typescript/unbound-method
   return Predicate.isFunction(descriptor.get);
 };
@@ -108,12 +110,14 @@ describe("unified { input, ... } *Key builders", () => {
     () =>
       Effect.gen(function* verifyRpcUnifiedKeys() {
         const client = yield* makeContractRpcClient();
+
         const rpc = createRpcQueryUtils(rpcContract, {
           client,
           keyPrefix: ["unified"],
         });
 
         const preparedUser = prepareInput(rpc.users.get, { id: 7 });
+
         const preparedWatch = prepareInput(rpc.events.watch, {
           channel: "news",
         });
@@ -203,6 +207,7 @@ describe("unified { input, ... } *Key builders", () => {
     () =>
       Effect.gen(function* verifyHttpUnifiedKeys() {
         const client = yield* makeUnusedHttpClient(httpContract);
+
         const http = createHttpApiQueryUtils(httpContract, {
           client,
           keyPrefix: ["unified"],
@@ -211,6 +216,7 @@ describe("unified { input, ... } *Key builders", () => {
         const preparedGet = prepareInput(http.items.get, {
           params: { id: "a" },
         });
+
         const preparedStream = prepareInput(http.items.stream, {
           params: { id: "s1" },
         });
@@ -311,19 +317,24 @@ describe("unified { input, ... } *Key builders", () => {
       const looseContract = RpcGroup.make(
         Rpc.make("read", { payload: Schema.Unknown, success: Schema.String })
       );
+
       const looseClient = yield* makeRpcTestClient(
         looseContract,
         looseContract.of({ read: () => Effect.succeed("read") })
       );
+
       const loose = createRpcQueryUtils(looseContract, {
         client: looseClient,
         keyEncoders: { read: () => "encoded" },
       });
+
       const httpClient = yield* makeUnusedHttpClient(httpContract);
+
       const http = createHttpApiQueryUtils(httpContract, {
         client: httpClient,
         keyEncoders: { items: { get: () => "encoded" } },
       });
+
       expect(() => loose.read.queryKey({ input: skipToken })).toThrow(
         "skipToken"
       );
@@ -346,6 +357,7 @@ describe("lazy-memoized frozen leaves", () => {
         const rpcClient = yield* makeContractRpcClient();
         const rpc = createRpcQueryUtils(rpcContract, { client: rpcClient });
         const httpClient = yield* makeUnusedHttpClient(httpContract);
+
         const http = createHttpApiQueryUtils(httpContract, {
           client: httpClient,
         });
@@ -414,6 +426,7 @@ describe("lazy-memoized frozen leaves", () => {
           query: { staleTime: 5000 },
           streamed: { maxChunks: 20 },
         });
+
         const sparseConfigured = configureUtils(rpc, {
           paths: {
             "users.get": { query: { staleTime: 1000 } },
@@ -424,12 +437,15 @@ describe("lazy-memoized frozen leaves", () => {
           async () =>
             await acquireQueryOwner(async () => await Promise.resolve({}))
         );
+
         const owner2 = yield* Effect.promise(
           async () =>
             await acquireQueryOwner(async () => await Promise.resolve({}))
         );
+
         try {
           const tracked = owner1.trackUtils(configured);
+
           const configuredAfterTrack = configureUtils(tracked, {
             query: { retry: false },
           });
@@ -479,10 +495,13 @@ describe("lazy-memoized frozen leaves", () => {
             "query",
             { id: 9 },
           ];
+
           owner1.queryClient.setQueryData(cachedRead, "user-9");
+
           const filteredTracked = owner1.queryClient.getQueriesData(
             tracked.queryFilter({ view: "query" })
           );
+
           const filteredConfigured = owner1.queryClient.getQueriesData(
             configuredAfterTrack.users.queryFilter({ view: "query" })
           );

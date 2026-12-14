@@ -4,6 +4,7 @@ export const DemoWriteAccess = () => {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState("");
+
   return (
     <details className="text-sm">
       <summary>Demo write access</summary>
@@ -15,14 +16,19 @@ export const DemoWriteAccess = () => {
           event.preventDefault();
           const form = event.currentTarget;
           const token = input.current?.value;
+
           if (token === undefined || token === "") {
             return;
           }
+
           form.reset();
+
           if (!globalThis.isSecureContext) {
             setStatus("Open the demo on HTTPS or loopback to enable writes.");
+
             return;
           }
+
           setStatus("");
           void (async () => {
             try {
@@ -30,6 +36,7 @@ export const DemoWriteAccess = () => {
                 method: "POST",
                 headers: { authorization: `Bearer ${token}` },
               });
+
               setStatus(
                 response.ok
                   ? "Write access enabled for one hour."

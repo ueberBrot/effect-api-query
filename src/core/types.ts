@@ -37,6 +37,8 @@ export type KeyPrefixOption<Prefix extends OptionalKeyPrefix> = [
       readonly keyPrefix: Prefix;
     };
 
+export type IsInputless<Input> = void extends Input ? true : false;
+
 export type QueryData<A> = undefined extends A
   ? Exclude<A, undefined | void> | null
   : A;
@@ -143,6 +145,7 @@ export type OwnedQueryOption =
   | "queryKey"
   | "queryKeyHashFn"
   | "queryHash";
+
 export type OwnedMutationOption = "mutationFn" | "mutationKey";
 
 export type StreamRefetchMode = "append" | "replace" | "reset";
@@ -280,6 +283,7 @@ export type SuppliedInitialData<Supplied> = "initialData" extends keyof Supplied
   : Supplied;
 
 declare const uninferredBuilderOptions: unique symbol;
+
 export interface UninferredBuilderOptions {
   readonly [uninferredBuilderOptions]?: never;
 }
@@ -404,7 +408,7 @@ export type UnaryQueryBuilder<
   Key extends QueryKey,
   SkippedKey extends QueryKey,
   AdapterOptions = unknown,
-  Inputless extends boolean = void extends Input ? true : false,
+  Inputless extends boolean = IsInputless<Input>,
 > = UnaryQueryBuilderImpl<
   Input | PreparedInput<Input>,
   Data,
@@ -432,7 +436,7 @@ export type UnaryQueryBuilderImpl<
   Key extends QueryKey,
   SkippedKey extends QueryKey,
   AdapterOptions = unknown,
-  Inputless extends boolean = void extends Input ? true : false,
+  Inputless extends boolean = IsInputless<Input>,
 > = Inputless extends true
   ? {
       <Selected = Data>(
@@ -555,7 +559,7 @@ export type InfiniteQueryKey<
   Error,
   OperationKey extends readonly JsonValue[],
   PageParam = unknown,
-  Inputless extends boolean = void extends Input ? true : false,
+  Inputless extends boolean = IsInputless<Input>,
 > = ViewQueryKey<OperationKey, Inputless, InfiniteData<Data, PageParam>, Error>;
 
 export type MappedInfiniteInput<
@@ -600,7 +604,7 @@ export type InfiniteQueryBuilder<
   Error,
   OperationKey extends readonly JsonValue[],
   AdapterOptions = unknown,
-  Inputless extends boolean = void extends Input ? true : false,
+  Inputless extends boolean = IsInputless<Input>,
 > = {
   <
     PageParam,

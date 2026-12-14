@@ -1,10 +1,13 @@
 import type { QueryFunction } from "@tanstack/query-core";
 import type { Cause, Effect, Stream } from "effect";
 
+import type { RuntimeOptions } from "./configure";
 import type { JsonValue, RunPromiseExit } from "./types";
 
 export type RuntimeKeyEncoder = (input: unknown) => unknown;
+
 export type UnaryQueryOperation = "call" | "query" | "infinite" | "mutation";
+
 export type StreamQueryOperation = "live" | "streamed";
 
 export interface OperationErrors {
@@ -49,7 +52,7 @@ export interface OperationIdentity {
   readonly path: readonly string[];
   readonly errors: OperationErrors;
 
-  readonly takeOptions: (options: Record<string, unknown>) => unknown;
+  readonly takeOptions: (options: RuntimeOptions) => unknown;
 }
 
 export interface BufferedOperation extends OperationIdentity {
@@ -82,13 +85,13 @@ export interface MutationOperation extends BufferedOperation {
 
 export interface QueryPreparation {
   readonly identity: readonly JsonValue[];
-  readonly options: Record<string, unknown>;
+  readonly options: RuntimeOptions;
   readonly makeQuery: (input: unknown) => QueryFunction;
 }
 
 export interface StreamPreparation {
   readonly identity: readonly JsonValue[];
-  readonly options: Record<string, unknown>;
+  readonly options: RuntimeOptions;
   readonly makeQuery: (
     input: unknown,
     runner: RunPromiseExit<unknown>,

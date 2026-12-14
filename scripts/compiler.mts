@@ -23,9 +23,11 @@ export const compilerExecutable = () => {
   const require = createRequire(
     import.meta.resolve("@effect/tsgo/package.json")
   );
+
   const platform = require.resolve(
     `@effect/tsgo-${process.platform}-${process.arch}/package.json`
   );
+
   return path.toNamespacedPath(
     path.join(
       path.dirname(platform),

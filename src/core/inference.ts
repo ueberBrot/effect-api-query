@@ -45,7 +45,6 @@ export type QueryPageParam<
   : never;
 
 export interface MutationLeaf {
-  // oxlint-disable-next-line anti-slop/no-unknown-returns
   readonly mutationOptions: (...args: never[]) => unknown;
 }
 

@@ -19,6 +19,7 @@ it.effect(
       const resume = yield* Deferred.make<boolean>();
       const finalPull = yield* Deferred.make<boolean>();
       const finalized = yield* Deferred.make<boolean>();
+
       const client = yield* makeRpcTestClient(watchGroup, {
         watch: () =>
           Stream.make(1, 2).pipe(
@@ -48,16 +49,20 @@ it.effect(
             Stream.ensuring(Deferred.succeed(finalized, true))
           ),
       });
+
       const runtime = Effect.runPromiseExitWith(yield* Effect.context());
+
       const leaf = createRpcQueryUtils(watchGroup, {
         client,
         keyPrefix: ["deadline-live"],
         runtime,
       }).watch;
+
       const options = leaf.liveOptions({ coalesceMs: 20 });
       const queryClient = new QueryClient();
       const observer = new QueryObserver(queryClient, options);
       const values: unknown[] = [];
+
       const stopCache = queryClient.getQueryCache().subscribe((event) => {
         if (
           event.type === "updated" &&
@@ -67,7 +72,9 @@ it.effect(
           values.push(event.query.state.data);
         }
       });
+
       const stop = observer.subscribe(() => {});
+
       try {
         yield* Deferred.await(midReached);
         yield* TestClock.adjust(0);
@@ -103,6 +110,7 @@ it.effect("drops a pending snapshot and closes its source when cancelled", () =>
   Effect.gen(function* cancelsPendingSnapshot() {
     const pending = yield* Deferred.make<boolean>();
     const finalized = yield* Deferred.make<boolean>();
+
     const client = yield* makeRpcTestClient(watchGroup, {
       watch: () =>
         Stream.make(1, 2).pipe(
@@ -114,14 +122,17 @@ it.effect("drops a pending snapshot and closes its source when cancelled", () =>
           Stream.ensuring(Deferred.succeed(finalized, true))
         ),
     });
+
     const leaf = createRpcQueryUtils(watchGroup, {
       client,
       keyPrefix: ["cancel-live"],
     }).watch;
+
     const options = leaf.liveOptions({ coalesceMs: 100 });
     const queryClient = new QueryClient();
     const observer = new QueryObserver(queryClient, options);
     const stop = observer.subscribe(() => {});
+
     try {
       yield* Deferred.await(pending);
       yield* waitForQueryState(
@@ -152,45 +163,57 @@ for (const ending of ["complete", "error", "cleanup", "empty"] as const) {
         const group = RpcGroup.make(
           Rpc.make("watch", { success: Schema.Unknown, stream: true })
         );
+
         let attempt = 0;
+
         const client = yield* makeRpcTestClient(group, {
           watch: () => {
             attempt += 1;
+
             const values = Stream.fromIterable<unknown>([
               attempt,
               2,
               undefined,
             ]);
+
             switch (ending) {
               case "empty": {
                 return Stream.empty;
               }
+
               case "error": {
                 return values.pipe(Stream.concat(Stream.die("source failed")));
               }
+
               case "cleanup": {
                 return values.pipe(
                   Stream.ensuring(Effect.die("cleanup failed"))
                 );
               }
+
               case "complete": {
                 return values;
               }
+
               default: {
                 throw new Error("Unknown terminal case");
               }
             }
           },
         });
+
         const leaf = createRpcQueryUtils(group, {
           client,
           keyPrefix: ["terminal", ending],
         }).watch;
+
         const queryClient = new QueryClient({
           defaultOptions: { queries: { retry: false } },
         });
+
         const options = leaf.liveOptions({ coalesceMs: 100 });
         const writes: unknown[] = [];
+
         const stop = queryClient.getQueryCache().subscribe((event) => {
           if (
             event.type === "updated" &&
@@ -200,6 +223,7 @@ for (const ending of ["complete", "error", "cleanup", "empty"] as const) {
             writes.push(event.query.state.data);
           }
         });
+
         try {
           for (const expectedFirst of [1, 2]) {
             const result = yield* Effect.promise(async () => {
@@ -209,6 +233,7 @@ for (const ending of ["complete", "error", "cleanup", "empty"] as const) {
                 return error;
               }
             });
+
             if (ending === "complete") {
               expect(result).toBeNull();
             } else {
@@ -219,6 +244,7 @@ for (const ending of ["complete", "error", "cleanup", "empty"] as const) {
                     : "EffectRpcQueryError",
               });
             }
+
             if (ending === "empty") {
               expect(
                 queryClient.getQueryData(options.queryKey)
@@ -243,10 +269,12 @@ it.effect(
       const client = yield* makeRpcTestClient(watchGroup, {
         watch: () => Stream.empty,
       });
+
       const leaf = createRpcQueryUtils(watchGroup, {
         client,
         keyPrefix: ["invalid-live"],
       }).watch;
+
       for (const coalesceMs of [
         0,
         -1,
@@ -258,6 +286,7 @@ it.effect(
         expect(() => leaf.liveKey({ coalesceMs })).toThrow("coalesceMs");
         expect(() => leaf.liveOptions({ coalesceMs })).toThrow(RangeError);
       }
+
       expect(leaf.liveKey({ coalesceMs: undefined })).toStrictEqual(
         leaf.liveKey()
       );

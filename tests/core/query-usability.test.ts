@@ -39,11 +39,13 @@ const group = RpcGroup.make(
     stream: true,
   })
 );
+
 const handlers = group.of({
   "users.read": ({ id }) => Effect.succeed(id),
   "users.nested.read": ({ id }) => Effect.succeed(id),
   "users.watch": ({ id }) => Stream.make(id),
 });
+
 describe("query usability", () => {
   it.effect(
     "keeps constructor-sensitive operations behind a query-stable RPC",
@@ -59,6 +61,7 @@ describe("query usability", () => {
             return super.make({ id: input.id + 1 });
           }
         }
+
         const contract = RpcGroup.make(
           Rpc.make("sensitive", { payload: Advancing, success: Schema.Int }),
           Rpc.make("stable", {
@@ -71,14 +74,17 @@ describe("query usability", () => {
             success: Schema.String,
           })
         );
+
         const client = yield* makeRpcTestClient(contract, {
           sensitive: ({ id }) => Effect.succeed(id),
           stable: ({ id, locale }) => Effect.succeed(`${id}:${locale}`),
         });
+
         const rpc = createRpcQueryUtils(contract, {
           client,
           keyPrefix: ["construction"],
         });
+
         const queryClient = yield* makeQueryClient();
         const unsafe = rpc.sensitive.queryOptions({ input: { id: 1 } });
         expect({
@@ -87,23 +93,29 @@ describe("query usability", () => {
             async () => await queryClient.query(unsafe)
           ),
         }).toStrictEqual({ key: { id: 2 }, result: 3 });
+
         const mutation = queryClient
           .getMutationCache()
           .build(queryClient, rpc.sensitive.mutationOptions());
+
         expect(
           yield* Effect.promise(async () => await mutation.execute({ id: 1 }))
         ).toBe(2);
         const input = prepareInput(rpc.stable, { id: 2 });
+
         const configured = configureUtils(rpc.stable, {
           query: { staleTime: 1000 },
         });
+
         const options = configured.queryOptions({ input });
         expect(options.queryKey).toStrictEqual(
           rpc.stable.queryKey({ input: { id: 2, locale: "en" } })
         );
+
         const preparedResult = yield* Effect.promise(
           async () => await queryClient.query(options)
         );
+
         const ordinaryResult = yield* Effect.promise(
           async () =>
             await queryClient.query(
@@ -113,6 +125,7 @@ describe("query usability", () => {
               })
             )
         );
+
         expect([preparedResult, ordinaryResult]).toStrictEqual([
           "2:en",
           "2:en",
@@ -126,6 +139,7 @@ describe("query usability", () => {
     Effect.gen(function* reusesPreparation() {
       const client = yield* makeRpcTestClient(group, handlers);
       let encoded = 0;
+
       const make = () =>
         createRpcQueryUtils(group, {
           client,
@@ -133,10 +147,12 @@ describe("query usability", () => {
           keyEncoders: {
             "users.read": (input) => {
               encoded += 1;
+
               return input;
             },
           },
         });
+
       const rpc = make();
       const input = prepareInput(rpc.users.read, { id: 7 });
       const options = rpc.users.read.queryOptions({ input });
@@ -158,6 +174,7 @@ describe("query usability", () => {
         ],
       });
       const queryClient = new QueryClient();
+
       try {
         expect(
           yield* Effect.promise(async () => await queryClient.query(options))
@@ -168,9 +185,11 @@ describe("query usability", () => {
         expect(() => rpc.users.nested.read.queryKey({ input })).toThrow(
           "another utility leaf"
         );
+
         const configured = configureUtils(rpc.users.read, {
           query: { staleTime: 100 },
         });
+
         const again = prepareInput(configured, { id: 8 });
         expect(
           yield* Effect.promise(
@@ -200,11 +219,13 @@ describe("query usability", () => {
       const client = yield* makeRpcTestClient(group, handlers);
       const rpc = createRpcQueryUtils(group, { client });
       const token = prepareInput(rpc.users.read, { id: 7 });
+
       const pages = {
         initialPageParam: 0,
         getNextPageParam: (_last: number, all: readonly number[]) =>
           all.length < 2 ? all.length : undefined,
       };
+
       expect(() =>
         rpc.users.read.infiniteOptions({
           ...pages,
@@ -213,19 +234,23 @@ describe("query usability", () => {
         })
       ).toThrow("Infinite query input must return input values");
       const queryClient = new QueryClient();
+
       try {
         const options = rpc.users.read.infiniteOptions({
           ...pages,
           // @ts-expect-error Infinite page inputs return input values, not prepared tokens.
           input: (page: number) => (page === 0 ? { id: 1 } : token),
         });
+
         yield* Effect.promise(
           async () => await queryClient.infiniteQuery(options)
         );
         const observer = new InfiniteQueryObserver(queryClient, options);
+
         const next = yield* Effect.promise(
           async () => await observer.fetchNextPage()
         );
+
         expect(next.error).toStrictEqual(
           new TypeError(
             "Infinite query input must return input values, not prepared tokens"
@@ -241,11 +266,14 @@ describe("query usability", () => {
     () =>
       Effect.gen(function* configuresViews() {
         const client = yield* makeRpcTestClient(group, handlers);
+
         const rpc = createRpcQueryUtils(group, {
           client,
           keyPrefix: ["composition"],
         });
+
         const calls: string[] = [];
+
         const leaf = configureUtils(rpc.users.read, {
           query: {
             staleTime: 1000,
@@ -254,10 +282,12 @@ describe("query usability", () => {
                 calls.push("outer");
                 const value = await execute();
                 calls.push("outer done");
+
                 return value;
               },
               async ({ next }) => {
                 calls.push("inner");
+
                 return await next();
               },
             ],
@@ -270,21 +300,25 @@ describe("query usability", () => {
             interceptors: [
               async ({ next }) => {
                 calls.push("mutation");
+
                 return await next();
               },
             ],
           },
         });
+
         const options = leaf.queryOptions({
           input: { id: 1 },
           staleTime: 2000,
         });
+
         const queryClient = yield* makeQueryClient();
         expect(options.staleTime).toBe(2000);
         expect(leaf.queryOptions({ input: skipToken }).queryFn).toBe(skipToken);
         expect(
           yield* Effect.promise(async () => await queryClient.query(options))
         ).toBe(1);
+
         const mutation = queryClient.getMutationCache().build(
           queryClient,
           leaf.mutationOptions({
@@ -293,6 +327,7 @@ describe("query usability", () => {
             },
           })
         );
+
         expect(
           yield* Effect.promise(async () => await mutation.execute({ id: 2 }))
         ).toBe(2);
@@ -325,6 +360,7 @@ describe("query usability", () => {
         view: "streamed",
         input,
       });
+
       queryClient.removeQueries(filter);
       expect(queryClient.getQueriesData(leaf.queryFilter())).toHaveLength(2);
       expect(
@@ -337,10 +373,12 @@ describe("query usability", () => {
     () =>
       Effect.gen(function* filtersViews() {
         const client = yield* makeRpcTestClient(group, handlers);
+
         const rpc = createRpcQueryUtils(group, {
           client,
           keyPrefix: [{ tenant: "one" }],
         });
+
         const queryClient = yield* makeQueryClient();
         queryClient.setQueryData(
           rpc.users.read.queryKey({ input: { id: 1 } }),
@@ -384,18 +422,22 @@ describe("query usability", () => {
       })
   );
 });
+
 const fallback = () => "fallback";
 
 describe("typed failures", () => {
   const missing = { _tag: "NotFound", id: 1 } as const;
   const busy = { _tag: "Busy", seconds: 10 } as const;
+
   type Failure = typeof missing | typeof busy;
+
   const httpIdentity = {
     apiId: "test",
     groupId: "users",
     endpoint: "get",
     method: "GET",
   };
+
   const adapters = [
     (cause: Cause.Cause<Failure>) =>
       new EffectRpcQueryError("users.get", "query", cause),
@@ -409,9 +451,11 @@ describe("typed failures", () => {
       const cause = Cause.fail(missing);
       const error = wrap(cause);
       const cases = { NotFound: (failure: typeof missing) => failure.id };
+
       const retry = retryExecutionError({
         shouldRetry: (failure, count) => failure === missing && count < 5,
       });
+
       expect({
         recognized: isEffectApiQueryError(error),
         original: getExecutionCause(error) === cause,
@@ -423,10 +467,12 @@ describe("typed failures", () => {
       expect([0, 1, 2, 3, 4].map((count) => retry(count, error))).toStrictEqual(
         [true, true, true, false, false]
       );
+
       const custom = retryExecutionError({
         shouldRetry: () => true,
         maxRetries: 1,
       });
+
       expect([custom(0, error), custom(1, error)]).toStrictEqual([true, false]);
     }
   );
@@ -437,6 +483,7 @@ describe("typed failures", () => {
         throw new Error("Expected to bypass the retry callback");
       },
     });
+
     const causes = [
       Cause.empty,
       Cause.die(missing),
@@ -444,6 +491,7 @@ describe("typed failures", () => {
       Cause.combine(Cause.fail(missing), Cause.fail(busy)),
       Cause.combine(Cause.fail(missing), Cause.die("defect")),
     ];
+
     for (const cause of causes) {
       const error = wrap(cause);
       expect(getExecutionCause(error)).toBe(cause);
@@ -452,6 +500,7 @@ describe("typed failures", () => {
       ).toBe(error);
       expect(retry(0, error)).toBe(false);
     }
+
     const error = new Error("runner failed", { cause: Cause.fail(missing) });
     expect(isEffectApiQueryError(error)).toBe(false);
     expect(getExecutionCause(error)).toBeUndefined();
@@ -465,17 +514,21 @@ describe("typed failures", () => {
     expect(findDeclaredError(error, "NotFound")).toStrictEqual(
       Option.some(failure)
     );
+
     const defect = new EffectRpcQueryError<typeof failure>(
       "read",
       "query",
       Cause.die(failure)
     );
+
     expect(findDeclaredError(defect, "NotFound")).toStrictEqual(Option.none());
+
     const compound = new EffectRpcQueryError(
       "read",
       "query",
       Cause.combine(Cause.fail(failure), Cause.die("defect"))
     );
+
     expect(findDeclaredError(compound, "NotFound")).toStrictEqual(
       Option.none()
     );
@@ -489,6 +542,7 @@ describe("typed failures", () => {
       undefined,
       undefined,
     ]);
+
     for (const cause of [
       Cause.die(failure),
       Cause.interrupt(1),
@@ -500,11 +554,13 @@ describe("typed failures", () => {
     }
   });
 });
+
 it.effect(
   "consumes sequentially, awaits cleanup, and preserves handler failure",
   () =>
     Effect.gen(function* consumesEvents() {
       const events: string[] = [];
+
       const source = Stream.make(1, 2, 3).pipe(
         Stream.ensuring(
           Effect.sync(() => {
@@ -512,6 +568,7 @@ it.effect(
           })
         )
       );
+
       const exit = yield* Effect.exit(
         consumeEvents(source, {
           onStart: Effect.sync(() => {
@@ -520,9 +577,11 @@ it.effect(
           onEvent: (value) =>
             Effect.gen(function* onEvent() {
               events.push(String(value));
+
               if (value === 2) {
                 return yield* Effect.fail("handler failed");
               }
+
               return yield* Effect.void;
             }),
           onExit: () =>
@@ -531,10 +590,12 @@ it.effect(
             }),
         })
       );
+
       expect(exit).toStrictEqual(Exit.fail("handler failed"));
       expect(events).toStrictEqual(["start", "1", "2", "cleanup", "exit"]);
     })
 );
+
 it.effect("reuses HTTP preparation for buffered and metadata views", () =>
   Effect.gen(function* preparesHttp() {
     const api = HttpApi.make("prepared").add(
@@ -545,6 +606,7 @@ it.effect("reuses HTTP preparation for buffered and metadata views", () =>
         })
       )
     );
+
     const client = yield* makeStubHttpClient(
       api,
       (request) =>
@@ -552,7 +614,9 @@ it.effect("reuses HTTP preparation for buffered and metadata views", () =>
           headers: { "content-type": "application/json" },
         })
     );
+
     let encoded = 0;
+
     const http = createHttpApiQueryUtils(api, {
       client,
       keyPrefix: ["prepared"],
@@ -560,11 +624,13 @@ it.effect("reuses HTTP preparation for buffered and metadata views", () =>
         users: {
           read: (input) => {
             encoded += 1;
+
             return input;
           },
         },
       },
     });
+
     const input = prepareInput(http.users.read, { params: { id: 7 } });
     const queryClient = yield* makeQueryClient();
     expect(
@@ -573,6 +639,7 @@ it.effect("reuses HTTP preparation for buffered and metadata views", () =>
           await queryClient.query(http.users.read.queryOptions({ input }))
       )
     ).toBe(7);
+
     const metadata = yield* Effect.promise(
       async () =>
         await queryClient.query(
@@ -583,6 +650,7 @@ it.effect("reuses HTTP preparation for buffered and metadata views", () =>
           }).metadataOptions({ input })
         )
     );
+
     expect(metadata.data).toBe(7);
     expect(Object.isFrozen(metadata)).toBe(true);
     expect(encoded).toBe(1);

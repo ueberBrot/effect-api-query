@@ -11,10 +11,12 @@ const OwnerIdentity = Schema.Struct({
 });
 
 export type ApplicationOwnerIdentity = typeof OwnerIdentity.Type;
+
 export type DirectoryStorage = Pick<
   Storage,
   "getItem" | "removeItem" | "setItem"
 >;
+
 const Directory = Schema.Array(
   Schema.Struct({
     id: User.fields.id,
@@ -40,6 +42,7 @@ const PersistedDirectory = Schema.fromJsonString(
 
 export const ownerKeyPrefix = (identity: ApplicationOwnerIdentity) => {
   const owner = Schema.decodeSync(OwnerIdentity)(identity);
+
   return [
     "vite-react",
     owner.tenantId,
@@ -66,20 +69,26 @@ export const makeOwnerCache = ({
   let active = true;
   let retirement: Promise<void> | undefined;
   const isActive = () => active;
+
   const saveDirectory = () => {
     if (storage === undefined) {
       return;
     }
+
     if (queryClient.isMutating() > 0) {
       storage.removeItem(storageKey);
+
       return;
     }
+
     const directories = (["rpc", "http"] as const).flatMap((adapter) => {
       const data = queryClient.getQueryData(directoryKeys[adapter]);
+
       return data === undefined
         ? []
         : [{ adapter, data: Schema.decodeUnknownSync(Directory)(data) }];
     });
+
     storage.setItem(
       storageKey,
       JSON.stringify({
@@ -90,28 +99,36 @@ export const makeOwnerCache = ({
       })
     );
   };
+
   const persistDirectory = () => {
     if (active) {
       saveDirectory();
     }
   };
+
   const restoreDirectory = () => {
     if (!active || storage === undefined) {
       return false;
     }
+
     const json = storage.getItem(storageKey);
+
     if (json === null) {
       return false;
     }
+
     try {
       const snapshot = Schema.decodeSync(PersistedDirectory)(json);
+
       if (
         JSON.stringify(ownerKeyPrefix(snapshot.identity)) !==
         JSON.stringify(ownerKeyPrefix(owner))
       ) {
         storage.removeItem(storageKey);
+
         return false;
       }
+
       for (const { adapter, data } of snapshot.directories) {
         queryClient.setQueryData(
           directoryKeys[adapter],
@@ -119,24 +136,31 @@ export const makeOwnerCache = ({
           { updatedAt: 0 }
         );
       }
+
       return true;
     } catch {
       storage.removeItem(storageKey);
+
       return false;
     }
   };
+
   const retire = async ({
     discardPersistence = true,
   }: { readonly discardPersistence?: boolean } = {}) => {
     const wasActive = active;
     active = false;
+
     if (retirement !== undefined) {
       if (discardPersistence) {
         storage?.removeItem(storageKey);
       }
+
       await retirement;
+
       return;
     }
+
     retirement = (async () => {
       try {
         if (discardPersistence) {
@@ -150,6 +174,7 @@ export const makeOwnerCache = ({
     })();
     await retirement;
   };
+
   return {
     identity: owner,
     isActive,

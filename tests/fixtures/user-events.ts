@@ -12,6 +12,7 @@ const EventEnvelope = {
     Schema.isBetween({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER })
   ),
 };
+
 const UserEventSchema = Schema.Union([
   Schema.Struct({
     ...EventEnvelope,
@@ -24,6 +25,7 @@ const UserEventSchema = Schema.Union([
 ]);
 
 export const decodeUserEvent = Schema.decodeUnknownEffect(UserEventSchema);
+
 type UserEvent = typeof UserEventSchema.Type;
 
 class UserEventConsumerUnavailable extends Data.TaggedError(
@@ -58,12 +60,14 @@ export const makeUserEventConsumer = Effect.fnUntraced(
   ) {
     const runPromise = Effect.runPromiseWith(yield* Effect.context());
     const ownerKey = JSON.stringify(ownerKeyPrefix(owner.identity));
+
     const reactivityKeys = {
       directory: JSON.stringify([ownerKey, "users.directory"]),
       all: JSON.stringify([ownerKey, "users.all"]),
       user: ({ id, locale }: UserIdentity) =>
         JSON.stringify([ownerKey, "user", id, locale]),
     };
+
     const { queryClient, rpcQuery, httpQuery } = owner;
     let pending: Promise<void> | undefined;
     let all = false;
@@ -72,27 +76,34 @@ export const makeUserEventConsumer = Effect.fnUntraced(
     let active = true;
     const isActive = () => active && owner.isActive();
     const users = new Map<string, UserIdentity>();
+
     const markUser = (user: UserIdentity) => {
       if (all) {
         return;
       }
+
       users.set(JSON.stringify([user.id, user.locale]), user);
+
       if (users.size > 64) {
         all = true;
         users.clear();
       }
     };
+
     const run = Effect.fnUntraced(function* run() {
       while (all || directory || users.size > 0) {
         if (!isActive()) {
           all = false;
           directory = false;
           users.clear();
+
           return;
         }
+
         if (queryClient.isMutating() > 0) {
           return;
         }
+
         const filters: QueryFilters[] = all
           ? [
               { queryKey: rpcQuery.users.key() },
@@ -125,6 +136,7 @@ export const makeUserEventConsumer = Effect.fnUntraced(
                 },
               ]),
             ];
+
         all = false;
         directory = false;
         users.clear();
@@ -138,16 +150,20 @@ export const makeUserEventConsumer = Effect.fnUntraced(
         );
       }
     });
+
     const schedule = () => {
       if (pending !== undefined || queryClient.isMutating() > 0) {
         return;
       }
+
       pending = (async () => {
         await Promise.resolve();
+
         try {
           await runPromise(run());
         } finally {
           pending = undefined;
+
           if (isActive() && (all || directory || users.size > 0)) {
             schedule();
           }
@@ -164,11 +180,13 @@ export const makeUserEventConsumer = Effect.fnUntraced(
         }
       })();
     };
+
     const register = () => [
       reactivity.registerUnsafe([reactivityKeys.directory], () => {
         if (!isActive()) {
           return;
         }
+
         directory = true;
         schedule();
       }),
@@ -177,6 +195,7 @@ export const makeUserEventConsumer = Effect.fnUntraced(
           if (!isActive()) {
             return;
           }
+
           markUser({ id, locale });
           schedule();
         })
@@ -185,6 +204,7 @@ export const makeUserEventConsumer = Effect.fnUntraced(
         if (!isActive()) {
           return;
         }
+
         all = true;
         schedule();
       }),
@@ -198,6 +218,7 @@ export const makeUserEventConsumer = Effect.fnUntraced(
         }
       }),
     ];
+
     yield* Effect.acquireRelease(
       Effect.suspend(() => {
         if (!owner.isActive() || consumers.has(queryClient)) {
@@ -205,8 +226,10 @@ export const makeUserEventConsumer = Effect.fnUntraced(
             reason: owner.isActive() ? "already-registered" : "inactive-owner",
           });
         }
+
         return Effect.sync(() => {
           consumers.add(queryClient);
+
           return register();
         });
       }),
@@ -217,13 +240,16 @@ export const makeUserEventConsumer = Effect.fnUntraced(
           directory = false;
           users.clear();
           consumers.delete(queryClient);
+
           for (const cancel of unregister) {
             cancel();
           }
         })
     );
+
     const deliver = Effect.fnUntraced(function* deliver(input: UserEvent) {
       const event = yield* decodeUserEvent(input);
+
       if (
         !isActive() ||
         event.ownerKey !== ownerKey ||
@@ -231,10 +257,13 @@ export const makeUserEventConsumer = Effect.fnUntraced(
       ) {
         return false;
       }
+
       if (event.cursor !== cursor + 1) {
         all = true;
       }
+
       ({ cursor } = event);
+
       if (event.kind === "user.changed") {
         markUser(event);
         reactivity.invalidateUnsafe([reactivityKeys.directory]);
@@ -245,25 +274,32 @@ export const makeUserEventConsumer = Effect.fnUntraced(
             : reactivityKeys.directory,
         ]);
       }
+
       return true;
     });
+
     const resume = Effect.fnUntraced(function* resume(
       replayAvailable: boolean
     ) {
       if (!isActive()) {
         return cursor;
       }
+
       if (!replayAvailable) {
         cursor = 0;
         reactivity.invalidateUnsafe([reactivityKeys.all]);
       }
+
       yield* Effect.void;
+
       return cursor;
     });
+
     const flush = async (): Promise<void> => {
       await runPromise(
         Effect.gen(function* flushPendingRefreshes() {
           let scheduled = pending;
+
           while (scheduled !== undefined) {
             const current = scheduled;
             yield* Effect.promise(async () => {
@@ -274,6 +310,7 @@ export const makeUserEventConsumer = Effect.fnUntraced(
         })
       );
     };
+
     return {
       ownerKey,
       reactivityKeys,

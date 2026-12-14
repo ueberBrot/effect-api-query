@@ -6,9 +6,11 @@ import { reportCleanupFailure } from "./application.ts";
 import { startServerApplication } from "./server-application.ts";
 
 const scope = Scope.makeUnsafe();
+
 const host = Effect.runPromise(
   makeExampleHost(process.env["EXAMPLE_WRITE_TOKEN"]).pipe(Scope.provide(scope))
 );
+
 let disposal: Promise<void> | undefined;
 
 if (import.meta.hot !== undefined) {

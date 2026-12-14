@@ -30,8 +30,10 @@ const Payload = Schema.Struct({
   ),
   rows: Schema.Array(Schema.Struct({ id: Schema.Int, title: Schema.String })),
 });
+
 const program = Effect.gen(function* () {
   const clock = yield* Clock.Clock;
+
   const measurements: {
     adapter: string;
     stage: string;
@@ -40,6 +42,7 @@ const program = Effect.gen(function* () {
     iterations: number;
     milliseconds: number[];
   }[] = [];
+
   const measure = (
     adapter: string,
     stage: string,
@@ -51,13 +54,17 @@ const program = Effect.gen(function* () {
     for (let warmup = 0; warmup < 20; warmup += 1) {
       operation();
     }
+
     const milliseconds = Array.from({ length: 5 }, () => {
       const started = clock.monotonicTimeNanosUnsafe();
+
       for (let iteration = 0; iteration < iterations; iteration += 1) {
         operation();
       }
+
       return Number(clock.monotonicTimeNanosUnsafe() - started) / 1_000_000;
     });
+
     measurements.push({
       adapter,
       stage,
@@ -67,6 +74,7 @@ const program = Effect.gen(function* () {
       milliseconds,
     });
   };
+
   for (const operationCount of [1, 250, 1000]) {
     const rpcs = Array.from({ length: operationCount }, (_, index) =>
       Rpc.make(`records.read-${index}`, {
@@ -74,7 +82,9 @@ const program = Effect.gen(function* () {
         success: Schema.Int,
       })
     );
+
     const group = RpcGroup.make(...rpcs);
+
     const rpcClient = yield* RpcTest.makeClient(group, { flatten: true }).pipe(
       Effect.provide(
         group.toLayer(
@@ -87,25 +97,30 @@ const program = Effect.gen(function* () {
         )
       )
     );
+
     const rpcFactory = () =>
       createRpcQueryUtils(group, {
         client: rpcClient,
         keyPrefix: ["construction"],
       });
+
     const endpoint = (index: number) =>
       HttpApiEndpoint.post(`read-${index}`, `/read-${index}`, {
         payload: Payload,
         success: Schema.Int,
       });
+
     const endpoints = [
       endpoint(0),
       ...Array.from({ length: operationCount - 1 }, (_, index) =>
         endpoint(index + 1)
       ),
     ] as const;
+
     const api = HttpApi.make("construction").add(
       HttpApiGroup.make("records").add(...endpoints)
     );
+
     const handlers: Record<
       `read-${number}`,
       (request: { payload: typeof Payload.Type }) => Effect.Effect<number>
@@ -116,6 +131,7 @@ const program = Effect.gen(function* () {
           Effect.succeed(payload.id),
       ])
     );
+
     const httpClient = yield* HttpApiTest.groups(api, ["records"]).pipe(
       Effect.provide(
         Layer.mergeAll(
@@ -126,11 +142,13 @@ const program = Effect.gen(function* () {
         )
       )
     );
+
     const httpFactory = () =>
       createHttpApiQueryUtils(api, {
         client: httpClient,
         keyPrefix: ["construction"],
       });
+
     measure("rpc", "factory", operationCount, 0, 50, () => {
       rpcFactory();
     });
@@ -139,9 +157,11 @@ const program = Effect.gen(function* () {
     });
     const rpcTree = rpcFactory();
     const httpTree = httpFactory();
+
     const sparse = {
       paths: { "records.read-0": { query: { staleTime: 30_000 } } },
     };
+
     const densePaths: Readonly<
       Record<
         `records.read-${number}`,
@@ -153,10 +173,13 @@ const program = Effect.gen(function* () {
         { query: { staleTime: index } },
       ])
     );
+
     const dense = {
       paths: densePaths,
     };
+
     const broad = { query: { retry: false } } as const;
+
     for (const [adapter, tree] of [
       ["rpc", rpcTree],
       ["http", httpTree],
@@ -177,14 +200,18 @@ const program = Effect.gen(function* () {
         );
       });
     }
+
     if (operationCount !== 1) {
       continue;
     }
+
     const rpc = rpcTree.records["read-0"];
     const http = httpFactory().records["read-0"];
+
     if (rpc === undefined || http === undefined) {
       throw new TypeError("Missing workload operation");
     }
+
     for (const records of [1, 100]) {
       const input = {
         id: 1,
@@ -193,9 +220,11 @@ const program = Effect.gen(function* () {
           title: `record-${id}`,
         })),
       };
+
       const request = { payload: Payload.make(input) };
       const preparedRpc = prepareInput(rpc, input);
       const preparedHttp = prepareInput(http, request);
+
       const workloads = [
         ["rpc", "query-key", () => rpc.queryKey({ input })],
         ["rpc", "query-options", () => rpc.queryOptions({ input })],
@@ -212,6 +241,7 @@ const program = Effect.gen(function* () {
           () => http.queryOptions({ input: preparedHttp }),
         ],
       ] as const;
+
       for (const [adapter, stage, operation] of workloads) {
         measure(adapter, stage, 1, records, 500, () => {
           operation();
@@ -219,6 +249,7 @@ const program = Effect.gen(function* () {
       }
     }
   }
+
   const report = JSON.stringify({
     context: {
       node: process.version,
@@ -241,11 +272,15 @@ const program = Effect.gen(function* () {
     warmupIterations: 20,
     measurements,
   });
+
   const output = process.env["PERFORMANCE_OUTPUT"];
+
   if (output !== undefined && output.length > 0) {
     mkdirSync(path.dirname(output), { recursive: true });
     writeFileSync(output, `${report}\n`);
   }
+
   console.log(report);
 });
+
 NodeRuntime.runMain(program.pipe(Effect.scoped));

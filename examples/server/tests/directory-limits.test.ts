@@ -1,4 +1,3 @@
-// @effect-diagnostics unstableApiUsage:off
 import { directoryLimits, exampleHttpApi } from "@effect-api-query/contracts";
 import { makeExampleRpcClient } from "@effect-api-query/contracts/client";
 import { describe, expect, it } from "@effect/vitest";
@@ -14,10 +13,12 @@ const longestUser = {
   name: "n".repeat(directoryLimits.nameLength),
   locale: "l".repeat(directoryLimits.localeLength),
 };
+
 const invalidUsers = [
   { ...longestUser, name: `${longestUser.name}n` },
   { ...longestUser, locale: `${longestUser.locale}l` },
 ];
+
 const maxCreatesPerWindow = 128;
 const createWindowMs = 60_000;
 
@@ -26,6 +27,7 @@ describe("example directory limits", () => {
     Effect.gen(function* boundDirectoryInput() {
       const users = yield* makeUsers();
       const before = yield* users.list();
+
       for (const invalid of invalidUsers) {
         expect(yield* Effect.flip(users.create(invalid))).toBe(
           "invalid-user-input"
@@ -34,6 +36,7 @@ describe("example directory limits", () => {
           yield* Effect.flip(users.seed({ users: [longestUser, invalid] }))
         ).toBe("invalid-user-input");
       }
+
       expect(
         yield* Effect.flip(
           users.seed({
@@ -58,10 +61,12 @@ describe("example directory limits", () => {
       Effect.gen(function* expireDirectoryWriteQuota() {
         const users = yield* makeUsers();
         const initial = yield* users.list();
+
         for (let index = 0; index < maxCreatesPerWindow; index += 1) {
           const { id, revision } = yield* users.create(longestUser);
           yield* users.delete({ id, revision });
         }
+
         yield* TestClock.adjust(createWindowMs - 1);
         expect(yield* Effect.flip(users.create(longestUser))).toBe(
           "directory-write-quota-exceeded"
@@ -79,9 +84,11 @@ describe("example directory limits", () => {
     Effect.gen(function* shareWriteCapacity() {
       const { server, seed, writeToken } = yield* startExampleServerFixture();
       const rpc = yield* makeExampleRpcClient(server.rpcUrl);
+
       const http = yield* HttpApiClient.make(exampleHttpApi, {
         baseUrl: server.url,
       }).pipe(Effect.provide(FetchHttpClient.layer));
+
       const seeded = yield* seed({
         users: Array.from(
           { length: directoryLimits.users - 1 },
@@ -90,6 +97,7 @@ describe("example directory limits", () => {
           })
         ),
       });
+
       const results = yield* Effect.all(
         [
           Effect.result(rpc["users.create"](longestUser)),
@@ -97,6 +105,7 @@ describe("example directory limits", () => {
         ],
         { concurrency: 2 }
       );
+
       expect(
         results.map((result) =>
           result._tag === "Success" ? "created" : result.failure
@@ -159,6 +168,7 @@ describe("example directory limits", () => {
     Effect.gen(function* validateContractInputs() {
       const { server } = yield* startExampleServerFixture();
       const rpc = yield* makeExampleRpcClient(server.rpcUrl);
+
       const http = yield* HttpApiClient.make(exampleHttpApi, {
         baseUrl: server.url,
       }).pipe(Effect.provide(FetchHttpClient.layer));
@@ -167,6 +177,7 @@ describe("example directory limits", () => {
         expect(
           Exit.hasDies(yield* Effect.exit(rpc["users.create"](invalid)))
         ).toBe(true);
+
         const response = yield* Effect.promise(
           async () =>
             await fetch(`${server.httpApiUrl}/users`, {
@@ -175,8 +186,10 @@ describe("example directory limits", () => {
               body: JSON.stringify(invalid),
             })
         );
+
         expect(response.status).toBe(HttpStatus.fromLiteral("BadRequest"));
       }
+
       expect(yield* http.users.list()).toHaveLength(12);
       expect(yield* http.users.create({ payload: longestUser })).toMatchObject(
         longestUser

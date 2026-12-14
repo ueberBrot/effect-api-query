@@ -35,6 +35,7 @@ const runRule = (
 ): readonly RuleReport[] => {
   const reports: RuleReport[] = [];
   const cwd = "/repo";
+
   const visitor = noCommentsPlugin.rules["no-comments"].create({
     cwd,
     filename: path.join(cwd, ...relativeFile.split("/")),
@@ -46,7 +47,9 @@ const runRule = (
       reports.push(entry);
     },
   });
+
   visitor.Program({ type: "Program" });
+
   return reports;
 };
 
@@ -55,6 +58,7 @@ describe("repo/no-comments", () => {
     const reports = runRule("src/core/example.ts", [
       makeComment("Line", " explains something obvious"),
     ]);
+
     expect(reports).toHaveLength(1);
     expect(reports[0]?.message).toContain("Code comments are banned");
   });
@@ -63,16 +67,19 @@ describe("repo/no-comments", () => {
     const inSrc = runRule("src/core/example.ts", [
       makeComment("Block", "* Public API docs "),
     ]);
+
     expect(inSrc).toStrictEqual([]);
 
     const outsideSrc = runRule("examples/demo.ts", [
       makeComment("Block", "* Internal example JSDoc "),
     ]);
+
     expect(outsideSrc).toHaveLength(1);
   });
 
   it("allows compiler, linter, and tooling directives", () => {
     const effectDiag = ["@effect", "diagnostics-next-line rule:off"].join("-");
+
     const reports = runRule("tests/example.test.ts", [
       makeComment("Line", '/ <reference types="vite/client" />'),
       makeComment("Line", " @ts-expect-error intentional"),
@@ -83,6 +90,7 @@ describe("repo/no-comments", () => {
       makeComment("Line", " @vitest-environment jsdom"),
       makeComment("Line", " fallow-ignore-file unused-export"),
     ]);
+
     expect(reports).toStrictEqual([]);
   });
 
@@ -97,6 +105,7 @@ describe("repo/no-comments", () => {
       ],
       { ratchet }
     );
+
     expect(exact).toStrictEqual([]);
 
     const exceeded = runRule(
@@ -108,6 +117,7 @@ describe("repo/no-comments", () => {
       ],
       { ratchet }
     );
+
     expect(exceeded).toHaveLength(1);
     expect(exceeded[0]?.message).toContain("exceeds ratchet limit (2)");
   });
@@ -120,6 +130,7 @@ describe("repo/no-comments", () => {
       [makeComment("Line", " SAFETY: first", 1)],
       { ratchet }
     );
+
     expect(tightened).toHaveLength(1);
     expect(tightened[0]?.message).toContain("Tighten ratchet");
 

@@ -7,27 +7,23 @@ import {
   HttpApiSchema,
 } from "effect/http-api";
 
+import { OperationId } from "./command-status.ts";
 import {
   DiagnosticDuration,
-  DiagnosticFailure,
   DiagnosticOperationStatus,
   DiagnosticStatus,
   DirectoryCapacityExceeded,
-  DirectoryFirstPage,
   DirectoryWriteQuotaExceeded,
-  ExampleAuthorizationError,
   InvalidOperationInput,
   InvalidUserInput,
   OperationCapacityExceeded,
-  OperationId,
   OperationNotFound,
-  User,
-  UserIdentity,
-  UserLocale,
-  UserPage,
-  UserPageInput,
-  UserWriteInput,
 } from "./contracts.ts";
+import { DiagnosticFailure } from "./diagnostic-failure.ts";
+import { ExampleAuthorizationError } from "./example-authorization-error.ts";
+import { UserWriteInput } from "./seed-user.ts";
+import { DirectoryFirstPage, UserPage, UserPageInput } from "./user-page.ts";
+import { User, UserIdentity, UserLocale } from "./user.ts";
 
 const unauthorized = ExampleAuthorizationError.pipe(
   HttpApiSchema.status("Unauthorized")
@@ -41,6 +37,7 @@ export class ExampleHttpAuthorization extends HttpApiMiddleware.Service<ExampleH
 const missingUser = Schema.Literal("user-not-found").pipe(
   HttpApiSchema.status("NotFound")
 );
+
 const invalidUser = InvalidUserInput.pipe(HttpApiSchema.status("BadRequest"));
 
 const users = HttpApiGroup.make("users").add(

@@ -12,6 +12,7 @@ export const unencodableSchema = (path: string, view: QueryView) =>
 
 const hasRepresentation = (ast: SchemaAST.AST, id: string): boolean => {
   const representation = ast.annotations?.["representation"];
+
   return (
     Predicate.hasProperty(representation, "id") && representation.id === id
   );
@@ -29,9 +30,11 @@ const someNestedAst = (
   if (SchemaAST.isDeclaration(ast)) {
     return ast.typeParameters.some(visit);
   }
+
   if (SchemaAST.isArrays(ast)) {
     return ast.elements.some(visit) || ast.rest.some(visit);
   }
+
   if (SchemaAST.isObjects(ast)) {
     return (
       ast.propertySignatures.some((property) => visit(property.type)) ||
@@ -40,9 +43,11 @@ const someNestedAst = (
       )
     );
   }
+
   if (SchemaAST.isUnion(ast)) {
     return ast.types.some(visit);
   }
+
   if (SchemaAST.isSuspend(ast)) {
     try {
       return visit(ast.thunk());
@@ -50,6 +55,7 @@ const someNestedAst = (
       return true;
     }
   }
+
   return false;
 };
 
@@ -60,13 +66,16 @@ const reliesOnImplicitJsonFallback = (
   if (seen.has(ast)) {
     return false;
   }
+
   seen.add(ast);
+
   if (ast.encoding !== undefined) {
     return reliesOnImplicitJsonFallback(
       EffectArray.lastNonEmpty(ast.encoding).to,
       seen
     );
   }
+
   if (
     SchemaAST.isUnknown(ast) ||
     SchemaAST.isObjectKeyword(ast) ||
@@ -74,6 +83,7 @@ const reliesOnImplicitJsonFallback = (
   ) {
     return true;
   }
+
   return someNestedAst(ast, (child) =>
     reliesOnImplicitJsonFallback(child, seen)
   );
@@ -86,20 +96,26 @@ const isUnencodableAst = (
   if (seen.has(ast)) {
     return false;
   }
+
   seen.add(ast);
+
   if (hasRepresentation(ast, "effect/schema/Redacted")) {
     return true;
   }
+
   if (ast.encoding !== undefined) {
     const [firstLink] = ast.encoding;
+
     if (
       (isOpaqueDeclaration(ast) || SchemaAST.isUnknown(ast)) &&
       (SchemaAST.isUnknown(firstLink.to) || firstLink.to._tag === "Any")
     ) {
       return true;
     }
+
     return ast.encoding.some((link) => isUnencodableAst(link.to, seen));
   }
+
   return isUnencodableBodyAst(ast, seen);
 };
 
@@ -117,6 +133,7 @@ const isUnencodableBodyAst = (
   if (unencodableTags.has(ast._tag) || isOpaqueDeclaration(ast)) {
     return true;
   }
+
   if (SchemaAST.isLiteral(ast)) {
     return (
       !Predicate.isString(ast.literal) &&
@@ -124,12 +141,14 @@ const isUnencodableBodyAst = (
       !Predicate.isBoolean(ast.literal)
     );
   }
+
   if (SchemaAST.isArrays(ast)) {
     return (
       ast.elements.some((element) => isUnencodableAst(element, seen)) ||
       ast.rest.some((rest) => isUnencodableAst(rest, seen))
     );
   }
+
   if (SchemaAST.isObjects(ast)) {
     return (
       ast.propertySignatures.some(
@@ -144,12 +163,15 @@ const isUnencodableBodyAst = (
       )
     );
   }
+
   if (SchemaAST.isUnion(ast)) {
     return ast.types.some((member) => isUnencodableAst(member, seen));
   }
+
   if (SchemaAST.isSuspend(ast)) {
     return isUnencodableAst(ast.thunk(), seen);
   }
+
   return false;
 };
 
@@ -160,16 +182,20 @@ const containsRedactedAst = (
   if (seen.has(ast)) {
     return false;
   }
+
   seen.add(ast);
+
   if (hasRepresentation(ast, "effect/schema/Redacted")) {
     return true;
   }
+
   if (
     ast.encoding !== undefined &&
     ast.encoding.some((link) => containsRedactedAst(link.to, seen))
   ) {
     return true;
   }
+
   return someNestedAst(ast, (child) => containsRedactedAst(child, seen));
 };
 
@@ -214,8 +240,10 @@ export const deriveJsonCodec = (
   ) {
     throw unencodableSchema(path, view);
   }
+
   const derived = toJsonCodecSafe(schema, path, view);
   assertJsonEncodable(derived, path, view);
+
   return derived;
 };
 

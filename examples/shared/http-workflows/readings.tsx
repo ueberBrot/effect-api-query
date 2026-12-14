@@ -19,10 +19,12 @@ const ReadingCardView = ({ reading }: { readonly reading: Reading }) => {
   const counter = useRef<HTMLOutputElement>(null);
   useLayoutEffect(() => {
     renders.current += 1;
+
     if (counter.current !== null) {
       counter.current.textContent = String(renders.current);
     }
   });
+
   return (
     <li className="border-border border p-4">
       Reading {String(reading.id)}: {String(reading.value)} at{" "}
@@ -33,6 +35,7 @@ const ReadingCardView = ({ reading }: { readonly reading: Reading }) => {
     </li>
   );
 };
+
 const ReadingCard = memo(ReadingCardView);
 
 export const ReadingsExample = ({
@@ -42,6 +45,7 @@ export const ReadingsExample = ({
 }) => {
   const [sharing, setSharing] = useState(true);
   const [room, setRoom] = useState<typeof Room.Type>("lab");
+
   const read = useMemo(
     () =>
       configureUtils(application.http.readings.read, {
@@ -49,10 +53,12 @@ export const ReadingsExample = ({
       }),
     [application]
   );
+
   const input = useMemo(
     () => prepareInput(read, { query: { room } }),
     [read, room]
   );
+
   const rooms = useMemo(
     () =>
       createQueryFilter(
@@ -62,12 +68,14 @@ export const ReadingsExample = ({
       ),
     [application]
   );
+
   const query = useQuery(
     read.queryOptions({
       input,
       structuralSharing: sharing ? shareReadings : false,
     })
   );
+
   const mutation = useMutation(
     application.http.readings.change.mutationOptions({
       onSuccess: async (_saved, variables) => {
@@ -77,6 +85,7 @@ export const ReadingsExample = ({
       },
     })
   );
+
   return (
     <section className="grid gap-5">
       <p>

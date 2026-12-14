@@ -12,23 +12,28 @@ export const makeOperationAdmission = () => {
   return {
     tryAcquire(owner: string) {
       const count = counts.get(owner) ?? 0;
+
       if (
         active >= maxActiveOperations ||
         count >= maxActiveOperationsPerOwner
       ) {
         return false;
       }
+
       active += 1;
       counts.set(owner, count + 1);
+
       return true;
     },
     release(owner: string) {
       const count = counts.get(owner);
+
       if (count === 1) {
         counts.delete(owner);
       } else if (count !== undefined) {
         counts.set(owner, count - 1);
       }
+
       active -= 1;
     },
   };
@@ -41,8 +46,10 @@ export const retainRecentEntry = <A>(
 ) => {
   history.delete(key);
   history.set(key, value);
+
   if (history.size > maxRetainedOperations) {
     const oldest = history.keys().next();
+
     if (oldest.done !== true) {
       history.delete(oldest.value);
     }

@@ -22,6 +22,7 @@ import {
 
 const ReadJson = Rpc.make("json.read", { payload: { value: Schema.Json } });
 const jsonGroup = RpcGroup.make(ReadJson);
+
 const layoutGroup = RpcGroup.make(
   ReadJson,
   Rpc.make("json.events.watch", {
@@ -31,10 +32,12 @@ const layoutGroup = RpcGroup.make(
   }),
   Rpc.make("ping", { success: Schema.Void })
 );
+
 const keyUtils = createRpcQueryUtils(group, {
   client: makeUnusedRpcClient(group),
   keyPrefix: ["properties"],
 });
+
 const jsonUtils = createRpcQueryUtils(jsonGroup, {
   client: makeUnusedRpcClient(jsonGroup),
   keyPrefix: ["properties"],
@@ -57,13 +60,17 @@ const reverseKeys = (value: JsonValue): JsonValue => {
   if (Array.isArray(value)) {
     return value.map(reverseKeys);
   }
+
   if (Predicate.isObject(value)) {
     const entries: (readonly [string, JsonValue])[] = [];
+
     for (const [key, item] of Object.entries(value)) {
       entries.unshift([key, reverseKeys(item)]);
     }
+
     return Object.fromEntries(entries);
   }
+
   return value;
 };
 
@@ -71,8 +78,10 @@ const isCanonical = (value: JsonValue): boolean => {
   if (Array.isArray(value)) {
     return Object.isFrozen(value) && value.every(isCanonical);
   }
+
   if (Predicate.isObject(value)) {
     const keys = Object.keys(value);
+
     return (
       Object.isFrozen(value) &&
       keys.every(
@@ -81,6 +90,7 @@ const isCanonical = (value: JsonValue): boolean => {
       Object.values(value).every(isCanonical)
     );
   }
+
   return !Object.is(value, -0);
 };
 
@@ -103,23 +113,28 @@ describe("createRpcQueryUtils semantic key properties", () => {
       if (hasForbiddenKey(prefix) || hasForbiddenKey(value)) {
         return;
       }
+
       const utils = createRpcQueryUtils(layoutGroup, {
         client: makeUnusedRpcClient(layoutGroup),
         keyPrefix: prefix,
       });
+
       const registry = createContractHydrationRegistry(layoutGroup, {
         keyPrefix: prefix,
       });
+
       const input = { value };
       const [namespace] = utils.key();
       const root = [namespace, "rpc"];
       const read = [...root, "json", "read", null];
       const watch = [...root, "json", "events", "watch", null];
       const slot = { value: jsonRoundTrip(value) };
+
       const streamed = utils.json.events.watch.streamedKey({
         input,
         maxChunks: 3,
       });
+
       const entries = {
         query: utils.json.read.queryKey({ input }),
         infinite: utils.json.read.infiniteKey({ input }),
@@ -127,6 +142,7 @@ describe("createRpcQueryUtils semantic key properties", () => {
         streamed,
         ping: utils.ping.queryKey(),
       };
+
       expect({
         branch: utils.json.key(),
         nested: utils.json.events.key(),
@@ -164,9 +180,11 @@ describe("createRpcQueryUtils semantic key properties", () => {
 
       const queryClient = new QueryClient();
       const extra = [...entries.query, "extra"];
+
       for (const key of [...Object.values(entries), extra]) {
         queryClient.setQueryData(key, []);
       }
+
       const found = (filter: Parameters<QueryClient["isFetching"]>[0]) =>
         new Set(
           queryClient
@@ -174,6 +192,7 @@ describe("createRpcQueryUtils semantic key properties", () => {
             .findAll(filter)
             .map(({ queryHash }) => queryHash)
         );
+
       expect({
         hydrated: Object.entries(entries)
           .filter(([, key]) => registry.matches(key))
@@ -209,22 +228,29 @@ describe("createRpcQueryUtils semantic key properties", () => {
     },
     ({ left, other, relation }) => {
       type Payload = typeof left;
+
       const toggleDefault = ({ id, locale }: Payload): Payload =>
         locale === undefined ? { id, locale: "en" } : { id };
+
       const reorder = ({ id, locale }: Payload): Payload =>
         locale === undefined ? { id } : { locale, id };
+
       const right = {
         copy: { ...left },
         toggleDefault: toggleDefault(left),
         reorder: reorder(left),
         other,
       }[relation];
+
       const key = (input: Payload) =>
         hashKey(keyUtils.users.get.queryKey({ input }));
+
       const normalized = { id: left.id, locale: left.locale ?? "en" };
+
       const equal =
         left.id === right.id &&
         (left.locale ?? "en") === (right.locale ?? "en");
+
       expect({
         normalized: key(normalized) === key(left),
         other: key(left) === key(right),
@@ -242,13 +268,17 @@ describe("createRpcQueryUtils semantic key properties", () => {
         ).toMatchObject({
           code: "InvalidKeyValue",
         });
+
         return;
       }
+
       const key = readJsonKey(value);
       const payload = key.at(-1);
+
       if (!isJson(payload)) {
         throw new TypeError("Expected a JSON key payload");
       }
+
       expect({
         canonical: isCanonical(payload),
         reordered: JSON.stringify(readJsonKey(reverseKeys(value))),
@@ -270,14 +300,17 @@ describe("createRpcQueryUtils semantic key properties", () => {
           client: makeUnusedRpcClient(jsonGroup),
           keyPrefix,
         }).key();
+
       if (hasForbiddenKey(prefix)) {
         expect(() => root(prefix)).toThrow(
           expect.objectContaining<Partial<EffectRpcQueryConfigError>>({
             code: "InvalidKeyPrefix",
           })
         );
+
         return;
       }
+
       const [namespace] = root(prefix);
       const [first, ...rest] = prefix;
       expect({
@@ -299,15 +332,19 @@ describe("createRpcQueryUtils semantic keys", () => {
     () =>
       Effect.gen(function* shareHydratedCacheIdentity() {
         const client = yield* makeClient();
+
         const utils = createRpcQueryUtils(group, {
           client,
           keyPrefix: ["app", { z: 2, a: [1] }],
         });
+
         const options = utils.users.get.queryOptions({ input: { id: 1 } });
         const queryClient = new QueryClient();
+
         const user = yield* Effect.promise(
           async () => await queryClient.query(options)
         );
+
         expect(queryClient.getQueryData(options.queryKey)).toStrictEqual(user);
         queryClient.setQueryData(options.queryKey, {
           ...user,
@@ -322,10 +359,12 @@ describe("createRpcQueryUtils semantic keys", () => {
           queryClient.getQueryCache().findAll({ queryKey: utils.key() })
         ).toHaveLength(1);
         const hydrated = new QueryClient();
+
         // oxlint-disable-next-line typescript/no-unsafe-assignment, unicorn/prefer-structured-clone
         const wire: ReturnType<typeof dehydrate> = JSON.parse(
           JSON.stringify(dehydrate(queryClient))
         );
+
         hydrate(hydrated, wire);
         expect(hydrated.getQueryData(options.queryKey)).toStrictEqual({
           ...user,
@@ -340,6 +379,7 @@ describe("createRpcQueryUtils semantic keys", () => {
         nested: { value: 1 },
         numbers: [-0],
       };
+
       const keyPrefix = ["app", mutableNamespace] as const;
       const client = yield* makeClient();
       const utils = createRpcQueryUtils(group, { client, keyPrefix });
@@ -360,6 +400,7 @@ describe("createRpcQueryUtils semantic keys", () => {
     () =>
       Effect.gen(function* buildPrefixMatchableKeys() {
         const client = yield* makeClient();
+
         const utils = createRpcQueryUtils(group, {
           client,
           keyPrefix: ["tenant", 42] as const,
@@ -411,6 +452,7 @@ describe("createRpcQueryUtils semantic keys", () => {
     () =>
       Effect.gen(function* buildImmutableInfiniteKeys() {
         const client = yield* makeClient();
+
         const utils = createRpcQueryUtils(group, {
           client,
           keyPrefix: ["tenant", 42] as const,
@@ -430,12 +472,14 @@ describe("createRpcQueryUtils semantic keys", () => {
         expect(infiniteKey).toStrictEqual(
           utils.users.get.infiniteKey({ input: { id: 1, locale: "en" } })
         );
+
         for (const otherView of [
           utils.users.get.queryKey({ input: { id: 1 } }),
           utils.users.get.mutationKey(),
         ]) {
           expect(infiniteKey).not.toStrictEqual(otherView);
         }
+
         expect({
           key: Object.isFrozen(infiniteKey),
           payload: Object.isFrozen(infiniteKey.at(-1)),
@@ -465,6 +509,7 @@ describe("createRpcQueryUtils semantic keys", () => {
         const Struct = Rpc.make("shapes.struct", {
           payload: { id: Schema.Finite, name: Schema.String },
         });
+
         const Defaulted = Rpc.make("shapes.defaulted", {
           payload: {
             id: Schema.Finite,
@@ -474,11 +519,14 @@ describe("createRpcQueryUtils semantic keys", () => {
             ),
           },
         });
+
         const Transformed = Rpc.make("shapes.transformed", {
           payload: Schema.Struct({ id: Schema.FiniteFromString }),
         });
+
         const Class = Rpc.make("shapes.class", { payload: ClassPayload });
         const Void = Rpc.make("shapes.void");
+
         const payloadGroup = RpcGroup.make(
           Struct,
           Defaulted,
@@ -486,6 +534,7 @@ describe("createRpcQueryUtils semantic keys", () => {
           Class,
           Void
         );
+
         const client = yield* makeRpcTestClient(payloadGroup, {
           "shapes.class": () => Effect.void,
           "shapes.defaulted": () => Effect.void,
@@ -493,6 +542,7 @@ describe("createRpcQueryUtils semantic keys", () => {
           "shapes.transformed": () => Effect.void,
           "shapes.void": () => Effect.void,
         });
+
         const utils = createRpcQueryUtils(payloadGroup, {
           client,
           keyPrefix: ["app"] as const,
@@ -539,14 +589,18 @@ describe("createRpcQueryUtils semantic keys", () => {
             a: Schema.String,
           },
         });
+
         const nestedGroup = RpcGroup.make(Nested);
+
         const client = yield* makeRpcTestClient(nestedGroup, {
           "nested.read": () => Effect.void,
         });
+
         const utils = createRpcQueryUtils(nestedGroup, {
           client,
           keyPrefix: ["app"] as const,
         });
+
         const input = { z: "last", details: { z: 2, a: 1 }, a: "first" };
 
         const key = utils.nested.read.queryKey({ input });
@@ -554,12 +608,14 @@ describe("createRpcQueryUtils semantic keys", () => {
         input.a = "changed";
 
         const canonical = key.at(-1);
+
         if (
           !Predicate.isObject(canonical) ||
           !Predicate.isObject(canonical["details"])
         ) {
           throw new TypeError("Expected canonical nested payload objects");
         }
+
         expect(Object.keys(canonical)).toStrictEqual(["a", "details", "z"]);
         expect(Object.keys(canonical["details"])).toStrictEqual(["a", "z"]);
         expect(canonical).toStrictEqual({
@@ -580,19 +636,25 @@ describe("createRpcQueryUtils semantic keys", () => {
     () =>
       Effect.gen(function* rejectNonJsonKeyValues() {
         let executions = 0;
+
         const Invalid = Rpc.make("invalid.read", {
           payload: Schema.Struct({ value: Schema.Unknown }),
         });
+
         const invalidGroup = RpcGroup.make(Invalid);
+
         const client = yield* makeRpcTestClient(invalidGroup, {
           "invalid.read": () => {
             executions += 1;
+
             return Effect.void;
           },
         });
+
         interface Cycle {
           self?: Cycle;
         }
+
         const cycle: Cycle = {};
         cycle.self = cycle;
         const sparse = ["removed", "present"];
@@ -602,6 +664,7 @@ describe("createRpcQueryUtils semantic keys", () => {
         const inheritedArrayPrototype = { 0: "inherited" };
         Object.setPrototypeOf(inheritedArrayPrototype, Array.prototype);
         Object.setPrototypeOf(inheritedSparse, inheritedArrayPrototype);
+
         const invalidValues: readonly unknown[] = [
           undefined,
           Number.NaN,
@@ -616,6 +679,7 @@ describe("createRpcQueryUtils semantic keys", () => {
           new Date(0),
           new Map(),
         ];
+
         const utils = createRpcQueryUtils(invalidGroup, {
           client,
           keyPrefix: ["app"] as const,
@@ -625,16 +689,19 @@ describe("createRpcQueryUtils semantic keys", () => {
           const error = captureThrown(EffectRpcQueryKeyError, () =>
             utils.invalid.read.queryKey({ input: { value: invalidValue } })
           );
+
           expect(error).toMatchObject({
             _tag: "EffectRpcQueryKeyError",
             code: "InvalidKeyValue",
             rpcTag: "invalid.read",
           });
           expect(error.cause).toBeInstanceOf(TypeError);
+
           for (const property of ["encoded", "input", "payload", "value"]) {
             expect(error).not.toHaveProperty(property);
           }
         }
+
         expect(executions).toBe(0);
       })
   );
@@ -646,7 +713,9 @@ describe("createRpcQueryUtils semantic keys", () => {
         const Construction = Rpc.make("errors.construction", {
           payload: { secret: Schema.Literal("expected") },
         });
+
         const encodingFailure = new Error("encoding failed");
+
         const FailingEncoding = Schema.String.pipe(
           Schema.decodeTo(
             Schema.String,
@@ -658,14 +727,18 @@ describe("createRpcQueryUtils semantic keys", () => {
             })
           )
         );
+
         const Encoding = Rpc.make("errors.encoding", {
           payload: FailingEncoding,
         });
+
         const errors = RpcGroup.make(Construction, Encoding);
+
         const client = yield* makeRpcTestClient(errors, {
           "errors.construction": () => Effect.void,
           "errors.encoding": () => Effect.void,
         });
+
         const utils = createRpcQueryUtils(errors, {
           client,
           keyPrefix: ["app"] as const,
@@ -679,12 +752,14 @@ describe("createRpcQueryUtils semantic keys", () => {
             },
           })
         );
+
         expect(construction).toMatchObject({
           code: "PayloadConstructionFailed",
           rpcTag: "errors.construction",
         });
         expect(construction.cause).toBeDefined();
         expect(construction.message).not.toContain("do-not-retain");
+
         for (const property of ["input", "payload"]) {
           expect(construction).not.toHaveProperty(property);
         }
@@ -692,17 +767,21 @@ describe("createRpcQueryUtils semantic keys", () => {
         const encoding = captureThrown(EffectRpcQueryKeyError, () =>
           utils.errors.encoding.queryKey({ input: "safe-value" })
         );
+
         expect(encoding).toMatchObject({
           code: "PayloadEncodingFailed",
           rpcTag: "errors.encoding",
         });
+
         if (
           !(encoding.cause instanceof Error) ||
           !Cause.isCause(encoding.cause.cause)
         ) {
           throw new Error("Expected the upstream schema failure Cause");
         }
+
         expect(Cause.squash(encoding.cause.cause)).toBe(encodingFailure);
+
         for (const property of ["encoded", "payload"]) {
           expect(encoding).not.toHaveProperty(property);
         }

@@ -43,26 +43,29 @@ import type {
   utilityPaths,
   ViewQueryKey,
 } from "../core/types";
-import type {
-  EffectHttpApiQueryConfigError,
-  EffectHttpApiQueryEmptyStreamError,
-  EffectHttpApiQueryError,
-} from "./errors";
+import type { EffectHttpApiQueryConfigError } from "./config-error";
+import type { EffectHttpApiQueryEmptyStreamError } from "./empty-stream-error";
+import type { EffectHttpApiQueryError } from "./errors";
 
 export type Groups<Api extends HttpApi.Constraint> =
   Api extends HttpApi.HttpApi<infer _Id, infer Group> ? Group : never;
+
 export type ApiIdentifier<Api extends HttpApi.Constraint> =
   Api extends HttpApi.HttpApi<infer Id, infer _Group> ? Id : never;
+
 export type Endpoints<Group> = Extract<
   HttpApiGroup.Endpoints<Group>,
   HttpApiEndpoint.ConstraintRequest
 >;
+
 export type SuccessSchema<Endpoint extends HttpApiEndpoint.ConstraintRequest> =
   [Endpoint["~Success"]] extends [never]
     ? typeof HttpApiSchema.NoContent
     : Endpoint["~Success"];
+
 export type ResponseBody<S> =
   S extends HttpApiSchema.WithHeaders<infer Body, Schema.Top> ? Body : S;
+
 export type MultipartPayload =
   | Brand.Brand<HttpApiSchema.MultipartTypeId>
   | Brand.Brand<HttpApiSchema.MultipartStreamTypeId>;
@@ -168,10 +171,13 @@ export type Request<Endpoint extends HttpApiEndpoint.ConstraintRequest> =
 
 export type Success<Endpoint extends HttpApiEndpoint.ConstraintRequest> =
   HttpApiClient.SuccessType<SuccessSchema<Endpoint>>;
+
 export type Failure<ClientError> = EffectHttpApiQueryError<ClientError>;
+
 export type Member<Value, Key extends PropertyKey> = Key extends keyof Value
   ? Value[Key]
   : never;
+
 export type ClientGroup<Group, Client> = Group extends {
   readonly topLevel: true;
 }
@@ -184,9 +190,7 @@ export type SeenMethod<
   Method,
   Seen extends readonly unknown[],
 > = Seen extends readonly [infer First, ...infer Rest]
-  ? (<Value>() => Value extends Method ? 1 : 2) extends <
-      Value,
-    >() => Value extends First ? 1 : 2
+  ? Types.Equals<Method, First> extends true
     ? true
     : SeenMethod<Method, Rest>
   : false;
@@ -207,6 +211,7 @@ export type MethodSignatures<
           [...Seen, (...args: Args) => Result]
         >
   : never;
+
 export type MethodResult<
   Method,
   Endpoint extends HttpApiEndpoint.ConstraintRequest,
@@ -227,6 +232,7 @@ export type MethodResult<
         : Result
       : Result
     : Result;
+
 export type HttpSseDecoderOptions = Sse.DecodeOptions & {
   readonly maxEventSize: number;
   readonly dispatchEmptyNamedEvents: boolean;
@@ -277,6 +283,7 @@ export type NarrowedDecodedEffect<Method, Dispatched, Mode> = Method extends (
       : never
     : never
   : never;
+
 export type StandardEndpointError<
   Endpoint extends HttpApiEndpoint.ConstraintRequest,
   E,
@@ -343,6 +350,7 @@ export type AdditionalMethodSignatures<
         : MethodSignatures<Additional, Endpoint>
       : never
     : never;
+
 export type ResolveMethodEffects<
   Method,
   Endpoint extends HttpApiEndpoint.ConstraintRequest,
@@ -372,6 +380,7 @@ export type MethodServices<
   StandardMethodParts<Method, Endpoint> extends readonly [infer _E, infer R]
     ? R
     : ExecutionServices<ResolveMethodEffects<Method, Endpoint>[number]>;
+
 export type ExposedClientServices<Api extends HttpApi.Constraint, Client> =
   SupportedGroups<Api> extends infer Group
     ? Group extends HttpApiGroup.Constraint
@@ -392,10 +401,12 @@ export type ExposedClientServices<Api extends HttpApi.Constraint, Client> =
         : never
       : never
     : never;
+
 export type Root<
   Api extends HttpApi.Constraint,
   Prefix extends readonly JsonValue[],
 > = UtilityRootKey<Prefix, HttpKeyNamespace<ApiIdentifier<Api>>>;
+
 export type ConcreteKey<
   Endpoint extends HttpApiEndpoint.ConstraintRequest,
   Key extends readonly JsonValue[],
@@ -406,6 +417,7 @@ export type ConcreteKey<
   QueryData<Success<Endpoint>>,
   Failure<ClientError>
 >;
+
 export type QueryBuilder<
   Endpoint extends HttpApiEndpoint.ConstraintRequest,
   Key extends readonly JsonValue[],
@@ -821,6 +833,7 @@ export type InputEndpoints<Group> =
         : never
       : never
     : never;
+
 export type EncodingServices<
   Endpoint extends HttpApiEndpoint.ConstraintRequest,
 > =
@@ -828,16 +841,19 @@ export type EncodingServices<
   | Endpoint["~Query"]["EncodingServices"]
   | Endpoint["~Payload"]["EncodingServices"]
   | Endpoint["~Headers"]["EncodingServices"];
+
 export type IsUnion<Value, Whole = Value> = Value extends Whole
   ? [Whole] extends [Value]
     ? false
     : true
   : never;
+
 export type PayloadSchemas<S> = S extends {
   readonly schema: infer Inner extends Schema.Constraint;
 }
   ? Inner
   : S;
+
 export type RequiredEncodersFrom<Eligible> = Eligible extends infer Endpoint
   ? Endpoint extends HttpApiEndpoint.ConstraintRequest
     ? [EncodingServices<Endpoint>] extends [never]
@@ -854,9 +870,11 @@ export type RequiredEncodersFrom<Eligible> = Eligible extends infer Endpoint
       : Endpoint
     : never
   : never;
+
 export type RequiredEncoders<Group> = RequiredEncodersFrom<
   InputEndpoints<Group>
 >;
+
 export type GroupEncoders<Group> =
   InputEndpoints<Group> extends infer Eligible extends
     HttpApiEndpoint.ConstraintRequest
@@ -877,6 +895,7 @@ export type GroupEncoders<Group> =
         }
       : never
     : never;
+
 export type EncoderGroups<Api extends HttpApi.Constraint> =
   SupportedGroups<Api> extends infer Group
     ? Group extends HttpApiGroup.Constraint
@@ -885,6 +904,7 @@ export type EncoderGroups<Api extends HttpApi.Constraint> =
         : Group
       : never
     : never;
+
 export type RequiredEncoderGroupsFrom<EligibleGroups> =
   EligibleGroups extends infer Group
     ? Group extends HttpApiGroup.Constraint
@@ -893,6 +913,7 @@ export type RequiredEncoderGroupsFrom<EligibleGroups> =
         : Group
       : never
     : never;
+
 export type EncodersFrom<EligibleGroups, RequiredGroups> = ([
   RequiredGroups,
 ] extends [never]
@@ -914,6 +935,7 @@ export type EncodersFrom<EligibleGroups, RequiredGroups> = ([
         > as Group["identifier"]
   ]?: GroupEncoders<Group>;
 };
+
 export type EncoderOption<Api extends HttpApi.Constraint> =
   EncoderGroups<Api> extends infer Eligible
     ? RequiredEncoderGroupsFrom<Eligible> extends infer Required
@@ -924,6 +946,7 @@ export type EncoderOption<Api extends HttpApi.Constraint> =
         >
       : never
     : never;
+
 export type StreamServices<Value> =
   Value extends HttpApiSchema.withHeaders<infer Body, infer _Headers>
     ? StreamServices<Body>
@@ -946,6 +969,7 @@ export type ClientServices<Api extends HttpApi.Constraint, Client> =
         | HttpApiEndpoint.ErrorServicesDecode<SupportedEndpoints>
         | ExposedClientServices<Api, Client>
     : never;
+
 export type RunnerOption<
   Api extends HttpApi.Constraint,
   Client,

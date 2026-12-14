@@ -31,9 +31,11 @@ describe("TanStack Start server rendering", () => {
     if (serverScope === undefined) {
       throw new Error("Server scope was not initialized");
     }
+
     const server = await Effect.runPromise(
       startExampleRpcServer().pipe(Scope.provide(serverScope))
     );
+
     const router = await createTanStackStartRouter({
       history: createMemoryHistory({ initialEntries: ["/"] }),
       rpcUrl: server.rpcUrl,
@@ -98,9 +100,11 @@ describe("TanStack Start server rendering", () => {
     if (serverScope === undefined) {
       throw new Error("Server scope was not initialized");
     }
+
     const server = await Effect.runPromise(
       startExampleRpcServer().pipe(Scope.provide(serverScope))
     );
+
     const router = await createTanStackStartRouter({
       history: createMemoryHistory({ initialEntries: ["/http"] }),
       rpcUrl: server.rpcUrl,
@@ -151,23 +155,30 @@ describe("TanStack Start server rendering", () => {
         success: Schema.String,
         stream: true,
       });
+
       const group = RpcGroup.make(Watch);
       const finalized = Deferred.makeUnsafe<boolean>();
+
       const source = Stream.make("snapshot").pipe(
         Stream.concat(Stream.fromEffect(Effect.never)),
         Stream.ensuring(Deferred.succeed(finalized, true).pipe(Effect.asVoid))
       );
+
       type FlatClient = RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>>;
+
       // @ts-expect-error The fake flat client implements only the stream calls this test makes.
       const client: FlatClient = () => source;
       const queryClient = new QueryClient();
+
       const options = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["start"] as const,
       }).diagnostics.watch.streamedOptions({ maxChunks: "unbounded" });
+
       if (cached) {
         queryClient.setQueryData(options.queryKey, ["previous"]);
       }
+
       const subscriptions = trackSnapshotSubscriptions(queryClient);
       const capture = subscriptions.capture();
 
@@ -176,6 +187,7 @@ describe("TanStack Start server rendering", () => {
           mode: "fresh",
           timeoutMs: 1000,
         };
+
         const snapshot = await captureStreamSnapshot(
           queryClient,
           options,
@@ -210,30 +222,37 @@ describe("TanStack Start server rendering", () => {
     const group = RpcGroup.make(Watch);
     const started = Deferred.makeUnsafe<boolean>();
     const finalized = Deferred.makeUnsafe<boolean>();
+
     const source = Stream.fromEffect(
       Deferred.succeed(started, true).pipe(Effect.andThen(Effect.never))
     ).pipe(
       Stream.ensuring(Deferred.succeed(finalized, true).pipe(Effect.asVoid))
     );
+
     type FlatClient = RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>>;
+
     // @ts-expect-error The fake flat client implements only the stream calls this test makes.
     const client: FlatClient = () => source;
     const queryClient = new QueryClient();
+
     const options = createRpcQueryUtils(group, {
       client,
       keyPrefix: ["cancel-snapshot"],
     }).watch.streamedOptions({ maxChunks: "unbounded" });
+
     const subscriptions = trackSnapshotSubscriptions(queryClient);
     const capture = subscriptions.capture();
 
     try {
       const snapshot = fetchStreamSnapshot(queryClient, options);
+
       const rejected = (async () => {
         await expect(snapshot).rejects.toMatchObject({
           message: "CancelledError",
           revert: true,
         });
       })();
+
       await Effect.runPromise(Deferred.await(started));
       expect(capture.unsubscribe).not.toHaveBeenCalled();
       await queryClient.cancelQueries({
@@ -266,18 +285,23 @@ describe("TanStack Start server rendering", () => {
     const Watch = Rpc.make("watch", { success: Schema.String, stream: true });
     const group = RpcGroup.make(Watch);
     const finalized = Deferred.makeUnsafe<boolean>();
+
     const source = Stream.make("recovered").pipe(
       Stream.concat(Stream.fromEffect(Effect.never)),
       Stream.ensuring(Deferred.succeed(finalized, true).pipe(Effect.asVoid))
     );
+
     type FlatClient = RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>>;
+
     // @ts-expect-error The fake flat client implements only the stream calls this test makes.
     const client: FlatClient = () => source;
     const queryClient = new QueryClient();
+
     const options = createRpcQueryUtils(group, {
       client,
       keyPrefix: ["recover-snapshot"],
     }).watch.streamedOptions({ maxChunks: "unbounded" });
+
     const failure = new Error("first request failed");
     const subscriptions = trackSnapshotSubscriptions(queryClient);
     const failedCapture = subscriptions.capture();
@@ -291,11 +315,13 @@ describe("TanStack Start server rendering", () => {
           },
         })
       ).rejects.toBe(failure);
+
       const failedSettlement = {
         fetchStatus: queryClient.getQueryState(options.queryKey)?.fetchStatus,
         fetching: queryClient.isFetching(),
         unsubscribeCount: failedCapture.unsubscribe.mock.calls.length,
       };
+
       failedCapture.callback.mockClear();
       await queryClient.invalidateQueries({
         queryKey: options.queryKey,

@@ -90,10 +90,13 @@ const unusedLayer = RpcClient.layerProtocolHttp({
 describe("Layer-owned utility trees", () => {
   it("runs RPC queries, streams, mutations, and direct calls from a Layer", async () => {
     await using server = makeServer();
+
     const rpc = createRpcQueryUtils(usersRpc, {
       layer: server.rpc,
     });
+
     const queryClient = new QueryClient();
+
     try {
       await expect(
         queryClient.query(rpc.users.get.queryOptions({ input: { id: 1 } }))
@@ -103,10 +106,12 @@ describe("Layer-owned utility trees", () => {
           rpc.users.count.streamedOptions({ maxChunks: "unbounded" })
         )
       ).resolves.toStrictEqual([1, 2, 3]);
+
       const rename = new MutationObserver(
         queryClient,
         rpc.users.rename.mutationOptions()
       );
+
       await expect(
         rename.mutate({ id: 2, name: "Lin" })
       ).resolves.toStrictEqual({
@@ -130,10 +135,13 @@ describe("Layer-owned utility trees", () => {
 
   it("keeps declared RPC failures in the execution error", async () => {
     await using server = makeServer();
+
     const rpc = createRpcQueryUtils(usersRpc, {
       layer: server.rpc,
     });
+
     const queryClient = new QueryClient();
+
     try {
       const error = await captureFailure(
         queryClient.query({
@@ -141,6 +149,7 @@ describe("Layer-owned utility trees", () => {
           retry: false,
         })
       );
+
       const cause = getExecutionCause(error);
       expect(cause && Cause.findErrorOption(cause)).toMatchObject({
         value: { _tag: "Missing", id: 404 },
@@ -153,15 +162,18 @@ describe("Layer-owned utility trees", () => {
   it("builds the Layer on first use and releases it on dispose", async () => {
     const events: string[] = [];
     await using server = makeServer();
+
     const tracked = Layer.effectDiscard(
       Effect.acquireRelease(
         Effect.sync(() => events.push("acquire")),
         () => Effect.sync(() => events.push("release"))
       )
     );
+
     const rpc = createRpcQueryUtils(usersRpc, {
       layer: Layer.merge(server.rpc, tracked),
     });
+
     expect(events).toStrictEqual([]);
     await rpc.users.get.call({ input: { id: 1 } });
     await rpc.users.get.call({ input: { id: 2 } });
@@ -175,15 +187,18 @@ describe("Layer-owned utility trees", () => {
 
   it("reports Layer construction failures as execution failures", async () => {
     await using server = makeServer();
+
     const rpc = createRpcQueryUtils(usersRpc, {
       layer: Layer.merge(
         server.rpc,
         Layer.effectDiscard(Effect.fail("unavailable" as const))
       ),
     });
+
     const error = await captureFailure(
       rpc.users.get.call({ input: { id: 1 } })
     );
+
     const cause = getExecutionCause(error);
     expect(cause && Cause.findErrorOption(cause)).toMatchObject({
       value: "unavailable",
@@ -193,11 +208,14 @@ describe("Layer-owned utility trees", () => {
 
   it("runs HTTP queries from a Layer and base URL", async () => {
     await using server = makeServer();
+
     const http = createHttpApiQueryUtils(usersApi, {
       baseUrl: "http://test.local",
       layer: server.http,
     });
+
     const queryClient = new QueryClient();
+
     try {
       await expect(
         queryClient.query(
@@ -215,11 +233,13 @@ describe("Layer-owned utility trees", () => {
 
   it("sends declared security credentials from layerClientSecurity", async () => {
     const authorization: (string | null)[] = [];
+
     const http = createHttpApiQueryUtils(AccountApi, {
       baseUrl: "http://test.local",
       layer: Layer.merge(
         fetchLayer(async (request) => {
           authorization.push(request.headers.get("authorization"));
+
           return await Promise.resolve(Response.json({ name: "Ada" }));
         }),
         HttpApiMiddleware.layerClientSecurity(
@@ -229,6 +249,7 @@ describe("Layer-owned utility trees", () => {
         )
       ),
     });
+
     try {
       await expect(http.me.get.call()).resolves.toStrictEqual({ name: "Ada" });
       expect(authorization).toStrictEqual(["Bearer token-1"]);
@@ -247,21 +268,26 @@ describe("Layer-owned utility trees", () => {
   it("disposes a tree when an await using scope exits", async () => {
     const events: string[] = [];
     await using server = makeServer();
+
     const tracked = Layer.effectDiscard(
       Effect.acquireRelease(
         Effect.sync(() => events.push("acquire")),
         () => Effect.sync(() => events.push("release"))
       )
     );
+
     const read = async () => {
       await using rpc = createRpcQueryUtils(usersRpc, {
         layer: Layer.merge(server.rpc, tracked),
       });
+
       await using configured = configureUtils(rpc, {
         query: { staleTime: 10 },
       });
+
       return await configured.users.get.call({ input: { id: 1 } });
     };
+
     await expect(read()).resolves.toStrictEqual({ id: 1, name: "Ada" });
     expect(events).toStrictEqual(["acquire", "release"]);
   });
@@ -286,19 +312,24 @@ describe("Layer-owned utility trees", () => {
   it("rebuilds the Layer after a failed build", async () => {
     await using server = makeServer();
     let builds = 0;
+
     const flaky = Layer.effectDiscard(
       Effect.suspend(() => {
         builds += 1;
+
         return builds === 1 ? Effect.fail("transient" as const) : Effect.void;
       })
     );
+
     const rpc = createRpcQueryUtils(usersRpc, {
       layer: Layer.merge(server.rpc, flaky),
     });
+
     try {
       const error = await captureFailure(
         rpc.users.get.call({ input: { id: 1 } })
       );
+
       expect(getExecutionCause(error)).toBeDefined();
       await expect(
         rpc.users.get.call({ input: { id: 2 } })
@@ -314,22 +345,28 @@ describe("Layer-owned utility trees", () => {
     let builds = 0;
     const started = Deferred.makeUnsafe<boolean>();
     const gate = Deferred.makeUnsafe<boolean>();
+
     const slow = Layer.effectDiscard(
       Effect.suspend(() => {
         builds += 1;
+
         return Deferred.succeed(started, true).pipe(
           Effect.andThen(Deferred.await(gate))
         );
       })
     );
+
     const rpc = createRpcQueryUtils(usersRpc, {
       layer: Layer.merge(server.rpc, slow),
     });
+
     try {
       const controller = new AbortController();
+
       const aborted = captureFailure(
         rpc.users.get.call({ input: { id: 1 }, signal: controller.signal })
       );
+
       await Effect.runPromise(Deferred.await(started));
       controller.abort();
       await expect(aborted).resolves.toBeDefined();
@@ -345,6 +382,7 @@ describe("Layer-owned utility trees", () => {
   it("releases an in-flight build on dispose", async () => {
     const events: string[] = [];
     const started = Deferred.makeUnsafe<boolean>();
+
     const stalled = Layer.effectDiscard(
       Effect.acquireRelease(
         Effect.sync(() => events.push("acquire")),
@@ -354,32 +392,40 @@ describe("Layer-owned utility trees", () => {
         Effect.andThen(Effect.never)
       )
     );
+
     await using server = makeServer();
+
     const rpc = createRpcQueryUtils(usersRpc, {
       layer: Layer.merge(server.rpc, stalled),
     });
+
     const pending = captureFailure(rpc.users.get.call({ input: { id: 1 } }));
     await Effect.runPromise(Deferred.await(started));
     await rpc.dispose();
     expect(events).toStrictEqual(["acquire", "release"]);
     await expect(pending).resolves.toBeDefined();
+
     const after = await captureFailure(
       rpc.users.get.call({ input: { id: 2 } })
     );
+
     expect(dieDefect(after)).toMatchObject({ code: "UtilsDisposed" });
   });
 
   it("builds the Layer once for concurrent first requests", async () => {
     await using server = makeServer();
     let builds = 0;
+
     const counted = Layer.effectDiscard(
       Effect.sync(() => {
         builds += 1;
       })
     );
+
     const rpc = createRpcQueryUtils(usersRpc, {
       layer: Layer.merge(server.rpc, counted),
     });
+
     try {
       await Promise.all([
         rpc.users.get.call({ input: { id: 1 } }),
@@ -394,15 +440,19 @@ describe("Layer-owned utility trees", () => {
 
   it("fails requests after dispose with UtilsDisposed", async () => {
     await using server = makeServer();
+
     const used = createRpcQueryUtils(usersRpc, {
       layer: server.rpc,
     });
+
     const unused = createRpcQueryUtils(usersRpc, {
       layer: server.rpc,
     });
+
     await used.users.get.call({ input: { id: 1 } });
     await used.dispose();
     await unused.dispose();
+
     const defects = await Promise.all(
       [used, unused].map(async (tree) =>
         dieDefect(
@@ -410,6 +460,7 @@ describe("Layer-owned utility trees", () => {
         )
       )
     );
+
     for (const defect of defects) {
       expect(defect).toBeInstanceOf(EffectRpcQueryConfigError);
       expect(defect).toHaveProperty("code", "UtilsDisposed");
@@ -419,20 +470,25 @@ describe("Layer-owned utility trees", () => {
   it("rebuilds the HTTP Layer after a failed build", async () => {
     await using server = makeServer();
     let builds = 0;
+
     const flaky = Layer.effectDiscard(
       Effect.suspend(() => {
         builds += 1;
+
         return builds === 1 ? Effect.fail("transient" as const) : Effect.void;
       })
     );
+
     const http = createHttpApiQueryUtils(usersApi, {
       baseUrl: "http://test.local",
       layer: Layer.merge(server.http, flaky),
     });
+
     try {
       const error = await captureFailure(
         http.users.get.call({ input: { params: { id: 1 } } })
       );
+
       const cause = getExecutionCause(error);
       expect(cause && Cause.findErrorOption(cause)).toMatchObject({
         value: "transient",
@@ -449,15 +505,18 @@ describe("Layer-owned utility trees", () => {
   it("builds the HTTP Layer once for concurrent first requests", async () => {
     await using server = makeServer();
     let builds = 0;
+
     const counted = Layer.effectDiscard(
       Effect.sync(() => {
         builds += 1;
       })
     );
+
     const http = createHttpApiQueryUtils(usersApi, {
       baseUrl: "http://test.local",
       layer: Layer.merge(server.http, counted),
     });
+
     try {
       await expect(
         Promise.all(
@@ -479,17 +538,21 @@ describe("Layer-owned utility trees", () => {
 
   it("fails HTTP requests after dispose with UtilsDisposed", async () => {
     await using server = makeServer();
+
     const used = createHttpApiQueryUtils(usersApi, {
       baseUrl: "http://test.local",
       layer: server.http,
     });
+
     const unused = createHttpApiQueryUtils(usersApi, {
       baseUrl: "http://test.local",
       layer: server.http,
     });
+
     await used.users.get.call({ input: { params: { id: 1 } } });
     await used.dispose();
     await unused.dispose();
+
     const defects = await Promise.all(
       [used, unused].map(async (tree) =>
         dieDefect(
@@ -499,6 +562,7 @@ describe("Layer-owned utility trees", () => {
         )
       )
     );
+
     for (const defect of defects) {
       expect(defect).toBeInstanceOf(EffectHttpApiQueryConfigError);
       expect(defect).toHaveProperty("code", "UtilsDisposed");
@@ -511,9 +575,11 @@ describe("Layer-owned utility trees", () => {
       // @ts-expect-error The Layer must provide RpcClient.Protocol.
       layer: Layer.empty,
     });
+
     const defect = dieDefect(
       await captureFailure(rpc.users.get.call({ input: { id: 1 } }))
     );
+
     expect(defect).toBeInstanceOf(EffectRpcQueryConfigError);
     expect(defect).toHaveProperty("code", "InvalidRpcClient");
     await rpc.dispose();
@@ -524,11 +590,13 @@ describe("Layer-owned utility trees", () => {
       // @ts-expect-error The Layer must provide HttpClient.HttpClient.
       layer: Layer.empty,
     });
+
     const defect = dieDefect(
       await captureFailure(
         http.users.get.call({ input: { params: { id: 1 } } })
       )
     );
+
     expect(defect).toBeInstanceOf(EffectHttpApiQueryConfigError);
     expect(defect).toHaveProperty("code", "InvalidHttpClient");
     await http.dispose();
@@ -536,12 +604,14 @@ describe("Layer-owned utility trees", () => {
 
   it("applies transformClient to the HTTP client", async () => {
     await using server = makeServer();
+
     const http = createHttpApiQueryUtils(usersApi, {
       layer: server.http,
       transformClient: HttpClient.mapRequest(
         HttpClientRequest.prependUrl("http://test.local")
       ),
     });
+
     try {
       await expect(
         http.users.get.call({ input: { params: { id: 5 } } })
@@ -553,12 +623,15 @@ describe("Layer-owned utility trees", () => {
 
   it("runs a tracked Layer-owned tree inside a query owner", async () => {
     await using server = makeServer();
+
     const rpc = createRpcQueryUtils(usersRpc, {
       layer: server.rpc,
     });
+
     const owner = await acquireQueryOwner(
       async (setup) => await Promise.resolve(setup.trackUtils(rpc))
     );
+
     try {
       await expect(
         owner.queryClient.query(

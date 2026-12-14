@@ -11,9 +11,11 @@ export const readWorkflow = (
       "utf-8"
     )
   );
+
   if (workflow.errors.length > 0) {
     throw new AggregateError(workflow.errors, `Invalid workflow ${name}`);
   }
+
   return workflow;
 };
 
@@ -22,9 +24,11 @@ export const workflowSteps = (
   job: string
 ) => {
   const steps = workflow.getIn(["jobs", job, "steps"], true);
+
   if (!isSeq(steps)) {
     throw new Error(`Missing workflow steps for ${job}`);
   }
+
   return steps.items
     .map((step) => (isAlias(step) ? step.resolve(workflow) : step))
     .filter(isMap);
@@ -36,5 +40,6 @@ export const workflowValue = (
 ) => {
   const node = workflow.getIn(fields, true);
   const value: unknown = isNode(node) ? node.toJSON() : node;
+
   return value;
 };

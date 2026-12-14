@@ -24,6 +24,7 @@ describe("React consumers at the application owner boundary", () => {
       await using server = await startScoped(startExampleRpcServer());
       let previous: ViteReactApplication | undefined;
       let current: ViteReactApplication | undefined;
+
       try {
         const session = await openOperationSession(server.url);
         previous = await startViteReactApplication({
@@ -38,15 +39,19 @@ describe("React consumers at the application owner boundary", () => {
         await expect(
           within(first).findByText("Server state: running")
         ).resolves.toBeDefined();
+
         const [status] = previous.queryClient
           .getQueriesData<CommandStatus | null>({
             queryKey: previous.rpcQuery.commands.status.key(),
           })
           .map(([, data]) => data);
+
         expect(status?.operationId).toBeDefined();
+
         if (status === undefined || status === null) {
           throw new Error("Expected the started command status");
         }
+
         current = await startViteReactApplication({
           rpcUrl: server.rpcUrl,
           fetch: session.fetch,

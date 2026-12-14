@@ -1,5 +1,6 @@
 export const makeMemoryStorage = () => {
   const values = new Map<string, string>();
+
   return {
     getItem: (key: string) => values.get(key) ?? null,
     removeItem: (key: string) => {

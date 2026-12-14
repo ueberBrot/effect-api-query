@@ -18,6 +18,7 @@ export const DiagnosticsSection = ({
       rpcOptions: { headers: { "x-request-source": "diagnostics-panel" } },
     })
   );
+
   const slowQuery = useSlowQueryCancellation(application);
   const message = describeSlowQueryCancellation(slowQuery.state);
 

@@ -7,6 +7,7 @@ import type { HydrationRegistry } from "#effect-api-query";
 export const parseSnapshot = (json: string) => {
   // oxlint-disable-next-line typescript/no-unsafe-assignment
   const wire: ReturnType<typeof dehydrate> = JSON.parse(json);
+
   return wire;
 };
 
@@ -18,6 +19,7 @@ export const roundTripJson = Effect.fnUntraced(function* roundTripJson(
   const snapshot = yield* Effect.promise(
     async () => await dehydrateQueries(server, registry)
   );
+
   const wire = parseSnapshot(JSON.stringify(snapshot));
   yield* Effect.promise(async () => {
     await hydrateQueries(browser, registry, wire);

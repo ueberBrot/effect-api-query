@@ -10,6 +10,7 @@ import type {
 } from "#effect-api-query";
 
 import { captureThrown } from "../fixtures/async";
+import { DecodingService } from "../fixtures/decoding-service";
 import {
   group,
   makeClient,
@@ -23,10 +24,12 @@ describe("createRpcQueryUtils configuration", () => {
       string,
       JsonValue
     >;
+
     Object.defineProperty(namespace, "first", {
       enumerable: true,
       get() {
         Reflect.deleteProperty(namespace, "later");
+
         return "stable";
       },
     });
@@ -51,26 +54,32 @@ describe("createRpcQueryUtils configuration", () => {
         success: Schema.String,
       })
     );
+
     const inheritedEncoders: Record<string, never> = {};
     Object.setPrototypeOf(inheritedEncoders, { toString: () => "shared" });
+
     for (const keyEncoders of [undefined, {}, inheritedEncoders]) {
       const options = {
         client: makeUnusedRpcClient(rpcGroup),
         keyPrefix: ["app"] as const,
       };
+
       const utils =
         keyEncoders === undefined
           ? createRpcQueryUtils(rpcGroup, options)
           : createRpcQueryUtils(rpcGroup, { ...options, keyEncoders });
+
       expect(utils.toString.queryKey({ input: { id: 1 } })).not.toStrictEqual(
         utils.toString.queryKey({ input: { id: 2 } })
       );
     }
+
     const utils = createRpcQueryUtils(rpcGroup, {
       client: makeUnusedRpcClient(rpcGroup),
       keyPrefix: ["app"],
       keyEncoders: { toString: ({ id }) => id },
     });
+
     expect(utils.toString.queryKey({ input: { id: 1 } })).toStrictEqual([
       'effect-api-query:v2:["app"]',
       "rpc",
@@ -88,6 +97,7 @@ describe("createRpcQueryUtils configuration", () => {
         success: Schema.String,
       })
     );
+
     const inheritedEncoders: Record<string, never> = {};
     Object.setPrototypeOf(inheritedEncoders, { toString: () => "safe" });
     expect(() =>
@@ -143,6 +153,7 @@ describe("createRpcQueryUtils configuration", () => {
   it("rejects every leaf-branch collision regardless of request order", () => {
     const Leaf = Rpc.make("users", { success: Schema.Void });
     const Descendant = Rpc.make("users.get", { success: Schema.Void });
+
     const groups = [
       [RpcGroup.make(Leaf, Descendant), "users.get", "users"],
       [RpcGroup.make(Descendant, Leaf), "users", "users.get"],
@@ -169,14 +180,18 @@ describe("createRpcQueryUtils configuration", () => {
     const First = Rpc.make("duplicates.read", {
       success: Schema.Literal("first"),
     });
+
     const Duplicate = Rpc.make("duplicates.read", {
       success: Schema.Literal("second"),
     });
+
     const duplicateGroup = RpcGroup.make(First);
     const { requests } = duplicateGroup;
+
     if (!Predicate.isMap(requests)) {
       throw new TypeError("Expected a mutable RPC request map");
     }
+
     requests.set("duplicate-map-key", Duplicate);
 
     expect(() =>
@@ -196,21 +211,27 @@ describe("createRpcQueryUtils configuration", () => {
 
   it("rejects key encoders for operations without payload keys before returning a tree", () => {
     const Payloadless = Rpc.make("health.ping", { success: Schema.Void });
+
     const Streaming = Rpc.make("events.watch", {
       success: Schema.String,
       stream: true,
     });
+
     const unsupportedGroup = RpcGroup.make(Payloadless, Streaming);
+
     type UnsupportedOptions = CreateRpcQueryUtilsOptions<
       typeof unsupportedGroup,
       readonly ["app"]
     >;
+
     let encoderExecutions = 0;
 
     const unexpectedEncoder = () => {
       encoderExecutions += 1;
+
       return null;
     };
+
     for (const rpcTag of ["health.ping", "events.watch", "unknown.read"]) {
       const options: UnsupportedOptions = {
         client: makeUnusedRpcClient(unsupportedGroup),
@@ -229,6 +250,7 @@ describe("createRpcQueryUtils configuration", () => {
         })
       );
     }
+
     expect(encoderExecutions).toBe(0);
   });
 
@@ -276,6 +298,7 @@ describe("createRpcQueryUtils configuration", () => {
   it.effect("reports non-JSON encoder output with a stable key error", () =>
     Effect.gen(function* rejectNonJsonEncoderOutput() {
       const client = yield* makeClient();
+
       const utils = createRpcQueryUtils(group, {
         client,
         keyEncoders: {
@@ -298,14 +321,17 @@ describe("createRpcQueryUtils configuration", () => {
   it.effect("passes normalized payloads to optional key encoders", () =>
     Effect.gen(function* encodeNormalizedPayload() {
       const client = yield* makeClient();
+
       let receivedPayload:
         | { readonly id: number; readonly locale?: string | undefined }
         | undefined;
+
       const utils = createRpcQueryUtils(group, {
         client,
         keyEncoders: {
           "users.get": (payload) => {
             receivedPayload = payload;
+
             return { id: payload.id, locale: payload.locale ?? "en" };
           },
         },
@@ -332,6 +358,7 @@ describe("createRpcQueryUtils configuration", () => {
     Effect.gen(function* wrapKeyEncoderFailure() {
       const encoderFailure = new Error("encoder failed");
       const client = yield* makeClient();
+
       const utils = createRpcQueryUtils(group, {
         client,
         keyEncoders: {
@@ -353,6 +380,7 @@ describe("createRpcQueryUtils configuration", () => {
       });
       expect(error.cause).toBe(encoderFailure);
       expect(error.message).not.toContain("do-not-retain");
+
       for (const property of ["encoded", "input", "payload", "value"]) {
         expect(error).not.toHaveProperty(property);
       }
@@ -367,14 +395,18 @@ describe("createRpcQueryUtils configuration", () => {
           payload: { secret: Schema.Redacted(Schema.String) },
           success: Schema.String,
         });
+
         const secretGroup = RpcGroup.make(Secret);
+
         type SecretOptions = CreateRpcQueryUtilsOptions<
           typeof secretGroup,
           readonly ["app"]
         >;
+
         const client = yield* makeRpcTestClient(secretGroup, {
           "secrets.read": () => Effect.succeed("ok"),
         });
+
         // @ts-expect-error Runtime validation requires an encoder for redacted payloads.
         const unsafeOptions: SecretOptions = {
           client,
@@ -390,16 +422,19 @@ describe("createRpcQueryUtils configuration", () => {
         );
 
         let receivedRedacted = false;
+
         const utils = createRpcQueryUtils(secretGroup, {
           client,
           keyEncoders: {
             "secrets.read": (payload) => {
               receivedRedacted = Redacted.isRedacted(payload.secret);
+
               return { subject: "current-user" };
             },
           },
           keyPrefix: ["app"] as const,
         });
+
         const key = utils.secrets.read.queryKey({
           input: { secret: Redacted.make("do-not-key") },
         });
@@ -422,9 +457,11 @@ describe("createRpcQueryUtils configuration", () => {
     const Secret = Schema.suspend(() =>
       Schema.RedactedFromValue(Schema.String)
     );
+
     const Encoded = Schema.suspend(() =>
       Schema.String.pipe(Schema.middlewareEncoding((encoding) => encoding))
     );
+
     for (const payload of [
       Secret,
       Schema.Struct({ nested: Schema.Array(Secret) }),
@@ -433,15 +470,18 @@ describe("createRpcQueryUtils configuration", () => {
       const rpcGroup = RpcGroup.make(
         Rpc.make("read", { payload, success: Schema.String })
       );
+
       type Options = CreateRpcQueryUtilsOptions<
         typeof rpcGroup,
         readonly ["app"]
       >;
+
       // @ts-expect-error Runtime validation requires an encoder for unsafe payload encodings.
       const options: Options = {
         client: makeUnusedRpcClient(rpcGroup),
         keyPrefix: ["app"],
       };
+
       expect(() => createRpcQueryUtils(rpcGroup, options)).toThrow(
         expect.objectContaining({ code: "MissingKeyEncoder" })
       );
@@ -456,13 +496,17 @@ describe("createRpcQueryUtils configuration", () => {
 
   it("retries suspended schema inspection after an earlier construction failure", () => {
     let ready = false;
+
     const Payload = Schema.suspend(() => {
       if (!ready) {
         throw new Error("Payload is unavailable");
       }
+
       return Schema.Struct({ id: Schema.Int });
     });
+
     const rpcGroup = RpcGroup.make(Rpc.make("read", { payload: Payload }));
+
     const options = {
       client: makeUnusedRpcClient(rpcGroup),
       keyPrefix: ["app"] as const,
@@ -489,19 +533,22 @@ describe("createRpcQueryUtils configuration", () => {
       readonly branches: readonly BranchValue[];
       readonly secret: Redacted.Redacted;
     }
+
     interface BranchValue {
       readonly roots: readonly RootValue[];
     }
+
     const Root = Schema.Struct({
       branches: Schema.Array(
-        // oxlint-disable-next-line eslint/no-use-before-define
         Schema.suspend((): Schema.Codec<BranchValue> => Branch)
       ),
       secret: Schema.Redacted(Schema.String),
     });
+
     const Branch = Schema.Struct({
       roots: Schema.Array(Schema.suspend((): Schema.Codec<RootValue> => Root)),
     });
+
     const rootGroup = RpcGroup.make(Rpc.make("root", { payload: Root }));
     const branchGroup = RpcGroup.make(Rpc.make("branch", { payload: Branch }));
 
@@ -519,6 +566,7 @@ describe("createRpcQueryUtils configuration", () => {
       client: makeUnusedRpcClient(branchGroup),
       keyPrefix: ["app"],
     };
+
     expect(() => createRpcQueryUtils(branchGroup, options)).toThrow(
       expect.objectContaining({ code: "MissingKeyEncoder" })
     );
@@ -529,19 +577,23 @@ describe("createRpcQueryUtils configuration", () => {
       readonly name: string;
       readonly children: readonly Tree[];
     }
+
     const TreeSchema = Schema.Struct({
       name: Schema.String,
       children: Schema.Array(
         Schema.suspend((): Schema.Codec<Tree> => TreeSchema)
       ),
     });
+
     const rpcGroup = RpcGroup.make(
       Rpc.make("read", { payload: TreeSchema, success: Schema.String })
     );
+
     const utils = createRpcQueryUtils(rpcGroup, {
       client: makeUnusedRpcClient(rpcGroup),
       keyPrefix: ["app"],
     });
+
     expect(
       utils.read.queryKey({
         input: {
@@ -567,6 +619,7 @@ describe("createRpcQueryUtils configuration", () => {
           EncodingService,
           { readonly suffix: string }
         >()("EncodingService") {}
+
         const Payload = Schema.Struct({ value: Schema.String }).pipe(
           Schema.middlewareEncoding((encoding) =>
             encoding.pipe(
@@ -574,18 +627,23 @@ describe("createRpcQueryUtils configuration", () => {
             )
           )
         );
+
         const Serviceful = Rpc.make("encoding.serviceful", {
           payload: Payload,
           success: Schema.String,
         });
+
         const servicefulGroup = RpcGroup.make(Serviceful);
+
         type ServicefulOptions = CreateRpcQueryUtilsOptions<
           typeof servicefulGroup,
           readonly ["app"]
         >;
+
         const client = yield* makeRpcTestClient(servicefulGroup, {
           "encoding.serviceful": () => Effect.succeed("ok"),
         });
+
         // @ts-expect-error Runtime validation requires an encoder for serviceful payload encodings.
         const unsafeOptions: ServicefulOptions = {
           client,
@@ -613,6 +671,7 @@ describe("createRpcQueryUtils configuration", () => {
           },
           keyPrefix: ["app"] as const,
         };
+
         const utils = createRpcQueryUtils(servicefulGroup, safeOptions);
 
         expect(
@@ -633,23 +692,23 @@ describe("createRpcQueryUtils configuration", () => {
     "does not require a key encoder for decoding-only Schema middleware",
     () =>
       Effect.gen(function* allowDecodingOnlyMiddleware() {
-        class DecodingService extends Context.Service<
-          DecodingService,
-          { readonly suffix: string }
-        >()("DecodingService") {}
         const Payload = Schema.Struct({ value: Schema.String }).pipe(
           Schema.middlewareDecoding((decoding) =>
             DecodingService.pipe(Effect.flatMap(() => decoding))
           )
         );
+
         const DecodingOnly = Rpc.make("decoding.only", {
           payload: Payload,
           success: Schema.String,
         });
+
         const decodingGroup = RpcGroup.make(DecodingOnly);
+
         const client = yield* makeRpcTestClient(decodingGroup, {
           "decoding.only": () => Effect.succeed("ok"),
         });
+
         const options: CreateRpcQueryUtilsOptions<
           typeof decodingGroup,
           readonly ["app"]
@@ -684,23 +743,28 @@ describe("createRpcQueryUtils configuration", () => {
           success: Schema.String,
         })
       );
+
       const unsafe: JsonValue = { [property]: null };
+
       for (const value of [unsafe, { nested: [unsafe] }]) {
         const options = {
           client: makeUnusedRpcClient(rpcGroup),
           keyPrefix: ["app"] as const,
         };
+
         expect(() =>
           createRpcQueryUtils(rpcGroup, {
             ...options,
             keyPrefix: [value],
           })
         ).toThrow(expect.objectContaining({ code: "InvalidKeyPrefix" }));
+
         for (const keyEncoders of [undefined, { read: () => value }]) {
           const utils =
             keyEncoders === undefined
               ? createRpcQueryUtils(rpcGroup, options)
               : createRpcQueryUtils(rpcGroup, { ...options, keyEncoders });
+
           expect(() => utils.read.queryKey({ input: { value } })).toThrow(
             expect.objectContaining({ code: "InvalidKeyValue" })
           );

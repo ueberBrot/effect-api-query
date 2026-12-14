@@ -31,11 +31,13 @@ const HttpSelectionResult = ({
   if (revision === undefined) {
     return <p>HTTP user query skipped</p>;
   }
+
   if (user?.revision !== revision) {
     return (
       <p>{isFetching ? "Loading HTTP user…" : "HTTP user unavailable."}</p>
     );
   }
+
   return (
     <p>
       HTTP selected: {user.name}, locale {user.locale}
@@ -56,17 +58,21 @@ const HttpDirectory = ({
   const isSynced = users.dataUpdatedAt !== 0;
   const [cacheMessage, setCacheMessage] = useState<string>();
   const deleteUser = useMutation(userWrites.httpDelete());
+
   const readCache = async () => {
     const cached = await queryClient.query({
       ...httpQuery.users.list.queryOptions(),
       staleTime: Infinity,
     });
+
     setCacheMessage(`HTTP cached directory: ${String(cached.length)} users`);
   };
+
   const refresh = async () => {
     await invalidateUsers();
     setCacheMessage("HTTP and RPC user queries invalidated and refetched");
   };
+
   return (
     <div className="border-border bg-background space-y-4 border p-5">
       <h3 className="text-xl font-bold">HTTP directory</h3>
@@ -143,6 +149,7 @@ const HttpPagination = ({
   const { httpQuery, userWrites } = application;
   const previewIds = new Set(preview?.map((user) => user.id));
   const deleteUser = useMutation(userWrites.httpDelete());
+
   const pages = useInfiniteQuery(
     httpQuery.users.page.infiniteOptions({
       initialPageParam: 0,
@@ -150,6 +157,7 @@ const HttpPagination = ({
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     })
   );
+
   return (
     <HttpUserPages
       heading={<h3 className="text-xl font-bold">HTTP pagination</h3>}
@@ -183,16 +191,19 @@ export const HttpSection = ({
   const users = useQuery(httpQuery.users.list.queryOptions());
   const [selection, setSelection] = useState<Pick<User, "id" | "revision">>();
   const listedSelection = users.data?.find((user) => user.id === selection?.id);
+
   const selected =
     listedSelection === undefined ||
     listedSelection.revision === selection?.revision
       ? selection
       : undefined;
+
   const clearDeletedSelection = ({ id, revision }: User) => {
     setSelection((current) =>
       current?.id === id && current.revision === revision ? undefined : current
     );
   };
+
   const selectedUser = useQuery(
     httpQuery.users.get.queryOptions({
       staleTime: (query) =>
@@ -203,23 +214,29 @@ export const HttpSection = ({
           : { params: { id: selected.id }, query: { locale: "fr" } },
     })
   );
+
   const [name, setName] = useState("");
   const [locale, setLocale] = useState("");
   const createUser = useMutation(userWrites.httpCreate());
   const failure = useMutation(httpQuery.diagnostics.fail.mutationOptions());
   const slowQuery = useSlowQueryCancellation(application, "http");
   const slowMessage = describeSlowQueryCancellation(slowQuery.state);
+
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const userName = name.trim();
+
     if (userName.length === 0) {
       return;
     }
+
     const userLocale = locale.trim();
+
     const payload =
       userLocale === ""
         ? { name: userName }
         : { name: userName, locale: userLocale };
+
     createUser.mutate(
       { payload },
       {

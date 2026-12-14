@@ -69,10 +69,13 @@ const makeRpcServer = () =>
 
 const countedReplies = (reply: Reply) => {
   const state = { calls: 0 };
+
   const counted: Reply = async (request) => {
     state.calls += 1;
+
     return await reply(request);
   };
+
   return { state, counted };
 };
 
@@ -104,8 +107,10 @@ const httpAttempts = async (
   const { state, counted } = countedReplies(reply);
   const http = makeHttp(counted);
   const queryClient = new QueryClient();
+
   try {
     await captureFailure(run(http, queryClient));
+
     return state.calls;
   } finally {
     queryClient.clear();
@@ -135,9 +140,11 @@ const readPlain = async (
 
 const rpcAttempts = async (reply: Reply, checkStatus = false) => {
   const { state, counted } = countedReplies(reply);
+
   const protocol = RpcClient.layerProtocolHttp({
     url: "http://test.local/rpc",
   });
+
   const rpc = createRpcQueryUtils(usersRpc, {
     layer: (checkStatus
       ? protocol.pipe(
@@ -146,7 +153,9 @@ const rpcAttempts = async (reply: Reply, checkStatus = false) => {
       : protocol
     ).pipe(Layer.provide([RpcSerialization.layerJson, fetchLayer(counted)])),
   });
+
   const queryClient = new QueryClient();
+
   try {
     await captureFailure(
       queryClient.query({
@@ -155,6 +164,7 @@ const rpcAttempts = async (reply: Reply, checkStatus = false) => {
         retryDelay: 0,
       })
     );
+
     return state.calls;
   } finally {
     queryClient.clear();
@@ -222,8 +232,10 @@ describe("retrying transient transport failures", () => {
           })
         )
     );
+
     const http = makeTimedHttp(counted);
     const queryClient = new QueryClient();
+
     try {
       const error = await captureFailure(
         queryClient.query({
@@ -232,6 +244,7 @@ describe("retrying transient transport failures", () => {
           retryDelay: 0,
         })
       );
+
       expect({
         timedOut: Cause.isTimeoutError(getDeclaredError(error)),
         calls: state.calls,
@@ -322,12 +335,14 @@ describe("retrying transient transport failures", () => {
     const socketClosed = new RpcClientError.RpcClientError({
       reason: new Socket.SocketCloseError({ code: 1006 }),
     });
+
     const rpcDefect = new RpcClientError.RpcClientError({
       reason: new RpcClientError.RpcClientDefect({
         message: "Error decoding HTTP response",
         cause: "not json",
       }),
     });
+
     expect({
       socketClosed: isRetryableFailure(socketClosed),
       rpcDefect: isRetryableFailure(rpcDefect),

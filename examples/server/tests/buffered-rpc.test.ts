@@ -1,4 +1,3 @@
-// @effect-diagnostics unstableApiUsage:off
 import { makeExampleWebHandler } from "@effect-api-query/server/web-handler";
 import { describe, expect, it } from "@effect/vitest";
 import { Deferred, Effect, Layer, Schema } from "effect";
@@ -40,10 +39,12 @@ describe("example buffered RPC limits", () => {
     () =>
       Effect.gen(function* verifyOperationCount() {
         let calls = 0;
+
         const layer = Layer.effect(
           ExampleDomain,
           Effect.gen(function* countListCalls() {
             const domain = yield* ExampleDomain;
+
             return {
               ...domain,
               users: {
@@ -51,13 +52,16 @@ describe("example buffered RPC limits", () => {
                 list: () =>
                   Effect.sync(() => {
                     calls += 1;
+
                     return [];
                   }),
               },
             };
           })
         ).pipe(Layer.provide(ExampleDomain.layer));
+
         const handle = yield* makeExampleWebHandler(layer);
+
         const batch = Array.from(
           { length: maxBufferedRpcOperations + 1 },
           (_, index) => rpc(index, "users.list")
@@ -66,6 +70,7 @@ describe("example buffered RPC limits", () => {
         const refused = yield* Effect.promise(
           async () => await handle(postRpc(batch))
         );
+
         expect(refused.status).toBe(HttpStatus.fromLiteral("PayloadTooLarge"));
         expect(calls).toBe(0);
 
@@ -73,6 +78,7 @@ describe("example buffered RPC limits", () => {
           async () =>
             await handle(postRpc(batch.slice(0, maxBufferedRpcOperations)))
         );
+
         expect(allowed.status).toBe(HttpStatus.fromLiteral("OK"));
         const replies = yield* readReplies(allowed);
         expect(replies).toHaveLength(maxBufferedRpcOperations);
@@ -86,10 +92,12 @@ describe("example buffered RPC limits", () => {
       Effect.gen(function* verifyResponseBytes() {
         const baseReply = 'é😀"\n';
         let padding = ["", ""];
+
         const layer = Layer.effect(
           ExampleDomain,
           Effect.gen(function* provideReplies() {
             const domain = yield* ExampleDomain;
+
             return {
               ...domain,
               diagnostics: {
@@ -102,37 +110,46 @@ describe("example buffered RPC limits", () => {
             };
           })
         ).pipe(Layer.provide(ExampleDomain.layer));
+
         const handle = yield* makeExampleWebHandler(layer);
+
         const batch = [
           rpc(0, "diagnostics.slow", { operationId: "0" }),
           rpc(1, "diagnostics.slow", { operationId: "1" }),
         ];
+
         const send = Effect.promise(async () => await handle(postRpc(batch)));
 
         const initial = yield* send;
         expect(initial.status).toBe(HttpStatus.fromLiteral("OK"));
+
         const baseline = yield* Effect.promise(
           async () => await initial.arrayBuffer()
         );
 
         const remainingBytes =
           maxBufferedRpcResponseBytes - baseline.byteLength;
+
         const fill = "é".repeat(Math.floor(remainingBytes / 4));
         const remainder = remainingBytes - 4 * fill.length;
         const secondReplyPadding = fill + "a".repeat(remainder);
         padding = [fill, secondReplyPadding];
         const exact = yield* send;
         expect(exact.status).toBe(HttpStatus.fromLiteral("OK"));
+
         const bytes = yield* Effect.promise(
           async () => await exact.clone().arrayBuffer()
         );
+
         expect(bytes.byteLength).toBe(maxBufferedRpcResponseBytes);
         expect(yield* readReplies(exact)).toHaveLength(2);
 
         padding = [fill, `${secondReplyPadding}a`];
+
         const refused = yield* Effect.promise(
           async () => await handle(postRpc(batch))
         );
+
         const message = yield* Effect.promise(async () => await refused.text());
         expect({ status: refused.status, message }).toStrictEqual({
           status: HttpStatus.fromLiteral("PayloadTooLarge"),
@@ -147,10 +164,12 @@ describe("example buffered RPC limits", () => {
       Effect.gen(function* verifyOverflowCleanup() {
         const started = yield* Deferred.make<null>();
         const finished = yield* Deferred.make<null>();
+
         const layer = Layer.effect(
           ExampleDomain,
           Effect.gen(function* observePendingWork() {
             const domain = yield* ExampleDomain;
+
             return {
               ...domain,
               users: {
@@ -172,6 +191,7 @@ describe("example buffered RPC limits", () => {
             };
           })
         ).pipe(Layer.provide(ExampleDomain.layer));
+
         const handle = yield* makeExampleWebHandler(layer);
 
         const received = yield* Effect.promise(
@@ -183,12 +203,14 @@ describe("example buffered RPC limits", () => {
               ])
             )
         );
+
         expect(received.status).toBe(HttpStatus.fromLiteral("PayloadTooLarge"));
         yield* Deferred.await(finished);
 
         const subsequent = yield* Effect.promise(
           async () => await handle(postRpc(rpc(2, "diagnostics.ping")))
         );
+
         expect(subsequent.status).toBe(HttpStatus.fromLiteral("OK"));
         const replies = yield* readReplies(subsequent);
         expect(replies).toStrictEqual([

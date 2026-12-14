@@ -22,14 +22,17 @@ export const GetUser = Rpc.make("users.get", {
 });
 
 const Ping = Rpc.make("health.ping", { success: Schema.Void });
+
 const Fail = Rpc.make("diagnostics.fail", {
   success: Schema.String,
   error: Schema.Literal("declared-failure"),
 });
+
 const Watch = Rpc.make("events.watch", {
   success: Schema.String,
   stream: true,
 });
+
 const ObjectNamed = Rpc.make("toString.child", { success: Schema.Void });
 
 export const group = RpcGroup.make(GetUser, Ping, Fail, Watch, ObjectNamed);
@@ -46,6 +49,7 @@ const handlers = group.of({
       name: "Ada",
     }),
 });
+
 export const makeRpcTestClient = Effect.fn("TestRpc.makeRpcTestClient")(
   function* makeRpcTestClient<
     Rpcs extends Rpc.Any,
@@ -89,6 +93,7 @@ export const makeWatchUtils = Effect.fnUntraced(function* makeWatchUtils(
   keyPrefix: KeyPrefix
 ) {
   const client = yield* makeRpcTestClient(watchGroup, { watch });
+
   return createRpcQueryUtils(watchGroup, { client, keyPrefix });
 });
 

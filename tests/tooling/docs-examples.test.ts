@@ -10,15 +10,18 @@ const syntaxNodes = (
   kind: ts.ScriptKind
 ): readonly string[] => {
   const result: string[] = [];
+
   const visit = (node: ts.Node): void => {
     if (node.kind === ts.SyntaxKind.EndOfFileToken) {
       return;
     }
+
     if (
       !ts.isParenthesizedExpression(node) &&
       !ts.isParenthesizedTypeNode(node)
     ) {
       let text = "";
+
       if (
         ts.isIdentifier(node) ||
         ts.isPrivateIdentifier(node) ||
@@ -37,10 +40,13 @@ const syntaxNodes = (
       } else if (ts.isVariableDeclarationList(node)) {
         text = String(node.getFirstToken()?.kind);
       }
+
       result.push(`${node.kind}:${text}`);
     }
+
     ts.forEachChild(node, visit);
   };
+
   const parsed = ts.createSourceFile(
     "excerpt.tsx",
     source,
@@ -48,7 +54,9 @@ const syntaxNodes = (
     true,
     kind
   );
+
   ts.forEachChild(parsed, visit);
+
   return result;
 };
 
@@ -219,6 +227,7 @@ describe("documentation excerpts", () => {
             .length > 0
       )
       .map((file) => file.slice(0, -".md".length).replaceAll("\\", "/"));
+
     const verified = new Set<string>(verifiedPages.map(([page]) => page));
     expect({
       unmapped: pagesWithExcerpts.filter(
@@ -240,19 +249,23 @@ describe("documentation excerpts", () => {
             : new URL(`${page}.md`, docsRoot)
         )
       );
+
       const samples = typeScriptExcerpts(markdown);
       expect(
         samples.length,
         `${page} must contain a TypeScript excerpt`
       ).toBeGreaterThan(0);
       const sources: (readonly string[])[] = [];
+
       for (const fixture of fixtures) {
         const fixturePath = /\.tsx?$/u.test(fixture)
           ? fixture
           : `${fixture}.ts`;
+
         const source = decodeUtf8(
           readFileSync(new URL(`../../${fixturePath}`, import.meta.url))
         );
+
         sources.push(
           syntaxNodes(
             source
@@ -287,6 +300,7 @@ describe("documentation excerpts", () => {
           )
         );
       }
+
       for (const [index, sample] of samples.entries()) {
         const lines = syntaxNodes(
           sample.groups?.["source"] ?? "",
@@ -294,6 +308,7 @@ describe("documentation excerpts", () => {
             ? ts.ScriptKind.TSX
             : ts.ScriptKind.TS
         );
+
         expect(
           lines.some((line) => line.trim().length > 0),
           `${page} excerpt ${index + 1} is empty`

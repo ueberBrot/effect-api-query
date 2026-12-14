@@ -13,6 +13,7 @@ const usersRoutes = HttpApiBuilder.group(
   "users",
   Effect.fn(function* (handlers) {
     const { users } = yield* ExampleDomain;
+
     return handlers.handleAll({
       list: () => users.list(),
       get: ({ params, query }) => users.get({ ...params, ...query }),
@@ -28,6 +29,7 @@ const diagnosticRoutes = HttpApiBuilder.group(
   "diagnostics",
   Effect.fn(function* (handlers) {
     const { diagnostics } = yield* ExampleDomain;
+
     return handlers.handleAll({
       fail: () => diagnostics.fail,
       operationStatus: ({ params }) =>

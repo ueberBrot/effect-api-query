@@ -18,6 +18,7 @@ export const createBranchFilter = (
   paths: readonly FilterPath[]
 ): BranchQueryFilter => {
   let matchers: Map<QueryView, (key: QueryKey) => true | undefined> | undefined;
+
   return ({ view, predicate, ...options }: BranchQueryFilterOptions = {}) => {
     if (view === undefined) {
       return {
@@ -28,19 +29,25 @@ export const createBranchFilter = (
           (predicate?.(query) ?? true),
       };
     }
+
     matchers ??= new Map();
     let match = matchers.get(view);
+
     if (match === undefined) {
       const entries: (readonly [QueryKey, true])[] = [];
+
       for (const path of paths) {
         if (path.views.includes(view)) {
           entries.push([viewKey(path.key, view), true]);
         }
       }
+
       match = indexQueryPrefixes(entries, { order: "discovery" });
       matchers.set(view, match);
     }
+
     const matchesView = match;
+
     return {
       ...options,
       queryKey,
