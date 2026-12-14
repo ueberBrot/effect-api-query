@@ -13,9 +13,20 @@ const isPrimitiveSegment = (
   Predicate.isBoolean(value) ||
   (Predicate.isNumber(value) && Number.isFinite(value));
 
-export const hasFixedQueryPrefix = (key: QueryKey, prefix: QueryKey): boolean =>
-  key.length >= prefix.length &&
-  prefix.every((segment, index) => key[index] === segment);
+export const hasFixedQueryPrefix = (
+  key: QueryKey,
+  prefix: QueryKey
+): boolean => {
+  if (key.length < prefix.length) {
+    return false;
+  }
+  for (let index = 0; index < prefix.length; index += 1) {
+    if (key[index] !== prefix[index]) {
+      return false;
+    }
+  }
+  return true;
+};
 
 export const compileQueryPrefix = (prefix: QueryKey) => {
   const maxLength = generatedViewKeyLimit(prefix);
@@ -64,30 +75,32 @@ const canMatchSegment = (
   !isPrimitiveSegment(segment) ||
   segments.has(segment);
 
-export const indexQueryPrefixes = <Value>(
-  entries: Iterable<readonly [QueryKey, Value]>,
-  options: {
-    readonly order?: "discovery" | "longest-first";
-    readonly duplicateError?: () => Error;
-  } = {}
+interface IndexOptions {
+  readonly order?: "discovery" | "longest-first";
+  readonly duplicateError?: () => Error;
+}
+
+interface IndexedPrefix<Value> {
+  readonly prefix: QueryKey;
+  readonly value: Value;
+  readonly maxLength: number;
+}
+
+const indexHashedPrefixes = <Value>(
+  entries: readonly IndexedPrefix<Value>[],
+  options: IndexOptions
 ) => {
   interface Bucket {
     readonly length: number;
-    readonly values: Map<
-      string,
-      {
-        readonly value: Value;
-        readonly prefix: QueryKey;
-        readonly maxLength: number;
-      }
-    >;
+    readonly values: Map<string, IndexedPrefix<Value>>;
     first: Set<PrimitiveSegment> | undefined;
     last: Set<PrimitiveSegment> | undefined;
   }
 
   const byLength = new Map<number, Bucket>();
   let minLength = Number.POSITIVE_INFINITY;
-  for (const [prefix, value] of entries) {
+  for (const entry of entries) {
+    const { prefix } = entry;
     const { length } = prefix;
     let bucket = byLength.get(length);
     if (bucket === undefined) {
@@ -104,11 +117,7 @@ export const indexQueryPrefixes = <Value>(
     if (options.duplicateError !== undefined && bucket.values.has(hash)) {
       throw options.duplicateError();
     }
-    bucket.values.set(hash, {
-      value,
-      prefix,
-      maxLength: generatedViewKeyLimit(prefix),
-    });
+    bucket.values.set(hash, entry);
     bucket.first = collectSegment(bucket.first, prefix[0]);
     bucket.last = collectSegment(bucket.last, prefix[length - 1]);
   }
@@ -144,6 +153,65 @@ export const indexQueryPrefixes = <Value>(
           return entry.value;
         }
       }
+    }
+    return undefined;
+  };
+};
+
+interface PrefixNode<Value> {
+  children?: Map<unknown, PrefixNode<Value>>;
+  views?: Map<unknown, { readonly value: Value; readonly maxLength: number }>;
+}
+
+export const indexQueryPrefixes = <Value>(
+  entries: readonly (readonly [QueryKey, Value])[],
+  options: IndexOptions = {}
+) => {
+  const prefixes = entries.map(([prefix, value]) => ({
+    prefix,
+    value,
+    maxLength: generatedViewKeyLimit(prefix),
+  }));
+  if (prefixes.some(({ maxLength }) => !Number.isFinite(maxLength))) {
+    return indexHashedPrefixes(prefixes, options);
+  }
+
+  const root: PrefixNode<Value> = {};
+  for (const { prefix, value, maxLength } of prefixes) {
+    let node = root;
+    for (let index = 0; index < prefix.length - 2; index += 1) {
+      const segment = prefix[index];
+      node.children ??= new Map();
+      let child = node.children.get(segment);
+      if (child === undefined) {
+        child = {};
+        node.children.set(segment, child);
+      }
+      node = child;
+    }
+    const view = prefix.at(-1);
+    node.views ??= new Map();
+    if (options.duplicateError !== undefined && node.views.has(view)) {
+      throw options.duplicateError();
+    }
+    node.views.set(view, { value, maxLength });
+  }
+
+  return (key: QueryKey): Value | undefined => {
+    let node = root;
+    for (let index = 0; index < key.length - 1; index += 1) {
+      const segment = key[index];
+      if (segment === null) {
+        const entry = node.views?.get(key[index + 1]);
+        return entry !== undefined && key.length <= entry.maxLength
+          ? entry.value
+          : undefined;
+      }
+      const child = node.children?.get(segment);
+      if (child === undefined) {
+        return undefined;
+      }
+      node = child;
     }
     return undefined;
   };

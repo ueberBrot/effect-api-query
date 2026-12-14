@@ -16,7 +16,7 @@ import {
   HttpApiSchema,
 } from "effect/http-api";
 import { Rpc, RpcGroup } from "effect/rpc";
-import { expect } from "vite-plus/test";
+import { expect, vi } from "vite-plus/test";
 
 import {
   createHttpApiQueryUtils,
@@ -64,6 +64,55 @@ const propertyRegistry = createHydrationRegistry([
 ]);
 const propertyHistoryKey = propertyRpc.watch.streamedKey({
   maxChunks: "unbounded",
+});
+
+describe("hydration prefix matching", () => {
+  it("inspects generated paths equally with a custom codec first or last", () => {
+    const custom = queryViewCodec(
+      { ...propertyRpc.read, key: () => ["custom", { region: "eu", id: 1 }] },
+      "query",
+      Profile
+    );
+    const codec = queryViewCodec(propertyRpc.read, "query", Profile);
+    const prefix = [...codec.prefix];
+    const readPath = vi.fn<() => string>(() => propertyRpc.read.key()[2]);
+    Object.defineProperty(prefix, 2, { get: readPath });
+    const generated = { ...codec, prefix };
+    const first = createHydrationRegistry([custom, generated]);
+    const reads = readPath.mock.calls.length;
+    readPath.mockClear();
+    const last = createHydrationRegistry([generated, custom]);
+    expect(readPath).toHaveBeenCalledTimes(reads);
+
+    const key = propertyRpc.read.queryKey({ input: { id: 1 } });
+    for (const registry of [first, last]) {
+      expect(
+        registry.matches(["custom", { id: 1, region: "eu" }, "query"])
+      ).toBe(true);
+      expect(registry.matches(key)).toBe(true);
+      expect(registry.matches([...key, "extra"])).toBe(false);
+    }
+  });
+
+  it.effect("matches generated views without serializing each cached key", () =>
+    Effect.gen(function* matchesGeneratedViews() {
+      const client = yield* makeQueryClient();
+      const key = propertyRpc.read.queryKey({ input: { id: 1 } });
+      client.setQueryData(key, profile);
+      client.setQueryData(propertyHistoryKey, []);
+      const filter = propertyRpc.queryFilter({ view: "query" });
+      const stringify = vi.spyOn(JSON, "stringify");
+      try {
+        const matches = client.getQueryCache().findAll(filter);
+        const registered = propertyRegistry.matches(key);
+        expect(stringify).not.toHaveBeenCalled();
+        expect(registered).toBe(true);
+        expect(matches.map((query) => query.queryKey)).toStrictEqual([key]);
+      } finally {
+        stringify.mockRestore();
+      }
+    })
+  );
 });
 
 it.effect.prop(
