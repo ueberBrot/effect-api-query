@@ -5,7 +5,7 @@ import {
   QueryClient,
   QueryObserver,
 } from "@tanstack/react-query";
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeControlledUserWrites } from "../../../tests/fixtures/optimistic-users.ts";

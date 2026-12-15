@@ -2,8 +2,9 @@ import {
   exampleHttpApi,
   ExampleHttpAuthorization,
 } from "@effect-api-query/contracts";
-import { Effect, Layer } from "effect";
-import { HttpApiBuilder } from "effect/http-api";
+import * as Effect from "effect/Effect";
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
+import * as Layer from "effect/Layer";
 
 import { requireDemoWriter } from "./caller.ts";
 import { ExampleDomain } from "./domain.ts";

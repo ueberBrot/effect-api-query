@@ -1,7 +1,7 @@
 import { User } from "@effect-api-query/contracts";
 import { dehydrate } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { makeExampleHost } from "../../server/src/web-handler.ts";

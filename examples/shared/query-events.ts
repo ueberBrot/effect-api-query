@@ -5,9 +5,11 @@ import {
   recoverStream,
   runQueryEvents,
 } from "@ueberbrot/effect-api-query/advanced";
-import { Cause, Effect } from "effect";
-import type { Stream } from "effect";
-import type { RpcClient, RpcGroup } from "effect/rpc";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+import type * as RpcClient from "effect/rpc/RpcClient";
+import type * as RpcGroup from "effect/rpc/RpcGroup";
+import type * as Stream from "effect/Stream";
 
 import { directory } from "./query-effects";
 

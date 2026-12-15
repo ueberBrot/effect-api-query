@@ -1,7 +1,8 @@
-import { Effect } from "effect";
-import type { Layer } from "effect";
-import { RpcClient } from "effect/rpc";
-import type { RpcClientError, RpcGroup } from "effect/rpc";
+import * as Effect from "effect/Effect";
+import type * as Layer from "effect/Layer";
+import * as RpcClient from "effect/rpc/RpcClient";
+import type * as RpcClientError from "effect/rpc/RpcClientError";
+import type * as RpcGroup from "effect/rpc/RpcGroup";
 
 import { makeClientSource } from "../core/client-source";
 import type { CheckedConfiguration } from "../core/configure-utils";

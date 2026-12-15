@@ -4,7 +4,11 @@ import { User } from "@effect-api-query/contracts";
 import { startExampleRpcClient } from "@effect-api-query/contracts/client";
 import { startExampleRpcServer } from "@effect-api-query/server";
 import { MutationObserver } from "@tanstack/react-query";
-import { Deferred, Effect, Exit, Scope, Stream } from "effect";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 import {
   afterEach,
   beforeEach,

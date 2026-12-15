@@ -2,7 +2,10 @@ import {
   exampleRpcGroup,
   ExampleAuthorization,
 } from "@effect-api-query/contracts";
-import { Effect, Layer, Schedule, Stream } from "effect";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Schedule from "effect/Schedule";
+import * as Stream from "effect/Stream";
 
 import { requireDemoWriter } from "./caller.ts";
 import { ExampleDomain } from "./domain.ts";

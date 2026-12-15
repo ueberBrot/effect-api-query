@@ -9,14 +9,17 @@ import {
   uploadLimits,
   UploadPayload,
 } from "@effect-api-query/contracts";
-import { Effect, FileSystem, Layer, Ref, Schema, Stream } from "effect";
-import {
-  HttpServerRespondable,
-  HttpServerResponse,
-  HttpStatus,
-  Multipart,
-} from "effect/http";
-import { HttpApiBuilder } from "effect/http-api";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
+import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as HttpStatus from "effect/http/HttpStatus";
+import * as Multipart from "effect/http/Multipart";
+import * as Layer from "effect/Layer";
+import * as Ref from "effect/Ref";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 
 const documentEtag = (revision: number) => `"document-${String(revision)}"`;
 

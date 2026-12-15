@@ -1,21 +1,22 @@
-import { NodeSocket } from "@effect/platform-node";
+import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import { expect, it } from "@effect/vitest";
 import { CancelledError, QueryClient } from "@tanstack/query-core";
 import type { QueryKey } from "@tanstack/query-core";
-import {
-  Cause,
-  Deferred,
-  Effect,
-  Equal,
-  Exit,
-  Layer,
-  Queue,
-  Schema,
-  Scope,
-  Stream,
-} from "effect";
-import { Rpc, RpcClient, RpcGroup, RpcSerialization } from "effect/rpc";
-import { Socket } from "effect/socket";
+import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
+import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcClient from "effect/rpc/RpcClient";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
+import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
+import * as Socket from "effect/socket/Socket";
+import * as Stream from "effect/Stream";
 
 import { createRpcQueryUtils, isEffectRpcQueryError } from "#effect-api-query";
 

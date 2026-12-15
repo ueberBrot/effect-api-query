@@ -1,6 +1,8 @@
 import { hashKey } from "@tanstack/query-core";
 import type { QueryKey } from "@tanstack/query-core";
-import { Array as EffectArray, Order, Predicate } from "effect";
+import * as EffectArray from "effect/Array";
+import * as Order from "effect/Order";
+import * as Predicate from "effect/Predicate";
 
 import { generatedViewKeyLimit } from "./key-layout";
 

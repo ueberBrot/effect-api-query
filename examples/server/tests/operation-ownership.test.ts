@@ -2,9 +2,11 @@ import { makeExampleRpcClient } from "@effect-api-query/contracts/client";
 import { startExampleRpcServer } from "@effect-api-query/server";
 import { makeExampleHost } from "@effect-api-query/server/web-handler";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Exit, Fiber } from "effect";
-import { HttpStatus } from "effect/http";
-import { TestClock } from "effect/testing";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as HttpStatus from "effect/http/HttpStatus";
+import * as TestClock from "effect/testing/TestClock";
 
 import { openOperationSession } from "./fixtures/operation-session.ts";
 

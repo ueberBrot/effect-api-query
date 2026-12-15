@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test as base } from "@playwright/test";
 import type { Page, Request } from "@playwright/test";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 
 const decodeOrigin = Schema.decodeUnknownSync(Schema.String);
 

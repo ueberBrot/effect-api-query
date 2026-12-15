@@ -6,7 +6,7 @@ import type {
   QueryFunction,
   QueryKey,
 } from "@tanstack/query-core";
-import { Predicate } from "effect";
+import * as Predicate from "effect/Predicate";
 
 export interface StreamSnapshotOptions {
   readonly mode?: "fresh" | "cached";

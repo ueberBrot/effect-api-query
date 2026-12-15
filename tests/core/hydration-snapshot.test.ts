@@ -1,8 +1,12 @@
 import { afterAll, describe, expect, it } from "@effect/vitest";
 import { QueryClient } from "@tanstack/query-core";
 import type { DehydratedState } from "@tanstack/query-core";
-import { Effect, Exit, Schema, Scope } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
 
 import {
   HydrationCodecError,

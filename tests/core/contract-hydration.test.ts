@@ -1,28 +1,25 @@
 import { describe, it } from "@effect/vitest";
 import { dehydrate, hydrate, QueryClient } from "@tanstack/query-core";
-import {
-  Context,
-  Effect,
-  Function,
-  Layer,
-  ManagedRuntime,
-  Predicate,
-  Redacted,
-  Schema,
-  SchemaParser,
-  SchemaTransformation,
-  Stream,
-} from "effect";
-import { Sse } from "effect/encoding";
-import { HttpStatus } from "effect/http";
-import {
-  HttpApi,
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiMiddleware,
-  HttpApiSchema,
-} from "effect/http-api";
-import { Rpc, RpcGroup } from "effect/rpc";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Sse from "effect/encoding/Sse";
+import * as Function from "effect/Function";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware";
+import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+import * as HttpStatus from "effect/http/HttpStatus";
+import * as Layer from "effect/Layer";
+import * as ManagedRuntime from "effect/ManagedRuntime";
+import * as Predicate from "effect/Predicate";
+import * as Redacted from "effect/Redacted";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
+import * as SchemaParser from "effect/SchemaParser";
+import * as SchemaTransformation from "effect/SchemaTransformation";
+import * as Stream from "effect/Stream";
 import { expect } from "vite-plus/test";
 
 import {

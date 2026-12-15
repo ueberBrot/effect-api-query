@@ -6,7 +6,7 @@ import {
   createQueryFilter,
   prepareInput,
 } from "@ueberbrot/effect-api-query/advanced";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { ActionButton } from "../ui/action-button.tsx";

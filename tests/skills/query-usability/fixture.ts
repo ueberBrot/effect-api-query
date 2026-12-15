@@ -1,7 +1,8 @@
 import type { QueryClient } from "@tanstack/query-core";
 import type { RpcQueryUtils } from "@ueberbrot/effect-api-query";
-import { Schema } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
 
 export const group = RpcGroup.make(
   Rpc.make("users.read", { success: Schema.Int }),

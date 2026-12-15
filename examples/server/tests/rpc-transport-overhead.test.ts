@@ -2,27 +2,31 @@ import { createServer } from "node:http";
 import type { IncomingMessage } from "node:http";
 import type { Socket as TcpSocket } from "node:net";
 
-import { NodeHttpServer, NodeWS, NodeStdio } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import * as NodeStdio from "@effect/platform-node/NodeStdio";
+import * as NodeWS from "@effect/platform-node/NodeWS";
 import { describe, expect, it } from "@effect/vitest";
-import {
-  Config,
-  ConfigProvider,
-  Deferred,
-  Effect,
-  Exit,
-  Fiber,
-  Layer,
-  Option,
-  Predicate,
-  Queue,
-  Schema,
-  Scope,
-  Stdio,
-  Stream,
-} from "effect";
-import { FetchHttpClient, HttpClient } from "effect/http";
-import { RpcClient, RpcMessage, RpcSerialization, RpcServer } from "effect/rpc";
-import { Socket } from "effect/socket";
+import * as Config from "effect/Config";
+import * as ConfigProvider from "effect/ConfigProvider";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
+import * as Queue from "effect/Queue";
+import * as RpcClient from "effect/rpc/RpcClient";
+import * as RpcMessage from "effect/rpc/RpcMessage";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
+import * as RpcServer from "effect/rpc/RpcServer";
+import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
+import * as Socket from "effect/socket/Socket";
+import * as Stdio from "effect/Stdio";
+import * as Stream from "effect/Stream";
 
 import {
   queryTransportCalls,

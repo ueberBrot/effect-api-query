@@ -4,9 +4,16 @@ import {
   QueryClient,
   QueryObserver,
 } from "@tanstack/query-core";
-import { Cause, Deferred, Effect, Exit, Fiber, Schema, Stream } from "effect";
-import { Reactivity } from "effect/reactivity";
-import { Rpc, RpcGroup } from "effect/rpc";
+import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as Reactivity from "effect/reactivity/Reactivity";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 
 import {
   createRpcQueryUtils,

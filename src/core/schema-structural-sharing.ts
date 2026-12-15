@@ -1,5 +1,6 @@
-import type { Equivalence } from "effect";
-import { Predicate, Schema } from "effect";
+import type * as Equivalence from "effect/Equivalence";
+import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
 
 /** An atomic decoded-value policy; include all meaningful instance state. */
 export interface SchemaStructuralSharingOptions<T> {

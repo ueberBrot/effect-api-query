@@ -1,7 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
 import { QueryClient, QueryObserver } from "@tanstack/query-core";
-import { Cause, Effect, PubSub, Schema, Stream } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+import * as PubSub from "effect/PubSub";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 

@@ -1,9 +1,11 @@
 import { createServer } from "node:http";
 
-import { NodeHttpServer } from "@effect/platform-node";
-import { Effect, Layer } from "effect";
-import type { Stream } from "effect";
-import { RpcSerialization, RpcServer } from "effect/rpc";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
+import * as RpcServer from "effect/rpc/RpcServer";
+import type * as Stream from "effect/Stream";
 
 import { socketGroup } from "./socket-client.ts";
 

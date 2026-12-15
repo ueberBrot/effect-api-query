@@ -1,8 +1,12 @@
 import { expect, it } from "@effect/vitest";
 import { MutationObserver, QueryClient, skipToken } from "@tanstack/query-core";
-import { Context, Effect, Schema, Stream } from "effect";
-import type { Headers } from "effect/http";
-import { Rpc, RpcGroup } from "effect/rpc";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import type * as Headers from "effect/http/Headers";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 import type { UnaryRpcOptions, StreamingRpcOptions } from "#effect-api-query";

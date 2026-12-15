@@ -1,5 +1,7 @@
 import type { ExampleHost } from "@effect-api-query/server/web-handler";
-import { Effect, Exit, Scope } from "effect";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Scope from "effect/Scope";
 
 import {
   reportCleanupFailure,

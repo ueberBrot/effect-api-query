@@ -1,6 +1,8 @@
-import { Exit } from "effect";
-import type { Effect } from "effect";
-import type { Rpc, RpcClient, RpcGroup } from "effect/rpc";
+import type * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import type * as Rpc from "effect/rpc/Rpc";
+import type * as RpcClient from "effect/rpc/RpcClient";
+import type * as RpcGroup from "effect/rpc/RpcGroup";
 
 import type { RunPromiseExit } from "#effect-api-query";
 

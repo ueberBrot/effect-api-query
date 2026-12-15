@@ -1,17 +1,16 @@
-import {
-  Array as EffectArray,
-  Effect,
-  Function,
-  Predicate,
-  Schema,
-  SchemaAST,
-  SchemaParser,
-  SchemaTransformation,
-} from "effect";
-import { HttpApiSchema } from "effect/http-api";
-import type { HttpApi } from "effect/http-api";
-import { RpcSchema } from "effect/rpc";
-import type { Rpc, RpcGroup } from "effect/rpc";
+import * as EffectArray from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as Function from "effect/Function";
+import type * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+import * as Predicate from "effect/Predicate";
+import type * as Rpc from "effect/rpc/Rpc";
+import type * as RpcGroup from "effect/rpc/RpcGroup";
+import * as RpcSchema from "effect/rpc/RpcSchema";
+import * as Schema from "effect/Schema";
+import * as SchemaAST from "effect/SchemaAST";
+import * as SchemaParser from "effect/SchemaParser";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import { httpContractEndpoints } from "../http/contract";
 import {

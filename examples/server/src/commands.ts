@@ -6,7 +6,12 @@ import {
   OperationNotFound,
 } from "@effect-api-query/contracts";
 import type { CommandPayload } from "@effect-api-query/contracts";
-import { Clock, Deferred, Effect, Exit, Schema, Scope } from "effect";
+import * as Clock from "effect/Clock";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
 
 import { requireOperationOwnerFor } from "./caller.ts";
 import {

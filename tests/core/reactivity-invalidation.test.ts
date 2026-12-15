@@ -1,7 +1,11 @@
 import { expect, it } from "@effect/vitest";
 import { QueryClient } from "@tanstack/query-core";
-import { Deferred, Effect, Exit, Fiber, Scope } from "effect";
-import { Reactivity } from "effect/reactivity";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as Reactivity from "effect/reactivity/Reactivity";
+import * as Scope from "effect/Scope";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 import {

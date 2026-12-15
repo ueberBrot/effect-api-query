@@ -5,7 +5,7 @@ import {
   findDeclaredError,
   isEffectHttpApiQueryError,
 } from "@ueberbrot/effect-api-query";
-import { Option } from "effect";
+import * as Option from "effect/Option";
 import { useMemo, useState } from "react";
 import type { SubmitEvent } from "react";
 

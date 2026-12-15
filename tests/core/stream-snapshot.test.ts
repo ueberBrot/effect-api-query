@@ -2,7 +2,11 @@ import { setImmediate } from "node:timers/promises";
 
 import { it } from "@effect/vitest";
 import { QueryClient, QueryObserver } from "@tanstack/query-core";
-import { Deferred, Effect, Equal, Exit, Stream } from "effect";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
+import * as Exit from "effect/Exit";
+import * as Stream from "effect/Stream";
 import { describe, expect, it as test, vi } from "vite-plus/test";
 
 import { createRpcQueryUtils, isEffectRpcQueryError } from "#effect-api-query";

@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 
 import { startExampleRpcServer } from "@effect-api-query/server";
-import { Context, Effect, Exit, Layer, Scope } from "effect";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import * as Scope from "effect/Scope";
 
 import { ExampleDomain } from "../../src/domain.ts";
 

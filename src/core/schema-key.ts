@@ -1,4 +1,7 @@
-import { Function, Predicate, Schema, SchemaAST } from "effect";
+import * as Function from "effect/Function";
+import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
+import * as SchemaAST from "effect/SchemaAST";
 
 export interface SchemaKeyEncoding {
   readonly requiresEncoder: boolean;

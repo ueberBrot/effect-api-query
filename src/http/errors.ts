@@ -1,4 +1,4 @@
-import type { Cause } from "effect";
+import type * as Cause from "effect/Cause";
 
 /** Safe identity shared by HTTP execution and key errors. */
 export interface HttpApiEndpointIdentity {

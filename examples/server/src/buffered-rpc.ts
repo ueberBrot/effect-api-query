@@ -1,10 +1,14 @@
 import { Buffer } from "node:buffer";
 
 import { exampleRpcGroup } from "@effect-api-query/contracts";
-import { Effect, Stream } from "effect";
-import type { Scope } from "effect";
-import { HttpServerRequest, HttpServerResponse, HttpStatus } from "effect/http";
-import { RpcSerialization, RpcServer } from "effect/rpc";
+import * as Effect from "effect/Effect";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as HttpStatus from "effect/http/HttpStatus";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
+import * as RpcServer from "effect/rpc/RpcServer";
+import type * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 
 const maxBufferedRpcOperations = 16;
 const maxBufferedRpcResponseBytes = 1024 * 1024;

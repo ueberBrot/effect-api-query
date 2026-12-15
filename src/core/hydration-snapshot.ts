@@ -4,7 +4,8 @@ import {
   hydrate,
 } from "@tanstack/query-core";
 import type { DehydratedState, QueryClient } from "@tanstack/query-core";
-import { Effect, Function } from "effect";
+import * as Effect from "effect/Effect";
+import * as Function from "effect/Function";
 
 import type { HydrationRegistry } from "./hydration";
 

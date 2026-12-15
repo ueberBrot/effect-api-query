@@ -1,6 +1,8 @@
 import type { QueryClient, QueryFilters } from "@tanstack/react-query";
-import { Data, Effect, Schema } from "effect";
-import type { Reactivity } from "effect/reactivity";
+import * as Data from "effect/Data";
+import * as Effect from "effect/Effect";
+import type * as Reactivity from "effect/reactivity/Reactivity";
+import * as Schema from "effect/Schema";
 
 import type { ViteReactApplication } from "../../examples/vite-react/src/lib/application.ts";
 import { ownerKeyPrefix } from "../../examples/vite-react/src/lib/owner-cache.ts";

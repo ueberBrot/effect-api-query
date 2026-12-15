@@ -3,8 +3,9 @@ import type {
   RunningExampleRpcServer,
   StartExampleRpcServerOptions,
 } from "@effect-api-query/server";
-import { NodeRuntime } from "@effect/platform-node";
-import { Effect, Logger } from "effect";
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as Effect from "effect/Effect";
+import * as Logger from "effect/Logger";
 
 const serverOptions = {
   allowedOrigins: (process.env["EXAMPLE_ALLOWED_ORIGINS"] ?? "")

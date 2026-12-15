@@ -1,7 +1,14 @@
 import { QueryClient } from "@tanstack/query-core";
-import { Effect, Exit, Layer, Schema, Scope } from "effect";
-import { Rpc, RpcClient, RpcGroup, RpcSerialization } from "effect/rpc";
-import { Socket } from "effect/socket";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcClient from "effect/rpc/RpcClient";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
+import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
+import * as Socket from "effect/socket/Socket";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 

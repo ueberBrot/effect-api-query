@@ -1,5 +1,7 @@
-import { Effect, Predicate, Stream } from "effect";
-import { HttpApiSchema } from "effect/http-api";
+import * as Effect from "effect/Effect";
+import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+import * as Predicate from "effect/Predicate";
+import * as Stream from "effect/Stream";
 
 import type { StreamingOperation } from "../core/operation";
 import type { EffectHttpApiQueryConfigErrorCode } from "./config-error";

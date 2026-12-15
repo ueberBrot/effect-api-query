@@ -1,7 +1,9 @@
 import { it, expect } from "@effect/vitest";
 import { QueryClient, QueryObserver } from "@tanstack/query-core";
 import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
-import { Deferred, Effect, Stream } from "effect";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
 
 import { makeRpcTestClient } from "../../fixtures/effect-rpc";
 import { waitForQueryState } from "../../fixtures/query-cache";

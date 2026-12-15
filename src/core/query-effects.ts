@@ -19,7 +19,8 @@ import type {
   SkipToken,
   Updater,
 } from "@tanstack/query-core";
-import { Context, Effect } from "effect";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
 
 import { QueryClientOperationError } from "./query-client-operation-error";
 import { fetchStreamSnapshot } from "./stream-snapshot";

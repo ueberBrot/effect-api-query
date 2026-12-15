@@ -10,21 +10,20 @@ import {
 import type { ExampleRpcClient } from "@effect-api-query/contracts/client";
 import { startExampleRpcServer } from "@effect-api-query/server";
 import { describe, expect, it, vi } from "@effect/vitest";
-import {
-  Cause,
-  Deferred,
-  Effect,
-  Exit,
-  Fiber,
-  Logger,
-  Predicate,
-  Result,
-  Schema,
-  Scope,
-  Stream,
-} from "effect";
-import { FetchHttpClient, HttpStatus } from "effect/http";
-import { RpcClient } from "effect/rpc";
+import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpStatus from "effect/http/HttpStatus";
+import * as Logger from "effect/Logger";
+import * as Predicate from "effect/Predicate";
+import * as Result from "effect/Result";
+import * as RpcClient from "effect/rpc/RpcClient";
+import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 
 import { VerifiedCaller } from "../src/caller.ts";
 import { makeDiagnosticOperations } from "../src/diagnostic-operations.ts";

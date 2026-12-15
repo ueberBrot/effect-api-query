@@ -7,7 +7,8 @@ import type { HttpWorkflows } from "@effect-api-query/shared/http-workflows/appl
 import { onPermanentPageHide } from "@effect-api-query/shared/pagehide.ts";
 import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
 import { createFileRoute } from "@tanstack/react-router";
-import { Result, Schema } from "effect";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import { useEffect, useState } from "react";
 
 import { reportCleanupFailure } from "../lib/application.ts";

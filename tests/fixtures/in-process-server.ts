@@ -1,8 +1,13 @@
-import { Layer } from "effect";
-import type { HttpClient } from "effect/http";
-import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
-import type { Rpc, RpcGroup } from "effect/rpc";
-import { RpcClient, RpcSerialization, RpcServer } from "effect/rpc";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import type * as HttpClient from "effect/http/HttpClient";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServer from "effect/http/HttpServer";
+import * as Layer from "effect/Layer";
+import type * as Rpc from "effect/rpc/Rpc";
+import * as RpcClient from "effect/rpc/RpcClient";
+import type * as RpcGroup from "effect/rpc/RpcGroup";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
+import * as RpcServer from "effect/rpc/RpcServer";
 
 export type FetchHandler = (request: Request) => Promise<Response>;
 

@@ -6,13 +6,14 @@ import {
   QueryObserver,
 } from "@tanstack/query-core";
 import type { QueryFunction, QueryKey } from "@tanstack/query-core";
-import { Effect, Predicate, Schema, Stream } from "effect";
-import {
-  HttpApi,
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiSchema,
-} from "effect/http-api";
+import * as Effect from "effect/Effect";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import { expect, vi } from "vite-plus/test";
 
 import { createHttpApiQueryUtils } from "#effect-api-query";

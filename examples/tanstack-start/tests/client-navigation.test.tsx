@@ -3,7 +3,9 @@
 import { startExampleRpcServer } from "@effect-api-query/server";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { Effect, Exit, Scope } from "effect";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Scope from "effect/Scope";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { TanStackStartApplication } from "../src/lib/application.ts";
