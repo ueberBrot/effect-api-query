@@ -2,9 +2,12 @@ import type {
   InvalidateOptions,
   InvalidateQueryFilters,
 } from "@tanstack/query-core";
-import { Array as Arr, Cause, Effect, Latch } from "effect";
-import type { Scope } from "effect";
-import type { Reactivity } from "effect/reactivity";
+import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+import * as Latch from "effect/Latch";
+import type * as Reactivity from "effect/reactivity/Reactivity";
+import type * as Scope from "effect/Scope";
 
 import { queryEffects } from "./query-effects";
 import type { QueryClientService } from "./query-effects";
@@ -91,6 +94,7 @@ const bindInvalidations =
     const runPass = (
       batch: readonly ReactivityInvalidationBinding[]
     ): Effect.Effect<void, never, QueryClientService> =>
+      // oxlint-disable-next-line unicorn/no-array-for-each
       Effect.forEach(
         batch,
         (binding) =>
@@ -98,6 +102,7 @@ const bindInvalidations =
             const invalidateOptions =
               binding.options ?? options?.invalidateOptions;
 
+            // oxlint-disable-next-line unicorn/no-array-for-each
             return Effect.forEach(
               Arr.ensure<InvalidateQueryFilters>(binding.filter),
               (filter) => invalidateFilter(filter, invalidateOptions),

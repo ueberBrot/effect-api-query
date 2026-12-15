@@ -1,5 +1,5 @@
 import type { QueryKey } from "@tanstack/query-core";
-import { Predicate } from "effect";
+import * as Predicate from "effect/Predicate";
 
 import type { QueryView, SupportedQueryView } from "./inference";
 import type { JsonValue } from "./types";

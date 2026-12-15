@@ -1,8 +1,11 @@
-import type { Cause } from "effect";
-import { Option, Predicate, Schema } from "effect";
-import { HttpClient, HttpClientError } from "effect/http";
-import type { HttpClientResponse } from "effect/http";
-import { RpcClientError } from "effect/rpc";
+import type * as Cause from "effect/Cause";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
+import type * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
+import * as RpcClientError from "effect/rpc/RpcClientError";
+import * as Schema from "effect/Schema";
 
 import { isEffectHttpApiQueryError } from "../http/errors";
 import type { EffectHttpApiQueryError } from "../http/errors";

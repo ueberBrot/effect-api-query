@@ -1,5 +1,7 @@
 import type { QueryFunction } from "@tanstack/query-core";
-import type { Cause, Effect, Stream } from "effect";
+import type * as Cause from "effect/Cause";
+import type * as Effect from "effect/Effect";
+import type * as Stream from "effect/Stream";
 
 import type { RuntimeOptions } from "./configure";
 import type { JsonValue, RunPromiseExit } from "./types";

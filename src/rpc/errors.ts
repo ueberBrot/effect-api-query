@@ -1,4 +1,4 @@
-import type { Cause } from "effect";
+import type * as Cause from "effect/Cause";
 
 /** The operation that executed an RPC. */
 export type RpcOperation =

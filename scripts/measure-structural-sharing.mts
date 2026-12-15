@@ -1,8 +1,11 @@
 import { performance } from "node:perf_hooks";
 
 import { QueryClient } from "@tanstack/query-core";
-import { Effect, Option } from "effect";
-import { Rpc, RpcGroup, RpcTest } from "effect/rpc";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as RpcTest from "effect/rpc/RpcTest";
 
 import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
 

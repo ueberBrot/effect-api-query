@@ -1,6 +1,10 @@
-import { Effect, Schema, Stream } from "effect";
-import { Rpc, RpcGroup, RpcTest } from "effect/rpc";
-import type { RpcClient } from "effect/rpc";
+import * as Effect from "effect/Effect";
+import * as Rpc from "effect/rpc/Rpc";
+import type * as RpcClient from "effect/rpc/RpcClient";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as RpcTest from "effect/rpc/RpcTest";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 import type { KeyPrefix } from "#effect-api-query";

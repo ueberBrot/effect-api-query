@@ -3,9 +3,15 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
 import { fetchStreamSnapshot } from "@ueberbrot/effect-api-query/advanced";
-import { Deferred, Effect, Exit, Schema, Scope, Stream } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
-import type { RpcClient } from "effect/rpc";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Rpc from "effect/rpc/Rpc";
+import type * as RpcClient from "effect/rpc/RpcClient";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 

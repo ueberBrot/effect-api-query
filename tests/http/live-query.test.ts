@@ -1,15 +1,17 @@
 import { describe, it } from "@effect/vitest";
 import { CancelledError } from "@tanstack/query-core";
-import { Deferred, Effect, Layer, Schema, Stream } from "effect";
-import { HttpServer } from "effect/http";
-import {
-  HttpApi,
-  HttpApiBuilder,
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiSchema,
-  HttpApiTest,
-} from "effect/http-api";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+import * as HttpApiTest from "effect/http-api/HttpApiTest";
+import * as HttpServer from "effect/http/HttpServer";
+import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import { expect } from "vite-plus/test";
 
 import {

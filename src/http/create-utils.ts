@@ -1,6 +1,7 @@
-import type { Layer } from "effect";
-import { HttpClient } from "effect/http";
-import { HttpApi, HttpApiClient } from "effect/http-api";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiClient from "effect/http-api/HttpApiClient";
+import * as HttpClient from "effect/http/HttpClient";
+import type * as Layer from "effect/Layer";
 
 import { makeClientSource, provideLayerContext } from "../core/client-source";
 import type { CheckedConfiguration } from "../core/configure-utils";

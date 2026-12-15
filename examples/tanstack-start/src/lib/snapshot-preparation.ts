@@ -2,7 +2,8 @@ import { exampleHttpApi, exampleRpcGroup } from "@effect-api-query/contracts";
 import type { DehydratedState } from "@tanstack/react-query";
 import { createContractHydrationRegistry } from "@ueberbrot/effect-api-query";
 import { createHydrationRegistry } from "@ueberbrot/effect-api-query/advanced";
-import { Effect, Schema } from "effect";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
 import type { TanStackStartApplication } from "./application.ts";
 

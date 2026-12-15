@@ -1,14 +1,18 @@
-import type { Brand, Effect, Layer, Schema, Stream, Types } from "effect";
-import type { Sse } from "effect/encoding";
-import type { HttpClient, HttpClientError } from "effect/http";
-import type {
-  HttpApi,
-  HttpApiClient,
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiMiddleware,
-  HttpApiSchema,
-} from "effect/http-api";
+import type * as Brand from "effect/Brand";
+import type * as Effect from "effect/Effect";
+import type * as Sse from "effect/encoding/Sse";
+import type * as HttpApi from "effect/http-api/HttpApi";
+import type * as HttpApiClient from "effect/http-api/HttpApiClient";
+import type * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import type * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import type * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware";
+import type * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+import type * as HttpClient from "effect/http/HttpClient";
+import type * as HttpClientError from "effect/http/HttpClientError";
+import type * as Layer from "effect/Layer";
+import type * as Schema from "effect/Schema";
+import type * as Stream from "effect/Stream";
+import type * as Types from "effect/Types";
 
 import type {
   HttpKeyNamespace,

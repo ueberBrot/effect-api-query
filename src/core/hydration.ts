@@ -1,5 +1,7 @@
 import type { DehydratedState, QueryKey } from "@tanstack/query-core";
-import { Effect, Predicate, Schema } from "effect";
+import * as Effect from "effect/Effect";
+import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
 
 import type {
   InferQueryData,
@@ -245,6 +247,7 @@ export const buildHydrationRegistry = (
       data: unknown
     ) => Effect.Effect<unknown, Schema.SchemaError, R>
   ) =>
+    // oxlint-disable-next-line unicorn/no-array-for-each
     Effect.forEach(
       Effect.fnUntraced(function* transformQuery(query: Queries[number]) {
         if (query.state.status !== "success" || query.promise !== undefined) {

@@ -2,9 +2,14 @@ import { exampleRpcGroup } from "@effect-api-query/contracts";
 import { makeExampleRpcClient } from "@effect-api-query/contracts/client";
 import { makeExampleHost } from "@effect-api-query/server/web-handler";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Exit, Fiber, Option, Schema, Scope } from "effect";
-import { HttpStatus } from "effect/http";
-import { TestClock } from "effect/testing";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as HttpStatus from "effect/http/HttpStatus";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
+import * as TestClock from "effect/testing/TestClock";
 
 import { VerifiedCaller } from "../src/caller.ts";
 import { makeCommands } from "../src/commands.ts";

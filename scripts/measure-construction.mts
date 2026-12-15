@@ -2,17 +2,20 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { NodeRuntime } from "@effect/platform-node";
-import { Clock, Effect, Layer, Schema } from "effect";
-import { HttpServer } from "effect/http";
-import {
-  HttpApi,
-  HttpApiBuilder,
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiTest,
-} from "effect/http-api";
-import { Rpc, RpcGroup, RpcTest } from "effect/rpc";
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as HttpApiTest from "effect/http-api/HttpApiTest";
+import * as HttpServer from "effect/http/HttpServer";
+import * as Layer from "effect/Layer";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as RpcTest from "effect/rpc/RpcTest";
+import * as Schema from "effect/Schema";
 
 import {
   configureUtils,

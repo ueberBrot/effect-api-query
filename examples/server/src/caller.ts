@@ -11,9 +11,13 @@ import {
   InvalidOperationInput,
   OperationId,
 } from "@effect-api-query/contracts";
-import { Context, Effect, Option, Schema } from "effect";
-import type { Clock } from "effect";
-import { Cookies, HttpStatus } from "effect/http";
+import type * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Cookies from "effect/http/Cookies";
+import * as HttpStatus from "effect/http/HttpStatus";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 export interface Caller {
   readonly writerId: string | null;

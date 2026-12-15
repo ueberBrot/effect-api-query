@@ -1,24 +1,25 @@
 import { describe, expect, it } from "@effect/vitest";
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
-import {
-  Cause,
-  Deferred,
-  Effect,
-  Exit,
-  Layer,
-  Redacted,
-  Schema,
-  Stream,
-} from "effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-import {
-  HttpApi,
-  HttpApiBuilder,
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiMiddleware,
-} from "effect/http-api";
-import { Rpc, RpcClient, RpcGroup, RpcSerialization } from "effect/rpc";
+import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as Layer from "effect/Layer";
+import * as Redacted from "effect/Redacted";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcClient from "effect/rpc/RpcClient";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 
 import {
   EffectHttpApiQueryConfigError,

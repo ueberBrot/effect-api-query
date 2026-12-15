@@ -1,6 +1,8 @@
-import { Array as EffectArray, Effect, Predicate } from "effect";
-import type { Cause } from "effect";
-import type { HttpApi } from "effect/http-api";
+import * as EffectArray from "effect/Array";
+import type * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+import type * as HttpApi from "effect/http-api/HttpApi";
+import * as Predicate from "effect/Predicate";
 
 import type { ClientSource } from "../core/client-source";
 import { isCallback } from "../core/configure";

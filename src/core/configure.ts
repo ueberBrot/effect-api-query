@@ -5,7 +5,8 @@ import type {
   QueryFunctionContext,
   SkipToken,
 } from "@tanstack/query-core";
-import { Array as EffectArray, Predicate } from "effect";
+import * as EffectArray from "effect/Array";
+import * as Predicate from "effect/Predicate";
 
 import {
   preserveMetadataPolicy,

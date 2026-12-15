@@ -1,22 +1,19 @@
 import { it } from "@effect/vitest";
 import { QueryClient, QueryObserver } from "@tanstack/query-core";
-import {
-  Cause,
-  Deferred,
-  Effect,
-  Exit,
-  Predicate,
-  Schema,
-  SchemaTransformation,
-} from "effect";
-import { HttpClient, HttpStatus } from "effect/http";
-import {
-  HttpApi,
-  HttpApiClient,
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiSchema,
-} from "effect/http-api";
+import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiClient from "effect/http-api/HttpApiClient";
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpStatus from "effect/http/HttpStatus";
+import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 import { describe, expect } from "vite-plus/test";
 
 import {

@@ -6,8 +6,15 @@ import {
   QueryClient,
   QueryObserver,
 } from "@tanstack/query-core";
-import { Cause, Context, Deferred, Effect, Equal, Exit, Schema } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
+import * as Cause from "effect/Cause";
+import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
+import * as Exit from "effect/Exit";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
 
 import {
   configureUtils,

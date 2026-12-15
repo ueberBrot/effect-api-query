@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { isEffectRpcQueryError } from "@ueberbrot/effect-api-query";
-import { Cause } from "effect";
+import * as Cause from "effect/Cause";
 import type { ReactNode } from "react";
 
 import { PageLayout, Panel } from "../components/page-layout.tsx";

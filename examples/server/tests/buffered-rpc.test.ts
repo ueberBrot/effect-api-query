@@ -1,7 +1,10 @@
 import { makeExampleWebHandler } from "@effect-api-query/server/web-handler";
 import { describe, expect, it } from "@effect/vitest";
-import { Deferred, Effect, Layer, Schema } from "effect";
-import { HttpStatus } from "effect/http";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as HttpStatus from "effect/http/HttpStatus";
+import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 
 import { ExampleDomain } from "../src/domain.ts";
 

@@ -2,7 +2,7 @@ import { defaultShouldDehydrateQuery } from "@tanstack/react-query";
 import type { DehydratedState } from "@tanstack/react-query";
 import type { AnyRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 
 import type { TanStackStartApplication } from "./application.ts";
 import { makeSnapshotPreparation } from "./snapshot-preparation.ts";

@@ -1,7 +1,9 @@
 import { expect, it } from "@effect/vitest";
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
-import { Effect, Schema } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
+import * as Effect from "effect/Effect";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
 
 import {
   configureUtils,

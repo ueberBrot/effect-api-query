@@ -1,15 +1,18 @@
 import { createServer } from "node:http";
 
-import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { CancelledError } from "@tanstack/query-core";
-import { Cause, Deferred, Effect, Exit, Predicate, Schema } from "effect";
-import { FetchHttpClient } from "effect/http";
-import {
-  HttpApi,
-  HttpApiClient,
-  HttpApiEndpoint,
-  HttpApiGroup,
-} from "effect/http-api";
+import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiClient from "effect/http-api/HttpApiClient";
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import { createHttpApiQueryUtils } from "#effect-api-query";

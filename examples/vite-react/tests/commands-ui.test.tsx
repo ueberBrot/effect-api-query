@@ -3,7 +3,7 @@
 import { CommandStatus } from "@effect-api-query/contracts";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, within } from "@testing-library/react";
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { makeControlledUserWrites } from "../../../tests/fixtures/optimistic-users.ts";

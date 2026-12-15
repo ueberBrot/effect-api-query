@@ -1,6 +1,10 @@
-import { Effect, Predicate, SchemaAST, Stream } from "effect";
-import type { Rpc, RpcGroup } from "effect/rpc";
-import { RpcSchema } from "effect/rpc";
+import * as Effect from "effect/Effect";
+import * as Predicate from "effect/Predicate";
+import type * as Rpc from "effect/rpc/Rpc";
+import type * as RpcGroup from "effect/rpc/RpcGroup";
+import * as RpcSchema from "effect/rpc/RpcSchema";
+import * as SchemaAST from "effect/SchemaAST";
+import * as Stream from "effect/Stream";
 
 import type { ClientSource } from "../core/client-source";
 import { isCallback } from "../core/configure";

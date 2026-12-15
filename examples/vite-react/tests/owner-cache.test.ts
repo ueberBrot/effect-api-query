@@ -1,7 +1,8 @@
 import { directoryLimits } from "@effect-api-query/contracts";
 import { MutationObserver } from "@tanstack/react-query";
 import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
-import { Deferred, Effect } from "effect";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeOwnerCache, ownerKeyPrefix } from "../src/lib/owner-cache.ts";

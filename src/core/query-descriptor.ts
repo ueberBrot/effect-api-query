@@ -1,6 +1,7 @@
 import { hashKey } from "@tanstack/query-core";
 import type { QueryKey } from "@tanstack/query-core";
-import { Predicate, Schema } from "effect";
+import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
 
 import { canonicalize, canonicalizeArray } from "./canonical-key";
 import type {

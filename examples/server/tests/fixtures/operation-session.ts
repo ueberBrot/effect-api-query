@@ -1,5 +1,5 @@
 import { operationSessionPath } from "@effect-api-query/contracts";
-import { HttpStatus } from "effect/http";
+import * as HttpStatus from "effect/http/HttpStatus";
 
 export const openOperationSession = async (
   origin: string,

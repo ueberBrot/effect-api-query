@@ -10,7 +10,11 @@ import {
   UserPage,
   UserWriteInput,
 } from "@effect-api-query/contracts";
-import { Clock, Effect, Ref, Result, Schema } from "effect";
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import * as Ref from "effect/Ref";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 
 const directoryWriteQuota = { creates: 128, windowMs: 60_000 } as const;
 

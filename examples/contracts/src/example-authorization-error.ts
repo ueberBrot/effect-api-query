@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import { TaggedError as taggedErrorClass } from "effect/Schema";
 
 export class ExampleAuthorizationError extends taggedErrorClass<

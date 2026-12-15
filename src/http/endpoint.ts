@@ -1,8 +1,9 @@
-import { Predicate, Schema } from "effect";
-import type { SchemaAST } from "effect";
-import { HttpStatus } from "effect/http";
-import { HttpApiSchema } from "effect/http-api";
-import type { HttpApiEndpoint } from "effect/http-api";
+import type * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+import * as HttpStatus from "effect/http/HttpStatus";
+import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
+import type * as SchemaAST from "effect/SchemaAST";
 
 const multipartBrands = (schema: Schema.Top) => {
   let buffered = false;

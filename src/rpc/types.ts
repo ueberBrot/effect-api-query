@@ -1,15 +1,16 @@
 import type { QueryKey } from "@tanstack/query-core";
-import type {
-  Context,
-  Effect,
-  Layer,
-  Schema,
-  SchemaAST,
-  Stream,
-  Types,
-} from "effect";
-import type { Headers } from "effect/http";
-import type { Rpc, RpcClient, RpcGroup, RpcSchema } from "effect/rpc";
+import type * as Context from "effect/Context";
+import type * as Effect from "effect/Effect";
+import type * as Headers from "effect/http/Headers";
+import type * as Layer from "effect/Layer";
+import type * as Rpc from "effect/rpc/Rpc";
+import type * as RpcClient from "effect/rpc/RpcClient";
+import type * as RpcGroup from "effect/rpc/RpcGroup";
+import type * as RpcSchema from "effect/rpc/RpcSchema";
+import type * as Schema from "effect/Schema";
+import type * as SchemaAST from "effect/SchemaAST";
+import type * as Stream from "effect/Stream";
+import type * as Types from "effect/Types";
 
 import type {
   RpcKeyNamespace,
@@ -518,7 +519,6 @@ declare const rpcQueryClientError: unique symbol;
 
 /** A ready tag-keyed or flattened Effect RPC client. */
 export type ReadyRpcClient<Rpcs extends Rpc.Any, ClientError = never> =
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type
   | RpcClient.RpcClient<Rpcs, ClientError>
   | RpcClient.RpcClient.Flat<Rpcs, ClientError>;
 

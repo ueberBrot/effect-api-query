@@ -10,8 +10,8 @@ import {
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 
-import { Predicate } from "effect";
-import { HttpStatus } from "effect/http";
+import * as HttpStatus from "effect/http/HttpStatus";
+import * as Predicate from "effect/Predicate";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { isScalar, visit } from "yaml";
 

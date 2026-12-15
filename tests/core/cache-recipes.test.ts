@@ -1,17 +1,22 @@
 import { User } from "@effect-api-query/contracts";
 import { it } from "@effect/vitest";
 import { MutationObserver } from "@tanstack/query-core";
-import { Cause, Effect, Exit, Result, Schema, Scope, Stream } from "effect";
-import { HttpServer } from "effect/http";
-import {
-  HttpApi,
-  HttpApiBuilder,
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiTest,
-} from "effect/http-api";
-import { Reactivity } from "effect/reactivity";
-import { Rpc, RpcGroup } from "effect/rpc";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as HttpApiTest from "effect/http-api/HttpApiTest";
+import * as HttpServer from "effect/http/HttpServer";
+import * as Reactivity from "effect/reactivity/Reactivity";
+import * as Result from "effect/Result";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 import { describe, expect, it as test } from "vite-plus/test";
 
 import {

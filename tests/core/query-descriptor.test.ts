@@ -1,9 +1,15 @@
 import { it } from "@effect/vitest";
 import { dehydrate, hydrate } from "@tanstack/query-core";
 import { QueryClientProvider, useSuspenseQuery } from "@tanstack/react-query";
-import { Effect, Schema, SchemaTransformation, Stream } from "effect";
-import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { Rpc, RpcGroup } from "effect/rpc";
+import * as Effect from "effect/Effect";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
+import * as Stream from "effect/Stream";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { expect } from "vite-plus/test";

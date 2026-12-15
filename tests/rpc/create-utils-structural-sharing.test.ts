@@ -1,7 +1,9 @@
 import { expect, it } from "@effect/vitest";
 import { QueryClient, QueryObserver } from "@tanstack/query-core";
-import { Effect, Option } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
 import { describe } from "vite-plus/test";
 
 import { configureUtils, createRpcQueryUtils } from "#effect-api-query";

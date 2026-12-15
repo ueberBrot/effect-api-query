@@ -1,4 +1,4 @@
-import { Data } from "effect";
+import * as Data from "effect/Data";
 
 const QueryClientOperationErrorBase =
   /* @__PURE__ */

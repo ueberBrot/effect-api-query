@@ -1,15 +1,15 @@
 import { createServer } from "node:http";
 import { isIPv6 } from "node:net";
 
-import { NodeHttpServer } from "@effect/platform-node";
-import { Effect, Option, Schema } from "effect";
-import type { Layer } from "effect";
-import {
-  HttpEffect,
-  HttpServerRequest,
-  HttpServerResponse,
-  HttpStatus,
-} from "effect/http";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import * as Effect from "effect/Effect";
+import * as HttpEffect from "effect/http/HttpEffect";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as HttpStatus from "effect/http/HttpStatus";
+import type * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { TaggedError as taggedErrorClass } from "effect/Schema";
 
 import type { ExampleDomain } from "./domain.ts";

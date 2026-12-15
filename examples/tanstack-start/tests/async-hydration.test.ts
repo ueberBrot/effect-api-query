@@ -2,7 +2,9 @@ import { User } from "@effect-api-query/contracts";
 import type { DehydratedState } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { attachRouterServerSsrUtils } from "@tanstack/react-start/server";
-import { Deferred, Effect, Schema } from "effect";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { makeExampleHost } from "../../server/src/web-handler.ts";

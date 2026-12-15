@@ -10,7 +10,10 @@ import type {
   QueryObserverOptions,
   SkipToken,
 } from "@tanstack/query-core";
-import type { Effect, Exit, Redacted, Types } from "effect";
+import type * as Effect from "effect/Effect";
+import type * as Exit from "effect/Exit";
+import type * as Redacted from "effect/Redacted";
+import type * as Types from "effect/Types";
 
 import type { PreparedInput } from "./prepared-input";
 

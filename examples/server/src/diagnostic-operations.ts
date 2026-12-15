@@ -11,7 +11,10 @@ import type {
   DiagnosticStatus,
   SlowDiagnosticInput,
 } from "@effect-api-query/contracts";
-import { Deferred, Effect, Exit, Schema } from "effect";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Schema from "effect/Schema";
 
 import { requireOperationOwner, requireOperationOwnerFor } from "./caller.ts";
 import {
@@ -34,6 +37,7 @@ const initialStatus = (): DiagnosticStatus => ({ interrupted: 0, started: 0 });
 const validDuration = Schema.is(DiagnosticDuration);
 
 const signalCancellation = (active: readonly Deferred.Deferred<void>[]) =>
+  // oxlint-disable-next-line unicorn/no-array-for-each
   Effect.forEach(
     active,
     (cancellation) => Deferred.done(cancellation, Exit.void),

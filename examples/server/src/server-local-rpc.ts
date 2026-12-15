@@ -1,7 +1,11 @@
-import { Deferred, Effect } from "effect";
-import type { Scope } from "effect";
-import type { Rpc, RpcGroup, RpcMessage } from "effect/rpc";
-import { RpcClient, RpcServer } from "effect/rpc";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import type * as Rpc from "effect/rpc/Rpc";
+import * as RpcClient from "effect/rpc/RpcClient";
+import type * as RpcGroup from "effect/rpc/RpcGroup";
+import type * as RpcMessage from "effect/rpc/RpcMessage";
+import * as RpcServer from "effect/rpc/RpcServer";
+import type * as Scope from "effect/Scope";
 
 export const makeServerLocalRpcClient = Effect.fnUntraced(function* <
   Rpcs extends Rpc.Any,

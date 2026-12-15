@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { createMemoryHistory } from "@tanstack/react-router";
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { makeExampleHost } from "../../server/src/web-handler.ts";

@@ -1,6 +1,6 @@
 import { directoryLimits } from "@effect-api-query/contracts";
 import { expect } from "@playwright/test";
-import { HttpStatus } from "effect/http";
+import * as HttpStatus from "effect/http/HttpStatus";
 
 import {
   enableDemoWrites,

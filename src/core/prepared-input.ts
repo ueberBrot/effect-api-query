@@ -1,6 +1,6 @@
 import { skipToken } from "@tanstack/query-core";
 import type { QueryKey } from "@tanstack/query-core";
-import { Predicate } from "effect";
+import * as Predicate from "effect/Predicate";
 
 import { canonicalize } from "./canonical-key";
 import type { InferInput, SupportedQueryView } from "./inference";

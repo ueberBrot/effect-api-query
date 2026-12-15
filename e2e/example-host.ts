@@ -46,7 +46,9 @@ const servePreview = async (
 if (process.argv[2] === "start") {
   await servePreview("tanstack-start");
 } else {
-  const { Effect, Exit, Scope } = await import("effect");
+  const Effect = await import("effect/Effect");
+  const Exit = await import("effect/Exit");
+  const Scope = await import("effect/Scope");
 
   const { startExampleRpcServer } =
     await import("../examples/server/src/index.ts");

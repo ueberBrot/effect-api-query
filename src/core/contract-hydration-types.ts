@@ -1,11 +1,11 @@
-import type { Schema } from "effect";
-import type {
-  HttpApi,
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiSchema,
-} from "effect/http-api";
-import type { Rpc, RpcGroup, RpcSchema } from "effect/rpc";
+import type * as HttpApi from "effect/http-api/HttpApi";
+import type * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import type * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import type * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+import type * as Rpc from "effect/rpc/Rpc";
+import type * as RpcGroup from "effect/rpc/RpcGroup";
+import type * as RpcSchema from "effect/rpc/RpcSchema";
+import type * as Schema from "effect/Schema";
 
 import type {
   Endpoints,

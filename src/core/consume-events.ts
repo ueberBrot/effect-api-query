@@ -1,5 +1,6 @@
-import { Effect, Stream } from "effect";
-import type { Exit } from "effect";
+import * as Effect from "effect/Effect";
+import type * as Exit from "effect/Exit";
+import * as Stream from "effect/Stream";
 
 export interface ConsumeEventsOptions<
   A,

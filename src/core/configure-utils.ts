@@ -5,7 +5,9 @@ import type {
   QueryKey,
   QueryObserverOptions,
 } from "@tanstack/query-core";
-import { Array as EffectArray, Order, Predicate } from "effect";
+import * as EffectArray from "effect/Array";
+import * as Order from "effect/Order";
+import * as Predicate from "effect/Predicate";
 
 import type { RuntimeOptions, RuntimeViewConfiguration } from "./configure";
 import type { MutationLeaf, QueryView, SupportedQueryView } from "./inference";

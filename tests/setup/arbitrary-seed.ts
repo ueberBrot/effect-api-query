@@ -1,4 +1,5 @@
-import { Arbitrary, Schema } from "effect";
+import * as Arbitrary from "effect/Arbitrary";
+import * as Schema from "effect/Schema";
 
 const defaultSeed = 20_261_210;
 

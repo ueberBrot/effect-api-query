@@ -3,7 +3,9 @@
 import { startExampleRpcServer } from "@effect-api-query/server";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
-import { Effect, Exit, Scope } from "effect";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Scope from "effect/Scope";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { http, queryClient } from "../../../tests/types/docs-react-client.ts";

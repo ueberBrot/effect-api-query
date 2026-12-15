@@ -1,18 +1,17 @@
 import { describe, expect, it } from "@effect/vitest";
 import { QueryClient } from "@tanstack/query-core";
-import {
-  Cause,
-  Context,
-  Deferred,
-  Effect,
-  Equal,
-  Exit,
-  Fiber,
-  Schema,
-  Stream,
-} from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
-import { TestClock } from "effect/testing";
+import * as Cause from "effect/Cause";
+import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
 import { createRpcQueryUtils, isEffectRpcQueryError } from "#effect-api-query";
 import { recoverStream } from "#effect-api-query/advanced";

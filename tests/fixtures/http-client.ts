@@ -1,8 +1,10 @@
-import { Effect } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import type { HttpClientRequest } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
-import type { HttpApi, HttpApiGroup } from "effect/http-api";
+import * as Effect from "effect/Effect";
+import type * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiClient from "effect/http-api/HttpApiClient";
+import type * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as HttpClient from "effect/http/HttpClient";
+import type * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 export const makeStubHttpClient = <
   ApiId extends string,

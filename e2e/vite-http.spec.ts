@@ -1,7 +1,8 @@
 import { expect } from "@playwright/test";
 import type { Request } from "@playwright/test";
-import { Deferred, Effect } from "effect";
-import { HttpStatus } from "effect/http";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as HttpStatus from "effect/http/HttpStatus";
 
 import {
   enableDemoWrites,

@@ -17,9 +17,11 @@ import {
   queryEffects,
   QueryClientService,
 } from "@ueberbrot/effect-api-query/advanced";
-import { Effect, Schema } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
-import type { RpcClient } from "effect/rpc";
+import * as Effect from "effect/Effect";
+import * as Rpc from "effect/rpc/Rpc";
+import type * as RpcClient from "effect/rpc/RpcClient";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
 
 export const directory = RpcGroup.make(
   Rpc.make("users.read", {

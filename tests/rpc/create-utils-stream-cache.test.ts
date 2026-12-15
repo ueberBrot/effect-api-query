@@ -1,7 +1,11 @@
 import { describe, it } from "@effect/vitest";
 import { QueryClient, QueryObserver } from "@tanstack/query-core";
-import { Deferred, Effect, Schema, Stream } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import { expect } from "vite-plus/test";
 
 import { createRpcQueryUtils } from "#effect-api-query";

@@ -1,4 +1,7 @@
-import { Deferred, Effect, Stream, Tracer } from "effect";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+import * as Tracer from "effect/Tracer";
 import { describe, expect, it } from "vite-plus/test";
 
 import { traceFeed } from "../../../tests/types/docs-stream-tracing.ts";
