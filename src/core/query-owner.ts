@@ -8,7 +8,8 @@ import type {
   QueryClientConfig,
   QueryFunctionContext,
 } from "@tanstack/query-core";
-import { Cause, Exit } from "effect";
+import * as Cause from "effect/Cause";
+import * as Exit from "effect/Exit";
 
 import { configureMutation, configureQuery, isCallback } from "./configure";
 import type { RuntimeOptions } from "./configure";

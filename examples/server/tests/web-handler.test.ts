@@ -6,9 +6,10 @@ import {
   makeExampleWebHandler,
 } from "@effect-api-query/server/web-handler";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Schema } from "effect";
-import { HttpStatus } from "effect/http";
-import { TestClock } from "effect/testing";
+import * as Effect from "effect/Effect";
+import * as HttpStatus from "effect/http/HttpStatus";
+import * as Schema from "effect/Schema";
+import * as TestClock from "effect/testing/TestClock";
 
 const streamingRequest = (
   url: string,

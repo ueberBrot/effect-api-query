@@ -1,4 +1,6 @@
-import { Cause, Effect, Stream } from "effect";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
 
 export const finalizerStyles = ["ensuring", "acquireRelease"] as const;
 

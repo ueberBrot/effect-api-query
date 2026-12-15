@@ -14,8 +14,9 @@ import {
 } from "@ueberbrot/effect-api-query";
 import type { RunPromiseExit } from "@ueberbrot/effect-api-query";
 import { fetchStreamSnapshot } from "@ueberbrot/effect-api-query/advanced";
-import { Effect, ManagedRuntime } from "effect";
-import { HttpApiClient } from "effect/http-api";
+import * as Effect from "effect/Effect";
+import * as HttpApiClient from "effect/http-api/HttpApiClient";
+import * as ManagedRuntime from "effect/ManagedRuntime";
 
 type StartKeyPrefix = readonly ["tanstack-start", string];
 

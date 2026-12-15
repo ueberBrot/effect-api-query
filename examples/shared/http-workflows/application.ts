@@ -6,8 +6,9 @@ import {
   createHttpApiQueryUtils,
 } from "@ueberbrot/effect-api-query";
 import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
-import { Effect, Exit } from "effect";
-import { HttpApiClient } from "effect/http-api";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
 export const startHttpWorkflows = async (
   baseUrl: string,

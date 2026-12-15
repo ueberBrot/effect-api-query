@@ -2,7 +2,9 @@ import { startExampleRpcServer } from "@effect-api-query/server";
 import type { QueryKey } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { attachRouterServerSsrUtils } from "@tanstack/react-start/server";
-import { Effect, Exit, Scope } from "effect";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Scope from "effect/Scope";
 import {
   afterEach,
   beforeEach,

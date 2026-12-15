@@ -1,15 +1,17 @@
 import { expect, it } from "@effect/vitest";
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
-import { Effect, Layer, Schema, Stream } from "effect";
-import { HttpServer } from "effect/http";
-import {
-  HttpApi,
-  HttpApiBuilder,
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiTest,
-} from "effect/http-api";
-import { Rpc, RpcGroup } from "effect/rpc";
+import * as Effect from "effect/Effect";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as HttpApiTest from "effect/http-api/HttpApiTest";
+import * as HttpServer from "effect/http/HttpServer";
+import * as Layer from "effect/Layer";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 
 import {
   configureUtils,

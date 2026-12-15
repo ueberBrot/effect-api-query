@@ -1,14 +1,12 @@
-import {
-  Cause,
-  Duration,
-  Effect,
-  Exit,
-  Option,
-  Pull,
-  Result,
-  Scope,
-  Stream,
-} from "effect";
+import * as Cause from "effect/Cause";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
+import * as Pull from "effect/Pull";
+import * as Result from "effect/Result";
+import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 
 import { closeScopeOnPullEnd } from "./stream-pull";
 

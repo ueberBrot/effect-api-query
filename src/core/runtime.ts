@@ -1,5 +1,6 @@
-import { Exit, Predicate } from "effect";
-import type { Cause } from "effect";
+import type * as Cause from "effect/Cause";
+import * as Exit from "effect/Exit";
+import * as Predicate from "effect/Predicate";
 
 import type { BufferedOperation } from "./operation";
 import type { RunPromiseExit, RuntimeInput } from "./types";

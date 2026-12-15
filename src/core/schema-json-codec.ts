@@ -1,4 +1,7 @@
-import { Array as EffectArray, Predicate, Schema, SchemaAST } from "effect";
+import * as EffectArray from "effect/Array";
+import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
+import * as SchemaAST from "effect/SchemaAST";
 
 import { HydrationCodecError } from "./hydration";
 import type { QueryView } from "./inference";

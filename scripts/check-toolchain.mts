@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import { parse } from "yaml";
 
 import {

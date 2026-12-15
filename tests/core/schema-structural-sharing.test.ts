@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "@effect/vitest";
 import { QueryClient } from "@tanstack/query-core";
-import { Schema, Option } from "effect";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 import { schemaStructuralSharing } from "#effect-api-query/advanced";
 

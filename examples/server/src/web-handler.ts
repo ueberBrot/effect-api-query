@@ -2,17 +2,20 @@ import {
   exampleRpcGroup,
   operationSessionPath,
 } from "@effect-api-query/contracts";
-import { NodeFileSystem } from "@effect/platform-node";
-import { Clock, Context, Effect, Layer, Path, Scope } from "effect";
+import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
 import { constVoid } from "effect/Function";
-import type { HttpServerRequest } from "effect/http";
-import {
-  HttpEffect,
-  HttpMiddleware,
-  HttpRouter,
-  HttpServer,
-  HttpStatus,
-} from "effect/http";
+import * as HttpEffect from "effect/http/HttpEffect";
+import * as HttpMiddleware from "effect/http/HttpMiddleware";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServer from "effect/http/HttpServer";
+import type * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpStatus from "effect/http/HttpStatus";
+import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+import * as Scope from "effect/Scope";
 
 import { makeBufferedRpcHttpEffect } from "./buffered-rpc.ts";
 import type { Caller } from "./caller.ts";

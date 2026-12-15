@@ -215,7 +215,8 @@ import {
   createRpcQueryUtils,
   defineRpcPolicy,
 } from "@ueberbrot/effect-api-query";
-import type { RpcClient, RpcGroup } from "effect/rpc";
+import type * as RpcClient from "effect/rpc/RpcClient";
+import type * as RpcGroup from "effect/rpc/RpcGroup";
 
 export const applicationPolicy = defineRpcPolicy(
   exampleRpcGroup,

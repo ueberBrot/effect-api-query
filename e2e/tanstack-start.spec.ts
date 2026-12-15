@@ -2,8 +2,8 @@ import { createServer, request as nodeRequest } from "node:http";
 
 import { expect } from "@playwright/test";
 import type { Page, Request } from "@playwright/test";
-import { Schema } from "effect";
-import { HttpStatus } from "effect/http";
+import * as HttpStatus from "effect/http/HttpStatus";
+import * as Schema from "effect/Schema";
 
 import {
   enableDemoWrites,

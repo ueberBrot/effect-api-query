@@ -1,7 +1,8 @@
 import { startExampleRpcServer } from "@effect-api-query/server";
 import { MutationObserver, onlineManager } from "@tanstack/react-query";
 import { configureUtils } from "@ueberbrot/effect-api-query";
-import { Deferred, Effect } from "effect";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { startScoped } from "../../server/tests/fixtures/example-server.ts";

@@ -1,6 +1,6 @@
 import { hashKey, skipToken } from "@tanstack/query-core";
 import type { QueryKey } from "@tanstack/query-core";
-import { Predicate } from "effect";
+import * as Predicate from "effect/Predicate";
 
 import { createBranchFilter } from "./branch-filter";
 import type { FilterPath } from "./branch-filter";

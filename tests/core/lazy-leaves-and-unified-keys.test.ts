@@ -1,14 +1,16 @@
 import { types } from "node:util";
 
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Predicate, Schema, Stream } from "effect";
-import {
-  HttpApi,
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiSchema,
-} from "effect/http-api";
-import { Rpc, RpcGroup } from "effect/rpc";
+import * as Effect from "effect/Effect";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+import * as Predicate from "effect/Predicate";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 
 import {
   configureUtils,

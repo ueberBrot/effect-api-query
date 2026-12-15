@@ -2,8 +2,14 @@ import { performance } from "node:perf_hooks";
 
 import { QueryClient, QueryObserver } from "@tanstack/query-core";
 import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
-import { Array as EffectArray, Effect, Order, Schema, Stream } from "effect";
-import { Rpc, RpcGroup, RpcTest } from "effect/rpc";
+import * as EffectArray from "effect/Array";
+import * as Effect from "effect/Effect";
+import * as Order from "effect/Order";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as RpcTest from "effect/rpc/RpcTest";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 
 import { assertBudget } from "./performance/budgets.mts";
 import {

@@ -1,6 +1,8 @@
 import { QueryClient } from "@tanstack/query-core";
 import type { QueryClientConfig } from "@tanstack/query-core";
-import { Deferred, Effect, Exit } from "effect";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import { vi } from "vite-plus/test";
 
 export const makeQueryClient = (config?: QueryClientConfig) =>

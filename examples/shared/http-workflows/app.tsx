@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 
 import { DemoWriteAccess } from "../demo-write-access.tsx";
 import type { HttpWorkflows } from "./application.ts";

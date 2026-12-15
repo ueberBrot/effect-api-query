@@ -1,6 +1,6 @@
 import { FeedScenario } from "@effect-api-query/contracts";
 import { useQuery } from "@tanstack/react-query";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import { useEffect, useState } from "react";
 
 import { ActionButton } from "../ui/action-button.tsx";

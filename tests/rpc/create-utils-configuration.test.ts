@@ -1,6 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Context, Effect, Predicate, Redacted, Schema } from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Predicate from "effect/Predicate";
+import * as Redacted from "effect/Redacted";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
 
 import { createRpcQueryUtils, EffectRpcQueryKeyError } from "#effect-api-query";
 import type {

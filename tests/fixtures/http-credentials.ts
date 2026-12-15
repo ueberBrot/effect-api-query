@@ -1,4 +1,4 @@
-import { Context } from "effect";
+import * as Context from "effect/Context";
 
 export class Credentials extends Context.Service<
   Credentials,

@@ -2,7 +2,7 @@ import {
   getExecutionCause,
   isEffectApiQueryError,
 } from "@ueberbrot/effect-api-query";
-import { Cause } from "effect";
+import * as Cause from "effect/Cause";
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters
 export const describeEffectError = (error: unknown) => {

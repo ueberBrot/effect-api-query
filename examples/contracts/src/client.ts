@@ -1,8 +1,14 @@
-import { Effect, Exit, Layer, ManagedRuntime, Scope } from "effect";
-import { FetchHttpClient } from "effect/http";
-import type { HttpClient } from "effect/http";
-import type { RpcClientError, RpcGroup } from "effect/rpc";
-import { RpcClient, RpcSerialization } from "effect/rpc";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import type * as HttpClient from "effect/http/HttpClient";
+import * as Layer from "effect/Layer";
+import * as ManagedRuntime from "effect/ManagedRuntime";
+import * as RpcClient from "effect/rpc/RpcClient";
+import type * as RpcClientError from "effect/rpc/RpcClientError";
+import type * as RpcGroup from "effect/rpc/RpcGroup";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
+import * as Scope from "effect/Scope";
 
 import { exampleRpcGroup, OperationNotFound } from "./contracts.ts";
 

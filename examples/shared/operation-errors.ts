@@ -1,5 +1,6 @@
 import { OperationNotFound } from "@effect-api-query/contracts";
-import { Cause, Result } from "effect";
+import * as Cause from "effect/Cause";
+import * as Result from "effect/Result";
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters
 export const isOperationNotFound = (error: unknown): boolean =>

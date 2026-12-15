@@ -8,8 +8,12 @@ import { recoveredEvents } from "@effect-api-query/shared/http-workflows/recover
 import { shareReadings } from "@effect-api-query/shared/http-workflows/sharing.ts";
 import { MutationObserver } from "@tanstack/query-core";
 import { findDeclaredError } from "@ueberbrot/effect-api-query";
-import { Cause, Deferred, Effect, Option, Result } from "effect";
-import { HttpStatus } from "effect/http";
+import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as HttpStatus from "effect/http/HttpStatus";
+import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import { describe, expect, it } from "vite-plus/test";
 
 import { startScoped } from "../../server/tests/fixtures/example-server.ts";

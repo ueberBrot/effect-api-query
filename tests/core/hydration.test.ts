@@ -1,21 +1,18 @@
 import { describe, it } from "@effect/vitest";
 import { dehydrate, hydrate } from "@tanstack/query-core";
-import {
-  Context,
-  Deferred,
-  Effect,
-  Fiber,
-  Schema,
-  SchemaTransformation,
-  Stream,
-} from "effect";
-import {
-  HttpApi,
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiSchema,
-} from "effect/http-api";
-import { Rpc, RpcGroup } from "effect/rpc";
+import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
+import * as Stream from "effect/Stream";
 import { expect, vi } from "vite-plus/test";
 
 import {

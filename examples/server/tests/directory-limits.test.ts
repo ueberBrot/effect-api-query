@@ -1,10 +1,12 @@
 import { directoryLimits, exampleHttpApi } from "@effect-api-query/contracts";
 import { makeExampleRpcClient } from "@effect-api-query/contracts/client";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Exit } from "effect";
-import { FetchHttpClient, HttpStatus } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
-import { TestClock } from "effect/testing";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as HttpApiClient from "effect/http-api/HttpApiClient";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpStatus from "effect/http/HttpStatus";
+import * as TestClock from "effect/testing/TestClock";
 
 import { makeUsers } from "../src/users.ts";
 import { startExampleServerFixture } from "./fixtures/example-server.ts";

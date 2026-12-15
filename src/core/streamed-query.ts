@@ -4,16 +4,14 @@ import type {
   QueryOptions,
   QueryState,
 } from "@tanstack/query-core";
-import {
-  Cause,
-  Effect,
-  Exit,
-  Predicate,
-  Pull,
-  Result,
-  Scope,
-  Stream,
-} from "effect";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Predicate from "effect/Predicate";
+import * as Pull from "effect/Pull";
+import * as Result from "effect/Result";
+import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 
 import type { RuntimeOptions } from "./configure";
 import type {

@@ -1,11 +1,9 @@
-import { Schema } from "effect";
-import { Multipart } from "effect/http";
-import {
-  HttpApi,
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiSchema,
-} from "effect/http-api";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+import * as Multipart from "effect/http/Multipart";
+import * as Schema from "effect/Schema";
 
 import { Document } from "./document.ts";
 import { FeedDisconnected } from "./feed-disconnected.ts";

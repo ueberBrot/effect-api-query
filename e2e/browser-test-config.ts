@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
-import { Config, ConfigProvider, Effect, Option } from "effect";
+import * as Config from "effect/Config";
+import * as ConfigProvider from "effect/ConfigProvider";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
 const ci = Option.getOrUndefined(
   Effect.runSync(

@@ -1,5 +1,8 @@
-import { Effect, Option, Schema } from "effect";
-import { HttpApiMiddleware, HttpApiSchema } from "effect/http-api";
+import * as Effect from "effect/Effect";
+import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware";
+import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 import { ErrorTranslation } from "./http-error-translation";
 

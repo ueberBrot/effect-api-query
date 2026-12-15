@@ -1,5 +1,5 @@
 import type { dehydrate, QueryClient } from "@tanstack/query-core";
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 
 import { dehydrateQueries, hydrateQueries } from "#effect-api-query";
 import type { HydrationRegistry } from "#effect-api-query";

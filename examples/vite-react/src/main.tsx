@@ -5,7 +5,8 @@ import {
 import { startHttpWorkflows } from "@effect-api-query/shared/http-workflows/application.ts";
 import { startOperationSession } from "@effect-api-query/shared/operation-session.ts";
 import { onPermanentPageHide } from "@effect-api-query/shared/pagehide.ts";
-import { Result, Schema } from "effect";
+import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 

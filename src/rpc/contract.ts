@@ -1,6 +1,6 @@
-import { Predicate } from "effect";
-import { Rpc } from "effect/rpc";
-import type { RpcGroup } from "effect/rpc";
+import * as Predicate from "effect/Predicate";
+import * as Rpc from "effect/rpc/Rpc";
+import type * as RpcGroup from "effect/rpc/RpcGroup";
 
 export interface RpcContractOperation {
   readonly tag: string;

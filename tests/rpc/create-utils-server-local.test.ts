@@ -1,6 +1,14 @@
 import { CancelledError, QueryClient } from "@tanstack/query-core";
-import { Cause, Deferred, Effect, Exit, Layer, Schema, Scope } from "effect";
-import { Rpc, RpcClient, RpcGroup } from "effect/rpc";
+import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcClient from "effect/rpc/RpcClient";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { createRpcQueryUtils, isEffectRpcQueryError } from "#effect-api-query";

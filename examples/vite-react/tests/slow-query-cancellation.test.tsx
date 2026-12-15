@@ -10,7 +10,9 @@ import {
   EffectHttpApiQueryError,
   EffectRpcQueryError,
 } from "@ueberbrot/effect-api-query";
-import { Cause, Deferred, Effect } from "effect";
+import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 interface SlowInput {

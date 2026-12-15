@@ -1,22 +1,21 @@
 import { createHash } from "node:crypto";
 
-import { NodeServices } from "@effect/platform-node";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import { QueryClient } from "@tanstack/query-core";
-import {
-  Array as EffectArray,
-  Config,
-  ConfigProvider,
-  Effect,
-  FileSystem,
-  Option,
-  Order,
-  Path,
-  Predicate,
-  Schema,
-  Stream,
-} from "effect";
-import { Rpc, RpcGroup } from "effect/rpc";
+import * as EffectArray from "effect/Array";
+import * as Config from "effect/Config";
+import * as ConfigProvider from "effect/ConfigProvider";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
+import * as Order from "effect/Order";
+import * as Path from "effect/Path";
+import * as Predicate from "effect/Predicate";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import { afterAll } from "vite-plus/test";
 
 import { createRpcQueryUtils } from "#effect-api-query";

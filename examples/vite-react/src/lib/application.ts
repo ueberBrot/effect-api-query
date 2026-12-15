@@ -12,7 +12,7 @@ import {
 import type { RuntimeInput } from "@ueberbrot/effect-api-query";
 import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import type { QueryOwner } from "@ueberbrot/effect-api-query/advanced";
-import { HttpApiClient } from "effect/http-api";
+import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
 import { makeOwnerCache, ownerKeyPrefix } from "./owner-cache.ts";
 import type {

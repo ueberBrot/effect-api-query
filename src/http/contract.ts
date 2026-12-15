@@ -1,4 +1,4 @@
-import type { HttpApi } from "effect/http-api";
+import type * as HttpApi from "effect/http-api/HttpApi";
 
 export interface HttpContractEndpoint {
   readonly group: HttpApi.Top["groups"][string];

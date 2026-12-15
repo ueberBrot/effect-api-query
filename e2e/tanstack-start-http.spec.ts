@@ -5,8 +5,9 @@ import {
 } from "@effect-api-query/contracts";
 import { makeExampleRpcClient } from "@effect-api-query/contracts/client";
 import { expect } from "@playwright/test";
-import { Effect, Schema } from "effect";
-import { HttpStatus } from "effect/http";
+import * as Effect from "effect/Effect";
+import * as HttpStatus from "effect/http/HttpStatus";
+import * as Schema from "effect/Schema";
 
 import { openOperationSession } from "../examples/server/tests/fixtures/operation-session.ts";
 import {

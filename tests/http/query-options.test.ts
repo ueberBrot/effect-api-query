@@ -3,15 +3,19 @@ import {
   QueryClient,
   QueryObserver,
 } from "@tanstack/query-core";
-import { Cause, Effect, Exit, Layer, Predicate, Schema, Scope } from "effect";
-import { HttpServer } from "effect/http";
-import {
-  HttpApi,
-  HttpApiBuilder,
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiTest,
-} from "effect/http-api";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as HttpApiTest from "effect/http-api/HttpApiTest";
+import * as HttpServer from "effect/http/HttpServer";
+import * as Layer from "effect/Layer";
+import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
 import { describe, expect, it } from "vite-plus/test";
 
 import { createHttpApiQueryUtils, skipToken } from "#effect-api-query";

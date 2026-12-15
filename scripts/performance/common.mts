@@ -9,7 +9,7 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 
 import { capture } from "../lib/exec.mts";
 

@@ -54,6 +54,13 @@ const effectTestBlocks = [
 const propertyTestBlocks = ["it.prop", "it.effect.prop"];
 const applicationBuildTasks = ["vite-react-build", "tanstack-start-build"];
 
+const effectBarrels = {
+  regex: "^(effect|@effect/platform-node)(/[a-z][a-z-]*)?$",
+  caseSensitive: true,
+  message:
+    'Import the module itself, for example `import * as Effect from "effect/Effect"`. A barrel loads every module behind it.',
+};
+
 const vitestPreset: OxlintConfig = {
   ...ultraciteVitest,
   overrides: (ultraciteVitest.overrides ?? []).map((override) => ({
@@ -140,6 +147,7 @@ export default defineConfig({
       typeCheck: true,
     },
     rules: {
+      "eslint/no-restricted-imports": ["error", { patterns: [effectBarrels] }],
       "typescript/consistent-type-assertions": [
         "error",
         { assertionStyle: "never" },
@@ -227,6 +235,7 @@ export default defineConfig({
             "error",
             {
               patterns: [
+                effectBarrels,
                 {
                   group: ["**/vite-react/src/**"],
                   message:
@@ -244,6 +253,7 @@ export default defineConfig({
             "error",
             {
               patterns: [
+                effectBarrels,
                 {
                   group: ["**/tanstack-start/src/**"],
                   message:

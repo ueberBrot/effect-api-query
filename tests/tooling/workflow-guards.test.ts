@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { Predicate } from "effect";
+import * as Predicate from "effect/Predicate";
 import { describe, expect, it } from "vite-plus/test";
 
 import manifest from "../../package.json" with { type: "json" };

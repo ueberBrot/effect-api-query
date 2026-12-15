@@ -1,12 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
 import { hashKey, QueryClient, QueryObserver } from "@tanstack/query-core";
-import { Deferred, Effect, Schema, Stream } from "effect";
-import {
-  HttpApi,
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiSchema,
-} from "effect/http-api";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 
 import {
   configureUtils,

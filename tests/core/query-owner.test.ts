@@ -4,7 +4,11 @@ import {
   QueryCache,
   QueryClient,
 } from "@tanstack/query-core";
-import { Effect, Exit, Layer, ManagedRuntime, Stream } from "effect";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import * as ManagedRuntime from "effect/ManagedRuntime";
+import * as Stream from "effect/Stream";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

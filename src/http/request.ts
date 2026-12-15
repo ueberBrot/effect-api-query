@@ -1,14 +1,13 @@
-import {
-  Context,
-  Equal,
-  Predicate,
-  RegExp as EffectRegExp,
-  Schema,
-  SchemaAST,
-} from "effect";
-import { Headers, HttpMethod } from "effect/http";
-import { HttpApi } from "effect/http-api";
-import type { HttpApiEndpoint } from "effect/http-api";
+import * as Context from "effect/Context";
+import * as Equal from "effect/Equal";
+import * as HttpApi from "effect/http-api/HttpApi";
+import type * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as Headers from "effect/http/Headers";
+import * as HttpMethod from "effect/http/HttpMethod";
+import * as Predicate from "effect/Predicate";
+import * as EffectRegExp from "effect/RegExp";
+import * as Schema from "effect/Schema";
+import * as SchemaAST from "effect/SchemaAST";
 
 import {
   canonicalize,

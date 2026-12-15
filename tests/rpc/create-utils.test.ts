@@ -6,16 +6,17 @@ import {
   skipToken as queryCoreSkipToken,
 } from "@tanstack/query-core";
 import { skipToken as reactQuerySkipToken } from "@tanstack/react-query";
-import {
-  Deferred,
-  Effect,
-  Layer,
-  ManagedRuntime,
-  Schema,
-  Stream,
-} from "effect";
-import { Rpc, RpcClient, RpcGroup, RpcServer } from "effect/rpc";
-import type { RpcMessage } from "effect/rpc";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as ManagedRuntime from "effect/ManagedRuntime";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcClient from "effect/rpc/RpcClient";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import type * as RpcMessage from "effect/rpc/RpcMessage";
+import * as RpcServer from "effect/rpc/RpcServer";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 
 import {
   createRpcQueryUtils,
