@@ -519,7 +519,6 @@ declare const rpcQueryClientError: unique symbol;
 
 /** A ready tag-keyed or flattened Effect RPC client. */
 export type ReadyRpcClient<Rpcs extends Rpc.Any, ClientError = never> =
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type
   | RpcClient.RpcClient<Rpcs, ClientError>
   | RpcClient.RpcClient.Flat<Rpcs, ClientError>;
 

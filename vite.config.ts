@@ -229,6 +229,10 @@ export default defineConfig({
         rules: { "typescript/no-invalid-void-type": "off" },
       },
       {
+        files: ["src/rpc/types.ts"],
+        rules: { "typescript/no-generated-empty-object-type": "off" },
+      },
+      {
         files: ["examples/tanstack-start/**/*.{ts,tsx}"],
         rules: {
           "eslint/no-restricted-imports": [

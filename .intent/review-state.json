@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "59c7f5b8cc0db5c3c89d924e4f617575606e5a9b020edd8f2926103412634cbc",
+      "fingerprint": "a40026cf5e008047649c72d6782b6825af4bdc71527b5c61b339fa66c26e6f72",
       "snapshot": {
         "GLOSSARY.md": "bb37eb4daa3cdc194f933af1a7c9b790d5fe8fa25a008ea8d856d2fe017dbfbf",
         "README.md": "084f1453a3ca57083dd45686e1fa9b69dfcf87d6db7676c20dabca801d5a76ad",
@@ -326,7 +326,7 @@
         "src/rpc/key-error.ts": "2d912ec90f4b5194d1e1b893afe56fd12410642948ad4e4081a050eaa9e09f63",
         "src/rpc/operation.ts": "7f918a71a45bc05f1ef18f0e803dfb7d84130cc8b93c35ef5a314002fa4efcf2",
         "src/rpc/streamed-query.ts": null,
-        "src/rpc/types.ts": "665c1f0ac6b9d5fa910396ba110eff4d3480d48771b6079f3ebf4afe89c12e7f",
+        "src/rpc/types.ts": "394e910d3d6373df0765506fc56cdcc4699beb275e9ba46ab6f619c6924beb66",
         "tests/core/cache-recipes.test.ts": "d86ffebec6265b7132beeff11c8ff48c376047883b501b113d5e255911afe6f7",
         "tests/core/configure-utils-composition.test.ts": "4842f47bab396bd3bdda0ee7c4febcff7779167a7377e2f7eb956ad424f137f3",
         "tests/core/configure-utils.test.ts": "9aff3b23eaf00758b899b9aae2d26c76b28542f6c7c5b111d4cfbac1c1daa92f",
@@ -533,15 +533,15 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "f87e24d86464feaf713bf4b03cafc0e09fb83b7d",
+      "head": "1b50d808871c670f3e5efe5347dbad8a695ba2cd",
       "outcome": "no-change",
-      "reason": "Only the form of Effect imports changed, from barrels to module paths, plus lint directives. Public exports, types and runtime behavior are the same, and the barrel imports in the skill examples remain valid for consumers.",
+      "reason": "Moves one lint exception from a source directive into the lint configuration. No types, public behavior or guidance changed.",
       "evidence": [
-        "Changed: examples/server/src/diagnostic-operations.ts, src/core/hydration.ts, src/core/reactivity-invalidation.ts at f87e24d86464feaf713bf4b03cafc0e09fb83b7d"
+        "Changed: src/rpc/types.ts at 1b50d808871c670f3e5efe5347dbad8a695ba2cd"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "31565fcacbffc70ae09a284bc1609e6938dd543a99e0d0560456ea9606935172",
+      "fingerprint": "60f2cd19ab2fbf09fc76bb6058410b960f055b0328d3037d84fe67ef6626aaf0",
       "snapshot": {
         "GLOSSARY.md": "bb37eb4daa3cdc194f933af1a7c9b790d5fe8fa25a008ea8d856d2fe017dbfbf",
         "README.md": "084f1453a3ca57083dd45686e1fa9b69dfcf87d6db7676c20dabca801d5a76ad",
@@ -867,7 +867,7 @@
         "src/rpc/key-error.ts": "2d912ec90f4b5194d1e1b893afe56fd12410642948ad4e4081a050eaa9e09f63",
         "src/rpc/operation.ts": "7f918a71a45bc05f1ef18f0e803dfb7d84130cc8b93c35ef5a314002fa4efcf2",
         "src/rpc/streamed-query.ts": null,
-        "src/rpc/types.ts": "665c1f0ac6b9d5fa910396ba110eff4d3480d48771b6079f3ebf4afe89c12e7f",
+        "src/rpc/types.ts": "394e910d3d6373df0765506fc56cdcc4699beb275e9ba46ab6f619c6924beb66",
         "tests/core/cache-recipes.test.ts": "d86ffebec6265b7132beeff11c8ff48c376047883b501b113d5e255911afe6f7",
         "tests/core/configure-utils-composition.test.ts": "4842f47bab396bd3bdda0ee7c4febcff7779167a7377e2f7eb956ad424f137f3",
         "tests/core/configure-utils.test.ts": "9aff3b23eaf00758b899b9aae2d26c76b28542f6c7c5b111d4cfbac1c1daa92f",
@@ -1074,23 +1074,23 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "f87e24d86464feaf713bf4b03cafc0e09fb83b7d",
+      "head": "1b50d808871c670f3e5efe5347dbad8a695ba2cd",
       "outcome": "no-change",
-      "reason": "Only the form of Effect imports changed, from barrels to module paths, plus lint directives. Public exports, types and runtime behavior are the same, and the barrel imports in the skill examples remain valid for consumers.",
+      "reason": "Moves one lint exception from a source directive into the lint configuration. No types, public behavior or guidance changed.",
       "evidence": [
-        "Changed: examples/server/src/diagnostic-operations.ts, src/core/hydration.ts, src/core/reactivity-invalidation.ts at f87e24d86464feaf713bf4b03cafc0e09fb83b7d"
+        "Changed: src/rpc/types.ts at 1b50d808871c670f3e5efe5347dbad8a695ba2cd"
       ]
     },
     "source:vite.config.ts": {
-      "fingerprint": "61f44937b2b420ddf08fa996d7f5e4b79029145a6c74b74faf2eece03ba70f33",
+      "fingerprint": "a6fb933c9846d4da661d536ad7a33a2a05099c33951b76ac616a4d3e3e19982c",
       "snapshot": {
-        "vite.config.ts": "77d8e4729e3cecc0524164d4f9a676a162ac6cac1be7463524c56c46ce55a3ac"
+        "vite.config.ts": "5980699ac8907e0d39d0bcae17a7e70bfe8baea482d9c4acee6100cf7f5f6c14"
       },
-      "head": "f87e24d86464feaf713bf4b03cafc0e09fb83b7d",
+      "head": "1b50d808871c670f3e5efe5347dbad8a695ba2cd",
       "outcome": "no-change",
-      "reason": "Only the form of Effect imports changed, from barrels to module paths, plus lint directives. Public exports, types and runtime behavior are the same, and the barrel imports in the skill examples remain valid for consumers.",
+      "reason": "Moves one lint exception from a source directive into the lint configuration. No types, public behavior or guidance changed.",
       "evidence": [
-        "Changed: vite.config.ts at f87e24d86464feaf713bf4b03cafc0e09fb83b7d"
+        "Changed: vite.config.ts at 1b50d808871c670f3e5efe5347dbad8a695ba2cd"
       ]
     },
     "source:.github/workflows/release.yml": {
