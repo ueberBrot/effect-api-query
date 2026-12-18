@@ -5716,6 +5716,42 @@
       "evidence": [
         "Changed: .changeset/effect-module-imports.md at 8a9c5cb494c727696f65158f2a93a22bd296fdb6"
       ]
+    },
+    "source:.github/CODEOWNERS": {
+      "fingerprint": "8075fda49e396e2495725d19557d1c01a63e732c11e94e9db820b02a6fb4a682",
+      "snapshot": {
+        ".github/CODEOWNERS": "d10f28be4307b0d65f381bb85742100d1075a928a9947c3fc3f8eb26f358dee3"
+      },
+      "head": "2ba4bfe7cac3c3e6f7b6fef86def367f86813f58",
+      "outcome": "no-change",
+      "reason": "GitHub Actions security config only; no library API or skill impact.",
+      "evidence": [
+        "Changed: .github/CODEOWNERS at 2ba4bfe7cac3c3e6f7b6fef86def367f86813f58"
+      ]
+    },
+    "source:.github/dependabot.yml": {
+      "fingerprint": "a7ec33c84c13bf186579cef93c9bd8fe44e9a93c309cef8399f3b5d5aba175ef",
+      "snapshot": {
+        ".github/dependabot.yml": "98ffeb3bba349c2732055555d7ecc91d917c1ecab2def43c778bebfc71cddaa8"
+      },
+      "head": "2ba4bfe7cac3c3e6f7b6fef86def367f86813f58",
+      "outcome": "no-change",
+      "reason": "GitHub Actions security config only; no library API or skill impact.",
+      "evidence": [
+        "Changed: .github/dependabot.yml at 2ba4bfe7cac3c3e6f7b6fef86def367f86813f58"
+      ]
+    },
+    "source:.github/workflows/zizmor.yml": {
+      "fingerprint": "318224579ad11efde3a6b441443dace935d8aaccc163100b24d5297e3d656352",
+      "snapshot": {
+        ".github/workflows/zizmor.yml": "c7555e82347f2471177dcacb7762f238670c6d81cf5c1fc0c6bb2fd55b9830b1"
+      },
+      "head": "2ba4bfe7cac3c3e6f7b6fef86def367f86813f58",
+      "outcome": "no-change",
+      "reason": "GitHub Actions security config only; no library API or skill impact.",
+      "evidence": [
+        "Changed: .github/workflows/zizmor.yml at 2ba4bfe7cac3c3e6f7b6fef86def367f86813f58"
+      ]
     }
   }
 }
