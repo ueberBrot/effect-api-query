@@ -542,13 +542,13 @@
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "3594ccb5d600290badb360982d4fe4f10a1591b30712ad0b41508574ae3f8aab",
+      "fingerprint": "7247b81cd82b18a80213643c046b2076f2056b0c7ac6bd64990e4e64d7ad4779",
       "snapshot": {
         "GLOSSARY.md": "bb37eb4daa3cdc194f933af1a7c9b790d5fe8fa25a008ea8d856d2fe017dbfbf",
         "README.md": "084f1453a3ca57083dd45686e1fa9b69dfcf87d6db7676c20dabca801d5a76ad",
         "_artifacts/domain_map.yaml": "af8e634c91ad7b1967eaf09fc16f29960e85fcc232ce4d6f56e9b1d382c71f0e",
         "_artifacts/skill_spec.md": "2cf1150e7f35a3a39439feed198cc2238b9b188aa4ad345cebb34f410f641e18",
-        "_artifacts/skill_tree.yaml": "978007665cba6d18ff31af1769cc0fce31fe96d60b78079b3058ad4745d08925",
+        "_artifacts/skill_tree.yaml": "9eea86a077da3b4fc3b43812d04e0e13cde14a764d9a2e79a6c278cf078d6c72",
         "apps/docs/astro.config.mts": "cdca223eff49b220a428b9a0e97f89b0a1c7ce76a20dfb332a036f1008e3adc0",
         "apps/docs/src/content/docs/concepts/client-lifecycle.md": "571f65de8e01c80b430d18c6dbca5fb10dca7af3ed3d09d94962238664cd1f7e",
         "apps/docs/src/content/docs/concepts/data-normalization.md": "742d428e16998d9a36caca902dcee5759c750db6b1ba75cad93f113c60542545",
@@ -1076,11 +1076,11 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "d0fc526379a5ee15c9d0442dc49447bc9e4b42f8",
+      "head": "069896f9098219bc2d699707acd2235f5a10ee1e",
       "outcome": "no-change",
-      "reason": "Adds property tests for the internal query prefix index. No source, public behavior or guidance changed.",
+      "reason": "Ignore CI, release metadata, and local dev tooling paths in Intent maintainer reviews; no skill or runtime API change.",
       "evidence": [
-        "Changed: tests/core/query-prefix-index.test.ts at d0fc526379a5ee15c9d0442dc49447bc9e4b42f8"
+        "Changed: _artifacts/skill_tree.yaml at 069896f9098219bc2d699707acd2235f5a10ee1e"
       ]
     },
     "source:vite.config.ts": {

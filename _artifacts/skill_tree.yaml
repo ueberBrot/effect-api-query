@@ -99,3 +99,16 @@ review:
   ignore:
     - node_modules
     - "**/node_modules"
+    - ".github/**"
+    - ".changeset/**"
+    - "CHANGELOG.md"
+    - ".devcontainer/**"
+    - ".vscode/**"
+    - ".vite-hooks/**"
+    - ".gitignore"
+    - ".fallowrc.jsonc"
+    - ".node-version"
+    - ".agents/**"
+    - ".claude/**"
+    - "AGENTS.md"
+    - "skills-lock.json"
