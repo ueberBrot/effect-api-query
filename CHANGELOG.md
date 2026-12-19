@@ -1,5 +1,11 @@
 # effect-api-query
 
+## 0.11.2
+
+### Patch Changes
+
+- [#287](https://github.com/ueberBrot/effect-api-query/pull/287) [`b733249`](https://github.com/ueberBrot/effect-api-query/commit/b733249a4c9ec96e4b6b0209e85a45fd21cac1a5) - Load faster in Node. The package now imports each Effect module from its own path instead of the `effect`, `effect/http`, `effect/http-api`, and `effect/rpc` barrels. An application that also avoids those barrels loads fewer Effect files at startup. Bundle size does not change.
+
 ## 0.11.1
 
 ### Patch Changes
