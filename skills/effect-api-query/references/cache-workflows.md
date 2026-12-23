@@ -120,6 +120,25 @@ To show a retry button, pass the result of `getDeclaredError` to `isRetryableFai
 
 RPC over HTTP ignores the HTTP status, so a gateway 502 with an HTML body fails as an `RpcClientDefect` and is never retried. To retry it, filter statuses on the protocol's HTTP client: `RpcClient.layerProtocolHttp({ url }).pipe(Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk), Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]))`. Keep `Layer.updateService`: the `transformClient` option rejects `filterStatusOk` because it adds an error type. Declared errors arrive with status 200 and stay unchanged.
 
+### Follow a server's Retry-After
+
+Add `withRetryAfter()` from `@ueberbrot/effect-api-query` to the HTTP client Layer. It waits as long as a 429 or 503 response asks in `Retry-After` and sends the request again, for every query, mutation, stream, and direct call of the tree.
+
+```ts
+import {
+  createHttpApiQueryUtils,
+  withRetryAfter,
+} from "@ueberbrot/effect-api-query";
+import { FetchHttpClient } from "effect/http";
+
+const http = createHttpApiQueryUtils(AppApi, {
+  baseUrl: "http://localhost:3000",
+  layer: FetchHttpClient.layer.pipe(withRetryAfter()),
+});
+```
+
+For RPC over HTTP, provide `FetchHttpClient.layer.pipe(withRetryAfter())` to `RpcClient.layerProtocolHttp`. Defaults are `{ maxRetries: 3, maxDelay: "30 seconds" }`. A response without a valid header, a longer delay than `maxDelay`, or a request with a streamed body returns at once, and the TanStack `retry` predicate applies. A browser reads the header across origins only if the server sends `Access-Control-Expose-Headers: Retry-After`.
+
 ## Assemble contract-associated policies
 
 Use `defineRpcPolicy(group, configuration)` or `defineHttpApiPolicy(api, configuration)` before acquiring a client. Pass `{ keyPrefix }` as the third argument when the utility tree uses a prefix. For custom RPC client errors, use `defineRpcPolicy.withClientError<E>()(group, configuration)`. Apply the map to the utility tree with `configureUtils`. Literal retention values remain visible to builders.
@@ -134,7 +153,7 @@ For the full example, see [defaults and policies](https://ueberbrot.github.io/ef
 
 Put view options beside `interceptors`. Mutations also accept `callbacks`. Use `paths` for descendants, such as `"users.get"` on the tree or `"get"` on the users branch. Configure a leaf directly when two HTTP nodes produce the same joined path. `configureUtils` returns frozen copies with the same keys and prepared-input owner.
 
-This factory shares freshness and invalidates the affected reads after a mutation.
+This factory shares freshness and declares which reads a mutation changes.
 
 ```ts
 import {
@@ -170,11 +189,7 @@ export function userPolicies(
   } satisfies QueryPolicy<typeof rpc.users.get>;
   const read = configureUtils(rpc.users.get, { query: policy });
   const rename = configureUtils(rpc.users.rename, {
-    mutation: {
-      callbacks: "compose",
-      onSuccess: (_data, _variables, _result, context) =>
-        context.client.invalidateQueries(rpc.users.queryFilter()),
-    },
+    mutation: { invalidates: [rpc.users] },
   });
   return {
     read,
@@ -187,6 +202,14 @@ export function userPolicies(
   };
 }
 ```
+
+An `invalidates` target is a tree, a branch, a leaf, or a native query filter. Pass a function to choose targets from the result: `({ data, input }) => [rpc.users.get.queryFilter({ view: "query", input: { id: input.id } })]`. The invalidation starts after each success and before the callbacks, so a call-site `onSuccess` keeps it.
+
+- The mutation settles without waiting for the refetches. To wait for fresh data, return `queryClient.invalidateQueries(filter)` from `onSuccess`.
+- The most specific scope wins, and `[]` turns a broader list off. On a tree or branch, a function gets `data` and `input` as `unknown`.
+- A branch target reconnects its streams. Use `rpc.users.queryFilter({ view: "query" })` to leave them open.
+- `leaf.call()` has no QueryClient, so it invalidates nothing.
+- For overlapping optimistic writes, invalidate in `onSettled` as [below](#write-one-entity-optimistically), because a refetch between two writes can restore an old value.
 
 Use the same contract to run an authorization check before writing.
 
@@ -226,11 +249,13 @@ Type-check a call with selection, conditional input, or local optimistic context
 
 ## Share equivalent decoded values
 
-Keep native sharing by default. For immutable decoded class instances, dates, or collections, follow [share decoded values](https://ueberbrot.github.io/effect-api-query/guides/share-decoded-values/). Import `schemaStructuralSharing` from `@ueberbrot/effect-api-query/advanced`. Use `schemaStructuralSharing(Reading, { equivalence: Schema.toEquivalence(Reading) })` for a single decoded record. Compare meaningful extra state in the equivalence.
+Keep the default. Generated query, infinite, live, and metadata options reuse the previous reference for equal plain values, `Schema.Class` instances, dates, URLs, bytes, maps, sets, and Effect data types. The comparison follows array positions and replaces a value whose state can be hidden, such as `Headers` or a class outside `Schema.Class`. It cannot see private state that you add to a `Schema.Class`. `structuralSharing: false` turns it off for one call, a configured scope, or the QueryClient; do so for large responses that change on every fetch, and for optimistic code that recognizes a server value by its new reference, because an equal response keeps the optimistic object.
+
+Set `schemaStructuralSharing` from `@ueberbrot/effect-api-query/advanced` as `structuralSharing` for a class with private state, a field compared by reference, or maps whose order does not matter. Use `schemaStructuralSharing(Reading, { equivalence: Schema.toEquivalence(Reading) })` for a single decoded record. Compare meaningful extra state in the equivalence.
 
 The helper compares array positions and keeps whole class instances. Equivalent values reuse the previous reference. For unknown fields that need reference equality, use `Schema.overrideToEquivalence(() => Equivalence.strictEqual())`. Keep compared data unchanged. Plain objects and dense arrays need enumerable string data properties for Schema validation. Shared acyclic references are valid. Incoming cycles through supported containers throw before validation or equivalence. Both callbacks must run synchronously without services.
 
-The same callback works inside a metadata envelope. Fetched envelopes and raw headers stay frozen. Initial, manual, hydrated, and selected values keep their usual ownership. Check references through an observer or `getQueryData`. Measure both equal and changed data.
+The same callback works inside a metadata envelope. Fetched envelopes and raw headers stay frozen. Initial, manual, hydrated, and selected values keep their usual ownership. Check references through an observer or `getQueryData`. See [share decoded values](https://ueberbrot.github.io/effect-api-query/guides/share-decoded-values/).
 
 ## Write one entity optimistically
 

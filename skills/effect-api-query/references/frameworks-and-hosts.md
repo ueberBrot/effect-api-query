@@ -85,9 +85,9 @@ When the last ordinary observer leaves, TanStack can cancel an abort-aware query
 
 In React 18 or 19, render TanStack's `QueryClientProvider` with the module-level QueryClient, and let components call native hooks such as `useQuery(http.users.get.queryOptions({ input }))`. See the [minimal React app](https://ueberbrot.github.io/effect-api-query/guides/react-query/#build-a-minimal-app).
 
-Use the `@ueberbrot/effect-api-query/react` subpath only for per-user caches and owner swaps. Start an owner with `acquireQueryOwner` from `@ueberbrot/effect-api-query/advanced`, then expose it with `createQueryUtilsContext`, `QueryOwnerProvider`, or `useQueryOwner`. The subpath uses optional React and React Query peers. The provider's QueryClient boundary remounts observers when the client changes. If the host already provides the cache, set `provideQueryClient={false}`. App code calls `owner.dispose()` on retirement. Strict Mode and Activity effect cleanup do not retire the owner. See [per-user caches and owner swaps](https://ueberbrot.github.io/effect-api-query/guides/react-query/#per-user-caches-and-owner-swaps). If one QueryClient serves every user, clear it on sign-out or put the user's safe identity in `keyPrefix` instead.
+The `@ueberbrot/effect-api-query/react` subpath has two uses: `HydrateQueries` for [server snapshots](hydration-and-ssr.md#derive-query-view-codecs-and-prepare-the-native-snapshot), and per-user caches with owner swaps. For an owner swap, start an owner with `acquireQueryOwner` from `@ueberbrot/effect-api-query/advanced`, then expose it with `createQueryUtilsContext`, `QueryOwnerProvider`, or `useQueryOwner`. The subpath uses optional React and React Query peers. The provider's QueryClient boundary remounts observers when the client changes. If the host already provides the cache, set `provideQueryClient={false}`. App code calls `owner.dispose()` on retirement. Strict Mode and Activity effect cleanup do not retire the owner. See [per-user caches and owner swaps](https://ueberbrot.github.io/effect-api-query/guides/react-query/#per-user-caches-and-owner-swaps). If one QueryClient serves every user, clear it on sign-out or put the user's safe identity in `keyPrefix` instead.
 
-For Next.js App Router, share one module-level tree and contract registry between Server and Client Components. Give each server render its own QueryClient and keep one in the browser. Prefetch in a Server Component, send `dehydrateQueries` output, and restore it with `hydrateQueries` before the client reads the cache. Keep per-user credentials out of a module-level server tree's Layer; for the user's token, use a [per-request tree](hydration-and-ssr.md#create-a-tree-for-each-server-request). See [Next.js App Router](https://ueberbrot.github.io/effect-api-query/guides/nextjs/).
+For Next.js App Router, share one module-level tree and contract registry between Server and Client Components. Give each server render its own QueryClient and keep one in the browser. Prefetch in a Server Component, send `dehydrateQueries` output, and restore it with `HydrateQueries` around the Client Components. Keep per-user credentials out of a module-level server tree's Layer; for the user's token, use a [per-request tree](hydration-and-ssr.md#create-a-tree-for-each-server-request). See [Next.js App Router](https://ueberbrot.github.io/effect-api-query/guides/nextjs/).
 
 Wrap the React error boundary and Suspense in `QueryErrorResetBoundary`. On retry, reset both error states. If a background refetch fails while data exists, the screen can still render that data. Show the error locally after fetching stops, or explicitly throw it for boundary recovery.
 
@@ -106,6 +106,58 @@ if (import.meta.hot) {
 ```
 
 TypeScript knows `import.meta.hot` only with the Vite client types: add `"vite/client"` to `types` in `tsconfig.json`, or add `/// <reference types="vite/client" />` to a `.d.ts` file.
+
+## Test against real handlers
+
+Choose the test seam by what must run. Give each test its own QueryClient with `retry: false`.
+
+| To test | Do this |
+| --- | --- |
+| What a component shows for known data | `queryClient.setQueryData(http.users.get.queryKey({ input }), value)` with the decoded value and `staleTime: Infinity` |
+| Loading, declared errors, and requests through the app's module-level tree | Replace `globalThis.fetch` with a web handler, because `FetchHttpClient` reads it for each request |
+| Mutations and cache rules without a component | Pass `RpcTest.makeClient(AppRpcs, { flatten: true })` or `HttpApiTest.groups(AppApi, ["users"])` as `client` |
+
+This module replaces `fetch`. In a project, import the contract, and use the handlers of the server or write them for the test.
+
+```ts
+import { Effect, Layer, Schema } from "effect";
+import { HttpRouter, HttpServer } from "effect/http";
+import {
+  HttpApi,
+  HttpApiBuilder,
+  HttpApiEndpoint,
+  HttpApiGroup,
+} from "effect/http-api";
+import { vi } from "vitest";
+
+const AppApi = HttpApi.make("app").add(
+  HttpApiGroup.make("users").add(
+    HttpApiEndpoint.get("get", "/users/:id", {
+      params: { id: Schema.Int },
+      success: Schema.Struct({ id: Schema.Int, name: Schema.String }),
+    })
+  )
+);
+
+const handlers = HttpApiBuilder.group(AppApi, "users", (users) =>
+  users.handle("get", ({ params }) =>
+    Effect.succeed({ id: params.id, name: "Ada" })
+  )
+);
+
+const server = HttpRouter.toWebHandler(
+  HttpApiBuilder.layer(AppApi).pipe(
+    Layer.provide([handlers, HttpServer.layerServices])
+  ),
+  { disableLogger: true }
+);
+
+vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+  server.handler(new Request(input, init))
+);
+```
+
+Restore `fetch` and await `server.dispose()` after the tests. The in-memory clients need a Scope, which `it.effect` from `@effect/vitest` provides. `RpcTest` skips serialization, so test encoding through `fetch`. See [test queries](https://ueberbrot.github.io/effect-api-query/guides/test-queries/) for complete tests.
 
 ## Match application dependencies
 

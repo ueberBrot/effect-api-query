@@ -58,7 +58,7 @@ The adapter freezes the envelope and its copied header record. It keeps the deco
 
 Global and prefix sharing policies apply to fetched metadata. A policy passed to `metadataOptions` overrides them. If sharing returns a mutable envelope or header record, the adapter copies and freezes it without replacing its decoded data. Initial data, hydrated values, manual writes, and decoded data retain their ownership.
 
-Selection and manual writes use the sharing policy set on `metadataOptions`, or standard deep sharing. Global and prefix policies apply only to fetched metadata.
+Selection and manual writes use the sharing policy set on `metadataOptions`, or the [default comparison](/effect-api-query/guides/share-decoded-values/). Global and prefix policies apply only to fetched metadata.
 
 A fresh-cache hit in `queryClient.query(newOptions)` keeps the installed options. An observer or a fetch must install a changed sharing policy before it applies to manual writes.
 

@@ -14,7 +14,7 @@ Use `createRpcQueryUtils` with an Effect RPC group or `createHttpApiQueryUtils` 
 | Buffered multipart HTTP | Mutation with explicit `FormData` | [Upload](/effect-api-query/guides/http-queries-and-mutations/#upload-a-file) |
 | RPC stream / unambiguous HTTP SSE or NDJSON | Accumulated history or latest value | [Choose Stream History](/effect-api-query/guides/choose-stream-history/) |
 
-Use queries for cached reads and mutations for writes. After a write, update affected entries or invalidate them to mark them stale. Active queries refetch by default. See [compatibility and limits](/effect-api-query/reference/compatibility-and-limits/) for unsupported HTTP shapes.
+Use queries for cached reads and mutations for writes. After a write, update affected entries or invalidate them to mark them stale. You can [declare the queries that a mutation invalidates](/effect-api-query/guides/query-defaults/#invalidate-queries-after-a-mutation). Active queries refetch by default. See [compatibility and limits](/effect-api-query/reference/compatibility-and-limits/) for unsupported HTTP shapes.
 
 ## Plan application ownership
 
