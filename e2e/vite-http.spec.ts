@@ -242,7 +242,7 @@ test.describe("Vite React HTTP API example", () => {
     await expect(httpDelete).toBeEnabled();
     const rpcRefresh = makeGate();
     const httpRefresh = makeGate();
-    await page.route("**/rpc", async (route) => {
+    await page.route("**/rpc/", async (route) => {
       if (recordsRpc(route.request().postData(), "users.list")) {
         await rpcRefresh.promise;
       }

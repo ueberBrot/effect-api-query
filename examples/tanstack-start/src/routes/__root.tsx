@@ -4,6 +4,7 @@ import {
   HeadContent,
   Outlet,
   Scripts,
+  useHydrated,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
@@ -66,17 +67,24 @@ const Root = () => (
   </Document>
 );
 
-const Document = ({ children }: { readonly children: ReactNode }) => (
-  <html lang="en">
-    <head>
-      <HeadContent />
-    </head>
-    <body className="m-0 min-h-screen min-w-80 antialiased">
-      {children}
-      <Scripts />
-    </body>
-  </html>
-);
+const Document = ({ children }: { readonly children: ReactNode }) => {
+  const hydrated = useHydrated();
+
+  return (
+    <html lang="en">
+      <head>
+        <HeadContent />
+      </head>
+      <body
+        className="m-0 min-h-screen min-w-80 antialiased"
+        data-hydrated={hydrated ? "" : undefined}
+      >
+        {children}
+        <Scripts />
+      </body>
+    </html>
+  );
+};
 
 export const Route = createRootRouteWithContext<
   TanStackStartApplication & { readonly isServer: boolean }
