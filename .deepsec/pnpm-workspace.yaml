@@ -8,3 +8,12 @@ trustLockfile: false
 allowBuilds:
   "@google/genai@2.21.0": false
   "protobufjs@7.6.6": false
+
+# deepsec 2.3.16 and its dependencies still ask for versions with known vulnerabilities.
+overrides:
+  cross-spawn@7: ^7.1.1
+  minimatch@10: ^11.0.8
+  minimatch@11: ^11.0.8
+  semver@7: ^7.8.6
+  tar@7: ^8.0.2
+  zod: ^4.6.6

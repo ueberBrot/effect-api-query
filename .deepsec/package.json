@@ -6,7 +6,7 @@
   "workspaces": [],
   "type": "module",
   "dependencies": {
-    "deepsec": "2.3.13"
+    "deepsec": "2.3.16"
   },
   "packageManager": "pnpm@12.15.0"
 }
