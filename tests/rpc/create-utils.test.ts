@@ -57,13 +57,14 @@ describe(createRpcQueryUtils, () => {
         });
 
         const options = utils.users.get.queryOptions(supplied);
-        expect(options).toStrictEqual({
+        expect({ ...options, structuralSharing: undefined }).toStrictEqual({
           initialData: supplied.initialData,
           select: supplied.select,
           staleTime: 30_000,
           gcTime: 0,
           meta: supplied.meta,
           retry: false,
+          structuralSharing: undefined,
           queryFn: queryCoreSkipToken,
           queryKey: [
             'effect-api-query:v2:["app"]',
@@ -161,7 +162,7 @@ describe(createRpcQueryUtils, () => {
   );
 
   it.effect(
-    "normalizes undefined queries, preserves undefined mutations, and sets no Query policy",
+    "normalizes undefined queries, preserves undefined mutations, and adds no freshness or retry policy",
     () =>
       Effect.gen(function* normalizeUndefinedQueryData() {
         const client = yield* makeClient();
@@ -175,7 +176,7 @@ describe(createRpcQueryUtils, () => {
         const options = utils.health.ping.queryOptions();
 
         expect(new Set(Object.keys(options))).toStrictEqual(
-          new Set(["queryFn", "queryKey"])
+          new Set(["queryFn", "queryKey", "structuralSharing"])
         );
 
         const queryResult = yield* Effect.promise(

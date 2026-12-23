@@ -7,6 +7,7 @@ import type { FilterPath } from "./branch-filter";
 import type { ClientSource, LeafRunners } from "./client-source";
 import { isCallback } from "./configure";
 import type { RuntimeOptions, RuntimeQueryBuilder } from "./configure";
+import { keepClientPolicy, withDecodedSharing } from "./decoded-sharing";
 import type { QueryView } from "./inference";
 import {
   branchKey,
@@ -297,7 +298,7 @@ const createInfiniteBuilders = (
 
     if (description.input._tag !== "Inputless" && input === skipToken) {
       return {
-        ...options,
+        ...withDecodedSharing(options),
         queryFn: skipToken,
         queryKey: infiniteOperationKey,
       };
@@ -329,22 +330,25 @@ const createInfiniteBuilders = (
     const prepared = prepareQuery(owner, initialInput, infiniteOperationKey);
 
     return {
-      ...options,
-      queryFn: async ({ pageParam, signal }) => {
-        const pageRequest = pageInputFor(pageParam);
+      ...withDecodedSharing(options),
+      queryFn: async (context) => {
+        const pageRequest = pageInputFor(context.pageParam);
 
         const executionInput =
           description.input._tag === "Input"
             ? description.input.pageInput(pageRequest)
             : undefined;
 
-        return executeBuffered(
-          description,
-          "infinite",
-          executionInput,
-          runPromiseExit,
-          requestOptions,
-          signal
+        return keepClientPolicy(
+          context,
+          await executeBuffered(
+            description,
+            "infinite",
+            executionInput,
+            runPromiseExit,
+            requestOptions,
+            context.signal
+          )
         );
       },
       queryKey: prepared.key,
@@ -439,18 +443,19 @@ const createUnaryBuilders = (
     owner,
     (options, requestOptions) => ({
       identity: [],
-      options,
-      makeQuery:
-        (input) =>
-        async ({ signal }) =>
-          executeBuffered(
+      options: withDecodedSharing(options),
+      makeQuery: (input) => async (context) =>
+        keepClientPolicy(
+          context,
+          await executeBuffered(
             description,
             "query",
             input,
             runPromiseExit,
             requestOptions,
-            signal
-          ),
+            context.signal
+          )
+        ),
     })
   );
 
@@ -503,7 +508,11 @@ const createStreamingBuilders = (
       viewKey(operationKey, operation),
       owner,
       (options, requestOptions) => {
-        const prepared = prepareStream(description, options, operation);
+        const prepared = prepareStream(
+          description,
+          operation === "live" ? withDecodedSharing(options) : options,
+          operation
+        );
 
         return {
           ...prepared,

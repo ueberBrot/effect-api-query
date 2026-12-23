@@ -1,11 +1,57 @@
 ---
 title: Share Decoded Values
-description: Opt in to schema-defined reference reuse through native structural sharing.
+description: Keep references to decoded values that did not change between fetches.
 ---
 
-Use `schemaStructuralSharing` when repeated responses contain immutable decoded values such as Schema class instances. The helper keeps equivalent values by reference and reuses plain containers around them. Without the helper, TanStack's default sharing applies.
+When a refetch returns equal data, the cache keeps the old references. TanStack Query does this for plain JSON values. Generated query, infinite, live, and metadata options also do it for decoded values: `Date`, `URL`, `Uint8Array`, `Map`, `Set`, `Option` and other Effect data types, and `Schema.Class` instances. A component that selects an unchanged value does not render again.
+
+You do not have to configure anything:
+
+```ts
+const options = rpc.users.get.queryOptions({ input: { id: 7 } });
+
+const before = await queryClient.query(options);
+await queryClient.query(options);
+const after = queryClient.getQueryData(options.queryKey);
+// before === after when the second response is equal
+```
+
+If one record changes, the cache replaces that record and the containers around it. Comparisons follow array positions, so a reorder does not match records by ID.
+
+## Know what is compared
+
+The cache keeps an old value only if the new one has the same class and the same content:
+
+| Value | Equal when |
+| --- | --- |
+| Plain objects, arrays, `Schema.Class` instances | All own properties are equal |
+| `Date`, `URL` | The timestamp or the address is equal |
+| `Uint8Array` | All bytes are equal |
+| `Map`, `Set` | The entries are equal and in the same order |
+| `DateTime`, `Duration`, `BigDecimal` | Effect's `Equal.equals` returns true |
+| `Option`, `Result`, and other values that implement Effect's `Equal` | All own properties are equal and `Equal.equals` returns true |
+
+Every other value is replaced, because its state can be hidden. Examples are `URLSearchParams`, `Headers`, and classes that do not come from `Schema.Class`. If you add private state to a `Schema.Class`, the comparison cannot see it. Use [your own comparison](#define-the-decoded-semantics) for that class.
+
+An accumulated `streamedOptions` query keeps the references of its earlier elements, because it appends to them.
+
+## Turn it off
+
+Set `structuralSharing: false` for one call, for a leaf or branch through `configureUtils`, or in the QueryClient defaults. A function replaces the comparison:
+
+```ts
+const plainQueryClient = new QueryClient({
+  defaultOptions: { queries: { structuralSharing: false } },
+});
+```
+
+The call-site option wins over `configureUtils`, and `configureUtils` wins over the QueryClient defaults. `structuralSharing: true` means the comparison from this page.
+
+A comparison of 1,000 plain records takes about 1.6 times as long as TanStack's own comparison, which was about 0.9 ms instead of 0.6 ms on one laptop. Turn it off for large responses that change on every fetch.
 
 ## Define the decoded semantics
+
+Use `schemaStructuralSharing` when the default comparison does not fit, for example for a class with private state, a field that you compare by reference, or maps whose order does not matter. You supply the Schema and the equivalence.
 
 This snapshot contains Schema class instances, dates, maps, sets, and Effect Options. The model compares the `attachment` field by reference. Put the model and callbacks in your cache module.
 
@@ -62,7 +108,7 @@ const read = configureUtils(rpc.read, {
 const options = read.queryOptions({ select: (data) => data.readings.length });
 ```
 
-Pass the same callback to a buffered HTTP builder or set it on one call. Native defaults still apply unless you override them. Use `structuralSharing: false` to disable sharing. Inspect reconciled references with `getQueryData` or an observer. In the checked Query version, an imperative fetch returns the value before cache reconciliation.
+Pass the same callback to a buffered HTTP builder or set it on one call. Inspect reconciled references with `getQueryData` or an observer. In the checked Query version, an imperative fetch returns the value before cache reconciliation.
 
 ## Include HTTP metadata
 

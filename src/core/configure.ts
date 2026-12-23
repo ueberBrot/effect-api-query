@@ -8,6 +8,7 @@ import type {
 import * as EffectArray from "effect/Array";
 import * as Predicate from "effect/Predicate";
 
+import { keepClientPolicy } from "./decoded-sharing";
 import {
   preserveMetadataPolicy,
   resolveMetadataPolicy,
@@ -102,7 +103,7 @@ export const configureQuery = (
           });
 
           return resolvePolicy === undefined
-            ? result
+            ? keepClientPolicy(context, result)
             : preserveMetadataPolicy(original, result, policy);
         },
       };

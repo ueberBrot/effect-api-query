@@ -190,7 +190,9 @@ export default defineConfig({
       },
       {
         files: [
+          "src/core/container-sharing.ts",
           "src/core/contract-hydration.ts",
+          "src/core/decoded-sharing.ts",
           "src/core/metadata-query.ts",
           "src/core/operation.ts",
           "src/core/reactivity-invalidation.ts",
@@ -202,6 +204,8 @@ export default defineConfig({
       {
         files: [
           "src/core/configure-utils.ts",
+          "src/core/container-sharing.ts",
+          "src/core/decoded-sharing.ts",
           "src/core/inference.ts",
           "src/core/metadata-query.ts",
           "src/core/operation.ts",
@@ -211,8 +215,8 @@ export default defineConfig({
       },
       {
         files: [
+          "src/core/container-sharing.ts",
           "src/core/contract-hydration.ts",
-          "src/core/schema-structural-sharing.ts",
         ],
         rules: { "anti-slop/no-unsafe-dictionary-type": "off" },
       },

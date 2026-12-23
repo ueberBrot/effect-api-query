@@ -1,8 +1,9 @@
-import { replaceEqualDeep } from "@tanstack/query-core";
 import type { QueryFunctionContext } from "@tanstack/query-core";
 import * as Predicate from "effect/Predicate";
 
 import type { RuntimeOptions } from "./configure";
+import type { ShareNode } from "./container-sharing";
+import { applySharingPolicy, shareDecodedData } from "./decoded-sharing";
 import type { MetadataOperation } from "./operation";
 import { executeBuffered } from "./runtime";
 import type { RunPromiseExit } from "./types";
@@ -35,14 +36,9 @@ export const freezeMetadata = <Data>(data: Data): Data => {
     : Object.freeze({ ...data, headers: snapshot });
 };
 
-type StructuralSharing = (previous: unknown, data: unknown) => unknown;
-
-const isStructuralSharing = (policy: unknown): policy is StructuralSharing =>
-  Predicate.isFunction(policy);
-
-const shareFetchedMetadata = (previous: unknown, data: unknown) => {
+const shareFetchedMetadata: ShareNode = (previous, data) => {
   if (!Predicate.isObject(previous) || !Predicate.isObject(data)) {
-    return replaceEqualDeep(previous, data);
+    return shareDecodedData(previous, data);
   }
 
   const { headers } = data;
@@ -76,31 +72,14 @@ const shareFetchedMetadata = (previous: unknown, data: unknown) => {
       return isEnumerableDataProperty(property) && property?.value === value;
     });
 
-  const shared = replaceEqualDeep(previousEnvelope, {
+  const shared = shareDecodedData(previousEnvelope, {
     ...data,
     headers: previousHeaders,
   });
 
-  return sameHeaders ? shared : { ...shared, headers };
-};
-
-const shareQueryData = (
-  previous: unknown,
-  data: unknown,
-  policy: unknown,
-  fetched: boolean
-) => {
-  if (policy === false) {
-    return data;
-  }
-
-  if (isStructuralSharing(policy)) {
-    return policy(previous, data);
-  }
-
-  return fetched
-    ? shareFetchedMetadata(previous, data)
-    : replaceEqualDeep(previous, data);
+  return sameHeaders || !Predicate.isObject(shared)
+    ? shared
+    : { ...shared, headers };
 };
 
 const fetchedPolicies = new WeakMap<object, { readonly policy: unknown }>();
@@ -156,7 +135,7 @@ export const shareMetadataOptions = (
 ): RuntimeOptions => {
   const localPolicy = options["structuralSharing"];
 
-  const structuralSharing: StructuralSharing = (previous, data) => {
+  const structuralSharing: ShareNode = (previous, data) => {
     if (Predicate.isObject(data)) {
       const fetched = fetchedPolicies.get(data);
 
@@ -164,12 +143,17 @@ export const shareMetadataOptions = (
         fetchedPolicies.delete(data);
 
         return freezeMetadata(
-          shareQueryData(previous, data, fetched.policy, true)
+          applySharingPolicy(
+            fetched.policy,
+            previous,
+            data,
+            shareFetchedMetadata
+          )
         );
       }
     }
 
-    return shareQueryData(previous, data, localPolicy, false);
+    return applySharingPolicy(localPolicy, previous, data);
   };
 
   return { ...options, structuralSharing };

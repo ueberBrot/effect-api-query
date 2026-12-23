@@ -1,0 +1,19 @@
+# Share decoded values by default
+
+Status: Accepted. Extends the native sharing rule of [ADR 0037](0037-own-stream-publication-through-query-core.md).
+
+## Context
+
+Query Core shares only plain objects and arrays. Effect contracts decode to `Date`, `Option`, `Map`, `Schema.Class`, and other values, so each refetch replaced them even when the response was equal. Applications had to opt in with `schemaStructuralSharing` per Schema.
+
+## Decision
+
+Generated query, infinite, live, and metadata options carry a `structuralSharing` function that also compares decoded values. Accumulated streams keep native sharing, because their elements are already kept.
+
+The comparison keeps an old value only when it can see all of its state. It does not use `Equal.equals` as the general rule: Effect 4.2 reports two different `URLSearchParams`, `Headers`, or promises as equal, ignores `Map` order, and treats `0` and `-0` as equal. Values that the comparison does not know are always replaced. A semguard rule keeps `Equal.equals` out of the other cache modules.
+
+An option on the query hides a QueryClient default. The query function therefore records the QueryClient's `structuralSharing` default for the data that it returns, and the sharing function follows it. Data written with `setQueryData` has no record and uses the default comparison.
+
+## Consequences
+
+An equal refetch keeps every reference, so components that select unchanged values do not render again. Plain JSON costs about 1.6 times the native comparison. Extra private state in a `Schema.Class` is invisible to the comparison; `schemaStructuralSharing` stays for that case and for custom equivalences. Generated options have one more property.

@@ -125,6 +125,7 @@ const verifiedPages = [
   [
     "guides/share-decoded-values",
     [
+      "tests/types/docs-default-sharing",
       "tests/types/docs-structural-sharing",
       "tests/types/docs-structural-sharing-use",
     ],

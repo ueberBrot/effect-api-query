@@ -2,18 +2,16 @@ import type * as Equivalence from "effect/Equivalence";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
+import { shareArray, sharePlainObject } from "./container-sharing";
+import type {
+  ContainerInspector,
+  PlainObject,
+  ShareNode,
+} from "./container-sharing";
+
 /** An atomic decoded-value policy; include all meaningful instance state. */
 export interface SchemaStructuralSharingOptions<T> {
   readonly equivalence: Equivalence.Equivalence<T>;
-}
-
-interface PlainObject {
-  readonly [key: PropertyKey]: unknown;
-}
-
-interface ContainerCache {
-  readonly arrays: Map<readonly unknown[], boolean>;
-  readonly objects: Map<PlainObject, readonly string[] | undefined>;
 }
 
 const isPlainDenseArray = (value: readonly unknown[]): boolean => {
@@ -61,40 +59,41 @@ const plainObjectKeys = (value: PlainObject): readonly string[] | undefined => {
   return keys;
 };
 
-const inspectArray = (
-  value: readonly unknown[],
-  cache: ContainerCache
-): boolean => {
-  const cached = cache.arrays.get(value);
+const makeStrictInspector = (): ContainerInspector => {
+  const arrays = new Map<readonly unknown[], boolean>();
+  const objects = new Map<PlainObject, readonly string[] | undefined>();
 
-  if (cached !== undefined) {
-    return cached;
-  }
+  const isDenseArray = (value: readonly unknown[]): boolean => {
+    const cached = arrays.get(value);
 
-  const plain = isPlainDenseArray(value);
-  cache.arrays.set(value, plain);
+    if (cached !== undefined) {
+      return cached;
+    }
 
-  return plain;
-};
+    const dense = isPlainDenseArray(value);
+    arrays.set(value, dense);
 
-const inspectPlainObject = (
-  value: PlainObject,
-  cache: ContainerCache
-): readonly string[] | undefined => {
-  if (Object.getPrototypeOf(value) !== Object.prototype) {
-    return undefined;
-  }
+    return dense;
+  };
 
-  const cached = cache.objects.get(value);
+  const plainKeys = (value: PlainObject): readonly string[] | undefined => {
+    if (Object.getPrototypeOf(value) !== Object.prototype) {
+      return undefined;
+    }
 
-  if (cached !== undefined || cache.objects.has(value)) {
-    return cached;
-  }
+    const cached = objects.get(value);
 
-  const keys = plainObjectKeys(value);
-  cache.objects.set(value, keys);
+    if (cached !== undefined || objects.has(value)) {
+      return cached;
+    }
 
-  return keys;
+    const keys = plainObjectKeys(value);
+    objects.set(value, keys);
+
+    return keys;
+  };
+
+  return { isDenseArray, plainKeys };
 };
 
 const isPlainContainer = (value: PlainObject | unknown[]): boolean =>
@@ -102,7 +101,7 @@ const isPlainContainer = (value: PlainObject | unknown[]): boolean =>
 
 const canInspectAtom = (
   value: unknown,
-  cache: ContainerCache,
+  containers: ContainerInspector,
   checked: Map<object, boolean>
 ): boolean => {
   if (!Predicate.isObjectOrArray(value)) {
@@ -122,50 +121,34 @@ const canInspectAtom = (
   checked.set(value, false);
 
   const safe = Array.isArray(value)
-    ? inspectArray(value, cache) &&
-      value.every((item) => canInspectAtom(item, cache, checked))
-    : (inspectPlainObject(value, cache)?.every((key) =>
-        canInspectAtom(value[key], cache, checked)
-      ) ?? false);
+    ? containers.isDenseArray(value) &&
+      value.every((item) => canInspectAtom(item, containers, checked))
+    : (containers
+        .plainKeys(value)
+        ?.every((key) => canInspectAtom(value[key], containers, checked)) ??
+      false);
 
   checked.set(value, safe);
 
   return safe;
 };
 
-const setOwnDataProperty = (
-  target: Record<string, unknown>,
-  key: string,
-  value: unknown
-): void => {
-  if (key in target) {
-    Object.defineProperty(target, key, {
-      configurable: true,
-      enumerable: true,
-      value,
-      writable: true,
-    });
-  } else {
-    target[key] = value;
-  }
-};
-
 const screenChildren = (
   value: PlainObject | unknown[],
   ancestors: Set<object>,
-  cache: ContainerCache,
+  containers: ContainerInspector,
   checked: Map<object, boolean>
 ): boolean => {
   let safe = true;
 
   if (Array.isArray(value)) {
-    if (!inspectArray(value, cache)) {
+    if (!containers.isDenseArray(value)) {
       return false;
     }
 
     // oxlint-disable-next-line typescript/prefer-for-of
     for (let index = 0; index < value.length; index += 1) {
-      if (!screenIncoming(value[index], ancestors, cache, checked)) {
+      if (!screenIncoming(value[index], ancestors, containers, checked)) {
         safe = false;
       }
     }
@@ -173,14 +156,14 @@ const screenChildren = (
     return safe;
   }
 
-  const keys = inspectPlainObject(value, cache);
+  const keys = containers.plainKeys(value);
 
   if (keys === undefined) {
     return false;
   }
 
   for (const key of keys) {
-    if (!screenIncoming(value[key], ancestors, cache, checked)) {
+    if (!screenIncoming(value[key], ancestors, containers, checked)) {
       safe = false;
     }
   }
@@ -191,7 +174,7 @@ const screenChildren = (
 const screenIncoming = (
   value: unknown,
   ancestors: Set<object>,
-  cache: ContainerCache,
+  containers: ContainerInspector,
   checked: Map<object, boolean>
 ): boolean => {
   if (!Predicate.isObjectOrArray(value)) {
@@ -213,122 +196,11 @@ const screenIncoming = (
   }
 
   ancestors.add(value);
-  const safe = screenChildren(value, ancestors, cache, checked);
+  const safe = screenChildren(value, ancestors, containers, checked);
   ancestors.delete(value);
   checked.set(value, safe);
 
   return safe;
-};
-
-type ShareNode = (previous: unknown, incoming: unknown) => unknown;
-
-const shareArray = (
-  previous: unknown,
-  incoming: readonly unknown[],
-  cache: ContainerCache,
-  share: ShareNode
-): unknown => {
-  if (
-    !inspectArray(incoming, cache) ||
-    !Array.isArray(previous) ||
-    !inspectArray(previous, cache)
-  ) {
-    return incoming;
-  }
-
-  const previousArray: readonly unknown[] = previous;
-  const { length } = incoming;
-  let sameAsPrevious: boolean = previousArray.length === length;
-  let sameAsIncoming = true;
-  let values: unknown[] | undefined;
-
-  for (let index = 0; index < length; index += 1) {
-    const next: unknown = incoming[index];
-    const prev: unknown = previousArray[index];
-    const shared = share(prev, next);
-
-    if (values === undefined) {
-      const matchesPrevious: boolean =
-        sameAsPrevious && Object.is(shared, prev);
-
-      const matchesIncoming: boolean =
-        sameAsIncoming && Object.is(shared, next);
-
-      if (!matchesPrevious && !matchesIncoming) {
-        values = (sameAsPrevious ? previousArray : incoming).slice(0, index);
-        values.push(shared);
-      }
-
-      sameAsPrevious = matchesPrevious;
-      sameAsIncoming = matchesIncoming;
-    } else {
-      values.push(shared);
-    }
-  }
-
-  return values ?? (sameAsPrevious ? previousArray : incoming);
-};
-
-const sharePlainObject = (
-  previous: unknown,
-  incoming: PlainObject,
-  cache: ContainerCache,
-  share: ShareNode
-): unknown => {
-  const keys = inspectPlainObject(incoming, cache);
-
-  if (keys === undefined || !Predicate.isObject(previous)) {
-    return incoming;
-  }
-
-  const oldKeys = inspectPlainObject(previous, cache);
-
-  if (oldKeys === undefined) {
-    return incoming;
-  }
-
-  let sameAsPrevious: boolean = keys.length === oldKeys.length;
-  let sameAsIncoming = true;
-  let values: Record<string, unknown> | undefined;
-
-  for (let index = 0; index < keys.length; index += 1) {
-    const key = keys[index];
-
-    if (key === undefined) {
-      continue;
-    }
-
-    const hasPrevious = Object.hasOwn(previous, key);
-    const prev = hasPrevious ? previous[key] : undefined;
-    const next = incoming[key];
-    const shared = share(prev, next);
-
-    if (values === undefined) {
-      const matchesPrevious: boolean =
-        sameAsPrevious && hasPrevious && Object.is(shared, prev);
-
-      const matchesIncoming: boolean =
-        sameAsIncoming && Object.is(shared, next);
-
-      if (!matchesPrevious && !matchesIncoming) {
-        values = {};
-        const source = sameAsPrevious ? previous : incoming;
-
-        for (const priorKey of keys.slice(0, index)) {
-          setOwnDataProperty(values, priorKey, source[priorKey]);
-        }
-
-        setOwnDataProperty(values, key, shared);
-      }
-
-      sameAsPrevious = matchesPrevious;
-      sameAsIncoming = matchesIncoming;
-    } else {
-      setOwnDataProperty(values, key, shared);
-    }
-  }
-
-  return values ?? (sameAsPrevious ? previous : incoming);
 };
 
 /**
@@ -344,21 +216,21 @@ export const schemaStructuralSharing = <T>(
   const accepts = Schema.is(schema);
 
   return (previous, incoming) => {
-    const cache: ContainerCache = {
-      arrays: new Map(),
-      objects: new Map(),
-    };
-
+    const containers = makeStrictInspector();
     const checked = new Map<object, boolean>();
-    screenIncoming(incoming, new Set(), cache, checked);
+    screenIncoming(incoming, new Set(), containers, checked);
 
     const share: ShareNode = (oldValue, newValue) => {
       if (Object.is(oldValue, newValue)) {
         return oldValue;
       }
 
-      if (canInspectAtom(newValue, cache, checked)) {
-        const canInspectPrevious = canInspectAtom(oldValue, cache, checked);
+      if (canInspectAtom(newValue, containers, checked)) {
+        const canInspectPrevious = canInspectAtom(
+          oldValue,
+          containers,
+          checked
+        );
 
         if (accepts(newValue)) {
           return canInspectPrevious &&
@@ -370,11 +242,11 @@ export const schemaStructuralSharing = <T>(
       }
 
       if (Array.isArray(newValue)) {
-        return shareArray(oldValue, newValue, cache, share);
+        return shareArray(oldValue, newValue, containers, share);
       }
 
       if (Predicate.isObject(newValue)) {
-        return sharePlainObject(oldValue, newValue, cache, share);
+        return sharePlainObject(oldValue, newValue, containers, share);
       }
 
       return newValue;

@@ -90,7 +90,7 @@ Import these values and types from `@ueberbrot/effect-api-query/advanced`.
 | `runQueryEvents` | Run sequential event handlers and recovery against a retiring query owner's native cache. |
 | `queryEffects`, `QueryClientService` | Compose native cache operations in Effect with the existing application QueryClient. |
 | `QueryClientOperationError` | Retains exact native rejections, including execution wrappers, as an unknown cause. |
-| `schemaStructuralSharing`, `SchemaStructuralSharingOptions` | Share unchanged decoded values between fetches. |
+| `schemaStructuralSharing`, `SchemaStructuralSharingOptions` | Share decoded values between fetches with your own comparison. |
 | `createQueryDescriptor`, `QueryDescriptor`, `QueryDescriptorError` | Transfer a typed operation selection from a loader. |
 | `bindReactivityInvalidation`, `ReactivityInvalidationBinding`, `ReactivityInvalidationOptions` | Connect Effect Reactivity keys to native query invalidation within a Scope. |
 
