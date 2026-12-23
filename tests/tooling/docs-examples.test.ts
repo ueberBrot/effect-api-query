@@ -148,6 +148,13 @@ const verifiedPages = [
   ["guides/optimistic-writes", ["tests/types/docs-optimistic-writes"]],
   ["guides/retry-queries", ["tests/types/docs-retry"]],
   [
+    "guides/test-queries",
+    [
+      "tests/types/docs-test-queries.test.tsx",
+      "tests/types/docs-test-queries-clients.test",
+    ],
+  ],
+  [
     "guides/handle-failures",
     [
       "tests/types/docs-handle-failures",

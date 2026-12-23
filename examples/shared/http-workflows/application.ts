@@ -109,8 +109,7 @@ export const startHttpWorkflows = async (
         },
       };
     },
-    // oxlint-disable-next-line typescript/promise-function-async
-    dispose: () => {
+    dispose:  async () => {
       if (owner.isActive()) {
         void Promise.allSettled([
           owner.runMutation(async () => runtime.runPromise(drainMutations)),

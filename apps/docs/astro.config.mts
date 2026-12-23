@@ -219,6 +219,10 @@ export default defineConfig({
                   label: "Cancellation",
                   slug: "guides/cancellation",
                 },
+                {
+                  label: "Test Queries",
+                  slug: "guides/test-queries",
+                },
               ],
               collapsed: true,
             },
