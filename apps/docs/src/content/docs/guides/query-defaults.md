@@ -125,6 +125,44 @@ const diagnostics = configureUtils(rpc.diagnostics.stream, {
 
 Leaf options win over native prefix defaults. See [streaming](/effect-api-query/guides/streaming/#keep-staletime-off-stream-views).
 
+## Invalidate queries after a mutation
+
+List the queries that a mutation changes in `mutation.invalidates`. A target is a tree, a branch, or a leaf of the utilities, or a TanStack Query filter.
+
+```ts
+const createAndRefresh = configureUtils(rpc.users.create, {
+  mutation: { invalidates: [rpc.users] },
+});
+```
+
+To choose the targets from the result (`data`) or the variables (`input`), pass a function:
+
+```ts
+const app = configureUtils(rpc, {
+  paths: {
+    "users.create": {
+      mutation: {
+        invalidates: ({ data }) => [
+          rpc.users.list,
+          rpc.users.get.queryFilter({ view: "query", input: { id: data.id } }),
+        ],
+      },
+    },
+  },
+});
+```
+
+After each success, the matching queries become stale and the active ones fetch again. This happens before `onSuccess` runs, and an `onSuccess` on the call does not replace it.
+
+- The mutation does not wait for the refetches. To keep it pending until the new data arrives, return `queryClient.invalidateQueries(...)` from `onSuccess` instead.
+- If `onSuccess` writes to an invalidated query with `setQueryData`, that query becomes fresh again. Call `invalidateQueries` after the write.
+- A list on a tree or branch applies to every mutation below it. A list on a narrower scope replaces it, and an empty list there turns it off.
+- A branch as a target also reconnects its live and accumulated streams. To leave them open, use `rpc.users.queryFilter({ view: "query" })`.
+- A direct `call()` invalidates nothing, because it has no QueryClient.
+- If the function throws, the mutation still succeeds, but the error becomes an unhandled rejection. On a server, that can end the Node process.
+
+Do not combine `invalidates` with [optimistic writes](/effect-api-query/guides/optimistic-writes/) that can overlap. A refetch between two writes can bring back an old value.
+
 ## Share mutation behavior
 
 Set `mutation.onSuccess` to cache the returned user and invalidate affected reads.

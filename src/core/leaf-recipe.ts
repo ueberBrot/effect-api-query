@@ -6,6 +6,8 @@ import type {
   RuntimeViewConfiguration,
 } from "./configure";
 import type { QueryView } from "./inference";
+import { configureInvalidation } from "./mutation-invalidation";
+import type { RuntimeInvalidation } from "./mutation-invalidation";
 import type { RunPromiseExit } from "./types";
 import type { RuntimeUtilityNode, UtilityNode } from "./utility-node";
 
@@ -107,6 +109,7 @@ const scopeConfigurations = (
           ...(entry.interceptors ?? []),
         ],
         callbacks: entry.callbacks ?? previous?.callbacks,
+        invalidates: entry.invalidates ?? previous?.invalidates,
       };
     }
 
@@ -173,7 +176,10 @@ const configureLeaf = (
   let { mutationOptions } = node;
 
   if (mutationOptions !== undefined && mutations.length > 0) {
+    let invalidates: RuntimeInvalidation | undefined;
+
     for (const entry of mutations) {
+      invalidates = entry.invalidates ?? invalidates;
       mutationOptions = configureMutation(mutationOptions, {
         policy: entry.policy,
         callbacks: entry.callbacks,
@@ -184,6 +190,10 @@ const configureLeaf = (
 
     if (interceptors.length > 0) {
       mutationOptions = configureMutation(mutationOptions, { interceptors });
+    }
+
+    if (invalidates !== undefined) {
+      mutationOptions = configureInvalidation(mutationOptions, invalidates);
     }
 
     configured.mutationOptions = mutationOptions;

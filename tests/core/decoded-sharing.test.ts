@@ -1,0 +1,406 @@
+import { describe, expect, it } from "@effect/vitest";
+import { InfiniteQueryObserver, QueryClient } from "@tanstack/query-core";
+import * as BigDecimal from "effect/BigDecimal";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
+import * as Redacted from "effect/Redacted";
+import * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+
+import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
+
+import { makeRpcTestClient, makeUnusedRpcClient } from "../fixtures/effect-rpc";
+import { Reading, Report } from "../fixtures/sensor-report";
+import { ZonedDate } from "../fixtures/zoned-date";
+
+const group = RpcGroup.make(
+  Rpc.make("report", { success: Report }),
+  Rpc.make("page", { payload: { cursor: Schema.Int }, success: Report }),
+  Rpc.make("watch", { success: Report, stream: true }),
+  Rpc.make("anything", { success: Schema.Any })
+);
+
+const report = (revision: number, secondValue = 2) => ({
+  revision,
+  observedAt: new Date(0),
+  updatedAt: DateTime.makeUnsafe(0),
+  source: new URL("https://example.com/reports"),
+  checksum: new Uint8Array([1, 2, 3]),
+  labels: new Set(["indoor", "calibrated"]),
+  readings: [1, secondValue].map(
+    (value, index) =>
+      new Reading({
+        id: index,
+        note: Option.some("calibrated"),
+        values: new Map([["temperature", value]]),
+      })
+  ),
+});
+
+const makeReports = Effect.fnUntraced(function* makeReports(
+  read: () => typeof Report.Type
+) {
+  const client = yield* makeRpcTestClient(group, {
+    report: () => Effect.sync(read),
+    page: () => Effect.sync(read),
+    watch: () => Stream.fromEffect(Effect.sync(read)),
+    anything: () => Effect.void,
+  });
+
+  return createRpcQueryUtils(group, { client });
+});
+
+const { anything } = createRpcQueryUtils(group, {
+  client: makeUnusedRpcClient(group),
+});
+
+const cacheTwice = <Data>(previous: Data, incoming: Data) => {
+  const queryClient = new QueryClient();
+  const options = anything.queryOptions();
+  const query = queryClient.getQueryCache().build(queryClient, options);
+  query.setData(previous);
+  query.setData(incoming);
+
+  return query.state;
+};
+
+class Counter {
+  readonly label = "count";
+  readonly #count: number;
+
+  constructor(count: number) {
+    this.#count = count;
+  }
+
+  isPositive() {
+    return this.#count > 0;
+  }
+}
+
+const sparseArray = () => {
+  const list = [5, 1];
+  Reflect.deleteProperty(list, 0);
+
+  return list;
+};
+
+const zoned = (timeZone: string) => DateTime.makeZonedUnsafe(0, { timeZone });
+
+const reusedPairs = (levels: number) => {
+  let pair = Option.some<readonly unknown[]>([1, 1]);
+
+  for (let level = 0; level < levels; level += 1) {
+    pair = Option.some([pair, pair]);
+  }
+
+  return pair;
+};
+
+const byStatus = (...statuses: readonly string[]) => {
+  const groups = Object.fromEntries(
+    statuses.map((status) => [status, [{ status }]])
+  );
+
+  Object.setPrototypeOf(groups, null);
+
+  return groups;
+};
+
+const readingFields = () => ({
+  id: 1,
+  note: Option.none(),
+  values: new Map<string, number>(),
+});
+
+const ReportJson = Schema.toCodecJson(Report);
+
+const decodeAgain = (value: typeof Report.Type) =>
+  Schema.decodeSync(ReportJson)(Schema.encodeSync(ReportJson)(value));
+
+const cycle = () => {
+  const list: unknown[] = [];
+  list.push(list);
+
+  return list;
+};
+
+const keepIncoming = <Data>(_previous: Data | undefined, incoming: Data) =>
+  incoming;
+
+describe("sharing of decoded query data", () => {
+  it.effect("keeps every reference when a refetch returns equal data", () =>
+    Effect.gen(function* refetchEqualData() {
+      const rpc = yield* makeReports(() => report(1));
+      const queryClient = new QueryClient();
+      const options = rpc.report.queryOptions();
+      yield* Effect.promise(async () => await queryClient.query(options));
+      const first = queryClient.getQueryData(options.queryKey);
+      yield* Effect.promise(async () => await queryClient.query(options));
+      expect(first).toBeDefined();
+      expect(queryClient.getQueryData(options.queryKey)).toBe(first);
+    })
+  );
+
+  it.effect("replaces only the values that changed", () =>
+    Effect.gen(function* refetchChangedData() {
+      let next = report(1);
+      const rpc = yield* makeReports(() => next);
+      const queryClient = new QueryClient();
+      const options = rpc.report.queryOptions();
+      yield* Effect.promise(async () => await queryClient.query(options));
+      const first = queryClient.getQueryData(options.queryKey);
+      next = report(2, 3);
+      yield* Effect.promise(async () => await queryClient.query(options));
+      const second = queryClient.getQueryData(options.queryKey);
+      expect(second).toStrictEqual(next);
+      expect(second?.observedAt).toBe(first?.observedAt);
+      expect(second?.readings[0]).toBe(first?.readings[0]);
+      expect(second?.readings[1]).not.toBe(first?.readings[1]);
+    })
+  );
+
+  it.effect("keeps infinite pages and live snapshots that did not change", () =>
+    Effect.gen(function* refetchOtherViews() {
+      const rpc = yield* makeReports(() => report(1));
+      const queryClient = new QueryClient();
+
+      const pages = rpc.page.infiniteOptions({
+        input: (cursor: number) => ({ cursor }),
+        initialPageParam: 0,
+        getNextPageParam: () => null,
+      });
+
+      const live = rpc.watch.liveOptions();
+
+      const observer = new InfiniteQueryObserver(queryClient, {
+        ...pages,
+        enabled: false,
+      });
+
+      const stop = observer.subscribe(() => {});
+      yield* Effect.promise(async () => await observer.refetch());
+      const firstPages = queryClient.getQueryData(pages.queryKey);
+      yield* Effect.promise(async () => await observer.refetch());
+      expect(firstPages).toBeDefined();
+      expect(queryClient.getQueryData(pages.queryKey)).toBe(firstPages);
+      stop();
+
+      const previous = report(1);
+      queryClient.getQueryCache().build(queryClient, live).setData(previous);
+      queryClient.setQueryData(live.queryKey, report(1));
+      expect(queryClient.getQueryData(live.queryKey)).toBe(previous);
+    })
+  );
+
+  it.each([
+    ["false", false, 2],
+    ["a function", keepIncoming, 2],
+    ["true", true, 1],
+  ] as const)(
+    "applies a QueryClient default of %s to every fetched view",
+    async (_name, structuralSharing, references) => {
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { structuralSharing } },
+      });
+
+      await Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* applyClientDefault() {
+            const base = yield* makeReports(() => report(1));
+
+            const intercepted = configureUtils(base.report, {
+              query: {
+                interceptors: [async ({ next }) => ({ ...(await next()) })],
+              },
+            });
+
+            for (const options of [
+              base.report.queryOptions(),
+              intercepted.queryOptions(),
+            ]) {
+              const seen = new Set<unknown>();
+
+              for (const _attempt of [1, 2]) {
+                yield* Effect.promise(
+                  async () => await queryClient.query(options)
+                );
+                seen.add(
+                  queryClient.getQueryData(options.queryKey)?.readings[0]
+                );
+              }
+
+              expect(seen.size).toBe(references);
+              queryClient.clear();
+            }
+
+            const pages = base.page.infiniteOptions({
+              input: (cursor: number) => ({ cursor }),
+              initialPageParam: 0,
+              getNextPageParam: () => null,
+            });
+
+            const seenPages = new Set<unknown>();
+
+            for (const _attempt of [1, 2]) {
+              yield* Effect.promise(
+                async () => await queryClient.infiniteQuery(pages)
+              );
+              seenPages.add(
+                queryClient.getQueryData(pages.queryKey)?.pages[0]?.readings[0]
+              );
+            }
+
+            expect(seenPages.size).toBe(references);
+          })
+        )
+      );
+    }
+  );
+
+  it.each([
+    ["URLSearchParams", new URLSearchParams("a=1"), new URLSearchParams("a=2")],
+    ["Headers", new Headers({ a: "1" }), new Headers({ a: "2" })],
+    ["a URL", new URL("https://a.test/1"), new URL("https://a.test/2")],
+    ["a class with private state", new Counter(0), new Counter(1)],
+    [
+      "a reordered Map",
+      new Map([
+        ["a", 1],
+        ["b", 2],
+      ]),
+      new Map([
+        ["b", 2],
+        ["a", 1],
+      ]),
+    ],
+    ["a reordered Set", new Set([1, 2]), new Set([2, 1])],
+    ["bytes", new Uint8Array([1]), new Uint8Array([2])],
+    ["an Option", Option.some(1), Option.some(2)],
+    [
+      "an Option of URLSearchParams",
+      Option.some(new URLSearchParams("a=1")),
+      Option.some(new URLSearchParams("a=2")),
+    ],
+    ["a Date subclass", new ZonedDate("UTC"), new ZonedDate("Asia/Tokyo")],
+    [
+      "a sparse array in a Map",
+      new Map([["a", sparseArray()]]),
+      new Map([["a", [5, 1]]]),
+    ],
+    ["the name of a time zone", zoned("US/Eastern"), zoned("America/New_York")],
+    [
+      "the scale of a BigDecimal",
+      BigDecimal.make(15n, 1),
+      BigDecimal.make(150n, 2),
+    ],
+    [
+      "a property on a Date",
+      Object.assign(new Date(0), { revision: 1 }),
+      Object.assign(new Date(0), { revision: 2 }),
+    ],
+    [
+      "a sparse array with a named property in a Set",
+      new Set([Object.assign(sparseArray(), { note: "x" })]),
+      new Set([[5, 1]]),
+    ],
+    [
+      "a redacted value",
+      Redacted.make(new URLSearchParams("a=1")),
+      Redacted.make(new URLSearchParams("a=2")),
+    ],
+    ["an invalid Date", new Date(0), new Date(Number.NaN)],
+    ["negative zero", 0, -0],
+    ["a different class", new Reading(readingFields()), readingFields()],
+  ])(
+    "never keeps an old value when %s changed",
+    (_name, previous, incoming) => {
+      expect(cacheTwice<unknown>(previous, incoming).data).toBe(incoming);
+      expect(cacheTwice<unknown>([previous], [incoming]).data).toSatisfy(
+        (cached) => Array.isArray(cached) && Object.is(cached[0], incoming)
+      );
+    }
+  );
+
+  it.effect("lets a call turn sharing on over a QueryClient default", () =>
+    Effect.gen(function* overrideClientDefault() {
+      const rpc = yield* makeReports(() => report(1));
+
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { structuralSharing: false } },
+      });
+
+      for (const options of [
+        rpc.report.queryOptions({ structuralSharing: true }),
+        // @ts-expect-error Only code without exactOptionalPropertyTypes can pass undefined.
+        rpc.report.queryOptions({ structuralSharing: undefined }),
+      ]) {
+        yield* Effect.promise(async () => await queryClient.query(options));
+        const first = queryClient.getQueryData(options.queryKey);
+        yield* Effect.promise(async () => await queryClient.query(options));
+        expect(first).toBeDefined();
+        expect(queryClient.getQueryData(options.queryKey)).toBe(first);
+        queryClient.clear();
+      }
+    })
+  );
+
+  it("keeps equal objects without a prototype", () => {
+    const previous = byStatus("open");
+    expect(cacheTwice(previous, byStatus("open")).data).toBe(previous);
+
+    const incoming = byStatus("open", "done");
+    const cached: unknown = cacheTwice(previous, incoming).data;
+    expect(cached).toStrictEqual(incoming);
+    expect(cached).toSatisfy(
+      (value) => Predicate.isObject(value) && value["open"] === previous["open"]
+    );
+
+    const ordinary = { ...previous };
+    expect(cacheTwice(previous, ordinary).data).toBe(ordinary);
+  });
+
+  it("compares an object that is reused on many paths once", () => {
+    const previous = reusedPairs(200);
+    expect(cacheTwice(previous, reusedPairs(200)).data).toBe(previous);
+  });
+
+  it("stops at cyclic data", () => {
+    const incoming = cycle();
+    expect(cacheTwice(cycle(), incoming).data).toBeDefined();
+  });
+
+  it.prop(
+    "keeps the cached report when the same response is decoded again",
+    { value: Report },
+    ({ value }) => {
+      const previous = decodeAgain(value);
+      expect(cacheTwice(previous, decodeAgain(value)).data).toBe(previous);
+    },
+    { arbitrary: { runs: 50 } }
+  );
+
+  it.prop(
+    "always caches data that equals the response",
+    { previous: Report, incoming: Report },
+    ({ previous, incoming }) => {
+      expect(cacheTwice(previous, incoming).data).toStrictEqual(incoming);
+    },
+    { arbitrary: { runs: 50 } }
+  );
+
+  it.prop(
+    "keeps equal JSON values and caches changed ones",
+    { previous: Schema.Json, incoming: Schema.Json },
+    ({ previous, incoming }) => {
+      expect(cacheTwice(previous, structuredClone(previous)).data).toBe(
+        previous
+      );
+      expect(cacheTwice(previous, incoming).data).toStrictEqual(incoming);
+    },
+    { arbitrary: { runs: 50 } }
+  );
+});

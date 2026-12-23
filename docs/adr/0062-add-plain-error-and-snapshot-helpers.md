@@ -1,6 +1,6 @@
 # Add plain error and snapshot helpers
 
-Status: Accepted. Extends [ADR 0047](0047-derive-hydration-codecs-from-contracts.md) and [ADR 0050](0050-direct-leaf-execution-and-shared-error-handling.md).
+Status: Accepted. Extends [ADR 0047](0047-derive-hydration-codecs-from-contracts.md) and [ADR 0050](0050-direct-leaf-execution-and-shared-error-handling.md). Extended by [ADR 0068](0068-hydrate-snapshots-in-a-react-component.md).
 
 ## Context
 

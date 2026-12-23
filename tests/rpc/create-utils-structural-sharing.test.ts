@@ -123,8 +123,8 @@ it.effect(
     })
 );
 
-it.effect("leaves sharing opt-in and honors a local native override", () =>
-  Effect.gen(function* preserveNativeDefaults() {
+it.effect("shares equal records by default and honors a local override", () =>
+  Effect.gen(function* overrideDefaultSharing() {
     const group = RpcGroup.make(Rpc.make("read", { success: Snapshot }));
 
     const client = yield* makeRpcTestClient(group, {
@@ -149,15 +149,15 @@ it.effect("leaves sharing opt-in and honors a local native override", () =>
     yield* Effect.promise(
       async () => await queryClient.query(rpc.read.queryOptions())
     );
-    const native = queryClient.getQueryData(rpc.read.queryKey());
-    expect(native?.readings[0]).not.toBe(first.readings[0]);
+    expect(queryClient.getQueryData(rpc.read.queryKey())).toBe(first);
     yield* Effect.promise(
       async () =>
         await queryClient.query(
           configured.queryOptions({ structuralSharing: false })
         )
     );
-    const unshared = queryClient.getQueryData(rpc.read.queryKey());
-    expect(unshared?.readings[0]).not.toBe(native?.readings[0]);
+    expect(queryClient.getQueryData(rpc.read.queryKey())?.readings[0]).not.toBe(
+      first.readings[0]
+    );
   })
 );

@@ -1,0 +1,4 @@
+% Read `use` from React through a computed key. React 18 does not export it, and webpack stops the build of
+% every application that imports the React entry point when the code names a missing export.
+ts:expr(_, _, member, "use", File, Line),
+startsWith(File, "src/react/")

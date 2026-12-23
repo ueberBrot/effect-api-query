@@ -16,6 +16,7 @@ import * as Scope from "effect/Scope";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  configureUtils,
   createContractHydrationRegistry,
   createHttpApiQueryUtils,
   EffectHttpApiQueryConfigError,
@@ -237,6 +238,29 @@ describe(createHttpApiQueryUtils, () => {
       queryClient.clear();
       await Effect.runPromise(Scope.close(scope, Exit.void));
     }
+  });
+
+  it("rejects a leaf without queries as an invalidation target", () => {
+    const uploads = HttpApi.make("uploads").add(
+      HttpApiGroup.make("files").add(
+        HttpApiEndpoint.post("upload", "/upload", {
+          payload: Schema.Struct({ file: Schema.String }).pipe(
+            HttpApiSchema.asMultipart()
+          ),
+        })
+      )
+    );
+
+    const { files } = createHttpApiQueryUtils(uploads, {
+      client: Effect.runSync(makeUnusedHttpClient(uploads)),
+    });
+
+    expect(() =>
+      configureUtils(files.upload, {
+        // @ts-expect-error A leaf without queries is not a target.
+        mutation: { invalidates: [files.upload] },
+      })
+    ).toThrow("invalidates accepts utility trees");
   });
 
   it("retains buffered multipart mutations and omits streaming endpoints and empty groups", () => {

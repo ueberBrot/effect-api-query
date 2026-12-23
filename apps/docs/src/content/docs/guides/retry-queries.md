@@ -46,6 +46,65 @@ const protocol = RpcClient.layerProtocolHttp({
 
 Now a 502 fails as an `HttpError` with the status, and `isRetryableFailure` retries it. Declared errors do not change, because the RPC server sends them with status 200.
 
+## Follow Retry-After
+
+A busy server can answer with status 429 or 503 and a `Retry-After` header. Add `withRetryAfter()` to your HTTP client Layer. The client then waits as long as the server asks and sends the request again.
+
+```ts
+const http = createHttpApiQueryUtils(readApi, {
+  baseUrl: "http://localhost:3000",
+  layer: FetchHttpClient.layer.pipe(withRetryAfter()),
+});
+```
+
+For RPC over HTTP, add it to the HTTP client that you provide to the protocol:
+
+```ts
+const rpcLayer = RpcClient.layerProtocolHttp({
+  url: "http://localhost:3000/rpc",
+}).pipe(
+  Layer.provide([
+    RpcSerialization.layerJson,
+    FetchHttpClient.layer.pipe(
+      withRetryAfter({ maxRetries: 2, maxDelay: "10 seconds" })
+    ),
+  ])
+);
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `maxRetries` | `3` | How often a request is sent again |
+| `maxDelay` | `"30 seconds"` | The longest wait before one retry. If the server asks for more, the request fails at once |
+
+This applies to every request of the tree: queries, mutations, streams, and direct calls. The query keeps fetching during the wait. If you cancel it, the wait ends.
+
+A gateway can send 503 after it forwarded the request, and the retry then runs a mutation twice. If a write must not run twice, make it idempotent. A request with a streamed body is sent once, because the body cannot be read again.
+
+If the browser calls another origin, the server must send `Access-Control-Expose-Headers: Retry-After`. Without it, the browser hides the header and the client does not wait.
+
+After the last retry, the query fails, and the `retry` option of TanStack Query applies. `retryExecutionError()` also retries status 429 and 503, but after a much shorter delay. To prevent these extra retries, exclude responses with the header. An RPC failure keeps the HTTP error in `reason.cause`:
+
+```ts
+const refusedResponse = (failure: unknown) => {
+  const error =
+    Schema.is(RpcClientError.RpcClientError)(failure) &&
+    failure.reason._tag === "HttpError"
+      ? failure.reason.cause
+      : failure;
+  return HttpClientError.isHttpClientError(error) ||
+    error instanceof HttpClientError.StatusCodeError
+    ? error.response
+    : undefined;
+};
+
+const retryOtherFailures = retryExecutionError({
+  shouldRetry: (failure) =>
+    isRetryableFailure(failure) &&
+    refusedResponse(failure)?.headers["retry-after"] === undefined,
+});
+```
+
 ## Bind a policy to one leaf
 
 Set a shared retry policy with `configureUtils`, then use the configured leaf at each call site. Options retain native input, `select`, and initial-data types. Local options override shared defaults.
@@ -126,7 +185,7 @@ See the [compiled example](https://github.com/ueberBrot/effect-api-query/blob/ma
 
 These defaults treat every error the same, including declared errors. QueryClient defaults still apply. Set `retry: retryExecutionError()` to retry only transient failures, `retry: 2` for up to three runs, or `retry: false` for one.
 
-Choose one layer to retry. Two retries in TanStack and two per run in Effect can make nine client attempts. If you need to retry a stream's pulls, attach recovery to consumption. Restart only operations that are safe to repeat. Stream policies still control cache writes. Retrying a mutation requires application idempotency.
+TanStack Query does not count the retries of `withRetryAfter`. Choose one layer to retry other failures. Two retries in TanStack and two per run in Effect can make nine client attempts. If you need to retry a stream's pulls, attach recovery to consumption. Restart only operations that are safe to repeat. Stream policies still control cache writes. Retrying a mutation requires application idempotency.
 
 `retryDelay` takes a zero-based index and returns milliseconds. Keep it free of side effects because Query Core can evaluate it for the final failure. This recipe caps both server delays and exponential backoff at 30 seconds.
 

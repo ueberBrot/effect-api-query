@@ -125,6 +125,7 @@ const verifiedPages = [
   [
     "guides/share-decoded-values",
     [
+      "tests/types/docs-default-sharing",
       "tests/types/docs-structural-sharing",
       "tests/types/docs-structural-sharing-use",
     ],
@@ -146,6 +147,13 @@ const verifiedPages = [
   ["guides/switch-cache-owners", ["tests/types/docs-switch-cache-owners"]],
   ["guides/optimistic-writes", ["tests/types/docs-optimistic-writes"]],
   ["guides/retry-queries", ["tests/types/docs-retry"]],
+  [
+    "guides/test-queries",
+    [
+      "tests/types/docs-test-queries.test.tsx",
+      "tests/types/docs-test-queries-clients.test",
+    ],
+  ],
   [
     "guides/handle-failures",
     [
@@ -172,7 +180,11 @@ const verifiedPages = [
   ],
   [
     "guides/hydrate-query-views",
-    ["tests/types/docs-hydration-views", "tests/types/hydration-contract"],
+    [
+      "tests/types/docs-hydration-views",
+      "tests/types/docs-nextjs-providers.tsx",
+      "tests/types/hydration-contract",
+    ],
   ],
   [
     "guides/hydrate-unary-data",

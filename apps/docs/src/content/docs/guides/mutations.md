@@ -39,6 +39,6 @@ Pass the same options to native mutation hooks. Callbacks infer the result, vari
 
 ## Choose cache updates
 
-The examples mark the affected user queries stale. TanStack Query refetches active matches by default. You can also use `setQueryData` with a known result, or apply an [optimistic write](/effect-api-query/guides/optimistic-writes/) before the response arrives.
+The examples mark the affected user queries stale. TanStack Query refetches active matches by default. To declare this once for every caller, list the queries in [`mutation.invalidates`](/effect-api-query/guides/query-defaults/#invalidate-queries-after-a-mutation). You can also use `setQueryData` with a known result, or apply an [optimistic write](/effect-api-query/guides/optimistic-writes/) before the response arrives.
 
 Use a mutation for [buffered HTTP uploads](/effect-api-query/guides/http-queries-and-mutations/#upload-a-file). See [handle failures](/effect-api-query/guides/handle-failures/) for errors and [cancellation](/effect-api-query/guides/cancellation/#request-server-cancellation-explicitly) for long-running writes.

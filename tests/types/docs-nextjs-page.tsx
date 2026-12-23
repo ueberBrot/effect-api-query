@@ -2,7 +2,7 @@
 import { dehydrateQueries } from "@ueberbrot/effect-api-query";
 
 import { http, makeQueryClient, registry } from "./docs-nextjs-api.ts";
-import { HydrateQueries } from "./docs-nextjs-providers.tsx";
+import { Hydrate } from "./docs-nextjs-providers.tsx";
 import { UserCard } from "./docs-nextjs-user-card.tsx";
 
 export default async function UserPage({
@@ -17,8 +17,8 @@ export default async function UserPage({
   );
   const state = await dehydrateQueries(queryClient, registry);
   return (
-    <HydrateQueries state={state}>
+    <Hydrate state={state}>
       <UserCard id={id} />
-    </HydrateQueries>
+    </Hydrate>
   );
 }

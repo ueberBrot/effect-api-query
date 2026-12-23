@@ -80,6 +80,10 @@ sources:
   - "docs/adr/0062-*.md"
   - "docs/adr/0064-*.md"
   - "docs/adr/0065-*.md"
+  - "docs/adr/0067-*.md"
+  - "docs/adr/0068-*.md"
+  - "docs/adr/0069-*.md"
+  - "docs/adr/0070-*.md"
   - "apps/docs/astro.config.mts"
   - "**/apps/docs/src/content/docs/**/*.md"
   - "**/apps/docs/src/content/docs/**/*.mdx"
@@ -138,16 +142,16 @@ Unary RPC and buffered HTTP without multipart support reads, writes, and pages. 
 - Keep captured inputs, including nested values, unchanged. The library freezes the encoded key but not the input, so a mutated input can send a different request under the old key. Build new options when input changes.
 - Pass native settings to the builder and use the returned key and function together. Use the generated exact key for typed cache reads and writes, including [optimistic writes](references/cache-workflows.md#write-one-entity-optimistically). Set hashing on QueryClient before use and keep it stable.
 - For a stream, observe one view per screen: each view runs its own execution. For the latest value with history, read the last element of one `streamedOptions` result. Keep `staleTime` off `live` and `streamed` views ([why and how](references/query-patterns.md#keep-staletime-off-stream-views)). Read [stream views](references/query-patterns.md#choose-a-stream-view) for both recipes.
-- After writes, choose which reads to invalidate. Use each tree’s generated filter when a write affects both adapters.
+- Declare the reads that a write changes with `configureUtils(rpc.users.create, { mutation: { invalidates: [rpc.users] } })` ([targets and limits](references/cache-workflows.md#configure-shared-behavior)). List targets of both trees when a write affects both adapters.
 - When upgrading from the original flat key format, bump persisted key versions and the persisted TanStack cache buster, and discard old snapshots.
 
 | If you need to | Read |
 | --- | --- |
 | Infer types, wait for input, page, prepare input, batch or recover streams, or trace cleanup | [Query patterns](references/query-patterns.md) |
-| Run a leaf directly, classify execution errors, manage cache policies, compose cache operations in Effect, bind Reactivity to invalidation, or retire an owner | [Cache workflows](references/cache-workflows.md) |
+| Run a leaf directly, classify execution errors, follow `Retry-After`, manage cache policies, compose cache operations in Effect, bind Reactivity to invalidation, or retire an owner | [Cache workflows](references/cache-workflows.md) |
 | Capture a stream for server rendering, register codecs, hydrate, or transfer a loader selection | [Hydration and SSR](references/hydration-and-ssr.md) |
 | Send HTTP credentials or handle a signed-out user | [HTTP authentication](references/http.md#authenticate-requests) |
-| Rebuild reactive options, mount providers, use Suspense, or choose transport and versions | [Frameworks and hosts](references/frameworks-and-hosts.md) |
+| Rebuild reactive options, mount providers, use Suspense, test queries, or choose transport and versions | [Frameworks and hosts](references/frameworks-and-hosts.md) |
 
 ## Handle failures and cleanup
 

@@ -8,10 +8,12 @@ import type {
 import * as EffectArray from "effect/Array";
 import * as Predicate from "effect/Predicate";
 
+import { keepClientPolicy } from "./decoded-sharing";
 import {
   preserveMetadataPolicy,
   resolveMetadataPolicy,
 } from "./metadata-query";
+import type { RuntimeInvalidation } from "./mutation-invalidation";
 
 /* oxlint-disable anti-slop/no-unsafe-dictionary-type, anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns */
 export type RuntimeOptions = Record<string, unknown>;
@@ -41,6 +43,7 @@ export interface RuntimeViewConfiguration {
   readonly policy?: RuntimeOptions | undefined;
   readonly interceptors?: readonly unknown[] | undefined;
   readonly callbacks?: "replace" | "compose" | undefined;
+  readonly invalidates?: RuntimeInvalidation | undefined;
 }
 
 const once = <Data>(next: () => Promise<Data>) => {
@@ -102,7 +105,7 @@ export const configureQuery = (
           });
 
           return resolvePolicy === undefined
-            ? result
+            ? keepClientPolicy(context, result)
             : preserveMetadataPolicy(original, result, policy);
         },
       };

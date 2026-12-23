@@ -26,6 +26,10 @@ skills:
       - Immutable captured input and nontransferable prepared-input ownership
       - HTTP decoded requests, SSE and NDJSON, multipart mutations, metadata, and omitted streaming uploads or upgrades
       - Inferred operation types, tree/branch/leaf policy configuration, execution interception, native defaults, and view filters
+      - Default sharing of equal decoded values between fetches
+      - Mutation policies that declare the queries they invalidate
+      - An HTTP client Layer plugin that follows Retry-After for HttpApi and RPC over HTTP
+      - Test seams with seeded data, a replaced fetch, or an in-memory client
       - Opt-in schemaStructuralSharing for immutable decoded atoms in plain containers, with explicit equivalence for custom fields and meaningful class state
       - Input-field skipping, pagination, explicit stream retention, publication deadlines, uncached event consumption, owner-scoped event-to-cache recovery, and lifetime tracing
       - Stable Query Core stream publication, native cache writes, independent observer lifetimes, and complete cleanup Causes
@@ -47,7 +51,7 @@ skills:
       - Pass a ready client instead of a Layer when the application already owns the client in a Scope, runtime, or query owner, and release it after cleanup.
       - Import query owners, prepared input, stream recovery and snapshots, event consumers, descriptors, Reactivity invalidation, Schema sharing, view prefixes, partial filters, queryEffects, and hand-written hydration codecs from the advanced subpath.
       - Read a single declared failure with getDeclaredError and name its union with InferDeclaredError.
-      - Send and restore service-free contract-derived snapshots with dehydrateQueries and hydrateQueries, including Next.js App Router Server and Client Components.
+      - Send and restore service-free contract-derived snapshots with dehydrateQueries and hydrateQueries, including Next.js App Router Server and Client Components. In React, render HydrateQueries around the consumers.
       - Check application-owned policy maps against their RPC or HTTP contracts before client acquisition. Type-check SSE settings at the SSE leaf, including flat path entries. Apply policies through configureUtils, which copies decoder settings for keys and options.
       - Use QueryClientService to run queries, warm the cache, and apply cache operations in Effect. Use an exclusive stream snapshot to capture a stream that can stay open.
       - Bind application Reactivity keys to explicit cache filters within a Scope. Retain key prefix isolation and stop invalidation at query owner retirement.
@@ -60,6 +64,9 @@ skills:
       - Call buffered leaves through the inherited runtime or compose their client Effects. Reuse prepared input only on its owning leaf.
       - Match single tagged failures and bound native retries without flattening composite Causes.
       - Apply native defaults and scoped policies without losing call-site selection, conditional input, or explicitly undefined seed behavior; compose mutation callbacks or intercept native execution attempts.
+      - Declare the queries that a mutation changes with mutation.invalidates. Return invalidateQueries from onSuccess only when the mutation must wait for the refetches.
+      - Add withRetryAfter to the HTTP client Layer so a 429 or 503 response sets the delay before the next attempt.
+      - Seed the cache, replace globalThis.fetch with a web handler, or pass RpcTest or HttpApiTest clients to test queries.
       - Reuse equivalent immutable decoded records and nested containers with a schema-specific structuralSharing policy while preserving metadata freezing and generated types.
       - Capture open streams and drain queries, preparation, and accepted writes before request disposal. Create a per-request Layer-owned tree for a handler that sends the user's token and dehydrate with a registry from the reading tree's contract and keyPrefix.
       - Derive registries from matching contracts, override unsupported schemas and broad object schemas without an explicit JSON codec, and hydrate selected views into their decoded cache representation. Use cached HTTP metadata status to select declared successes. Preserve nested union members with overlapping JSON encodings and distinct undefined stream elements. Set view overrides directly on configuration objects.
@@ -237,6 +244,20 @@ skills:
         wrong_pattern: Invalidate an unobserved query after a write and read its cache as if the request has completed.
         correct_pattern: Fetch the exact query if the caller needs a fresh result immediately.
         source: apps/docs/src/content/docs/guides/mutations.md
+        priority: MEDIUM
+        status: active
+      - mistake: Expect a mutation with invalidates to wait for the refetches
+        mechanism: The invalidation starts inside the mutation function and is not awaited, because an active live query never finishes its fetch.
+        wrong_pattern: "await mutateAsync(input), then read refetched data from the cache"
+        correct_pattern: "onSuccess: () => queryClient.invalidateQueries(rpc.users.queryFilter({ view: 'query' }))"
+        source: docs/adr/0069-declare-invalidation-on-mutations.md
+        priority: MEDIUM
+        status: active
+      - mistake: Expect the default sharing to compare hidden state
+        mechanism: The default comparison reads own properties, so private fields of a Schema.Class are invisible to it, and other custom classes are always replaced.
+        wrong_pattern: Add private state to a Schema.Class and rely on the default to publish its changes.
+        correct_pattern: Set schemaStructuralSharing with an equivalence that includes the private state.
+        source: src/core/decoded-sharing.ts
         priority: MEDIUM
         status: active
       - mistake: Treat generic equality or wire serialization as decoded-value equality

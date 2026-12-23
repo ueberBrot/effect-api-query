@@ -1,0 +1,7 @@
+% Compare cached values through decoded-sharing.ts (ADR 0067). Equal.equals calls two different
+% URLSearchParams, Headers, or promises equal and ignores Map order, so it would keep stale data.
+% http/request.ts compares canonical key data, not cached values.
+compares_with_effect("src/core/decoded-sharing.ts").
+compares_with_effect("src/http/request.ts").
+ts:expr(_, _, member, "equals", File, Line),
+startsWith(File, "src/"), !compares_with_effect(File)

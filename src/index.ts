@@ -11,6 +11,11 @@ export { createHttpApiQueryUtils } from "./http/create-utils";
 
 export { defineHttpApiPolicy } from "./http/create-utils";
 
+/** Makes the HTTP client of a Layer follow `Retry-After`. @api public */
+export { withRetryAfter } from "./http/retry-after";
+
+export type { RetryAfterOptions } from "./http/retry-after";
+
 export type {
   MutationPolicy,
   MutationPolicyOptions,
@@ -114,6 +119,11 @@ export type {
 export type { SkipToken } from "@tanstack/query-core";
 
 export { configureUtils } from "./core/configure-utils";
+
+export type {
+  InvalidationTarget,
+  MutationInvalidation,
+} from "./core/mutation-invalidation";
 
 export type {
   ConfiguredUtils,

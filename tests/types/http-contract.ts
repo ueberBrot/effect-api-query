@@ -2181,6 +2181,13 @@ const httpPolicy = defineHttpApiPolicy(
           ],
         },
         mutation: {
+          invalidates: ({ data, input }) => {
+            data.id satisfies number;
+            input.params.id satisfies number;
+            // @ts-expect-error Input retains decoded request parts.
+            input.id;
+            return [{ queryKey: ["user"] }];
+          },
           onSuccess: (data, variables) => {
             data.id satisfies number;
             variables.params.id satisfies number;

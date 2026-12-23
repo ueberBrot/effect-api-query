@@ -96,6 +96,23 @@ const diagnostics = configureUtils(rpc.diagnostics.stream, {
   streamed: { staleTime: 0 },
 });
 
+const createAndRefresh = configureUtils(rpc.users.create, {
+  mutation: { invalidates: [rpc.users] },
+});
+
+const app = configureUtils(rpc, {
+  paths: {
+    "users.create": {
+      mutation: {
+        invalidates: ({ data }) => [
+          rpc.users.list,
+          rpc.users.get.queryFilter({ view: "query", input: { id: data.id } }),
+        ],
+      },
+    },
+  },
+});
+
 const createUser = configureUtils(rpc.users.create, {
   mutation: {
     onSuccess: async (created) => {
@@ -150,3 +167,4 @@ type CreateUserInput = InferInput<typeof rpc.users.create>;
 type CreatedUser = InferMutationData<typeof rpc.users.create>;
 type CreateUserError = InferMutationError<typeof rpc.users.create>;
 void diagnostics;
+void [createAndRefresh, app];

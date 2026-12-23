@@ -3,7 +3,7 @@ title: Next.js App Router
 description: Prefetch generated options in a Server Component, transfer decoded data, and read it with useQuery in a Client Component.
 ---
 
-Use generated options in Next.js App Router pages. A Server Component prefetches into a QueryClient for that request. `dehydrateQueries` encodes the successful queries. A Client Component decodes them with `hydrateQueries` and renders them with the native `useQuery` hook.
+Use generated options in Next.js App Router pages. A Server Component prefetches into a QueryClient for that request. `dehydrateQueries` encodes the successful queries. `HydrateQueries` decodes them in the browser, and Client Components read them with the native `useQuery` hook.
 
 This guide uses the `AppApi` contract from the [React guide](/effect-api-query/guides/react-query/#shared-contract). Save it as `http-contract.ts`. Install `next`, React, `@tanstack/react-query`, Effect, and `effect-api-query`. The examples keep all files in one folder. Change the import paths to match your project.
 
@@ -46,14 +46,9 @@ Save this code as `providers.tsx`.
 "use client";
 
 import type { DehydratedState } from "@tanstack/react-query";
-import {
-  QueryClientProvider,
-  isServer,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { QueryClientProvider, isServer } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
-import { hydrateQueries } from "@ueberbrot/effect-api-query";
-import { use } from "react";
+import { HydrateQueries } from "@ueberbrot/effect-api-query/react";
 import type { ReactNode } from "react";
 
 import { makeQueryClient, registry } from "./api.ts";
@@ -76,36 +71,26 @@ export function Providers({ children }: { readonly children: ReactNode }) {
   );
 }
 
-const hydrations = new WeakMap<
-  QueryClient,
-  WeakMap<DehydratedState, Promise<void>>
->();
-
-export function HydrateQueries({
+export function Hydrate({
   state,
   children,
 }: {
   readonly state: DehydratedState;
   readonly children: ReactNode;
 }) {
-  const queryClient = useQueryClient();
-  const started =
-    hydrations.get(queryClient) ??
-    new WeakMap<DehydratedState, Promise<void>>();
-  hydrations.set(queryClient, started);
-  let hydration = started.get(state);
-  if (hydration === undefined) {
-    hydration = hydrateQueries(queryClient, registry, state);
-    started.set(state, hydration);
-  }
-  use(hydration);
-  return children;
+  return (
+    <HydrateQueries registry={registry} state={state}>
+      {children}
+    </HydrateQueries>
+  );
 }
 ```
 
-`Providers` gives each server render a new QueryClient and keeps one QueryClient in the browser. `HydrateQueries` decodes the snapshot into that QueryClient and suspends until decoding finishes. If an entry fails to decode, the cache stays unchanged and the nearest error boundary shows the failure.
+`Providers` gives each server render a new QueryClient and keeps one QueryClient in the browser.
 
-The `hydrations` map starts one hydration for each QueryClient and snapshot. If React discards a render and builds a new QueryClient, the new client gets its own hydration.
+`HydrateQueries` decodes the snapshot and puts it in that QueryClient before the children render. `Hydrate` adds the registry, because a Server Component cannot pass one as a prop. If an entry fails to decode, the cache does not change and the nearest error boundary shows the failure.
+
+If the cache already holds a query, only a newer snapshot replaces its data.
 
 Wrap the app in `Providers` in your root layout:
 
@@ -166,7 +151,7 @@ Save this code as the page of the `users/[id]` route.
 import { dehydrateQueries } from "@ueberbrot/effect-api-query";
 
 import { http, makeQueryClient, registry } from "./api.ts";
-import { HydrateQueries } from "./providers.tsx";
+import { Hydrate } from "./providers.tsx";
 import { UserCard } from "./user-card.tsx";
 
 export default async function UserPage({
@@ -181,9 +166,9 @@ export default async function UserPage({
   );
   const state = await dehydrateQueries(queryClient, registry);
   return (
-    <HydrateQueries state={state}>
+    <Hydrate state={state}>
       <UserCard id={id} />
-    </HydrateQueries>
+    </Hydrate>
   );
 }
 ```
@@ -198,6 +183,6 @@ If every cached value is already JSON-safe, you can skip the registry. Pass the 
 
 On the server, each request has its own QueryClient. In the browser, one QueryClient serves the page until it reloads. If the data depends on the signed-in user, clear the browser cache when the user signs out. You can also include a safe user identifier in `keyPrefix` on both the utility tree and the registry. Keep credentials out of keys. See [semantic keys](/effect-api-query/concepts/semantic-keys/) and [switch cache owners](/effect-api-query/guides/switch-cache-owners/).
 
-A codec that needs services cannot run in `dehydrateQueries` or `hydrateQueries`. For that case, run `registry.encodeQueries` and `registry.decodeQueries` with your runtime. See [hydrate query views](/effect-api-query/guides/hydrate-query-views/#prepare-a-snapshot-with-services).
+A codec that needs services cannot run in `dehydrateQueries` or `HydrateQueries`. For that case, run `registry.encodeQueries` and `registry.decodeQueries` with your runtime. See [hydrate query views](/effect-api-query/guides/hydrate-query-views/#prepare-a-snapshot-with-services).
 
 For streams, capture the data with a [stream snapshot](/effect-api-query/guides/stream-snapshots/) before you dehydrate.

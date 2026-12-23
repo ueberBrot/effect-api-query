@@ -10,7 +10,13 @@ import * as Order from "effect/Order";
 import * as Predicate from "effect/Predicate";
 
 import type { RuntimeOptions, RuntimeViewConfiguration } from "./configure";
-import type { MutationLeaf, QueryView, SupportedQueryView } from "./inference";
+import type {
+  InferInput,
+  InferMutationData,
+  MutationLeaf,
+  QueryView,
+  SupportedQueryView,
+} from "./inference";
 import type { MutationInterceptor, QueryInterceptor } from "./interceptor";
 import {
   configurationViews,
@@ -23,6 +29,8 @@ import type {
   ConfigurationView,
   RuntimeConfiguration,
 } from "./leaf-recipe";
+import { snapshotInvalidation } from "./mutation-invalidation";
+import type { MutationInvalidation } from "./mutation-invalidation";
 import type {
   LocalQueryOption,
   MutationPolicy,
@@ -70,6 +78,11 @@ export type QueryConfiguration<
 export type MutationConfiguration<Leaf> = MutationPolicy<Leaf> &
   MutationPolicyOptions & {
     readonly interceptors?: readonly MutationInterceptor<Leaf>[];
+    /** Queries to invalidate after each success. The mutation does not wait for the refetches. */
+    readonly invalidates?: MutationInvalidation<
+      InferMutationData<Leaf>,
+      InferInput<Leaf>
+    >;
   };
 
 export type SharedQueryInterceptor<View extends QueryView> = <Data>(execution: {
@@ -100,6 +113,8 @@ export type SharedMutationConfiguration = Omit<
 > &
   MutationPolicyOptions & {
     readonly interceptors?: readonly SharedMutationInterceptor[];
+    /** Queries to invalidate after each success. The mutation does not wait for the refetches. */
+    readonly invalidates?: MutationInvalidation<unknown, unknown>;
   };
 
 export type InheritedMethods = {
@@ -461,7 +476,9 @@ const validateViewOption = (view: ConfigurationView, name: string) => {
   const valid =
     name === "interceptors" ||
     (view === "mutation"
-      ? name === "callbacks" || mutationOptions.has(name)
+      ? name === "callbacks" ||
+        name === "invalidates" ||
+        mutationOptions.has(name)
       : queryOptions.has(name) ||
         ((view === "streamed" || view === "live") &&
           isStreamPolicyOption(view, name)));
@@ -483,7 +500,7 @@ const snapshotView = (
     validateViewOption(view, name);
   }
 
-  const { interceptors, callbacks, ...policy } = entry;
+  const { interceptors, callbacks, invalidates, ...policy } = entry;
 
   if (
     interceptors !== undefined &&
@@ -503,7 +520,12 @@ const snapshotView = (
   const hasPolicy = Object.keys(policy).length > 0;
   const hasInterceptors = interceptors !== undefined && interceptors.length > 0;
 
-  if (!hasPolicy && !hasInterceptors && callbacks === undefined) {
+  if (
+    !hasPolicy &&
+    !hasInterceptors &&
+    callbacks === undefined &&
+    invalidates === undefined
+  ) {
     return undefined;
   }
 
@@ -513,6 +535,8 @@ const snapshotView = (
       ? Object.freeze([...interceptors])
       : undefined,
     callbacks,
+    invalidates:
+      invalidates === undefined ? undefined : snapshotInvalidation(invalidates),
   });
 };
 

@@ -6,6 +6,7 @@ import {
   getExecutionCause,
   isRetryableFailure,
   retryExecutionError,
+  withRetryAfter,
 } from "@ueberbrot/effect-api-query";
 import { Cause, Layer, Result, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientError } from "effect/http";
@@ -68,6 +69,37 @@ const protocol = RpcClient.layerProtocolHttp({
   Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk),
   Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer])
 );
+const http = createHttpApiQueryUtils(readApi, {
+  baseUrl: "http://localhost:3000",
+  layer: FetchHttpClient.layer.pipe(withRetryAfter()),
+});
+const rpcLayer = RpcClient.layerProtocolHttp({
+  url: "http://localhost:3000/rpc",
+}).pipe(
+  Layer.provide([
+    RpcSerialization.layerJson,
+    FetchHttpClient.layer.pipe(
+      withRetryAfter({ maxRetries: 2, maxDelay: "10 seconds" })
+    ),
+  ])
+);
+const refusedResponse = (failure: unknown) => {
+  const error =
+    Schema.is(RpcClientError.RpcClientError)(failure) &&
+    failure.reason._tag === "HttpError"
+      ? failure.reason.cause
+      : failure;
+  return HttpClientError.isHttpClientError(error) ||
+    error instanceof HttpClientError.StatusCodeError
+    ? error.response
+    : undefined;
+};
+
+const retryOtherFailures = retryExecutionError({
+  shouldRetry: (failure) =>
+    isRetryableFailure(failure) &&
+    refusedResponse(failure)?.headers["retry-after"] === undefined,
+});
 const retryPolicy = (isTransient: (failure: unknown) => boolean) => ({
   retry: retryExecutionError({
     maxRetries: 2,
@@ -124,3 +156,4 @@ const httpReadOptions = (client: HttpApiClient.ForApi<typeof readApi>) => {
 void queryClient;
 void retryLater;
 void protocol;
+void [http, rpcLayer, retryOtherFailures];
