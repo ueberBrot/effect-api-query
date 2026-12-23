@@ -6,6 +6,7 @@ import {
 import type { ExampleRpcClient } from "@effect-api-query/contracts/client";
 import type { QueryClient } from "@tanstack/react-query";
 import {
+  configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
 } from "@ueberbrot/effect-api-query";
@@ -25,11 +26,19 @@ import type {
 } from "./owner-cache.ts";
 import { makeUsersInvalidator, makeUserWrites } from "./user-writes.ts";
 
+const newPageReferences = {
+  paths: { "users.page": { infinite: { structuralSharing: false } } },
+} as const;
+
 const makeExampleRpcQueryUtils = (
   client: ExampleRpcClient,
   runtime: RuntimeInput,
   keyPrefix: ReturnType<typeof ownerKeyPrefix>
-) => createRpcQueryUtils(exampleRpcGroup, { client, keyPrefix, runtime });
+) =>
+  configureUtils(
+    createRpcQueryUtils(exampleRpcGroup, { client, keyPrefix, runtime }),
+    newPageReferences
+  );
 
 export type ExampleRpcQueryUtils = ReturnType<typeof makeExampleRpcQueryUtils>;
 
@@ -37,7 +46,11 @@ const makeExampleHttpQueryUtils = (
   client: HttpApiClient.ForApi<typeof exampleHttpApi>,
   runtime: RuntimeInput,
   keyPrefix: ReturnType<typeof ownerKeyPrefix>
-) => createHttpApiQueryUtils(exampleHttpApi, { client, keyPrefix, runtime });
+) =>
+  configureUtils(
+    createHttpApiQueryUtils(exampleHttpApi, { client, keyPrefix, runtime }),
+    newPageReferences
+  );
 
 export type ExampleHttpQueryUtils = ReturnType<
   typeof makeExampleHttpQueryUtils

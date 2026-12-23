@@ -12,8 +12,6 @@ const plainQueryClient = new QueryClient({
   defaultOptions: { queries: { structuralSharing: false } },
 });
 
-export { after, before, plainQueryClient };
-
 declare const queryClient: QueryClient;
 declare const rpc: RpcQueryUtils<
   typeof import("./docs-conditional-queries-contract.ts").AppRpcs

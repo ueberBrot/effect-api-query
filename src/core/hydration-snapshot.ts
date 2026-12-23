@@ -38,10 +38,11 @@ export const dehydrateQueries = async (
   return { ...snapshot, queries };
 };
 
-type DecodingRegistry = HydrationRegistry<never, unknown>;
+/** A registry that can decode a snapshot without services. */
+export type DecodingRegistry = HydrationRegistry<never, unknown>;
 
 /** Settled when every codec is synchronous, so that a render can use the data at once. */
-type SnapshotDecoding =
+export type SnapshotDecoding =
   | Result.Result<DehydratedState, unknown>
   | Promise<DehydratedState>;
 

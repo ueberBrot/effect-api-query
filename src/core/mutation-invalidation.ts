@@ -11,14 +11,14 @@ export type InvalidationTarget =
   | InvalidateQueryFilters;
 
 /** The result and the input of a successful mutation. */
-export interface MutationResult<Data, Input> {
+export interface MutationSuccess<Data, Input> {
   readonly data: Data;
   readonly input: Input;
 }
 
 /** Chooses the targets after each success. */
 export type InvalidationChooser<Data, Input> = (
-  result: MutationResult<Data, Input>
+  result: MutationSuccess<Data, Input>
 ) => readonly InvalidationTarget[];
 
 /** A fixed list of targets, or a function that chooses them. */
@@ -60,7 +60,7 @@ export const snapshotInvalidation = (
 const invalidateTargets = async (
   client: QueryClient,
   invalidates: RuntimeInvalidation,
-  result: MutationResult<unknown, unknown>
+  result: MutationSuccess<unknown, unknown>
 ) => {
   const targets = isTargetFunction(invalidates)
     ? invalidates(result)

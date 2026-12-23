@@ -47,6 +47,8 @@ const plainQueryClient = new QueryClient({
 
 The call-site option wins over `configureUtils`, and `configureUtils` wins over the QueryClient defaults. `structuralSharing: true` means the comparison from this page.
 
+Turn it off if your code uses a new reference as the sign of a refetch, for example to tell an optimistic object from one that the server sent. An equal answer keeps the optimistic object. You can also compare `dataUpdatedAt` from the query state.
+
 A comparison of 1,000 plain records takes about 1.6 times as long as TanStack's own comparison, which was about 0.9 ms instead of 0.6 ms on one laptop. Turn it off for large responses that change on every fetch.
 
 ## Define the decoded semantics

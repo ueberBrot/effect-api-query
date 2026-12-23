@@ -16,4 +16,4 @@ An option on the query hides a QueryClient default. The query function therefore
 
 ## Consequences
 
-An equal refetch keeps every reference, so components that select unchanged values do not render again. Plain JSON costs about 1.6 times the native comparison. Extra private state in a `Schema.Class` is invisible to the comparison; `schemaStructuralSharing` stays for that case and for custom equivalences. Generated options have one more property.
+An equal refetch keeps every reference, so components that select unchanged values do not render again. Plain JSON costs about 1.6 times the native comparison. Extra private state in a `Schema.Class` is invisible to the comparison; `schemaStructuralSharing` stays for that case and for custom equivalences. A new reference no longer proves that the server answered, because an equal answer keeps the old one. The optimistic page writes of the Vite example depend on that proof, so they turn sharing off for that view. Generated options have one more property.
