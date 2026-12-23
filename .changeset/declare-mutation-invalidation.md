@@ -2,7 +2,7 @@
 "@ueberbrot/effect-api-query": minor
 ---
 
-Declare which queries a mutation invalidates. The `mutation` configuration of `configureUtils`, `defineRpcPolicy`, and `defineHttpApiPolicy` accepts `invalidates`, a list of utility nodes or query filters, or a function that chooses them from the result and the input:
+Declare which queries a mutation invalidates. The `mutation` configuration of `configureUtils`, `defineRpcPolicy`, and `defineHttpApiPolicy` accepts `invalidates`, a list of trees, branches, leaves, or query filters, or a function that chooses them from the result and the input:
 
 ```ts
 const app = configureUtils(rpc, {

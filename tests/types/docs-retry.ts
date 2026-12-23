@@ -83,13 +83,22 @@ const rpcLayer = RpcClient.layerProtocolHttp({
     ),
   ])
 );
+const refusedResponse = (failure: unknown) => {
+  const error =
+    Schema.is(RpcClientError.RpcClientError)(failure) &&
+    failure.reason._tag === "HttpError"
+      ? failure.reason.cause
+      : failure;
+  return HttpClientError.isHttpClientError(error) ||
+    error instanceof HttpClientError.StatusCodeError
+    ? error.response
+    : undefined;
+};
+
 const retryOtherFailures = retryExecutionError({
   shouldRetry: (failure) =>
     isRetryableFailure(failure) &&
-    !(
-      HttpClientError.isHttpClientError(failure) &&
-      failure.response?.headers["retry-after"] !== undefined
-    ),
+    refusedResponse(failure)?.headers["retry-after"] === undefined,
 });
 const retryPolicy = (isTransient: (failure: unknown) => boolean) => ({
   retry: retryExecutionError({

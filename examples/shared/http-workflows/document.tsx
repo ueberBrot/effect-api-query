@@ -29,7 +29,11 @@ const DocumentEditor = ({
     () =>
       configureUtils(application.http.documents.write, {
         mutation: {
-          invalidates: [application.http.documents.read],
+          onSuccess: async () => {
+            await application.queryClient.invalidateQueries({
+              queryKey: application.http.documents.read.key(),
+            });
+          },
         },
       }),
     [application]

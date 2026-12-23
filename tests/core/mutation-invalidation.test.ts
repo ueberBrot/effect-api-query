@@ -218,7 +218,9 @@ describe("invalidates", () => {
           // @ts-expect-error A key is not a target.
           mutation: { invalidates: [["users"]] },
         })
-      ).toThrow("invalidates accepts utility nodes and query filters");
+      ).toThrow(
+        "invalidates accepts utility trees, branches, leaves, and query filters"
+      );
     })
   );
 

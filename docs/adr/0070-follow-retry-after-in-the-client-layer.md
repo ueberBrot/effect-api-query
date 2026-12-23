@@ -12,12 +12,12 @@ oRPC solves this with a client plugin. In this package the client is a Layer, so
 
 `withRetryAfter({ maxRetries, maxDelay })` returns a function that replaces the `HttpClient` service of a Layer. It builds on `retryTransient` and sends a request again only if all of these are true:
 
-- The status is 429 or 503. The server did not process the request, so mutations are safe.
+- The status is 429 or 503. Servers send both when they refuse a request, so mutations are sent again too. HTTP does not guarantee this: a gateway can send 503 after it forwarded a write. The guide asks for idempotent writes where a repeat does harm.
 - The response has a valid `Retry-After` header.
 - The delay is not longer than `maxDelay`. A shorter wait than the server asks for would be useless, so a longer one returns the response at once.
 - The request body is not a stream, because a stream can be read only once.
 
-It lives in `src/http` and works for RPC too, because RPC over HTTP uses the same service. There is no plugin registry. Applications compose other client behavior the same way.
+It lives in `src/http` and works for RPC too, because RPC over HTTP uses the same service. It imports nothing from the HTTP adapter, so an RPC application does not load that adapter. There is no plugin registry. Applications compose other client behavior the same way.
 
 ## Consequences
 

@@ -4,6 +4,7 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";
 import * as Predicate from "effect/Predicate";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import type { RuntimeOptions } from "./configure";
@@ -55,25 +56,36 @@ const haveSameItems = (
   previous.size === incoming.size &&
   isSameValue([...previous], [...incoming], depth);
 
+/** A subclass can add state that the comparison of its base class ignores. */
+const isExactly = <Instance>(
+  value: unknown,
+  base: new (...args: never[]) => Instance
+): value is Instance =>
+  value instanceof base && Object.getPrototypeOf(value) === base.prototype;
+
+const isDenseArray = (value: readonly unknown[]): boolean =>
+  Object.getPrototypeOf(value) === Array.prototype &&
+  Object.keys(value).length === value.length;
+
 const sameBuiltIn: SameContent<boolean | undefined> = (
   previous,
   incoming,
   depth
 ) => {
-  if (previous instanceof Date && incoming instanceof Date) {
+  if (isExactly(previous, Date) && isExactly(incoming, Date)) {
     return Object.is(previous.getTime(), incoming.getTime());
   }
 
-  if (previous instanceof URL && incoming instanceof URL) {
+  if (isExactly(previous, URL) && isExactly(incoming, URL)) {
     return previous.href === incoming.href;
   }
 
-  if (previous instanceof Uint8Array && incoming instanceof Uint8Array) {
+  if (isExactly(previous, Uint8Array) && isExactly(incoming, Uint8Array)) {
     return Equal.equals(previous, incoming);
   }
 
-  return (previous instanceof Map && incoming instanceof Map) ||
-    (previous instanceof Set && incoming instanceof Set)
+  return (isExactly(previous, Map) && isExactly(incoming, Map)) ||
+    (isExactly(previous, Set) && isExactly(incoming, Set))
     ? haveSameItems(previous, incoming, depth)
     : undefined;
 };
@@ -83,6 +95,8 @@ const sameData: SameContent<boolean> = (previous, incoming, depth) => {
     return (
       Array.isArray(previous) &&
       Array.isArray(incoming) &&
+      isDenseArray(previous) &&
+      isDenseArray(incoming) &&
       previous.length === incoming.length &&
       previous.every((item, index) => isSameValue(item, incoming[index], depth))
     );
@@ -92,7 +106,7 @@ const sameData: SameContent<boolean> = (previous, incoming, depth) => {
     return Equal.equals(previous, incoming);
   }
 
-  if (Equal.isEqual(incoming)) {
+  if (Equal.isEqual(incoming) && !Redacted.isRedacted(incoming)) {
     return (
       haveSameProperties(previous, incoming, depth) &&
       Equal.equals(previous, incoming)
@@ -114,10 +128,6 @@ const isSameValue: SameContent<boolean> = (previous, incoming, depth) =>
     Object.getPrototypeOf(previous) === Object.getPrototypeOf(incoming) &&
     (sameBuiltIn(previous, incoming, depth + 1) ??
       sameData(previous, incoming, depth + 1)));
-
-const isDenseArray = (value: readonly unknown[]): boolean =>
-  Object.getPrototypeOf(value) === Array.prototype &&
-  Object.keys(value).length === value.length;
 
 const plainKeys = (value: PlainObject): readonly string[] | undefined => {
   if (Object.getPrototypeOf(value) !== Object.prototype) {

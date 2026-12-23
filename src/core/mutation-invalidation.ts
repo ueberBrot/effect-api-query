@@ -33,7 +33,9 @@ const isTarget = (value: RuntimeOptions[string]): value is InvalidationTarget =>
 
 const toFilters = (target: InvalidationTarget): InvalidateQueryFilters => {
   if (!isTarget(target)) {
-    throw new TypeError("invalidates accepts utility nodes and query filters");
+    throw new TypeError(
+      "invalidates accepts utility trees, branches, leaves, and query filters"
+    );
   }
 
   return "queryFilter" in target ? target.queryFilter() : target;

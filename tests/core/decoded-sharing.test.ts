@@ -3,6 +3,7 @@ import { InfiniteQueryObserver, QueryClient } from "@tanstack/query-core";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Redacted from "effect/Redacted";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
@@ -12,6 +13,7 @@ import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
 
 import { makeRpcTestClient, makeUnusedRpcClient } from "../fixtures/effect-rpc";
 import { Reading, Report } from "../fixtures/sensor-report";
+import { ZonedDate } from "../fixtures/zoned-date";
 
 const group = RpcGroup.make(
   Rpc.make("report", { success: Report }),
@@ -76,6 +78,13 @@ class Counter {
     return this.#count > 0;
   }
 }
+
+const sparseArray = () => {
+  const list = [5, 1];
+  Reflect.deleteProperty(list, 0);
+
+  return list;
+};
 
 const readingFields = () => ({
   id: 1,
@@ -251,6 +260,17 @@ describe("sharing of decoded query data", () => {
       "an Option of URLSearchParams",
       Option.some(new URLSearchParams("a=1")),
       Option.some(new URLSearchParams("a=2")),
+    ],
+    ["a Date subclass", new ZonedDate("UTC"), new ZonedDate("Asia/Tokyo")],
+    [
+      "a sparse array in a Map",
+      new Map([["a", sparseArray()]]),
+      new Map([["a", [5, 1]]]),
+    ],
+    [
+      "a redacted value",
+      Redacted.make(new URLSearchParams("a=1")),
+      Redacted.make(new URLSearchParams("a=2")),
     ],
     ["an invalid Date", new Date(0), new Date(Number.NaN)],
     ["negative zero", 0, -0],

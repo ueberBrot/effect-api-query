@@ -137,7 +137,7 @@ const http = createHttpApiQueryUtils(AppApi, {
 });
 ```
 
-For RPC over HTTP, provide `FetchHttpClient.layer.pipe(withRetryAfter())` to `RpcClient.layerProtocolHttp`. Defaults are `{ maxRetries: 3, maxDelay: "30 seconds" }`. A response without a valid header, a longer delay than `maxDelay`, or a request with a streamed body returns at once, and the TanStack `retry` predicate applies. A browser reads the header across origins only if the server sends `Access-Control-Expose-Headers: Retry-After`.
+For RPC over HTTP, provide `FetchHttpClient.layer.pipe(withRetryAfter())` to `RpcClient.layerProtocolHttp`. Defaults are `{ maxRetries: 3, maxDelay: "30 seconds" }`. A response without a valid header, a longer delay than `maxDelay`, or a request with a streamed body returns at once, and the TanStack `retry` predicate applies. A gateway can send 503 after it forwarded a write, so make a write idempotent if it must not run twice. A browser reads the header across origins only if the server sends `Access-Control-Expose-Headers: Retry-After`.
 
 ## Assemble contract-associated policies
 
@@ -206,6 +206,7 @@ export function userPolicies(
 An `invalidates` target is a tree, a branch, a leaf, or a native query filter. Pass a function to choose targets from the result: `({ data, input }) => [rpc.users.get.queryFilter({ view: "query", input: { id: input.id } })]`. The invalidation starts after each success and before the callbacks, so a call-site `onSuccess` keeps it.
 
 - The mutation settles without waiting for the refetches. To wait for fresh data, return `queryClient.invalidateQueries(filter)` from `onSuccess`.
+- `setQueryData` in `onSuccess` marks an invalidated query as fresh again. Invalidate it after that write.
 - The most specific scope wins, and `[]` turns a broader list off. On a tree or branch, a function gets `data` and `input` as `unknown`.
 - A branch target reconnects its streams. Use `rpc.users.queryFilter({ view: "query" })` to leave them open.
 - `leaf.call()` has no QueryClient, so it invalidates nothing.
@@ -249,7 +250,7 @@ Type-check a call with selection, conditional input, or local optimistic context
 
 ## Share equivalent decoded values
 
-Keep the default. Generated query, infinite, live, and metadata options reuse the previous reference for equal plain values, `Schema.Class` instances, dates, URLs, bytes, maps, sets, and Effect data types. The comparison follows array positions and replaces a value whose state can be hidden, such as `Headers` or a class outside `Schema.Class`. It cannot see private state that you add to a `Schema.Class`. `structuralSharing: false` turns it off for one call, a configured scope, or the QueryClient; do so for large responses that change on every fetch, and for optimistic code that recognizes a server value by its new reference, because an equal response keeps the optimistic object.
+Keep the default. Refetches of generated query, infinite, and metadata options reuse the previous reference for equal plain values, `Schema.Class` instances, dates, URLs, bytes, maps, sets, and Effect data types. The comparison follows array positions and replaces a value whose state can be hidden, such as `Headers`, `Redacted`, or a class outside `Schema.Class`. A live query compares only the values of one run. It cannot see private state that you add to a `Schema.Class`. `structuralSharing: false` turns it off for one call, a configured scope, or the data that a QueryClient fetches; do so for large responses that change on every fetch, and for optimistic code that recognizes a server value by its new reference, because an equal response keeps the optimistic object.
 
 Set `schemaStructuralSharing` from `@ueberbrot/effect-api-query/advanced` as `structuralSharing` for a class with private state, a field compared by reference, or maps whose order does not matter. Use `schemaStructuralSharing(Reading, { equivalence: Schema.toEquivalence(Reading) })` for a single decoded record. Compare meaningful extra state in the equivalence.
 

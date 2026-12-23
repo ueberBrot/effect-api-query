@@ -6,11 +6,11 @@ import * as Result from "effect/Result";
 import * as React from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import type { HydrationRegistry } from "../core/hydration";
 import {
   decodedHydration,
   readSnapshotDecoding,
 } from "../core/hydration-snapshot";
+import type { DecodingRegistry } from "../core/hydration-snapshot";
 import type { QueryOwner } from "../core/query-owner";
 
 const missingProvider = Symbol("missingProvider");
@@ -207,7 +207,7 @@ export const createQueryUtilsContext = <Utils,>(options?: {
  */
 export interface HydrateQueriesProps {
   /** The registry that encoded the snapshot, or one built from the same contract and `keyPrefix`. */
-  readonly registry: HydrationRegistry<never, unknown>;
+  readonly registry: DecodingRegistry;
   /** The result of `dehydrateQueries`. Pass the same object on each render. */
   readonly state: DehydratedState | null | undefined;
   /** The `QueryClient` to hydrate. The default is the one from the nearest `QueryClientProvider`. */
@@ -216,8 +216,11 @@ export interface HydrateQueriesProps {
   readonly children?: ReactNode;
 }
 
+/** Bundlers reject `React.use` with React 18, because that version does not export it. */
+const useExport = "use";
+
 const useDecodedState = (
-  registry: HydrationRegistry<never, unknown>,
+  registry: DecodingRegistry,
   state: DehydratedState | null | undefined
 ): DehydratedState | null | undefined => {
   if (!state) {
@@ -230,13 +233,13 @@ const useDecodedState = (
     return Result.getOrThrowWith(decoding, (failure) => failure);
   }
 
-  if (!("use" in React)) {
+  if (!(useExport in React)) {
     throw new Error(
       "HydrateQueries needs React 19 for codecs that decode asynchronously. Call hydrateQueries before you render instead."
     );
   }
 
-  return React.use(decoding);
+  return React[useExport](decoding);
 };
 
 /**

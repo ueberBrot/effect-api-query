@@ -1,6 +1,7 @@
 import * as Context from "effect/Context";
 import type * as Duration from "effect/Duration";
 import * as Headers from "effect/http/Headers";
+import type * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
@@ -24,6 +25,10 @@ export interface RetryAfterOptions {
 
 const refusedStatuses = new Set([429, 503]);
 
+const isReadOnce = (body: HttpBody.HttpBody): boolean =>
+  body._tag === "Stream" ||
+  (body._tag === "Raw" && body.body instanceof ReadableStream);
+
 const asksForRetry = ({
   headers,
   request,
@@ -33,7 +38,7 @@ const asksForRetry = ({
 
   return (
     refusedStatuses.has(status) &&
-    request.body._tag !== "Stream" &&
+    !isReadOnce(request.body) &&
     retryAfter !== undefined &&
     Result.isSuccess(Headers.parseRetryAfter(retryAfter))
   );
@@ -42,8 +47,9 @@ const asksForRetry = ({
 /**
  * Makes the HTTP client of a Layer follow the `Retry-After` header. When a server answers with
  * status 429 or 503 and this header, the client waits as long as the server asks and sends the
- * request again. Both statuses mean that the server did not process the request, so this also
- * covers mutations. A request with a streamed body is sent once.
+ * request again. Servers send both statuses when they refuse a request, so this also covers
+ * mutations. A gateway can send 503 after it forwarded a request, so a write that must not run
+ * twice has to be idempotent. A request with a streamed body is sent once.
  * @example
  * ```ts
  * createHttpApiQueryUtils(Api, {

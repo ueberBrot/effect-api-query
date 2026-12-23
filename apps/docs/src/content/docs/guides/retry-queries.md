@@ -77,20 +77,29 @@ const rpcLayer = RpcClient.layerProtocolHttp({
 | `maxRetries` | `3` | How often a request is sent again |
 | `maxDelay` | `"30 seconds"` | The longest wait before one retry. If the server asks for more, its response is returned at once |
 
-The plugin covers queries, mutations, streams, and direct calls of the tree. The query stays in the fetching state during the wait, and cancelling it ends the wait. Mutations are safe, because both statuses mean that the server did not process the request. A request with a streamed body is sent once, because the body cannot be read twice.
+The plugin covers queries, mutations, streams, and direct calls of the tree. The query stays in the fetching state during the wait, and cancelling it ends the wait. It also sends mutations again, because servers send both statuses when they refuse a request. A gateway can send 503 after it forwarded the request, so make a write idempotent if it must not run twice. A request with a streamed body is sent once, because the body cannot be read twice.
 
 In a browser, a request to another origin sees the header only if the server sends `Access-Control-Expose-Headers: Retry-After`. Without it, the plugin does nothing.
 
-When `withRetryAfter` gives up, the query fails and TanStack Query's own `retry` applies. `retryExecutionError()` retries status 429 and 503 too, after a much shorter delay. To leave these HTTP failures to the plugin, exclude them:
+When `withRetryAfter` gives up, the query fails and TanStack Query's own `retry` applies. `retryExecutionError()` retries status 429 and 503 too, after a much shorter delay. To leave these failures to the plugin, exclude responses with the header. An RPC failure keeps the HTTP error in `reason.cause`:
 
 ```ts
+const refusedResponse = (failure: unknown) => {
+  const error =
+    Schema.is(RpcClientError.RpcClientError)(failure) &&
+    failure.reason._tag === "HttpError"
+      ? failure.reason.cause
+      : failure;
+  return HttpClientError.isHttpClientError(error) ||
+    error instanceof HttpClientError.StatusCodeError
+    ? error.response
+    : undefined;
+};
+
 const retryOtherFailures = retryExecutionError({
   shouldRetry: (failure) =>
     isRetryableFailure(failure) &&
-    !(
-      HttpClientError.isHttpClientError(failure) &&
-      failure.response?.headers["retry-after"] !== undefined
-    ),
+    refusedResponse(failure)?.headers["retry-after"] === undefined,
 });
 ```
 

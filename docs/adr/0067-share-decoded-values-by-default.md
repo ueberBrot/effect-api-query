@@ -1,6 +1,6 @@
 # Share decoded values by default
 
-Status: Accepted. Extends the native sharing rule of [ADR 0037](0037-own-stream-publication-through-query-core.md).
+Status: Accepted. Partially amends [ADR 0037](0037-own-stream-publication-through-query-core.md).
 
 ## Context
 
@@ -8,11 +8,11 @@ Query Core shares only plain objects and arrays. Effect contracts decode to `Dat
 
 ## Decision
 
-Generated query, infinite, live, and metadata options carry a `structuralSharing` function that also compares decoded values. Accumulated streams keep native sharing, because their elements are already kept.
+Query Core still decides when to share. Generated query, infinite, live, and metadata options carry a `structuralSharing` function that also compares decoded values. Accumulated streams keep native sharing, because their elements are already kept. A live query that starts again clears its data first, so it compares only values of one run.
 
-The comparison keeps an old value only when it can see all of its state. It does not use `Equal.equals` as the general rule: Effect 4.2 reports two different `URLSearchParams`, `Headers`, or promises as equal, ignores `Map` order, and treats `0` and `-0` as equal. Values that the comparison does not know are always replaced. A semguard rule keeps `Equal.equals` out of the other cache modules.
+The comparison keeps an old value only when it can see all of its state. It does not use `Equal.equals` as the general rule: Effect 4.2 reports two different `URLSearchParams`, `Headers`, or promises as equal, ignores `Map` order, and treats `0` and `-0` as equal. Values that the comparison does not know are always replaced. This includes `Redacted`, which hides its content, and subclasses of built-in classes, which can add state. A semguard rule keeps `Equal.equals` out of the other cache modules.
 
-An option on the query hides a QueryClient default. The query function therefore records the QueryClient's `structuralSharing` default for the data that it returns, and the sharing function follows it. Data written with `setQueryData` has no record and uses the default comparison.
+An option on the query hides a QueryClient default. The query function therefore records the QueryClient's `structuralSharing` default for the data that it returns, and the sharing function follows it. Data written with `setQueryData` and results of `select` have no record and use the default comparison, because the sharing function receives neither the QueryClient nor the key.
 
 ## Consequences
 

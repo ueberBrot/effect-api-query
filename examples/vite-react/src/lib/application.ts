@@ -26,7 +26,7 @@ import type {
 } from "./owner-cache.ts";
 import { makeUsersInvalidator, makeUserWrites } from "./user-writes.ts";
 
-const newPageReferences = {
+const unsharedPages = {
   paths: { "users.page": { infinite: { structuralSharing: false } } },
 } as const;
 
@@ -37,7 +37,7 @@ const makeExampleRpcQueryUtils = (
 ) =>
   configureUtils(
     createRpcQueryUtils(exampleRpcGroup, { client, keyPrefix, runtime }),
-    newPageReferences
+    unsharedPages
   );
 
 export type ExampleRpcQueryUtils = ReturnType<typeof makeExampleRpcQueryUtils>;
@@ -49,7 +49,7 @@ const makeExampleHttpQueryUtils = (
 ) =>
   configureUtils(
     createHttpApiQueryUtils(exampleHttpApi, { client, keyPrefix, runtime }),
-    newPageReferences
+    unsharedPages
   );
 
 export type ExampleHttpQueryUtils = ReturnType<

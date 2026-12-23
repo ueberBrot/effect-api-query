@@ -8,9 +8,9 @@ Applications repeated `onSuccess: () => queryClient.invalidateQueries(...)` for 
 
 ## Decision
 
-The `mutation` configuration accepts `invalidates`: a list of utility nodes or native filters, or a function of `{ data, input }` that returns one. It is configuration only. Contracts stay free of cache rules, and `mutationOptions` gets no new call-site option.
+The `mutation` configuration accepts `invalidates`: a list of invalidation targets, or a function of `{ data, input }` that returns one. It is configuration only. Contracts stay free of cache rules, and `mutationOptions` gets no new call-site option.
 
-The invalidation starts in the mutation function after the last interceptor succeeds. Call-site callbacks therefore cannot remove it. It uses the QueryClient from the mutation context, so a direct `call` does not invalidate.
+The invalidation starts in the mutation function after the last interceptor succeeds. Call-site callbacks therefore cannot remove it. A callback that then writes the same query with `setQueryData` marks it as fresh again, as a native write does. It uses the QueryClient from the mutation context, so a direct `call` does not invalidate.
 
 The mutation does not wait for the refetches. A live query fetches until its stream ends, so waiting for a branch that contains one would leave the mutation pending forever.
 

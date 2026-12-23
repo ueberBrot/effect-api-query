@@ -5,6 +5,7 @@ import * as Fiber from "effect/Fiber";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -140,14 +141,19 @@ describe(withRetryAfter, () => {
 
   it.effect("sends a streamed body once", () =>
     Effect.gen(function* sendStream() {
-      const { layer, requests } = makeServer([[503, "0"]]);
+      for (const body of [
+        HttpBody.stream(Stream.make(new Uint8Array([1]))),
+        HttpBody.raw(new ReadableStream()),
+      ]) {
+        const { layer, requests } = makeServer([[503, "0"]]);
 
-      const upload = HttpClientRequest.post("https://api.test/report").pipe(
-        HttpClientRequest.bodyStream(Stream.make(new Uint8Array([1])))
-      );
+        const upload = HttpClientRequest.post("https://api.test/report").pipe(
+          HttpClientRequest.setBody(body)
+        );
 
-      expect(yield* send(layer.pipe(withRetryAfter()), upload)).toBe(503);
-      expect(requests).toHaveLength(1);
+        expect(yield* send(layer.pipe(withRetryAfter()), upload)).toBe(503);
+        expect(requests).toHaveLength(1);
+      }
     })
   );
 

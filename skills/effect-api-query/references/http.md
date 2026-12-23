@@ -194,7 +194,7 @@ Use `metadataOptions` for decoded data with response status and raw headers. Use
 
 Fetched envelopes and header snapshots are frozen in the cache and on imperative fetch returns, including interceptor replacements and fallbacks. Default sharing preserves raw header names as own string properties across refetches. Decoded data and declared wrappers keep their own reference semantics. Only a whole `undefined` becomes `null`. The app owns initial, hydrated, manual, and selected values.
 
-Global and prefix sharing policies apply to fetched snapshots. Selected values and manual writes use the local policy passed to `metadataOptions` or standard deep sharing. A fresh-cache hit keeps the query's installed options. Use an observer or actual fetch to install a new policy. Native selection, defaults, skipping, and cancellation still apply.
+Global and prefix sharing policies apply to fetched snapshots. Selected values and manual writes use the local policy passed to `metadataOptions` or the [default comparison](cache-workflows.md#share-equivalent-decoded-values). A fresh-cache hit keeps the query's installed options. Use an observer or actual fetch to install a new policy. Native selection, defaults, skipping, and cancellation still apply.
 
 Select public headers before persistence or hydration. Raw header strings have no inspection redaction.
 

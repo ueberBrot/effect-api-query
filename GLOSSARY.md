@@ -16,7 +16,9 @@ These terms describe how the package builds TanStack Query utilities from Effect
 
 **HTTP metadata view**: A buffered HTTP query view with decoded query data and an immutable snapshot of the response status and raw string headers. Declared decoded header wrappers remain part of the data. _Avoid_: Raw response, header-wrapped success
 
-**Policy map**: Application-owned defaults, interceptors, and mutation callbacks for generated utilities. A tree or branch can name descendants with a flat `paths` map. `defineRpcPolicy` and `defineHttpApiPolicy` check reusable maps against contracts before client acquisition. `configureUtils` applies the map. _Avoid_: Plugin registry, contract annotation
+**Policy map**: Application-owned defaults, interceptors, mutation callbacks, and declared invalidation for generated utilities. A tree or branch can name descendants with a flat `paths` map. `defineRpcPolicy` and `defineHttpApiPolicy` check reusable maps against contracts before client acquisition. `configureUtils` applies the map. _Avoid_: Plugin registry, contract annotation
+
+**Invalidation target**: A utility tree, branch, or leaf, or a native query filter, that a mutation configuration lists in `invalidates`. A successful mutation marks the matching queries as stale. _Avoid_: Cache tag, cache policy on the contract
 
 ## Payloads and keys
 
@@ -35,6 +37,8 @@ These terms describe how the package builds TanStack Query utilities from Effect
 **Prepared input**: An opaque handle that reuses one utility leaf's normalized execution input and canonical key payload. The caller keeps retained values unchanged. Configured copies share the owner; other leaves and utility trees cannot use the handle. _Avoid_: Input snapshot, global memoization
 
 **Filter projection**: A typed conversion from application filter input to the partial canonical key payload to match. Omitted fields place no constraint on the matched entries. _Avoid_: Partial payload constructor, decoded partial key
+
+**Decoded-value sharing**: The default structural sharing of generated options. It keeps the cached reference of a decoded value when the next value has the same class and content, and replaces values whose state it cannot see. _Avoid_: Schema equivalence, memoization
 
 **Hydration codec**: A paired encoding and decoding for the cached data of one generated leaf and query view. Infinite data also requires an explicit page-parameter encoding and decoding. _Avoid_: Result schema, universal serializer
 

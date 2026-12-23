@@ -31,9 +31,9 @@ The cache keeps an old value only if the new one has the same class and the same
 | `DateTime`, `Duration`, `BigDecimal` | Effect's `Equal.equals` returns true |
 | `Option`, `Result`, and other values that implement Effect's `Equal` | All own properties are equal and `Equal.equals` returns true |
 
-Every other value is replaced, because its state can be hidden. Examples are `URLSearchParams`, `Headers`, and classes that do not come from `Schema.Class`. If you add private state to a `Schema.Class`, the comparison cannot see it. Use [your own comparison](#define-the-decoded-semantics) for that class.
+Every other value is replaced, because its state can be hidden. Examples are `URLSearchParams`, `Headers`, `Redacted`, subclasses of `Date` or `Map`, and classes that do not come from `Schema.Class`. If you add private state to a `Schema.Class`, the comparison cannot see it. Use [your own comparison](#define-the-decoded-semantics) for that class.
 
-An accumulated `streamedOptions` query keeps the references of its earlier elements, because it appends to them.
+A `liveOptions` query compares each value with the one before it. An accumulated `streamedOptions` query keeps its earlier elements, because it appends to them. When a stream starts again, these views clear the cached value first, so nothing carries over. An accumulated query with `refetchMode: "append"` keeps its history.
 
 ## Turn it off
 
@@ -46,6 +46,8 @@ const plainQueryClient = new QueryClient({
 ```
 
 The call-site option wins over `configureUtils`, and `configureUtils` wins over the QueryClient defaults. `structuralSharing: true` means the comparison from this page.
+
+The QueryClient default covers data that a generated query fetches. Results of `select` and values from `setQueryData` still use the comparison from this page. To change it for them too, set the option on the call or through `configureUtils`.
 
 Turn it off if your code uses a new reference as the sign of a refetch, for example to tell an optimistic object from one that the server sent. An equal answer keeps the optimistic object. You can also compare `dataUpdatedAt` from the query state.
 

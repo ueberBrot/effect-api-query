@@ -156,6 +156,7 @@ After each success, the matching queries are stale and the active ones fetch aga
 
 - The mutation does not wait for the refetches, because an active live query never finishes. To keep the mutation pending until the new data is there, return `queryClient.invalidateQueries(...)` from `onSuccess` instead.
 - Callbacks at the call site, such as `onSuccess`, do not replace the invalidation. The invalidation starts before they run.
+- If `onSuccess` writes to an invalidated query with `setQueryData`, that query counts as fresh again. Write to other queries, or call `invalidateQueries` after the write.
 - The most specific configuration wins. An empty list turns off the list of a broader scope.
 - A list on a tree or branch applies to every mutation below it. There, a function gets `data` and `input` as `unknown`.
 - A target branch includes its live and accumulated streams, which reconnect. To leave them open, use `rpc.users.queryFilter({ view: "query" })` as the target.
