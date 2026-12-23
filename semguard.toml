@@ -19,7 +19,7 @@ packs = [
   "datalog",
 ]
 # Rules that the packs only warn about or leave off. `semguard check` passes with
-# warnings, so a rule either denies or is off.
+# warnings, so list a rule here to make it fail the check.
 deny = [
   "bash/comment-ai-vocabulary",
   "bash/comment-em-dash",
@@ -40,6 +40,7 @@ deny = [
   "typescript/comment-em-dash",
   "yaml/comment-ai-vocabulary",
   "yaml/comment-em-dash",
+  "yaml/gha-unpinned-action",
   "yaml/no-deep-nesting",
 ]
 off = [

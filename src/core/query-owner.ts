@@ -198,6 +198,7 @@ export const acquireQueryOwner = async <A>(
         const interrupted =
           signal?.aborted === true &&
           (error instanceof CancelledError ||
+            (error instanceof Error && error.name === "AbortError") ||
             (cause !== undefined && Cause.hasInterruptsOnly(cause)));
 
         work.cancelled = refused || interrupted;

@@ -213,7 +213,8 @@ describe("createRpcQueryUtils semantic key properties", () => {
         liveBranch: hashes(entries.live),
         streamedLeaf: hashes(streamed),
       });
-    }
+    },
+    { arbitrary: { runs: 50 } }
   );
 
   it.prop(

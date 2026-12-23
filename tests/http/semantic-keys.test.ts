@@ -82,6 +82,32 @@ const encodeTestKey = (encode: () => JsonValue) =>
   });
 
 describe("HTTP semantic keys", () => {
+  it("rejects inherited array entries in default request keys", () => {
+    const contract = HttpApi.make("inherited").add(
+      HttpApiGroup.make("requests").add(
+        HttpApiEndpoint.post("read", "/read", { payload: Schema.Unknown })
+      )
+    );
+
+    const http = createHttpApiQueryUtils(contract, {
+      client: Effect.runSync(makeUnusedHttpClient(contract)),
+      keyPrefix: ["test"],
+    });
+
+    const values = ["removed", "present"];
+    Reflect.deleteProperty(values, "0");
+    const prototype = { 0: "inherited" };
+    Object.setPrototypeOf(prototype, Array.prototype);
+    Object.setPrototypeOf(values, prototype);
+
+    expect(() =>
+      http.requests.read.queryKey({ input: { payload: values } })
+    ).toThrow(expect.objectContaining({ code: "InvalidKeyValue" }));
+    expect(() =>
+      http.requests.read.queryOptions({ input: { payload: values } })
+    ).toThrow(expect.objectContaining({ code: "InvalidKeyValue" }));
+  });
+
   it("uses the same request parse options as the ready client", async () => {
     const query = { id: Schema.String.check(Schema.isMinLength(2)) };
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs at the end of an agent's turn. Skips the check when no file changed since the last one.
+# Runs at the end of an agent's turn. Skips the check when no file changed since it last passed.
 input=$(cat)
 cd "$(git rev-parse --show-toplevel)" || exit 0
 
@@ -16,11 +16,15 @@ tree() {
 
 output=$(NO_COLOR=1 vp run --no-cache check --fix 2>&1)
 status=$?
-tree >"$checked"
 
-[ $status -eq 0 ] && exit 0
+if [ $status -eq 0 ]; then
+  tree >"$checked"
+  exit 0
+fi
 
-# The agent already got the errors once in this turn.
+rm -f "$checked"
+
+# The agent already got the errors once in this turn. The next turn checks again.
 case $input in *'"stop_hook_active":true'* | *'"stop_hook_active": true'*) exit 0 ;; esac
 
 echo "$output" >&2

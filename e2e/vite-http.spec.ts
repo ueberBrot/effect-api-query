@@ -158,6 +158,53 @@ test.describe("Vite React HTTP API example", () => {
     ).toBeVisible();
   });
 
+  test("keeps a newer HTTP selection when the previous user's deletion settles", async ({
+    page,
+    writeToken,
+  }) => {
+    await enableDemoWrites(page, writeToken);
+    const http = page.getByRole("region", { name: "HTTP API example" });
+    const selection = http.getByLabel("HTTP user details");
+    await selection.selectOption({ label: "HTTP user 1: Ada Lovelace" });
+    await expect(
+      http.getByText("HTTP selected: Ada Lovelace, locale fr")
+    ).toBeVisible();
+
+    const release = makeGate();
+    await page.route("**/api/users/1?*", async (route) => {
+      if (route.request().method() === "DELETE") {
+        await release.promise;
+      }
+
+      await route.continue();
+    });
+
+    const started = page.waitForRequest((request) =>
+      isHttpRequest(request, "DELETE", "/users/1")
+    );
+
+    try {
+      await http
+        .getByRole("button", { name: "Delete HTTP Ada Lovelace" })
+        .click();
+      await started;
+      await selection.selectOption({ label: "HTTP user 2: Edsger Dijkstra" });
+      await expect(
+        http.getByText("HTTP selected: Edsger Dijkstra, locale fr")
+      ).toBeVisible();
+    } finally {
+      release.resolve();
+    }
+
+    await expect(http.getByText("HTTP delete result: undefined")).toBeVisible();
+    await expect(selection.locator("option:checked")).toHaveText(
+      "HTTP user 2: Edsger Dijkstra"
+    );
+    await expect(
+      http.getByText("HTTP selected: Edsger Dijkstra, locale fr")
+    ).toBeVisible();
+  });
+
   test("uses a live featured user after deleting the previous one and reloading", async ({
     page,
     writeToken,

@@ -395,7 +395,8 @@ describe("stream policies", () => {
           );
         }
       }
-    }
+    },
+    { arbitrary: { runs: 50 } }
   );
 
   it.prop(

@@ -1,3 +1,5 @@
+import { once } from "node:events";
+
 import {
   MutationCache,
   MutationObserver,
@@ -985,45 +987,61 @@ describe("query owners", () => {
     expect(events).toStrictEqual(["finished", "released"]);
   });
 
-  it("ends cleanly when an accepted query first reaches its runner after retirement", async () => {
-    const entered = gate();
-    const leave = gate();
+  it.each([
+    {
+      interceptor: "ignores the signal and calls next",
+      wait: async (released: Promise<void>) => {
+        await released;
+      },
+    },
+    {
+      interceptor: "honors the signal",
+      wait: async (_released: Promise<void>, signal: AbortSignal) => {
+        await once(new EventTarget(), "never", { signal });
+      },
+    },
+  ])(
+    "ends cleanly when an accepted query waits in an interceptor that $interceptor",
+    async ({ wait }) => {
+      const entered = gate();
+      const leave = gate();
 
-    const owner = await acquireQueryOwner(
-      async (setup) =>
-        await Promise.resolve(
-          setup.trackUtils(
-            configureUtils(
-              createRpcQueryUtils(group, {
-                client: fakeFlatClient(group, () => Effect.void),
-              }),
-              {
-                query: {
-                  interceptors: [
-                    async ({ next }) => {
-                      entered.open();
-                      await leave.promise;
+      const owner = await acquireQueryOwner(
+        async (setup) =>
+          await Promise.resolve(
+            setup.trackUtils(
+              configureUtils(
+                createRpcQueryUtils(group, {
+                  client: fakeFlatClient(group, () => Effect.void),
+                }),
+                {
+                  query: {
+                    interceptors: [
+                      async ({ context, next }) => {
+                        entered.open();
+                        await wait(leave.promise, context.signal);
 
-                      return await next();
-                    },
-                  ],
-                },
-              }
+                        return await next();
+                      },
+                    ],
+                  },
+                }
+              )
             )
           )
+      );
+
+      const query = captureFailure(
+        owner.queryClient.query(
+          owner.resources.health.ping.queryOptions({ retry: false })
         )
-    );
+      );
 
-    const query = captureFailure(
-      owner.queryClient.query(
-        owner.resources.health.ping.queryOptions({ retry: false })
-      )
-    );
-
-    await entered.promise;
-    const disposed = owner.dispose();
-    leave.open();
-    await query;
-    await expect(disposed).resolves.toBeUndefined();
-  });
+      await entered.promise;
+      const disposed = owner.dispose();
+      leave.open();
+      await query;
+      await expect(disposed).resolves.toBeUndefined();
+    }
+  );
 });
