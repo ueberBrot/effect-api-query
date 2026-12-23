@@ -88,9 +88,9 @@ export function Hydrate({
 
 `Providers` gives each server render a new QueryClient and keeps one QueryClient in the browser.
 
-`HydrateQueries` decodes the snapshot and puts it in that QueryClient before the children render. `Hydrate` adds the registry, because a Server Component cannot pass one as a prop. If an entry fails to decode, the cache stays unchanged and the nearest error boundary shows the failure.
+`HydrateQueries` decodes the snapshot and puts it in that QueryClient before the children render. `Hydrate` adds the registry, because a Server Component cannot pass one as a prop. If an entry fails to decode, the cache does not change and the nearest error boundary shows the failure.
 
-If the cache already holds a query, the snapshot replaces it only when the snapshot is newer. That happens after React commits, so a page that is still visible during a navigation does not change. This is how the native `HydrationBoundary` works, which `HydrateQueries` renders.
+If the cache already holds a query, only a newer snapshot replaces its data.
 
 Wrap the app in `Providers` in your root layout:
 

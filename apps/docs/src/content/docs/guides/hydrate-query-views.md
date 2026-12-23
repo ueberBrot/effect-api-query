@@ -52,7 +52,7 @@ The live codec includes `null` because live queries convert whole `undefined` em
 
 ## Hydrate in React
 
-`HydrateQueries` from `@ueberbrot/effect-api-query/react` decodes a snapshot and renders the native `HydrationBoundary` with it. The children find the data in the cache on their first render.
+`HydrateQueries` from `@ueberbrot/effect-api-query/react` decodes a snapshot and puts it in the cache. The children read the data on their first render.
 
 ```tsx
 export function Hydrate({
@@ -71,12 +71,10 @@ export function Hydrate({
 ```
 
 - `registry` must come from the same contract and `keyPrefix` as the registry that encoded the snapshot.
-- `state` is the result of `dehydrateQueries`, or `null` or `undefined` if there is no snapshot. Pass the same object on each render, because each new object is decoded again.
-- `queryClient` is optional. The default is the client of the nearest `QueryClientProvider`.
+- `state` is the result of `dehydrateQueries`. If there is no snapshot, pass `null` or `undefined`. Pass the same object on each render, because the component decodes each new object again.
+- `queryClient` is optional. By default, the component uses the client of the nearest `QueryClientProvider`.
 
-If a codec decodes asynchronously, the component suspends until the data is ready. This requires React 19 and a `Suspense` boundary. On React 18, call `hydrateQueries` before you render. If an entry fails to decode, the cache stays unchanged and the nearest error boundary receives the failure.
-
-The [Next.js guide](/effect-api-query/guides/nextjs/) shows the component in an application.
+If a codec is asynchronous, the component suspends until the data is ready. This needs React 19 and a `Suspense` boundary. On React 18, call `hydrateQueries` before you render. If an entry fails to decode, the cache does not change and the nearest error boundary shows the failure.
 
 ## Prepare a snapshot with services
 

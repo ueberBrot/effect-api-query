@@ -135,7 +135,7 @@ const createAndRefresh = configureUtils(rpc.users.create, {
 });
 ```
 
-Pass a function to choose the targets from the result (`data`) and the variables (`input`). This example configures the whole tree:
+To choose the targets from the result (`data`) or the variables (`input`), pass a function:
 
 ```ts
 const app = configureUtils(rpc, {
@@ -152,16 +152,13 @@ const app = configureUtils(rpc, {
 });
 ```
 
-After each success, the matching queries are stale and the active ones fetch again.
+After each success, the matching queries become stale and the active ones fetch again. This happens before `onSuccess` runs, and an `onSuccess` on the call does not replace it.
 
-- The mutation does not wait for the refetches, because an active live query never finishes. To keep the mutation pending until the new data is there, return `queryClient.invalidateQueries(...)` from `onSuccess` instead.
-- Callbacks at the call site, such as `onSuccess`, do not replace the invalidation. The invalidation starts before they run.
-- If `onSuccess` writes to an invalidated query with `setQueryData`, that query counts as fresh again. Write to other queries, or call `invalidateQueries` after the write.
-- The most specific configuration wins. An empty list turns off the list of a broader scope.
-- A list on a tree or branch applies to every mutation below it. There, a function gets `data` and `input` as `unknown`.
-- A target branch includes its live and accumulated streams, which reconnect. To leave them open, use `rpc.users.queryFilter({ view: "query" })` as the target.
-- `rpc.users.create.call()` does not invalidate anything, because a direct call has no QueryClient.
-- If the function throws, the mutation still succeeds, and the error is reported as an unhandled rejection.
+- The mutation does not wait for the refetches. To keep it pending until the new data arrives, return `queryClient.invalidateQueries(...)` from `onSuccess` instead.
+- If `onSuccess` writes to an invalidated query with `setQueryData`, that query becomes fresh again. Call `invalidateQueries` after the write.
+- A list on a tree or branch applies to every mutation below it. A list on a narrower scope replaces it, and an empty list there turns it off.
+- A branch as a target also reconnects its live and accumulated streams. To leave them open, use `rpc.users.queryFilter({ view: "query" })`.
+- A direct `call()` invalidates nothing, because it has no QueryClient.
 
 Do not combine `invalidates` with [optimistic writes](/effect-api-query/guides/optimistic-writes/) that can overlap. A refetch between two writes can bring back an old value.
 

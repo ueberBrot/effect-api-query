@@ -3,9 +3,7 @@ title: Share Decoded Values
 description: Keep references to decoded values that did not change between fetches.
 ---
 
-When a refetch returns equal data, the cache keeps the old references. TanStack Query does this for plain JSON values. Generated query, infinite, live, and metadata options also do it for decoded values: `Date`, `URL`, `Uint8Array`, `Map`, `Set`, `Option` and other Effect data types, and `Schema.Class` instances. A component that selects an unchanged value does not render again.
-
-You do not have to configure anything:
+When a refetch returns equal data, the cache keeps the old references. A component that selects an unchanged value does not render again. TanStack Query does this for plain JSON values. Generated options also do it for decoded values such as `Date`, `Map`, `Option`, and `Schema.Class` instances. This is on by default:
 
 ```ts
 const options = rpc.users.get.queryOptions({ input: { id: 7 } });
@@ -16,7 +14,7 @@ const after = queryClient.getQueryData(options.queryKey);
 // before === after when the second response is equal
 ```
 
-If one record changes, the cache replaces that record and the containers around it. Comparisons follow array positions, so a reorder does not match records by ID.
+If one record changes, the cache replaces that record and the containers around it. Arrays compare by position, so a record that moves to another index gets a new reference.
 
 ## Know what is compared
 
@@ -31,13 +29,13 @@ The cache keeps an old value only if the new one has the same class and the same
 | `DateTime`, `Duration`, `BigDecimal` | Effect's `Equal.equals` returns true |
 | `Option`, `Result`, and other values that implement Effect's `Equal` | All own properties are equal and `Equal.equals` returns true |
 
-Every other value is replaced, because its state can be hidden. Examples are `URLSearchParams`, `Headers`, `Redacted`, subclasses of `Date` or `Map`, and classes that do not come from `Schema.Class`. If you add private state to a `Schema.Class`, the comparison cannot see it. Use [your own comparison](#define-the-decoded-semantics) for that class.
+The cache replaces every other value, because the comparison cannot see all of its state. Examples are `URLSearchParams`, `Headers`, `Redacted`, subclasses of `Date` or `Map`, and classes that do not come from `Schema.Class`. The comparison also cannot see private fields of a `Schema.Class`. For a class with private fields, use [your own comparison](#define-the-decoded-semantics).
 
-A `liveOptions` query compares each value with the one before it. An accumulated `streamedOptions` query keeps its earlier elements, because it appends to them. When a stream starts again, these views clear the cached value first, so nothing carries over. An accumulated query with `refetchMode: "append"` keeps its history.
+A `liveOptions` query compares each value with the one before it. When its stream starts again, the query clears the cached value first.
 
 ## Turn it off
 
-Set `structuralSharing: false` for one call, for a leaf or branch through `configureUtils`, or in the QueryClient defaults. A function replaces the comparison:
+Set `structuralSharing: false` on one call, on a leaf or branch with `configureUtils`, or in the QueryClient defaults:
 
 ```ts
 const plainQueryClient = new QueryClient({
@@ -45,19 +43,18 @@ const plainQueryClient = new QueryClient({
 });
 ```
 
-The call-site option wins over `configureUtils`, and `configureUtils` wins over the QueryClient defaults. `structuralSharing: true` means the comparison from this page.
+An option on the call wins over `configureUtils`, and `configureUtils` wins over the QueryClient defaults. The QueryClient default applies only to fetched data. To also turn sharing off for `select` results and `setQueryData`, set the option on the call or with `configureUtils`.
 
-The QueryClient default covers data that a generated query fetches. Results of `select` and values from `setQueryData` still use the comparison from this page. To change it for them too, set the option on the call or through `configureUtils`.
+Turn sharing off in these cases:
 
-Turn it off if your code uses a new reference as the sign of a refetch, for example to tell an optimistic object from one that the server sent. An equal answer keeps the optimistic object. You can also compare `dataUpdatedAt` from the query state.
-
-A comparison of 1,000 plain records takes about 1.6 times as long as TanStack's own comparison, which was about 0.9 ms instead of 0.6 ms on one laptop. Turn it off for large responses that change on every fetch.
+- Your code expects a new reference after each refetch. For example, it tells an optimistic object from the one that the server sent. If both are equal, the cache keeps the optimistic object.
+- A large response changes on every fetch. The comparison then costs time and saves no renders.
 
 ## Define the decoded semantics
 
-Use `schemaStructuralSharing` when the default comparison does not fit, for example for a class with private state, a field that you compare by reference, or maps whose order does not matter. You supply the Schema and the equivalence.
+Use `schemaStructuralSharing` when the default comparison does not fit. For example, a class has private fields, or the order of a `Map` does not matter. You supply a Schema and an equivalence, which is a function that decides if two values are equal.
 
-This snapshot contains Schema class instances, dates, maps, sets, and Effect Options. The model compares the `attachment` field by reference. Put the model and callbacks in your cache module.
+This class compares its `attachment` field by reference and its other fields by content:
 
 ```ts
 import { schemaStructuralSharing } from "@ueberbrot/effect-api-query/advanced";
@@ -83,13 +80,13 @@ export const Snapshot = Schema.Struct({
 });
 ```
 
-`Schema.toEquivalence(Reading)` compares declared decoded fields. Dates compare by timestamp. These maps and sets compare primitive contents regardless of insertion order. Options compare their case and value. Keep cached values unchanged. A frozen outer object does not freeze a Date, Map, Set, or its contents, and Effect can cache comparisons.
+`Schema.toEquivalence(Reading)` compares the fields that the Schema declares. Maps and sets are equal in any order. If an instance has state outside those fields, write an equivalence that includes it. `Schema.Unknown` does not compare by reference unless you override it as shown.
 
-If an instance has extra state, getters, or mutable values, define how to compare them or use reference equality. `Schema.Unknown` alone does not give reference equality. Compare decoded values according to how your application uses them.
+Do not change cached values in place. Effect can cache the result of a comparison.
 
 ## Reuse equivalent records
 
-Derive the equivalence once for one reading. Pass it with the reading Schema.
+Pass the Schema of one record and its equivalence:
 
 ```ts
 export const shareSnapshot = schemaStructuralSharing(Reading, {
@@ -97,13 +94,11 @@ export const shareSnapshot = schemaStructuralSharing(Reading, {
 });
 ```
 
-The callback also works in QueryClient defaults and on selected values. It uses the supplied equivalence for Schema-valid atoms and recursively compares plain objects and dense arrays. Sparse arrays, arrays with custom prototypes, and plain containers with unsupported properties such as accessors or symbols pass through without Schema validation. Schema class instances can still be validated as atoms. An incoming cycle through supported containers throws `TypeError` before Schema validation or equivalence. Shared acyclic references are valid.
+`shareSnapshot` walks through plain objects and arrays. It uses your equivalence for each value that matches the Schema. An equal reading keeps the old instance. A changed reading is replaced as a whole.
 
-Both Schema validation and equivalence must run synchronously without services. Defects, asynchronous checks, missing services, and thrown equivalence errors propagate. The helper compares decoded values and leaves them unfrozen. Keep both inputs unchanged.
+The Schema and the equivalence must run synchronously and without services. If one of them throws, the error propagates. Data that contains itself throws a `TypeError`. Sparse arrays and objects with getters or symbol keys are replaced without a comparison.
 
-An equivalent reading keeps the old instance and its references. A changed reading uses the entire incoming instance. If only `revision` changes, the array can keep its reference. Comparisons follow array positions, so a reorder does not match records by ID.
-
-Import `configureUtils` from `@ueberbrot/effect-api-query` where you create `rpc`. Enable the callback for this leaf.
+Set the function on a leaf:
 
 ```ts
 const read = configureUtils(rpc.read, {
@@ -112,30 +107,18 @@ const read = configureUtils(rpc.read, {
 const options = read.queryOptions({ select: (data) => data.readings.length });
 ```
 
-Pass the same callback to a buffered HTTP builder or set it on one call. Inspect reconciled references with `getQueryData` or an observer. In the checked Query version, an imperative fetch returns the value before cache reconciliation.
+You can also set it on one call or in the QueryClient defaults. To compare references in a test, read the data with `getQueryData`. `queryClient.query` returns the new value from before the comparison.
 
 ## Include HTTP metadata
 
-A metadata view caches `{ data, status, headers }`. The helper can traverse the envelope and compare its decoded values.
+A metadata view caches `{ data, status, headers }`. The same function works there, because it walks through the outer object:
 
 ```ts
 export const shareMetadataSnapshot = shareSnapshot;
 ```
-
-Set the callback on the metadata view.
 
 ```ts
 const metadata = configureUtils(http.readings.read, {
   metadata: { structuralSharing: shareMetadataSnapshot },
 });
 ```
-
-Fetched metadata envelopes and raw headers stay frozen after the callback. Decoded data stays application-owned. Manual values, initial values, hydration, and selection keep their existing ownership. For transfer, use paired [hydration codecs](/effect-api-query/guides/hydrate-query-views/).
-
-See the compiled [model and callbacks](https://github.com/ueberBrot/effect-api-query/blob/main/tests/types/docs-structural-sharing.ts) and [factory setup](https://github.com/ueberBrot/effect-api-query/blob/main/tests/types/docs-structural-sharing-use.ts).
-
-## Measure the application workload
-
-Compare equivalent and changed results using your actual cache and rendering workload. Validation and traversal add work, so measure what retained references save. Include extra or private state in the equivalence if it affects the result.
-
-`vp run sharing-baseline` compares native sharing, the helper, a manual recipe, and disabled sharing on cache writes. See [performance](/effect-api-query/reference/performance/) for the measurement setup. Measure decoding, transport, and rendering separately for end-to-end costs.

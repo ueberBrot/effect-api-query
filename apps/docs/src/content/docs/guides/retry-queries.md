@@ -48,7 +48,7 @@ Now a 502 fails as an `HttpError` with the status, and `isRetryableFailure` retr
 
 ## Follow Retry-After
 
-A server that is busy can answer with status 429 or 503 and a `Retry-After` header. Add `withRetryAfter()` to your HTTP client Layer. The client then waits as long as the server asks and sends the request again.
+A busy server can answer with status 429 or 503 and a `Retry-After` header. Add `withRetryAfter()` to your HTTP client Layer. The client then waits as long as the server asks and sends the request again.
 
 ```ts
 const http = createHttpApiQueryUtils(readApi, {
@@ -75,13 +75,15 @@ const rpcLayer = RpcClient.layerProtocolHttp({
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `maxRetries` | `3` | How often a request is sent again |
-| `maxDelay` | `"30 seconds"` | The longest wait before one retry. If the server asks for more, its response is returned at once |
+| `maxDelay` | `"30 seconds"` | The longest wait before one retry. If the server asks for more, the request fails at once |
 
-The plugin covers queries, mutations, streams, and direct calls of the tree. The query stays in the fetching state during the wait, and cancelling it ends the wait. It also sends mutations again, because servers send both statuses when they refuse a request. A gateway can send 503 after it forwarded the request, so make a write idempotent if it must not run twice. A request with a streamed body is sent once, because the body cannot be read twice.
+This applies to every request of the tree: queries, mutations, streams, and direct calls. The query keeps fetching during the wait. If you cancel it, the wait ends.
 
-In a browser, a request to another origin sees the header only if the server sends `Access-Control-Expose-Headers: Retry-After`. Without it, the plugin does nothing.
+A gateway can send 503 after it forwarded the request, and the retry then runs a mutation twice. If a write must not run twice, make it idempotent. A request with a streamed body is sent once, because the body cannot be read again.
 
-When `withRetryAfter` gives up, the query fails and TanStack Query's own `retry` applies. `retryExecutionError()` retries status 429 and 503 too, after a much shorter delay. To leave these failures to the plugin, exclude responses with the header. An RPC failure keeps the HTTP error in `reason.cause`:
+If the browser calls another origin, the server must send `Access-Control-Expose-Headers: Retry-After`. Without it, the browser hides the header and the client does not wait.
+
+After the last retry, the query fails, and the `retry` option of TanStack Query applies. `retryExecutionError()` also retries status 429 and 503, but after a much shorter delay. To prevent these extra retries, exclude responses with the header. An RPC failure keeps the HTTP error in `reason.cause`:
 
 ```ts
 const refusedResponse = (failure: unknown) => {
@@ -183,7 +185,7 @@ See the [compiled example](https://github.com/ueberBrot/effect-api-query/blob/ma
 
 These defaults treat every error the same, including declared errors. QueryClient defaults still apply. Set `retry: retryExecutionError()` to retry only transient failures, `retry: 2` for up to three runs, or `retry: false` for one.
 
-`withRetryAfter` retries inside one attempt, so TanStack Query does not count its retries. Choose one layer to retry other failures. Two retries in TanStack and two per run in Effect can make nine client attempts. If you need to retry a stream's pulls, attach recovery to consumption. Restart only operations that are safe to repeat. Stream policies still control cache writes. Retrying a mutation requires application idempotency.
+TanStack Query does not count the retries of `withRetryAfter`. Choose one layer to retry other failures. Two retries in TanStack and two per run in Effect can make nine client attempts. If you need to retry a stream's pulls, attach recovery to consumption. Restart only operations that are safe to repeat. Stream policies still control cache writes. Retrying a mutation requires application idempotency.
 
 `retryDelay` takes a zero-based index and returns milliseconds. Keep it free of side effects because Query Core can evaluate it for the final failure. This recipe caps both server delays and exponential backoff at 30 seconds.
 

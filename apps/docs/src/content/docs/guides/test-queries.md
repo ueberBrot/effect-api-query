@@ -3,7 +3,7 @@ title: Test Queries
 description: Test components and cache workflows with seeded data, in-process Effect handlers, or an in-memory client.
 ---
 
-The package needs no test mode. Your tests use the same utility tree as your app, and you choose how much of the stack runs:
+Your tests use the same utility tree as your app. Choose how much of the stack each test runs:
 
 | Test | What runs | Use it for |
 | --- | --- | --- |
@@ -11,11 +11,11 @@ The package needs no test mode. Your tests use the same utility tree as your app
 | [Answer fetch with your handlers](#answer-fetch-with-your-handlers) | The component, the HTTP client, the codecs, and the handlers | Loading states, declared errors, and requests |
 | [Use an in-memory client](#use-an-in-memory-client) | The utility tree, the client, and the handlers | Mutations and cache rules without a component |
 
-The examples use Vitest. The component tests also use React Testing Library, a `jsdom` environment, and the `api.ts` and `user-card.tsx` files from the [Next.js guide](/effect-api-query/guides/nextjs/#create-the-shared-module). The in-memory tests use `@effect/vitest`.
+Install Vitest. For component tests, add React Testing Library and `jsdom`. For in-memory tests, add `@effect/vitest`. `AppApi`, `http`, and `UserCard` come from the [Next.js guide](/effect-api-query/guides/nextjs/#create-the-shared-module).
 
 ## Create a QueryClient for each test
 
-Tests that share a QueryClient also share its cached data. Create a new one in each test.
+Tests that share a QueryClient also share its cache. Create a new one in each test.
 
 ```tsx
 const makeTestClient = () =>
@@ -31,12 +31,11 @@ const renderUser = (id: number, queryClient = makeTestClient()) =>
   );
 ```
 
-- `retry: false` shows an error at once. Without it, TanStack Query retries three times in the browser.
-- `staleTime: Infinity` stops the refetch of seeded data when the component mounts.
+With `retry: false`, an error shows at once. By default, TanStack Query first retries three times. With `staleTime: Infinity`, the component does not refetch the seeded data when it mounts.
 
 ## Seed the cache
 
-Write the data under the key that the utility tree makes. TypeScript checks the data against the contract.
+Write the data under the key from the utility tree. TypeScript checks the data against the contract.
 
 ```tsx
 it("shows a cached user", () => {
@@ -52,13 +51,13 @@ it("shows a cached user", () => {
 });
 ```
 
-`setQueryData` takes the decoded value. If the contract declares a `Date` or a class, pass a `Date` or an instance of that class. The test sends no request, because the data is fresh.
+`setQueryData` takes the decoded value. If the contract declares a `Date` or a class, pass a `Date` or an instance of that class.
 
 ## Answer fetch with your handlers
 
-`FetchHttpClient` reads `globalThis.fetch` for each request. Replace it in the test, and the utility tree of your app talks to handlers in the same process. No server and no port are necessary.
+`FetchHttpClient` reads `globalThis.fetch` for each request. If you replace `fetch` in the test, your app calls handlers in the same process. You do not need a server or a port.
 
-Write handlers for the test, or use the ones of your server:
+Write handlers for the test, or use the ones from your server:
 
 ```tsx
 const handlers = Layer.mergeAll(
@@ -97,7 +96,7 @@ afterAll(async () => {
 });
 ```
 
-Now the component loads its data through the real codecs, and a declared error arrives as it does in your app:
+The component now loads its data through the real codecs. A declared error arrives as it does in your app:
 
 ```tsx
 it("loads a user from the handlers", async () => {
@@ -115,11 +114,11 @@ it("shows the declared error", async () => {
 });
 ```
 
-For RPC over HTTP, use `RpcServer.layerHttp({ group, path: "/rpc", protocol: "http" })` instead of `HttpApiBuilder.layer`. Provide it with your handlers and the same `RpcSerialization` Layer as the client. A mock library that replaces `fetch`, such as MSW, works too.
+For RPC over HTTP, use `RpcServer.layerHttp({ group, path: "/rpc", protocol: "http" })` instead of `HttpApiBuilder.layer`. Give it your handlers and the same `RpcSerialization` Layer as the client.
 
 ## Use an in-memory client
 
-Effect has test clients that call the handlers directly. Pass one as `client` to test a cache rule without a component. `it.effect` from `@effect/vitest` closes the client when the test ends.
+The test clients in Effect call the handlers directly. Pass one as `client` to test a cache rule without a component. `it.effect` closes the client when the test ends.
 
 ### Test RPC
 
@@ -133,7 +132,7 @@ const rpcHandlers = AppRpcs.toLayer({
 });
 ```
 
-This test runs a query and a mutation. It checks that the mutation [invalidates](/effect-api-query/guides/query-defaults/#invalidate-queries-after-a-mutation) the query:
+The mutation in this test [invalidates](/effect-api-query/guides/query-defaults/#invalidate-queries-after-a-mutation) the query that ran before it:
 
 ```ts
 it.effect("marks the user as stale after a create", () =>
@@ -162,11 +161,11 @@ it.effect("marks the user as stale after a create", () =>
 );
 ```
 
-`flatten: true` is required, because `createRpcQueryUtils` takes a flat client. `RpcTest` does not encode the messages. To test the encoding, [answer fetch with your handlers](#answer-fetch-with-your-handlers).
+Set `flatten: true`, because `createRpcQueryUtils` takes a flat client. `RpcTest` does not encode the messages. To test the encoding, [answer fetch with your handlers](#answer-fetch-with-your-handlers).
 
 ### Test HttpApi
 
-`HttpApiTest.groups` needs handlers only for the groups that you name. A call to another group fails with a defect. Import `HttpApiTest` from `effect/http-api`.
+`HttpApiTest.groups` needs handlers only for the groups that you name. A call to any other group fails. Import `HttpApiTest` from `effect/http-api`.
 
 ```ts
 const usersHandlers = HttpApiBuilder.group(AppApi, "users", (users) =>
@@ -192,8 +191,4 @@ it.effect("reads a user", () =>
 );
 ```
 
-## Dispose trees that you create
-
-If a test creates a tree with a `layer`, dispose the tree at the end. Write `await using rpc = createRpcQueryUtils(...)`, or call `await rpc.dispose()`. A tree with a ready `client` has nothing to dispose. See [client lifecycle](/effect-api-query/concepts/client-lifecycle/).
-
-The complete files are in the repository: [component tests](https://github.com/ueberBrot/effect-api-query/blob/main/tests/types/docs-test-queries.test.tsx) and [in-memory tests](https://github.com/ueberBrot/effect-api-query/blob/main/tests/types/docs-test-queries-clients.test.ts).
+If a test creates a tree with a `layer` instead of a `client`, [dispose the tree](/effect-api-query/concepts/client-lifecycle/) when the test ends.
