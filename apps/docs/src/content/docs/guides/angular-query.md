@@ -5,13 +5,13 @@ description: Create the utilities once and rebuild generated options from Angula
 
 Build options in the accessor passed to `injectQuery`. When a signal changes, Angular can rebuild the key and function. This works for both factories.
 
-See [compatibility](/effect-api-query/reference/compatibility-and-limits/#requirements-and-tested-integrations) for supported Angular requirements and tested versions.
+See [compatibility](/effect-api-query/reference/compatibility-and-limits/#requirements-and-tested-integrations) for Angular requirements and tested versions. See [cache and client lifetime](/effect-api-query/integrations/#own-the-cache-and-client-lifetime) for cleanup. Use the same Angular release for core, common, compiler, and platform-browser. Handle server rendering and hydration in the app.
 
 Keep [captured input](/effect-api-query/concepts/data-normalization/#keep-captured-inputs-unchanged) unchanged while the options can run.
 
 ## Create the utilities once
 
-Create `rpc` once, in its own module such as `api.ts`. Pass a Layer that provides the RPC protocol. The first query builds the Effect client from this Layer. The client then stays open while the app runs. You need no extra provider and no cleanup code.
+Create `rpc` once, in its own module such as `api.ts`. Pass a Layer that provides the RPC protocol. The first query builds the Effect client from this Layer. The client stays open while the app runs, so you need no cleanup code.
 
 ```ts
 import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
@@ -28,7 +28,7 @@ const protocol = RpcClient.layerProtocolHttp({ url: "/rpc" }).pipe(
 export const rpc = createRpcQueryUtils(AppRpcs, { layer: protocol });
 ```
 
-For an HTTP API, call `createHttpApiQueryUtils(AppApi, { layer: FetchHttpClient.layer, baseUrl: "/" })` instead. Components import `rpc` from `api.ts`. Call `dispose()` only in tests, on server shutdown, or during hot reload. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose).
+For an HTTP API, call `createHttpApiQueryUtils(AppApi, { layer: FetchHttpClient.layer, baseUrl: "/" })` instead. Components import `rpc` from `api.ts`. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose) for tests, server shutdown, and hot reload.
 
 ## Create queries in an injection context
 
@@ -56,12 +56,6 @@ Use `injectInfiniteQuery` with `infiniteOptions` for pages. Use `injectMutation`
 
 Use the same accessor for `streamedOptions`, `liveOptions`, and HTTP `metadataOptions`.
 
-## Choose native options carefully
+## Set initial data
 
 A query with `skipToken` can have `undefined` data in Angular even if it has defined `initialData`. The defined-data overload requires a function. An initializer that can return `undefined` also yields optional data.
-
-## Own the native integration
-
-Use one resolved Query Core version and a compiler Angular supports. Follow [cache and client lifetime](/effect-api-query/integrations/#own-the-cache-and-client-lifetime) when observers leave or the app shuts down.
-
-Use the same Angular release for core, common, compiler, and platform-browser. Handle server rendering and hydration in the app.

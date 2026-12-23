@@ -32,13 +32,13 @@ type UserFailure = InferDeclaredError<typeof rpc.users.get>;
 
 ## Decide whether a retry can help
 
-Import `isRetryableFailure` from `@ueberbrot/effect-api-query`. Pass it the failure from `getDeclaredError`. It returns `true` for RPC and HTTP transport failures, such as a lost connection or a timeout, and for HTTP status 408, 429, 500, 502, 503, and 504. It returns `false` for declared errors, such as `NotFound`. Over RPC, a gateway error page fails as a defect. See [retry gateway errors over RPC](/effect-api-query/guides/retry-queries/#retry-gateway-errors-over-rpc).
+Import `isRetryableFailure` from `@ueberbrot/effect-api-query`. Pass it the failure from `getDeclaredError`. It returns `true` for transport failures and [transient HTTP statuses](/effect-api-query/guides/retry-queries/#retry-only-transient-failures), and `false` for declared errors, such as `NotFound`. Over RPC, a gateway error page fails as a defect. See [retry gateway errors over RPC](/effect-api-query/guides/retry-queries/#retry-gateway-errors-over-rpc).
 
 ```ts
 const canRetry = failure !== undefined && isRetryableFailure(failure);
 ```
 
-Show a retry button only when `canRetry` is `true`. A defect or an interruption gives `undefined` from `getDeclaredError`, so `canRetry` is `false`. To retry queries automatically with the same rule, set `retry: retryExecutionError()` on the QueryClient. See [retry queries](/effect-api-query/guides/retry-queries/#retry-only-transient-failures).
+Show a retry button only when `canRetry` is `true`. A defect or an interruption gives `undefined` from `getDeclaredError`, so `canRetry` is `false`. To retry queries automatically with the same rule, set `retry: retryExecutionError()` on the QueryClient.
 
 ## Inspect the complete Cause
 

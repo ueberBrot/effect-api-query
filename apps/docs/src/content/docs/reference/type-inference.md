@@ -33,12 +33,12 @@ For RPC, infer the payload constructor input, including optional defaults. For H
 
 Query helpers default to `query`. For a streaming leaf, specify `live` or `streamed`. The leaf constrains `View` to its supported builders.
 
-| Leaf                             | Query views                     |
-| -------------------------------- | ------------------------------- |
-| Unary RPC                        | `query`, `infinite`             |
-| Buffered nonmultipart HTTP       | `query`, `infinite`, `metadata` |
-| RPC stream or supported HTTP SSE | `streamed`, `live`              |
-| Buffered multipart HTTP          | Mutation-only                   |
+| Leaf                                       | Query views                     |
+| ------------------------------------------ | ------------------------------- |
+| Unary RPC                                  | `query`, `infinite`             |
+| Buffered nonmultipart HTTP                 | `query`, `infinite`, `metadata` |
+| RPC stream or supported HTTP SSE or NDJSON | `streamed`, `live`              |
+| Buffered multipart HTTP                    | Mutation-only                   |
 
 An unsupported explicit view fails typechecking. If a leaf has no ordinary query, the default resolves to `never`. Supply a supported view.
 

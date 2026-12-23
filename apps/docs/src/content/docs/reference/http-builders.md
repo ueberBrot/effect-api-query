@@ -16,9 +16,7 @@ Key builders return immutable keys tagged with cache data and error types. Optio
 | `streamedKey({ input, ...policy })`, `streamedOptions(options)` | Accumulated SSE or NDJSON emissions with retention and publication policy. |
 | `liveKey(options?)`, `liveOptions(options?)` | Latest SSE or NDJSON emission. |
 
-For input-bearing keys, pass `{ input }` with any view settings in the same object. Inputless keys omit `input`. Use `skipToken` only with option builders.
-
-Input-bearing keys take a complete request. Inputless stream keys take their policy as the first argument. Buffered multipart endpoints support mutation builders and direct execution. SSE and NDJSON endpoints only build accumulated and live queries.
+For input-bearing keys, pass a complete request as `{ input }` with any view settings in the same object. Inputless keys omit `input`. Inputless stream keys take their policy as the first argument. Buffered multipart endpoints support mutation builders and direct execution. SSE and NDJSON endpoints only build accumulated and live queries.
 
 ## Query options
 
@@ -64,9 +62,9 @@ Selection and manual writes use the sharing policy set on `metadataOptions`, or 
 
 A fresh-cache hit in `queryClient.query(newOptions)` keeps the installed options. An observer or a fetch must install a changed sharing policy before it applies to manual writes.
 
-Metadata keys use a `metadata` segment and the ordinary request identity. Endpoint prefixes match every view. Native selection, initial data, skipping, hashing, and cancellation apply. A failed metadata query preserves the error and service contract of its client mode. Metadata is a buffered query view, separate from mutations, infinite lists, multipart, and streams.
+Metadata keys use a `metadata` segment and the ordinary request identity. Endpoint prefixes match every view. Native selection, initial data, skipping, hashing, and cancellation apply. A failed metadata query keeps the error types and service requirements of its client mode.
 
-The cache stores decoded data and copied metadata. Use the [ETag example](/effect-api-query/guides/http-metadata/#update-with-an-etag) for a conditional write.
+See the [ETag example](/effect-api-query/guides/http-metadata/#update-with-an-etag) for a conditional write.
 
 ## Accumulated stream options
 

@@ -18,19 +18,17 @@ Unary RPCs provide these builders.
 | `mutationKey()` | Immutable operation key shared by mutations of this RPC. |
 | `mutationOptions(options?)` | Fresh mutation options with generated `mutationFn` and `mutationKey`. Pass variables when the mutation runs. |
 
-For input-bearing keys, pass `{ input }` with any view settings in the same object. Inputless keys omit `input`. Use `skipToken` only with option builders.
+For input-bearing keys, pass `{ input }` with any view settings in the same object. Inputless keys omit `input`.
 
 An RPC takes no payload if it omits `payload` or uses `Schema.Void`. `Schema.Unknown`, `Schema.Any`, and unions containing `Schema.Void` still take payloads. Use constructor input for keys, query options, mutation variables, and infinite page mappers. Custom encoders get the normalized payload.
 
-Set `input: skipToken` to keep the other Query options and pause an RPC with input. Omit input for a payloadless RPC. See [conditional queries](/effect-api-query/guides/conditional-queries/).
+To pause an RPC that takes input, pass `input: skipToken` to a query option builder. Key builders, mutations, Suspense hooks, and prefetch-only hooks reject it. See [conditional queries](/effect-api-query/guides/conditional-queries/).
 
 Use a [custom key encoder](/effect-api-query/guides/custom-key-encoders/) for opaque encoding middleware, even if it runs synchronously without services. The factory also checks this at runtime.
 
 Builders remove `input` and adapter-specific controls before returning native options. Skipped options keep the exact sentinel as `queryFn` and use the operation prefix.
 
 Concrete input gives `queryOptions`, `streamedOptions`, and `liveOptions` a callable query function and a payload-specific key. Conditional input preserves both key and function shapes. Input typed `unknown` or `any` also yields conditional options because it can contain `skipToken`.
-
-Use `skipToken` on query option builders that take input. Key builders, mutations, Suspense hooks, and prefetch-only hooks reject it.
 
 Set hashing through QueryClient defaults and keep it stable while entries exist. Per-call `queryKeyHashFn` and `queryHash` throw `EffectRpcQueryConfigError` with code `UnsupportedQueryHash`. Stream execution also uses this code if a hashing change conflicts with an existing key.
 

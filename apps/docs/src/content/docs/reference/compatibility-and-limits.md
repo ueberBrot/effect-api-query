@@ -36,9 +36,9 @@ This site documents the package version shown in the header. Before 1.0, breakin
 | Mutation cancellation | Explicit application command | Explicit application operation |
 | Keys and failures | `rpc` namespace, dotted paths, full Cause | `http` namespace, literal paths, full Cause and declaration identity |
 
-Your application owns clients, providers, middleware, serialization, cache updates, and disposal. Pass the generated options to a QueryClient or your framework Query wrapper.
+Your application owns the transport Layer or ready client, providers, middleware, serialization, cache updates, and disposal. Pass the generated options to a QueryClient or your framework Query wrapper.
 
-TanStack supplies an abort signal for queries. Mutations have no query abort signal. To cancel server work, define an explicit application command. For direct unary or buffered execution outside the cache, use `call` or `effect` on the leaf.
+For direct unary or buffered execution outside the cache, use `call` or `effect` on the leaf.
 
 ## Input and cache limits
 

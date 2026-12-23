@@ -76,7 +76,7 @@ const retryPolicy = (isTransient: (failure: unknown) => boolean) => ({
 });
 ```
 
-`retryExecutionError` calls `shouldRetry` only for a single typed failure from either execution wrapper. It stops on defects, interruptions, composite Causes, and unwrapped runner failures. Omit `maxRetries` to allow up to three retries. Omit `shouldRetry` to use `isRetryableFailure`.
+`retryExecutionError` calls `shouldRetry` only for a single typed failure from either execution wrapper. It stops on defects, interruptions, composite Causes, and unwrapped runner failures.
 
 ### Bind a typed RPC policy
 
@@ -132,6 +132,6 @@ Choose one layer to retry. Two retries in TanStack and two per run in Effect can
 
 ## Handle preparation before execution
 
-Build options inside `try` if input or custom encoders can fail. Factory, builder, and key failures throw before execution and bypass retry. Page mappers run during execution and pass thrown errors through. The ready client encodes mutation input inside Effect, so failures carry a Cause.
+Build options inside `try` if input or custom encoders can fail. Factory, builder, and key failures throw before execution and bypass retry. Page mappers run during execution and pass thrown errors through. The client encodes mutation input inside Effect, so failures carry a Cause.
 
 Keep hashing stable while entries are cached. Retrying `UnsupportedQueryHash` cannot fix incompatible hashing. Retire the cache before changing its hasher. See [error handling](/effect-api-query/guides/handle-failures/) and [stream execution](/effect-api-query/concepts/client-lifecycle/#stream-creation-and-consumption).

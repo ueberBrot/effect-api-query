@@ -3,7 +3,7 @@ title: Generated Utility Model
 description: Understand the contract, input, data, error, and cache identity carried by generated leaves.
 ---
 
-Pass the factory an Effect declaration, its ready client, and an optional cache prefix. The factory builds a frozen utility tree. Each leaf represents one RPC or HTTP endpoint and provides methods for its supported operations.
+Pass the factory an Effect declaration, a Layer or a ready client, and an optional cache prefix. The factory builds a frozen utility tree. Each leaf represents one RPC or HTTP endpoint and provides methods for its supported operations.
 
 ## What a generated leaf carries
 
@@ -27,6 +27,6 @@ Use `select` to return part of the result from an observer while keeping the ful
 
 ## Ownership at the boundary
 
-The library builds keys and query functions and translates failed Effect Exits. TanStack Query stores results and handles observers, retries, and invalidation. Your app supplies the client, transport, and runtime. After a write, your app decides how to update affected reads.
+The library builds keys and query functions and translates failed Effect Exits. TanStack Query stores results and handles observers, retries, and invalidation. Your app supplies the transport Layer, or a ready client and its runtime. After a write, your app decides how to update affected reads.
 
 Pass generated options to QueryClient, a framework hook, or a router loader. See [integrations](/effect-api-query/integrations/) for examples and [defaults and policies](/effect-api-query/guides/query-defaults/) to share typed defaults.

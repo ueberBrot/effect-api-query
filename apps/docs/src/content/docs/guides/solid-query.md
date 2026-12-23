@@ -5,11 +5,11 @@ description: Create the utilities once and rebuild generated options with a Soli
 
 Configure `QueryClientProvider`, create the utilities once, and pass generated options to Solid Query.
 
-See [compatibility](/effect-api-query/reference/compatibility-and-limits/#requirements-and-tested-integrations) for Solid requirements and tested versions.
+See [compatibility](/effect-api-query/reference/compatibility-and-limits/#requirements-and-tested-integrations) for Solid requirements and tested versions. See [cache and client lifetime](/effect-api-query/integrations/#own-the-cache-and-client-lifetime) for cleanup.
 
 ## Create the utilities once
 
-Create `rpc` once, in its own module such as `api.ts`. Pass a Layer that provides the RPC protocol. The first query builds the Effect client from this Layer. The client then stays open while the app runs. You need no extra provider and no cleanup code.
+Create `rpc` once, in its own module such as `api.ts`. Pass a Layer that provides the RPC protocol. The first query builds the Effect client from this Layer. The client stays open while the app runs, so you need no cleanup code.
 
 ```ts
 import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
@@ -26,7 +26,7 @@ const protocol = RpcClient.layerProtocolHttp({ url: "/rpc" }).pipe(
 export const rpc = createRpcQueryUtils(AppRpcs, { layer: protocol });
 ```
 
-For an HTTP API, call `createHttpApiQueryUtils(AppApi, { layer: FetchHttpClient.layer, baseUrl: "/" })` instead. Components import `rpc` from `api.ts`. Call `dispose()` only in tests, on server shutdown, or during hot reload. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose).
+For an HTTP API, call `createHttpApiQueryUtils(AppApi, { layer: FetchHttpClient.layer, baseUrl: "/" })` instead. Components import `rpc` from `api.ts`. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose) for tests, server shutdown, and hot reload.
 
 ## Rebuild options when input changes
 
@@ -55,10 +55,6 @@ const user = useQuery(() => {
 
 Read the selected value from `user.data`. Use the same accessor for pages, streams, and metadata. For writes, use `useMutation(() => rpc.users.write.mutationOptions())` and pass variables to `mutate`. Read any reactive mutation settings inside the accessor.
 
-## Choose native options carefully
+## Set `enabled` and initial data
 
 Solid accepts Core's `enabled(query)` callback. In the tested versions, omit `initialData` or supply a defined seed for query and infinite-query overloads. A value or initializer that can return `undefined` does not match. An explicit `initialData: undefined` clears inherited initial data.
-
-## Own the native integration
-
-Use one resolved Query Core version and a compiler that Solid supports. Follow [cache and client lifetime](/effect-api-query/integrations/#own-the-cache-and-client-lifetime) for observer removal and cleanup.

@@ -5,7 +5,7 @@ description: Reuse generated options in Router loaders and components, then conn
 
 Use the same generated options in a TanStack Router loader and Query hook. Start uses that pattern for server rendering too.
 
-Create `queryUtils` with the [RPC](/effect-api-query/getting-started/quick-start/) or [HTTP](/effect-api-query/getting-started/http-quick-start/) factory. Put it and its QueryClient in router context. Use a safe cache prefix and a runner that forwards the abort signal.
+Create `queryUtils` with the [RPC](/effect-api-query/getting-started/quick-start/) or [HTTP](/effect-api-query/getting-started/http-quick-start/) factory. Put it and its QueryClient in router context. If results depend on a user or tenant, use a safe cache prefix.
 
 ## Reuse options in a Router loader and component
 
@@ -36,7 +36,7 @@ For a browser-only Router app, use the loader and hook above. In Start, connect 
 
 ### Own request lifetimes and hydration
 
-For each request, create a QueryClient, ready client, runner, and utility tree. Keep authentication in that request's client or runner. For a Layer-owned tree with the user's token, see [create a tree for each server request](/effect-api-query/concepts/client-lifecycle/#create-a-tree-for-each-server-request). A user or tenant prefix partitions keys within a cache. Use request-local resources as well.
+For each request, create a QueryClient. If the request sends the user's credentials, also [create a tree for that request](/effect-api-query/concepts/client-lifecycle/#create-a-tree-for-each-server-request). A user or tenant prefix only separates keys inside one cache, so each request still needs its own QueryClient.
 
 Connect the router to the request's QueryClient with TanStack's SSR integration.
 
