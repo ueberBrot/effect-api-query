@@ -3,6 +3,7 @@ import * as Predicate from "effect/Predicate";
 
 import { isCallback } from "./configure";
 import type { RuntimeMutationBuilder, RuntimeOptions } from "./configure";
+import { isUtilityNode } from "./utility-node";
 import type { UtilityNode } from "./utility-node";
 
 /** Queries to invalidate: a generated tree, branch, or leaf, or native filters. */
@@ -28,8 +29,10 @@ export type MutationInvalidation<Data, Input> =
 
 export type RuntimeInvalidation = MutationInvalidation<unknown, unknown>;
 
+/** Filters without a known property match every query, so a leaf without queries is rejected. */
 const isTarget = (value: RuntimeOptions[string]): value is InvalidationTarget =>
-  Predicate.isObject(value);
+  Predicate.isObject(value) &&
+  (!isUtilityNode(value) || Predicate.hasProperty(value, "queryFilter"));
 
 const toFilters = (target: InvalidationTarget): InvalidateQueryFilters => {
   if (!isTarget(target)) {

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
 import { InfiniteQueryObserver, QueryClient } from "@tanstack/query-core";
+import * as BigDecimal from "effect/BigDecimal";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -84,6 +86,28 @@ const sparseArray = () => {
   Reflect.deleteProperty(list, 0);
 
   return list;
+};
+
+const zoned = (timeZone: string) => DateTime.makeZonedUnsafe(0, { timeZone });
+
+const reusedPairs = (levels: number) => {
+  let pair = Option.some<readonly unknown[]>([1, 1]);
+
+  for (let level = 0; level < levels; level += 1) {
+    pair = Option.some([pair, pair]);
+  }
+
+  return pair;
+};
+
+const byStatus = (...statuses: readonly string[]) => {
+  const groups = Object.fromEntries(
+    statuses.map((status) => [status, [{ status }]])
+  );
+
+  Object.setPrototypeOf(groups, null);
+
+  return groups;
 };
 
 const readingFields = () => ({
@@ -267,6 +291,22 @@ describe("sharing of decoded query data", () => {
       new Map([["a", sparseArray()]]),
       new Map([["a", [5, 1]]]),
     ],
+    ["the name of a time zone", zoned("US/Eastern"), zoned("America/New_York")],
+    [
+      "the scale of a BigDecimal",
+      BigDecimal.make(15n, 1),
+      BigDecimal.make(150n, 2),
+    ],
+    [
+      "a property on a Date",
+      Object.assign(new Date(0), { revision: 1 }),
+      Object.assign(new Date(0), { revision: 2 }),
+    ],
+    [
+      "a sparse array with a named property in a Set",
+      new Set([Object.assign(sparseArray(), { note: "x" })]),
+      new Set([[5, 1]]),
+    ],
     [
       "a redacted value",
       Redacted.make(new URLSearchParams("a=1")),
@@ -284,6 +324,49 @@ describe("sharing of decoded query data", () => {
       );
     }
   );
+
+  it.effect("lets a call turn sharing on over a QueryClient default", () =>
+    Effect.gen(function* overrideClientDefault() {
+      const rpc = yield* makeReports(() => report(1));
+
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { structuralSharing: false } },
+      });
+
+      for (const options of [
+        rpc.report.queryOptions({ structuralSharing: true }),
+        // @ts-expect-error Only code without exactOptionalPropertyTypes can pass undefined.
+        rpc.report.queryOptions({ structuralSharing: undefined }),
+      ]) {
+        yield* Effect.promise(async () => await queryClient.query(options));
+        const first = queryClient.getQueryData(options.queryKey);
+        yield* Effect.promise(async () => await queryClient.query(options));
+        expect(first).toBeDefined();
+        expect(queryClient.getQueryData(options.queryKey)).toBe(first);
+        queryClient.clear();
+      }
+    })
+  );
+
+  it("keeps equal objects without a prototype", () => {
+    const previous = byStatus("open");
+    expect(cacheTwice(previous, byStatus("open")).data).toBe(previous);
+
+    const incoming = byStatus("open", "done");
+    const cached: unknown = cacheTwice(previous, incoming).data;
+    expect(cached).toStrictEqual(incoming);
+    expect(cached).toSatisfy(
+      (value) => Predicate.isObject(value) && value["open"] === previous["open"]
+    );
+
+    const ordinary = { ...previous };
+    expect(cacheTwice(previous, ordinary).data).toBe(ordinary);
+  });
+
+  it("compares an object that is reused on many paths once", () => {
+    const previous = reusedPairs(200);
+    expect(cacheTwice(previous, reusedPairs(200)).data).toBe(previous);
+  });
 
   it("stops at cyclic data", () => {
     const incoming = cycle();

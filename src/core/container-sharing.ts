@@ -119,6 +119,11 @@ export const sharePlainObject = (
 
       if (!matchesPrevious && !matchesIncoming) {
         values = {};
+
+        if (Object.getPrototypeOf(incoming) === null) {
+          Object.setPrototypeOf(values, null);
+        }
+
         const source = sameAsPrevious ? previous : incoming;
 
         for (const priorKey of keys.slice(0, index)) {

@@ -1,3 +1,5 @@
+import { Readable } from "node:stream";
+
 import { describe, expect, it } from "@effect/vitest";
 import { QueryClient } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
@@ -144,6 +146,7 @@ describe(withRetryAfter, () => {
       for (const body of [
         HttpBody.stream(Stream.make(new Uint8Array([1]))),
         HttpBody.raw(new ReadableStream()),
+        HttpBody.raw(Readable.from(["payload"])),
       ]) {
         const { layer, requests } = makeServer([[503, "0"]]);
 

@@ -3,8 +3,10 @@ import * as BigDecimal from "effect/BigDecimal";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";
+import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import type { RuntimeOptions } from "./configure";
@@ -17,24 +19,102 @@ import type {
 
 const maxDepth = 500;
 
-const isEffectScalar = Predicate.or(
-  Predicate.or(DateTime.isDateTime, Duration.isDuration),
-  BigDecimal.isBigDecimal
-);
+/**
+ * Past this depth, each pair of objects is compared once. Without the records, objects that are
+ * reused or that refer to each other multiply the work at each level. Ordinary data rarely gets this
+ * deep, so it does not pay for them.
+ */
+const recordedDepth = 12;
+
+type Container = PlainObject | readonly unknown[];
+
+type Comparisons<Outcome> = Map<Container, Map<Container, Outcome>>;
+
+interface Walk {
+  depth: number;
+  readonly verdicts: Comparisons<boolean>;
+  readonly shared: Comparisons<unknown>;
+}
+
+/** While a pair is being compared, the record holds `pending`, which ends a cycle. */
+const compareOnce = <Outcome>(
+  walk: Walk,
+  comparisons: Comparisons<Outcome>,
+  previous: Container,
+  incoming: Container,
+  pending: Outcome,
+  compare: (previous: Container, incoming: Container, walk: Walk) => Outcome
+): Outcome => {
+  if (walk.depth > maxDepth) {
+    return pending;
+  }
+
+  const records =
+    walk.depth > recordedDepth
+      ? (comparisons.get(incoming) ?? new Map<Container, Outcome>())
+      : undefined;
+
+  if (records?.has(previous) === true) {
+    return records.get(previous) ?? pending;
+  }
+
+  if (records !== undefined) {
+    comparisons.set(incoming, records);
+    records.set(previous, pending);
+  }
+
+  walk.depth += 1;
+  const outcome = compare(previous, incoming, walk);
+  walk.depth -= 1;
+  records?.set(previous, outcome);
+
+  return outcome;
+};
+
+const zoneName = (value: unknown) =>
+  DateTime.isDateTime(value) && DateTime.isZoned(value)
+    ? DateTime.zoneToString(value.zone)
+    : undefined;
+
+/** `Equal.equals` ignores the name of a time zone and the scale of a decimal. */
+const sameEffectScalar = (
+  previous: unknown,
+  incoming: unknown
+): boolean | undefined => {
+  if (BigDecimal.isBigDecimal(previous) && BigDecimal.isBigDecimal(incoming)) {
+    return (
+      previous.scale === incoming.scale && Equal.equals(previous, incoming)
+    );
+  }
+
+  return DateTime.isDateTime(incoming) || Duration.isDuration(incoming)
+    ? zoneName(previous) === zoneName(incoming) &&
+        Equal.equals(previous, incoming)
+    : undefined;
+};
+
+/** Their properties hold all of their state, so `Equal.equals` has nothing to add. */
+const isTransparent = Predicate.or(Option.isOption, Result.isResult);
+
+const isPlainObject = (value: PlainObject) => {
+  const prototype: unknown = Object.getPrototypeOf(value);
+
+  return prototype === Object.prototype || prototype === null;
+};
 
 const isSchemaInstance = (value: PlainObject) =>
   Schema.isSchema(value.constructor);
 
-type SameContent<Result> = (
+type SameContent<Outcome> = (
   previous: unknown,
   incoming: unknown,
-  depth: number
-) => Result;
+  walk: Walk
+) => Outcome;
 
 const haveSameProperties = (
   previous: PlainObject,
   incoming: PlainObject,
-  depth: number
+  walk: Walk
 ) => {
   const keys = Reflect.ownKeys(incoming);
 
@@ -43,7 +123,7 @@ const haveSameProperties = (
     keys.every(
       (key) =>
         Object.hasOwn(previous, key) &&
-        isSameValue(previous[key], incoming[key], depth)
+        isSameValue(previous[key], incoming[key], walk)
     )
   );
 };
@@ -51,10 +131,10 @@ const haveSameProperties = (
 const haveSameItems = (
   previous: ReadonlyMap<unknown, unknown> | ReadonlySet<unknown>,
   incoming: ReadonlyMap<unknown, unknown> | ReadonlySet<unknown>,
-  depth: number
+  walk: Walk
 ) =>
   previous.size === incoming.size &&
-  isSameValue([...previous], [...incoming], depth);
+  isSameValue([...previous], [...incoming], walk);
 
 /** A subclass can add state that the comparison of its base class ignores. */
 const isExactly = <Instance>(
@@ -63,17 +143,34 @@ const isExactly = <Instance>(
 ): value is Instance =>
   value instanceof base && Object.getPrototypeOf(value) === base.prototype;
 
-const isDenseArray = (value: readonly unknown[]): boolean =>
-  Object.getPrototypeOf(value) === Array.prototype &&
-  Object.keys(value).length === value.length;
+const isDenseArray = (value: readonly unknown[]): boolean => {
+  if (Object.getPrototypeOf(value) !== Array.prototype) {
+    return false;
+  }
+
+  const keys = Object.keys(value);
+
+  return (
+    keys.length === value.length &&
+    (keys.length === 0 || keys.at(-1) === String(keys.length - 1))
+  );
+};
+
+const hasOwnState = (
+  value: Date | ReadonlyMap<unknown, unknown> | ReadonlySet<unknown>
+) => Reflect.ownKeys(value).length > 0;
 
 const sameBuiltIn: SameContent<boolean | undefined> = (
   previous,
   incoming,
-  depth
+  walk
 ) => {
   if (isExactly(previous, Date) && isExactly(incoming, Date)) {
-    return Object.is(previous.getTime(), incoming.getTime());
+    return (
+      Object.is(previous.getTime(), incoming.getTime()) &&
+      !hasOwnState(previous) &&
+      !hasOwnState(incoming)
+    );
   }
 
   if (isExactly(previous, URL) && isExactly(incoming, URL)) {
@@ -86,11 +183,13 @@ const sameBuiltIn: SameContent<boolean | undefined> = (
 
   return (isExactly(previous, Map) && isExactly(incoming, Map)) ||
     (isExactly(previous, Set) && isExactly(incoming, Set))
-    ? haveSameItems(previous, incoming, depth)
+    ? !hasOwnState(previous) &&
+        !hasOwnState(incoming) &&
+        haveSameItems(previous, incoming, walk)
     : undefined;
 };
 
-const sameData: SameContent<boolean> = (previous, incoming, depth) => {
+const sameData: SameContent<boolean> = (previous, incoming, walk) => {
   if (!Predicate.isObject(previous) || !Predicate.isObject(incoming)) {
     return (
       Array.isArray(previous) &&
@@ -98,39 +197,41 @@ const sameData: SameContent<boolean> = (previous, incoming, depth) => {
       isDenseArray(previous) &&
       isDenseArray(incoming) &&
       previous.length === incoming.length &&
-      previous.every((item, index) => isSameValue(item, incoming[index], depth))
+      previous.every((item, index) => isSameValue(item, incoming[index], walk))
     );
   }
 
-  if (isEffectScalar(incoming)) {
-    return Equal.equals(previous, incoming);
+  const sameScalar = sameEffectScalar(previous, incoming);
+
+  if (sameScalar !== undefined) {
+    return sameScalar;
   }
 
   if (Equal.isEqual(incoming) && !Redacted.isRedacted(incoming)) {
     return (
-      haveSameProperties(previous, incoming, depth) &&
-      Equal.equals(previous, incoming)
+      haveSameProperties(previous, incoming, walk) &&
+      (isTransparent(incoming) || Equal.equals(previous, incoming))
     );
   }
 
   return (
-    (Object.getPrototypeOf(incoming) === Object.prototype ||
-      isSchemaInstance(incoming)) &&
-    haveSameProperties(previous, incoming, depth)
+    (isPlainObject(incoming) || isSchemaInstance(incoming)) &&
+    haveSameProperties(previous, incoming, walk)
   );
 };
 
-const isSameValue: SameContent<boolean> = (previous, incoming, depth) =>
+const isSameObject: SameContent<boolean> = (previous, incoming, walk) =>
+  sameBuiltIn(previous, incoming, walk) ?? sameData(previous, incoming, walk);
+
+const isSameValue: SameContent<boolean> = (previous, incoming, walk) =>
   Object.is(previous, incoming) ||
-  (depth <= maxDepth &&
-    Predicate.isObjectOrArray(previous) &&
+  (Predicate.isObjectOrArray(previous) &&
     Predicate.isObjectOrArray(incoming) &&
     Object.getPrototypeOf(previous) === Object.getPrototypeOf(incoming) &&
-    (sameBuiltIn(previous, incoming, depth + 1) ??
-      sameData(previous, incoming, depth + 1)));
+    compareOnce(walk, walk.verdicts, previous, incoming, false, isSameObject));
 
 const plainKeys = (value: PlainObject): readonly string[] | undefined => {
-  if (Object.getPrototypeOf(value) !== Object.prototype) {
+  if (!isPlainObject(value)) {
     return undefined;
   }
 
@@ -142,37 +243,38 @@ const plainKeys = (value: PlainObject): readonly string[] | undefined => {
 const decodedContainers: ContainerInspector = { isDenseArray, plainKeys };
 
 export const shareDecodedData: ShareNode = (previous, incoming) => {
-  let depth = 0;
+  const walk: Walk = { depth: 0, verdicts: new Map(), shared: new Map() };
 
-  const shareChildren: ShareNode = (oldValue, newValue) => {
-    if (Array.isArray(newValue)) {
-      return shareArray(oldValue, newValue, decodedContainers, share);
-    }
-
-    if (
-      Predicate.isObject(newValue) &&
-      Object.getPrototypeOf(newValue) === Object.prototype
-    ) {
-      return sharePlainObject(oldValue, newValue, decodedContainers, share);
-    }
-
-    return isSameValue(oldValue, newValue, depth) ? oldValue : newValue;
-  };
+  const shareChildren = (oldValue: Container, newValue: Container) =>
+    Predicate.isObject(newValue)
+      ? sharePlainObject(oldValue, newValue, decodedContainers, share)
+      : shareArray(oldValue, newValue, decodedContainers, share);
 
   const share: ShareNode = (oldValue, newValue) => {
-    if (depth > maxDepth) {
-      return newValue;
-    }
-
     if (Object.is(oldValue, newValue)) {
       return oldValue;
     }
 
-    depth += 1;
-    const shared = shareChildren(oldValue, newValue);
-    depth -= 1;
+    if (
+      !Predicate.isObjectOrArray(oldValue) ||
+      !Predicate.isObjectOrArray(newValue) ||
+      Object.getPrototypeOf(oldValue) !== Object.getPrototypeOf(newValue)
+    ) {
+      return newValue;
+    }
 
-    return shared;
+    if (Array.isArray(newValue) || isPlainObject(newValue)) {
+      return compareOnce(
+        walk,
+        walk.shared,
+        oldValue,
+        newValue,
+        newValue,
+        shareChildren
+      );
+    }
+
+    return isSameValue(oldValue, newValue, walk) ? oldValue : newValue;
   };
 
   return share(previous, incoming);
@@ -237,7 +339,15 @@ export const applySharingPolicy = (
 const shareFetchedData: ShareNode = (previous, incoming) =>
   applySharingPolicy(readClientPolicy(incoming), previous, incoming);
 
-export const withDecodedSharing = (options: RuntimeOptions): RuntimeOptions =>
-  options["structuralSharing"] === undefined
-    ? { ...options, structuralSharing: shareFetchedData }
+/** An explicit `true` or `undefined` overrides a QueryClient default, as in Query Core. */
+export const withDecodedSharing = (options: RuntimeOptions): RuntimeOptions => {
+  if (!Object.hasOwn(options, "structuralSharing")) {
+    return { ...options, structuralSharing: shareFetchedData };
+  }
+
+  const { structuralSharing } = options;
+
+  return structuralSharing === undefined || structuralSharing === true
+    ? { ...options, structuralSharing: shareDecodedData }
     : options;
+};

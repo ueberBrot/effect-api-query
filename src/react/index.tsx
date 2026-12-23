@@ -2,6 +2,7 @@
 
 import type { DehydratedState, QueryClient } from "@tanstack/query-core";
 import { HydrationBoundary, QueryClientProvider } from "@tanstack/react-query";
+import * as Function from "effect/Function";
 import * as Result from "effect/Result";
 import * as React from "react";
 import type { ReactElement, ReactNode } from "react";
@@ -234,6 +235,8 @@ const useDecodedState = (
   }
 
   if (!(useExport in React)) {
+    decoding.catch(Function.constVoid);
+
     throw new Error(
       "HydrateQueries needs React 19 for codecs that decode asynchronously. Call hydrateQueries before you render instead."
     );

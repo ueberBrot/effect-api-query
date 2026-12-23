@@ -26,10 +26,10 @@ The cache keeps an old value only if the new one has the same class and the same
 | `Date`, `URL` | The timestamp or the address is equal |
 | `Uint8Array` | All bytes are equal |
 | `Map`, `Set` | The entries are equal and in the same order |
-| `DateTime`, `Duration`, `BigDecimal` | Effect's `Equal.equals` returns true |
+| `DateTime`, `Duration`, `BigDecimal` | The value, the name of the time zone, and the scale are equal |
 | `Option`, `Result`, and other values that implement Effect's `Equal` | All own properties are equal and `Equal.equals` returns true |
 
-The cache replaces every other value, because the comparison cannot see all of its state. Examples are `URLSearchParams`, `Headers`, `Redacted`, subclasses of `Date` or `Map`, and classes that do not come from `Schema.Class`. The comparison also cannot see private fields of a `Schema.Class`. For a class with private fields, use [your own comparison](#define-the-decoded-semantics).
+The cache replaces every other value, because the comparison cannot see all of its state. Examples are `HashMap`, `HashSet`, `URLSearchParams`, `Headers`, `Redacted`, subclasses of `Date` or `Map`, and classes that do not come from `Schema.Class`. The comparison also cannot see private fields of a `Schema.Class`. For a class with private fields, use [your own comparison](#define-the-decoded-semantics).
 
 A `liveOptions` query compares each value with the one before it. When its stream starts again, the query clears the cached value first.
 
@@ -43,7 +43,7 @@ const plainQueryClient = new QueryClient({
 });
 ```
 
-An option on the call wins over `configureUtils`, and `configureUtils` wins over the QueryClient defaults. The QueryClient default applies only to fetched data. To also turn sharing off for `select` results and `setQueryData`, set the option on the call or with `configureUtils`.
+An option on the call wins over `configureUtils`, and `configureUtils` wins over the QueryClient defaults. The QueryClient default applies only to objects and arrays that a query fetches. For `select` results, `setQueryData`, and plain strings or numbers, set the option on the call or with `configureUtils`.
 
 Turn sharing off in these cases:
 

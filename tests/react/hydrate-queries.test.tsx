@@ -185,7 +185,7 @@ describe(HydrateQueries, () => {
     consoleError.mockRestore();
   });
 
-  it("asks for React 19 when an asynchronous codec runs on React 18", async () => {
+  it("reports only the missing React 19 when an asynchronous codec fails on React 18", async () => {
     vi.doMock(import("react"), async (importOriginal) =>
       Object.fromEntries(
         Object.entries(await importOriginal()).filter(
@@ -195,7 +195,7 @@ describe(HydrateQueries, () => {
     );
     vi.resetModules();
     const react18 = await import("#effect-api-query/react");
-    const state = await snapshotOf(41n);
+    const state = await withoutCredits();
     expect(() =>
       renderToString(
         <react18.HydrateQueries

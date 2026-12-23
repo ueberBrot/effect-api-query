@@ -5,6 +5,7 @@ import type * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 
@@ -27,7 +28,9 @@ const refusedStatuses = new Set([429, 503]);
 
 const isReadOnce = (body: HttpBody.HttpBody): boolean =>
   body._tag === "Stream" ||
-  (body._tag === "Raw" && body.body instanceof ReadableStream);
+  (body._tag === "Raw" &&
+    (body.body instanceof ReadableStream ||
+      Predicate.hasProperty(body.body, Symbol.asyncIterator)));
 
 const asksForRetry = ({
   headers,
