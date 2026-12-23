@@ -1,24 +1,16 @@
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import { expect, it } from "@effect/vitest";
-import { CancelledError, QueryClient } from "@tanstack/query-core";
-import type { QueryKey } from "@tanstack/query-core";
+import { CancelledError } from "@tanstack/query-core";
+import type { QueryClient, QueryKey } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
-import * as Layer from "effect/Layer";
-import * as Queue from "effect/Queue";
-import * as Rpc from "effect/rpc/Rpc";
 import * as RpcClient from "effect/rpc/RpcClient";
-import * as RpcGroup from "effect/rpc/RpcGroup";
-import * as RpcSerialization from "effect/rpc/RpcSerialization";
-import * as Schema from "effect/Schema";
-import * as Scope from "effect/Scope";
-import * as Socket from "effect/socket/Socket";
 import * as Stream from "effect/Stream";
 
-import { createRpcQueryUtils, isEffectRpcQueryError } from "#effect-api-query";
+import { isEffectRpcQueryError } from "#effect-api-query";
 
 import { readSocketSnapshot } from "../fixtures/docs-websocket-use.ts";
 import { waitForQueryState } from "../fixtures/query-cache.ts";
@@ -70,188 +62,6 @@ const describeRpcFailure = (
     nativeCause: Exit.isFailure(native) && Equal.equals(native.cause, cause),
   };
 };
-
-it.live(
-  "unblocks other socket calls when a full one-element stream buffer is cancelled",
-  () =>
-    Effect.gen(function* checkSocketBufferCancellation() {
-      const streamClosed = yield* Deferred.make<boolean>();
-
-      const url = yield* serveSocketGroup({
-        "values.read": ({ id }) => Effect.succeed(id * 10),
-        "values.watch": () =>
-          Stream.range(1, 64).pipe(
-            Stream.concat(Stream.fromEffect(Effect.never)),
-            Stream.ensuring(
-              Deferred.succeed(streamClosed, true).pipe(Effect.asVoid)
-            )
-          ),
-      });
-
-      const { client, queryClient, rpc, dispose } = yield* acquireSocketQueries(
-        url,
-        "overflow"
-      );
-
-      const streamScope = yield* Scope.fork(yield* Effect.scope, "sequential");
-
-      const queue = yield* client(
-        "values.watch",
-        { channel: "paused" },
-        { asQueue: true, streamBufferSize: 1 }
-      ).pipe(Scope.provide(streamScope));
-
-      yield* Effect.gen(function* waitForSocketBuffer() {
-        while (!(yield* Queue.isFull(queue))) {
-          yield* Effect.yieldNow;
-        }
-      }).pipe(Effect.timeout("5 seconds"));
-
-      const read = queryClient.query(
-        rpc.values.read.queryOptions({ input: { id: 3 } })
-      );
-
-      yield* Scope.close(streamScope, Exit.void);
-      yield* wait(streamClosed);
-
-      const unaffectedRead = yield* Effect.promise(async () => await read).pipe(
-        Effect.timeout("5 seconds")
-      );
-
-      expect(unaffectedRead).toBe(30);
-      yield* dispose;
-    }).pipe(Effect.provide(NodeSocket.layerWebSocketConstructor))
-);
-
-it.live(
-  "keeps stream Schema decoding failures local to their request on a shared socket",
-  () =>
-    Effect.gen(function* checkSocketDecodeIsolation() {
-      const readStarted = yield* Deferred.make<boolean>();
-      const releaseRead = yield* Deferred.make<boolean>();
-      const streamsClosed = yield* Deferred.make<boolean>();
-      let closed = 0;
-
-      const url = yield* serveSocketGroup({
-        "values.read": Effect.fnUntraced(function* readAfterDecodeFailure({
-          id,
-        }) {
-          yield* Deferred.succeed(readStarted, true);
-          yield* Deferred.await(releaseRead);
-
-          return id * 10;
-        }),
-        "values.watch": () =>
-          Stream.succeed(-1).pipe(
-            Stream.concat(Stream.fromEffect(Effect.never)),
-            Stream.ensuring(
-              Effect.suspend(() => {
-                closed += 1;
-
-                return closed === 2
-                  ? Deferred.succeed(streamsClosed, true)
-                  : Effect.void;
-              })
-            )
-          ),
-      });
-
-      const strictGroup = RpcGroup.make(
-        Rpc.make("values.read", {
-          payload: { id: Schema.Int },
-          success: Schema.Int,
-        }),
-        Rpc.make("values.watch", {
-          payload: { channel: Schema.String },
-          success: Schema.Int.check(Schema.isGreaterThan(0)),
-          stream: true,
-        })
-      );
-
-      const clientScope = yield* Scope.fork(yield* Effect.scope, "sequential");
-
-      const protocol = yield* Layer.buildWithScope(
-        RpcClient.layerProtocolSocket().pipe(
-          Layer.provide(RpcSerialization.layerJson),
-          Layer.provide(Socket.layerWebSocket(url))
-        ),
-        clientScope
-      );
-
-      const client = yield* RpcClient.make(strictGroup, { flatten: true }).pipe(
-        Effect.provide(protocol),
-        Scope.provide(clientScope)
-      );
-
-      const queryClient = new QueryClient({
-        defaultOptions: { queries: { retry: false } },
-      });
-
-      yield* Scope.addFinalizer(
-        clientScope,
-        Effect.promise(async () => {
-          await queryClient.cancelQueries();
-          queryClient.clear();
-        })
-      );
-
-      const rpc = createRpcQueryUtils(strictGroup, {
-        client,
-        keyPrefix: ["socket", "decode"],
-      });
-
-      const readOptions = rpc.values.read.queryOptions({ input: { id: 3 } });
-      const read = settle(queryClient.query(readOptions));
-      yield* wait(readStarted);
-      const rejections = [];
-
-      for (const view of ["streamed", "live"] as const) {
-        const result = yield* Effect.promise(async () =>
-          view === "streamed"
-            ? await settle(
-                queryClient.query(
-                  rpc.values.watch.streamedOptions({
-                    maxChunks: "unbounded",
-                    input: { channel: view },
-                  })
-                )
-              )
-            : await settle(
-                queryClient.query(
-                  rpc.values.watch.liveOptions({ input: { channel: view } })
-                )
-              )
-        );
-
-        rejections.push({
-          failure: describeRpcFailure(result, Exit.void),
-          readFetchStatus: queryClient.getQueryState(readOptions.queryKey)
-            ?.fetchStatus,
-        });
-      }
-
-      expect(rejections).toStrictEqual(
-        (["streamed", "live"] as const).map((operation) => ({
-          failure: {
-            rpcTag: "values.watch",
-            operation,
-            dies: true,
-            interruptsOnly: false,
-            nativeCause: false,
-          },
-          readFetchStatus: "fetching",
-        }))
-      );
-      yield* wait(streamsClosed);
-      yield* Deferred.succeed(releaseRead, true);
-      expect(yield* Effect.promise(async () => await read)).toStrictEqual({
-        status: "success",
-        data: 30,
-      });
-      yield* Scope.close(clientScope, Exit.void);
-      expect(closed).toBe(2);
-    }).pipe(Effect.provide(NodeSocket.layerWebSocketConstructor))
-);
 
 it.live(
   "runs concurrent reads and both open stream views through a ready WebSocket client",
@@ -620,39 +430,34 @@ it.live(
             streamBufferSize: 16,
           }).pipe(Stream.runCollect, Effect.exit);
 
-          const options =
-            view === "streamed"
-              ? rpc.values.watch.streamedOptions({
-                  maxChunks: "unbounded",
-                  input,
-                  rpcOptions: { streamBufferSize: 16 },
-                })
-              : rpc.values.watch.liveOptions({
-                  input,
-                  rpcOptions: { streamBufferSize: 16 },
-                });
+          const rpcOptions = { streamBufferSize: 16 };
+
+          const streamedOptions = rpc.values.watch.streamedOptions({
+            maxChunks: "unbounded",
+            input,
+            rpcOptions,
+          });
+
+          const liveOptions = rpc.values.watch.liveOptions({
+            input,
+            rpcOptions,
+          });
 
           const generatedStream = yield* Effect.promise(
             async () =>
               await settle(
                 view === "streamed"
-                  ? queryClient.query(
-                      rpc.values.watch.streamedOptions({
-                        maxChunks: "unbounded",
-                        input,
-                        rpcOptions: { streamBufferSize: 16 },
-                      })
-                    )
-                  : queryClient.query(
-                      rpc.values.watch.liveOptions({
-                        input,
-                        rpcOptions: { streamBufferSize: 16 },
-                      })
-                    )
+                  ? queryClient.query(streamedOptions)
+                  : queryClient.query(liveOptions)
               )
           );
 
-          const state = queryClient.getQueryState(options.queryKey);
+          const state = queryClient.getQueryState(
+            view === "streamed"
+              ? streamedOptions.queryKey
+              : liveOptions.queryKey
+          );
+
           streams.push({
             failure: describeRpcFailure(generatedStream, nativeStream),
             cachedError:

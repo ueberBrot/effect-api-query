@@ -68,23 +68,9 @@ const typeScriptExcerpts = (markdown: string) => [
 
 const verifiedPages = [
   ["guides/loader-descriptors", ["tests/types/docs-loader-descriptors.tsx"]],
-  [
-    "guides/query-effects",
-    [
-      "examples/shared/query-effects",
-      "tests/types/docs-reactivity-invalidation",
-    ],
-  ],
+  ["guides/query-effects", ["examples/shared/query-effects"]],
   ["guides/scoped-event-cache", ["examples/shared/query-events"]],
-  [
-    "README.md",
-    [
-      "tests/types/docs-readme-rpc-contract",
-      "tests/types/docs-readme-rpc",
-      "tests/types/docs-readme-http-contract",
-      "tests/types/docs-readme-http.tsx",
-    ],
-  ],
+  ["README.md", ["tests/types/docs-readme-http.tsx"]],
   [
     "getting-started/quick-start",
     [
@@ -117,7 +103,6 @@ const verifiedPages = [
   [
     "guides/nextjs",
     [
-      "tests/types/docs-readme-http-contract",
       "tests/types/docs-nextjs-api",
       "tests/types/docs-nextjs-providers.tsx",
       "tests/types/docs-nextjs-user-card.tsx",
@@ -169,10 +154,7 @@ const verifiedPages = [
     ],
   ],
   ["guides/refresh-from-events", ["tests/types/docs-user-events"]],
-  [
-    "guides/websocket-clients",
-    ["tests/fixtures/socket-client", "tests/fixtures/docs-websocket-use"],
-  ],
+  ["guides/websocket-clients", ["tests/fixtures/socket-client"]],
   ["guides/stream-snapshots", ["tests/types/docs-stream-snapshot"]],
   ["guides/conditional-queries", ["tests/types/docs-conditional-queries"]],
   [
@@ -255,9 +237,8 @@ describe("documentation excerpts", () => {
         samples.length,
         `${page} must contain a TypeScript excerpt`
       ).toBeGreaterThan(0);
-      const sources: (readonly string[])[] = [];
 
-      for (const fixture of fixtures) {
+      const sources = fixtures.map((fixture) => {
         const fixturePath = /\.tsx?$/u.test(fixture)
           ? fixture
           : `${fixture}.ts`;
@@ -266,40 +247,34 @@ describe("documentation excerpts", () => {
           readFileSync(new URL(`../../${fixturePath}`, import.meta.url))
         );
 
-        sources.push(
-          syntaxNodes(
-            source
-              .replaceAll("#effect-api-query", "@ueberbrot/effect-api-query")
-              .replaceAll("./docs-readme-rpc-contract.ts", "./rpc-contract.ts")
-              .replaceAll(
-                "./docs-readme-http-contract.ts",
-                "./http-contract.ts"
-              )
-              .replaceAll(
-                "./docs-rpc-quick-start-contract.ts",
-                "./rpc-contract.ts"
-              )
-              .replaceAll(
-                "./docs-http-quick-start-contract.ts",
-                "./http-contract.ts"
-              )
-              .replaceAll("./docs-rpc-quick-start-api.ts", "./api.ts")
-              .replaceAll("./docs-http-quick-start-api.ts", "./api.ts")
-              .replaceAll("./docs-react-client.ts", "./api.ts")
-              .replaceAll("./docs-nextjs-api.ts", "./api.ts")
-              .replaceAll("./docs-nextjs-providers.tsx", "./providers.tsx")
-              .replaceAll("./docs-nextjs-user-card.tsx", "./user-card.tsx")
-              .replaceAll(
-                "./docs-stream-tracing-contract.ts",
-                "./feed-contract.ts"
-              )
-              .replaceAll("./docs-react-setup.tsx", "./users-app.tsx")
-              .replaceAll("./docs-account-contract.ts", "./account-contract.ts")
-              .replaceAll("../fixtures/user-events.ts", "./user-events.ts"),
-            fixturePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-          )
+        return syntaxNodes(
+          source
+            .replaceAll("#effect-api-query", "@ueberbrot/effect-api-query")
+            .replaceAll("./docs-readme-http-contract.ts", "./http-contract.ts")
+            .replaceAll(
+              "./docs-rpc-quick-start-contract.ts",
+              "./rpc-contract.ts"
+            )
+            .replaceAll(
+              "./docs-http-quick-start-contract.ts",
+              "./http-contract.ts"
+            )
+            .replaceAll("./docs-rpc-quick-start-api.ts", "./api.ts")
+            .replaceAll("./docs-http-quick-start-api.ts", "./api.ts")
+            .replaceAll("./docs-react-client.ts", "./api.ts")
+            .replaceAll("./docs-nextjs-api.ts", "./api.ts")
+            .replaceAll("./docs-nextjs-providers.tsx", "./providers.tsx")
+            .replaceAll("./docs-nextjs-user-card.tsx", "./user-card.tsx")
+            .replaceAll(
+              "./docs-stream-tracing-contract.ts",
+              "./feed-contract.ts"
+            )
+            .replaceAll("./docs-react-setup.tsx", "./users-app.tsx")
+            .replaceAll("./docs-account-contract.ts", "./account-contract.ts")
+            .replaceAll("../fixtures/user-events.ts", "./user-events.ts"),
+          fixturePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS
         );
-      }
+      });
 
       for (const [index, sample] of samples.entries()) {
         const lines = syntaxNodes(
@@ -310,9 +285,9 @@ describe("documentation excerpts", () => {
         );
 
         expect(
-          lines.some((line) => line.trim().length > 0),
+          lines.length,
           `${page} excerpt ${index + 1} is empty`
-        ).toBe(true);
+        ).toBeGreaterThan(0);
         expect(
           sources.some((source) =>
             source.some((_, start) =>

@@ -187,10 +187,6 @@ const httpFailure = (status: number) =>
     }),
   });
 
-const ResponseStatus = Schema.Int.check(
-  Schema.isBetween({ minimum: 200, maximum: 599 })
-);
-
 const rpcHttpFailure = (status: number) =>
   new RpcClientError.RpcClientError({
     reason: HttpClientError.HttpClientErrorSchema.fromHttpClientError(
@@ -204,6 +200,11 @@ const gatewayUnavailable: Reply = async () =>
       status: HttpStatus.fromLiteral("ServiceUnavailable"),
       headers: { "content-type": "text/html" },
     })
+  );
+
+const retriedStatuses = (failure: (status: number) => Error) =>
+  Array.from({ length: 400 }, (_, index) => 200 + index).filter((status) =>
+    isRetryableFailure(failure(status))
   );
 
 describe("retrying transient transport failures", () => {
@@ -295,38 +296,14 @@ describe("retrying transient transport failures", () => {
     await expect(rpcAttempts(gatewayUnavailable, true)).resolves.toBe(4);
   });
 
-  it.each([
-    [HttpStatus.fromLiteral("RequestTimeout"), true],
-    [HttpStatus.fromLiteral("TooManyRequests"), true],
-    [HttpStatus.fromLiteral("InternalServerError"), true],
-    [HttpStatus.fromLiteral("BadGateway"), true],
-    [HttpStatus.fromLiteral("ServiceUnavailable"), true],
-    [HttpStatus.fromLiteral("GatewayTimeout"), true],
-    [HttpStatus.fromLiteral("Conflict"), false],
-    [HttpStatus.fromLiteral("NotImplemented"), false],
-    [HttpStatus.fromLiteral("HttpVersionNotSupported"), false],
-    [HttpStatus.fromLiteral("NetworkAuthenticationRequired"), false],
-  ])(
-    "classifies HTTP status %i over HTTP and RPC as retryable: %s",
-    (status, retryable) => {
-      expect({
-        http: isRetryableFailure(httpFailure(status)),
-        rpc: isRetryableFailure(rpcHttpFailure(status)),
-      }).toStrictEqual({ http: retryable, rpc: retryable });
-    }
-  );
+  it("retries exactly the documented response statuses over HTTP and RPC", () => {
+    const transient = [408, 429, 500, 502, 503, 504];
 
-  it.prop(
-    "classifies every response status like Effect's transient response check over HTTP and RPC",
-    { status: ResponseStatus },
-    ({ status }) => {
-      const retryable = HttpClient.isTransientResponse(statusResponse(status));
-      expect({
-        http: isRetryableFailure(httpFailure(status)),
-        rpc: isRetryableFailure(rpcHttpFailure(status)),
-      }).toStrictEqual({ http: retryable, rpc: retryable });
-    }
-  );
+    expect({
+      http: retriedStatuses(httpFailure),
+      rpc: retriedStatuses(rpcHttpFailure),
+    }).toStrictEqual({ http: transient, rpc: transient });
+  });
 
   it("classifies single typed failures", () => {
     const socketClosed = new RpcClientError.RpcClientError({

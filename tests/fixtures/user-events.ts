@@ -78,6 +78,13 @@ export const makeUserEventConsumer = Effect.fnUntraced(
     let active = true;
     const isActive = () => active && owner.isActive();
     const users = new Map<string, UserIdentity>();
+    const hasPendingRefresh = () => all || directory || users.size > 0;
+
+    const clearPendingRefresh = () => {
+      all = false;
+      directory = false;
+      users.clear();
+    };
 
     const markUser = (user: UserIdentity) => {
       if (all) {
@@ -93,11 +100,9 @@ export const makeUserEventConsumer = Effect.fnUntraced(
     };
 
     const run = Effect.fnUntraced(function* run() {
-      while (all || directory || users.size > 0) {
+      while (hasPendingRefresh()) {
         if (!isActive()) {
-          all = false;
-          directory = false;
-          users.clear();
+          clearPendingRefresh();
 
           return;
         }
@@ -139,9 +144,7 @@ export const makeUserEventConsumer = Effect.fnUntraced(
               ]),
             ];
 
-        all = false;
-        directory = false;
-        users.clear();
+        clearPendingRefresh();
         yield* Effect.promise(
           async () =>
             await Promise.all(
@@ -166,7 +169,7 @@ export const makeUserEventConsumer = Effect.fnUntraced(
         } finally {
           pending = undefined;
 
-          if (isActive() && (all || directory || users.size > 0)) {
+          if (isActive() && hasPendingRefresh()) {
             schedule();
           }
         }
@@ -183,38 +186,31 @@ export const makeUserEventConsumer = Effect.fnUntraced(
       })();
     };
 
-    const register = () => [
-      reactivity.registerUnsafe([reactivityKeys.directory], () => {
-        if (!isActive()) {
-          return;
-        }
-
-        directory = true;
-        schedule();
-      }),
-      ...observedUsers.map(({ id, locale }) =>
-        reactivity.registerUnsafe([reactivityKeys.user({ id, locale })], () => {
-          if (!isActive()) {
-            return;
-          }
-
-          markUser({ id, locale });
+    const refreshOn = (key: string, mark: () => void) =>
+      reactivity.registerUnsafe([key], () => {
+        if (isActive()) {
+          mark();
           schedule();
+        }
+      });
+
+    const register = () => [
+      refreshOn(reactivityKeys.directory, () => {
+        directory = true;
+      }),
+      ...observedUsers.map((user) =>
+        refreshOn(reactivityKeys.user(user), () => {
+          markUser(user);
         })
       ),
-      reactivity.registerUnsafe([reactivityKeys.all], () => {
-        if (!isActive()) {
-          return;
-        }
-
+      refreshOn(reactivityKeys.all, () => {
         all = true;
-        schedule();
       }),
       queryClient.getMutationCache().subscribe(() => {
         if (
           isActive() &&
           queryClient.isMutating() === 0 &&
-          (all || directory || users.size > 0)
+          hasPendingRefresh()
         ) {
           schedule();
         }
@@ -238,9 +234,7 @@ export const makeUserEventConsumer = Effect.fnUntraced(
       (unregister) =>
         Effect.sync(() => {
           active = false;
-          all = false;
-          directory = false;
-          users.clear();
+          clearPendingRefresh();
           consumers.delete(queryClient);
 
           for (const cancel of unregister) {
@@ -280,37 +274,21 @@ export const makeUserEventConsumer = Effect.fnUntraced(
       return true;
     });
 
-    const resume = Effect.fnUntraced(function* resume(
-      replayAvailable: boolean
-    ) {
-      if (!isActive()) {
+    const resume = (replayAvailable: boolean) =>
+      Effect.sync(() => {
+        if (isActive() && !replayAvailable) {
+          cursor = 0;
+          reactivity.invalidateUnsafe([reactivityKeys.all]);
+        }
+
         return cursor;
-      }
-
-      if (!replayAvailable) {
-        cursor = 0;
-        reactivity.invalidateUnsafe([reactivityKeys.all]);
-      }
-
-      yield* Effect.void;
-
-      return cursor;
-    });
+      });
 
     const flush = async (): Promise<void> => {
-      await runPromise(
-        Effect.gen(function* flushPendingRefreshes() {
-          let scheduled = pending;
-
-          while (scheduled !== undefined) {
-            const current = scheduled;
-            yield* Effect.promise(async () => {
-              await current;
-            });
-            scheduled = pending;
-          }
-        })
-      );
+      if (pending !== undefined) {
+        await pending;
+        await flush();
+      }
     };
 
     return {

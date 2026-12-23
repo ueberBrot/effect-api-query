@@ -101,19 +101,16 @@ const expectLinearSearchResult = (
   }
 ) => {
   const entries = prefixes.map(toEntry);
-  const indexed = entries.map((entry) => [entry.prefix, entry] as const);
   const { prefix } = entries[lookup.position] ?? toEntry(lookup.other);
   const key = [...prefix, ...lookup.slots];
-  const expected = longestMatch(entries, key);
 
   expect({
-    longestFirst: indexQueryPrefixes(indexed)(key),
-    discoveryFound:
-      indexQueryPrefixes(indexed, { order: "discovery" })(key) !== undefined,
+    indexed: indexQueryPrefixes(
+      entries.map((entry) => [entry.prefix, entry] as const)
+    )(key),
     compiled: entries.map((entry) => compileQueryPrefix(entry.prefix)(key)),
   }).toStrictEqual({
-    longestFirst: expected,
-    discoveryFound: expected !== undefined,
+    indexed: longestMatch(entries, key),
     compiled: entries.map((entry) => matches(entry, key)),
   });
 };

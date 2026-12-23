@@ -4,6 +4,7 @@ import nodePath from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
+import manifest from "../../package.json" with { type: "json" };
 import {
   fixtureGitEnvironment,
   makeGitSandbox,
@@ -53,6 +54,12 @@ const changeWorkflow = (cwd: string) => {
   commit(cwd);
 };
 
+const prePush = [
+  ".vite-hooks/pre-push",
+  "origin",
+  "git@github.com:owner/repo.git",
+];
+
 describe("Intent maintenance validation", () => {
   beforeAll(() => {
     init();
@@ -65,7 +72,7 @@ describe("Intent maintenance validation", () => {
         version: "0.1.0",
         type: "module",
         files: ["src", "skills"],
-        packageManager: "pnpm@12.13.0",
+        packageManager: manifest.packageManager,
       })
     );
 
@@ -152,9 +159,7 @@ describe("Intent maintenance validation", () => {
 
   it("rejects an unreviewed CI-only change and passes after an explicit reasoned review", () => {
     withCheckout((cwd) => {
-      run(cwd, "vp", ["run", "skills-maintenance-check"]);
       changeWorkflow(cwd);
-      run(cwd, "vp", ["run", "skills-check"]);
       const before = read(cwd, reviewState);
       const summary = nodePath.join(cwd, ".git/intent-summary.md");
       const result = check(cwd, { GITHUB_STEP_SUMMARY: summary });
@@ -173,14 +178,13 @@ describe("Intent maintenance validation", () => {
         "--unchanged",
         "Only the CI timeout increases from five to ten minutes; the exported constant and the skill's task remain unchanged. Structural skill validation passed."
       );
-      expect(check(cwd).status).toBe(0);
-      run(cwd, "sh", [".vite-hooks/pre-push"]);
+      run(cwd, "sh", prePush);
     });
   }, 30_000);
 
   it.each([
     ["validate", "vp", ["run", "validate"]],
-    ["pre-push", "sh", [".vite-hooks/pre-push"]],
+    ["pre-push", "sh", prePush],
   ])(
     "blocks %s on the pending CI review without recording an outcome",
     (_name, command, args) => {

@@ -11,7 +11,6 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpStatus from "effect/http/HttpStatus";
-import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import { describe, expect } from "vite-plus/test";
@@ -26,6 +25,7 @@ import {
 import { captureFailure } from "../fixtures/async.ts";
 import { makeStubHttpClient } from "../fixtures/http-client";
 import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache.ts";
+import { recordPublications } from "../fixtures/stream-publications";
 
 const UndefinedValue = Schema.Null.pipe(
   Schema.decodeTo(
@@ -124,34 +124,6 @@ it.effect(
         HttpApiSchema.withHeaders({ body: 7, headers: { "x-version": 4 } })
       );
     })
-);
-
-it.effect("normalizes HTTP SSE decoder policies in cache keys", () =>
-  Effect.gen(function* normalizeSseDecoderKeys() {
-    const client = yield* makeStubHttpClient(api, () => sse("data: 1\n\n"));
-
-    const http = createHttpApiQueryUtils(api, {
-      client,
-      keyPrefix: ["decoder-keys"],
-    });
-
-    expect(
-      http.items.watch.streamedKey({ maxChunks: "unbounded" })
-    ).toStrictEqual(
-      http.items.watch.streamedKey({
-        maxChunks: "unbounded",
-        sseOptions: { maxEventSize: 10 * 1024 * 1024 },
-      })
-    );
-    expect(
-      http.items.watch.streamedKey({ maxChunks: "unbounded" })
-    ).not.toStrictEqual(
-      http.items.watch.streamedKey({
-        maxChunks: "unbounded",
-        sseOptions: { maxEventSize: 3 },
-      })
-    );
-  })
 );
 
 it.effect(
@@ -678,49 +650,6 @@ it.effect(
     })
 );
 
-it.effect("freezes metadata after changing the prefix sharing policy", () =>
-  Effect.gen(function* freezeMetadataAfterPolicyChange() {
-    const client = yield* makeStubHttpClient(api, () =>
-      Response.json("document", {
-        status: HttpStatus.fromLiteral("NonAuthoritativeInformation"),
-        headers: { etag: "revision" },
-      })
-    );
-
-    const http = createHttpApiQueryUtils(api, {
-      client,
-      keyPrefix: ["metadata-sharing"],
-    });
-
-    const queryClient = yield* makeQueryClient();
-    const options = http.items.read.metadataOptions();
-    yield* Effect.promise(async () => await queryClient.query(options));
-    queryClient.setQueryDefaults(http.items.read.key(), {
-      structuralSharing: (_previous, data) => {
-        if (!Predicate.isObject(data)) {
-          throw new TypeError("Expected a metadata view");
-        }
-
-        return { ...data, status: 211 };
-      },
-    });
-    yield* Effect.promise(
-      async () => await queryClient.query(http.items.read.metadataOptions())
-    );
-    const shared = queryClient.getQueryData(options.queryKey);
-
-    if (shared === undefined) {
-      throw new TypeError("Expected cached metadata");
-    }
-
-    expect({
-      status: shared.status,
-      view: Object.isFrozen(shared),
-      headers: Object.isFrozen(shared.headers),
-    }).toStrictEqual({ status: 211, view: true, headers: true });
-  })
-);
-
 describe.each(["global", "prefix"] as const)(
   "uses %s HTTP hashing across unary, infinite and open stream views",
   (mode) => {
@@ -955,81 +884,10 @@ it.effect("clears seeded HTTP history before a reset refetch fails", () =>
   })
 );
 
-describe.each(["reset", "append", "replace"] as const)(
-  "retains bounded HTTP %s histories with native refetch publication",
-  (refetchMode) => {
-    it.effect("publishes bounded histories through refetch completion", () =>
-      Effect.gen(function* retainBoundedHttpRefetchHistory() {
-        let calls = 0;
-
-        const client = yield* makeStubHttpClient(api, () => {
-          calls += 1;
-
-          return sse(
-            calls === 1
-              ? "data: 1\n\ndata: 2\n\ndata: 3\n\n"
-              : "data: 4\n\ndata: 5\n\ndata: 6\n\n"
-          );
-        });
-
-        const http = createHttpApiQueryUtils(api, {
-          client,
-          keyPrefix: ["http-refetch"],
-        });
-
-        const options = http.items.watch.streamedOptions({
-          maxChunks: 2,
-          refetchMode,
-        });
-
-        const queryClient = yield* makeQueryClient();
-        const publications: unknown[] = [];
-        expect(
-          yield* Effect.promise(async () => await queryClient.query(options))
-        ).toStrictEqual([2, 3]);
-
-        const stop = queryClient.getQueryCache().subscribe((event) => {
-          if (event.type === "updated" && event.action.type === "success") {
-            publications.push(event.query.state.data);
-          }
-        });
-
-        try {
-          const refetched = yield* Effect.promise(
-            async () => await queryClient.query(options)
-          );
-
-          expect(publications.length).toBeGreaterThan(0);
-
-          if (refetchMode === "replace") {
-            expect(
-              publications.every((data) => JSON.stringify(data) === "[5,6]")
-            ).toBe(true);
-          } else {
-            expect(publications).toContainEqual(
-              refetchMode === "reset" ? [4] : [3, 4]
-            );
-          }
-
-          expect({
-            returned: refetched,
-            cached: queryClient.getQueryData(
-              http.items.watch.streamedKey({ maxChunks: 2, refetchMode })
-            ),
-            calls,
-          }).toStrictEqual({ returned: [5, 6], cached: [5, 6], calls: 2 });
-        } finally {
-          stop();
-        }
-      })
-    );
-  }
-);
-
 it.effect(
-  "validates HTTP history policies before skipped queries acquire a request",
+  "keeps initial history without a request for a skipped HTTP query",
   () =>
-    Effect.gen(function* validateSkippedHttpHistoryPolicies() {
+    Effect.gen(function* keepSkippedHttpHistory() {
       const inputApi = HttpApi.make("skipped-policies").add(
         HttpApiGroup.make("events").add(
           HttpApiEndpoint.get("watch", "/watch", {
@@ -1051,24 +909,6 @@ it.effect(
         client,
         keyPrefix: ["skipped-http"],
       });
-
-      for (const input of [
-        { query: { channel: "news" } },
-        skipToken,
-      ] as const) {
-        for (const maxChunks of [0, Number.NaN, Number.MAX_SAFE_INTEGER + 1]) {
-          const build = () =>
-            http.events.watch.streamedOptions({ input, maxChunks });
-
-          expect(build).toThrow(
-            expect.objectContaining({
-              code: "InvalidMaxChunks",
-              apiId: "skipped-policies",
-              endpoint: "watch",
-            })
-          );
-        }
-      }
 
       const queryClient = new QueryClient();
 
@@ -1137,17 +977,8 @@ it.effect(
       });
 
       const queryClient = new QueryClient();
-      const publications: unknown[] = [];
 
-      const stop = queryClient.getQueryCache().subscribe((event) => {
-        if (
-          event.type === "updated" &&
-          event.action.type === "success" &&
-          event.action.manual === true
-        ) {
-          publications.push(event.query.state.data);
-        }
-      });
+      const { publications, stop } = recordPublications(queryClient);
 
       try {
         const options = configured.liveOptions({

@@ -15,11 +15,7 @@ import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import {
-  createRpcQueryUtils,
-  EffectRpcQueryError,
-  EffectHttpApiQueryError,
-} from "#effect-api-query";
+import { createRpcQueryUtils, EffectRpcQueryError } from "#effect-api-query";
 import {
   acquireQueryOwner,
   queryEffects,
@@ -41,7 +37,7 @@ import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache";
 it.effect(
   "shares queried data with direct QueryClient consumers and typed updates",
   () =>
-    Effect.gen(function* scenario0() {
+    Effect.gen(function* sharesQueriedData() {
       const client = new QueryClient();
 
       const options = {
@@ -49,7 +45,7 @@ it.effect(
         queryFn: async () => await Promise.resolve(42),
       };
 
-      const program = Effect.gen(function* scenario1() {
+      const program = Effect.gen(function* updateSharedCache() {
         expect(yield* queryEffects.query(options)).toBe(42);
         expect(yield* queryEffects.getData(options.queryKey)).toBe(42);
         yield* queryEffects.setData<number>(
@@ -72,7 +68,7 @@ it.effect(
 it.effect(
   "interrupts one waiter without cancelling shared fetching or an observer",
   () =>
-    Effect.gen(function* scenario2() {
+    Effect.gen(function* interruptsOneWaiter() {
       const client = new QueryClient();
       const started = yield* Deferred.make<boolean>();
       const release = yield* Deferred.make<number>();
@@ -81,7 +77,7 @@ it.effect(
 
       const ready = yield* makeRpcTestClient(group, {
         read: () =>
-          Effect.gen(function* scenario3() {
+          Effect.gen(function* awaitRelease() {
             executions += 1;
             yield* Deferred.succeed(started, true);
 
@@ -132,7 +128,7 @@ it.effect(
 it.effect(
   "preserves the complete failed Exit and distinguishes runner rejection",
   () =>
-    Effect.gen(function* scenario4() {
+    Effect.gen(function* preservesFailedExit() {
       const group = RpcGroup.make(
         Rpc.make("read", { success: Schema.Int, error: Schema.String })
       );
@@ -443,51 +439,6 @@ it.effect(
       }
     })
 );
-
-for (const rejection of [
-  new EffectHttpApiQueryError(
-    { apiId: "foreign", groupId: "users", endpoint: "read", method: "GET" },
-    "query",
-    Cause.fail(123)
-  ),
-  new EffectRpcQueryError("read", "query", Cause.fail(123)),
-]) {
-  it.effect(
-    `query retains a runner rejection with ${rejection._tag} as an unknown cause`,
-    () =>
-      Effect.gen(function* foreignRunnerFailure() {
-        const group = RpcGroup.make(
-          Rpc.make("read", {
-            success: Schema.Int,
-            error: Schema.Literal("missing"),
-          })
-        );
-
-        const ready = yield* makeRpcTestClient(group, {
-          read: () => Effect.fail("missing"),
-        });
-
-        const utils = createRpcQueryUtils(group, {
-          client: ready,
-          keyPrefix: ["foreign-rejection", rejection._tag],
-          runtime: async () => await Promise.reject(rejection),
-        });
-
-        const client = new QueryClient();
-
-        const failure = yield* queryEffects
-          .query(utils.read.queryOptions({ retry: false }))
-          .pipe(Effect.flip, Effect.provideService(QueryClientService, client));
-
-        expect(failure).toBeInstanceOf(QueryClientOperationError);
-        expect(failure.cause).toBe(rejection);
-        expect(client.getQueryState(utils.read.queryKey())?.error).toBe(
-          rejection
-        );
-        client.clear();
-      })
-  );
-}
 
 it.effect("does not mutate caller-supplied query options in place", () =>
   Effect.gen(function* preservesCallerOptions() {

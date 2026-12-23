@@ -3,7 +3,7 @@ import type { QueryClientConfig } from "@tanstack/query-core";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import { vi } from "vite-plus/test";
+import { expect, vi } from "vite-plus/test";
 
 export const makeQueryClient = (config?: QueryClientConfig) =>
   Effect.acquireRelease(
@@ -51,7 +51,16 @@ export const trackSnapshotSubscriptions = (queryClient: QueryClient) => {
         return unsubscribe;
       });
 
-      return { callback, unsubscribe };
+      return {
+        callback,
+        unsubscribe,
+        expectReleased: () => {
+          expect(unsubscribe).toHaveBeenCalledOnce();
+          callback.mockClear();
+          queryClient.setQueryData(["snapshot-listener-probe"], true);
+          expect(callback).not.toHaveBeenCalled();
+        },
+      };
     },
   };
 };

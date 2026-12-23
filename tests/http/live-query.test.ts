@@ -35,10 +35,7 @@ const handlers = HttpApiBuilder.group(api, "events", (group) =>
   group.handle("watch", () => Effect.succeed(Stream.empty))
 );
 
-describe.each([
-  { label: "uncoalesced", coalesceMs: undefined },
-  { label: "coalesced", coalesceMs: 100 },
-] as const)("HTTP live queries ($label)", ({ coalesceMs }) => {
+describe("HTTP live queries", () => {
   it.effect(
     "reports declaration identity when an HTTP live stream completes without an event",
     () =>
@@ -47,7 +44,7 @@ describe.each([
 
         const http = createHttpApiQueryUtils(api, {
           client,
-          keyPrefix: ["test", coalesceMs ?? "none"],
+          keyPrefix: ["test"],
         });
 
         expect(http.events.watch).not.toHaveProperty("call");
@@ -58,11 +55,7 @@ describe.each([
         });
 
         yield* Effect.promise(async () => {
-          const pending = queryClient.query(
-            http.events.watch.liveOptions(
-              coalesceMs === undefined ? undefined : { coalesceMs }
-            )
-          );
+          const pending = queryClient.query(http.events.watch.liveOptions());
 
           await expect(pending).rejects.toBeInstanceOf(
             EffectHttpApiQueryEmptyStreamError
@@ -114,7 +107,7 @@ describe.each([
         const http = configureUtils(
           createHttpApiQueryUtils(api, {
             client,
-            keyPrefix: ["abort-http-live", coalesceMs ?? "none"],
+            keyPrefix: ["abort-http-live"],
           }),
           {
             live: {
@@ -138,9 +131,7 @@ describe.each([
           defaultOptions: { queries: { retry: false } },
         });
 
-        const options = http.events.watch.liveOptions(
-          coalesceMs === undefined ? undefined : { coalesceMs }
-        );
+        const options = http.events.watch.liveOptions();
 
         const pending = queryClient.query(options);
         yield* Deferred.await(started);

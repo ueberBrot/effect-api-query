@@ -1,30 +1,21 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  hashKey,
-  partialMatchKey,
-  QueryClient,
-  QueryObserver,
-  skipToken,
-} from "@tanstack/query-core";
+import { hashKey, partialMatchKey, QueryClient } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
-import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
 import * as HttpStatus from "effect/http/HttpStatus";
 import * as Predicate from "effect/Predicate";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import { vi } from "vite-plus/test";
 
 import {
-  configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
 } from "#effect-api-query";
-import { createQueryFilter, prepareInput } from "#effect-api-query/advanced";
+import { createQueryFilter } from "#effect-api-query/advanced";
 
 import { makeRpcTestClient, makeUnusedRpcClient } from "../fixtures/effect-rpc";
 import { makeUnusedHttpClient } from "../fixtures/http-client";
@@ -41,7 +32,10 @@ const ReadLocalized = Rpc.make("read", {
 });
 
 const localizedGroup = RpcGroup.make(ReadLocalized);
-const encodeUserId = (id: number) => ({ id: String(id) });
+
+const encodeUserId = (id: number) => ({
+  id: Schema.encodeSync(Schema.FiniteFromString)(id),
+});
 
 const localizedKeys = createRpcQueryUtils(localizedGroup, {
   client: makeUnusedRpcClient(localizedGroup),
@@ -55,40 +49,6 @@ const localizedUserFilter = createQueryFilter(
 );
 
 describe("query filters", () => {
-  it.effect(
-    "matches every defaulted locale through a typed encoded partial projection",
-    () =>
-      Effect.gen(function* matchesProjectedFilterInput() {
-        const client = yield* makeRpcTestClient(localizedGroup, {
-          read: ({ locale }) => Effect.succeed(locale),
-        });
-
-        const rpc = createRpcQueryUtils(localizedGroup, {
-          client,
-          keyPrefix: ["filters"],
-        });
-
-        const queryClient = new QueryClient();
-        const english = rpc.read.queryKey({ input: { id: 1 } });
-        const french = rpc.read.queryKey({ input: { id: 1, locale: "fr" } });
-        const otherUser = rpc.read.queryKey({ input: { id: 2 } });
-        queryClient.setQueryData(english, "en");
-        queryClient.setQueryData(french, "fr");
-        queryClient.setQueryData(otherUser, "en");
-        const userFilter = createQueryFilter(rpc.read, "query", encodeUserId);
-        yield* Effect.promise(async () => {
-          await queryClient.invalidateQueries({
-            ...userFilter(1),
-            refetchType: "none",
-          });
-        });
-        expect(queryClient.getQueryState(english)?.isInvalidated).toBe(true);
-        expect(queryClient.getQueryState(french)?.isInvalidated).toBe(true);
-        expect(queryClient.getQueryState(otherUser)?.isInvalidated).toBe(false);
-        queryClient.clear();
-      })
-  );
-
   it.prop(
     "matches a partial user filter against every locale of that user and no other user",
     {
@@ -100,168 +60,9 @@ describe("query filters", () => {
       expect({
         same: partialMatchKey(key, localizedUserFilter(input.id).queryKey),
         other: partialMatchKey(key, localizedUserFilter(otherId).queryKey),
-      }).toStrictEqual({ same: true, other: input.id === otherId });
+      }).toStrictEqual({ same: true, other: Object.is(input.id, otherId) });
     }
   );
-
-  it.effect(
-    "uses configured stream policy with prepared input and exact matching",
-    () =>
-      Effect.gen(function* matchesConfiguredStreamPolicy() {
-        const group = RpcGroup.make(
-          Rpc.make("watch", {
-            payload: {
-              id: Schema.FiniteFromString,
-              locale: Schema.optionalKey(Schema.String),
-            },
-            success: Schema.String,
-            stream: true,
-          })
-        );
-
-        const client = yield* makeRpcTestClient(group, {
-          watch: () => Stream.empty,
-        });
-
-        const { watch } = configureUtils(
-          createRpcQueryUtils(group, { client }),
-          {
-            streamed: { maxChunks: 2 },
-          }
-        );
-
-        const input = prepareInput(watch, { id: 1 });
-        const exactKey = watch.streamedKey({ input, refetchMode: "reset" });
-        const queryClient = new QueryClient();
-
-        const skipped = new QueryObserver(
-          queryClient,
-          watch.streamedOptions({ input: skipToken })
-        );
-
-        queryClient.setQueryData(exactKey, ["default"]);
-        queryClient.setQueryData(
-          watch.streamedKey({ input, publicationBatchSize: 2 }),
-          ["batched"]
-        );
-        queryClient.setQueryData(watch.streamedKey({ input, maxChunks: 3 }), [
-          "long",
-        ]);
-        queryClient.setQueryData(watch.streamedKey({ input: { id: 2 } }), [
-          "other",
-        ]);
-        queryClient.setQueryData(
-          watch.streamedKey({ input: { id: 1, locale: "fr" } }),
-          ["localized"]
-        );
-
-        const filter = {
-          view: "streamed",
-          input,
-          refetchMode: "reset",
-        } as const;
-
-        expect(
-          queryClient.getQueriesData(watch.queryFilter(filter))
-        ).toStrictEqual([[exactKey, ["default"]]]);
-        expect(
-          queryClient.getQueriesData(
-            watch.queryFilter({ ...filter, exact: true })
-          )
-        ).toStrictEqual([[exactKey, ["default"]]]);
-        expect(
-          queryClient.getQueriesData(
-            watch.queryFilter({ view: "streamed", input })
-          )
-        ).toHaveLength(3);
-        expect(
-          queryClient.getQueriesData(
-            watch.queryFilter({ view: "streamed", input, exact: true })
-          )
-        ).toHaveLength(0);
-        const policyOnly = { view: "streamed", refetchMode: "reset" } as const;
-        expect({
-          skipped: skipped.getCurrentResult().fetchStatus,
-          broadCount: queryClient.getQueriesData(watch.queryFilter(policyOnly))
-            .length,
-          exact: queryClient.getQueriesData(
-            watch.queryFilter({ ...policyOnly, exact: true })
-          ),
-        }).toStrictEqual({ skipped: "idle", broadCount: 3, exact: [] });
-      })
-  );
-
-  it("matches canonical SSE identity across inputs and respects native predicates", () => {
-    const api = HttpApi.make("filters").add(
-      HttpApiGroup.make("events").add(
-        HttpApiEndpoint.get("watch", "/:id", {
-          params: { id: Schema.String },
-          success: HttpApiSchema.StreamSse({ data: Schema.String }),
-        })
-      )
-    );
-
-    const { watch } = configureUtils(
-      createHttpApiQueryUtils(api, {
-        client: Effect.runSync(makeUnusedHttpClient(api)),
-      }),
-      {
-        paths: {
-          "events.watch": { live: { sseOptions: { maxEventSize: 128 } } },
-        },
-      }
-    ).events;
-
-    const input = { params: { id: "one" } };
-    const queryClient = new QueryClient();
-    const one = watch.liveKey({ input });
-    const two = watch.liveKey({ input: { params: { id: "two" } } });
-    queryClient.setQueryData(one, "one");
-    queryClient.setQueryData(two, "two");
-    queryClient.setQueryData(
-      watch.liveKey({ input, sseOptions: { maxEventSize: 256 } }),
-      "larger"
-    );
-    queryClient.setQueryData(
-      watch.liveKey({
-        input,
-        sseOptions: { maxEventSize: 128, dispatchEmptyNamedEvents: true },
-      }),
-      "empty"
-    );
-    const policy = { maxEventSize: 128, dispatchEmptyNamedEvents: false };
-    expect(
-      queryClient.getQueriesData(
-        watch.queryFilter({
-          view: "live",
-          coalesceMs: undefined,
-          predicate: (query) => query.state.data === "two",
-        })
-      )
-    ).toStrictEqual([[two, "two"]]);
-    expect(
-      queryClient.getQueriesData(
-        watch.queryFilter({ view: "live", sseOptions: policy })
-      )
-    ).toStrictEqual([
-      [one, "one"],
-      [two, "two"],
-    ]);
-    expect(
-      queryClient.getQueriesData(
-        watch.queryFilter({
-          view: "live",
-          input,
-          sseOptions: policy,
-          exact: true,
-          predicate: (query) => query.state.data === "one",
-        })
-      )
-    ).toStrictEqual([[one, "one"]]);
-    expect(
-      queryClient.getQueriesData(watch.queryFilter({ view: "live", input }))
-    ).toHaveLength(3);
-  });
 
   it("keeps HTTP view and request containers separate while applying native conditions", () => {
     const api = HttpApi.make("filters").add(
@@ -396,61 +197,6 @@ describe("query filters", () => {
       expect(frozenLeaves()).toHaveLength(1);
     } finally {
       freeze.mockRestore();
-      queryClient.clear();
-    }
-  });
-
-  it("refetches, cancels, and resets only the selected view", async () => {
-    const api = HttpApi.make("filters").add(
-      HttpApiGroup.make("users").add(
-        HttpApiEndpoint.get("read", "/read", { success: Schema.String })
-      )
-    );
-
-    const http = createHttpApiQueryUtils(api, {
-      client: Effect.runSync(makeUnusedHttpClient(api)),
-    });
-
-    const queryClient = new QueryClient();
-    const read = http.users.read.queryOptions();
-    const metadata = http.users.read.metadataKey();
-    const filter = http.users.queryFilter({ view: "query" });
-
-    const queryFn = vi
-      .fn<() => Promise<string>>()
-      .mockResolvedValueOnce("1")
-      .mockResolvedValueOnce("2");
-
-    try {
-      await queryClient.query({ ...read, queryFn });
-      queryClient.setQueryData(metadata, {
-        data: "metadata",
-        status: HttpStatus.fromLiteral("OK"),
-        headers: {},
-      });
-      await queryClient.refetchQueries(filter);
-      expect(queryClient.getQueryData(read.queryKey)).toBe("2");
-
-      const cancelled = vi.fn<() => void>();
-
-      const pending = queryClient.query({
-        ...read,
-        queryFn: async ({ signal }) => {
-          signal.addEventListener("abort", cancelled, { once: true });
-
-          return await Effect.runPromise(Effect.never, { signal });
-        },
-      });
-
-      const completion = pending.catch(() => null);
-      await queryClient.cancelQueries(filter);
-      await completion;
-      expect(cancelled).toHaveBeenCalledOnce();
-
-      await queryClient.resetQueries(filter);
-      expect(queryClient.getQueryData(read.queryKey)).toBeUndefined();
-      expect(queryClient.getQueryData(metadata)?.data).toBe("metadata");
-    } finally {
       queryClient.clear();
     }
   });

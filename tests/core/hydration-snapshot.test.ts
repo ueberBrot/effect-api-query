@@ -32,6 +32,8 @@ const group = RpcGroup.make(
   })
 );
 
+const registry = createContractHydrationRegistry(group);
+
 const profile = (id: number) =>
   new Profile({
     name: `Ada ${id}`,
@@ -65,7 +67,6 @@ describe("snapshot helpers", () => {
 
   it("leaves out a successful query while it fetches again", async () => {
     const rpc = await makeTree();
-    const registry = createContractHydrationRegistry(group);
     const server = new QueryClient();
     const options = rpc.profile.read.queryOptions({ input: { id: 7 } });
     server.setQueryData(options.queryKey, profile(7));
@@ -83,7 +84,6 @@ describe("snapshot helpers", () => {
 
   it("round-trips registered successful queries through JSON", async () => {
     const rpc = await makeTree();
-    const registry = createContractHydrationRegistry(group);
     const server = new QueryClient();
     await server.query(rpc.profile.read.queryOptions({ input: { id: 1 } }));
     await captureFailure(
@@ -112,7 +112,6 @@ describe("snapshot helpers", () => {
 
   it("ignores the QueryClient serializer defaults", async () => {
     const rpc = await makeTree();
-    const registry = createContractHydrationRegistry(group);
 
     const broken = {
       dehydrate: { serializeData: () => "serialized" },
@@ -133,7 +132,6 @@ describe("snapshot helpers", () => {
   });
 
   it("rejects an unknown entry without changing the cache", async () => {
-    const registry = createContractHydrationRegistry(group);
     const browser = new QueryClient();
 
     const state: DehydratedState = {

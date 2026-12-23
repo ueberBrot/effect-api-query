@@ -1,4 +1,3 @@
-// fallow-ignore-file unused-file
 import { QueryClient } from "@tanstack/query-core";
 import {
   useInfiniteQuery,

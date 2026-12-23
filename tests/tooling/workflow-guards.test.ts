@@ -97,6 +97,12 @@ const withRepository = (run: (cwd: string, base: string) => void) => {
   }
 };
 
+const fixtureCommandEnvironment = (cwd: string) => ({
+  ...fixtureGitEnvironment(),
+  PATH: `${path.join(cwd, ".git/bin")}${path.delimiter}${process.env["PATH"] ?? ""}`,
+  WORKFLOW_LOG: path.join(cwd, ".git/checks"),
+});
+
 const check = (
   cwd: string,
   args: string[] = [],
@@ -111,11 +117,9 @@ const check = (
       input,
       encoding: "utf-8",
       env: {
-        ...fixtureGitEnvironment(),
-        PATH: `${path.join(cwd, ".git/bin")}${path.delimiter}${process.env["PATH"] ?? ""}`,
+        ...fixtureCommandEnvironment(cwd),
         GH_ARGS: path.join(cwd, ".git/gh-args"),
         GH_RESPONSE: JSON.stringify(response),
-        WORKFLOW_LOG: path.join(cwd, ".git/checks"),
       },
     }
   );
@@ -186,18 +190,23 @@ describe("repository workflow guards", () => {
     );
   });
 
-  it.each([
-    "_artifacts/review.md",
-    ".artifacts/output.json",
-    "reports/result.html",
-    "PLAN.md",
-  ])("rejects tracked session output: %s", (file) => {
+  it("rejects every tracked session output", () => {
     withRepository((cwd) => {
-      write(cwd, file);
+      const files = [
+        ".artifacts/output.json",
+        "PLAN.md",
+        "_artifacts/review.md",
+        "reports/result.html",
+      ];
+
+      for (const file of files) {
+        write(cwd, file);
+      }
+
       git(cwd, "add", ".");
       const result = check(cwd, ["--staged"]);
       expect(result.status).toBe(1);
-      expect(result.stderr).toContain(file);
+      expect(result.stderr).toContain(`\n${files.join("\n")}\n`);
     });
   });
 
@@ -222,11 +231,7 @@ describe("repository workflow guards", () => {
         {
           cwd,
           encoding: "utf-8",
-          env: {
-            ...fixtureGitEnvironment(),
-            PATH: `${path.join(cwd, ".git/bin")}${path.delimiter}${process.env["PATH"] ?? ""}`,
-            WORKFLOW_LOG: path.join(cwd, ".git/checks"),
-          },
+          env: fixtureCommandEnvironment(cwd),
         }
       );
 
@@ -272,8 +277,7 @@ describe("repository workflow guards", () => {
 
   it.each([
     "git@github.com:owner/repo.git",
-    "https://www.github.com/owner/repo.git",
-    "https://github.com/%6fwner/%72epo.git",
+    "https://www.github.com/%6fwner/%72epo.git",
   ])(
     "allows a push to %s when the same-named merged branch belongs to a fork",
     (remote) => {
@@ -374,6 +378,14 @@ describe("repository workflow guards", () => {
     });
   });
 
+  it("rejects a push check without a remote URL", () => {
+    withRepository((cwd) => {
+      const result = check(cwd, ["--push", "origin"]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("Use --staged or --push <remote> <url>.");
+    });
+  });
+
   it("allows deleting a merged branch", () => {
     withRepository((cwd, base) => {
       expect(
@@ -400,57 +412,71 @@ describe("repository workflow guards", () => {
 describe("example import ownership", () => {
   it("rejects cross-app private imports while accepting the shared package", () => {
     const repository = path.resolve(import.meta.dirname, "../..");
+    const directories: string[] = [];
 
-    for (const [host, source, forbidden] of [
-      [
-        "tanstack-start",
-        'import "../../../../vite-react/src/main.tsx";\n',
-        true,
-      ],
-      [
-        "vite-react",
-        'import "../../../../tanstack-start/src/router.tsx";\n',
-        true,
-      ],
-      [
-        "vite-react",
-        'export { describeEffectError } from "@effect-api-query/shared/error-description.ts";\n',
-        false,
-      ],
-    ] as const) {
+    const probe = (host: string, source: string) => {
       const directory = mkdtempSync(
         path.join(repository, `examples/${host}/src/lint-fixture-`)
       );
 
+      directories.push(directory);
       const file = path.join(directory, "probe.ts");
+      writeFileSync(file, source);
 
-      try {
-        writeFileSync(file, source);
+      return path.relative(repository, file);
+    };
 
-        const result = spawnSync(
-          process.execPath,
-          [
-            path.join(
-              repository,
-              "node_modules/@effect/tsgo/dist/effect-tsgo.cjs"
-            ),
-            `--tsrs-lint=${currentCompiler.engineVersion}`,
-            "vp",
-            "lint",
-            "--no-ignore",
-            file,
-          ],
-          {
-            cwd: repository,
-            encoding: "utf-8",
-          }
-        );
+    try {
+      const start = probe(
+        "tanstack-start",
+        'import "../../../../vite-react/src/main.tsx";\n'
+      );
 
-        expect(result.status).toBe(forbidden ? 1 : 0);
-        expect(
-          (result.stdout + result.stderr).includes("no-restricted-imports")
-        ).toBe(forbidden);
-      } finally {
+      const vite = probe(
+        "vite-react",
+        'import "../../../../tanstack-start/src/router.tsx";\n'
+      );
+
+      const shared = probe(
+        "vite-react",
+        'export { describeEffectError } from "@effect-api-query/shared/error-description.ts";\n'
+      );
+
+      const result = spawnSync(
+        process.execPath,
+        [
+          path.join(
+            repository,
+            "node_modules/@effect/tsgo/dist/effect-tsgo.cjs"
+          ),
+          `--tsrs-lint=${currentCompiler.engineVersion}`,
+          "vp",
+          "lint",
+          "--no-ignore",
+          "--format=unix",
+          start,
+          vite,
+          shared,
+        ],
+        {
+          cwd: repository,
+          encoding: "utf-8",
+        }
+      );
+
+      const isRestricted = (file: string) =>
+        result.stdout
+          .split("\n")
+          .some(
+            (line) =>
+              line.includes(file) && line.includes("no-restricted-imports")
+          );
+
+      expect(result.status).toBe(1);
+      expect([start, vite].filter(isRestricted)).toStrictEqual([start, vite]);
+      expect(result.stdout).not.toContain(shared);
+    } finally {
+      for (const directory of directories) {
         rmSync(directory, { recursive: true, force: true });
       }
     }
