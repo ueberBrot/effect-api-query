@@ -49,7 +49,8 @@ const consumers = {
     usage: 'utils.watch.streamedOptions({ maxChunks: "unbounded" })',
   },
   hydration: {
-    imports: 'import { Rpc, RpcGroup } from "effect/rpc";',
+    imports: `import { Rpc, RpcGroup } from "effect/rpc";
+import { createHydrationRegistry, queryViewCodec } from "${packageName}/advanced";`,
     declaration:
       'const contract = RpcGroup.make(Rpc.make("read", { success: Value }));',
     factory: "createRpcQueryUtils",
@@ -69,18 +70,13 @@ const measure = async (
   consumer: (typeof consumers)[keyof typeof consumers],
   externalPeers: boolean
 ) => {
-  const advancedImports =
-    consumer === consumers.hydration
-      ? `import { createHydrationRegistry, queryViewCodec } from "${packageName}/advanced";\n`
-      : "";
-
   writeFileSync(
     entry,
     `import { Schema } from "effect";
 import { QueryClient, dehydrate, hydrate } from "@tanstack/query-core";
 ${consumer.imports}
 import { ${consumer.factory} } from "${packageName}";
-${advancedImports}const Value = Schema.Struct({ id: Schema.Int, label: Schema.String });
+const Value = Schema.Struct({ id: Schema.Int, label: Schema.String });
 ${consumer.declaration}
 export { contract };
 export const create = client => {

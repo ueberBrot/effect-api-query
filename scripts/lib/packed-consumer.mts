@@ -11,17 +11,17 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 
 const pnpmFlags = ["--ignore-scripts", "--prefer-offline", "--silent"];
 
-export const withArtifactDirectory = async <Result,>(
+export const withArtifactDirectory = (
   name: string,
   options: { readonly keep: boolean; readonly label: string },
-  body: (directory: string) => Result | Promise<Result>
-): Promise<Result> => {
+  body: (directory: string) => void
+): void => {
   const artifacts = path.join(root, ".artifacts");
   mkdirSync(artifacts, { recursive: true });
   const directory = mkdtempSync(path.join(artifacts, `${name}-`));
 
   try {
-    return await body(directory);
+    body(directory);
   } finally {
     if (options.keep) {
       console.log(`${options.label}: ${directory}`);
@@ -61,15 +61,13 @@ export const addPackedLibrary = (consumer: string, tarball: string): void => {
   });
 };
 
+export const evaluateModule = (cwd: string, source: string): string =>
+  capture(process.execPath, ["--input-type=module", "--eval", source], { cwd });
+
 export const resolveModule = (cwd: string, specifier: string): string =>
-  capture(
-    process.execPath,
-    [
-      "--input-type=module",
-      "--eval",
-      `process.stdout.write(import.meta.resolve(${JSON.stringify(specifier)}))`,
-    ],
-    { cwd }
+  evaluateModule(
+    cwd,
+    `process.stdout.write(import.meta.resolve(${JSON.stringify(specifier)}))`
   );
 
 export const checkCompilers = (

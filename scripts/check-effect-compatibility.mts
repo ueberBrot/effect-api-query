@@ -21,6 +21,7 @@ import { capture, run as runCommand } from "./lib/exec.mts";
 import {
   addPackedLibrary,
   checkCompilers,
+  evaluateModule,
   installDependencies,
   packLibrary,
   resolveModule,
@@ -30,9 +31,10 @@ import {
 const root = fileURLToPath(new URL("../", import.meta.url));
 const workspace = readFileSync(path.join(root, "pnpm-workspace.yaml"), "utf-8");
 
-const floor = /^>=(?<version>\d+\.\d+\.\d+) </u.exec(
-  manifest.peerDependencies.effect
-)?.groups?.["version"];
+const peerFloor = (range: string) =>
+  /^>=(?<version>\d+\.\d+\.\d+) </u.exec(range)?.groups?.["version"];
+
+const floor = peerFloor(manifest.peerDependencies.effect);
 
 const current = /^ {2}effect: (?<version>\d+\.\d+\.\d+)$/mu.exec(workspace)
   ?.groups?.["version"];
@@ -42,9 +44,7 @@ ok(
   "Expected explicit Effect versions."
 );
 
-const queryFloor = /^>=(?<version>\d+\.\d+\.\d+) </u.exec(
-  manifest.peerDependencies["@tanstack/query-core"]
-)?.groups?.["version"];
+const queryFloor = peerFloor(manifest.peerDependencies["@tanstack/query-core"]);
 
 const queryCurrent =
   /^ {2}"@tanstack\/query-core": (?<version>\d+\.\d+\.\d+)$/mu.exec(workspace)
@@ -54,8 +54,6 @@ ok(
   queryFloor !== undefined && queryCurrent !== undefined,
   "Expected explicit Query Core versions."
 );
-
-const effectVersions = new Set([floor, current]);
 
 ok(
   manifest.peerDependencies.effect === ">=4.2.0 <4.3.0",
@@ -68,32 +66,15 @@ ok(
 );
 
 const { values } = parseArgs({
-  options: {
-    keep: { default: false, type: "boolean" },
-    shard: { type: "string" },
-  },
+  options: { keep: { default: false, type: "boolean" } },
 });
 
-const matrix = [...effectVersions].flatMap((version) =>
+const matrix = [...new Set([floor, current])].flatMap((version) =>
   [...new Set([queryFloor, queryCurrent])].map((queryVersion) => ({
     queryVersion,
     version,
   }))
 );
-
-const shardSpec = values.shard ?? "1/1";
-const [shard, shardCount] = shardSpec.split("/").map(Number);
-
-ok(
-  /^[1-9]\d*\/[1-9]\d*$/u.test(shardSpec) &&
-    shard !== undefined &&
-    shardCount !== undefined &&
-    shard <= shardCount &&
-    shardCount <= matrix.length,
-  `Expected --shard=<index>/<count>, with 1 <= index <= count <= ${matrix.length}.`
-);
-
-const selected = matrix.filter((_, index) => index % shardCount === shard - 1);
 
 const tests = [
   "rpc/create-utils-execution",
@@ -127,13 +108,13 @@ const tests = [
   "core/stream-publication-live-coalescing",
 ].map((name) => `tests/${name}.test.ts`);
 
-await withArtifactDirectory(
+withArtifactDirectory(
   "effect-compatibility",
   { keep: values.keep, label: "Effect compatibility consumer directory" },
   (directory) => {
     const tarball = packLibrary(directory);
 
-    for (const { queryVersion, version } of selected) {
+    for (const { queryVersion, version } of matrix) {
       console.log(
         `Checking packed consumers with Effect ${version}, Query Core ${queryVersion}`
       );
@@ -231,26 +212,25 @@ await withArtifactDirectory(
       addPackedLibrary(consumer, tarball);
       installDependencies(consumer);
 
-      const installedEffect = capture(
-        process.execPath,
-        [
-          "--input-type=module",
-          "--eval",
-          "import { getCurrentVersion } from 'effect/Version'; process.stdout.write(getCurrentVersion())",
-        ],
-        { cwd: consumer }
+      const installedEffect = evaluateModule(
+        consumer,
+        "import { getCurrentVersion } from 'effect/Version'; process.stdout.write(getCurrentVersion())"
       );
 
       ok(
         installedEffect === version,
         `Expected Effect ${version}, received ${installedEffect}.`
       );
-      const library = path.join(consumer, "node_modules", manifest.name);
+
+      const library = realpathSync(
+        path.join(consumer, "node_modules", manifest.name)
+      );
+
       ok(
         !existsSync(path.join(library, "src")),
         "Consumers must use the packed library."
       );
-      const resolvedEffect = resolveModule(realpathSync(library), "effect");
+      const resolvedEffect = resolveModule(library, "effect");
       ok(
         resolvedEffect.includes(`/effect@${version}/`),
         "The packed library must resolve the selected Effect peer."
@@ -258,20 +238,14 @@ await withArtifactDirectory(
 
       for (const peer of ["effect", "@tanstack/query-core"]) {
         ok(
-          resolveModule(realpathSync(library), peer) ===
-            resolveModule(consumer, peer),
+          resolveModule(library, peer) === resolveModule(consumer, peer),
           `Packed ${peer} must share the consumer peer instance.`
         );
       }
 
-      const installedQuery = capture(
-        process.execPath,
-        [
-          "--input-type=module",
-          "--eval",
-          "import manifest from '@tanstack/query-core/package.json' with { type: 'json' }; process.stdout.write(manifest.version)",
-        ],
-        { cwd: consumer }
+      const installedQuery = evaluateModule(
+        consumer,
+        "import manifest from '@tanstack/query-core/package.json' with { type: 'json' }; process.stdout.write(manifest.version)"
       );
 
       ok(
@@ -302,7 +276,7 @@ await withArtifactDirectory(
         );
 
         ok(
-          files.includes(path.join(realpathSync(library), "dist/index.d.mts")),
+          files.includes(path.join(library, "dist/index.d.mts")),
           "Compiler fixtures must load packed declarations."
         );
         ok(

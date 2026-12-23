@@ -43,13 +43,17 @@ export interface DocsReleaseEnv {
   readonly PUBLISHED_PACKAGES?: string | undefined;
 }
 
+export type RunCommand = (
+  command: "git" | "gh",
+  args: readonly string[]
+) => string;
+
+type ReadGit = (args: readonly string[]) => string;
+
 export interface DocsReleaseAdapters {
   readonly fetch?: typeof globalThis.fetch;
   readonly readManifest?: () => string;
-  readonly runCommand?: (
-    command: "git" | "gh",
-    args: readonly string[]
-  ) => string;
+  readonly runCommand?: RunCommand;
 }
 
 interface ProvenanceVerificationInput {
@@ -94,7 +98,7 @@ const expectedAttestationsUrl = (version: string): string =>
   `https://registry.npmjs.org/-/npm/v1/attestations/${encodedPackageName}@${version}`;
 
 const assertAncestor = (
-  readGit: (args: readonly string[]) => string,
+  readGit: ReadGit,
   ancestor: string,
   descendant: string,
   message: string
@@ -106,9 +110,7 @@ const assertAncestor = (
   }
 };
 
-const readMainFirstParents = (
-  readGit: (args: readonly string[]) => string
-): ReadonlySet<string> => {
+const readMainFirstParents = (readGit: ReadGit): ReadonlySet<string> => {
   const commits = readGit(["rev-list", "--first-parent", approvedBranchRef])
     .split("\n")
     .map((line) => line.trim())
@@ -269,7 +271,7 @@ const verifyVerifiedStatementSubject = (
 
 const verifySlsaAttestation = (
   input: ProvenanceVerificationInput,
-  runCommand: (command: "git" | "gh", args: readonly string[]) => string
+  runCommand: RunCommand
 ): void => {
   const actualSha512 = createHash("sha512").update(input.tarball).digest("hex");
 
@@ -396,7 +398,7 @@ const fetchRegistryBytes = async (
 };
 
 const resolveDocsRefRevision = (
-  readGit: (args: readonly string[]) => string,
+  readGit: ReadGit,
   release: string,
   docsRef: string,
   mainFirstParents: ReadonlySet<string>
@@ -459,10 +461,10 @@ const resolveManualDocsRelease = async (
   version: string,
   docsRef: string,
   fetchImpl: typeof globalThis.fetch,
-  runCommand: (command: "git" | "gh", args: readonly string[]) => string
+  runCommand: RunCommand
 ) => {
   validateVersion(version);
-  const readGit = (args: readonly string[]) => runCommand("git", args);
+  const readGit: ReadGit = (args) => runCommand("git", args);
 
   const metadataBytes = await fetchRegistryBytes(
     fetchImpl,
