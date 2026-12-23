@@ -168,7 +168,7 @@ export function useAccount() {
 }
 ```
 
-Show the sign-in screen while `signedOut` is `true`. After sign-in, refetch or invalidate the failed queries. To keep a screen from querying while signed out, pass `skipToken` as its input instead.
+Show the sign-in screen while `signedOut` is `true`. After sign-in, refetch or invalidate the failed queries. To keep a screen from querying while signed out, pass `enabled: false`. A read that takes input also accepts `input: skipToken`; inputless builders such as `me.get` reject it.
 
 ## Tree and request semantics
 
