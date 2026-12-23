@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "add6b271f5c0bb2a9d57b257b86e61de78bc3c6861f574ca4816867141e83892",
+      "fingerprint": "342a5267c3bf792699a34f8130e69e4a27c6388dc7a61de1c957248af3c93da4",
       "snapshot": {
         "GLOSSARY.md": "977cbf4cda37885a242bbb446d7365babe3a0bc2c5d6a96d1d6825030b99df71",
         "README.md": "084f6e05f1ba7e1a6df14267dd5ca2b0da309f34792c2e26080689520751a497",
@@ -239,8 +239,8 @@
         "examples/vite-react/tests/suspense-recovery.test.tsx": "a89fac05a584eb771c214ce7bd64073d8f0f1093bfcce3285ecc08ef9ce22181",
         "examples/vite-react/tests/user-writes.test.ts": "76144db5e65421db0500559bdaac1a7e9cd23d91609e4b327414bfc52c172117",
         "examples/vite-react/vite.config.ts": "68b64cb963fcb1fa90330d04519202729d9e692229d25f81a26c14a3733362d9",
-        "package.json": "4f6058998b8b2c08675a73ce6f997f3dd875418d4470ced408e2f91380469613",
-        "pnpm-workspace.yaml": "0146eeb3424222ebf06a9080df2d309536abbf55c03b45725d627097eae8bc0a",
+        "package.json": "69b982af2edb7c094b1727a542d113dc755adf6ccedef1d635ff4a7cf15d746b",
+        "pnpm-workspace.yaml": "db20ba3049605c3884abdc9ed95dd4f6aa6d5a6944459ded4e8ca570864e0125",
         "scripts/check-changesets.mts": "4ccb8dcfad08e7866b23932392023ab3d6b7c496961fa871434132c051caee9b",
         "scripts/check-effect-compatibility.mts": "ad4cbb2138fb8e9db601d3db18f2a24d96fdd955fd76ef99111990d870d00dce",
         "scripts/check-framework-consumers.mts": "766b31c19bfaf3766ca238c0f4bf210392a3226e4844103d6401a7263eb873e8",
@@ -384,7 +384,7 @@
         "tests/fixtures/docs-websocket-use.ts": "3eae8450e80fece571f0cd331f8af89fc42d992013e3a44c6d52e5a635e06bdf",
         "tests/fixtures/effect-rpc.ts": "f7027dc37d22c2e4a662d400e06bd6c7e984998009c0417095fcda9d41681c05",
         "tests/fixtures/fake-clients.ts": "5915783cfbf58cbe8a69852fe1e7c708f571ff5851790b18751ec8c8e7141269",
-        "tests/fixtures/git-environment.ts": "6c3dfc10393e1133b8b8e5e1ae108afdd8218a849d5786f0011e54c542a1a0b0",
+        "tests/fixtures/git-environment.ts": "d49ad90affdb1b500adcfe051955e4c69a98fd88d80f4e5968d5d1aa04b1a0d5",
         "tests/fixtures/http-authorization.ts": "5a405972b231be8fcff4f0b1270b9d5151990fd754bcba4ae3aa798ddc389b86",
         "tests/fixtures/http-client.ts": "46d8289e392cf9a3eacfbbc562821654c8234108fb4018e72ab4b16ca8cb61c2",
         "tests/fixtures/http-credentials.ts": "cbea2845b2b60216e3112af7b976093846dd9ef2ba2242fda093b47879496016",
@@ -451,9 +451,9 @@
         "tests/tooling/no-internal-apis.test.ts": "a6beb07bffb5c607cc88bc547853cae7a22875217a3b6b5f8823f2981868c2d8",
         "tests/tooling/public-exports.test.ts": "58f8bd5bf234dfb64ee1d3931ed93327039bb41f556f3b854e4db5d68bb25352",
         "tests/tooling/react-pack-isolation.test.ts": "6abcbf8cf27a50a6dccccf8d89f0abfa7b9467e975b78123ffedcf34bb3ef09d",
-        "tests/tooling/skills-maintenance.test.ts": "d2654040b7b5f5cccce616bb3f4bcc05a1189e5b82ff74a4b87c924d83489a67",
-        "tests/tooling/version-packages.test.ts": "51a2dec2c0ec22cb9d206e98d7a0160115c1ee4c32312c4f4cd016f3267d4e86",
-        "tests/tooling/workflow-guards.test.ts": "09966fac1f188ca1d093f8627f71b310dd1abb728615a81efe3db89b0f27b318",
+        "tests/tooling/skills-maintenance.test.ts": "cc11ea9414a6faf071f72675c2974ac67e18553325f7bbe950408bc9bf85cf67",
+        "tests/tooling/version-packages.test.ts": "44da62f767ca6750642fc39cabae82f825fda6394ee14c84b6c5d52a8e85ca56",
+        "tests/tooling/workflow-guards.test.ts": "de63334f5e856a00f0e0d34fb148bf8917bcaf7bc367e5cff1c188407f655391",
         "tests/types/application-policy-contract.ts": "fe5415c2545424c3ad88126cdb51a4219f04beb80ba69f15b905bed6ffb8b96b",
         "tests/types/contract-hydration-contract.ts": "405dd639938c114d964b6208095baea3107c5085ad9dac652a756f8be481f865",
         "tests/types/docs-account-contract.ts": "fd40f86d7466bc6336a18cb95ee9bf6e85b2a7e5934e01d40af689224353eec4",
@@ -544,18 +544,15 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "9748d474fdeb694ae5fe14d89874cd5013f667d4",
+      "head": "5bf242cdd024edcf3873f547aa76a785770d942a",
       "outcome": "no-change",
-      "reason": "Only the package version changed. Shipped guidance and all three planning records retain their reviewed tasks, source mappings, and behavior.",
+      "reason": "Only repository tooling changed: tsx is removed in favour of Node's type stripping, the Git sandbox tests run asynchronously, and Vitest splits stateless files into a shared-worker project. The library source, public API, peer ranges, and shipped guidance are unchanged.",
       "evidence": [
-        "Before versioning: intent maintainer check passed at 9748d474fdeb694ae5fe14d89874cd5013f667d4.",
-        "changeset version and vp fmt generated 0.11.2 -> 0.12.0.",
-        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
-        "Scoped generated changes: package.json."
+        "Changed: package.json, pnpm-workspace.yaml, tests/fixtures/git-environment.ts, tests/tooling/skills-maintenance.test.ts, tests/tooling/version-packages.test.ts, tests/tooling/workflow-guards.test.ts at 5bf242cdd024edcf3873f547aa76a785770d942a"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "eae1beab0b14c49ab6a0492e0c92d0f48ce4a461cf66bd4e93bed6ceec0265f8",
+      "fingerprint": "993d1aaf20c3037a41f14f12c6b50dabc5a46cfce1e782b639248a3b6b22da53",
       "snapshot": {
         "GLOSSARY.md": "977cbf4cda37885a242bbb446d7365babe3a0bc2c5d6a96d1d6825030b99df71",
         "README.md": "084f6e05f1ba7e1a6df14267dd5ca2b0da309f34792c2e26080689520751a497",
@@ -794,8 +791,8 @@
         "examples/vite-react/tests/suspense-recovery.test.tsx": "a89fac05a584eb771c214ce7bd64073d8f0f1093bfcce3285ecc08ef9ce22181",
         "examples/vite-react/tests/user-writes.test.ts": "76144db5e65421db0500559bdaac1a7e9cd23d91609e4b327414bfc52c172117",
         "examples/vite-react/vite.config.ts": "68b64cb963fcb1fa90330d04519202729d9e692229d25f81a26c14a3733362d9",
-        "package.json": "4f6058998b8b2c08675a73ce6f997f3dd875418d4470ced408e2f91380469613",
-        "pnpm-workspace.yaml": "0146eeb3424222ebf06a9080df2d309536abbf55c03b45725d627097eae8bc0a",
+        "package.json": "69b982af2edb7c094b1727a542d113dc755adf6ccedef1d635ff4a7cf15d746b",
+        "pnpm-workspace.yaml": "db20ba3049605c3884abdc9ed95dd4f6aa6d5a6944459ded4e8ca570864e0125",
         "scripts/check-changesets.mts": "4ccb8dcfad08e7866b23932392023ab3d6b7c496961fa871434132c051caee9b",
         "scripts/check-effect-compatibility.mts": "ad4cbb2138fb8e9db601d3db18f2a24d96fdd955fd76ef99111990d870d00dce",
         "scripts/check-framework-consumers.mts": "766b31c19bfaf3766ca238c0f4bf210392a3226e4844103d6401a7263eb873e8",
@@ -939,7 +936,7 @@
         "tests/fixtures/docs-websocket-use.ts": "3eae8450e80fece571f0cd331f8af89fc42d992013e3a44c6d52e5a635e06bdf",
         "tests/fixtures/effect-rpc.ts": "f7027dc37d22c2e4a662d400e06bd6c7e984998009c0417095fcda9d41681c05",
         "tests/fixtures/fake-clients.ts": "5915783cfbf58cbe8a69852fe1e7c708f571ff5851790b18751ec8c8e7141269",
-        "tests/fixtures/git-environment.ts": "6c3dfc10393e1133b8b8e5e1ae108afdd8218a849d5786f0011e54c542a1a0b0",
+        "tests/fixtures/git-environment.ts": "d49ad90affdb1b500adcfe051955e4c69a98fd88d80f4e5968d5d1aa04b1a0d5",
         "tests/fixtures/http-authorization.ts": "5a405972b231be8fcff4f0b1270b9d5151990fd754bcba4ae3aa798ddc389b86",
         "tests/fixtures/http-client.ts": "46d8289e392cf9a3eacfbbc562821654c8234108fb4018e72ab4b16ca8cb61c2",
         "tests/fixtures/http-credentials.ts": "cbea2845b2b60216e3112af7b976093846dd9ef2ba2242fda093b47879496016",
@@ -1006,9 +1003,9 @@
         "tests/tooling/no-internal-apis.test.ts": "a6beb07bffb5c607cc88bc547853cae7a22875217a3b6b5f8823f2981868c2d8",
         "tests/tooling/public-exports.test.ts": "58f8bd5bf234dfb64ee1d3931ed93327039bb41f556f3b854e4db5d68bb25352",
         "tests/tooling/react-pack-isolation.test.ts": "6abcbf8cf27a50a6dccccf8d89f0abfa7b9467e975b78123ffedcf34bb3ef09d",
-        "tests/tooling/skills-maintenance.test.ts": "d2654040b7b5f5cccce616bb3f4bcc05a1189e5b82ff74a4b87c924d83489a67",
-        "tests/tooling/version-packages.test.ts": "51a2dec2c0ec22cb9d206e98d7a0160115c1ee4c32312c4f4cd016f3267d4e86",
-        "tests/tooling/workflow-guards.test.ts": "09966fac1f188ca1d093f8627f71b310dd1abb728615a81efe3db89b0f27b318",
+        "tests/tooling/skills-maintenance.test.ts": "cc11ea9414a6faf071f72675c2974ac67e18553325f7bbe950408bc9bf85cf67",
+        "tests/tooling/version-packages.test.ts": "44da62f767ca6750642fc39cabae82f825fda6394ee14c84b6c5d52a8e85ca56",
+        "tests/tooling/workflow-guards.test.ts": "de63334f5e856a00f0e0d34fb148bf8917bcaf7bc367e5cff1c188407f655391",
         "tests/types/application-policy-contract.ts": "fe5415c2545424c3ad88126cdb51a4219f04beb80ba69f15b905bed6ffb8b96b",
         "tests/types/contract-hydration-contract.ts": "405dd639938c114d964b6208095baea3107c5085ad9dac652a756f8be481f865",
         "tests/types/docs-account-contract.ts": "fd40f86d7466bc6336a18cb95ee9bf6e85b2a7e5934e01d40af689224353eec4",
@@ -1099,30 +1096,23 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "9748d474fdeb694ae5fe14d89874cd5013f667d4",
+      "head": "5bf242cdd024edcf3873f547aa76a785770d942a",
       "outcome": "no-change",
-      "reason": "Only the package version changed. Shipped guidance and all three planning records retain their reviewed tasks, source mappings, and behavior.",
+      "reason": "Only repository tooling changed: tsx is removed in favour of Node's type stripping, the Git sandbox tests run asynchronously, and Vitest splits stateless files into a shared-worker project. The library source, public API, peer ranges, and shipped guidance are unchanged.",
       "evidence": [
-        "Before versioning: intent maintainer check passed at 9748d474fdeb694ae5fe14d89874cd5013f667d4.",
-        "changeset version and vp fmt generated 0.11.2 -> 0.12.0.",
-        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
-        "Scoped generated changes: package.json."
+        "Changed: package.json, pnpm-workspace.yaml, tests/fixtures/git-environment.ts, tests/tooling/skills-maintenance.test.ts, tests/tooling/version-packages.test.ts, tests/tooling/workflow-guards.test.ts at 5bf242cdd024edcf3873f547aa76a785770d942a"
       ]
     },
     "source:vite.config.ts": {
-      "fingerprint": "5d40ad9230864aab0d9dc836f8394a8e01ab1712a889c8eab9e1cfb88e12f69f",
+      "fingerprint": "3a093cca4c875d9eca1e43640e7008208bccec307a413345892c9fdd9c77c2dd",
       "snapshot": {
-        "vite.config.ts": "554cf33f65e100087095dd0fc9a8c1e4a6b8da66d5e25bf5b54741b441787c3a"
+        "vite.config.ts": "aa397778d9813158ba34ad4f0599927874b20db96959a415e0f4e6e22ea8cba1"
       },
-      "head": "3913a960a11e623ea62c95783f4f6d6edb946335",
-      "outcome": "updated",
-      "reason": "Default sharing, HydrateQueries, invalidates, withRetryAfter, and test seams are covered in the skill references, with their limits checked against source and probes.",
+      "head": "5bf242cdd024edcf3873f547aa76a785770d942a",
+      "outcome": "no-change",
+      "reason": "Only repository tooling changed: tsx is removed in favour of Node's type stripping, the Git sandbox tests run asynchronously, and Vitest splits stateless files into a shared-worker project. The library source, public API, peer ranges, and shipped guidance are unchanged.",
       "evidence": [
-        "tests/core/decoded-sharing.test.ts",
-        "tests/react/hydrate-queries.test.tsx",
-        "tests/core/mutation-invalidation.test.ts",
-        "tests/http/retry-after.test.ts",
-        "tests/types/docs-test-queries.test.tsx"
+        "Changed: vite.config.ts at 5bf242cdd024edcf3873f547aa76a785770d942a"
       ]
     },
     "source:.github/workflows/release.yml": {

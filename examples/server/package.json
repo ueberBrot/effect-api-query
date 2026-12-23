@@ -8,15 +8,12 @@
     "./web-handler": "./src/web-handler.ts"
   },
   "scripts": {
-    "dev": "tsx src/main.ts",
-    "start": "tsx src/main.ts"
+    "dev": "node src/main.ts",
+    "start": "node src/main.ts"
   },
   "dependencies": {
     "@effect-api-query/contracts": "workspace:*",
     "@effect/platform-node": "catalog:",
     "effect": "catalog:"
-  },
-  "devDependencies": {
-    "tsx": "catalog:"
   }
 }

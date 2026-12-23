@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -15,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import manifest from "../../package.json" with { type: "json" };
 import {
+  attempt,
   fixtureGitEnvironment,
   makeGitSandbox,
 } from "../fixtures/git-environment";
@@ -34,50 +34,48 @@ const {
   dispose,
 } = makeGitSandbox("version-packages", fixtureEnv);
 
-const intent = (cwd: string, ...args: string[]) =>
-  run(cwd, "vp", ["exec", "intent", "maintainer", ...args]);
+const intent = async (cwd: string, ...args: string[]) =>
+  await run(cwd, "vp", ["exec", "intent", "maintainer", ...args]);
 
-const recordUnchangedReview = (cwd: string, reason: string) => {
-  intent(cwd, "review", "--unchanged", reason);
-  run(cwd, "vp", ["fmt", ".intent/review-state.json"]);
-  commit(cwd);
+const recordUnchangedReview = async (cwd: string, reason: string) => {
+  await intent(cwd, "review", "--unchanged", reason);
+  await run(cwd, "vp", ["fmt", ".intent/review-state.json"]);
+  await commit(cwd);
 };
 
-const version = (cwd: string, env?: NodeJS.ProcessEnv) =>
+const version = async (cwd: string, env?: NodeJS.ProcessEnv) =>
   env
-    ? spawnSync("node", ["scripts/version-packages.mts"], {
-        cwd,
-        env,
-        encoding: "utf-8",
-      })
-    : spawnSync("vp", ["run", "version-packages"], {
-        cwd,
-        env: fixtureEnv,
-        encoding: "utf-8",
-      });
+    ? await attempt(cwd, "node", ["scripts/version-packages.mts"], env)
+    : await attempt(cwd, "vp", ["run", "version-packages"], fixtureEnv);
 
-const withCommand = (cwd: string, command: "git" | "vp", script: string) => {
+const withCommand = async (
+  cwd: string,
+  command: "git" | "vp",
+  script: string
+) => {
   const bin = nodePath.join(cwd, ".git", "test-bin");
   mkdirSync(bin, { recursive: true });
   writeFileSync(nodePath.join(bin, command), `#!/bin/sh\n${script}\n`, {
     mode: 0o755,
   });
 
+  const executable = await run(cwd, "sh", [
+    "-c",
+    'command -v "$1"',
+    "sh",
+    command,
+  ]);
+
   return {
     ...fixtureEnv,
     PATH: `${bin}${nodePath.delimiter}${fixtureEnv["PATH"] ?? ""}`,
-    FIXTURE_COMMAND: run(cwd, "sh", [
-      "-c",
-      'command -v "$1"',
-      "sh",
-      command,
-    ]).trim(),
+    FIXTURE_COMMAND: executable.trim(),
   };
 };
 
-describe("Changesets Intent review integration", () => {
-  beforeAll(() => {
-    init();
+describe.concurrent("Changesets Intent review integration", () => {
+  beforeAll(async () => {
+    await init();
 
     write(
       fixture,
@@ -111,7 +109,7 @@ describe("Changesets Intent review integration", () => {
       cpSync(nodePath.join(repository, file), nodePath.join(fixture, file));
     }
 
-    intent(
+    await intent(
       fixture,
       "setup",
       "--distribution",
@@ -119,7 +117,7 @@ describe("Changesets Intent review integration", () => {
       "--artifacts",
       "_artifacts"
     );
-    intent(
+    await intent(
       fixture,
       "add",
       "release-fixture",
@@ -134,7 +132,7 @@ describe("Changesets Intent review integration", () => {
       "--task",
       "Read the fixture value."
     );
-    git(fixture, "config", "core.hooksPath", "/dev/null");
+    await git(fixture, "config", "core.hooksPath", "/dev/null");
     mkdirSync(nodePath.join(fixture, "src"));
     write(fixture, "src/index.ts", "export const value = 1;\n");
     write(
@@ -171,42 +169,46 @@ describe("Changesets Intent review integration", () => {
       "CHANGELOG.md",
       "# release-fixture\n\n## 0.1.0\n\nInitial fixture.\n"
     );
-    intent(fixture, "sync");
-    run(fixture, "vp", ["fmt"]);
-    commit(fixture);
-    recordUnchangedReview(
+    await intent(fixture, "sync");
+    await run(fixture, "vp", ["fmt"]);
+    await commit(fixture);
+    await recordUnchangedReview(
       fixture,
       "The fixture exports one constant; its task and planning records cover that value."
     );
-    intent(fixture, "check");
+    await intent(fixture, "check");
   }, 30_000);
 
   afterAll(dispose);
 
-  it("records the generated release before and after committing, with explicit and default bases", () => {
-    withCheckout((cwd) => {
-      run(cwd, "vp", ["run", "version-packages"]);
+  it("records the generated release before and after committing, with explicit and default bases", async () => {
+    await withCheckout(async (cwd) => {
+      await run(cwd, "vp", ["run", "version-packages"]);
       expect(JSON.parse(read(cwd, "package.json"))).toMatchObject({
         version: "0.2.0",
       });
-      expect(intent(cwd, "check", "--base", "main")).toContain(
+      await expect(intent(cwd, "check", "--base", "main")).resolves.toContain(
         "0 pending review item(s)"
       );
-      expect(intent(cwd, "check")).toContain("0 pending review item(s)");
-      commit(cwd);
-      expect(intent(cwd, "check", "--base", "main")).toContain(
+      await expect(intent(cwd, "check")).resolves.toContain(
         "0 pending review item(s)"
       );
-      expect(intent(cwd, "check")).toContain("0 pending review item(s)");
+      await commit(cwd);
+      await expect(intent(cwd, "check", "--base", "main")).resolves.toContain(
+        "0 pending review item(s)"
+      );
+      await expect(intent(cwd, "check")).resolves.toContain(
+        "0 pending review item(s)"
+      );
     });
   }, 30_000);
 
-  it("refuses to auto-review a committed substantive change", () => {
-    withCheckout((cwd) => {
+  it("refuses to auto-review a committed substantive change", async () => {
+    await withCheckout(async (cwd) => {
       write(cwd, "src/index.ts", "export const value = 2;\n");
-      commit(cwd);
+      await commit(cwd);
       const before = read(cwd, ".intent/review-state.json");
-      const result = version(cwd);
+      const result = await version(cwd);
       expect(result.status).not.toBe(0);
       expect(read(cwd, ".intent/review-state.json")).toBe(before);
       expect(JSON.parse(read(cwd, "package.json"))).toMatchObject({
@@ -221,8 +223,8 @@ describe("Changesets Intent review integration", () => {
     ["release-fixture.md", "PR: #12 commit: not-a-sha"],
   ])(
     "rejects a malformed commit directive in %s before versioning",
-    (file, directive) => {
-      withCheckout((cwd) => {
+    async (file, directive) => {
+      await withCheckout(async (cwd) => {
         const path = `.changeset/${file}`;
         mkdirSync(nodePath.dirname(nodePath.join(cwd, path)), {
           recursive: true,
@@ -232,30 +234,31 @@ describe("Changesets Intent review integration", () => {
           path,
           `${read(cwd, ".changeset/release-fixture.md")}\n${directive}\n`
         );
-        commit(cwd);
+        await commit(cwd);
 
-        const ci = spawnSync("node", ["scripts/check-changesets.mts"], {
+        const ci = await attempt(
           cwd,
-          env: fixtureEnv,
-          encoding: "utf-8",
-        });
+          "node",
+          ["scripts/check-changesets.mts"],
+          fixtureEnv
+        );
 
         expect(ci.status).toBe(1);
         expect(ci.stderr).toContain(`${path}: invalid commit directive`);
 
-        const versioning = version(cwd);
+        const versioning = await version(cwd);
         expect(versioning.status).toBe(1);
         expect(versioning.stderr).toContain(
           `${path}: invalid commit directive`
         );
-        expect(git(cwd, "status", "--porcelain")).toBe("");
+        await expect(git(cwd, "status", "--porcelain")).resolves.toBe("");
       });
     },
     30_000
   );
 
-  it("accepts hexadecimal commit SHAs and ignores Changesets guidance files", () => {
-    withCheckout((cwd) => {
+  it("accepts hexadecimal commit SHAs and ignores Changesets guidance files", async () => {
+    await withCheckout(async (cwd) => {
       const path = ".changeset/release-fixture.md";
       write(
         cwd,
@@ -263,12 +266,14 @@ describe("Changesets Intent review integration", () => {
         `${read(cwd, path)}\n  CoMmIt: AbCdef1 with summary text\n\nCommit: later prose\n`
       );
       write(cwd, ".changeset/README.md", "Commit: example only\n");
-      expect(run(cwd, "node", ["scripts/check-changesets.mts"])).toBe("");
+      await expect(
+        run(cwd, "node", ["scripts/check-changesets.mts"])
+      ).resolves.toBe("");
     });
   });
 
-  it("versions the current checkout with inherited Git context and skips checkout hooks", () => {
-    withCheckout((cwd) => {
+  it("versions the current checkout with inherited Git context and skips checkout hooks", async () => {
+    await withCheckout(async (cwd) => {
       const marker = nodePath.join(cwd, ".git", "checkout-hook-ran");
       const hooks = nodePath.join(cwd, ".git", "hooks");
       mkdirSync(hooks, { recursive: true });
@@ -277,9 +282,9 @@ describe("Changesets Intent review integration", () => {
         '#!/bin/sh\nprintf "%s\\n" ran > "$FIXTURE_HOOK_MARKER"\n',
         { mode: 0o755 }
       );
-      git(cwd, "config", "core.hooksPath", hooks);
+      await git(cwd, "config", "core.hooksPath", hooks);
 
-      const result = version(cwd, {
+      const result = await version(cwd, {
         ...fixtureEnv,
         GIT_DIR: nodePath.join(fixture, ".git"),
         GIT_WORK_TREE: fixture,
@@ -292,13 +297,13 @@ describe("Changesets Intent review integration", () => {
       expect(JSON.parse(read(cwd, "package.json"))).toMatchObject({
         version: "0.2.0",
       });
-      expect(git(fixture, "status", "--porcelain")).toBe("");
+      await expect(git(fixture, "status", "--porcelain")).resolves.toBe("");
       expect(existsSync(marker)).toBe(false);
     });
   }, 30_000);
 
-  it("compares a generated diff greater than one MiB", () => {
-    withCheckout((cwd) => {
+  it("compares a generated diff greater than one MiB", async () => {
+    await withCheckout(async (cwd) => {
       const path = ".changeset/release-fixture.md";
       const sample = `${"0123456789".repeat(10)}\n`;
       write(
@@ -306,20 +311,22 @@ describe("Changesets Intent review integration", () => {
         path,
         `${read(cwd, path)}\n~~~text\n${sample.repeat(11_000)}~~~\n`
       );
-      commit(cwd);
-      recordUnchangedReview(
+      await commit(cwd);
+      await recordUnchangedReview(
         cwd,
         "The longer fixture release note describes the same change."
       );
-      run(cwd, "vp", ["run", "version-packages"]);
+      await run(cwd, "vp", ["run", "version-packages"]);
       expect(read(cwd, "CHANGELOG.md").length).toBeGreaterThan(1024 * 1024);
-      expect(git(cwd, "diff", "--cached", "--name-only")).toBe("");
+      await expect(git(cwd, "diff", "--cached", "--name-only")).resolves.toBe(
+        ""
+      );
     });
   }, 30_000);
 
-  it("rejects a failed Git diff even when it produced patch bytes", () => {
-    withCheckout((cwd) => {
-      const env = withCommand(
+  it("rejects a failed Git diff even when it produced patch bytes", async () => {
+    await withCheckout(async (cwd) => {
+      const env = await withCommand(
         cwd,
         "git",
         `
@@ -331,18 +338,18 @@ exec "$FIXTURE_COMMAND" "$@"
 `
       );
 
-      const result = version(cwd, env);
+      const result = await version(cwd, env);
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("git diff failed (exit 23)");
-      expect(git(cwd, "status", "--porcelain")).toBe("");
+      await expect(git(cwd, "status", "--porcelain")).resolves.toBe("");
     });
   }, 30_000);
 
-  it("retries after validation fails following a recorded Intent review", () => {
-    withCheckout((cwd) => {
-      const worktrees = git(cwd, "worktree", "list", "--porcelain");
+  it("retries after validation fails following a recorded Intent review", async () => {
+    await withCheckout(async (cwd) => {
+      const worktrees = await git(cwd, "worktree", "list", "--porcelain");
 
-      const env = withCommand(
+      const env = await withCommand(
         cwd,
         "vp",
         `
@@ -354,24 +361,28 @@ exec "$FIXTURE_COMMAND" "$@"
 `
       );
 
-      const result = version(cwd, env);
+      const result = await version(cwd, env);
       expect(result.status).toBe(1);
       expect(result.stderr).toContain(
         "Fixture validation failed after review."
       );
-      expect(git(cwd, "status", "--porcelain")).toBe("");
-      expect(git(cwd, "worktree", "list", "--porcelain")).toBe(worktrees);
+      await expect(git(cwd, "status", "--porcelain")).resolves.toBe("");
+      await expect(git(cwd, "worktree", "list", "--porcelain")).resolves.toBe(
+        worktrees
+      );
 
-      run(cwd, "vp", ["run", "version-packages"]);
-      expect(intent(cwd, "check")).toContain("0 pending review item(s)");
+      await run(cwd, "vp", ["run", "version-packages"]);
+      await expect(intent(cwd, "check")).resolves.toContain(
+        "0 pending review item(s)"
+      );
     });
   }, 30_000);
 
-  it("preserves ignored .env settings for the changelog generator", () => {
-    withCheckout((cwd) => {
+  it("preserves ignored .env settings for the changelog generator", async () => {
+    await withCheckout(async (cwd) => {
       write(cwd, ".git/local-excludes", ".env\n");
-      git(cwd, "config", "extensions.worktreeConfig", "true");
-      git(
+      await git(cwd, "config", "extensions.worktreeConfig", "true");
+      await git(
         cwd,
         "config",
         "--worktree",
@@ -380,7 +391,7 @@ exec "$FIXTURE_COMMAND" "$@"
       );
       write(cwd, ".env", "GITHUB_SERVER_URL=https://fixture.invalid\n");
 
-      const env = withCommand(
+      const env = await withCommand(
         cwd,
         "vp",
         `
@@ -391,16 +402,18 @@ exec "$FIXTURE_COMMAND" "$@"
 `
       );
 
-      expect(version(cwd, { ...env, GITHUB_SERVER_URL: "" }).status).toBe(0);
+      await expect(
+        version(cwd, { ...env, GITHUB_SERVER_URL: "" })
+      ).resolves.toMatchObject({ status: 0 });
       expect(read(cwd, ".env")).toBe(
         "GITHUB_SERVER_URL=https://fixture.invalid\n"
       );
     });
   }, 30_000);
 
-  it("restores generated paths after patch transfer fails", () => {
-    withCheckout((cwd) => {
-      const env = withCommand(
+  it("restores generated paths after patch transfer fails", async () => {
+    await withCheckout(async (cwd) => {
+      const env = await withCommand(
         cwd,
         "git",
         `
@@ -412,16 +425,16 @@ exec "$FIXTURE_COMMAND" "$@"
 `
       );
 
-      const result = version(cwd, env);
+      const result = await version(cwd, env);
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("git apply --whitespace=nowarn");
-      expect(git(cwd, "status", "--porcelain")).toBe("");
+      await expect(git(cwd, "status", "--porcelain")).resolves.toBe("");
     });
   }, 30_000);
 
-  it("preserves a caller edit during failed patch transfer", () => {
-    withCheckout((cwd) => {
-      const env = withCommand(
+  it("preserves a caller edit during failed patch transfer", async () => {
+    await withCheckout(async (cwd) => {
+      const env = await withCommand(
         cwd,
         "git",
         `
@@ -435,10 +448,10 @@ exec "$FIXTURE_COMMAND" "$@"
 `
       );
 
-      const result = version(cwd, env);
+      const result = await version(cwd, env);
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("Git could not restore the checkout");
-      expect(git(cwd, "status", "--porcelain")).toBe(
+      await expect(git(cwd, "status", "--porcelain")).resolves.toBe(
         " M .changeset/release-fixture.md\n M CHANGELOG.md\n"
       );
       expect(read(cwd, "CHANGELOG.md")).toContain(
@@ -447,11 +460,11 @@ exec "$FIXTURE_COMMAND" "$@"
     });
   }, 30_000);
 
-  it("refuses a dirty tree before consuming Changesets", () => {
-    withCheckout((cwd) => {
+  it("refuses a dirty tree before consuming Changesets", async () => {
+    await withCheckout(async (cwd) => {
       write(cwd, "src/index.ts", "export const value = 2;\n");
       const before = read(cwd, ".intent/review-state.json");
-      const result = version(cwd);
+      const result = await version(cwd);
       expect(result.status).not.toBe(0);
       expect(result.stderr).toContain("clean working tree");
       expect(read(cwd, ".intent/review-state.json")).toBe(before);
@@ -459,29 +472,31 @@ exec "$FIXTURE_COMMAND" "$@"
     });
   }, 30_000);
 
-  it("records review reports larger than the CLI pipe buffer", () => {
-    withCheckout((cwd) => {
+  it("records review reports larger than the CLI pipe buffer", async () => {
+    await withCheckout(async (cwd) => {
       for (let index = 0; index < 450; index += 1) {
         write(cwd, `src/value-${index}.ts`, "export const value = 1;\n");
       }
 
-      commit(cwd);
-      recordUnchangedReview(
+      await commit(cwd);
+      await recordUnchangedReview(
         cwd,
         "The additional fixture modules export the same constant; guidance and planning still cover the fixture task."
       );
-      run(cwd, "vp", ["run", "version-packages"]);
-      expect(intent(cwd, "check", "--base", "main")).toContain(
+      await run(cwd, "vp", ["run", "version-packages"]);
+      await expect(intent(cwd, "check", "--base", "main")).resolves.toContain(
         "0 pending review item(s)"
       );
-      expect(intent(cwd, "check")).toContain("0 pending review item(s)");
+      await expect(intent(cwd, "check")).resolves.toContain(
+        "0 pending review item(s)"
+      );
     });
   }, 30_000);
 
   it.each(["package.json", "src/index.ts", "CHANGELOG.md"])(
     "refuses an unexpected generated edit to %s before recording outcomes",
-    (file) => {
-      withCheckout((cwd) => {
+    async (file) => {
+      await withCheckout(async (cwd) => {
         write(
           cwd,
           ".changeset/config.json",
@@ -511,17 +526,17 @@ export default {
 };
 `
         );
-        run(cwd, "vp", ["fmt"]);
-        commit(cwd);
-        recordUnchangedReview(
+        await run(cwd, "vp", ["fmt"]);
+        await commit(cwd);
+        await recordUnchangedReview(
           cwd,
           "The fixture changelog injects an edit to test the release guard; consumer guidance is unchanged."
         );
         const before = read(cwd, ".intent/review-state.json");
-        const result = version(cwd);
+        const result = await version(cwd);
         expect(result.status).not.toBe(0);
         expect(read(cwd, ".intent/review-state.json")).toBe(before);
-        expect(git(cwd, "status", "--porcelain")).toBe("");
+        await expect(git(cwd, "status", "--porcelain")).resolves.toBe("");
         expect(result.stderr).toMatch(
           /Only the root package version|Unexpected versioning change|preserve existing changelog/u
         );
@@ -530,8 +545,8 @@ export default {
     30_000
   );
 
-  it("ignores temporary node_modules links when .gitignore uses a trailing slash", () => {
-    withCheckout((cwd) => {
+  it("ignores temporary node_modules links when .gitignore uses a trailing slash", async () => {
+    await withCheckout(async (cwd) => {
       const nodeModules = nodePath.join(cwd, "node_modules");
       rmSync(nodeModules, { force: true });
       mkdirSync(nodeModules);
@@ -550,23 +565,25 @@ export default {
       }
 
       write(cwd, ".gitignore", "node_modules/\n.vite/\n");
-      commit(cwd);
-      recordUnchangedReview(
+      await commit(cwd);
+      await recordUnchangedReview(
         cwd,
         "Trailing-slash .gitignore matches repository layout; consumer guidance is unchanged."
       );
 
-      const result = version(cwd);
+      const result = await version(cwd);
       expect(result.status).toBe(0);
       expect(JSON.parse(read(cwd, "package.json"))).toMatchObject({
         version: "0.2.0",
       });
-      expect(intent(cwd, "check")).toContain("0 pending review item(s)");
+      await expect(intent(cwd, "check")).resolves.toContain(
+        "0 pending review item(s)"
+      );
     });
   }, 30_000);
 
-  it("rejects unexpected untracked files created during versioning", () => {
-    withCheckout((cwd) => {
+  it("rejects unexpected untracked files created during versioning", async () => {
+    await withCheckout(async (cwd) => {
       write(
         cwd,
         ".changeset/config.json",
@@ -589,19 +606,19 @@ export default {
 };
 `
       );
-      run(cwd, "vp", ["fmt"]);
-      commit(cwd);
-      recordUnchangedReview(
+      await run(cwd, "vp", ["fmt"]);
+      await commit(cwd);
+      await recordUnchangedReview(
         cwd,
         "The fixture changelog creates an untracked file to test the release guard; consumer guidance is unchanged."
       );
 
-      const result = version(cwd);
+      const result = await version(cwd);
       expect(result.status).not.toBe(0);
       expect(result.stderr).toContain(
         "Versioning created unexpected untracked files: unexpected-release-artifact.txt."
       );
-      expect(git(cwd, "status", "--porcelain")).toBe("");
+      await expect(git(cwd, "status", "--porcelain")).resolves.toBe("");
     });
   }, 30_000);
 });

@@ -109,20 +109,16 @@ const check = (
   input = "",
   response: GitHubResponse = [pullRequestPage([])]
 ) =>
-  spawnSync(
-    process.execPath,
-    ["--import", import.meta.resolve("tsx"), script, ...args],
-    {
-      cwd,
-      input,
-      encoding: "utf-8",
-      env: {
-        ...fixtureCommandEnvironment(cwd),
-        GH_ARGS: path.join(cwd, ".git/gh-args"),
-        GH_RESPONSE: JSON.stringify(response),
-      },
-    }
-  );
+  spawnSync(process.execPath, [script, ...args], {
+    cwd,
+    input,
+    encoding: "utf-8",
+    env: {
+      ...fixtureCommandEnvironment(cwd),
+      GH_ARGS: path.join(cwd, ".git/gh-args"),
+      GH_RESPONSE: JSON.stringify(response),
+    },
+  });
 
 const push = (
   cwd: string,

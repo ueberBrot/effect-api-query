@@ -34,7 +34,9 @@ Before exploring the codebase, read [the domain documentation guide](docs/agents
 
 ## Quality gate
 
-- While iterating, run `vp run test:changed`.
+- While iterating, run `vp run test:changed`. It selects tests by the files they loaded in their last run, so its first run covers the whole suite.
+- After editing `scripts/`, `.vite-hooks/`, or `.github/`, run `vp test run tests/tooling`. Those tests execute the files instead of loading them, so `test:changed` cannot select them.
+- Keep new test files isolated. Add one to `sharedWorkerTests` in `vite.config.ts` only after it passes `--detectAsyncLeaks` and shuffled runs with `--no-isolate --maxWorkers=1`.
 - At the end of a turn, hooks run `vp run check --fix` and `semguard`, and return the errors to fix.
 - Before finishing a code change, run `vp run quality` and report its result. It covers formatting, lint, types, Fallow, semguard, the specs, all Vitest tests, and the framework consumers.
 - For a change to an example application, also run `vp run e2e:chromium`. For a change to published types or peer ranges, also run `vp run effect-compatibility`.
