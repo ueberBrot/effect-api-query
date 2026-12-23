@@ -10,6 +10,7 @@ import ultraciteTanstack from "ultracite/oxlint/tanstack";
 import ultraciteVitest from "ultracite/oxlint/vitest";
 import { defineConfig } from "vite-plus";
 import type { OxlintConfig } from "vite-plus/lint";
+import { configDefaults } from "vite-plus/test/config";
 
 import { compilerExecutable, currentCompiler } from "./scripts/compiler.mts";
 import tsconfig from "./tsconfig.json" with { type: "json" };
@@ -41,6 +42,66 @@ const unstableApiFiles = tsconfig.compilerOptions.plugins
   .flatMap((override) => override.include);
 
 const testFiles = ["tests/**/*.test.{ts,tsx}", "examples/**/*.test.{ts,tsx}"];
+
+const sharedWorkerTests = [
+  "tests/core/cache-recipes.test.ts",
+  "tests/core/configure-utils-composition.test.ts",
+  "tests/core/configure-utils.test.ts",
+  "tests/core/contract-hydration.test.ts",
+  "tests/core/contract-reuse.test.ts",
+  "tests/core/decoded-sharing.test.ts",
+  "tests/core/hydration-snapshot.test.ts",
+  "tests/core/integrated-workflows.test.ts",
+  "tests/core/interceptor.test.ts",
+  "tests/core/layer-rebuild-conformance.test.ts",
+  "tests/core/layer-setup.test.ts",
+  "tests/core/lazy-leaves-and-unified-keys.test.ts",
+  "tests/core/policy.test.ts",
+  "tests/core/query-descriptor.test.ts",
+  "tests/core/query-effects.test.ts",
+  "tests/core/query-events.test.ts",
+  "tests/core/query-owner-conformance.test.ts",
+  "tests/core/query-owner.test.ts",
+  "tests/core/query-prefix-index.test.ts",
+  "tests/core/query-usability.test.ts",
+  "tests/core/reactivity-invalidation.test.ts",
+  "tests/core/schema-structural-sharing-prototypes.test.ts",
+  "tests/core/stream-history.test.ts",
+  "tests/core/stream-policies.test.ts",
+  "tests/core/stream-publication-deadline.test.ts",
+  "tests/core/stream-publication-live-coalescing.test.ts",
+  "tests/core/stream-publication-scope.test.ts",
+  "tests/core/stream-publication.test.ts",
+  "tests/core/stream-recovery.test.ts",
+  "tests/core/stream-refetch-conformance.test.ts",
+  "tests/core/streamed-query-stale-time.test.ts",
+  "tests/http/cached-views.test.ts",
+  "tests/http/live-query.test.ts",
+  "tests/http/metadata-options.test.ts",
+  "tests/http/ndjson-query.test.ts",
+  "tests/http/query-options.test.ts",
+  "tests/http/semantic-keys.test.ts",
+  "tests/http/structural-sharing.test.ts",
+  "tests/http/transport-cancellation.test.ts",
+  "tests/rpc/create-utils-configuration.test.ts",
+  "tests/rpc/create-utils-execution.test.ts",
+  "tests/rpc/create-utils-keys.test.ts",
+  "tests/rpc/create-utils-request-options.test.ts",
+  "tests/rpc/create-utils-stream-cache.test.ts",
+  "tests/rpc/create-utils-stream-publication.test.ts",
+  "tests/rpc/create-utils-structural-sharing.test.ts",
+  "tests/rpc/create-utils.test.ts",
+];
+
+const globalPatches = [
+  "doMock",
+  "mock",
+  "setSystemTime",
+  "spyOn",
+  "stubEnv",
+  "stubGlobal",
+  "useFakeTimers",
+];
 
 const effectTestBlocks = [
   "it.effect",
@@ -285,6 +346,20 @@ export default defineConfig({
         rules: ultraciteShadcn.rules ?? {},
       },
       {
+        files: sharedWorkerTests,
+        rules: {
+          "eslint/no-restricted-properties": [
+            "error",
+            ...globalPatches.map((property) => ({
+              object: "vi",
+              property,
+              message:
+                "This file shares a worker with other test files. Remove it from sharedWorkerTests in vite.config.ts first.",
+            })),
+          ],
+        },
+      },
+      {
         files: unstableApiFiles,
         rules: { "effecttsgo/unstable-api-usage": "off" },
       },
@@ -296,8 +371,25 @@ export default defineConfig({
   },
   test: {
     fileParallelism: true,
-    include: testFiles,
     passWithNoTests: true,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "isolated",
+          include: testFiles,
+          exclude: [...configDefaults.exclude, ...sharedWorkerTests],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "shared-worker",
+          include: sharedWorkerTests,
+          isolate: false,
+        },
+      },
+    ],
     setupFiles: ["tests/setup/arbitrary-seed.ts"],
   },
   pack: {
@@ -366,7 +458,7 @@ export default defineConfig({
         },
       },
       "repository-check": {
-        command: "node --import tsx scripts/check-workflow.mts",
+        command: "node scripts/check-workflow.mts",
         cache: false,
       },
       "deepsec:scan": {
@@ -397,7 +489,7 @@ export default defineConfig({
         cache: false,
       },
       "toolchain-check": {
-        command: "node --import tsx scripts/check-toolchain.mts",
+        command: "node scripts/check-toolchain.mts",
         cache: false,
       },
       "effect-check": {
@@ -448,41 +540,43 @@ export default defineConfig({
         },
       },
       "test:changed": {
-        command: "vp test run --changed",
+        command: "vp test run --since-last-run",
         dependsOn: ["pack"],
         cache: false,
       },
       "construction-baseline": {
-        command: "tsx scripts/measure-construction.mts",
+        command:
+          "node --import vite-plus/register scripts/measure-construction.mts",
         cache: false,
       },
       "framework-types": {
-        command: "node --import tsx scripts/check-framework-consumers.mts",
+        command: "node scripts/check-framework-consumers.mts",
         dependsOn: ["pack"],
         cache: false,
       },
       "effect-compatibility": {
-        command: "node --import tsx scripts/check-effect-compatibility.mts",
+        command: "node scripts/check-effect-compatibility.mts",
         dependsOn: ["pack"],
         cache: false,
       },
       "type-baseline": {
-        command: "node --import tsx scripts/measure-types.mts",
+        command: "node scripts/measure-types.mts",
         dependsOn: ["pack"],
         cache: false,
       },
       "bundle-baseline": {
-        command: "node --import tsx scripts/measure-bundles.mts",
+        command: "node scripts/measure-bundles.mts",
         dependsOn: ["pack"],
         cache: false,
       },
       "stream-baseline": {
-        command: "node --import tsx scripts/measure-streams.mts",
+        command: "node scripts/measure-streams.mts",
         dependsOn: ["pack"],
         cache: false,
       },
       "sharing-baseline": {
-        command: "node --import tsx scripts/measure-structural-sharing.mts",
+        command:
+          "node --import vite-plus/register scripts/measure-structural-sharing.mts",
         cache: false,
       },
       "api-types": {

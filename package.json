@@ -93,7 +93,6 @@
     "react-dom": "catalog:",
     "semguard": "0.8.0",
     "spock-cli": "0.18.0",
-    "tsx": "catalog:",
     "typescript": "catalog:",
     "typescript-5.9": "npm:typescript@5.9.3",
     "ultracite": "8.3.1",

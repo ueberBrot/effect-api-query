@@ -1,4 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   mkdtempSync,
   readFileSync,
@@ -8,6 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
+import { text } from "node:stream/consumers";
 
 const repositoryVariables = new Set(
   execFileSync("git", ["rev-parse", "--local-env-vars"], {
@@ -26,9 +28,30 @@ export const fixtureGitEnvironment = () =>
 
 const repository = nodePath.resolve(import.meta.dirname, "../..");
 
-const configureIdentity = (git: GitSandbox["git"], cwd: string) => {
-  git(cwd, "config", "user.name", "Fixture");
-  git(cwd, "config", "user.email", "fixture@example.invalid");
+export const attempt = async (
+  cwd: string,
+  command: string,
+  args: readonly string[],
+  env: NodeJS.ProcessEnv
+) => {
+  const child = spawn(command, args, {
+    cwd,
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+  const [stdout, stderr] = await Promise.all([
+    text(child.stdout),
+    text(child.stderr),
+    once(child, "close"),
+  ]);
+
+  return { status: child.exitCode, stdout, stderr };
+};
+
+const configureIdentity = async (git: GitSandbox["git"], cwd: string) => {
+  await git(cwd, "config", "user.name", "Fixture");
+  await git(cwd, "config", "user.email", "fixture@example.invalid");
 };
 
 const linkNodeModules = (cwd: string) => {
@@ -48,13 +71,19 @@ const read = (cwd: string, file: string) =>
 export interface GitSandbox {
   readonly repository: string;
   readonly fixture: string;
-  readonly run: (cwd: string, command: string, args: string[]) => string;
-  readonly git: (cwd: string, ...args: string[]) => string;
+  readonly run: (
+    cwd: string,
+    command: string,
+    args: string[]
+  ) => Promise<string>;
+  readonly git: (cwd: string, ...args: string[]) => Promise<string>;
   readonly read: (cwd: string, file: string) => string;
   readonly write: (cwd: string, file: string, content: string) => void;
-  readonly commit: (cwd: string) => void;
-  readonly init: () => void;
-  readonly withCheckout: (test: (cwd: string) => void) => void;
+  readonly commit: (cwd: string) => Promise<void>;
+  readonly init: () => Promise<void>;
+  readonly withCheckout: (
+    test: (cwd: string) => Promise<void>
+  ) => Promise<void>;
   readonly dispose: () => void;
 }
 
@@ -64,15 +93,20 @@ export const makeGitSandbox = (
 ): GitSandbox => {
   const fixture = mkdtempSync(nodePath.join(tmpdir(), `${name}-`));
 
-  const run = (cwd: string, command: string, args: string[]) =>
-    execFileSync(command, args, {
-      cwd,
-      env,
-      encoding: "utf-8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+  const run = async (cwd: string, command: string, args: string[]) => {
+    const { status, stdout, stderr } = await attempt(cwd, command, args, env);
 
-  const git = (cwd: string, ...args: string[]) => run(cwd, "git", args);
+    if (status !== 0) {
+      throw new Error(
+        `${command} ${args.join(" ")} failed (${status}).\n${stdout}${stderr}`
+      );
+    }
+
+    return stdout;
+  };
+
+  const git = async (cwd: string, ...args: string[]) =>
+    await run(cwd, "git", args);
 
   return {
     repository,
@@ -81,24 +115,31 @@ export const makeGitSandbox = (
     git,
     read,
     write,
-    commit: (cwd) => {
-      git(cwd, "add", ".");
-      git(cwd, "-c", "core.hooksPath=/dev/null", "commit", "-m", "Fixture");
+    commit: async (cwd) => {
+      await git(cwd, "add", ".");
+      await git(
+        cwd,
+        "-c",
+        "core.hooksPath=/dev/null",
+        "commit",
+        "-m",
+        "Fixture"
+      );
     },
-    init: () => {
-      git(fixture, "init", "--initial-branch=main");
-      configureIdentity(git, fixture);
+    init: async () => {
+      await git(fixture, "init", "--initial-branch=main");
+      await configureIdentity(git, fixture);
       linkNodeModules(fixture);
       write(fixture, ".gitignore", "node_modules\n.vite\n");
     },
-    withCheckout: (test) => {
+    withCheckout: async (test) => {
       const cwd = mkdtempSync(nodePath.join(tmpdir(), `${name}-case-`));
 
       try {
-        git(cwd, "clone", "--shared", fixture, ".");
-        configureIdentity(git, cwd);
+        await git(cwd, "clone", "--shared", fixture, ".");
+        await configureIdentity(git, cwd);
         linkNodeModules(cwd);
-        test(cwd);
+        await test(cwd);
       } finally {
         rmSync(cwd, { recursive: true, force: true });
       }
