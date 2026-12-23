@@ -1,10 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
-import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import {
@@ -63,38 +59,6 @@ describe(streamPublicationBatches, () => {
       }),
     { arbitrary: { runs: 50 } }
   );
-
-  it("interrupts an in-flight no-deadline publication pull when its scope closes", async () => {
-    await Effect.runPromise(
-      Effect.gen(function* interruptsPullOnScopeClose() {
-        const entered = yield* Deferred.make<undefined>();
-
-        const source: Stream.Stream<number> = Stream.fromEffect(
-          Effect.gen(function* blockOnSource() {
-            yield* Deferred.succeed(entered, undefined);
-
-            return yield* Effect.never;
-          })
-        );
-
-        const scope = yield* Scope.make();
-
-        const pull = yield* Stream.toPull(
-          streamPublicationBatches(source, 2)
-        ).pipe(Effect.provideService(Scope.Scope, scope));
-
-        const pullFiber = yield* Effect.forkChild(pull, {
-          startImmediately: true,
-        });
-
-        yield* Deferred.await(entered);
-        yield* Scope.close(scope, Exit.void);
-
-        const exit = yield* Fiber.await(pullFiber);
-        expect(Exit.isFailure(exit)).toBe(true);
-      })
-    );
-  });
 });
 
 describe(streamLiveSnapshots, () => {

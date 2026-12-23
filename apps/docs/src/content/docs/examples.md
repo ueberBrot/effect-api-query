@@ -3,7 +3,7 @@ title: Executable Examples
 description: Run the repository's React Query and TanStack Start applications.
 ---
 
-Run Vite React for a browser app with a separate API server. Run TanStack Start for server rendering and hydration. Both use the same RPC and HTTP contracts and handlers. The RPC routes reject bodies larger than 1 MiB with HTTP 413.
+Run Vite React for a browser app with a separate API server. Run TanStack Start for server rendering and hydration. Both use the same RPC and HTTP contracts and handlers. The RPC routes accept a request body of up to 1 MiB, a batch of up to 16 messages, and up to 1 MiB of response JSON. They reject anything larger with HTTP 413.
 
 | Example | Demonstrates | API host | Application URL |
 | --- | --- | --- | --- |

@@ -620,39 +620,34 @@ it.live(
             streamBufferSize: 16,
           }).pipe(Stream.runCollect, Effect.exit);
 
-          const options =
-            view === "streamed"
-              ? rpc.values.watch.streamedOptions({
-                  maxChunks: "unbounded",
-                  input,
-                  rpcOptions: { streamBufferSize: 16 },
-                })
-              : rpc.values.watch.liveOptions({
-                  input,
-                  rpcOptions: { streamBufferSize: 16 },
-                });
+          const rpcOptions = { streamBufferSize: 16 };
+
+          const streamedOptions = rpc.values.watch.streamedOptions({
+            maxChunks: "unbounded",
+            input,
+            rpcOptions,
+          });
+
+          const liveOptions = rpc.values.watch.liveOptions({
+            input,
+            rpcOptions,
+          });
 
           const generatedStream = yield* Effect.promise(
             async () =>
               await settle(
                 view === "streamed"
-                  ? queryClient.query(
-                      rpc.values.watch.streamedOptions({
-                        maxChunks: "unbounded",
-                        input,
-                        rpcOptions: { streamBufferSize: 16 },
-                      })
-                    )
-                  : queryClient.query(
-                      rpc.values.watch.liveOptions({
-                        input,
-                        rpcOptions: { streamBufferSize: 16 },
-                      })
-                    )
+                  ? queryClient.query(streamedOptions)
+                  : queryClient.query(liveOptions)
               )
           );
 
-          const state = queryClient.getQueryState(options.queryKey);
+          const state = queryClient.getQueryState(
+            view === "streamed"
+              ? streamedOptions.queryKey
+              : liveOptions.queryKey
+          );
+
           streams.push({
             failure: describeRpcFailure(generatedStream, nativeStream),
             cachedError:

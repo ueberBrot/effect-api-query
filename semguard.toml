@@ -1,0 +1,77 @@
+[files]
+exclude = [
+  ".agents/skills/**",
+  ".claude/**",
+  ".intent/**",
+  "**/*.gen.*",
+  "pnpm-lock.yaml",
+]
+
+[rules]
+packs = [
+  "typescript",
+  "structure",
+  "spock",
+  "json",
+  "yaml",
+  "toml",
+  "bash",
+  "datalog",
+]
+# Rules that the packs only warn about or leave off. `semguard check` passes with
+# warnings, so list a rule here to make it fail the check.
+deny = [
+  "bash/comment-ai-vocabulary",
+  "bash/comment-em-dash",
+  "bash/missing-errexit",
+  "bash/no-eval",
+  "bash/no-sudo-in-script",
+  "bash/unquoted-single-bracket-test",
+  "datalog/comment-ai-vocabulary",
+  "datalog/comment-em-dash",
+  "json/no-deep-nesting",
+  "json/no-http-url",
+  "spock/comment-ai-vocabulary",
+  "spock/comment-em-dash",
+  "toml/comment-ai-vocabulary",
+  "toml/comment-em-dash",
+  "toml/no-deep-inline-table",
+  "typescript/comment-ai-vocabulary",
+  "typescript/comment-em-dash",
+  "yaml/comment-ai-vocabulary",
+  "yaml/comment-em-dash",
+  "yaml/gha-unpinned-action",
+  "yaml/no-deep-nesting",
+]
+off = [
+  # oxlint checks these with type information, and its suppressions apply there.
+  "typescript/no-as-cast",
+  "typescript/no-await-in-loop",
+  "typescript/no-explicit-any",
+  "typescript/no-json-roundtrip-clone",
+  "typescript/sort-has-comparator",
+  # 126 suppressions name only their rule. The same few rules repeat, so a reason on each
+  # would repeat too.
+  "typescript/lint-disable-says-why",
+  # Effect.gen inside a handler inside Layer.effect nests three functions by design.
+  "typescript/nested-closures",
+  # Our own scripts/lib is not a package.
+  "typescript/no-deep-package-imports",
+  # These flag socket timeouts and the forced exit of a test server, not waits.
+  # The rule sleep-free-tests covers real waits.
+  "typescript/no-sleep-in-tests",
+  # Example hosts and fixed OIDC and SLSA identifiers.
+  "typescript/no-hardcoded-urls",
+  # They flag the top-level error handlers of the example hosts and of a script.
+  "typescript/catch-log-and-continue",
+  # fallow reports runtime cycles. The rest are type imports between recursive types.
+  "structure/no-module-cycles",
+  # The rule published-imports covers the package. Benchmarks in scripts/ reuse fixtures.
+  "structure/no-test-code-in-production",
+  # fallow scores size and complexity.
+  "structure/large-types",
+  "structure/long-files",
+  "structure/wide-modules",
+  # It flags application-policy.ts and performance/common.mts by name.
+  "structure/utils-dumping-ground",
+]

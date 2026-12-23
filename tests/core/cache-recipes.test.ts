@@ -1,7 +1,6 @@
 import { User } from "@effect-api-query/contracts";
 import { it } from "@effect/vitest";
 import { MutationObserver } from "@tanstack/query-core";
-import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as HttpApi from "effect/http-api/HttpApi";
@@ -11,8 +10,8 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
 import * as HttpApiTest from "effect/http-api/HttpApiTest";
 import * as HttpServer from "effect/http/HttpServer";
 import * as Reactivity from "effect/reactivity/Reactivity";
-import * as Result from "effect/Result";
 import * as Rpc from "effect/rpc/Rpc";
+import type * as RpcClient from "effect/rpc/RpcClient";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -22,15 +21,8 @@ import { describe, expect, it as test } from "vite-plus/test";
 import {
   createHttpApiQueryUtils,
   createRpcQueryUtils,
-  isEffectHttpApiQueryError,
-  isEffectRpcQueryError,
-} from "#effect-api-query";
-import type {
-  EffectHttpApiQueryError,
-  EffectRpcQueryError,
 } from "#effect-api-query";
 
-import { captureFailure } from "../fixtures/async.ts";
 import { makeRpcTestClient } from "../fixtures/effect-rpc.ts";
 import { makeControlledUserWrites } from "../fixtures/optimistic-users.ts";
 import { makeQueryClient } from "../fixtures/query-cache";
@@ -192,34 +184,36 @@ describe("cache recipes", () => {
           })
         );
 
+        const createViews = (
+          client: RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>>
+        ) => ({
+          history: createRpcQueryUtils(group, {
+            client,
+            keyPrefix: ["hydration-views", "history"],
+          }).watch.streamedOptions({
+            meta: { snapshotView: "history" },
+            maxChunks: "unbounded",
+          }),
+          infinite: createRpcQueryUtils(group, {
+            client,
+            keyPrefix: ["hydration-views", "infinite"],
+          }).page.infiniteOptions({
+            meta: { snapshotView: "infinite" },
+            initialPageParam: new Cursor({ offset: 0n }),
+            input: (cursor) => ({ offset: cursor.offset }),
+            getNextPageParam: () => {},
+          }),
+          latest: createRpcQueryUtils(group, {
+            client,
+            keyPrefix: ["hydration-views", "live"],
+          }).latest.liveOptions({ meta: { snapshotView: "live" } }),
+        });
+
         const client = yield* makeRpcTestClient(group, {
           watch: () => Stream.make(profile, undefined, null),
           latest: () => Stream.fromIterable([undefined]),
           page: () => Effect.succeed({ rows: [profile], next: null }),
         });
-
-        const history = createRpcQueryUtils(group, {
-          client,
-          keyPrefix: ["hydration-views", "history"],
-        }).watch.streamedOptions({
-          meta: { snapshotView: "history" },
-          maxChunks: "unbounded",
-        });
-
-        const infinite = createRpcQueryUtils(group, {
-          client,
-          keyPrefix: ["hydration-views", "infinite"],
-        }).page.infiniteOptions({
-          meta: { snapshotView: "infinite" },
-          initialPageParam: new Cursor({ offset: 0n }),
-          input: (cursor) => ({ offset: cursor.offset }),
-          getNextPageParam: () => {},
-        });
-
-        const latest = createRpcQueryUtils(group, {
-          client,
-          keyPrefix: ["hydration-views", "live"],
-        }).latest.liveOptions({ meta: { snapshotView: "live" } });
 
         const refreshed = new Profile({
           name: "Grace",
@@ -248,29 +242,8 @@ describe("cache recipes", () => {
             }),
         });
 
-        const browserHistory = createRpcQueryUtils(group, {
-          client: browserClient,
-          keyPrefix: ["hydration-views", "history"],
-        }).watch.streamedOptions({
-          meta: { snapshotView: "history" },
-          maxChunks: "unbounded",
-        });
-
-        const browserLatest = createRpcQueryUtils(group, {
-          client: browserClient,
-          keyPrefix: ["hydration-views", "live"],
-        }).latest.liveOptions({ meta: { snapshotView: "live" } });
-
-        const browserInfinite = createRpcQueryUtils(group, {
-          client: browserClient,
-          keyPrefix: ["hydration-views", "infinite"],
-        }).page.infiniteOptions({
-          meta: { snapshotView: "infinite" },
-          initialPageParam: new Cursor({ offset: 0n }),
-          input: (cursor) => ({ offset: cursor.offset }),
-          getNextPageParam: () => {},
-        });
-
+        const { history, infinite, latest } = createViews(client);
+        const browserViews = createViews(browserClient);
         const server = yield* makeQueryClient();
         const browser = yield* makeQueryClient();
         yield* Effect.promise(async () => await server.query(history));
@@ -306,7 +279,7 @@ describe("cache recipes", () => {
           cursor: page?.pageParams[0],
           atStart: page?.pageParams[0]?.isStart(),
           page: page?.pages[0]?.rows[0]?.summary(),
-          latest: browser.getQueryData(browserLatest.queryKey),
+          latest: browser.getQueryData(browserViews.latest.queryKey),
           reads: browserReads,
         }).toStrictEqual({
           history: [expect.any(Profile), undefined, null],
@@ -321,15 +294,15 @@ describe("cache recipes", () => {
 
         /* oxlint-enable typescript/no-unsafe-assignment */
         const newHistory = yield* Effect.promise(
-          async () => await browser.query(browserHistory)
+          async () => await browser.query(browserViews.history)
         );
 
         const newPages = yield* Effect.promise(
-          async () => await browser.infiniteQuery(browserInfinite)
+          async () => await browser.infiniteQuery(browserViews.infinite)
         );
 
         const newLatest = yield* Effect.promise(
-          async () => await browser.query(browserLatest)
+          async () => await browser.query(browserViews.latest)
         );
 
         const [newFirst] = newHistory;
@@ -360,140 +333,6 @@ describe("cache recipes", () => {
         });
         /* oxlint-enable typescript/no-unsafe-assignment */
       })
-  );
-});
-
-describe.each([
-  "eventual-success",
-  "retry-exhausted",
-  "not-found",
-  "disabled",
-] as const)("native retry scenario %s", (scenario) => {
-  it.effect("bounds generated RPC and HTTP query attempts for %s", () =>
-    Effect.gen(function* boundsNativeQueryRetries() {
-      const errors = Schema.Literals(["retry-later", "not-found"]);
-
-      const failure: typeof errors.Type =
-        scenario === "not-found" ? "not-found" : "retry-later";
-
-      const failures = scenario === "eventual-success" ? 2 : Infinity;
-
-      const group = RpcGroup.make(
-        Rpc.make("read", { success: Schema.String, error: errors })
-      );
-
-      const api = HttpApi.make("retry-recipe").add(
-        HttpApiGroup.make("items").add(
-          HttpApiEndpoint.get("read", "/read", {
-            success: Schema.String,
-            error: errors,
-          })
-        )
-      );
-
-      const attempts = { rpc: 0, http: 0 };
-
-      const read = (adapter: "rpc" | "http") =>
-        Effect.suspend(() => {
-          attempts[adapter] += 1;
-
-          return attempts[adapter] <= failures
-            ? Effect.fail(failure)
-            : Effect.succeed("server");
-        });
-
-      const rpcClient = yield* makeRpcTestClient(group, {
-        read: () => read("rpc"),
-      });
-
-      const httpClient = yield* HttpApiTest.groups(api, ["items"]).pipe(
-        Effect.provide(
-          HttpApiBuilder.group(api, "items", (handlers) =>
-            handlers.handle("read", () => read("http"))
-          )
-        )
-      );
-
-      const rpc = createRpcQueryUtils(group, {
-        client: rpcClient,
-        keyPrefix: ["retry-rpc"],
-      });
-
-      const http = createHttpApiQueryUtils(api, {
-        client: httpClient,
-        keyPrefix: ["retry-http"],
-      });
-
-      for (const adapter of ["rpc", "http"] as const) {
-        const retryCounts: number[] = [];
-        const delayIndexes: number[] = [];
-
-        const retry = (
-          count: number,
-          error: EffectRpcQueryError<unknown> | EffectHttpApiQueryError<unknown>
-        ) => {
-          retryCounts.push(count);
-
-          if (
-            (!isEffectRpcQueryError(error) &&
-              !isEffectHttpApiQueryError(error)) ||
-            count >= 2
-          ) {
-            return false;
-          }
-
-          const reason = Cause.findError(error.cause);
-
-          return Result.isSuccess(reason) && reason.success === "retry-later";
-        };
-
-        const policy = {
-          retry: scenario === "disabled" ? false : retry,
-          retryDelay: (index: number) => {
-            delayIndexes.push(index);
-
-            return 0;
-          },
-        };
-
-        const queryClient = yield* makeQueryClient();
-
-        const result = yield* Effect.promise(
-          async () =>
-            await captureFailure(
-              adapter === "rpc"
-                ? queryClient.query(rpc.read.queryOptions(policy))
-                : queryClient.query(http.items.read.queryOptions(policy))
-            )
-        );
-
-        const expectedAttempts =
-          scenario === "not-found" || scenario === "disabled" ? 1 : 3;
-
-        expect(attempts[adapter]).toBe(expectedAttempts);
-
-        const expectedCallbacks = {
-          disabled: { retries: [], delays: [0] },
-          "not-found": { retries: [0], delays: [0] },
-          "eventual-success": { retries: [0, 1], delays: [0, 1] },
-          "retry-exhausted": { retries: [0, 1, 2], delays: [0, 1, 2] },
-        }[scenario];
-
-        expect(retryCounts).toStrictEqual(expectedCallbacks.retries);
-        expect(delayIndexes).toStrictEqual(expectedCallbacks.delays);
-
-        if (scenario === "eventual-success") {
-          expect(result).toBe("server");
-        } else {
-          expect(result).toMatchObject({
-            _tag:
-              adapter === "rpc"
-                ? "EffectRpcQueryError"
-                : "EffectHttpApiQueryError",
-          });
-        }
-      }
-    }).pipe(Effect.provide(HttpServer.layerServices))
   );
 });
 

@@ -1,0 +1,298 @@
+// How Reactivity triggers become invalidation passes, and when a `flush` returns.
+//
+// ADR 0053 has the decisions. Triggers share the pass that a microtask starts. A pass runs until
+// its refetches settle, and another one can start meanwhile.
+
+type Flush;
+
+const PASSES: Int;
+// Only the bug models set these to false.
+const RECHECK: Bool;
+const WAKE_ON_CLOSE: Bool;
+const DROP_ON_CLOSE: Bool;
+const SIGNAL_WHEN_IDLE: Bool;
+
+type Pass = 0..PASSES;
+
+// The dispatcher sleeps until the microtask opens its latch.
+type Dispatcher =
+    | Asleep
+    | Scheduled
+    | Awake
+
+type Wait =
+    | Unstarted
+    | Checking
+    | Waiting
+    | Woken
+    | Returned
+
+struct Bridge {
+    queued: Bool,
+    dispatcher: Dispatcher,
+    started: 0..=PASSES,
+    running: Set<Pass>,
+    closed: Bool,
+    // Whether Reactivity still calls the bridge.
+    listening: Bool,
+    // The latch that wakes every waiting flush.
+    idle: Bool,
+    flushes: Map<Flush, Wait>,
+}
+
+impl Bridge {
+    action init() -> Bridge {
+        Bridge {
+            queued: false,
+            dispatcher: Asleep,
+            started: 0,
+            running: {},
+            closed: false,
+            listening: true,
+            idle: true,
+            flushes: {f -> Unstarted for f: Flush},
+        }
+    }
+
+    fn busy(self) -> Bool {
+        self.queued || self.running.len() > 0
+    }
+
+    action trigger(self) -> Bridge {
+        require !self.closed && self.started < PASSES;
+        Self {
+            ..self,
+            queued: true,
+            dispatcher: if self.queued { self.dispatcher } else { Scheduled },
+            idle: false,
+        }
+    }
+
+    action wake_dispatcher(self) -> Bridge {
+        require self.dispatcher == Scheduled;
+        Self {
+            ..self,
+            dispatcher: Awake,
+        }
+    }
+
+    // The microtask can find the queue empty after a close.
+    action dispatch(self) -> Bridge {
+        require self.dispatcher == Awake && self.queued;
+        Self {
+            ..self,
+            queued: false,
+            dispatcher: Asleep,
+            started: self.started + 1,
+            running: self.running | {self.started},
+        }
+    }
+
+    // Opens the latch when nothing is left to wait for.
+    fn signalled(self) -> Bridge {
+        if self.busy() && SIGNAL_WHEN_IDLE {
+            self
+        } else {
+            Self {
+                ..self,
+                idle: true,
+                flushes:
+                    {
+                        f -> if self.flushes[f] == Waiting {
+                            Woken
+                        } else {
+                            self.flushes[f]
+                        } for f: Flush
+                    },
+            }
+        }
+    }
+
+    action finish(self, p: Pass) -> Bridge {
+        require p in self.running;
+        let next = Self {
+            ..self,
+            running: self.running - {p},
+        };
+        next.signalled()
+    }
+
+    action close(self) -> Bridge {
+        require !self.closed;
+        let next = Self {
+            ..self,
+            closed: true,
+            listening: false,
+            queued: self.queued && !DROP_ON_CLOSE,
+        };
+        if WAKE_ON_CLOSE { next.signalled() } else { next }
+    }
+
+    action flush(self, f: Flush) -> Bridge {
+        require self.flushes[f] == Unstarted;
+        Self {
+            ..self,
+            flushes: self.flushes.update(f, Checking),
+        }
+    }
+
+    // A trigger can arrive between the wake-up and the flush that it wakes.
+    action wait(self, f: Flush) -> Bridge {
+        require self.flushes[f] == Checking || (RECHECK && self.flushes[f] == Woken);
+        require self.busy() && !self.idle;
+        Self {
+            ..self,
+            flushes: self.flushes.update(f, Waiting),
+        }
+    }
+
+    action return_flush(self, f: Flush) -> Bridge {
+        require self.flushes[f] in {Checking, Woken};
+        require !self.busy() || (!RECHECK && self.flushes[f] == Woken);
+        Self {
+            ..self,
+            flushes: self.flushes.update(f, Returned),
+        }
+    }
+
+    // Nothing is left to do, and nobody waits.
+    action rest(self) -> Bridge {
+        require !self.busy();
+        require all f: Flush {
+            self.flushes[f] in {Unstarted, Returned}
+        };
+        self
+    }
+
+    action next(self) -> Bridge {
+        any {
+            self.trigger(),
+            self.wake_dispatcher(),
+            self.dispatch(),
+            any p: Pass {
+                self.finish(p)
+            },
+            self.close(),
+            any f: Flush { self.flush(f), self.wait(f), self.return_flush(f) },
+            self.rest(),
+        }
+    }
+
+    fn queued_work_has_a_wake_up(self) -> Bool {
+        !self.queued || self.dispatcher != Asleep
+    }
+
+    fn a_waiting_flush_has_work_to_wait_for(self) -> Bool {
+        self.busy()
+        || all f: Flush {
+            self.flushes[f] != Waiting
+        }
+    }
+
+    // Otherwise a waiting flush would check in a busy loop.
+    fn the_latch_is_closed_while_busy(self) -> Bool {
+        !self.busy() || !self.idle
+    }
+
+    fn a_flush_returns_only_when_idle(self, next: Bridge) -> Bool {
+        !self.busy()
+        || all f: Flush {
+            next.flushes[f] == Returned ==> self.flushes[f] == Returned
+        }
+    }
+
+    fn a_closed_bridge_starts_no_pass(self, next: Bridge) -> Bool {
+        self.closed ==> next.started == self.started
+    }
+
+    fn queued_work_starts() -> Temporal {
+        leads_to(fn(s: Bridge) { s.queued }, fn(s: Bridge) { !s.queued })
+    }
+
+    fn every_flush_returns() -> Temporal {
+        all f: Flush {
+            leads_to(
+                fn(s: Bridge) {
+                    s.flushes[f] != Unstarted
+                },
+                fn(s: Bridge) {
+                    s.flushes[f] == Returned
+                },
+            )
+        }
+    }
+}
+
+model bridge {
+    type Flush = {first, second};
+    const PASSES = 3;
+    const RECHECK = true;
+    const WAKE_ON_CLOSE = true;
+    const DROP_ON_CLOSE = true;
+    const SIGNAL_WHEN_IDLE = true;
+    init = Bridge::init;
+    next = Bridge::next;
+    invariants = [
+        Bridge::queued_work_has_a_wake_up,
+        Bridge::a_waiting_flush_has_work_to_wait_for,
+        Bridge::the_latch_is_closed_while_busy,
+    ];
+    step_properties = [
+        Bridge::a_flush_returns_only_when_idle,
+        Bridge::a_closed_bridge_starts_no_pass,
+    ];
+    properties = [Bridge::every_flush_returns];
+    fairness = [
+        weakly_fair(fn(s: Bridge) { s.wake_dispatcher() }),
+        weakly_fair(fn(s: Bridge) { s.dispatch() }),
+        all p: Pass {
+            weakly_fair(fn(s: Bridge) { s.finish(p) })
+        },
+        all f: Flush {
+            weakly_fair(fn(s: Bridge) { any { s.wait(f), s.return_flush(f) } })
+        },
+    ];
+    hidden = [
+        Bridge::wake_dispatcher,
+        Bridge::wait,
+    ];
+    deadlock = false;
+}
+
+// A pass does not wait for the one before it.
+model a_stalled_refetch {
+    ..bridge;
+    properties = [Bridge::queued_work_starts];
+    fairness = [
+        weakly_fair(fn(s: Bridge) { s.wake_dispatcher() }),
+        weakly_fair(fn(s: Bridge) { s.dispatch() }),
+    ];
+}
+
+model bug_flush_trusts_the_wake_up {
+    ..bridge;
+    const RECHECK = false;
+    properties = [];
+    expect = step_property(Bridge::a_flush_returns_only_when_idle);
+}
+
+model bug_close_wakes_nobody {
+    ..bridge;
+    const WAKE_ON_CLOSE = false;
+    properties = [];
+    expect = invariant(Bridge::a_waiting_flush_has_work_to_wait_for);
+}
+
+model bug_close_keeps_queued_work {
+    ..bridge;
+    const DROP_ON_CLOSE = false;
+    properties = [];
+    expect = step_property(Bridge::a_closed_bridge_starts_no_pass);
+}
+
+model bug_every_pass_signals {
+    ..bridge;
+    const SIGNAL_WHEN_IDLE = false;
+    properties = [];
+    expect = invariant(Bridge::the_latch_is_closed_while_busy);
+}

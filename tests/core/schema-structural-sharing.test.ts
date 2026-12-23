@@ -24,6 +24,10 @@ const shareSnapshot = schemaStructuralSharing(Reading, {
   equivalence: equivalentReading,
 });
 
+const makeSharingClient = (
+  structuralSharing: ReturnType<typeof schemaStructuralSharing>
+) => new QueryClient({ defaultOptions: { queries: { structuralSharing } } });
+
 const rebuild = ({
   id,
   observedAt,
@@ -99,33 +103,6 @@ describe("Schema structural sharing", () => {
     }
   );
 
-  it("shares equivalent decoded records in native cached containers", () => {
-    const client = new QueryClient({
-      defaultOptions: {
-        queries: {
-          structuralSharing: schemaStructuralSharing(Reading, {
-            equivalence: Schema.toEquivalence(Reading),
-          }),
-        },
-      },
-    });
-
-    const key = ["readings"];
-    const first = { readings: [reading(1), reading(2)] };
-    client.setQueryData(key, first);
-    client.setQueryData(key, { readings: [reading(1), reading(2)] });
-    expect(client.getQueryData(key)).toBe(first);
-    const incoming = { readings: [reading(1), reading(3)] };
-    client.setQueryData(key, incoming);
-    const changed = client.getQueryData<typeof first>(key);
-    expect(changed?.readings[0]).toBe(first.readings[0]);
-    expect(changed?.readings[1]).toBe(incoming.readings[1]);
-    const all = { readings: [reading(4), reading(5)] };
-    client.setQueryData(key, all);
-    expect(client.getQueryData(key)).toBe(all);
-    client.clear();
-  });
-
   class StatefulReading extends Reading {
     #state = "first";
     static withState(state: string) {
@@ -150,9 +127,7 @@ describe("Schema structural sharing", () => {
         a.state() === b.state(),
     });
 
-    const client = new QueryClient({
-      defaultOptions: { queries: { structuralSharing: share } },
-    });
+    const client = makeSharingClient(share);
 
     const key = ["state"];
     const first = StatefulReading.withState("first");
@@ -167,15 +142,7 @@ describe("Schema structural sharing", () => {
   });
 
   it("unsupported and invalid atoms pass through without encoded comparison", () => {
-    const client = new QueryClient({
-      defaultOptions: {
-        queries: {
-          structuralSharing: schemaStructuralSharing(Reading, {
-            equivalence: Schema.toEquivalence(Reading),
-          }),
-        },
-      },
-    });
+    const client = makeSharingClient(shareSnapshot);
 
     for (const [old, next] of [
       [reading(1), { id: "invalid" }],
@@ -192,15 +159,7 @@ describe("Schema structural sharing", () => {
   });
 
   it("preserves unsupported container state and rejects traversed cycles", () => {
-    const client = new QueryClient({
-      defaultOptions: {
-        queries: {
-          structuralSharing: schemaStructuralSharing(Reading, {
-            equivalence: Schema.toEquivalence(Reading),
-          }),
-        },
-      },
-    });
+    const client = makeSharingClient(shareSnapshot);
 
     const symbol = Symbol("state");
     const key = ["container"];
@@ -225,15 +184,7 @@ describe("Schema structural sharing", () => {
   });
 
   it("shares acyclic shared references and bails out on sparse, symbol, extra-key, getter, and non-enumerable containers", () => {
-    const client = new QueryClient({
-      defaultOptions: {
-        queries: {
-          structuralSharing: schemaStructuralSharing(Reading, {
-            equivalence: Schema.toEquivalence(Reading),
-          }),
-        },
-      },
-    });
+    const client = makeSharingClient(shareSnapshot);
 
     const shared = [reading(1)];
     const first = { left: shared, right: shared };
@@ -316,17 +267,13 @@ describe("Schema structural sharing", () => {
   });
 
   it("preserves primitive distinctions and propagates equivalence defects synchronously", () => {
-    const client = new QueryClient({
-      defaultOptions: {
-        queries: {
-          structuralSharing: schemaStructuralSharing(Reading, {
-            equivalence: () => {
-              throw new Error("policy defect");
-            },
-          }),
+    const client = makeSharingClient(
+      schemaStructuralSharing(Reading, {
+        equivalence: () => {
+          throw new Error("policy defect");
         },
-      },
-    });
+      })
+    );
 
     const key = ["validation"];
     client.setQueryData(key, { value: -0 });
@@ -428,10 +375,6 @@ describe("Schema structural sharing", () => {
   });
 
   it("bounds cycle-check work on a shared DAG in each invocation", () => {
-    const share = schemaStructuralSharing(Reading, {
-      equivalence: Schema.toEquivalence(Reading),
-    });
-
     interface Diamond {
       readonly left: { readonly child: Graph };
       readonly right: readonly Graph[];
@@ -453,7 +396,7 @@ describe("Schema structural sharing", () => {
 
     try {
       for (const previous of [undefined, graph]) {
-        expect(share(previous, graph)).toBe(graph);
+        expect(shareSnapshot(previous, graph)).toBe(graph);
 
         const inspections = ownKeys.mock.calls.filter(([value]) =>
           containers.has(value)
@@ -475,15 +418,11 @@ describe("Schema structural sharing", () => {
       nested: Schema.Struct({ item: Schema.Int }),
     });
 
-    const client = new QueryClient({
-      defaultOptions: {
-        queries: {
-          structuralSharing: schemaStructuralSharing(schema, {
-            equivalence: Schema.toEquivalence(schema),
-          }),
-        },
-      },
-    });
+    const client = makeSharingClient(
+      schemaStructuralSharing(schema, {
+        equivalence: Schema.toEquivalence(schema),
+      })
+    );
 
     const key = ["accessor"];
     const plain = { nested: { item: 1 } };
@@ -508,13 +447,9 @@ describe("Schema structural sharing", () => {
   });
 
   it("rejects cycles when previous and incoming share the same reference", () => {
-    const share = schemaStructuralSharing(Reading, {
-      equivalence: Schema.toEquivalence(Reading),
-    });
-
     const cyclic: unknown[] = [];
     cyclic.push(cyclic);
-    expect(() => share(cyclic, cyclic)).toThrow(TypeError);
+    expect(() => shareSnapshot(cyclic, cyclic)).toThrow(TypeError);
   });
 
   it("screens dense array elements by index rather than Symbol.iterator", () => {

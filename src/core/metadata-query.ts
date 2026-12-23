@@ -151,38 +151,37 @@ export const preserveMetadataPolicy = <Data>(
   return snapshot;
 };
 
-export const prepareMetadataExecution = (
-  description: MetadataOperation,
-
-  options: RuntimeOptions,
-  runPromiseExit: RunPromiseExit<unknown>,
-
-  requestOptions: unknown,
-  skipped: boolean
-) => {
-  const resolvePolicy = resolveMetadataPolicy(options);
+export const shareMetadataOptions = (
+  options: RuntimeOptions
+): RuntimeOptions => {
   const localPolicy = options["structuralSharing"];
 
-  if (!skipped) {
-    options["structuralSharing"] = (previous: unknown, data: unknown) => {
-      const produced = Predicate.isObject(data)
-        ? fetchedPolicies.get(data)
-        : undefined;
+  const structuralSharing: StructuralSharing = (previous, data) => {
+    if (Predicate.isObject(data)) {
+      const fetched = fetchedPolicies.get(data);
 
-      if (Predicate.isObject(data)) {
+      if (fetched !== undefined) {
         fetchedPolicies.delete(data);
+
+        return freezeMetadata(
+          shareQueryData(previous, data, fetched.policy, true)
+        );
       }
+    }
 
-      const shared = shareQueryData(
-        previous,
-        data,
-        produced === undefined ? localPolicy : produced.policy,
-        produced !== undefined
-      );
+    return shareQueryData(previous, data, localPolicy, false);
+  };
 
-      return produced === undefined ? shared : freezeMetadata(shared);
-    };
-  }
+  return { ...options, structuralSharing };
+};
+
+export const prepareMetadataExecution = (
+  description: MetadataOperation,
+  options: RuntimeOptions,
+  runPromiseExit: RunPromiseExit<unknown>,
+  requestOptions: unknown
+) => {
+  const resolvePolicy = resolveMetadataPolicy(options);
 
   return (input: unknown) => async (context: QueryFunctionContext) => {
     const policy = resolvePolicy(context);

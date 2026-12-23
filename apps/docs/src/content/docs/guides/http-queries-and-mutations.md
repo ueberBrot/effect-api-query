@@ -3,7 +3,7 @@ title: HTTP Requests and Uploads
 description: Supply decoded request parts and execute buffered multipart mutations.
 ---
 
-Start with the utility tree from the [HTTP quick start](/effect-api-query/getting-started/http-quick-start/). Set the base URL, authentication, middleware, and required services on your Effect client and runner.
+Start with the utility tree from the [HTTP quick start](/effect-api-query/getting-started/http-quick-start/). Set the base URL, authentication, middleware, and required services in the factory's [Layer options](/effect-api-query/reference/http-factory/#layer-options) or on your ready client.
 
 ## Supply decoded request parts
 
@@ -17,7 +17,7 @@ const httpUserOptions = http.users.get.queryOptions({
 const httpUser = await queryClient.query(httpUserOptions);
 ```
 
-The ready client encodes the request. Pass defaults explicitly. For an endpoint with no input, call `queryOptions()`. Keep response controls out of the input and keep request values unchanged while the options can run.
+The client encodes the request. Pass defaults explicitly. For an endpoint with no input, call `queryOptions()`. Keep response controls out of the input and keep request values unchanged while the options can run.
 
 ## Upload a file
 
@@ -57,6 +57,6 @@ payload.set(
 const uploaded = await uploadFile.mutate({ params: { id: 1 }, payload });
 ```
 
-The ready client encodes the request and returns decoded success. A buffered multipart alternative makes the endpoint mutation-only. Variables and files stay out of the cache key. The factory rejects `keyEncoders` entries for these endpoints. It omits endpoints with streaming successes or streaming multipart alternatives.
+The client encodes the request and returns decoded success. A buffered multipart alternative makes the endpoint mutation-only. Variables and files stay out of the cache key. The factory rejects `keyEncoders` entries for these endpoints. It omits endpoints with streaming successes or streaming multipart alternatives.
 
 See the [HTTP factory](/effect-api-query/reference/http-factory/) for supported request shapes and the [multipart test](https://github.com/ueberBrot/effect-api-query/blob/main/tests/http/multipart.test.ts) for a complete example.

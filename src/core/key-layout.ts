@@ -87,15 +87,11 @@ export const entryKey = <const View extends QueryKey>(
   input: readonly [] | readonly [JsonValue],
   policy: readonly JsonValue[]
 ): View | readonly [...View, ...JsonValue[]] => {
-  const slots: readonly JsonValue[] = [...input, ...policy];
-
-  if (slots.length === 0) {
+  if (input.length === 0 && policy.length === 0) {
     return view;
   }
 
-  const key: readonly [...View, ...JsonValue[]] = [...view, ...slots];
-
-  return Object.freeze(key);
+  return Object.freeze([...view, ...input, ...policy] as const);
 };
 
 export const entrySlotIndexes = (view: QueryKey, inputless: boolean) => ({

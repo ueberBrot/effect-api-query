@@ -29,6 +29,7 @@ import {
   matchDeclaredError,
   retryExecutionError,
 } from "#effect-api-query";
+import type { RetryExecutionErrorOptions } from "#effect-api-query";
 import { consumeEvents, prepareInput } from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "../fixtures/effect-rpc";
@@ -376,189 +377,134 @@ describe("query usability", () => {
       ).toHaveLength(1);
     })
   );
-  it.effect(
-    "filters a branch view across nested leaves and composes native predicates",
-    () =>
-      Effect.gen(function* filtersViews() {
-        const client = yield* makeRpcTestClient(group, handlers);
-
-        const rpc = createRpcQueryUtils(group, {
-          client,
-          keyPrefix: [{ tenant: "one" }],
-        });
-
-        const queryClient = yield* makeQueryClient();
-        queryClient.setQueryData(
-          rpc.users.read.queryKey({ input: { id: 1 } }),
-          1
-        );
-        queryClient.setQueryData(
-          rpc.users.nested.read.queryKey({ input: { id: 2 } }),
-          2
-        );
-        queryClient.setQueryData(
-          rpc.users.read.infiniteKey({ input: { id: 1 } }),
-          {
-            pages: [1],
-            pageParams: [0],
-          }
-        );
-        queryClient.setQueryData(
-          rpc.users.watch.liveKey({ input: { id: 1 } }),
-          1
-        );
-        const filter = rpc.users.queryFilter({ view: "query" });
-        yield* Effect.promise(async () => {
-          await queryClient.invalidateQueries(filter);
-        });
-        expect(
-          queryClient
-            .getQueryCache()
-            .findAll({ predicate: (query) => query.state.isInvalidated })
-        ).toHaveLength(2);
-        expect(
-          queryClient.getQueriesData(
-            rpc.users.queryFilter({
-              view: "query",
-              predicate: (query) => query.state.data === 2,
-            })
-          )
-        ).toHaveLength(1);
-        expect(
-          queryClient.getQueriesData(rpc.queryFilter({ view: "metadata" }))
-        ).toHaveLength(0);
-      })
-  );
 });
 
-const fallback = () => "fallback";
+const NotFound = Schema.TaggedStruct("NotFound", { id: Schema.Int });
+const Busy = Schema.TaggedStruct("Busy", { seconds: Schema.Int });
+
+type Failure = typeof NotFound.Type | typeof Busy.Type;
+
+const RetryLimit = Schema.Int.check(
+  Schema.isBetween({ minimum: 0, maximum: 5 })
+);
+
+const adapters = [
+  (cause: Cause.Cause<Failure>) =>
+    new EffectRpcQueryError("users.get", "query", cause),
+  (cause: Cause.Cause<Failure>) =>
+    new EffectHttpApiQueryError(
+      { apiId: "test", groupId: "users", endpoint: "get", method: "GET" },
+      "query",
+      cause
+    ),
+];
+
+const retriedCounts = (
+  error: Error | null,
+  options: RetryExecutionErrorOptions
+) => {
+  const retry = retryExecutionError(options);
+
+  return [0, 1, 2, 3, 4, 5].filter((count) => retry(count, error));
+};
 
 describe("typed failures", () => {
-  const missing = { _tag: "NotFound", id: 1 } as const;
-  const busy = { _tag: "Busy", seconds: 10 } as const;
+  it.prop(
+    "handles exactly the single typed failure of a Cause",
+    {
+      failure: NotFound,
+      other: Busy,
+      withoutFailure: Schema.Cause(Schema.Never, Schema.String),
+      maxRetries: RetryLimit,
+      callbackLimit: RetryLimit,
+    },
+    ({ failure, other, withoutFailure, maxRetries, callbackLimit }) => {
+      const cause = Cause.fail(failure);
 
-  type Failure = typeof missing | typeof busy;
+      const unhandled = [
+        Cause.empty,
+        withoutFailure,
+        Cause.combine(cause, Cause.fail(other)),
+        Cause.combine(cause, Cause.die(failure)),
+      ];
 
-  const httpIdentity = {
-    apiId: "test",
-    groupId: "users",
-    endpoint: "get",
-    method: "GET",
-  };
-
-  const adapters = [
-    (cause: Cause.Cause<Failure>) =>
-      new EffectRpcQueryError("users.get", "query", cause),
-    (cause: Cause.Cause<Failure>) =>
-      new EffectHttpApiQueryError(httpIdentity, "query", cause),
-  ] as const;
-
-  it.each(adapters)(
-    "classifies one declared failure across adapters (%#)",
-    (wrap) => {
-      const cause = Cause.fail(missing);
-      const error = wrap(cause);
-      const cases = { NotFound: (failure: typeof missing) => failure.id };
-
-      const retry = retryExecutionError({
-        shouldRetry: (failure, count) => failure === missing && count < 5,
-      });
-
-      expect({
+      const inspect = (error: ReturnType<(typeof adapters)[number]>) => ({
         recognized: isEffectApiQueryError(error),
-        original: getExecutionCause(error) === cause,
-      }).toStrictEqual({ recognized: true, original: true });
-      expect(matchDeclaredError(error, cases, fallback)).toBe(1);
-      expect(matchDeclaredError(wrap(Cause.fail(busy)), cases, fallback)).toBe(
-        "fallback"
-      );
-      expect([0, 1, 2, 3, 4].map((count) => retry(count, error))).toStrictEqual(
-        [true, true, true, false, false]
-      );
-
-      const custom = retryExecutionError({
-        shouldRetry: () => true,
-        maxRetries: 1,
+        cause: getExecutionCause(error),
+        declared: getDeclaredError(error),
+        found: findDeclaredError(error, "NotFound"),
+        foundOther: findDeclaredError(error, "Busy"),
+        matched: matchDeclaredError(
+          error,
+          { NotFound: (matched) => matched },
+          (original) => original
+        ),
+        retried: retriedCounts(error, {
+          maxRetries,
+          shouldRetry: (declared, count) =>
+            declared === failure && count < callbackLimit,
+        }),
+        retriedByDefault: retriedCounts(error, { shouldRetry: () => true }),
       });
 
-      expect([custom(0, error), custom(1, error)]).toStrictEqual([true, false]);
+      for (const wrap of adapters) {
+        const otherError = wrap(Cause.fail(other));
+
+        expect(inspect(wrap(cause))).toStrictEqual({
+          recognized: true,
+          cause,
+          declared: failure,
+          found: Option.some(failure),
+          foundOther: Option.none(),
+          matched: failure,
+          retried: [0, 1, 2, 3, 4].slice(
+            0,
+            Math.min(maxRetries, callbackLimit)
+          ),
+          retriedByDefault: [0, 1, 2],
+        });
+        expect(inspect(otherError)).toMatchObject({
+          found: Option.none(),
+          foundOther: Option.some(other),
+          matched: otherError,
+          retried: [],
+        });
+
+        for (const composite of unhandled) {
+          const error = wrap(composite);
+
+          expect(inspect(error)).toStrictEqual({
+            recognized: true,
+            cause: composite,
+            declared: undefined,
+            found: Option.none(),
+            foundOther: Option.none(),
+            matched: error,
+            retried: [],
+            retriedByDefault: [],
+          });
+        }
+      }
     }
   );
 
-  it.each(adapters)("falls back for other Cause shapes (%#)", (wrap) => {
-    const retry = retryExecutionError({
-      shouldRetry: () => {
-        throw new Error("Expected to bypass the retry callback");
-      },
-    });
+  it("ignores errors that are not execution errors", () => {
+    const error = new Error("runner failed", { cause: Cause.fail("failure") });
 
-    const causes = [
-      Cause.empty,
-      Cause.die(missing),
-      Cause.interrupt(1),
-      Cause.combine(Cause.fail(missing), Cause.fail(busy)),
-      Cause.combine(Cause.fail(missing), Cause.die("defect")),
-    ];
-
-    for (const cause of causes) {
-      const error = wrap(cause);
-      expect(getExecutionCause(error)).toBe(cause);
-      expect(
-        matchDeclaredError(error, { NotFound: () => 1 }, (original) => original)
-      ).toBe(error);
-      expect(retry(0, error)).toBe(false);
-    }
-
-    const error = new Error("runner failed", { cause: Cause.fail(missing) });
-    expect(isEffectApiQueryError(error)).toBe(false);
-    expect(getExecutionCause(error)).toBeUndefined();
-    expect(matchDeclaredError(error, {}, (original) => original)).toBe(error);
-    expect(retry(0, error)).toBe(false);
-  });
-
-  it("matches typed failures without hiding compound causes or defects", () => {
-    const failure = { _tag: "NotFound", id: 1 } as const;
-    const error = new EffectRpcQueryError("read", "query", Cause.fail(failure));
-    expect(findDeclaredError(error, "NotFound")).toStrictEqual(
-      Option.some(failure)
-    );
-
-    const defect = new EffectRpcQueryError<typeof failure>(
-      "read",
-      "query",
-      Cause.die(failure)
-    );
-
-    expect(findDeclaredError(defect, "NotFound")).toStrictEqual(Option.none());
-
-    const compound = new EffectRpcQueryError(
-      "read",
-      "query",
-      Cause.combine(Cause.fail(failure), Cause.die("defect"))
-    );
-
-    expect(findDeclaredError(compound, "NotFound")).toStrictEqual(
-      Option.none()
-    );
-  });
-
-  it("returns the single typed failure as a plain value", () => {
-    const failure = { _tag: "NotFound", id: 1 } as const;
-    const error = new EffectRpcQueryError("read", "query", Cause.fail(failure));
-    expect(getDeclaredError(error)).toBe(failure);
-    expect([null, new Error("other")].map(getDeclaredError)).toStrictEqual([
-      undefined,
-      undefined,
-    ]);
-
-    for (const cause of [
-      Cause.die(failure),
-      Cause.interrupt(1),
-      Cause.combine(Cause.fail(failure), Cause.fail({ ...failure, id: 2 })),
-    ]) {
-      expect(
-        getDeclaredError(new EffectRpcQueryError("read", "query", cause))
-      ).toBeUndefined();
+    for (const other of [error, null]) {
+      expect({
+        recognized: isEffectApiQueryError(other),
+        cause: getExecutionCause(other),
+        declared: getDeclaredError(other),
+        matched: matchDeclaredError(other, {}, (original) => original),
+        retried: retriedCounts(other, { shouldRetry: () => true }),
+      }).toStrictEqual({
+        recognized: false,
+        cause: undefined,
+        declared: undefined,
+        matched: other,
+        retried: [],
+      });
     }
   });
 });

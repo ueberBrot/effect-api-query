@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import path from "node:path";
+import { readFileSync } from "node:fs";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as Clock from "effect/Clock";
@@ -24,7 +23,7 @@ import {
 } from "#effect-api-query";
 import { prepareInput } from "#effect-api-query/advanced";
 
-import { packageVersion } from "./performance/common.mts";
+import { emitReport, packageVersion } from "./performance/common.mts";
 
 const Payload = Schema.Struct({
   id: Schema.Int,
@@ -276,14 +275,7 @@ const program = Effect.gen(function* () {
     measurements,
   });
 
-  const output = process.env["PERFORMANCE_OUTPUT"];
-
-  if (output !== undefined && output.length > 0) {
-    mkdirSync(path.dirname(output), { recursive: true });
-    writeFileSync(output, `${report}\n`);
-  }
-
-  console.log(report);
+  emitReport(`${report}\n`);
 });
 
 NodeRuntime.runMain(program.pipe(Effect.scoped));

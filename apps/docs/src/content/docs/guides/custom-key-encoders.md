@@ -57,4 +57,4 @@ Buffered multipart endpoints are mutation-only, including those that also accept
 
 Keep authentication in the client. If identity changes the result, include safe identifiers in `keyPrefix`, such as `['tenant', 'north', 'user', 'ada']`. Preserve every safe value that distinguishes responses when you exclude a secret.
 
-Return strict JSON synchronously. The factory copies and freezes it. It rejects `undefined`, sparse arrays, non-finite numbers, cycles, and non-JSON objects. With a custom encoder, omit optional members and normalize headers yourself if your key requires it. See [HTTP key errors](/effect-api-query/reference/http-builders/#cache-identity-and-failures). Effect Causes can include application values.
+Return strict JSON synchronously. The factory copies and freezes it. It rejects `undefined`, sparse arrays, non-finite numbers, cycles, and non-JSON objects. With a custom encoder, omit optional members and normalize headers yourself if your key requires it. See [HTTP key errors](/effect-api-query/reference/http-builders/#cache-identity-and-failures).

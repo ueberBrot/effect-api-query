@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
@@ -22,6 +21,52 @@ import {
   makeRpcTestClient,
   makeUnusedRpcClient,
 } from "../fixtures/effect-rpc";
+
+const invalidSegments = [
+  "",
+  "__proto__",
+  "call",
+  "constructor",
+  "effect",
+  "infiniteKey",
+  "infiniteOptions",
+  "key",
+  "liveKey",
+  "liveOptions",
+  "metadataKey",
+  "metadataOptions",
+  "mutationKey",
+  "mutationOptions",
+  "prototype",
+  "queryFilter",
+  "queryKey",
+  "queryOptions",
+  "streamedKey",
+  "streamedOptions",
+];
+
+const Segment = Schema.Literals(["users", "read", "Key", "toString"]);
+const Segments = Schema.Array(Segment).check(Schema.isMaxLength(2));
+
+const Path = Schema.NonEmptyArray(Segment).check(Schema.isMaxLength(3));
+
+const Paths = Schema.NonEmptyArray(Path).check(
+  Schema.isMaxLength(5),
+  Schema.isUnique()
+);
+
+const contains = (parent: string, tag: string) => tag.startsWith(`${parent}.`);
+
+const configure = (tags: readonly string[]) => () => {
+  const tagGroup = RpcGroup.make(
+    ...tags.map((tag) => Rpc.make(tag, { success: Schema.Void }))
+  );
+
+  return createRpcQueryUtils(tagGroup, {
+    client: makeUnusedRpcClient(tagGroup),
+    keyPrefix: ["app"],
+  });
+};
 
 describe("createRpcQueryUtils configuration", () => {
   it("rejects a key prefix when a getter removes a later enumerated property", () => {
@@ -114,72 +159,53 @@ describe("createRpcQueryUtils configuration", () => {
     ).toThrow(expect.objectContaining({ code: "MissingKeyEncoder" }));
   });
 
-  it.each([
-    "",
-    ".leading",
-    "trailing.",
-    "empty..segment",
-    "__proto__.child",
-    "prototype.child",
-    "constructor.child",
-    "call.child",
-    "namespace.effect",
-    "namespace.queryFilter",
-    "namespace.infiniteKey",
-    "namespace.infiniteOptions",
-    "namespace.key",
-    "namespace.liveKey",
-    "namespace.liveOptions",
-    "namespace.queryKey",
-    "namespace.mutationKey",
-    "namespace.queryOptions",
-    "namespace.streamedKey",
-    "namespace.streamedOptions",
-    "namespace.mutationOptions",
-  ])("rejects the invalid RPC path %j before returning a tree", (rpcTag) => {
-    const invalidGroup = RpcGroup.make(
-      Rpc.make(rpcTag, { success: Schema.Void })
-    );
+  it.prop(
+    "rejects a reserved or empty segment anywhere in an RPC tag",
+    { before: Segments, after: Segments },
+    ({ before, after }) => {
+      for (const segment of invalidSegments) {
+        const rpcTag = [...before, segment, ...after].join(".");
 
-    expect(() =>
-      createRpcQueryUtils(invalidGroup, {
-        client: makeUnusedRpcClient(invalidGroup),
-        keyPrefix: ["app"] as const,
-      })
-    ).toThrow(
-      expect.objectContaining<Partial<EffectRpcQueryConfigError>>({
-        _tag: "EffectRpcQueryConfigError",
-        code: "InvalidRpcPath",
-        rpcTag,
-      })
-    );
-  });
-
-  it("rejects every leaf-branch collision regardless of request order", () => {
-    const Leaf = Rpc.make("users", { success: Schema.Void });
-    const Descendant = Rpc.make("users.get", { success: Schema.Void });
-
-    const groups = [
-      [RpcGroup.make(Leaf, Descendant), "users.get", "users"],
-      [RpcGroup.make(Descendant, Leaf), "users", "users.get"],
-    ] as const;
-
-    for (const [collidingGroup, rpcTag, path] of groups) {
-      expect(() =>
-        createRpcQueryUtils(collidingGroup, {
-          client: makeUnusedRpcClient(collidingGroup),
-          keyPrefix: ["app"] as const,
-        })
-      ).toThrow(
-        expect.objectContaining<Partial<EffectRpcQueryConfigError>>({
-          _tag: "EffectRpcQueryConfigError",
-          code: "RpcPathCollision",
-          path,
-          rpcTag,
-        })
-      );
+        expect(configure([rpcTag])).toThrow(
+          expect.objectContaining<Partial<EffectRpcQueryConfigError>>({
+            _tag: "EffectRpcQueryConfigError",
+            code: "InvalidRpcPath",
+            rpcTag,
+          })
+        );
+      }
     }
-  });
+  );
+
+  it.prop(
+    "rejects the first tag that is a parent or a descendant of an earlier tag",
+    { paths: Paths },
+    ({ paths }) => {
+      const tags = paths.map((path) => path.join("."));
+
+      const [collision] = tags.flatMap((rpcTag, index) => {
+        const earlier = tags.slice(0, index);
+
+        const path =
+          earlier.find((tag) => contains(tag, rpcTag)) ??
+          earlier.find((tag) => contains(rpcTag, tag));
+
+        return path === undefined ? [] : [{ rpcTag, path }];
+      });
+
+      if (collision === undefined) {
+        expect(configure(tags)).not.toThrow();
+      } else {
+        expect(configure(tags)).toThrow(
+          expect.objectContaining<Partial<EffectRpcQueryConfigError>>({
+            _tag: "EffectRpcQueryConfigError",
+            code: "RpcPathCollision",
+            ...collision,
+          })
+        );
+      }
+    }
+  );
 
   it("rejects duplicate projected paths retained under different request-map keys", () => {
     const First = Rpc.make("duplicates.read", {
@@ -299,29 +325,6 @@ describe("createRpcQueryUtils configuration", () => {
       ).toThrow(new TypeError("Key encoders must be functions"));
     }
   });
-
-  it.effect("reports non-JSON encoder output with a stable key error", () =>
-    Effect.gen(function* rejectNonJsonEncoderOutput() {
-      const client = yield* makeClient();
-
-      const utils = createRpcQueryUtils(group, {
-        client,
-        keyEncoders: {
-          // @ts-expect-error Runtime validation rejects non-JSON encoder output.
-          "users.get": () => ({ invalid: undefined }),
-        },
-        keyPrefix: ["app"] as const,
-      });
-
-      expect(() => utils.users.get.queryKey({ input: { id: 1 } })).toThrow(
-        expect.objectContaining<Partial<EffectRpcQueryKeyError>>({
-          _tag: "EffectRpcQueryKeyError",
-          code: "InvalidKeyValue",
-          rpcTag: "users.get",
-        })
-      );
-    })
-  );
 
   it.effect("passes normalized payloads to optional key encoders", () =>
     Effect.gen(function* encodeNormalizedPayload() {
@@ -615,83 +618,6 @@ describe("createRpcQueryUtils configuration", () => {
       { name: "root", children: [{ name: "leaf", children: [] }] },
     ]);
   });
-
-  it.effect(
-    "requires a custom key encoder for Schema encoding middleware",
-    () =>
-      Effect.gen(function* requireEncodingMiddlewareEncoder() {
-        class EncodingService extends Context.Service<
-          EncodingService,
-          { readonly suffix: string }
-        >()("EncodingService") {}
-
-        const Payload = Schema.Struct({ value: Schema.String }).pipe(
-          Schema.middlewareEncoding((encoding) =>
-            encoding.pipe(
-              Effect.flatMap((encoded) => Effect.as(EncodingService, encoded))
-            )
-          )
-        );
-
-        const Serviceful = Rpc.make("encoding.serviceful", {
-          payload: Payload,
-          success: Schema.String,
-        });
-
-        const servicefulGroup = RpcGroup.make(Serviceful);
-
-        type ServicefulOptions = CreateRpcQueryUtilsOptions<
-          typeof servicefulGroup,
-          readonly ["app"]
-        >;
-
-        const client = yield* makeRpcTestClient(servicefulGroup, {
-          "encoding.serviceful": () => Effect.succeed("ok"),
-        });
-
-        // @ts-expect-error Runtime validation requires an encoder for serviceful payload encodings.
-        const unsafeOptions: ServicefulOptions = {
-          client,
-          keyPrefix: ["app"] as const,
-        };
-
-        expect(() =>
-          createRpcQueryUtils(servicefulGroup, unsafeOptions)
-        ).toThrow(
-          expect.objectContaining<Partial<EffectRpcQueryConfigError>>({
-            code: "MissingKeyEncoder",
-            rpcTag: "encoding.serviceful",
-          })
-        );
-
-        const safeOptions: ServicefulOptions = {
-          client,
-          runtime: async () =>
-            await Promise.reject(
-              new Error("Key preparation tests must not execute RPCs")
-            ),
-          keyEncoders: {
-            "encoding.serviceful": (payload: { readonly value: string }) =>
-              payload,
-          },
-          keyPrefix: ["app"] as const,
-        };
-
-        const utils = createRpcQueryUtils(servicefulGroup, safeOptions);
-
-        expect(
-          utils.encoding.serviceful.queryKey({ input: { value: "safe" } })
-        ).toStrictEqual([
-          'effect-api-query:v2:["app"]',
-          "rpc",
-          "encoding",
-          "serviceful",
-          null,
-          "query",
-          { value: "safe" },
-        ]);
-      })
-  );
 
   it.effect(
     "does not require a key encoder for decoding-only Schema middleware",

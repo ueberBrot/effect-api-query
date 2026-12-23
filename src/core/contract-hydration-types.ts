@@ -179,17 +179,9 @@ export type ResolveMetadataServices<
   Fallback,
   Enabled extends boolean,
   Channel extends ServiceChannel,
-> = Override extends unknown
-  ? Override extends false
-    ? never
-    : Override extends undefined
-      ? Enabled extends true
-        ? Fallback
-        : never
-      : Override extends HttpMetadataHydrationConfig
-        ? Fallback
-        : CodecServices<Override, Channel>
-  : never;
+> = Override extends HttpMetadataHydrationConfig
+  ? Fallback
+  : ResolveViewServices<Override, Fallback, Enabled, Channel>;
 
 export type RpcUnaryPathConfig<
   R extends Rpc.Any,

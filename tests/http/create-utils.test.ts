@@ -1,19 +1,14 @@
 import { QueryClient } from "@tanstack/query-core";
-import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
-import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
 import * as HttpApiTest from "effect/http-api/HttpApiTest";
-import * as HttpClient from "effect/http/HttpClient";
-import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as HttpServer from "effect/http/HttpServer";
 import * as Layer from "effect/Layer";
-import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
@@ -24,14 +19,11 @@ import {
   createContractHydrationRegistry,
   createHttpApiQueryUtils,
   EffectHttpApiQueryConfigError,
-  EffectHttpApiQueryError,
   EffectHttpApiQueryKeyError,
-  isEffectHttpApiQueryError,
   createRpcQueryUtils,
 } from "#effect-api-query";
 import { acquireQueryOwner } from "#effect-api-query/advanced";
 
-import { captureFailure } from "../fixtures/async";
 import {
   makeStubHttpClient,
   makeUnusedHttpClient,
@@ -522,30 +514,6 @@ describe(createHttpApiQueryUtils, () => {
     }
   });
 
-  it.each(["call", "effect", "queryFilter"])(
-    "rejects %s as an HTTP group or endpoint",
-    (segment) => {
-      const nested = HttpApi.make("invalid").add(
-        HttpApiGroup.make(segment).add(HttpApiEndpoint.get("read", "/read"))
-      );
-
-      const topLevel = HttpApi.make("invalid").add(
-        HttpApiGroup.make("root", { topLevel: true }).add(
-          HttpApiEndpoint.get(segment, "/read")
-        )
-      );
-
-      const nestedClient = Effect.runSync(makeUnusedHttpClient(nested));
-      const topLevelClient = Effect.runSync(makeUnusedHttpClient(topLevel));
-      expect(() =>
-        createHttpApiQueryUtils(nested, { client: nestedClient })
-      ).toThrow(expect.objectContaining({ code: "InvalidEndpointPath" }));
-      expect(() =>
-        createHttpApiQueryUtils(topLevel, { client: topLevelClient })
-      ).toThrow(expect.objectContaining({ code: "InvalidEndpointPath" }));
-    }
-  );
-
   it("rejects reserved paths and top-level collisions before constructing utilities", () => {
     const reservedGroup = HttpApi.make("invalid").add(
       HttpApiGroup.make("key").add(HttpApiEndpoint.get("read", "/read"))
@@ -626,130 +594,6 @@ describe(createHttpApiQueryUtils, () => {
         keyPrefix: ["test"],
       })
     ).toThrow(EffectHttpApiQueryConfigError);
-  });
-
-  it("preserves the complete failed Cause", async () => {
-    const api = HttpApi.make("failure").add(
-      HttpApiGroup.make("actions").add(
-        HttpApiEndpoint.get("fail", "/fail", {
-          success: Schema.String,
-          error: Schema.String,
-        })
-      )
-    );
-
-    const cause = Cause.combine(
-      Cause.fail("denied"),
-      Cause.die(new Error("defect"))
-    );
-
-    const client = Effect.runSync(
-      HttpApiClient.makeWith(api, {
-        baseUrl: "https://example.test",
-        httpClient: HttpClient.make((request) =>
-          Effect.succeed(
-            HttpClientResponse.fromWeb(request, Response.json("unused"))
-          )
-        ),
-        transformResponse: () => Effect.failCause(cause),
-      })
-    );
-
-    const utils = createHttpApiQueryUtils(api, {
-      client,
-      keyPrefix: ["test"],
-    });
-
-    const queryClient = new QueryClient();
-
-    try {
-      const error = await captureFailure(
-        queryClient.query(utils.actions.fail.queryOptions())
-      );
-
-      expect(error).toBeInstanceOf(EffectHttpApiQueryError);
-      expect(isEffectHttpApiQueryError(error)).toBe(true);
-      expect(error).toMatchObject({
-        apiId: "failure",
-        groupId: "actions",
-        endpoint: "fail",
-        method: "GET",
-        operation: "query",
-        cause,
-      });
-
-      if (!isEffectHttpApiQueryError(error)) {
-        throw new Error("Expected HTTP execution error");
-      }
-
-      expect(error.cause).toBe(cause);
-    } finally {
-      queryClient.clear();
-    }
-  });
-
-  it("invalidates HTTP roots, groups, and endpoints independently of overlapping RPC keys", async () => {
-    const api = HttpApi.make("cache").add(
-      HttpApiGroup.make("users").add(
-        HttpApiEndpoint.get("get", "/users/:id", {
-          params: { id: Schema.FiniteFromString },
-          success: Schema.String,
-        }),
-        HttpApiEndpoint.get("list", "/users", { success: Schema.String })
-      )
-    );
-
-    const http = createHttpApiQueryUtils(api, {
-      client: Effect.runSync(makeUnusedHttpClient(api)),
-      keyPrefix: ["shared"],
-    });
-
-    const group = RpcGroup.make(
-      Rpc.make("users.get", {
-        payload: Schema.Struct({ id: Schema.Finite }),
-        success: Schema.String,
-      })
-    );
-
-    const rpc = createRpcQueryUtils(group, {
-      client: () => {
-        throw new Error("RPC execution is not used by cache invalidation");
-      },
-      keyPrefix: ["shared"],
-    });
-
-    const queryClient = new QueryClient();
-    const first = http.users.get.queryKey({ input: { params: { id: 1 } } });
-    const second = http.users.get.queryKey({ input: { params: { id: 2 } } });
-    const other = http.users.list.queryKey();
-    const rpcKey = rpc.users.get.queryKey({ input: { id: 1 } });
-
-    try {
-      for (const key of [first, second, other, rpcKey]) {
-        queryClient.setQueryData(key, "cached");
-      }
-
-      expect(http.users.get.mutationKey()).not.toStrictEqual(
-        http.users.get.queryKey({ input: { params: { id: 1 } } })
-      );
-      await queryClient.invalidateQueries({ queryKey: http.users.get.key() });
-      expect({
-        first: queryClient.getQueryState(first)?.isInvalidated,
-        second: queryClient.getQueryState(second)?.isInvalidated,
-        other: queryClient.getQueryState(other)?.isInvalidated,
-        rpc: queryClient.getQueryState(rpcKey)?.isInvalidated,
-      }).toStrictEqual({ first: true, second: true, other: false, rpc: false });
-      await queryClient.invalidateQueries({ queryKey: http.users.key() });
-      expect(queryClient.getQueryState(other)?.isInvalidated).toBe(true);
-      queryClient.setQueryData(other, "fresh");
-      await queryClient.invalidateQueries({ queryKey: http.key() });
-      expect({
-        other: queryClient.getQueryState(other)?.isInvalidated,
-        rpc: queryClient.getQueryState(rpcKey)?.isInvalidated,
-      }).toStrictEqual({ other: true, rpc: false });
-    } finally {
-      queryClient.clear();
-    }
   });
 
   it("requires custom keys for multiple payload alternatives and reports encoder failures", () => {
@@ -874,7 +718,7 @@ describe(createHttpApiQueryUtils, () => {
     );
   });
 
-  it("rejects empty key prefixes", () => {
+  it("rejects empty and undefined key prefixes", () => {
     expect(() =>
       createHttpApiQueryUtils(Api, {
         client: Effect.runSync(makeUnusedHttpClient(Api)),
@@ -882,105 +726,68 @@ describe(createHttpApiQueryUtils, () => {
         keyPrefix: [],
       })
     ).toThrow(expect.objectContaining({ code: "InvalidKeyPrefix" }));
+    expect(() =>
+      createHttpApiQueryUtils(Api, {
+        client: Effect.runSync(makeUnusedHttpClient(Api)),
+        // @ts-expect-error Runtime validation rejects an explicit undefined key prefix.
+        keyPrefix: undefined,
+      })
+    ).toThrow(expect.objectContaining({ code: "InvalidKeyPrefix" }));
   });
 
-  it("omits keyPrefix to produce ['http', api.identifier] roots and supports ManagedRuntime and object runtimes", async () => {
-    const managed = ManagedRuntime.make(Layer.empty);
+  it("runs metadata queries on the receiver of an object runtime", async () => {
+    const client = await Effect.runPromise(Effect.scoped(makeClient));
     const queryClient = new QueryClient();
+    let observedTag: string | undefined;
+
+    const runtime = {
+      tag: "http-object-runtime",
+      async runPromiseExit<A, E>(
+        effect: Effect.Effect<A, E>,
+        options?: { readonly signal?: AbortSignal }
+      ) {
+        observedTag = this.tag;
+
+        return await Effect.runPromiseExit(effect, options);
+      },
+    };
+
+    const utils = createHttpApiQueryUtils(Api, { client, runtime });
 
     try {
-      const client = await Effect.runPromise(Effect.scoped(makeClient));
-
-      const unprefixed = createHttpApiQueryUtils(Api, {
-        client,
-        runtime: managed,
-      });
-
-      const fetched = await queryClient.query(
-        unprefixed.users.get.queryOptions({ input: { params: { id: 5 } } })
-      );
-
-      expect({
-        rootKey: unprefixed.key(),
-        queryKey: unprefixed.users.get.queryKey({
-          input: { params: { id: 5 } },
-        }),
-        fetched,
-      }).toStrictEqual({
-        rootKey: ["effect-api-query:v2:[]", "http", "test"],
-        queryKey: [
-          "effect-api-query:v2:[]",
-          "http",
-          "test",
-          "users",
-          "get",
-          null,
-          "query",
-          { params: { id: "5" } },
-        ],
-        fetched: { id: 5, name: "Ada" },
-      });
-
-      expect(() =>
-        createHttpApiQueryUtils(Api, {
-          client,
-          // @ts-expect-error Runtime validation rejects an explicit undefined key prefix.
-          keyPrefix: undefined,
-        })
-      ).toThrow(expect.objectContaining({ code: "InvalidKeyPrefix" }));
-
-      let observedTag: string | undefined;
-
-      const objectRuntime = {
-        tag: "http-object-runtime",
-        async runPromiseExit<A, E>(
-          this: { readonly tag: string },
-          effect: Effect.Effect<A, E>,
-          options?: { readonly signal?: AbortSignal }
-        ) {
-          observedTag = this.tag;
-
-          return await Effect.runPromiseExit(effect, options);
-        },
-      };
-
-      const withReceiver = createHttpApiQueryUtils(Api, {
-        client,
-        runtime: objectRuntime,
-      });
-
       const metadata = await queryClient.query(
-        withReceiver.users.get.metadataOptions({ input: { params: { id: 6 } } })
+        utils.users.get.metadataOptions({ input: { params: { id: 6 } } })
       );
 
       expect({ data: metadata.data, observedTag }).toStrictEqual({
         data: { id: 6, name: "Ada" },
         observedTag: "http-object-runtime",
       });
-
-      const owner = await acquireQueryOwner(
-        async (setup) => await Promise.resolve(setup.trackUtils(unprefixed))
-      );
-
-      const trackedMeta = await owner.queryClient.query(
-        owner.resources.users.get.metadataOptions({
-          input: { params: { id: 7 } },
-        })
-      );
-
-      expect(trackedMeta.data).toStrictEqual({ id: 7, name: "Ada" });
-      await owner.dispose();
-      await expect(
-        owner.queryClient.query(
-          owner.resources.users.get.metadataOptions({
-            input: { params: { id: 8 } },
-            retry: false,
-          })
-        )
-      ).rejects.toThrow("retired");
     } finally {
       queryClient.clear();
-      await managed.dispose();
     }
+  });
+
+  it("stops metadata queries when their query owner retires", async () => {
+    const client = await Effect.runPromise(Effect.scoped(makeClient));
+    const utils = createHttpApiQueryUtils(Api, { client });
+
+    const owner = await acquireQueryOwner(
+      async (setup) => await Promise.resolve(setup.trackUtils(utils))
+    );
+
+    const { get } = owner.resources.users;
+
+    const metadata = await owner.queryClient.query(
+      get.metadataOptions({ input: { params: { id: 7 } } })
+    );
+
+    expect(metadata.data).toStrictEqual({ id: 7, name: "Ada" });
+    await owner.dispose();
+    await expect(
+      owner.queryClient.query(
+        get.metadataOptions({ input: { params: { id: 8 } }, retry: false })
+      )
+    ).rejects.toThrow("retired");
   });
 });

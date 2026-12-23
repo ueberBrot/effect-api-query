@@ -134,8 +134,6 @@ For the full example, see [defaults and policies](https://ueberbrot.github.io/ef
 
 Put view options beside `interceptors`. Mutations also accept `callbacks`. Use `paths` for descendants, such as `"users.get"` on the tree or `"get"` on the users branch. Configure a leaf directly when two HTTP nodes produce the same joined path. `configureUtils` returns frozen copies with the same keys and prepared-input owner.
 
-Frozen subtrees can be shared when their settings stay the same. Empty policy and interceptor lists add nothing. Explicit undefined settings and callback modes still affect merging.
-
 This factory shares freshness and invalidates the affected reads after a mutation.
 
 ```ts

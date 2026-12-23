@@ -3,7 +3,9 @@ title: Cancellation
 description: Cancel queries and request server-side cancellation for long-running commands.
 ---
 
-Pass your ManagedRuntime to the factory. If you use a custom runner, forward the TanStack abort signal.
+Generated query functions pass TanStack's abort signal to the runner, which interrupts the Effect. A Layer-owned tree, the default runner, and a ManagedRuntime do this for you. A custom runner function must forward the signal itself.
+
+This tree uses a ready client with the ManagedRuntime that owns it.
 
 ```ts
 const rpcQuery = createRpcQueryUtils(group, { client, runtime });
@@ -21,7 +23,7 @@ await queryClient.cancelQueries(
 );
 ```
 
-TanStack aborts the signal, and the runner uses it to interrupt Effect. Remote interruption depends on your RPC transport.
+Remote interruption depends on your RPC transport.
 
 Infinite pages and both stream views use the same signal. On cancellation, the adapter calls the stream iterator's `return()` to run finalizers. TanStack can also cancel a stream when its last ordinary observer leaves or a refetch replaces it.
 
@@ -29,7 +31,7 @@ Use ordinary hooks if cancellation matters, especially for open streams. TanStac
 
 ## Cancel an HTTP query
 
-Pass an HTTP `queryKey({ input })` or `key()` prefix to `queryClient.cancelQueries`. The generated function forwards the signal to the runner. The default runner interrupts the HTTP client. A fetch transport aborts its pending request. A custom runner must forward the signal to do the same. TanStack controls cancellation state and cache behavior.
+Pass an HTTP `queryKey({ input })` or `key()` prefix to `queryClient.cancelQueries`. A fetch transport aborts its pending request. TanStack controls cancellation state and cache behavior.
 
 ## Request server cancellation explicitly
 

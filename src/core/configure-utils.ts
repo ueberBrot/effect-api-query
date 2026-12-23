@@ -18,7 +18,11 @@ import {
   materializeLeaf,
   readLeafRecipe,
 } from "./leaf-recipe";
-import type { ConfigurationLayer, RuntimeConfiguration } from "./leaf-recipe";
+import type {
+  ConfigurationLayer,
+  ConfigurationView,
+  RuntimeConfiguration,
+} from "./leaf-recipe";
 import type {
   LocalQueryOption,
   MutationPolicy,
@@ -45,16 +49,15 @@ import {
 } from "./utility-node";
 import type { RuntimeUtilityNode, UtilityNode } from "./utility-node";
 
+export type StreamViewPolicy<View extends "streamed" | "live"> =
+  View extends "streamed" ? Partial<StreamedPolicyOptions> : LivePolicyOptions;
+
 export type StreamKeyPolicy<Leaf, View extends "streamed" | "live"> =
   Leaf extends Record<`${View}Key`, (...args: infer Args) => unknown>
     ? Required<Args> extends readonly [infer Options]
       ? Partial<Omit<NonNullable<Options>, "input">>
-      : View extends "streamed"
-        ? Partial<StreamedPolicyOptions>
-        : LivePolicyOptions
-    : View extends "streamed"
-      ? Partial<StreamedPolicyOptions>
-      : LivePolicyOptions;
+      : StreamViewPolicy<View>
+    : StreamViewPolicy<View>;
 
 export type QueryConfiguration<
   Leaf,
@@ -87,11 +90,7 @@ export type SharedQueryConfiguration<View extends QueryView> = Omit<
   QueryObserverOptions<unknown, unknown>,
   LocalQueryOption
 > &
-  (View extends "streamed"
-    ? Partial<StreamedPolicyOptions>
-    : View extends "live"
-      ? LivePolicyOptions
-      : unknown) & {
+  (View extends "streamed" | "live" ? StreamViewPolicy<View> : unknown) & {
     readonly interceptors?: readonly SharedQueryInterceptor<View>[];
   };
 
@@ -369,10 +368,8 @@ export type ConfiguredUtils<Node, Configuration> =
         : Node
       : Node;
 
-export type ConfigurationViews = QueryView | "mutation";
-
 export type RuntimePolicyMap = Partial<
-  Record<ConfigurationViews, RuntimeOptions>
+  Record<ConfigurationView, RuntimeOptions>
 > & {
   readonly paths?: Readonly<Record<string, RuntimePolicyMap>>;
 };
@@ -398,7 +395,7 @@ const configureLeafNode = (
 };
 
 const snapshotPolicy = (
-  view: QueryView | "mutation",
+  view: ConfigurationView,
   policy: RuntimeOptions
 ): RuntimeOptions => {
   const snapshot = { ...policy };
@@ -460,7 +457,7 @@ const mutationOptions = new Set<string>([
   OwnedMutationOption | "onMutate"
 >)[]);
 
-const validateViewOption = (view: ConfigurationViews, name: string) => {
+const validateViewOption = (view: ConfigurationView, name: string) => {
   const valid =
     name === "interceptors" ||
     (view === "mutation"
@@ -475,7 +472,7 @@ const validateViewOption = (view: ConfigurationViews, name: string) => {
 };
 
 const snapshotView = (
-  view: ConfigurationViews,
+  view: ConfigurationView,
   entry: RuntimeOptions
 ): RuntimeViewConfiguration | undefined => {
   if (!Predicate.isObject(entry) || Array.isArray(entry)) {

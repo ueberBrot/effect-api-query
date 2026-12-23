@@ -1,3 +1,5 @@
+import { once } from "node:events";
+
 import {
   MutationCache,
   MutationObserver,
@@ -21,6 +23,40 @@ import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
 import { captureFailure, gate } from "../fixtures/async";
 import { group, makeClient } from "../fixtures/effect-rpc";
+import { fakeFlatClient } from "../fixtures/fake-clients";
+
+const acquireEmptyOwner = async () =>
+  await acquireQueryOwner(async () => await Promise.resolve(null));
+
+const acquireTransportOwner = async (events: string[]) =>
+  await acquireQueryOwner(
+    async (setup) =>
+      await setup.acquire(
+        () => "transport",
+        () => {
+          events.push("released");
+        }
+      )
+  );
+
+const makeInterruptibleWork = (events: string[]) => {
+  const started = gate();
+  const finalizing = gate();
+  const cleanup = gate();
+
+  const effect = Effect.sync(started.open).pipe(
+    Effect.andThen(Effect.never),
+    Effect.ensuring(
+      Effect.promise(async () => {
+        finalizing.open();
+        await cleanup.promise;
+        events.push("cleaned");
+      })
+    )
+  );
+
+  return { started, finalizing, cleanup, effect };
+};
 
 describe("query owners", () => {
   it("uses supplied cache callbacks with fresh caches for each owner", async () => {
@@ -172,17 +208,9 @@ describe("query owners", () => {
 
   it("drains work that synchronously retires its own owner", async () => {
     const finish = gate();
-    const released: string[] = [];
+    const events: string[] = [];
 
-    const owner = await acquireQueryOwner(
-      async (setup) =>
-        await setup.acquire(
-          () => "transport",
-          (value) => {
-            released.push(value);
-          }
-        )
-    );
+    const owner = await acquireTransportOwner(events);
 
     const accepted = owner.runMutation(async () => {
       void owner.dispose();
@@ -192,28 +220,20 @@ describe("query owners", () => {
     });
 
     expect(owner.isActive()).toBe(false);
-    expect(released).toStrictEqual([]);
+    expect(events).toStrictEqual([]);
     finish.open();
     await expect(accepted).resolves.toBe("finished");
     await owner.dispose();
-    expect(released).toStrictEqual(["transport"]);
+    expect(events).toStrictEqual(["released"]);
   });
 
   it("waits for local query cleanup before releasing resources", async () => {
-    const started = gate();
-    const finalizing = gate();
-    const cleanup = gate();
     const events: string[] = [];
 
-    const owner = await acquireQueryOwner(
-      async (setup) =>
-        await setup.acquire(
-          () => "transport",
-          () => {
-            events.push("released");
-          }
-        )
-    );
+    const { started, finalizing, cleanup, effect } =
+      makeInterruptibleWork(events);
+
+    const owner = await acquireTransportOwner(events);
 
     const run = owner.wrapRunner(Effect.runPromiseExit);
 
@@ -221,21 +241,7 @@ describe("query owners", () => {
       queryKey: ["pending"],
       retry: false,
       queryFn: async ({ signal }) => {
-        const exit = await run(
-          Effect.sync(() => {
-            started.open();
-          }).pipe(
-            Effect.flatMap(() => Effect.never),
-            Effect.ensuring(
-              Effect.promise(async () => {
-                finalizing.open();
-                await cleanup.promise;
-                events.push("cleaned");
-              })
-            )
-          ),
-          { signal }
-        );
+        const exit = await run(effect, { signal });
 
         return Exit.isSuccess(exit) ? exit.value : null;
       },
@@ -291,9 +297,7 @@ describe("query owners", () => {
     const finish = gate();
     const failure = new Error("write failed");
 
-    const owner = await acquireQueryOwner(
-      async () => await Promise.resolve(null)
-    );
+    const owner = await acquireEmptyOwner();
 
     const mutation = owner.runMutation(
       async () =>
@@ -316,9 +320,7 @@ describe("query owners", () => {
   it("preserves a cancelled query's failed finalizer Cause in the retirement outcome", async () => {
     const started = gate();
 
-    const owner = await acquireQueryOwner(
-      async () => await Promise.resolve(null)
-    );
+    const owner = await acquireEmptyOwner();
 
     const run = owner.wrapRunner(Effect.runPromiseExit);
 
@@ -394,91 +396,12 @@ describe("query owners", () => {
     );
   });
 
-  it("retires an accepted native accumulated stream before releasing its local transport", async () => {
-    await Effect.runPromise(
-      Effect.scoped(
-        Effect.gen(function* retireStreamOwner() {
-          const started = gate();
-          const cleaned = gate();
-          const finalizing = gate();
-          let released = false;
-          const release = gate();
-
-          const base = yield* makeClient({
-            "events.watch": () =>
-              Stream.fromEffect(
-                Effect.sync(() => {
-                  started.open();
-                })
-              ).pipe(
-                Stream.flatMap(() => Stream.never),
-                Stream.ensuring(
-                  Effect.promise(async () => {
-                    finalizing.open();
-                    await cleaned.promise;
-                  })
-                )
-              ),
-          });
-
-          yield* Effect.promise(async () => {
-            const owner = await acquireQueryOwner(async (setup) => {
-              await setup.acquire(
-                () => base,
-                () => {
-                  released = true;
-                  release.open();
-                }
-              );
-
-              return configureUtils(
-                createRpcQueryUtils(group, {
-                  client: base,
-                  keyPrefix: ["owner-stream"],
-                  runtime: setup.wrapRunner(Effect.runPromiseExit),
-                }),
-                {
-                  streamed: {
-                    interceptors: [
-                      async ({ next, context }) =>
-                        await setup.runQuery(next, context.signal),
-                    ],
-                  },
-                }
-              );
-            });
-
-            const pending = owner.queryClient.query(
-              owner.resources.events.watch.streamedOptions({
-                retry: false,
-                maxChunks: 10,
-              })
-            );
-
-            const settled = pending.catch(() => null);
-            await started.promise;
-            const disposing = owner.dispose();
-            await finalizing.promise;
-            expect(released).toBe(false);
-            cleaned.open();
-            await disposing;
-            await settled;
-            await release.promise;
-            expect(owner.queryClient.getQueryCache().getAll()).toStrictEqual(
-              []
-            );
-          });
-        })
-      )
-    );
-  });
-
-  it.each([undefined, 100] as const)(
-    "retires an accepted native live stream (coalesceMs: %s) aborted before its first emission before releasing its local transport",
-    async (coalesceMs) => {
+  it.each(["streamed", "live", "coalesced live"] as const)(
+    "retires an accepted native %s query aborted before its first emission before releasing its local transport",
+    async (view) => {
       await Effect.runPromise(
         Effect.scoped(
-          Effect.gen(function* retireLiveStreamOwner() {
+          Effect.gen(function* retireStreamOwner() {
             const started = gate();
             const cleaned = gate();
             const finalizing = gate();
@@ -512,29 +435,39 @@ describe("query owners", () => {
                   }
                 );
 
+                const interceptors = [
+                  async <Data>({
+                    next,
+                    context,
+                  }: {
+                    readonly next: () => Promise<Data>;
+                    readonly context: { readonly signal: AbortSignal };
+                  }) => await setup.runQuery(next, context.signal),
+                ];
+
                 return configureUtils(
                   createRpcQueryUtils(group, {
                     client: base,
-                    keyPrefix: ["owner-live", coalesceMs ?? "none"],
+                    keyPrefix: ["owner-stream", view],
                     runtime: setup.wrapRunner(Effect.runPromiseExit),
                   }),
-                  {
-                    live: {
-                      interceptors: [
-                        async ({ next, context }) =>
-                          await setup.runQuery(next, context.signal),
-                      ],
-                    },
-                  }
+                  { live: { interceptors }, streamed: { interceptors } }
                 );
               });
 
-              const pending = owner.queryClient.query(
-                owner.resources.events.watch.liveOptions({
-                  retry: false,
-                  ...(coalesceMs === undefined ? undefined : { coalesceMs }),
-                })
-              );
+              const { watch } = owner.resources.events;
+
+              const pending: Promise<unknown> =
+                view === "streamed"
+                  ? owner.queryClient.query(
+                      watch.streamedOptions({ retry: false, maxChunks: 10 })
+                    )
+                  : owner.queryClient.query(
+                      watch.liveOptions({
+                        retry: false,
+                        ...(view === "live" ? undefined : { coalesceMs: 100 }),
+                      })
+                    );
 
               const settled = pending.catch(() => null);
               await started.promise;
@@ -572,9 +505,7 @@ describe("query owners", () => {
     async (_adapter, createError) => {
       const finish = gate();
 
-      const owner = await acquireQueryOwner(
-        async () => await Promise.resolve(null)
-      );
+      const owner = await acquireEmptyOwner();
 
       const controller = new AbortController();
       const emptyError = createError();
@@ -598,9 +529,7 @@ describe("query owners", () => {
   it("wrapRunner accepts ManagedRuntime and object runtimes with receiver preserved", async () => {
     const managed = ManagedRuntime.make(Layer.empty);
 
-    const owner = await acquireQueryOwner(
-      async () => await Promise.resolve(null)
-    );
+    const owner = await acquireEmptyOwner();
 
     try {
       const wrappedManaged = owner.wrapRunner(managed);
@@ -973,39 +902,18 @@ describe("query owners", () => {
   });
 
   it("wrapRunner with interruptOnRetire interrupts Effects without a caller signal and drains finalizers before release", async () => {
-    const started = gate();
-    const finalizing = gate();
-    const cleanup = gate();
     const events: string[] = [];
 
-    const owner = await acquireQueryOwner(
-      async (setup) =>
-        await setup.acquire(
-          () => "transport",
-          () => {
-            events.push("released");
-          }
-        )
-    );
+    const { started, finalizing, cleanup, effect } =
+      makeInterruptibleWork(events);
+
+    const owner = await acquireTransportOwner(events);
 
     const run = owner.wrapRunner(Effect.runPromiseExit, {
       interruptOnRetire: true,
     });
 
-    const result = run(
-      Effect.sync(() => {
-        started.open();
-      }).pipe(
-        Effect.flatMap(() => Effect.never),
-        Effect.ensuring(
-          Effect.promise(async () => {
-            finalizing.open();
-            await cleanup.promise;
-            events.push("cleaned");
-          })
-        )
-      )
-    );
+    const result = run(effect);
 
     await started.promise;
     const disposed = owner.dispose();
@@ -1021,9 +929,7 @@ describe("query owners", () => {
   it("wrapRunner with interruptOnRetire still honors a caller AbortSignal before retirement", async () => {
     const started = gate();
 
-    const owner = await acquireQueryOwner(
-      async () => await Promise.resolve(null)
-    );
+    const owner = await acquireEmptyOwner();
 
     const run = owner.wrapRunner(Effect.runPromiseExit, {
       interruptOnRetire: true,
@@ -1051,15 +957,7 @@ describe("query owners", () => {
     const finish = gate();
     const events: string[] = [];
 
-    const owner = await acquireQueryOwner(
-      async (setup) =>
-        await setup.acquire(
-          () => "transport",
-          () => {
-            events.push("released");
-          }
-        )
-    );
+    const owner = await acquireTransportOwner(events);
 
     const run = owner.wrapRunner(Effect.runPromiseExit, {
       interruptOnRetire: false,
@@ -1088,4 +986,62 @@ describe("query owners", () => {
     await expect(result).resolves.toStrictEqual(Exit.succeed("done"));
     expect(events).toStrictEqual(["finished", "released"]);
   });
+
+  it.each([
+    {
+      interceptor: "ignores the signal and calls next",
+      wait: async (released: Promise<void>) => {
+        await released;
+      },
+    },
+    {
+      interceptor: "honors the signal",
+      wait: async (_released: Promise<void>, signal: AbortSignal) => {
+        await once(new EventTarget(), "never", { signal });
+      },
+    },
+  ])(
+    "ends cleanly when an accepted query waits in an interceptor that $interceptor",
+    async ({ wait }) => {
+      const entered = gate();
+      const leave = gate();
+
+      const owner = await acquireQueryOwner(
+        async (setup) =>
+          await Promise.resolve(
+            setup.trackUtils(
+              configureUtils(
+                createRpcQueryUtils(group, {
+                  client: fakeFlatClient(group, () => Effect.void),
+                }),
+                {
+                  query: {
+                    interceptors: [
+                      async ({ context, next }) => {
+                        entered.open();
+                        await wait(leave.promise, context.signal);
+
+                        return await next();
+                      },
+                    ],
+                  },
+                }
+              )
+            )
+          )
+      );
+
+      const query = captureFailure(
+        owner.queryClient.query(
+          owner.resources.health.ping.queryOptions({ retry: false })
+        )
+      );
+
+      await entered.promise;
+      const disposed = owner.dispose();
+      leave.open();
+      await query;
+      await expect(disposed).resolves.toBeUndefined();
+    }
+  );
 });

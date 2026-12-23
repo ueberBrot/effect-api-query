@@ -70,14 +70,6 @@ const corsHeaders = (
   };
 };
 
-export interface RunningExampleRpcServer {
-  readonly host: string;
-  readonly port: number;
-  readonly httpApiUrl: string;
-  readonly rpcUrl: string;
-  readonly url: string;
-}
-
 export interface StartExampleRpcServerOptions {
   readonly allowedOrigins?: readonly string[];
   readonly domainLayer?: Layer.Layer<ExampleDomain>;
@@ -212,6 +204,6 @@ export const startExampleRpcServer = Effect.fn(
       httpApiUrl: `${url}/api`,
       rpcUrl: `${url}/rpc`,
       url,
-    } satisfies RunningExampleRpcServer;
+    };
   }).pipe(Effect.uninterruptible)
 );

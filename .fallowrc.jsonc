@@ -12,9 +12,6 @@
     "scripts/measure-streams.mts",
     "scripts/measure-types.mts",
     "scripts/oxlint-no-comments.mts",
-    "scripts/resolve-docs-release.mts",
-    "playwright.docs.config.ts",
-    "tests/types/*.{ts,tsx}",
   ],
 
   "ignorePatterns": [
@@ -23,18 +20,6 @@
   ],
 
   "ignoreExports": [
-    {
-      "file": "apps/docs/astro.config.mts",
-      "exports": ["default"],
-    },
-    {
-      "file": "playwright.config.ts",
-      "exports": ["default"],
-    },
-    {
-      "file": "playwright.docs.config.ts",
-      "exports": ["default"],
-    },
     {
       "file": "examples/tanstack-start/src/router.tsx",
       "exports": ["getRouter"],
@@ -52,20 +37,11 @@
 
   "ignoreDependencies": [
     "@arethetypeswrong/cli",
-    "@effect/language-service",
     "@effect/platform-node",
     "@effect/tsgo",
-    "@effect/vitest",
     "@shadcn/lint",
-    "@tanstack/intent",
-    "effect",
     // Fallow resolves workspace imports to source but misses the root package dependency.
     "@ueberbrot/effect-api-query",
-    "publint",
-    // React belongs to the private apps; Fallow attributes shared example sources to the root.
-    "react",
-    "typescript-5.9",
-    "unplugin-unused",
     // Tool scripts parse workspace YAML, and tests read workflow files with it.
     "yaml",
   ],
@@ -73,9 +49,7 @@
   "health": {
     "ignore": [
       "apps/**",
-      "docs/**",
       "e2e/**",
-      "e2e-docs/**",
       "examples/**",
       "scripts/**",
       "tests/**",
@@ -86,7 +60,7 @@
   "rules": {
     "private-type-leaks": "error",
 
-    "stale-suppressions": "off",
+    "stale-suppressions": "error",
   },
 
   "overrides": [

@@ -50,34 +50,20 @@ const readLazyLeafSlot = (
 
 const buildBranchFrom = (
   source: RuntimeUtilityNode,
-  replacements: ReadonlyMap<string, PropertyDescriptor>
+  replacements: ReadonlyMap<PropertyKey, PropertyDescriptor>
 ): RuntimeUtilityNode => {
-  const next: RuntimeOptions = {};
+  const branch: RuntimeUtilityNode = { key: source.key };
 
-  for (const name of Object.keys(source)) {
+  for (const name of Reflect.ownKeys(source)) {
     const descriptor =
       replacements.get(name) ?? Object.getOwnPropertyDescriptor(source, name);
 
     if (descriptor !== undefined) {
-      Object.defineProperty(next, name, descriptor);
+      Object.defineProperty(branch, name, descriptor);
     }
   }
 
-  for (const symbol of Object.getOwnPropertySymbols(source)) {
-    const descriptor = Object.getOwnPropertyDescriptor(source, symbol);
-
-    if (descriptor !== undefined) {
-      Object.defineProperty(next, symbol, descriptor);
-    }
-  }
-
-  const frozen = Object.freeze(next);
-
-  if (!isUtilityNode(frozen)) {
-    throw new TypeError("Utility branches require a key builder");
-  }
-
-  return frozen;
+  return Object.freeze(branch);
 };
 
 export type UtilityChild =
@@ -122,7 +108,7 @@ export const mapUtilityChildren = (
   mapLeaf: (slot: LazyLeafSlot, name: string) => LazyLeafSlot,
   names = Object.keys(node)
 ): RuntimeUtilityNode | undefined => {
-  const replacements = new Map<string, PropertyDescriptor>();
+  const replacements = new Map<PropertyKey, PropertyDescriptor>();
   let hasChildren = false;
 
   for (const name of names) {

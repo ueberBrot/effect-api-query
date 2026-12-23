@@ -14,7 +14,11 @@ import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import type { QueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
-import { makeOwnerCache, ownerKeyPrefix } from "./owner-cache.ts";
+import {
+  captureOwnerIdentity,
+  makeOwnerCache,
+  ownerKeyPrefix,
+} from "./owner-cache.ts";
 import type {
   ApplicationOwnerIdentity,
   DirectoryStorage,
@@ -86,14 +90,8 @@ export const prepareViteReactApplication = ({
   readonly identity?: ApplicationOwnerIdentity | undefined;
   readonly directoryStorage?: DirectoryStorage | undefined;
 }) => {
-  const keyPrefix = ownerKeyPrefix(identity);
-
-  const capturedIdentity = Object.freeze({
-    tenantId: keyPrefix[1],
-    userId: keyPrefix[2],
-    sessionGeneration: keyPrefix[3],
-    permissionGeneration: keyPrefix[4],
-  });
+  const capturedIdentity = captureOwnerIdentity(identity);
+  const keyPrefix = ownerKeyPrefix(capturedIdentity);
 
   return (
     lifecycle: QueryOwner<unknown>,
@@ -138,7 +136,7 @@ export const prepareViteReactApplication = ({
 
     return {
       httpQuery,
-      identity: owner.identity,
+      identity: capturedIdentity,
       isActive: owner.isActive,
       persistDirectory: owner.persistDirectory,
       userWrites: makeUserWrites({

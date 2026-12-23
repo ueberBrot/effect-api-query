@@ -1,0 +1,314 @@
+// How a tree that owns its Layer builds a client, runs work with it, and disposes it.
+//
+// ADR 0065 has the decisions. A `drained` execution is a mutation or a `call`, which dispose waits
+// for. An `interrupted` execution is any query view, which dispose stops.
+
+type Drained;
+
+type Interrupted;
+
+// Only the bug models set these to false.
+const WAIT: Bool;
+const REFUSE: Bool;
+
+type Work =
+    | Unstarted
+    | Building
+    | Running
+    | Finished
+    | Failed
+    | Stopped
+    | Refused
+
+type Runtime =
+    | Unbuilt
+    | Acquiring
+    | Open
+    | Closed
+
+struct Tree {
+    runtime: Runtime,
+    disposed: Bool,
+    deadline: Bool,
+    drained: Map<Drained, Work>,
+    interrupted: Map<Interrupted, Work>,
+}
+
+impl Tree {
+    action init() -> Tree {
+        Tree {
+            runtime: Unbuilt,
+            disposed: false,
+            deadline: false,
+            drained: {d -> Unstarted for d: Drained},
+            interrupted: {i -> Unstarted for i: Interrupted},
+        }
+    }
+
+    // An execution builds the client or joins the build. After dispose it gets `UtilsDisposed`.
+    fn accepted(self) -> Work {
+        if self.disposed && REFUSE {
+            Refused
+        } else if self.runtime == Open {
+            Running
+        } else {
+            Building
+        }
+    }
+
+    fn acquiring(self) -> Runtime {
+        if self.runtime == Unbuilt && self.accepted() == Building {
+            Acquiring
+        } else {
+            self.runtime
+        }
+    }
+
+    action start_drained(self, d: Drained) -> Tree {
+        require self.drained[d] == Unstarted;
+        Self {
+            ..self,
+            runtime: self.acquiring(),
+            drained: self.drained.update(d, self.accepted()),
+        }
+    }
+
+    action start_interrupted(self, i: Interrupted) -> Tree {
+        require self.interrupted[i] == Unstarted;
+        Self {
+            ..self,
+            runtime: self.acquiring(),
+            interrupted: self.interrupted.update(i, self.accepted()),
+        }
+    }
+
+    // Every execution that waits for the build gets its outcome.
+    fn settle_build(self, runtime: Runtime, outcome: Work) -> Tree {
+        Self {
+            ..self,
+            runtime,
+            drained:
+                {
+                    d -> if self.drained[d] == Building {
+                        outcome
+                    } else {
+                        self.drained[d]
+                    } for d: Drained
+                },
+            interrupted:
+                {
+                    i -> if self.interrupted[i] == Building {
+                        outcome
+                    } else {
+                        self.interrupted[i]
+                    } for i: Interrupted
+                },
+        }
+    }
+
+    action build(self) -> Tree {
+        require self.runtime == Acquiring;
+        self.settle_build(Open, Running)
+    }
+
+    // The next execution builds the Layer again.
+    action fail_build(self) -> Tree {
+        require self.runtime == Acquiring;
+        self.settle_build(Unbuilt, Failed)
+    }
+
+    action finish_drained(self, d: Drained) -> Tree {
+        require self.drained[d] == Running;
+        Self {
+            ..self,
+            drained: self.drained.update(d, Finished),
+        }
+    }
+
+    action finish_interrupted(self, i: Interrupted) -> Tree {
+        require self.interrupted[i] == Running;
+        Self {
+            ..self,
+            interrupted: self.interrupted.update(i, Finished),
+        }
+    }
+
+    // Nothing has a client before the first build ends, so there is nothing to wait for.
+    // A later call can add the `timeoutMs` that the first one left out.
+    action dispose(self, deadline: Bool) -> Tree {
+        require !self.disposed || (deadline && !self.deadline);
+        let tree = if self.runtime == Open { self } else { self.settle_build(Closed, Stopped) };
+        Self {
+            ..tree,
+            disposed: true,
+            deadline: self.deadline || deadline,
+            interrupted:
+                {
+                    i -> if self.interrupted[i] in {Building, Running} {
+                        Stopped
+                    } else {
+                        self.interrupted[i]
+                    } for i: Interrupted
+                },
+        }
+    }
+
+    // `timeoutMs` ran out.
+    action force(self) -> Tree {
+        require self.deadline && self.runtime == Open;
+        require exists d: Drained {
+            self.drained[d] == Running
+        };
+        Self {
+            ..self,
+            drained:
+                {
+                    d -> if self.drained[d] == Running {
+                        Stopped
+                    } else {
+                        self.drained[d]
+                    } for d: Drained
+                },
+        }
+    }
+
+    action close(self) -> Tree {
+        require self.disposed && self.runtime == Open;
+        require !WAIT
+        || all d: Drained {
+            self.drained[d] != Running
+        };
+        Self {
+            ..self,
+            runtime: Closed,
+        }
+    }
+
+    action next(self) -> Tree {
+        any {
+            any d: Drained { self.start_drained(d), self.finish_drained(d) },
+            any i: Interrupted { self.start_interrupted(i), self.finish_interrupted(i) },
+            self.build(),
+            self.fail_build(),
+            any deadline: Bool {
+                self.dispose(deadline)
+            },
+            self.force(),
+            self.close(),
+        }
+    }
+
+    fn running_work_has_an_open_runtime(self) -> Bool {
+        self.runtime == Open
+        || (
+            (
+                all d: Drained {
+                    self.drained[d] != Running
+                }
+            )
+            && all i: Interrupted {
+                self.interrupted[i] != Running
+            }
+        )
+    }
+
+    fn a_closed_tree_has_no_unfinished_work(self) -> Bool {
+        self.runtime != Closed
+        || (
+            (
+                all d: Drained {
+                    !(self.drained[d] in {Building, Running})
+                }
+            )
+            && all i: Interrupted {
+                !(self.interrupted[i] in {Building, Running})
+            }
+        )
+    }
+
+    fn dispose_stops_every_query(self) -> Bool {
+        !self.disposed
+        || all i: Interrupted {
+            !(self.interrupted[i] in {Building, Running})
+        }
+    }
+
+    // A mutation that has a client loses it only to `timeoutMs`.
+    fn only_the_deadline_stops_running_mutations(self, next: Tree) -> Bool {
+        self.deadline
+        || all d: Drained {
+            self.drained[d] == Running ==> next.drained[d] in {Running, Finished}
+        }
+    }
+
+    fn a_closed_runtime_stays_closed(self, next: Tree) -> Bool {
+        self.runtime == Closed ==> next.runtime == Closed
+    }
+
+    fn dispose_closes_the_runtime() -> Temporal {
+        leads_to(fn(s: Tree) { s.disposed }, fn(s: Tree) { s.runtime == Closed })
+    }
+
+    fn a_deadline_closes_the_runtime() -> Temporal {
+        leads_to(fn(s: Tree) { s.deadline }, fn(s: Tree) { s.runtime == Closed })
+    }
+}
+
+model lifecycle {
+    type Drained = {mutation, call};
+    type Interrupted = {query, stream};
+    const WAIT = true;
+    const REFUSE = true;
+    init = Tree::init;
+    next = Tree::next;
+    invariants = [
+        Tree::running_work_has_an_open_runtime,
+        Tree::a_closed_tree_has_no_unfinished_work,
+        Tree::dispose_stops_every_query,
+    ];
+    step_properties = [
+        Tree::only_the_deadline_stops_running_mutations,
+        Tree::a_closed_runtime_stays_closed,
+    ];
+    deadlock = false;
+}
+
+model mutations_that_settle {
+    ..lifecycle;
+    properties = [Tree::dispose_closes_the_runtime];
+    fairness = [
+        weakly_fair(fn(s: Tree) { s.close() }),
+        all d: Drained {
+            weakly_fair(fn(s: Tree) { s.finish_drained(d) })
+        },
+    ];
+}
+
+model a_stalled_mutation_with_a_deadline {
+    ..lifecycle;
+    properties = [Tree::a_deadline_closes_the_runtime];
+    fairness = [
+        weakly_fair(fn(s: Tree) { s.close() }),
+        weakly_fair(fn(s: Tree) { s.force() }),
+    ];
+}
+
+// ADR 0065 accepts this: the wait has no default bound.
+model a_stalled_mutation_without_a_deadline {
+    ..lifecycle;
+    properties = [Tree::dispose_closes_the_runtime];
+    fairness = [weakly_fair(fn(s: Tree) { s.close() })];
+    expect = property(Tree::dispose_closes_the_runtime);
+}
+
+model bug_close_without_waiting {
+    ..lifecycle;
+    const WAIT = false;
+    expect = invariant(Tree::running_work_has_an_open_runtime);
+}
+
+model bug_accept_after_dispose {
+    ..lifecycle;
+    const REFUSE = false;
+    expect = invariant(Tree::a_closed_tree_has_no_unfinished_work);
+}

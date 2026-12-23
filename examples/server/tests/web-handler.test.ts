@@ -1,10 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { User } from "@effect-api-query/contracts";
-import {
-  makeExampleRpcWebHandler,
-  makeExampleWebHandler,
-} from "@effect-api-query/server/web-handler";
+import { makeExampleWebHandler } from "@effect-api-query/server/web-handler";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as HttpStatus from "effect/http/HttpStatus";
@@ -21,7 +18,7 @@ describe("example RPC request body limit", () => {
     "rejects failed and aborted uploads without waiting for more bytes",
     () =>
       Effect.gen(function* rejectFailedUploads() {
-        const handler = yield* makeExampleRpcWebHandler();
+        const handler = yield* makeExampleWebHandler();
 
         const failed = new ReadableStream<Uint8Array>({
           start(controller) {
@@ -73,7 +70,7 @@ describe("example RPC request body limit", () => {
 
   it.effect("accepts bodies up to one MiB and rejects the next byte", () =>
     Effect.gen(function* enforceBodyByteBoundary() {
-      const handler = yield* makeExampleRpcWebHandler();
+      const handler = yield* makeExampleWebHandler();
 
       for (const size of [1024 * 1024 - 1, 1024 * 1024, 1024 * 1024 + 1]) {
         const response = yield* Effect.promise(
@@ -100,7 +97,7 @@ describe("example RPC request body limit", () => {
     "preserves earlier upload bytes when a producer reuses its chunk buffer",
     () =>
       Effect.gen(function* retainReusedChunkBytes() {
-        const handler = yield* makeExampleRpcWebHandler();
+        const handler = yield* makeExampleWebHandler();
         const bytes = new Uint8Array(1024);
         let chunks = 0;
 
@@ -146,7 +143,7 @@ describe("example RPC request body limit", () => {
     "counts streamed bytes despite missing or misleading lengths and cancels overflow",
     () =>
       Effect.gen(function* countStreamedUploadBytes() {
-        const handler = yield* makeExampleRpcWebHandler();
+        const handler = yield* makeExampleWebHandler();
 
         for (const headers of [{}, { "content-length": "2" }]) {
           let cancelled = false;

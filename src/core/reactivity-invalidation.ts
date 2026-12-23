@@ -59,13 +59,29 @@ const reportFailure = (
         await onError(error);
       }).pipe(Effect.ignore);
 
-const bindInvalidations =
+/**
+ * Loads Effect Reactivity and subscribes the current QueryClient until the Scope closes.
+ * Run the returned flush Effect to wait for queued invalidations and native refetches.
+ */
+export const bindReactivityInvalidation: (
+  bindings: readonly ReactivityInvalidationBinding[],
+  options?: ReactivityInvalidationOptions
+) => Effect.Effect<
+  { readonly flush: Effect.Effect<void> },
+  never,
+  Scope.Scope | Reactivity.Reactivity | QueryClientService
+> =
   /* @__PURE__ */
-  Effect.fnUntraced(function* bindInvalidations(
-    reactivity: Reactivity.Reactivity,
+  Effect.fnUntraced(function* bindReactivityInvalidation(
     bindings: readonly ReactivityInvalidationBinding[],
-    options: ReactivityInvalidationOptions | undefined
+    options?: ReactivityInvalidationOptions
   ) {
+    const { Reactivity: tag } = yield* Effect.promise(
+      async () => await import("effect/reactivity/Reactivity")
+    );
+
+    const reactivity = yield* tag;
+
     const ready = yield* Latch.make();
     const idle = yield* Latch.make(true);
     const pending = new Set<ReactivityInvalidationBinding>();
@@ -127,7 +143,7 @@ const bindInvalidations =
     const dispatch = Effect.suspend(() => {
       ready.closeUnsafe();
 
-      if (closed || pending.size === 0) {
+      if (pending.size === 0) {
         return Effect.void;
       }
 
@@ -135,10 +151,7 @@ const bindInvalidations =
       pending.clear();
       inFlight += 1;
 
-      return Effect.suspend(() => runPass(batch)).pipe(
-        Effect.catchCause((cause) =>
-          reportFailure(onError, Cause.squash(cause))
-        ),
+      return runPass(batch).pipe(
         Effect.ensuring(
           Effect.sync(() => {
             inFlight -= 1;
@@ -164,7 +177,6 @@ const bindInvalidations =
         release();
       }
 
-      unregister.length = 0;
       signalIdle();
     };
 
@@ -210,30 +222,4 @@ const bindInvalidations =
     );
 
     return { flush };
-  });
-
-/**
- * Loads Effect Reactivity and subscribes the current QueryClient until the Scope closes.
- * Run the returned flush Effect to wait for queued invalidations and native refetches.
- */
-export const bindReactivityInvalidation: (
-  bindings: readonly ReactivityInvalidationBinding[],
-  options?: ReactivityInvalidationOptions
-) => Effect.Effect<
-  { readonly flush: Effect.Effect<void> },
-  never,
-  Scope.Scope | Reactivity.Reactivity | QueryClientService
-> =
-  /* @__PURE__ */
-  Effect.fnUntraced(function* bindReactivityInvalidation(
-    bindings: readonly ReactivityInvalidationBinding[],
-    options?: ReactivityInvalidationOptions
-  ) {
-    const { Reactivity: tag } = yield* Effect.promise(
-      async () => await import("effect/reactivity/Reactivity")
-    );
-
-    const reactivity = yield* tag;
-
-    return yield* bindInvalidations(reactivity, bindings, options);
   });

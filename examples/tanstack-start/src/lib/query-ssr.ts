@@ -12,8 +12,8 @@ type SnapshotQueries = DehydratedState["queries"];
 
 interface RouterSnapshot {
   readonly query?: {
-    initial?: DehydratedState["queries"];
-    readonly stream: ReadableStream<DehydratedState["queries"]>;
+    initial?: SnapshotQueries;
+    readonly stream: ReadableStream<SnapshotQueries>;
   };
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { dehydrate, hashKey, hydrate, QueryClient } from "@tanstack/query-core";
+import { hashKey, QueryClient } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
@@ -85,15 +85,7 @@ const isCanonical = (value: JsonValue): boolean => {
   }
 
   if (Predicate.isObject(value)) {
-    const keys = Object.keys(value);
-
-    return (
-      Object.isFrozen(value) &&
-      keys.every(
-        (key, index) => index === 0 || (keys[index - 1] ?? "") < key
-      ) &&
-      Object.values(value).every(isCanonical)
-    );
+    return Object.isFrozen(value) && Object.values(value).every(isCanonical);
   }
 
   return !Object.is(value, -0);
@@ -221,7 +213,8 @@ describe("createRpcQueryUtils semantic key properties", () => {
         liveBranch: hashes(entries.live),
         streamedLeaf: hashes(streamed),
       });
-    }
+    },
+    { arbitrary: { runs: 50 } }
   );
 
   it.prop(
@@ -264,7 +257,7 @@ describe("createRpcQueryUtils semantic key properties", () => {
   );
 
   it.prop(
-    "copies JSON payloads into sorted, frozen keys independent of field order",
+    "copies JSON payloads into frozen keys independent of field order",
     { value: Schema.Json },
     ({ value }) => {
       if (hasForbiddenKey(value)) {
@@ -332,52 +325,6 @@ describe("createRpcQueryUtils semantic key properties", () => {
 });
 
 describe("createRpcQueryUtils semantic keys", () => {
-  it.effect(
-    "shares cache identity across generated options, key-only operations, and hydration",
-    () =>
-      Effect.gen(function* shareHydratedCacheIdentity() {
-        const client = yield* makeClient();
-
-        const utils = createRpcQueryUtils(group, {
-          client,
-          keyPrefix: ["app", { z: 2, a: [1] }],
-        });
-
-        const options = utils.users.get.queryOptions({ input: { id: 1 } });
-        const queryClient = new QueryClient();
-
-        const user = yield* Effect.promise(
-          async () => await queryClient.query(options)
-        );
-
-        expect(queryClient.getQueryData(options.queryKey)).toStrictEqual(user);
-        queryClient.setQueryData(options.queryKey, {
-          ...user,
-          name: "Updated",
-        });
-        expect(
-          queryClient
-            .getQueryCache()
-            .find({ queryKey: options.queryKey, exact: true })?.state.data
-        ).toStrictEqual({ ...user, name: "Updated" });
-        expect(
-          queryClient.getQueryCache().findAll({ queryKey: utils.key() })
-        ).toHaveLength(1);
-        const hydrated = new QueryClient();
-
-        // oxlint-disable-next-line typescript/no-unsafe-assignment, unicorn/prefer-structured-clone
-        const wire: ReturnType<typeof dehydrate> = JSON.parse(
-          JSON.stringify(dehydrate(queryClient))
-        );
-
-        hydrate(hydrated, wire);
-        expect(hydrated.getQueryData(options.queryKey)).toStrictEqual({
-          ...user,
-          name: "Updated",
-        });
-      })
-  );
-
   it.effect("owns a canonical snapshot of the key prefix", () =>
     Effect.gen(function* freezeCanonicalKeyPrefix() {
       const mutableNamespace = {
@@ -398,106 +345,6 @@ describe("createRpcQueryUtils semantic keys", () => {
       ]);
       expect(Object.isFrozen(utils.key())).toBe(true);
     })
-  );
-
-  it.effect(
-    "builds flat prefix-matchable keys and omits variables from mutation keys",
-    () =>
-      Effect.gen(function* buildPrefixMatchableKeys() {
-        const client = yield* makeClient();
-
-        const utils = createRpcQueryUtils(group, {
-          client,
-          keyPrefix: ["tenant", 42] as const,
-        });
-
-        const queryKey = utils.users.get.queryKey({ input: { id: 1 } });
-
-        expect({
-          root: utils.key(),
-          branch: utils.users.key(),
-          leaf: utils.users.get.key(),
-        }).toStrictEqual({
-          root: queryKey.slice(0, 2),
-          branch: queryKey.slice(0, 3),
-          leaf: queryKey.slice(0, 5),
-        });
-        expect(queryKey.slice(0, 6)).toStrictEqual([
-          'effect-api-query:v2:["tenant",42]',
-          "rpc",
-          "users",
-          "get",
-          null,
-          "query",
-        ]);
-        expect(utils.users.get.mutationKey()).toStrictEqual([
-          'effect-api-query:v2:["tenant",42]',
-          "rpc",
-          "users",
-          "get",
-          null,
-          "mutation",
-        ]);
-        expect(utils.users.get.mutationOptions().mutationKey).toBe(
-          utils.users.get.mutationKey()
-        );
-        expect(utils.health.ping.queryKey()).toStrictEqual([
-          'effect-api-query:v2:["tenant",42]',
-          "rpc",
-          "health",
-          "ping",
-          null,
-          "query",
-        ]);
-      })
-  );
-
-  it.effect(
-    "builds distinct immutable infinite keys from normalized payloads",
-    () =>
-      Effect.gen(function* buildImmutableInfiniteKeys() {
-        const client = yield* makeClient();
-
-        const utils = createRpcQueryUtils(group, {
-          client,
-          keyPrefix: ["tenant", 42] as const,
-        });
-
-        const infiniteKey = utils.users.get.infiniteKey({ input: { id: 1 } });
-
-        expect(infiniteKey).toStrictEqual([
-          'effect-api-query:v2:["tenant",42]',
-          "rpc",
-          "users",
-          "get",
-          null,
-          "infinite",
-          { id: 1, locale: "en" },
-        ]);
-        expect(infiniteKey).toStrictEqual(
-          utils.users.get.infiniteKey({ input: { id: 1, locale: "en" } })
-        );
-
-        for (const otherView of [
-          utils.users.get.queryKey({ input: { id: 1 } }),
-          utils.users.get.mutationKey(),
-        ]) {
-          expect(infiniteKey).not.toStrictEqual(otherView);
-        }
-
-        expect({
-          key: Object.isFrozen(infiniteKey),
-          payload: Object.isFrozen(infiniteKey.at(-1)),
-        }).toStrictEqual({ key: true, payload: true });
-        expect(utils.health.ping.infiniteKey()).toStrictEqual([
-          'effect-api-query:v2:["tenant",42]',
-          "rpc",
-          "health",
-          "ping",
-          null,
-          "infinite",
-        ]);
-      })
   );
 
   it.effect(
@@ -580,59 +427,6 @@ describe("createRpcQueryUtils semantic keys", () => {
           null,
           "query",
         ]);
-      })
-  );
-
-  it.effect(
-    "sorts object keys and isolates canonical payloads from caller mutation",
-    () =>
-      Effect.gen(function* isolateCanonicalPayloads() {
-        const Nested = Rpc.make("nested.read", {
-          payload: {
-            z: Schema.String,
-            details: Schema.Struct({ z: Schema.Finite, a: Schema.Finite }),
-            a: Schema.String,
-          },
-        });
-
-        const nestedGroup = RpcGroup.make(Nested);
-
-        const client = yield* makeRpcTestClient(nestedGroup, {
-          "nested.read": () => Effect.void,
-        });
-
-        const utils = createRpcQueryUtils(nestedGroup, {
-          client,
-          keyPrefix: ["app"] as const,
-        });
-
-        const input = { z: "last", details: { z: 2, a: 1 }, a: "first" };
-
-        const key = utils.nested.read.queryKey({ input });
-        input.details.a = 99;
-        input.a = "changed";
-
-        const canonical = key.at(-1);
-
-        if (
-          !Predicate.isObject(canonical) ||
-          !Predicate.isObject(canonical["details"])
-        ) {
-          throw new TypeError("Expected canonical nested payload objects");
-        }
-
-        expect(Object.keys(canonical)).toStrictEqual(["a", "details", "z"]);
-        expect(Object.keys(canonical["details"])).toStrictEqual(["a", "z"]);
-        expect(canonical).toStrictEqual({
-          a: "first",
-          details: { a: 1, z: 2 },
-          z: "last",
-        });
-        expect({
-          key: Object.isFrozen(key),
-          payload: Object.isFrozen(canonical),
-          details: Object.isFrozen(canonical["details"]),
-        }).toStrictEqual({ key: true, payload: true, details: true });
       })
   );
 

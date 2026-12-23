@@ -47,7 +47,6 @@ export const UserList = ({
               onClick={() => {
                 deleteUser.mutate({ id: user.id, revision: user.revision });
               }}
-              type="button"
               variant="danger"
             >
               Delete

@@ -91,7 +91,6 @@ const Command = ({
       <h3 className="font-semibold">Command {number}</h3>
       <div className="flex flex-wrap gap-3">
         <ActionButton
-          type="button"
           disabled={
             start.isPending ||
             start.isSuccess ||
@@ -104,7 +103,6 @@ const Command = ({
           Start command
         </ActionButton>
         <ActionButton
-          type="button"
           variant="secondary"
           disabled={
             !reserved ||
@@ -120,7 +118,6 @@ const Command = ({
         </ActionButton>
         {status.isError && !isOperationNotFound(status.error) && (
           <ActionButton
-            type="button"
             variant="secondary"
             disabled={status.fetchStatus !== "idle"}
             onClick={() => {

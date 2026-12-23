@@ -40,7 +40,12 @@ const scenarios = [
   { view: "unbounded", maxChunks: "unbounded", publicationBatchSize: 1 },
   { view: "bounded-32", maxChunks: 32, publicationBatchSize: 1 },
   { view: "batch-32", maxChunks: "unbounded", publicationBatchSize: 32 },
-  { view: "batch-deadline", maxChunks: "unbounded", publicationBatchSize: 32 },
+  {
+    view: "batch-deadline",
+    maxChunks: "unbounded",
+    publicationBatchSize: 32,
+    publicationMaxWaitMs: 1,
+  },
   { view: "live", maxChunks: "unbounded", publicationBatchSize: 1 },
   { view: "live-coalesced", maxChunks: "unbounded", publicationBatchSize: 1 },
 ] as const;
@@ -49,8 +54,10 @@ type Scenario = (typeof scenarios)[number];
 
 const measure = Effect.fnUntraced(function* (
   count: number,
-  scenario: Scenario
+  { view, ...policy }: Scenario
 ) {
+  const live = view.startsWith("live");
+  const coalesceMs = view === "live-coalesced" ? 50 : undefined;
   let emissions = 0;
   let finalized = false;
 
@@ -65,7 +72,7 @@ const measure = Effect.fnUntraced(function* (
             Stream.tap((value) => {
               emissions += 1;
 
-              return scenario.view === "batch-deadline" && value % 128 === 0
+              return view === "batch-deadline" && value % 128 === 0
                 ? Effect.sleep("2 millis")
                 : Effect.void;
             }),
@@ -88,22 +95,8 @@ const measure = Effect.fnUntraced(function* (
     keyPrefix: ["stream-baseline"],
   }).watch;
 
-  const policy =
-    scenario.view === "batch-deadline"
-      ? {
-          maxChunks: scenario.maxChunks,
-          publicationBatchSize: scenario.publicationBatchSize,
-          publicationMaxWaitMs: 1,
-        }
-      : {
-          maxChunks: scenario.maxChunks,
-          publicationBatchSize: scenario.publicationBatchSize,
-        };
-
-  const queryKey = scenario.view.startsWith("live")
-    ? leaf.liveKey({
-        coalesceMs: scenario.view === "live-coalesced" ? 50 : undefined,
-      })
+  const queryKey = live
+    ? leaf.liveKey({ coalesceMs })
     : leaf.streamedKey(policy);
 
   const observer = new QueryObserver(queryClient, { queryKey, enabled: false });
@@ -134,10 +127,10 @@ const measure = Effect.fnUntraced(function* (
 
   try {
     const data = yield* Effect.promise(async () =>
-      scenario.view.startsWith("live")
+      live
         ? await queryClient.query(
             leaf.liveOptions({
-              coalesceMs: scenario.view === "live-coalesced" ? 50 : undefined,
+              coalesceMs,
               rpcOptions: { streamBufferSize: 1 },
             })
           )
@@ -151,11 +144,11 @@ const measure = Effect.fnUntraced(function* (
 
     const retainedValues = EffectArray.isArray(data) ? data.length : 1;
 
-    const expected = scenario.view.startsWith("live")
+    const expected = live
       ? 1
       : Math.min(
           count,
-          scenario.maxChunks === "unbounded" ? count : scenario.maxChunks
+          policy.maxChunks === "unbounded" ? count : policy.maxChunks
         );
 
     const latest = EffectArray.isArray(data) ? data.at(-1) : data;
@@ -172,14 +165,10 @@ const measure = Effect.fnUntraced(function* (
     }
 
     const maximum =
-      scenario.view === "batch-32" ? 1 + Math.ceil((count - 1) / 32) : count;
+      view === "batch-32" ? 1 + Math.ceil((count - 1) / 32) : count;
 
-    assertBudget(`${scenario.view} publications`, cachePublications, maximum);
-    assertBudget(
-      `${scenario.view} notifications`,
-      observerNotifications,
-      maximum + 2
-    );
+    assertBudget(`${view} publications`, cachePublications, maximum);
+    assertBudget(`${view} notifications`, observerNotifications, maximum + 2);
 
     return {
       milliseconds: performance.now() - started,
@@ -222,8 +211,8 @@ const measurements = await Effect.runPromise(
 
         results.push({
           emissions: count,
+          publicationMaxWaitMs: null,
           ...scenario,
-          publicationMaxWaitMs: scenario.view === "batch-deadline" ? 1 : null,
           source:
             scenario.view === "batch-deadline"
               ? "2ms pause every 128 events"

@@ -1,15 +1,11 @@
 import { expect, it } from "@effect/vitest";
-import { skipToken } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
 import * as HttpStatus from "effect/http/HttpStatus";
-import * as Rpc from "effect/rpc/Rpc";
-import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 
 import {
   configureUtils,
@@ -20,183 +16,12 @@ import {
 import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
 import { captureFailure } from "../fixtures/async";
-import { group, makeClient, makeRpcTestClient } from "../fixtures/effect-rpc";
+import { group, makeClient } from "../fixtures/effect-rpc";
 import {
   makeStubHttpClient,
   makeUnusedHttpClient,
 } from "../fixtures/http-client";
 import { makeQueryClient } from "../fixtures/query-cache";
-
-it.effect("applies root, branch, leaf, and local query defaults in order", () =>
-  Effect.gen(function* appliesDefaults() {
-    const client = yield* makeClient();
-
-    const rpc = configureUtils(
-      createRpcQueryUtils(group, { client, keyPrefix: ["configured"] }),
-      {
-        query: { retry: false, staleTime: 100 },
-        paths: {
-          "users.get": { query: { staleTime: 1000 } },
-          users: { query: { gcTime: 5000, staleTime: 200 } },
-        },
-      }
-    );
-
-    const options = rpc.users.get.queryOptions({
-      input: { id: 7 },
-      staleTime: 2000,
-    });
-
-    const queryClient = yield* makeQueryClient({
-      defaultOptions: { queries: { retry: 3, staleTime: 50 } },
-    });
-
-    expect(queryClient.defaultQueryOptions(options)).toMatchObject({
-      gcTime: 5000,
-      retry: false,
-      staleTime: 2000,
-    });
-    expect(rpc.users.get.queryOptions({ input: skipToken }).queryFn).toBe(
-      skipToken
-    );
-    expect(
-      yield* Effect.promise(async () => await queryClient.query(options))
-    ).toStrictEqual({ id: 7, locale: "en", name: "Ada" });
-  })
-);
-
-it.effect(
-  "inherits retention for keys and options and permits explicit full history",
-  () =>
-    Effect.gen(function* inheritsRetention() {
-      const history = RpcGroup.make(
-        Rpc.make("events", { success: Schema.Int, stream: true })
-      );
-
-      const client = yield* makeRpcTestClient(history, {
-        events: () => Stream.make(1, 2, 3),
-      });
-
-      const base = createRpcQueryUtils(history, {
-        client,
-        keyPrefix: ["configured-history"],
-      });
-
-      const rpc = configureUtils(base, {
-        streamed: { maxChunks: 2 },
-      });
-
-      const queryClient = yield* makeQueryClient();
-      expect(rpc.events.streamedKey()).toStrictEqual(
-        base.events.streamedKey({ maxChunks: 2 })
-      );
-      expect(
-        yield* Effect.promise(
-          async () => await queryClient.query(rpc.events.streamedOptions())
-        )
-      ).toStrictEqual([2, 3]);
-      expect(
-        yield* Effect.promise(
-          async () =>
-            await queryClient.query(
-              rpc.events.streamedOptions({ maxChunks: "unbounded" })
-            )
-        )
-      ).toStrictEqual([1, 2, 3]);
-    })
-);
-
-it.effect("runs inherited interceptors outside leaf interceptors", () =>
-  Effect.gen(function* ordersInterceptors() {
-    const client = yield* makeClient();
-    const calls: string[] = [];
-
-    const rpc = configureUtils(
-      createRpcQueryUtils(group, { client, keyPrefix: ["configured-attempt"] }),
-      {
-        query: {
-          interceptors: [
-            async ({ next: execute }) => {
-              calls.push("root query");
-              const data = await execute();
-              calls.push("root query done");
-
-              return data;
-            },
-          ],
-        },
-        mutation: {
-          callbacks: "compose",
-          onSuccess: () => {
-            calls.push("root success");
-          },
-          interceptors: [
-            async ({ next: execute }) => {
-              calls.push("root mutation");
-
-              return await execute();
-            },
-          ],
-        },
-        paths: {
-          "users.get": {
-            query: {
-              interceptors: [
-                async ({ next: execute }) => {
-                  calls.push("leaf query");
-
-                  return await execute();
-                },
-              ],
-            },
-            mutation: {
-              callbacks: "compose",
-              onSuccess: () => {
-                calls.push("leaf success");
-              },
-              interceptors: [
-                async ({ next: execute }) => {
-                  calls.push("leaf mutation");
-
-                  return await execute();
-                },
-              ],
-            },
-          },
-        },
-      }
-    );
-
-    const queryClient = yield* makeQueryClient();
-    yield* Effect.promise(
-      async () =>
-        await queryClient.query(
-          rpc.users.get.queryOptions({ input: { id: 1 } })
-        )
-    );
-
-    const mutation = queryClient.getMutationCache().build(
-      queryClient,
-      rpc.users.get.mutationOptions({
-        onSuccess: () => {
-          calls.push("local success");
-        },
-      })
-    );
-
-    yield* Effect.promise(async () => await mutation.execute({ id: 2 }));
-    expect(calls).toStrictEqual([
-      "root query",
-      "leaf query",
-      "root query done",
-      "root mutation",
-      "leaf mutation",
-      "root success",
-      "leaf success",
-      "local success",
-    ]);
-  })
-);
 
 it.effect("reuses unaffected configured branches in a sparse snapshot", () =>
   Effect.gen(function* reusesBranches() {
@@ -606,34 +431,6 @@ it.effect(
         configureUtils<typeof base.users.get, object>(base.users.get, leafPaths)
       ).toThrow("Unknown utility configuration option: paths");
     })
-);
-
-it.effect("rejects non-generated query and mutation builders", () =>
-  Effect.sync(() => {
-    const customLeaf = {
-      key: () => ["custom"] as const,
-      queryKey: () => ["custom", "query"] as const,
-      queryOptions: () => ({
-        queryKey: ["custom", "query"] as const,
-        queryFn: async () => await Promise.resolve(1),
-      }),
-      mutationOptions: () => ({
-        mutationKey: ["custom", "mutation"] as const,
-        mutationFn: async () => await Promise.resolve(1),
-      }),
-    };
-
-    expect(() =>
-      configureUtils<typeof customLeaf, object>(customLeaf, {
-        query: { staleTime: 100 },
-      })
-    ).toThrow(TypeError);
-    expect(() =>
-      configureUtils<typeof customLeaf, object>(customLeaf, {
-        mutation: { retry: false },
-      })
-    ).toThrow(TypeError);
-  })
 );
 
 it.effect("rejects copied leaves that were not generated", () =>

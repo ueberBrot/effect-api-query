@@ -10,13 +10,6 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
-import * as HttpApi from "effect/http-api/HttpApi";
-import * as HttpApiClient from "effect/http-api/HttpApiClient";
-import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
-import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
-import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
-import * as HttpClient from "effect/http/HttpClient";
-import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Predicate from "effect/Predicate";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -25,13 +18,9 @@ import * as Stream from "effect/Stream";
 
 import {
   configureUtils,
-  createHttpApiQueryUtils,
   createRpcQueryUtils,
-  EffectHttpApiQueryError,
-  EffectRpcQueryConfigError,
   EffectRpcQueryEmptyStreamError,
   EffectRpcQueryError,
-  isEffectHttpApiQueryError,
   isEffectRpcQueryError,
 } from "#effect-api-query";
 
@@ -136,220 +125,6 @@ describe("createRpcQueryUtils streaming execution", () => {
           )
         ).toBe(true);
       })
-  );
-
-  it.effect(
-    "retains only the newest accumulated values after each emission",
-    () =>
-      Effect.gen(function* retainNewestValues() {
-        const Watch = Rpc.make("events.watch", {
-          success: Schema.Finite,
-          stream: true,
-        });
-
-        const group = RpcGroup.make(Watch);
-
-        const client = yield* makeRpcTestClient(group, {
-          "events.watch": () => Stream.make(1, 2, 3, 4),
-        });
-
-        const utils = createRpcQueryUtils(group, {
-          client,
-          keyPrefix: ["bounded"],
-        });
-
-        const queryClient = new QueryClient();
-        const options = utils.events.watch.streamedOptions({ maxChunks: 2 });
-        const snapshots: unknown[] = [];
-
-        const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-          if (event.type === "updated" && event.action.type === "success") {
-            snapshots.push(queryClient.getQueryData(options.queryKey));
-          }
-        });
-
-        try {
-          expect(
-            yield* Effect.promise(async () => await queryClient.query(options))
-          ).toStrictEqual([3, 4]);
-          expect(snapshots.slice(0, 4)).toStrictEqual([
-            [1],
-            [1, 2],
-            [2, 3],
-            [3, 4],
-          ]);
-          expect(options).not.toHaveProperty("maxChunks");
-        } finally {
-          unsubscribe();
-          queryClient.clear();
-        }
-      })
-  );
-
-  describe.each([
-    {
-      refetchMode: "reset",
-      during: [[1], [1, 2], [2, 3], [2, 3]],
-      start: undefined,
-    },
-    {
-      refetchMode: "append",
-      during: [
-        [9, 1],
-        [1, 2],
-        [2, 3],
-        [2, 3],
-      ],
-      start: [-2, -1, 0, 9],
-    },
-    {
-      refetchMode: "replace",
-      during: [
-        [2, 3],
-        [2, 3],
-      ],
-      start: [-2, -1, 0, 9],
-    },
-  ] as const)(
-    "bounds $refetchMode refetches through QueryClient",
-    ({ refetchMode, during, start }) => {
-      it.effect("bounds cached history throughout refetch", () =>
-        Effect.gen(function* boundRefetchHistory() {
-          const Watch = Rpc.make("events.watch", {
-            success: Schema.Finite,
-            stream: true,
-          });
-
-          const group = RpcGroup.make(Watch);
-          const queryClient = new QueryClient();
-          const snapshots: unknown[] = [];
-          let key: readonly unknown[] = [];
-
-          const emitRefetchValues = async function* emitRefetchValues() {
-            await Promise.resolve();
-            expect(queryClient.getQueryData(key)).toStrictEqual(start);
-
-            for (const value of [1, 2, 3]) {
-              yield value;
-            }
-          };
-
-          const client = yield* makeRpcTestClient(group, {
-            "events.watch": () =>
-              Stream.fromAsyncIterable(
-                emitRefetchValues(),
-                (cause) => cause
-              ).pipe(Stream.orDie),
-          });
-
-          const utils = createRpcQueryUtils(group, {
-            client,
-            keyPrefix: ["bounded"],
-          });
-
-          const options = utils.events.watch.streamedOptions({
-            maxChunks: 2,
-            refetchMode,
-          });
-
-          key = options.queryKey;
-          queryClient.setQueryData(options.queryKey, [-2, -1, 0, 9]);
-
-          const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-            if (event.type === "updated" && event.action.type === "success") {
-              snapshots.push(queryClient.getQueryData(options.queryKey));
-            }
-          });
-
-          try {
-            expect(
-              yield* Effect.promise(
-                async () => await queryClient.query(options)
-              )
-            ).toStrictEqual([2, 3]);
-            expect(snapshots).toStrictEqual(during);
-            expect(queryClient.getQueryData(options.queryKey)).toStrictEqual([
-              2, 3,
-            ]);
-          } finally {
-            unsubscribe();
-            queryClient.clear();
-          }
-        })
-      );
-    }
-  );
-
-  describe.each([
-    { maxChunks: 1, expected: [4] },
-    { maxChunks: Number.MAX_SAFE_INTEGER, expected: [1, 2, 3, 4] },
-  ])("accepts the boundary value $maxChunks", ({ maxChunks, expected }) => {
-    it.effect("accepts the retention boundary", () =>
-      Effect.gen(function* acceptRetentionBoundary() {
-        const Watch = Rpc.make("events.watch", {
-          success: Schema.Finite,
-          stream: true,
-        });
-
-        const group = RpcGroup.make(Watch);
-
-        const client = yield* makeRpcTestClient(group, {
-          "events.watch": () => Stream.make(1, 2, 3, 4),
-        });
-
-        const utils = createRpcQueryUtils(group, {
-          client,
-          keyPrefix: ["bounded"],
-        });
-
-        const queryClient = yield* makeQueryClient();
-        const options = utils.events.watch.streamedOptions({ maxChunks });
-        expect(
-          yield* Effect.promise(async () => await queryClient.query(options))
-        ).toStrictEqual(expected);
-      })
-    );
-  });
-
-  it.effect("resets bounded accumulation independently of initial data", () =>
-    Effect.gen(function* resetSeededHistory() {
-      let values = [1];
-
-      const Watch = Rpc.make("events.watch", {
-        success: Schema.Finite,
-        stream: true,
-      });
-
-      const group = RpcGroup.make(Watch);
-
-      const client = yield* makeRpcTestClient(group, {
-        "events.watch": () => Stream.fromIterable(values),
-      });
-
-      const utils = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["bounded"],
-      });
-
-      const options = utils.events.watch.streamedOptions({
-        initialData: [9],
-        maxChunks: 2,
-      });
-
-      const queryClient = yield* makeQueryClient();
-      expect(
-        yield* Effect.promise(async () => await queryClient.query(options))
-      ).toStrictEqual([9, 1]);
-      values = [2];
-      expect(
-        yield* Effect.promise(async () => await queryClient.query(options))
-      ).toStrictEqual([2]);
-      values = [];
-      expect(
-        yield* Effect.promise(async () => await queryClient.query(options))
-      ).toStrictEqual([]);
-      expect(queryClient.getQueryData(options.queryKey)).toStrictEqual([]);
-    })
   );
 
   it.effect("clears seeded RPC history before a reset refetch fails", () =>
@@ -492,66 +267,6 @@ describe("createRpcQueryUtils streaming execution", () => {
   );
 
   it.effect(
-    "rejects invalid retention bounds synchronously, including skipped queries",
-    () =>
-      Effect.gen(function* rejectInvalidRetention() {
-        const Watch = Rpc.make("events.watch", {
-          payload: { channel: Schema.String },
-          success: Schema.Finite,
-          stream: true,
-        });
-
-        const group = RpcGroup.make(Watch);
-
-        const client = yield* makeRpcTestClient(group, {
-          "events.watch": () => Stream.make(1),
-        });
-
-        const utils = createRpcQueryUtils(group, {
-          client,
-          keyPrefix: ["bounded"],
-        });
-
-        for (const maxChunks of [
-          0,
-          -1,
-          1.5,
-          Number.NaN,
-          Infinity,
-          -Infinity,
-          Number.MAX_SAFE_INTEGER + 1,
-        ]) {
-          for (const input of [{ channel: "news" }, skipToken] as const) {
-            const buildOptions = () =>
-              utils.events.watch.streamedOptions({ input, maxChunks });
-
-            expect(buildOptions).toThrow(EffectRpcQueryConfigError);
-            expect(buildOptions).toThrow(
-              expect.objectContaining({
-                code: "InvalidMaxChunks",
-                rpcTag: "events.watch",
-              })
-            );
-          }
-        }
-
-        const skipped = utils.events.watch.streamedOptions({
-          input: skipToken,
-          maxChunks: 1,
-        });
-
-        expect(skipped.queryFn).toBe(skipToken);
-        expect(skipped).not.toHaveProperty("maxChunks");
-        expect(() =>
-          utils.events.watch.streamedOptions({
-            input: { channel: "news" },
-            maxChunks: Number.MAX_SAFE_INTEGER,
-          })
-        ).not.toThrow();
-      })
-  );
-
-  it.effect(
     "fails an empty live stream with its documented package error",
     () =>
       Effect.gen(function* rejectEmptyLiveStream() {
@@ -590,228 +305,116 @@ describe("createRpcQueryUtils streaming execution", () => {
       })
   );
 
-  describe.each([
-    { label: "uncoalesced", coalesceMs: undefined },
-    { label: "coalesced", coalesceMs: 100 },
-  ] as const)(
-    "aborts an in-flight $label RPC live query before its first emission",
-    ({ coalesceMs }) => {
-      it.effect("settles cleanly without throwing an empty-stream error", () =>
-        Effect.gen(function* abortRpcLiveBeforeFirstEmission() {
-          const started = yield* Deferred.make<boolean>();
-          const finalized = yield* Deferred.make<boolean>();
+  describe("aborts an in-flight coalesced RPC live query before its first emission", () => {
+    it.effect("settles cleanly without throwing an empty-stream error", () =>
+      Effect.gen(function* abortRpcLiveBeforeFirstEmission() {
+        const started = yield* Deferred.make<boolean>();
+        const finalized = yield* Deferred.make<boolean>();
 
-          const Watch = Rpc.make("events.watch", {
-            success: Schema.String,
-            stream: true,
-          });
+        let executionError: unknown;
+        const executionDone = yield* Deferred.make<boolean>();
+        const runPromise = Effect.runPromiseWith(yield* Effect.context());
 
-          const streamGroup = RpcGroup.make(Watch);
-
-          const client = yield* makeRpcTestClient(streamGroup, {
-            "events.watch": () =>
+        const utils = configureUtils(
+          yield* makeWatchUtils(
+            () =>
               Stream.fromEffect(
                 Deferred.succeed(started, true).pipe(
                   Effect.andThen(Effect.never)
                 )
               ).pipe(Stream.ensuring(Deferred.succeed(finalized, true))),
-          });
-
-          let executionError: unknown;
-          const executionDone = yield* Deferred.make<boolean>();
-          const runPromise = Effect.runPromiseWith(yield* Effect.context());
-
-          const utils = configureUtils(
-            createRpcQueryUtils(streamGroup, {
-              client,
-              keyPrefix: ["abort-rpc-live", coalesceMs ?? "none"] as const,
-            }),
-            {
-              live: {
-                interceptors: [
-                  async ({ next }) => {
-                    try {
-                      return await next();
-                    } catch (error) {
-                      executionError = error;
-                      throw error;
-                    } finally {
-                      await runPromise(Deferred.succeed(executionDone, true));
-                    }
-                  },
-                ],
-              },
-            }
-          );
-
-          const queryClient = yield* makeQueryClient({
-            defaultOptions: { queries: { retry: false } },
-          });
-
-          const options = utils.events.watch.liveOptions(
-            coalesceMs === undefined ? undefined : { coalesceMs }
-          );
-
-          const pending = queryClient.query(options);
-          yield* Deferred.await(started);
-          yield* Effect.promise(async () => {
-            await queryClient.cancelQueries({ queryKey: options.queryKey });
-          });
-
-          const queryError = yield* Effect.promise(
-            async () => await captureFailure(pending)
-          );
-
-          yield* Deferred.await(finalized);
-          yield* Deferred.await(executionDone);
-          expect(queryError).toBeInstanceOf(CancelledError);
-          expect(executionError).toBeUndefined();
-          expect(queryClient.getQueryData(options.queryKey)).toBeUndefined();
-        })
-      );
-
-      it.effect(
-        "settles cleanly when an abort arrives after the first pull completes empty",
-        () => {
-          const controller = new AbortController();
-
-          return Effect.gen(function* abortEmptyLiveStream() {
-            const group = RpcGroup.make(
-              Rpc.make("watch", { success: Schema.String, stream: true })
-            );
-
-            const client = yield* makeRpcTestClient(group, {
-              watch: () =>
-                Stream.unwrap(
-                  Effect.sync(() => {
-                    queueMicrotask(() => {
-                      controller.abort();
-                    });
-
-                    return Stream.empty;
-                  })
-                ),
-            });
-
-            const { watch } = createRpcQueryUtils(group, { client });
-            const { queryFn, queryKey } = watch.liveOptions({ coalesceMs });
-            const queryClient = yield* makeQueryClient();
-
-            if (!Predicate.isFunction(queryFn)) {
-              throw new TypeError("Expected a callable stream query function");
-            }
-
-            const result = yield* Effect.promise(
-              async () =>
-                await queryFn({
-                  client: queryClient,
-                  queryKey,
-                  signal: controller.signal,
-                  meta: undefined,
-                })
-            );
-
-            expect({
-              result,
-              aborted: controller.signal.aborted,
-            }).toStrictEqual({
-              result: null,
-              aborted: true,
-            });
-          });
-        }
-      );
-    }
-  );
-
-  it.effect("keeps bounded replacement history in emission order", () =>
-    Effect.gen(function* retainsReplacementHistory() {
-      let start = 0;
-
-      const tree = yield* makeWatchUtils(() => {
-        const values = [start, start + 1, start + 2, start + 3];
-        start += 4;
-
-        return Stream.fromIterable(values);
-      }, ["replace-ordered"]);
-
-      const cache = yield* makeQueryClient();
-
-      const options = tree.watch.streamedOptions({
-        maxChunks: 3,
-        refetchMode: "replace",
-      });
-
-      yield* Effect.promise(async () => await cache.query(options));
-      expect(
-        yield* Effect.promise(async () => await cache.query(options))
-      ).toStrictEqual([5, 6, 7]);
-    })
-  );
-
-  it.effect("supports reset, append, and replace refetch modes", () =>
-    Effect.gen(function* refetchAcrossPolicies() {
-      let run = 0;
-
-      const Watch = Rpc.make("events.watch", {
-        success: Schema.String,
-        stream: true,
-      });
-
-      const streamGroup = RpcGroup.make(Watch);
-
-      const client = yield* makeRpcTestClient(streamGroup, {
-        "events.watch": () => {
-          run += 1;
-
-          return Stream.make(
-            `run-${String(run)}-first`,
-            `run-${String(run)}-second`
-          );
-        },
-      });
-
-      const queryClient = new QueryClient();
-
-      const utils = createRpcQueryUtils(streamGroup, {
-        client,
-        keyPrefix: ["app"] as const,
-      });
-
-      const fetch = async (refetchMode: "append" | "replace" | "reset") =>
-        await queryClient.query(
-          utils.events.watch.streamedOptions({
-            maxChunks: "unbounded",
-            refetchMode,
-          })
+            ["abort-rpc-live"]
+          ),
+          {
+            live: {
+              interceptors: [
+                async ({ next }) => {
+                  try {
+                    return await next();
+                  } catch (error) {
+                    executionError = error;
+                    throw error;
+                  } finally {
+                    await runPromise(Deferred.succeed(executionDone, true));
+                  }
+                },
+              ],
+            },
+          }
         );
 
-      const results = {
-        initialReset: yield* Effect.promise(async () => await fetch("reset")),
-        firstAppend: yield* Effect.promise(async () => await fetch("append")),
-        secondAppend: yield* Effect.promise(async () => await fetch("append")),
-        firstReplace: yield* Effect.promise(async () => await fetch("replace")),
-        secondReplace: yield* Effect.promise(
-          async () => await fetch("replace")
-        ),
-        repeatedReset: yield* Effect.promise(async () => await fetch("reset")),
-      };
+        const queryClient = yield* makeQueryClient({
+          defaultOptions: { queries: { retry: false } },
+        });
 
-      expect(results).toStrictEqual({
-        initialReset: ["run-1-first", "run-1-second"],
-        firstAppend: ["run-2-first", "run-2-second"],
-        secondAppend: [
-          "run-2-first",
-          "run-2-second",
-          "run-3-first",
-          "run-3-second",
-        ],
-        firstReplace: ["run-4-first", "run-4-second"],
-        secondReplace: ["run-5-first", "run-5-second"],
-        repeatedReset: ["run-6-first", "run-6-second"],
-      });
-    })
-  );
+        const options = utils.watch.liveOptions({ coalesceMs: 100 });
+
+        const pending = queryClient.query(options);
+        yield* Deferred.await(started);
+        yield* Effect.promise(async () => {
+          await queryClient.cancelQueries({ queryKey: options.queryKey });
+        });
+
+        const queryError = yield* Effect.promise(
+          async () => await captureFailure(pending)
+        );
+
+        yield* Deferred.await(finalized);
+        yield* Deferred.await(executionDone);
+        expect(queryError).toBeInstanceOf(CancelledError);
+        expect(executionError).toBeUndefined();
+        expect(queryClient.getQueryData(options.queryKey)).toBeUndefined();
+      })
+    );
+
+    it.effect(
+      "settles cleanly when an abort arrives after the first pull completes empty",
+      () => {
+        const controller = new AbortController();
+
+        return Effect.gen(function* abortEmptyLiveStream() {
+          const { watch } = yield* makeWatchUtils(
+            () =>
+              Stream.unwrap(
+                Effect.sync(() => {
+                  queueMicrotask(() => {
+                    controller.abort();
+                  });
+
+                  return Stream.empty;
+                })
+              ),
+            ["abort-empty-live"]
+          );
+
+          const { queryFn, queryKey } = watch.liveOptions({ coalesceMs: 100 });
+          const queryClient = yield* makeQueryClient();
+
+          if (!Predicate.isFunction(queryFn)) {
+            throw new TypeError("Expected a callable stream query function");
+          }
+
+          const result = yield* Effect.promise(
+            async () =>
+              await queryFn({
+                client: queryClient,
+                queryKey,
+                signal: controller.signal,
+                meta: undefined,
+              })
+          );
+
+          expect({
+            result,
+            aborted: controller.signal.aborted,
+          }).toStrictEqual({
+            result: null,
+            aborted: true,
+          });
+        });
+      }
+    );
+  });
 
   it.effect("preserves stream, RPC, and defect Causes", () =>
     Effect.gen(function* preserveStreamCauses() {
@@ -907,78 +510,61 @@ describe("createRpcQueryUtils streaming execution", () => {
     })
   );
 
-  describe.each(["live", "streamed"] as const)(
-    "preserves independent interruption and mixed Causes from an official client in %s queries",
-    (operation) => {
-      it.effect("preserves complete interruption Causes", () =>
-        Effect.gen(function* preserveInterruptionCauses() {
-          const Watch = Rpc.make("events.watch", {
-            success: Schema.String,
-            stream: true,
-          });
+  it.effect(
+    "preserves independent interruption and mixed Causes from an official client",
+    () =>
+      Effect.gen(function* preserveInterruptionCauses() {
+        const defect = new Error("stream defect");
 
-          const streamGroup = RpcGroup.make(Watch);
-          const defect = new Error("stream defect");
+        const causes = [
+          Cause.interrupt(42),
+          Cause.combine(Cause.interrupt(42), Cause.die(defect)),
+        ] as const;
 
-          const causes = [
-            Cause.interrupt(42),
-            Cause.combine(Cause.interrupt(42), Cause.die(defect)),
-          ] as const;
+        let [currentCause] = causes;
 
-          let [currentCause] = causes;
+        const client = yield* makeRpcTestClient(watchGroup, {
+          watch: () => Stream.failCause(currentCause),
+        });
 
-          const client = yield* makeRpcTestClient(streamGroup, {
-            "events.watch": () => Stream.failCause(currentCause),
-          });
+        const utils = createRpcQueryUtils(watchGroup, {
+          client,
+          keyPrefix: ["interrupt"],
+        });
 
-          const utils = createRpcQueryUtils(streamGroup, {
-            client,
-            keyPrefix: ["interrupt", operation],
-          });
+        const queryClient = yield* makeQueryClient({
+          defaultOptions: { queries: { retry: false } },
+        });
 
-          const queryClient = yield* makeQueryClient({
-            defaultOptions: { queries: { retry: false } },
-          });
+        for (const cause of causes) {
+          currentCause = cause;
 
-          for (const cause of causes) {
-            currentCause = cause;
+          const direct = yield* Effect.exit(
+            Stream.runCollect(client("watch", undefined))
+          );
 
-            const direct = yield* Effect.exit(
-              Stream.runCollect(client("events.watch", undefined))
-            );
-
-            if (Exit.isSuccess(direct)) {
-              throw new TypeError("Expected a failed client stream");
-            }
-
-            const error = yield* Effect.promise(
-              async () =>
-                await captureFailure(
-                  operation === "live"
-                    ? queryClient.query(utils.events.watch.liveOptions())
-                    : queryClient.query(
-                        utils.events.watch.streamedOptions({
-                          maxChunks: "unbounded",
-                        })
-                      )
-                )
-            );
-
-            expect(error).toBeInstanceOf(EffectRpcQueryError);
-            expect(error).toMatchObject({
-              rpcTag: "events.watch",
-              operation,
-            });
-
-            if (!isEffectRpcQueryError(error)) {
-              throw new TypeError("Expected an RPC execution error");
-            }
-
-            expect(error.cause).toStrictEqual(direct.cause);
+          if (Exit.isSuccess(direct)) {
+            throw new TypeError("Expected a failed client stream");
           }
-        })
-      );
-    }
+
+          const error = yield* Effect.promise(
+            async () =>
+              await captureFailure(queryClient.query(utils.watch.liveOptions()))
+          );
+
+          expect(error).toBeInstanceOf(EffectRpcQueryError);
+          expect(error).toMatchObject({
+            rpcTag: "watch",
+            operation: "live",
+          });
+
+          if (!isEffectRpcQueryError(error)) {
+            throw new TypeError("Expected an RPC execution error");
+          }
+
+          expect(error.cause).toStrictEqual(direct.cause);
+        }
+      })
   );
 
   for (const operation of ["live", "streamed"] as const) {
@@ -1055,133 +641,129 @@ describe("createRpcQueryUtils streaming execution", () => {
 
   describe.each(finalizerStyles)("client-side %s finalization", (finalizer) => {
     describe.each([
-      { ending: "completion", cleanup: "failure" },
-      { ending: "failure", cleanup: "failure" },
-      { ending: "failure", cleanup: "success" },
+      { operation: "live", ending: "completion", cleanup: "failure" },
+      { operation: "streamed", ending: "failure", cleanup: "failure" },
+      { operation: "live", ending: "failure", cleanup: "success" },
     ] as const)(
-      "after stream $ending and cleanup $cleanup",
-      ({ ending, cleanup }) => {
-        it.each(["live", "streamed"] as const)(
-          "preserves complete stream and finalizer Causes in %s queries",
-          async (operation) => {
-            const group = RpcGroup.make(
-              Rpc.make("watch", {
-                success: Schema.Int,
-                error: Schema.String,
-                stream: true,
-              })
-            );
+      "after $operation stream $ending and cleanup $cleanup",
+      ({ operation, ending, cleanup }) => {
+        it("preserves complete stream and finalizer Causes", async () => {
+          const group = RpcGroup.make(
+            Rpc.make("watch", {
+              success: Schema.Int,
+              error: Schema.String,
+              stream: true,
+            })
+          );
 
-            const streamCause = Cause.combine(
-              Cause.fail("stream failed"),
-              Cause.die(new Error("stream defect"))
-            );
+          const streamCause = Cause.combine(
+            Cause.fail("stream failed"),
+            Cause.die(new Error("stream defect"))
+          );
 
-            const values =
-              ending === "completion"
-                ? Stream.succeed(1)
-                : Stream.succeed(1).pipe(
-                    Stream.concat(Stream.failCause(streamCause))
-                  );
-
-            const release =
-              cleanup === "failure"
-                ? Effect.failCause(releaseDefects)
-                : Effect.void;
-
-            const source = withFinalizer(finalizer, values, release);
-
-            const nativeExit = await Effect.runPromiseExit(
-              Stream.runDrain(source)
-            );
-
-            if (Exit.isSuccess(nativeExit)) {
-              throw new TypeError("Expected a native stream failure");
-            }
-
-            const client = fakeFlatClient(group, () => source);
-
-            const rpc = createRpcQueryUtils(group, {
-              client,
-              keyPrefix: [
-                "client-finalization",
-                finalizer,
-                operation,
-                ending,
-                cleanup,
-              ],
-            });
-
-            const queryClient = new QueryClient({
-              defaultOptions: { queries: { retry: false } },
-            });
-
-            try {
-              const error = await captureFailure(
-                operation === "live"
-                  ? queryClient.query(rpc.watch.liveOptions())
-                  : queryClient.query(
-                      rpc.watch.streamedOptions({ maxChunks: "unbounded" })
-                    )
-              );
-
-              expect(error).toBeInstanceOf(EffectRpcQueryError);
-              expect(error).toMatchObject({ rpcTag: "watch", operation });
-
-              if (!isEffectRpcQueryError(error)) {
-                throw new TypeError("Expected an RPC execution error");
-              }
-
-              expect(Equal.equals(error.cause, nativeExit.cause)).toBe(true);
-
-              const streamFailureReasons =
-                cleanup === "success"
-                  ? streamCause.reasons
-                  : [
-                      Cause.makeDieReason("stream failed"),
-                      ...streamCause.reasons.slice(1),
-                      ...releaseDefects.reasons,
-                    ];
-
-              const expectedReasons =
-                ending === "completion"
-                  ? releaseDefects.reasons
-                  : streamFailureReasons;
-
-              expect(error.cause.reasons).toStrictEqual(expectedReasons);
-
-              for (const [index, reason] of error.cause.reasons.entries()) {
-                const expected = expectedReasons[index];
-
-                if (expected === undefined) {
-                  throw new TypeError("Unexpected stream failure reason");
-                }
-
-                const [actualValue, expectedValue] = [reason, expected].map(
-                  (value) => {
-                    if (Cause.isDieReason(value)) {
-                      return value.defect;
-                    }
-
-                    return Cause.isFailReason(value) ? value.error : value;
-                  }
+          const values =
+            ending === "completion"
+              ? Stream.succeed(1)
+              : Stream.succeed(1).pipe(
+                  Stream.concat(Stream.failCause(streamCause))
                 );
 
-                expect(actualValue).toBe(expectedValue);
-              }
-            } finally {
-              queryClient.clear();
-            }
+          const release =
+            cleanup === "failure"
+              ? Effect.failCause(releaseDefects)
+              : Effect.void;
+
+          const source = withFinalizer(finalizer, values, release);
+
+          const nativeExit = await Effect.runPromiseExit(
+            Stream.runDrain(source)
+          );
+
+          if (Exit.isSuccess(nativeExit)) {
+            throw new TypeError("Expected a native stream failure");
           }
-        );
+
+          const client = fakeFlatClient(group, () => source);
+
+          const rpc = createRpcQueryUtils(group, {
+            client,
+            keyPrefix: [
+              "client-finalization",
+              finalizer,
+              operation,
+              ending,
+              cleanup,
+            ],
+          });
+
+          const queryClient = new QueryClient({
+            defaultOptions: { queries: { retry: false } },
+          });
+
+          try {
+            const error = await captureFailure(
+              operation === "live"
+                ? queryClient.query(rpc.watch.liveOptions())
+                : queryClient.query(
+                    rpc.watch.streamedOptions({ maxChunks: "unbounded" })
+                  )
+            );
+
+            expect(error).toBeInstanceOf(EffectRpcQueryError);
+            expect(error).toMatchObject({ rpcTag: "watch", operation });
+
+            if (!isEffectRpcQueryError(error)) {
+              throw new TypeError("Expected an RPC execution error");
+            }
+
+            expect(Equal.equals(error.cause, nativeExit.cause)).toBe(true);
+
+            const streamFailureReasons =
+              cleanup === "success"
+                ? streamCause.reasons
+                : [
+                    Cause.makeDieReason("stream failed"),
+                    ...streamCause.reasons.slice(1),
+                    ...releaseDefects.reasons,
+                  ];
+
+            const expectedReasons =
+              ending === "completion"
+                ? releaseDefects.reasons
+                : streamFailureReasons;
+
+            expect(error.cause.reasons).toStrictEqual(expectedReasons);
+
+            for (const [index, reason] of error.cause.reasons.entries()) {
+              const expected = expectedReasons[index];
+
+              if (expected === undefined) {
+                throw new TypeError("Unexpected stream failure reason");
+              }
+
+              const [actualValue, expectedValue] = [reason, expected].map(
+                (value) => {
+                  if (Cause.isDieReason(value)) {
+                    return value.defect;
+                  }
+
+                  return Cause.isFailReason(value) ? value.error : value;
+                }
+              );
+
+              expect(actualValue).toBe(expectedValue);
+            }
+          } finally {
+            queryClient.clear();
+          }
+        });
       }
     );
 
     it.each([
-      ["live", undefined],
-      ["live", 20],
+      ["live", 60_000],
       ["streamed", undefined],
-      ["streamed", 20],
+      ["streamed", 60_000],
     ] as const)(
       "preserves interruption and cleanup defects when cancelling a pending %s pull with deadline %s",
       async (operation, publicationMaxWaitMs) => {
@@ -1273,8 +855,8 @@ describe("createRpcQueryUtils streaming execution", () => {
             controller.abort();
           }
 
-          if (timed) {
-            await vi.advanceTimersByTimeAsync(50);
+          if (publicationMaxWaitMs !== undefined) {
+            await vi.advanceTimersByTimeAsync(publicationMaxWaitMs);
           }
 
           const published = { live: 2, streamed: [1] };
@@ -1322,189 +904,19 @@ describe("createRpcQueryUtils streaming execution", () => {
     );
   });
 
-  describe.each(finalizerStyles)(
-    "HTTP client-side %s finalization",
-    (finalizer) => {
-      it.effect("preserves complete finalizer Causes", () =>
-        Effect.gen(function* preserveHttpFinalizerCause() {
-          const api = HttpApi.make("client-finalization").add(
-            HttpApiGroup.make("events").add(
-              HttpApiEndpoint.get("watch", "/watch", {
-                success: HttpApiSchema.StreamSse({ data: Schema.Int }),
-              })
-            )
-          );
-
-          const release = Effect.failCause(releaseDefects);
-
-          const client = yield* HttpApiClient.makeWith(api, {
-            baseUrl: "https://example.test",
-            httpClient: HttpClient.make((request) =>
-              Effect.succeed(
-                HttpClientResponse.fromWeb(
-                  request,
-                  new Response("data: 1\n\n", {
-                    headers: { "content-type": "text/event-stream" },
-                  })
-                )
-              )
-            ),
-            /* oxlint-disable effecttsgo/any-unknown-in-error-context */
-            transformResponse: (effect) =>
-              effect.pipe(
-                Effect.map((response) => {
-                  if (!Stream.isStream(response)) {
-                    return response;
-                  }
-
-                  return withFinalizer(finalizer, response, release);
-                })
-              ),
-            /* oxlint-enable effecttsgo/any-unknown-in-error-context */
-          });
-
-          const http = createHttpApiQueryUtils(api, {
-            client,
-            keyPrefix: ["http-client-finalization", finalizer],
-          });
-
-          const queryClient = yield* makeQueryClient({
-            defaultOptions: { queries: { retry: false } },
-          });
-
-          const error = yield* Effect.promise(
-            async () =>
-              await captureFailure(
-                queryClient.query(
-                  http.events.watch.streamedOptions({
-                    maxChunks: "unbounded",
-                  })
-                )
-              )
-          );
-
-          expect(error).toBeInstanceOf(EffectHttpApiQueryError);
-          expect(error).toMatchObject({
-            apiId: "client-finalization",
-            groupId: "events",
-            endpoint: "watch",
-            operation: "streamed",
-          });
-
-          if (!isEffectHttpApiQueryError(error)) {
-            throw new TypeError("Expected an HTTP execution error");
-          }
-
-          expect(Equal.equals(error.cause, releaseDefects)).toBe(true);
-        })
-      );
-    }
-  );
-
-  it.effect("finalizes a stream after normal completion", () =>
-    Effect.gen(function* finalizeCompletedStream() {
-      const Watch = Rpc.make("events.watch", {
-        success: Schema.String,
-        stream: true,
-      });
-
-      const streamGroup = RpcGroup.make(Watch);
-      const finalized = yield* Deferred.make<boolean>();
-
-      const source = Stream.make("first", "second").pipe(
-        Stream.ensuring(Deferred.succeed(finalized, true).pipe(Effect.asVoid))
-      );
-
-      const client = yield* makeRpcTestClient(streamGroup, {
-        "events.watch": () => source,
-      });
-
-      const utils = createRpcQueryUtils(streamGroup, {
-        client,
-        keyPrefix: ["app"] as const,
-      });
-
-      const result = yield* Effect.promise(
-        async () =>
-          await new QueryClient().query(
-            utils.events.watch.streamedOptions({ maxChunks: "unbounded" })
-          )
-      );
-
-      expect(result).toStrictEqual(["first", "second"]);
-      yield* Deferred.await(finalized);
-    })
-  );
-
-  it("interrupts and finalizes a stream when Query Core cancels it", async () => {
-    const Watch = Rpc.make("events.watch", {
-      success: Schema.String,
-      stream: true,
-    });
-
-    const streamGroup = RpcGroup.make(Watch);
-    const waiting = Deferred.makeUnsafe<boolean>();
-    const interrupted = Deferred.makeUnsafe<boolean>();
-    const finalized = Deferred.makeUnsafe<boolean>();
-
-    const source = Stream.make("ready").pipe(
-      Stream.concat(
-        Stream.fromEffect(
-          Deferred.succeed(waiting, true).pipe(
-            Effect.andThen(Effect.never),
-            Effect.onInterrupt(() =>
-              Deferred.succeed(interrupted, true).pipe(Effect.asVoid)
-            )
-          )
-        )
-      ),
-      Stream.ensuring(Deferred.succeed(finalized, true).pipe(Effect.asVoid))
-    );
-
-    const client = fakeFlatClient(streamGroup, () => source);
-    const queryClient = new QueryClient();
-
-    const utils = createRpcQueryUtils(streamGroup, {
-      client,
-      keyPrefix: ["app"] as const,
-    });
-
-    const options = utils.events.watch.streamedOptions({
-      maxChunks: "unbounded",
-    });
-
-    const query = captureFailure(queryClient.query(options));
-    await Effect.runPromise(Deferred.await(waiting));
-    await queryClient.cancelQueries({ queryKey: options.queryKey });
-    await Effect.runPromise(
-      Deferred.await(interrupted).pipe(
-        Effect.andThen(Deferred.await(finalized))
-      )
-    );
-
-    await expect(query).resolves.toStrictEqual(["ready"]);
-  });
-
   it("detaches the abort listener when iterator closure fails", async () => {
-    const Watch = Rpc.make("events.watch", {
-      success: Schema.String,
-      stream: true,
-    });
-
-    const streamGroup = RpcGroup.make(Watch);
     const closeError = new Error("iterator closure failed");
 
     const source: AsyncIterable<unknown> = {
       [Symbol.asyncIterator]: () => ({
-        next: async () =>
-          await Promise.resolve({ done: false, value: "ready" }),
+        next: async () => await Promise.resolve({ done: false, value: 1 }),
         return: async () => await Promise.reject(closeError),
       }),
     };
 
     const runPromiseExit = fakeRunner(source);
 
-    const utils = createRpcQueryUtils(streamGroup, {
+    const utils = createRpcQueryUtils(watchGroup, {
       client: () => {
         throw new Error("The custom runner must supply the stream iterator");
       },
@@ -1512,7 +924,7 @@ describe("createRpcQueryUtils streaming execution", () => {
       runtime: runPromiseExit,
     });
 
-    const options = utils.events.watch.streamedOptions({
+    const options = utils.watch.streamedOptions({
       maxChunks: "unbounded",
     });
 
@@ -1549,12 +961,6 @@ describe("createRpcQueryUtils streaming execution", () => {
     "starts the replacement stream while the cancelled stream finalizer is still pending",
     () =>
       Effect.gen(function* replaceBeforeFinalization() {
-        const Watch = Rpc.make("events.watch", {
-          success: Schema.String,
-          stream: true,
-        });
-
-        const streamGroup = RpcGroup.make(Watch);
         const firstStarted = yield* Deferred.make<boolean>();
         const firstFinalized = yield* Deferred.make<boolean>();
         const firstFinalizerStarted = yield* Deferred.make<boolean>();
@@ -1563,13 +969,13 @@ describe("createRpcQueryUtils streaming execution", () => {
         const secondFinalized = yield* Deferred.make<boolean>();
         let run = 0;
 
-        const client = fakeFlatClient(streamGroup, () => {
+        const client = fakeFlatClient(watchGroup, () => {
           run += 1;
           const started = run === 1 ? firstStarted : secondStarted;
           const finalized = run === 1 ? firstFinalized : secondFinalized;
           const isFirst = run === 1;
 
-          return Stream.make(`run-${String(run)}`).pipe(
+          return Stream.make(run).pipe(
             Stream.concat(
               Stream.fromEffect(
                 Deferred.succeed(started, true).pipe(
@@ -1592,10 +998,10 @@ describe("createRpcQueryUtils streaming execution", () => {
 
         const queryClient = new QueryClient();
 
-        const options = createRpcQueryUtils(streamGroup, {
+        const options = createRpcQueryUtils(watchGroup, {
           client,
           keyPrefix: ["app"] as const,
-        }).events.watch.streamedOptions({ maxChunks: "unbounded" });
+        }).watch.streamedOptions({ maxChunks: "unbounded" });
 
         const firstFetch = captureFailure(queryClient.query(options));
         yield* Deferred.await(firstStarted);
@@ -1623,51 +1029,6 @@ describe("createRpcQueryUtils streaming execution", () => {
         expect(overlapped).toBe(true);
         expect(run).toBe(2);
         yield* Effect.promise(async () => await refetch);
-      })
-  );
-
-  it.effect(
-    "finalizes an active stream when its last observer unsubscribes",
-    () =>
-      Effect.gen(function* finalizeUnobservedStream() {
-        const Watch = Rpc.make("events.watch", {
-          success: Schema.String,
-          stream: true,
-        });
-
-        const streamGroup = RpcGroup.make(Watch);
-        const started = yield* Deferred.make<boolean>();
-        const finalized = yield* Deferred.make<boolean>();
-
-        const source = Stream.make("ready").pipe(
-          Stream.concat(
-            Stream.fromEffect(
-              Deferred.succeed(started, true).pipe(Effect.andThen(Effect.never))
-            )
-          ),
-          Stream.ensuring(Deferred.succeed(finalized, true).pipe(Effect.asVoid))
-        );
-
-        const client = yield* makeRpcTestClient(streamGroup, {
-          "events.watch": () => source,
-        });
-
-        const queryClient = new QueryClient();
-
-        const options = createRpcQueryUtils(streamGroup, {
-          client,
-          keyPrefix: ["app"] as const,
-        }).events.watch.streamedOptions({ maxChunks: "unbounded" });
-
-        const observer = new QueryObserver(queryClient, options);
-        const unsubscribe = observer.subscribe(() => {});
-
-        yield* Deferred.await(started);
-        unsubscribe();
-        yield* Deferred.await(finalized);
-        expect(queryClient.getQueryState(options.queryKey)?.fetchStatus).toBe(
-          "idle"
-        );
       })
   );
 

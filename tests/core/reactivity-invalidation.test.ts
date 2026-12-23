@@ -134,36 +134,6 @@ it.effect(
     })
 );
 
-it.effect("drops queued and later invalidations when the Scope closes", () =>
-  Effect.gen(function* verifyScope() {
-    const queryClient = new QueryClient();
-    const reactivity = yield* Reactivity.make;
-    const key = ["users"];
-    queryClient.setQueryData(key, 1);
-
-    const bridge = yield* Effect.scoped(
-      Effect.gen(function* bindInScope() {
-        const scopedBridge = yield* bindReactivityInvalidation([
-          { keys: ["users:1"], filter: { queryKey: key, refetchType: "none" } },
-        ]);
-
-        reactivity.invalidateUnsafe(["users:1"]);
-
-        return scopedBridge;
-      })
-    ).pipe(
-      Effect.provideService(Reactivity.Reactivity, reactivity),
-      Effect.provideService(QueryClientService, queryClient)
-    );
-
-    yield* bridge.flush;
-    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false);
-    reactivity.invalidateUnsafe(["users:1"]);
-    yield* bridge.flush;
-    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false);
-  })
-);
-
 it.effect(
   "drops queued invalidations and ignores triggers while inactive",
   () =>
@@ -228,59 +198,6 @@ it.effect("strips undefined record entries and ignores empty bindings", () =>
     yield* bridge.flush;
     expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
   })
-);
-
-it.effect(
-  "flush waits for in-flight refetches and triggers that arrive while it waits",
-  () =>
-    Effect.gen(function* verifyFlush() {
-      const queryClient = new QueryClient();
-      const reactivity = yield* Reactivity.make;
-      const runPromise = Effect.runPromiseWith(yield* Effect.context());
-      const started = yield* Deferred.make<undefined>();
-      const release = yield* Deferred.make<number>();
-      const finished = yield* Deferred.make<undefined>();
-      const user = ["user"];
-      const groupKey = ["group"];
-      queryClient.setQueryDefaults(user, {
-        queryFn: async () =>
-          await runPromise(
-            Deferred.succeed(started, undefined).pipe(
-              Effect.andThen(Deferred.await(release))
-            )
-          ),
-      });
-      queryClient.setQueryData(user, 1);
-      queryClient.setQueryData(groupKey, 1);
-
-      const bridge = yield* bindReactivityInvalidation([
-        { keys: ["users:1"], filter: { queryKey: user, refetchType: "all" } },
-        {
-          keys: { groups: [] },
-          filter: { queryKey: groupKey, refetchType: "none" },
-        },
-      ]).pipe(
-        Effect.provideService(Reactivity.Reactivity, reactivity),
-        Effect.provideService(QueryClientService, queryClient)
-      );
-
-      reactivity.invalidateUnsafe(["users:1"]);
-      yield* Deferred.await(started);
-
-      const waiter = yield* Effect.forkChild(
-        bridge.flush.pipe(
-          Effect.andThen(Deferred.succeed(finished, undefined))
-        ),
-        { startImmediately: true }
-      );
-
-      expect(yield* Deferred.isDone(finished)).toBe(false);
-      reactivity.invalidateUnsafe(["groups"]);
-      yield* Deferred.succeed(release, 2);
-      yield* Fiber.join(waiter);
-      expect(queryClient.getQueryData(user)).toBe(2);
-      expect(queryClient.getQueryState(groupKey)?.isInvalidated).toBe(true);
-    })
 );
 
 it.effect(

@@ -67,6 +67,8 @@ Import these values and types from `@ueberbrot/effect-api-query`.
 | `EffectHttpApiQueryConfigErrorCode`, `EffectHttpApiQueryKeyErrorCode` | Stable HTTP error-code unions. |
 | `KeyPrefix`, `OptionalKeyPrefix` | Key prefix types for the factories. |
 
+See [type inference](/effect-api-query/reference/type-inference/) for the `Infer` types, [defaults and policies](/effect-api-query/guides/query-defaults/) for `configureUtils`, [request-local RPC options](/effect-api-query/reference/generated-builders/#request-local-rpc-options) for headers and Context, and [errors](/effect-api-query/reference/errors/) for error classes and codes.
+
 ## Advanced subpath
 
 Import these values and types from `@ueberbrot/effect-api-query/advanced`.
@@ -77,7 +79,7 @@ Import these values and types from `@ueberbrot/effect-api-query/advanced`.
 | `fetchStreamSnapshot`, `StreamSnapshotOptions` | Capture stream data and wait for exact-query cancellation and local cleanup. |
 | `recoverStream` | Reconnect a decoded stream with application-supplied cursor and recovery policy. |
 | `RecoverStreamOptions`, `StreamConnectionState`, `StreamCursorPolicy` | Type recovery hooks and local connection states. |
-| `viewPrefix` | Selects every input of one supported leaf view. |
+| `viewPrefix` | Builds the frozen key prefix for every input and stream policy of one leaf view. The prefix has no data tag, so reads that use it infer `unknown`. |
 | `createQueryFilter` | Binds a supported view and an explicit partial-input projection to native filters. |
 | `QueryFilterEncoder`, `QueryFilterOptions` | Types partial projections and native filter conditions. |
 | `createHydrationRegistry`, `hydrationCallbacks` | Combine registries or codecs, and build native serialization callbacks for one view. |
@@ -92,9 +94,7 @@ Import these values and types from `@ueberbrot/effect-api-query/advanced`.
 | `createQueryDescriptor`, `QueryDescriptor`, `QueryDescriptorError` | Transfer a typed operation selection from a loader. |
 | `bindReactivityInvalidation`, `ReactivityInvalidationBinding`, `ReactivityInvalidationOptions` | Connect Effect Reactivity keys to native query invalidation within a Scope. |
 
-See the [HTTP factory](/effect-api-query/reference/http-factory/) for HTTP types and [errors](/effect-api-query/reference/errors/) for error classes and codes.
-
-Use `UnaryRpcOptions` for local headers and Context. `StreamingRpcOptions` adds the client's stream buffer size. See [request-local RPC options](/effect-api-query/reference/generated-builders/#request-local-rpc-options).
+See [cache keys and filters](/effect-api-query/guides/cache-filters/), [query effects](/effect-api-query/guides/query-effects/), and [loader selections](/effect-api-query/guides/loader-descriptors/) for examples.
 
 ## React subpath
 
@@ -131,29 +131,3 @@ Reserve an idle, unobserved exact key for fresh capture. A fresh capture starts 
 | External cancellation before publication | Rejects with Query Core's `CancelledError` after local cleanup. |
 
 On settlement the helper removes its listeners and timer. Avoid other writes to the key during capture. The timeout bounds the wait for data. Local finalizers must still finish. Use an application acknowledgement for remote cleanup. See [stream snapshots](/effect-api-query/guides/stream-snapshots/).
-
-## Type inference
-
-See [type inference](/effect-api-query/reference/type-inference/) for input, cached data before `select`, mutation results, and errors.
-
-## Select a view prefix
-
-`viewPrefix(leaf, view)` comes from the advanced subpath. It returns a frozen key prefix for every input and stream policy of one view. Use it with filters or `setQueryDefaults`. It has no data tag, so broad reads infer `unknown`. Use a concrete generated key for typed exact access. See [cache filters](/effect-api-query/guides/cache-filters/).
-
-## Configure shared behavior
-
-`configureUtils(treeOrLeaf, configuration)` returns frozen utilities and keeps their keys. Set TanStack options and `interceptors` inside each view. Mutations also take `callbacks: "replace" | "compose"`. Use `paths` for named descendants.
-
-Policy precedence runs from QueryClient defaults to tree, branch, leaf, and call site. Interceptors wrap broad to specific, with the first entry outermost. Leaf callbacks infer contract types. Shared callbacks receive `unknown`.
-
-Use `QueryPolicy<Leaf, View>` or `MutationPolicy<Leaf>` for reusable settings. Keep input, selection, initial data, page mapping, and optimistic context local. A `streamed` retention setting applies to both keys and options.
-
-See [defaults and policies](/effect-api-query/guides/query-defaults/) for callback composition and examples.
-
-## QueryClient operations in Effect
-
-See [query effects](/effect-api-query/guides/query-effects/) to read, update, or invalidate the native cache from Effect and handle interruption.
-
-## Loader selections
-
-Import `createQueryDescriptor` from the advanced subpath. Use it to register one leaf and view for transfer. `QueryDescriptor` describes the selection. `QueryDescriptorError` reports malformed, incompatible, input, and identity failures before execution. See [loader selections](/effect-api-query/guides/loader-descriptors/).

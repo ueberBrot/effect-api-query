@@ -93,11 +93,7 @@ Wrap the React error boundary and Suspense in `QueryErrorResetBoundary`. On retr
 
 For independent reads, pass generated options to `useSuspenseQueries` to start them together. Use ordinary hooks or observers if cancellation matters. Suspense hooks reject skipped options. See [Suspense recovery](https://ueberbrot.github.io/effect-api-query/guides/suspense-and-recovery/).
 
-Run the [HTTP workflows](https://ueberbrot.github.io/effect-api-query/examples/http-workflows/) for typed errors, uploads, stream sharing, and recovery. Start's browser workflow uses a separate owner from server rendering. Its featured-user loader transfers a selection that the browser rebinds before reading the cache.
-
-Use the Vite proxy for same-origin access to the standalone API. For direct cross-origin reads, follow the explicit allowlist setup in [Run Vite React](https://ueberbrot.github.io/effect-api-query/examples/#run-vite-react).
-
-To enable user deletion and shared workflow writes in the runnable demos, set `EXAMPLE_WRITE_TOKEN` on the server and enter it under **Demo write access** on the same origin. The server verifies the credential and issues a short-lived HttpOnly session.
+For working code, see the [HTTP workflows](https://ueberbrot.github.io/effect-api-query/examples/http-workflows/): typed errors, uploads, stream sharing, and recovery.
 
 ## Dispose during hot reload
 
@@ -113,9 +109,9 @@ TypeScript knows `import.meta.hot` only with the Vite client types: add `"vite/c
 
 ## Match application dependencies
 
-Use the [compatibility table](https://ueberbrot.github.io/effect-api-query/reference/compatibility-and-limits/#requirements-and-tested-integrations) to select library peers and framework wrappers. The packed checks verify each listed Effect and Query Core pin under both compilers. The framework checks use the development combination. Use a compiler supported by the framework's tooling.
+Use the [compatibility table](https://ueberbrot.github.io/effect-api-query/reference/compatibility-and-limits/#requirements-and-tested-integrations) to select library peers and framework wrappers. Use a compiler supported by the framework's tooling.
 
-Match Effect runtime, testing, and platform releases within the installed package's peer range. The repo uses Effect-enhanced TSRS for development. The minimum checked consumer compiler is TypeScript 5.9.3.
+Match Effect runtime, testing, and platform releases within the installed package's peer range. The minimum checked consumer compiler is TypeScript 5.9.3.
 
 Before 1.0, breaking contracts, new capabilities, and support changes can appear in minor releases. See [compatibility and limits](https://ueberbrot.github.io/effect-api-query/reference/compatibility-and-limits/) for the release policy.
 
@@ -134,7 +130,7 @@ Choose the transport your application already owns.
 
 The app supplies transport batching, platform services, and providers. Execution guards use same-realm `instanceof`. Across realms, transfer a safe error DTO.
 
-For buffered JSON RPC batches, limit message count before dispatch and count encoded response bytes as replies arrive. The standalone and TanStack Start demos accept up to 16 messages and 1 MiB of aggregate response JSON per HTTP RPC request. Both reject overflow with HTTP 413. A response-limit rejection can follow completed operations, so avoid retrying a batch of writes as a unit.
+For buffered JSON RPC batches, limit message count before dispatch and count encoded response bytes as replies arrive. Reject overflow with HTTP 413. A response-limit rejection can follow completed operations, so avoid retrying a batch of writes as a unit.
 
 See [Vue](https://ueberbrot.github.io/effect-api-query/guides/vue-query/), [Solid](https://ueberbrot.github.io/effect-api-query/guides/solid-query/), [Svelte](https://ueberbrot.github.io/effect-api-query/guides/svelte-query/), and [Angular](https://ueberbrot.github.io/effect-api-query/guides/angular-query/) for native hooks. See [client lifecycle](https://ueberbrot.github.io/effect-api-query/concepts/client-lifecycle/) and [WebSocket clients](https://ueberbrot.github.io/effect-api-query/guides/websocket-clients/) for host and transport setup.
 

@@ -4,6 +4,7 @@ import * as Predicate from "effect/Predicate";
 import * as Stream from "effect/Stream";
 
 import type { StreamingOperation } from "../core/operation";
+import { isPositiveSafeInteger } from "../core/streamed-query";
 import type { EffectHttpApiQueryConfigErrorCode } from "./config-error";
 import type { HttpSseDecoderOptions } from "./types";
 
@@ -17,36 +18,24 @@ const decoderOptions = (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
   sseOptions: unknown
 ): HttpSseDecoderOptions => {
-  const decoder = Predicate.isObject(sseOptions) ? sseOptions : undefined;
-  const maxEventSize = decoder?.["maxEventSize"];
-  const dispatchEmptyNamedEvents = decoder?.["dispatchEmptyNamedEvents"];
-  const limit = maxEventSize === undefined ? 10 * 1024 * 1024 : maxEventSize;
+  const { maxEventSize = 10 * 1024 * 1024, dispatchEmptyNamedEvents = false } =
+    Predicate.isObject(sseOptions) ? sseOptions : {};
 
-  if (
-    !Predicate.isNumber(limit) ||
-    !Number.isSafeInteger(limit) ||
-    limit <= 0
-  ) {
+  if (!isPositiveSafeInteger(maxEventSize)) {
     throw config(
       "InvalidMaxEventSize",
       "sseOptions.maxEventSize must be a positive safe integer"
     );
   }
 
-  if (
-    dispatchEmptyNamedEvents !== undefined &&
-    !Predicate.isBoolean(dispatchEmptyNamedEvents)
-  ) {
+  if (!Predicate.isBoolean(dispatchEmptyNamedEvents)) {
     throw config(
       "InvalidSseOptions",
       "sseOptions.dispatchEmptyNamedEvents must be a boolean"
     );
   }
 
-  return Object.freeze({
-    maxEventSize: limit,
-    dispatchEmptyNamedEvents: dispatchEmptyNamedEvents ?? false,
-  });
+  return Object.freeze({ maxEventSize, dispatchEmptyNamedEvents });
 };
 
 export const endpointStream = (
@@ -94,16 +83,18 @@ export const createHttpStreamSource =
     stream: "StreamSse" | "StreamNdjson"
   ): StreamingOperation["stream"] =>
   (decoder) => {
-    const sseOptions =
-      stream === "StreamSse" ? decoderOptions(config, decoder) : undefined;
+    if (stream === "StreamNdjson") {
+      return { identity: {}, open: (input) => open(input, undefined) };
+    }
+
+    const sseOptions = decoderOptions(config, decoder);
+    const { maxEventSize, dispatchEmptyNamedEvents } = sseOptions;
 
     return {
       identity: {
-        ...(sseOptions === undefined
-          ? undefined
-          : { maxEventSize: sseOptions.maxEventSize }),
-        ...(sseOptions?.dispatchEmptyNamedEvents === true
-          ? { dispatchEmptyNamedEvents: true }
+        maxEventSize,
+        ...(dispatchEmptyNamedEvents
+          ? { dispatchEmptyNamedEvents }
           : undefined),
       },
       open: (input) => open(input, sseOptions),

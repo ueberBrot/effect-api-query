@@ -19,6 +19,23 @@ interface RouterSnapshot {
   };
 }
 
+const dehydrateRouter = async (
+  router: Awaited<ReturnType<typeof createTanStackStartRouter>>
+) => {
+  const dehydrate:
+    | (() => RouterSnapshot | undefined | Promise<RouterSnapshot | undefined>)
+    | undefined = router.options.dehydrate;
+
+  return await dehydrate?.();
+};
+
+const stubBrowserWindow = () => {
+  vi.stubGlobal(
+    "window",
+    Object.assign(new EventTarget(), { origin: "http://localhost" })
+  );
+};
+
 describe("Start snapshot preparation", () => {
   it("finishes application encoding before publication and decoding before native hydration", async () => {
     await using host = await startScoped(makeExampleHost());
@@ -27,13 +44,9 @@ describe("Start snapshot preparation", () => {
     const encode = Deferred.makeUnsafe<boolean>();
     const decode = Deferred.makeUnsafe<boolean>();
 
-    const server = await startServerApplication({
-      host,
-    });
+    const server = await startServerApplication({ host });
 
-    const browser = await startServerApplication({
-      host,
-    });
+    const browser = await startServerApplication({ host });
 
     try {
       const serverRouter = await createTanStackStartRouter({
@@ -53,14 +66,7 @@ describe("Start snapshot preparation", () => {
       await serverRouter.load();
       let published = false;
 
-      const dehydrate:
-        | (() =>
-            | RouterSnapshot
-            | undefined
-            | Promise<RouterSnapshot | undefined>)
-        | undefined = serverRouter.options.dehydrate;
-
-      const publication = Promise.resolve(dehydrate?.()).then((value) => {
+      const publication = dehydrateRouter(serverRouter).then((value) => {
         published = true;
 
         return value;
@@ -76,10 +82,7 @@ describe("Start snapshot preparation", () => {
       }
 
       serverRouter.serverSsr?.setRenderFinished();
-      vi.stubGlobal(
-        "window",
-        Object.assign(new EventTarget(), { origin: "http://localhost" })
-      );
+      stubBrowserWindow();
 
       const browserRouter = await createTanStackStartRouter({
         application: browser,
@@ -139,13 +142,9 @@ describe("Start snapshot preparation", () => {
   it("rejects malformed later data before hydrating any earlier query", async () => {
     await using host = await startScoped(makeExampleHost());
 
-    const server = await startServerApplication({
-      host,
-    });
+    const server = await startServerApplication({ host });
 
-    const browser = await startServerApplication({
-      host,
-    });
+    const browser = await startServerApplication({ host });
 
     try {
       const serverRouter = await createTanStackStartRouter({
@@ -157,14 +156,7 @@ describe("Start snapshot preparation", () => {
       attachRouterServerSsrUtils({ manifest: undefined, router: serverRouter });
       await serverRouter.load();
 
-      const dehydrate:
-        | (() =>
-            | RouterSnapshot
-            | undefined
-            | Promise<RouterSnapshot | undefined>)
-        | undefined = serverRouter.options.dehydrate;
-
-      const snapshot = await dehydrate?.();
+      const snapshot = await dehydrateRouter(serverRouter);
 
       if (snapshot?.query?.initial === undefined) {
         throw new Error("Snapshot was not published");
@@ -179,10 +171,7 @@ describe("Start snapshot preparation", () => {
           : query
       );
 
-      vi.stubGlobal(
-        "window",
-        Object.assign(new EventTarget(), { origin: "http://localhost" })
-      );
+      stubBrowserWindow();
 
       const browserRouter = await createTanStackStartRouter({
         application: browser,

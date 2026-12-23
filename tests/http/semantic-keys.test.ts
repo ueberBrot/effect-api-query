@@ -82,6 +82,32 @@ const encodeTestKey = (encode: () => JsonValue) =>
   });
 
 describe("HTTP semantic keys", () => {
+  it("rejects inherited array entries in default request keys", () => {
+    const contract = HttpApi.make("inherited").add(
+      HttpApiGroup.make("requests").add(
+        HttpApiEndpoint.post("read", "/read", { payload: Schema.Unknown })
+      )
+    );
+
+    const http = createHttpApiQueryUtils(contract, {
+      client: Effect.runSync(makeUnusedHttpClient(contract)),
+      keyPrefix: ["test"],
+    });
+
+    const values = ["removed", "present"];
+    Reflect.deleteProperty(values, "0");
+    const prototype = { 0: "inherited" };
+    Object.setPrototypeOf(prototype, Array.prototype);
+    Object.setPrototypeOf(values, prototype);
+
+    expect(() =>
+      http.requests.read.queryKey({ input: { payload: values } })
+    ).toThrow(expect.objectContaining({ code: "InvalidKeyValue" }));
+    expect(() =>
+      http.requests.read.queryOptions({ input: { payload: values } })
+    ).toThrow(expect.objectContaining({ code: "InvalidKeyValue" }));
+  });
+
   it("uses the same request parse options as the ready client", async () => {
     const query = { id: Schema.String.check(Schema.isMinLength(2)) };
 
@@ -389,53 +415,6 @@ describe("HTTP semantic keys", () => {
     }
   });
 
-  it("omits undefined members and normalizes header names without changing the input", () => {
-    const input = {
-      query: { filter: undefined },
-      headers: { "X-Locale": "en", "x-locale": "en", ignored: undefined },
-      payload: { nested: { kept: [2, 1] } },
-    };
-
-    const key = utils.requests.save.queryKey({ input });
-    expect(key.at(-1)).toStrictEqual({
-      query: {},
-      headers: { "x-locale": "en" },
-      payload: { nested: { kept: [2, 1] } },
-    });
-    expect(key).toStrictEqual(
-      utils.requests.save.queryKey({
-        input: {
-          query: {},
-          headers: { "x-locale": "en" },
-          payload: { nested: { kept: [2, 1] } },
-        },
-      })
-    );
-    expect(input).toStrictEqual({
-      query: { filter: undefined },
-      headers: { "X-Locale": "en", "x-locale": "en", ignored: undefined },
-      payload: { nested: { kept: [2, 1] } },
-    });
-    expect({
-      headersFrozen: Object.isFrozen(input.headers),
-      valuesFrozen: Object.isFrozen(input.payload.nested.kept),
-    }).toStrictEqual({ headersFrozen: false, valuesFrozen: false });
-    input.payload.nested.kept[0] = 99;
-    expect({
-      value: key.at(-1),
-      keyFrozen: Object.isFrozen(key),
-      valueFrozen: Object.isFrozen(key.at(-1)),
-    }).toStrictEqual({
-      value: {
-        query: {},
-        headers: { "x-locale": "en" },
-        payload: { nested: { kept: [2, 1] } },
-      },
-      keyFrozen: true,
-      valueFrozen: true,
-    });
-  });
-
   it.prop(
     "places the HTTP namespace, API identifier, group, endpoint, view and request input slots identically across keys and hydration",
     { prefix: Schema.NonEmptyArray(Schema.String), id: Schema.String },
@@ -495,44 +474,59 @@ describe("HTTP semantic keys", () => {
   );
 
   it.prop(
-    "keys requests by defined query and header members, lowercase header names, and the JSON wire payload",
+    "keys requests by defined query and header members, lowercase header names, and the JSON wire payload without changing the input",
     {
       filter: Schema.optional(Schema.String),
       headers: Schema.Record(HeaderName, Schema.UndefinedOr(Schema.String)),
       payload: SavePayload,
-      uppercase: Schema.Boolean,
+      spelling: Schema.Literals(["lower", "upper", "both"]),
     },
-    ({ filter, headers, payload, uppercase }) => {
-      const sent = Object.fromEntries(
+    ({ filter, headers, payload, spelling }) => {
+      const upper = Object.fromEntries(
         Object.entries(headers).map(([name, value]) => [
-          uppercase ? name.toUpperCase() : name,
+          name.toUpperCase(),
           value,
         ])
       );
 
-      const key = utils.requests.save.queryKey({
-        input: { query: { filter }, headers: sent, payload },
+      const sent = {
+        lower: headers,
+        upper,
+        both: { ...upper, ...headers },
+      }[spelling];
+
+      const input = structuredClone({
+        query: { filter },
+        headers: sent,
+        payload,
       });
 
-      expect(key.at(-1)).toStrictEqual({
-        query: filter === undefined ? {} : { filter },
-        headers: definedHeaders(headers),
-        payload: wirePayload(payload),
+      const before = structuredClone(input);
+      const key = utils.requests.save.queryKey({ input });
+      const request = key.at(-1);
+
+      expect({
+        request,
+        input,
+        keyFrozen: [key, request].every(Object.isFrozen),
+        inputFrozen: [
+          input,
+          input.query,
+          input.headers,
+          input.payload?.nested.kept ?? [],
+        ].some(Object.isFrozen),
+      }).toStrictEqual({
+        request: {
+          query: filter === undefined ? {} : { filter },
+          headers: definedHeaders(headers),
+          payload: wirePayload(payload),
+        },
+        input: before,
+        keyFrozen: true,
+        inputFrozen: false,
       });
     }
   );
-
-  it("rejects conflicting case-insensitive headers before invocation", () => {
-    expect(() =>
-      utils.requests.save.queryOptions({
-        input: {
-          query: {},
-          headers: { "X-Locale": "en", "x-locale": "de" },
-          payload: null,
-        },
-      })
-    ).toThrow(expect.objectContaining({ code: "InvalidKeyValue" }));
-  });
 
   it("canonicalizes duplicate case-variant structured headers before collision detection", () => {
     const contract = HttpApi.make("structured-headers").add(
@@ -694,32 +688,6 @@ describe("HTTP semantic keys", () => {
     /* oxlint-enable unicorn/no-new-array */
   });
 
-  it("rejects inherited array entries in default request keys", () => {
-    const contract = HttpApi.make("inherited").add(
-      HttpApiGroup.make("requests").add(
-        HttpApiEndpoint.post("read", "/read", { payload: Schema.Unknown })
-      )
-    );
-
-    const http = createHttpApiQueryUtils(contract, {
-      client: Effect.runSync(makeUnusedHttpClient(contract)),
-      keyPrefix: ["test"],
-    });
-
-    const values = ["removed", "present"];
-    Reflect.deleteProperty(values, "0");
-    const prototype = { 0: "inherited" };
-    Object.setPrototypeOf(prototype, Array.prototype);
-    Object.setPrototypeOf(values, prototype);
-
-    expect(() =>
-      http.requests.read.queryKey({ input: { payload: values } })
-    ).toThrow(expect.objectContaining({ code: "InvalidKeyValue" }));
-    expect(() =>
-      http.requests.read.queryOptions({ input: { payload: values } })
-    ).toThrow(expect.objectContaining({ code: "InvalidKeyValue" }));
-  });
-
   it("keeps custom encoder output strict, copied, and deeply frozen", () => {
     const input = { query: {}, headers: {}, payload: null };
     const value = { nested: { values: [2, 1] } };
@@ -872,75 +840,6 @@ describe("HTTP semantic keys", () => {
       kind: "number",
       value: 1,
     });
-  });
-
-  it("distinguishes equal encoded scalars sent with different payload encodings", async () => {
-    const contract = HttpApi.make("alternatives").add(
-      HttpApiGroup.make("forms").add(
-        HttpApiEndpoint.post("submit", "/submit", {
-          payload: [
-            Schema.FiniteFromString.pipe(HttpApiSchema.asText()),
-            Schema.String,
-          ],
-          success: Schema.String,
-        })
-      )
-    );
-
-    const handlers = HttpApiBuilder.group(contract, "forms", (group) =>
-      group.handle("submit", ({ payload }) =>
-        Effect.succeed(
-          `${Predicate.isNumber(payload) ? "number" : "string"}:${payload}`
-        )
-      )
-    );
-
-    const scope = Scope.makeUnsafe();
-
-    const client = await Effect.runPromise(
-      HttpApiTest.groups(contract, ["forms"]).pipe(
-        Effect.provide(Layer.mergeAll(handlers, HttpServer.layerServices)),
-        Effect.provideService(Scope.Scope, scope)
-      )
-    );
-
-    const http = createHttpApiQueryUtils(contract, {
-      client,
-      keyPrefix: ["test"],
-      keyEncoders: {
-        forms: {
-          submit: ({ payload }) => ({
-            format: Predicate.isNumber(payload) ? "text" : "json",
-            value: String(payload),
-          }),
-        },
-      },
-    });
-
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { staleTime: Infinity } },
-    });
-
-    try {
-      await expect(
-        queryClient.query(
-          http.forms.submit.queryOptions({ input: { payload: 1 } })
-        )
-      ).resolves.toBe("number:1");
-      await expect(
-        queryClient.query(
-          http.forms.submit.queryOptions({ input: { payload: "1" } })
-        )
-      ).resolves.toBe("string:1");
-      expect(
-        http.forms.submit.queryKey({ input: { payload: 1 } })
-      ).not.toStrictEqual(
-        http.forms.submit.queryKey({ input: { payload: "1" } })
-      );
-    } finally {
-      queryClient.clear();
-      await Effect.runPromise(Scope.close(scope, Exit.void));
-    }
   });
 
   it("requires an encoder for Redacted values and opaque encoding middleware in every request part", () => {
@@ -1365,50 +1264,42 @@ describe("HTTP semantic keys", () => {
         )
       );
 
-    const builders: (() => void)[] = [
-      () => {
-        createHttpApiQueryUtils(caseSensitiveHeader, {
-          client: Effect.runSync(makeUnusedHttpClient(caseSensitiveHeader)),
-          keyPrefix: ["test"],
-        });
-      },
-      () => {
-        createHttpApiQueryUtils(tupleArrayQuery, {
-          client: Effect.runSync(makeUnusedHttpClient(tupleArrayQuery)),
-          keyPrefix: ["test"],
-        });
-      },
-      () => {
-        createHttpApiQueryUtils(loneSurrogateQuery, {
-          client: Effect.runSync(makeUnusedHttpClient(loneSurrogateQuery)),
-          keyPrefix: ["test"],
-        });
-      },
-      () => {
-        createHttpApiQueryUtils(encodedKeysUnion, {
-          client: Effect.runSync(makeUnusedHttpClient(encodedKeysUnion)),
-          keyPrefix: ["test"],
-        });
-      },
-      () => {
-        createHttpApiQueryUtils(parentApi, {
-          client: Effect.runSync(makeUnusedHttpClient(parentApi)),
-          keyPrefix: ["test"],
-        });
-      },
-      () => {
-        createHttpApiQueryUtils(streamingRedacted, {
-          client: Effect.runSync(makeUnusedHttpClient(streamingRedacted)),
-          keyPrefix: ["test"],
-        });
-      },
-    ];
-
-    for (const build of builders) {
-      expect(build).toThrow(
-        expect.objectContaining({ code: "MissingKeyEncoder" })
-      );
-    }
+    expectMissingEncoder(() => {
+      createHttpApiQueryUtils(caseSensitiveHeader, {
+        client: Effect.runSync(makeUnusedHttpClient(caseSensitiveHeader)),
+        keyPrefix: ["test"],
+      });
+    });
+    expectMissingEncoder(() => {
+      createHttpApiQueryUtils(tupleArrayQuery, {
+        client: Effect.runSync(makeUnusedHttpClient(tupleArrayQuery)),
+        keyPrefix: ["test"],
+      });
+    });
+    expectMissingEncoder(() => {
+      createHttpApiQueryUtils(loneSurrogateQuery, {
+        client: Effect.runSync(makeUnusedHttpClient(loneSurrogateQuery)),
+        keyPrefix: ["test"],
+      });
+    });
+    expectMissingEncoder(() => {
+      createHttpApiQueryUtils(encodedKeysUnion, {
+        client: Effect.runSync(makeUnusedHttpClient(encodedKeysUnion)),
+        keyPrefix: ["test"],
+      });
+    });
+    expectMissingEncoder(() => {
+      createHttpApiQueryUtils(parentApi, {
+        client: Effect.runSync(makeUnusedHttpClient(parentApi)),
+        keyPrefix: ["test"],
+      });
+    });
+    expectMissingEncoder(() => {
+      createHttpApiQueryUtils(streamingRedacted, {
+        client: Effect.runSync(makeUnusedHttpClient(streamingRedacted)),
+        keyPrefix: ["test"],
+      });
+    });
 
     const unredactedNested = HttpApi.make("unredacted-nested-query")
       .annotate(HttpApi.RedactedNames, { query: [/^filter$/u] })

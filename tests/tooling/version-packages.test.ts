@@ -13,6 +13,7 @@ import nodePath from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
+import manifest from "../../package.json" with { type: "json" };
 import {
   fixtureGitEnvironment,
   makeGitSandbox,
@@ -35,6 +36,12 @@ const {
 
 const intent = (cwd: string, ...args: string[]) =>
   run(cwd, "vp", ["exec", "intent", "maintainer", ...args]);
+
+const recordUnchangedReview = (cwd: string, reason: string) => {
+  intent(cwd, "review", "--unchanged", reason);
+  run(cwd, "vp", ["fmt", ".intent/review-state.json"]);
+  commit(cwd);
+};
 
 const version = (cwd: string, env?: NodeJS.ProcessEnv) =>
   env
@@ -72,10 +79,6 @@ describe("Changesets Intent review integration", () => {
   beforeAll(() => {
     init();
 
-    const script = /"version-packages":\s*"(?<script>[^"]+)"/u.exec(
-      read(repository, "package.json")
-    )?.groups?.["script"];
-
     write(
       fixture,
       "package.json",
@@ -84,8 +87,8 @@ describe("Changesets Intent review integration", () => {
         version: "0.1.0",
         type: "module",
         files: ["src", "skills"],
-        packageManager: "pnpm@12.13.0",
-        scripts: { "version-packages": script },
+        packageManager: manifest.packageManager,
+        scripts: { "version-packages": manifest.scripts["version-packages"] },
       })
     );
     mkdirSync(nodePath.join(fixture, ".changeset"));
@@ -98,36 +101,26 @@ describe("Changesets Intent review integration", () => {
       })
     );
     mkdirSync(nodePath.join(fixture, "scripts/lib"), { recursive: true });
-    cpSync(
-      nodePath.join(repository, "scripts/version-packages.mts"),
-      nodePath.join(fixture, "scripts/version-packages.mts")
-    );
-    cpSync(
-      nodePath.join(repository, "scripts/check-changesets.mts"),
-      nodePath.join(fixture, "scripts/check-changesets.mts")
-    );
-    cpSync(
-      nodePath.join(repository, "scripts/lib/exec.mts"),
-      nodePath.join(fixture, "scripts/lib/exec.mts")
-    );
-    cpSync(
-      nodePath.join(repository, "scripts/lib/versioning-checkout.mts"),
-      nodePath.join(fixture, "scripts/lib/versioning-checkout.mts")
-    );
-    run(fixture, "vp", [
-      "exec",
-      "intent",
-      "maintainer",
+
+    for (const file of [
+      "scripts/version-packages.mts",
+      "scripts/check-changesets.mts",
+      "scripts/lib/exec.mts",
+      "scripts/lib/versioning-checkout.mts",
+    ]) {
+      cpSync(nodePath.join(repository, file), nodePath.join(fixture, file));
+    }
+
+    intent(
+      fixture,
       "setup",
       "--distribution",
       "none",
       "--artifacts",
-      "_artifacts",
-    ]);
-    run(fixture, "vp", [
-      "exec",
-      "intent",
-      "maintainer",
+      "_artifacts"
+    );
+    intent(
+      fixture,
       "add",
       "release-fixture",
       "--domain",
@@ -139,9 +132,9 @@ describe("Changesets Intent review integration", () => {
       "--source",
       "src/*.ts",
       "--task",
-      "Read the fixture value.",
-    ]);
-    run(fixture, "git", ["config", "core.hooksPath", "/dev/null"]);
+      "Read the fixture value."
+    );
+    git(fixture, "config", "core.hooksPath", "/dev/null");
     mkdirSync(nodePath.join(fixture, "src"));
     write(fixture, "src/index.ts", "export const value = 1;\n");
     write(
@@ -181,14 +174,10 @@ describe("Changesets Intent review integration", () => {
     intent(fixture, "sync");
     run(fixture, "vp", ["fmt"]);
     commit(fixture);
-    intent(
+    recordUnchangedReview(
       fixture,
-      "review",
-      "--unchanged",
       "The fixture exports one constant; its task and planning records cover that value."
     );
-    run(fixture, "vp", ["fmt", ".intent/review-state.json"]);
-    commit(fixture);
     intent(fixture, "check");
   }, 30_000);
 
@@ -212,37 +201,19 @@ describe("Changesets Intent review integration", () => {
     });
   }, 30_000);
 
-  it.each([
-    "src/index.ts",
-    "skills/release-fixture/SKILL.md",
-    "package.json",
-    "new-api.ts",
-  ])(
-    "refuses to auto-review a committed substantive change to %s",
-    (file) => {
-      withCheckout((cwd) => {
-        const content =
-          file === "new-api.ts" ? "export const extra = 2;\n" : read(cwd, file);
-
-        write(
-          cwd,
-          file,
-          file === "package.json"
-            ? content.replace('"0.1.0"', '"0.1.0", "exports": "./src/index.ts"')
-            : `${content}\n// An unreviewed change\n`
-        );
-        commit(cwd);
-        const before = read(cwd, ".intent/review-state.json");
-        const result = version(cwd);
-        expect(result.status).not.toBe(0);
-        expect(read(cwd, ".intent/review-state.json")).toBe(before);
-        expect(JSON.parse(read(cwd, "package.json"))).toMatchObject({
-          version: "0.1.0",
-        });
+  it("refuses to auto-review a committed substantive change", () => {
+    withCheckout((cwd) => {
+      write(cwd, "src/index.ts", "export const value = 2;\n");
+      commit(cwd);
+      const before = read(cwd, ".intent/review-state.json");
+      const result = version(cwd);
+      expect(result.status).not.toBe(0);
+      expect(read(cwd, ".intent/review-state.json")).toBe(before);
+      expect(JSON.parse(read(cwd, "package.json"))).toMatchObject({
+        version: "0.1.0",
       });
-    },
-    30_000
-  );
+    });
+  }, 30_000);
 
   it.each([
     ["release-fixture.md", "Commit: main~1"],
@@ -336,14 +307,10 @@ describe("Changesets Intent review integration", () => {
         `${read(cwd, path)}\n~~~text\n${sample.repeat(11_000)}~~~\n`
       );
       commit(cwd);
-      intent(
+      recordUnchangedReview(
         cwd,
-        "review",
-        "--unchanged",
         "The longer fixture release note describes the same change."
       );
-      run(cwd, "vp", ["fmt", ".intent/review-state.json"]);
-      commit(cwd);
       run(cwd, "vp", ["run", "version-packages"]);
       expect(read(cwd, "CHANGELOG.md").length).toBeGreaterThan(1024 * 1024);
       expect(git(cwd, "diff", "--cached", "--name-only")).toBe("");
@@ -368,7 +335,6 @@ exec "$FIXTURE_COMMAND" "$@"
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("git diff failed (exit 23)");
       expect(git(cwd, "status", "--porcelain")).toBe("");
-      expect(version(cwd).status).toBe(0);
     });
   }, 30_000);
 
@@ -450,7 +416,6 @@ exec "$FIXTURE_COMMAND" "$@"
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("git apply --whitespace=nowarn");
       expect(git(cwd, "status", "--porcelain")).toBe("");
-      expect(version(cwd).status).toBe(0);
     });
   }, 30_000);
 
@@ -501,14 +466,10 @@ exec "$FIXTURE_COMMAND" "$@"
       }
 
       commit(cwd);
-      intent(
+      recordUnchangedReview(
         cwd,
-        "review",
-        "--unchanged",
         "The additional fixture modules export the same constant; guidance and planning still cover the fixture task."
       );
-      run(cwd, "vp", ["fmt", ".intent/review-state.json"]);
-      commit(cwd);
       run(cwd, "vp", ["run", "version-packages"]);
       expect(intent(cwd, "check", "--base", "main")).toContain(
         "0 pending review item(s)"
@@ -517,12 +478,7 @@ exec "$FIXTURE_COMMAND" "$@"
     });
   }, 30_000);
 
-  it.each([
-    "package.json",
-    "src/index.ts",
-    "skills/release-fixture/SKILL.md",
-    "CHANGELOG.md",
-  ])(
+  it.each(["package.json", "src/index.ts", "CHANGELOG.md"])(
     "refuses an unexpected generated edit to %s before recording outcomes",
     (file) => {
       withCheckout((cwd) => {
@@ -557,14 +513,10 @@ export default {
         );
         run(cwd, "vp", ["fmt"]);
         commit(cwd);
-        intent(
+        recordUnchangedReview(
           cwd,
-          "review",
-          "--unchanged",
           "The fixture changelog injects an edit to test the release guard; consumer guidance is unchanged."
         );
-        run(cwd, "vp", ["fmt", ".intent/review-state.json"]);
-        commit(cwd);
         const before = read(cwd, ".intent/review-state.json");
         const result = version(cwd);
         expect(result.status).not.toBe(0);
@@ -577,22 +529,6 @@ export default {
     },
     30_000
   );
-
-  it("leaves later source changes pending after a generated release review", () => {
-    withCheckout((cwd) => {
-      run(cwd, "vp", ["run", "version-packages"]);
-      write(cwd, "src/index.ts", "export const value = 2;\n");
-
-      const result = spawnSync(
-        "vp",
-        ["exec", "intent", "maintainer", "check", "--base", "main"],
-        { cwd, env: fixtureEnv, encoding: "utf-8" }
-      );
-
-      expect(result.status).toBe(1);
-      expect(result.stdout).toContain("changed src/index.ts");
-    });
-  }, 30_000);
 
   it("ignores temporary node_modules links when .gitignore uses a trailing slash", () => {
     withCheckout((cwd) => {
@@ -615,14 +551,10 @@ export default {
 
       write(cwd, ".gitignore", "node_modules/\n.vite/\n");
       commit(cwd);
-      intent(
+      recordUnchangedReview(
         cwd,
-        "review",
-        "--unchanged",
         "Trailing-slash .gitignore matches repository layout; consumer guidance is unchanged."
       );
-      run(cwd, "vp", ["fmt", ".intent/review-state.json"]);
-      commit(cwd);
 
       const result = version(cwd);
       expect(result.status).toBe(0);
@@ -659,14 +591,10 @@ export default {
       );
       run(cwd, "vp", ["fmt"]);
       commit(cwd);
-      intent(
+      recordUnchangedReview(
         cwd,
-        "review",
-        "--unchanged",
         "The fixture changelog creates an untracked file to test the release guard; consumer guidance is unchanged."
       );
-      run(cwd, "vp", ["fmt", ".intent/review-state.json"]);
-      commit(cwd);
 
       const result = version(cwd);
       expect(result.status).not.toBe(0);

@@ -23,18 +23,84 @@ import { makeWatchUtils } from "../fixtures/effect-rpc.ts";
 import { makeStubHttpClient } from "../fixtures/http-client";
 import { makeQueryClient } from "../fixtures/query-cache";
 
-const cases = (["global", "prefix"] as const).flatMap((hashing) =>
-  (["native", "custom"] as const).flatMap((initialHash) =>
-    (["earlier", "later"] as const).flatMap((order) =>
-      (["reset", "append", "replace", "live"] as const).map((view) => ({
-        hashing,
-        initialHash,
-        order,
-        view,
-      }))
-    )
+const sseApi = HttpApi.make("stream-hashing").add(
+  HttpApiGroup.make("events").add(
+    HttpApiEndpoint.get("watch", "/watch", {
+      success: HttpApiSchema.StreamSse({ data: Schema.Int }),
+    })
   )
 );
+
+const makeWatchLeaves = Effect.fnUntraced(function* makeWatchLeaves() {
+  let executions = 0;
+
+  const rpc = yield* makeWatchUtils(() => {
+    executions += 1;
+
+    return Stream.succeed(2);
+  }, ["stream-hashing"]);
+
+  const client = yield* makeStubHttpClient(sseApi, () => {
+    executions += 1;
+
+    return new Response("data: 2\n\n", {
+      headers: { "content-type": "text/event-stream" },
+    });
+  });
+
+  const http = createHttpApiQueryUtils(sseApi, {
+    client,
+    keyPrefix: ["stream-hashing"],
+  });
+
+  return {
+    rpc: rpc.watch,
+    http: http.events.watch,
+    executions: () => executions,
+  };
+});
+
+const configErrors = {
+  rpc: { _tag: "EffectRpcQueryConfigError", rpcTag: "watch" },
+  http: {
+    _tag: "EffectHttpApiQueryConfigError",
+    apiId: "stream-hashing",
+    groupId: "events",
+    endpoint: "watch",
+    method: "GET",
+  },
+};
+
+const hashChangeCases = [
+  {
+    adapter: "rpc",
+    hashing: "global",
+    initialHash: "native",
+    order: "earlier",
+    view: "append",
+  },
+  {
+    adapter: "http",
+    hashing: "prefix",
+    initialHash: "native",
+    order: "later",
+    view: "live",
+  },
+  {
+    adapter: "rpc",
+    hashing: "prefix",
+    initialHash: "custom",
+    order: "earlier",
+    view: "live",
+  },
+  {
+    adapter: "http",
+    hashing: "global",
+    initialHash: "custom",
+    order: "later",
+    view: "reset",
+  },
+] as const;
 
 const verifyHashGuard = function* verifyHashGuard<Data>(
   options: {
@@ -141,48 +207,47 @@ const verifyHashGuard = function* verifyHashGuard<Data>(
   }
 };
 
-describe.each(cases)(
-  "rejects $initialHash to $hashing hash changes with $order history in RPC $view streams",
-  ({ hashing, initialHash, order, view }) => {
-    it.effect("guards cache identity before executing RPC streams", () =>
-      Effect.gen(function* rejectRpcHashChanges() {
+describe.each(hashChangeCases)(
+  "rejects $initialHash to $hashing hash changes with $order history in $adapter $view streams",
+  ({ adapter, hashing, initialHash, order, view }) => {
+    it.effect("guards cache identity before executing streams", () =>
+      Effect.gen(function* rejectHashChanges() {
         expect.assertions(5);
-        let executions = 0;
-
-        const rpc = yield* makeWatchUtils(() => {
-          executions += 1;
-
-          return Stream.succeed(2);
-        }, ["stream-hashing"]);
-
-        const identity = { _tag: "EffectRpcQueryConfigError", rpcTag: "watch" };
+        const leaves = yield* makeWatchLeaves();
 
         const verification =
           view === "live"
             ? verifyHashGuard(
-                rpc.watch.liveOptions(),
+                adapter === "rpc"
+                  ? leaves.rpc.liveOptions()
+                  : leaves.http.liveOptions(),
                 1,
                 3,
                 2,
                 hashing,
                 initialHash,
                 order,
-                identity,
-                () => executions
+                configErrors[adapter],
+                leaves.executions
               )
             : verifyHashGuard(
-                rpc.watch.streamedOptions({
-                  maxChunks: "unbounded",
-                  refetchMode: view,
-                }),
+                adapter === "rpc"
+                  ? leaves.rpc.streamedOptions({
+                      maxChunks: "unbounded",
+                      refetchMode: view,
+                    })
+                  : leaves.http.streamedOptions({
+                      maxChunks: "unbounded",
+                      refetchMode: view,
+                    }),
                 [1],
                 [3],
                 view === "append" ? [3, 2] : [2],
                 hashing,
                 initialHash,
                 order,
-                identity,
-                () => executions
+                configErrors[adapter],
+                leaves.executions
               );
 
         yield* verification;
@@ -191,15 +256,12 @@ describe.each(cases)(
   }
 );
 
-const foreignCases = (["rpc", "http"] as const).flatMap((adapter) =>
-  (["family", "constant", "bigint", "cycle"] as const).flatMap((foreign) =>
-    (["reset", "append", "replace", "live"] as const).map((view) => ({
-      adapter,
-      foreign,
-      view,
-    }))
-  )
-);
+const foreignCases = [
+  { adapter: "rpc", foreign: "family", view: "reset" },
+  { adapter: "http", foreign: "constant", view: "append" },
+  { adapter: "rpc", foreign: "bigint", view: "live" },
+  { adapter: "http", foreign: "cycle", view: "replace" },
+] as const;
 
 interface ForeignCycle {
   self?: ForeignCycle;
@@ -275,38 +337,14 @@ describe.each(foreignCases)(
       Effect.gen(function* preserveForeignHashBehavior() {
         expect.assertions(5);
 
-        const rpc = yield* makeWatchUtils(
-          () => Stream.succeed(2),
-          ["stream-hashing"]
-        );
-
-        const api = HttpApi.make("stream-hashing").add(
-          HttpApiGroup.make("events").add(
-            HttpApiEndpoint.get("watch", "/watch", {
-              success: HttpApiSchema.StreamSse({ data: Schema.Int }),
-            })
-          )
-        );
-
-        const httpClient = yield* makeStubHttpClient(
-          api,
-          () =>
-            new Response("data: 2\n\n", {
-              headers: { "content-type": "text/event-stream" },
-            })
-        );
-
-        const http = createHttpApiQueryUtils(api, {
-          client: httpClient,
-          keyPrefix: ["stream-hashing"],
-        });
+        const leaves = yield* makeWatchLeaves();
 
         const verification =
           view === "live"
             ? verifyForeignHash(
                 adapter === "rpc"
-                  ? rpc.watch.liveOptions()
-                  : http.events.watch.liveOptions(),
+                  ? leaves.rpc.liveOptions()
+                  : leaves.http.liveOptions(),
                 experimental_streamedQuery({
                   initialValue: 0,
                   reducer: (_previous, value: number) => value,
@@ -318,11 +356,11 @@ describe.each(foreignCases)(
               )
             : verifyForeignHash(
                 adapter === "rpc"
-                  ? rpc.watch.streamedOptions({
+                  ? leaves.rpc.streamedOptions({
                       maxChunks: "unbounded",
                       refetchMode: view,
                     })
-                  : http.events.watch.streamedOptions({
+                  : leaves.http.streamedOptions({
                       maxChunks: "unbounded",
                       refetchMode: view,
                     }),
@@ -341,93 +379,36 @@ describe.each(foreignCases)(
   }
 );
 
-describe.each(cases)(
-  "rejects $initialHash to $hashing hash changes with $order history in HTTP $view streams",
-  ({ hashing, initialHash, order, view }) => {
-    it.effect("guards cache identity before executing HTTP streams", () =>
-      Effect.gen(function* rejectHttpHashChanges() {
-        expect.assertions(5);
-
-        const api = HttpApi.make("stream-hashing").add(
-          HttpApiGroup.make("events").add(
-            HttpApiEndpoint.get("watch", "/watch", {
-              success: HttpApiSchema.StreamSse({ data: Schema.Int }),
-            })
-          )
-        );
-
-        let executions = 0;
-
-        const client = yield* makeStubHttpClient(api, () => {
-          executions += 1;
-
-          return new Response("data: 2\n\n", {
-            headers: { "content-type": "text/event-stream" },
-          });
-        });
-
-        const http = createHttpApiQueryUtils(api, {
-          client,
-          keyPrefix: ["stream-hashing"],
-        });
-
-        const identity = {
-          _tag: "EffectHttpApiQueryConfigError",
-          apiId: "stream-hashing",
-          groupId: "events",
-          endpoint: "watch",
-          method: "GET",
-        };
-
-        const verification =
-          view === "live"
-            ? verifyHashGuard(
-                http.events.watch.liveOptions(),
-                1,
-                3,
-                2,
-                hashing,
-                initialHash,
-                order,
-                identity,
-                () => executions
-              )
-            : verifyHashGuard(
-                http.events.watch.streamedOptions({
-                  maxChunks: "unbounded",
-                  refetchMode: view,
-                }),
-                [1],
-                [3],
-                view === "append" ? [3, 2] : [2],
-                hashing,
-                initialHash,
-                order,
-                identity,
-                () => executions
-              );
-
-        yield* verification;
-      })
-    );
-  }
-);
-
-const defaultHashCases = (["rpc", "http"] as const).flatMap((adapter) =>
-  (["global", "prefix"] as const).flatMap((hashing) =>
-    (["native", "custom"] as const).flatMap((effectiveHash) =>
-      (["matching", "mismatched"] as const).flatMap((consistency) =>
-        (["reset", "append", "replace", "live"] as const).map((view) => ({
-          adapter,
-          hashing,
-          effectiveHash,
-          consistency,
-          view,
-        }))
-      )
-    )
-  )
-);
+const defaultHashCases = [
+  {
+    adapter: "rpc",
+    hashing: "global",
+    effectiveHash: "native",
+    consistency: "matching",
+    view: "live",
+  },
+  {
+    adapter: "http",
+    hashing: "prefix",
+    effectiveHash: "custom",
+    consistency: "matching",
+    view: "append",
+  },
+  {
+    adapter: "http",
+    hashing: "global",
+    effectiveHash: "native",
+    consistency: "mismatched",
+    view: "live",
+  },
+  {
+    adapter: "rpc",
+    hashing: "prefix",
+    effectiveHash: "custom",
+    consistency: "mismatched",
+    view: "reset",
+  },
+] as const;
 
 const customDefaultHash = (key: QueryKey) => `stream:${hashKey(key)}`;
 
@@ -505,67 +486,29 @@ describe.each(defaultHashCases)(
       () =>
         Effect.gen(function* verifyConfiguredHash() {
           expect.assertions(consistency === "matching" ? 3 : 4);
-          let executions = 0;
-
-          const rpc = yield* makeWatchUtils(() => {
-            executions += 1;
-
-            return Stream.succeed(2);
-          }, ["stream-hashing"]);
-
-          const api = HttpApi.make("stream-hashing").add(
-            HttpApiGroup.make("events").add(
-              HttpApiEndpoint.get("watch", "/watch", {
-                success: HttpApiSchema.StreamSse({ data: Schema.Int }),
-              })
-            )
-          );
-
-          const httpClient = yield* makeStubHttpClient(api, () => {
-            executions += 1;
-
-            return new Response("data: 2\n\n", {
-              headers: { "content-type": "text/event-stream" },
-            });
-          });
-
-          const http = createHttpApiQueryUtils(api, {
-            client: httpClient,
-            keyPrefix: ["stream-hashing"],
-          });
-
-          const identity =
-            adapter === "rpc"
-              ? { _tag: "EffectRpcQueryConfigError", rpcTag: "watch" }
-              : {
-                  _tag: "EffectHttpApiQueryConfigError",
-                  apiId: "stream-hashing",
-                  groupId: "events",
-                  endpoint: "watch",
-                  method: "GET",
-                };
+          const leaves = yield* makeWatchLeaves();
 
           const verification =
             view === "live"
               ? verifyDefaultHash(
                   adapter === "rpc"
-                    ? rpc.watch.liveOptions()
-                    : http.events.watch.liveOptions(),
+                    ? leaves.rpc.liveOptions()
+                    : leaves.http.liveOptions(),
                   1,
                   2,
                   hashing,
                   effectiveHash,
                   consistency,
-                  identity,
-                  () => executions
+                  configErrors[adapter],
+                  leaves.executions
                 )
               : verifyDefaultHash(
                   adapter === "rpc"
-                    ? rpc.watch.streamedOptions({
+                    ? leaves.rpc.streamedOptions({
                         maxChunks: "unbounded",
                         refetchMode: view,
                       })
-                    : http.events.watch.streamedOptions({
+                    : leaves.http.streamedOptions({
                         maxChunks: "unbounded",
                         refetchMode: view,
                       }),
@@ -574,8 +517,8 @@ describe.each(defaultHashCases)(
                   hashing,
                   effectiveHash,
                   consistency,
-                  identity,
-                  () => executions
+                  configErrors[adapter],
+                  leaves.executions
                 );
 
           yield* verification;

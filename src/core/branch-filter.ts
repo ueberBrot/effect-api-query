@@ -13,46 +13,46 @@ export interface FilterPath {
   readonly views: readonly QueryView[];
 }
 
+type KeyMatcher = (key: QueryKey) => boolean | undefined;
+
 export const createBranchFilter = (
   queryKey: QueryKey,
   paths: readonly FilterPath[]
 ): BranchQueryFilter => {
-  let matchers: Map<QueryView, (key: QueryKey) => true | undefined> | undefined;
+  let matchers: Map<QueryView, KeyMatcher> | undefined;
+
+  const matcherFor = (view: QueryView): KeyMatcher => {
+    matchers ??= new Map();
+    const existing = matchers.get(view);
+
+    if (existing !== undefined) {
+      return existing;
+    }
+
+    const matcher = indexQueryPrefixes(
+      paths.flatMap((path) =>
+        path.views.includes(view)
+          ? [[viewKey(path.key, view), true] as const]
+          : []
+      )
+    );
+
+    matchers.set(view, matcher);
+
+    return matcher;
+  };
 
   return ({ view, predicate, ...options }: BranchQueryFilterOptions = {}) => {
-    if (view === undefined) {
-      return {
-        ...options,
-        queryKey,
-        predicate: (query) =>
-          hasFixedQueryPrefix(query.queryKey, queryKey) &&
-          (predicate?.(query) ?? true),
-      };
-    }
-
-    matchers ??= new Map();
-    let match = matchers.get(view);
-
-    if (match === undefined) {
-      const entries: (readonly [QueryKey, true])[] = [];
-
-      for (const path of paths) {
-        if (path.views.includes(view)) {
-          entries.push([viewKey(path.key, view), true]);
-        }
-      }
-
-      match = indexQueryPrefixes(entries, { order: "discovery" });
-      matchers.set(view, match);
-    }
-
-    const matchesView = match;
+    const matches =
+      view === undefined
+        ? (key: QueryKey) => hasFixedQueryPrefix(key, queryKey)
+        : matcherFor(view);
 
     return {
       ...options,
       queryKey,
       predicate: (query) =>
-        matchesView(query.queryKey) === true && (predicate?.(query) ?? true),
+        matches(query.queryKey) === true && (predicate?.(query) ?? true),
     };
   };
 };

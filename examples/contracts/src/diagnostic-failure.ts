@@ -7,7 +7,6 @@ export class DiagnosticFailure extends taggedErrorClass<
 >()("DiagnosticFailure", {
   reason: Schema.Literal("requested-failure"),
 }) {
-  // fallow-ignore-next-line unused-class-member
   override get message(): string {
     return this.reason;
   }

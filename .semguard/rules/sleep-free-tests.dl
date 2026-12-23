@@ -1,0 +1,12 @@
+% Wait for a gate, a condition, a controlled clock or one setImmediate turn in tests, never for a fixed real time.
+% A fixed wait is too short on a slow machine and wastes time on a fast one.
+%
+% A method such as request.setTimeout sets a deadline, so it stays allowed. The rule cannot see globalThis.setTimeout.
+fixed_wait("effect/Effect#sleep").
+fixed_wait("setTimeout").
+fixed_wait("node:timers#setTimeout").
+fixed_wait("node:timers/promises#setTimeout").
+fixed_wait("node:timers/promises#scheduler").
+fixed_wait(Target),
+ref(_, Target, Kind, File, Line), Kind != "use",
+matchesRegex(File, "^(tests|examples/[^/]+/tests)/")

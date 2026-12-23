@@ -150,24 +150,6 @@ const makeRpcWebHandler = Effect.fn("ExampleRpc.makeRpcWebHandler")(
   }
 );
 
-const provideDomain = Effect.fn("ExampleDomain.provide")(function* <A, E, R>(
-  effect: Effect.Effect<A, E, R | ExampleDomain>,
-  domainLayer = ExampleDomain.layer
-) {
-  const scope = yield* Scope.Scope;
-  const context = yield* Layer.buildWithScope(domainLayer, scope);
-
-  return yield* Effect.provide(effect, context);
-});
-
-export const makeExampleRpcWebHandler = Effect.fn(
-  "ExampleRpc.makeExampleRpcWebHandler"
-)(function* () {
-  const rpc = yield* provideDomain(makeRpcWebHandler());
-
-  return async (request: Request) => await rpc(request, Context.empty());
-});
-
 const makeHostWebHandler = Effect.fn("ExampleServer.makeHostWebHandler")(
   function* (writeToken: string | undefined) {
     const callers = makeCallerVerifier(writeToken, yield* Clock.Clock);
@@ -299,9 +281,11 @@ export const makeExampleWebHandler = Effect.fn(
   domainLayer: Layer.Layer<ExampleDomain> = ExampleDomain.layer,
   writeToken?: string
 ) {
-  const { handleRequest } = yield* provideDomain(
-    makeHostWebHandler(writeToken),
-    domainLayer
+  const scope = yield* Scope.Scope;
+  const domainContext = yield* Layer.buildWithScope(domainLayer, scope);
+
+  const { handleRequest } = yield* makeHostWebHandler(writeToken).pipe(
+    Effect.provide(domainContext)
   );
 
   return handleRequest;

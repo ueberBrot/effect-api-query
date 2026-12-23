@@ -16,7 +16,7 @@ const ExampleContent = () => {
   const application = useQueryUtils();
 
   return (
-    <div className="app-backdrop text-text-secondary min-h-screen antialiased">
+    <div className="text-text-secondary min-h-screen antialiased">
       <main className="mx-auto grid max-w-7xl gap-5 px-5 py-12 md:grid-cols-2">
         <header className="border-border border-l-brand-600 bg-card shadow-shadow/50 border p-6 shadow-2xl md:col-span-2 md:border-l-4 md:p-8">
           <WorkflowNavigation />
@@ -25,9 +25,8 @@ const ExampleContent = () => {
             Compare full queries, pages, and streams
           </h1>
           <p className="text-muted-foreground mt-5 max-w-3xl leading-7">
-            See how generated Effect HTTP and RPC options share a directory,
-            append cursor-based pages, retain stream history, and display the
-            latest live value.
+            HTTP and RPC queries over one user directory, with cursor pages,
+            stream history, and a live value.
           </p>
         </header>
 

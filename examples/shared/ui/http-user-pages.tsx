@@ -6,7 +6,7 @@ import { ActionButton } from "./action-button.tsx";
 import { EffectErrorDetails } from "./effect-error-details.tsx";
 import { PagedUserDeleteButton } from "./paged-user-delete-button.tsx";
 
-export interface HttpUserPagesQuery {
+export interface UserPagesQuery {
   readonly data: InfiniteData<UserPage, number> | undefined;
   readonly error: unknown;
   readonly hasNextPage: boolean;
@@ -23,7 +23,7 @@ export const HttpUserPages = ({
   onDelete,
 }: {
   readonly heading: ReactNode;
-  readonly pages: HttpUserPagesQuery;
+  readonly pages: UserPagesQuery;
   readonly previewIds: ReadonlySet<number>;
   readonly deleting: boolean;
   readonly deleteError: unknown;
@@ -76,7 +76,6 @@ export const HttpUserPages = ({
         onClick={() => {
           pages.fetchNextPage();
         }}
-        type="button"
       >
         Load next HTTP page
       </ActionButton>

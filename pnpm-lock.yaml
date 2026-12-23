@@ -279,7 +279,7 @@ importers:
         version: 0.74.3
       '@effect/vitest':
         specifier: 4.2.0
-        version: 4.2.0(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@24.19.4)(@volar/typescript@2.4.28(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(tsx@4.23.15)(typescript@5.9.3)(unplugin-unused@0.6.0)(yaml@2.9.1))(effect@4.2.0)(vitest@5.1.1)
+        version: 4.2.0(effect@4.2.0)(vitest@5.1.1)
       '@playwright/test':
         specifier: 1.65.2
         version: 1.65.2
@@ -334,6 +334,12 @@ importers:
       react-dom:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
+      semguard:
+        specifier: 0.8.0
+        version: 0.8.0
+      spock-cli:
+        specifier: 0.18.0
+        version: 0.18.0
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -358,6 +364,9 @@ importers:
       vitest:
         specifier: 5.1.1
         version: 5.1.1(@types/node@24.19.4)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@24.19.4)(@volar/typescript@2.4.28(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(tsx@4.23.15)(typescript@5.9.3)(unplugin-unused@0.6.0)(yaml@2.9.1))(jsdom@30.1.3)
+      vitest-spock:
+        specifier: 0.18.0
+        version: 0.18.0(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@24.19.4)(@volar/typescript@2.4.28(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(tsx@4.23.15)(typescript@5.9.3)(unplugin-unused@0.6.0)(yaml@2.9.1))(vitest@5.1.1)
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -3850,6 +3859,7 @@ packages:
   marked-terminal@7.3.0:
     resolution: {integrity: sha512-t4rBvPsHc57uE/2nJOLmMbZCQ4tgAccAED3ngXQqW6g+TxA488JzJ+FK3lQkzBQOI1mRV/r/Kq+1ZlJ4D0owQw==}
     engines: {node: '>=16.0.0'}
+    deprecated: Contains a bug, please upgrade to 7.3.1
     peerDependencies:
       marked: '>=1 <16'
 
@@ -4372,6 +4382,11 @@ packages:
   scheduler@0.28.0:
     resolution: {integrity: sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==}
 
+  semguard@0.8.0:
+    resolution: {integrity: sha512-3/yXC6q75c/nCQEgCOHp8lgaDC28iXfGTJbgt0xq8WlpIY681etueMArPr8FhHny2q2ZJEZBYitflsOn8Z6IkA==}
+    engines: {node: '>=18'}
+    hasBin: true
+
   semver@6.3.1:
     resolution: {integrity: sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==}
     hasBin: true
@@ -4454,6 +4469,11 @@ packages:
 
   space-separated-tokens@2.0.2:
     resolution: {integrity: sha512-PEGlAwrG8yXGXRjW32fGbg66JAlOAwbObuqVoJpv/mRgoWDQfgH1wDPvtzWyUSNAXBGSk8h755YDbbcEy3SH2Q==}
+
+  spock-cli@0.18.0:
+    resolution: {integrity: sha512-5gUo9heUbEHtOGN4lTDLwb2xZMAErXF3RRJJRc9nIUpJR0E4oYh67fec2Ba5IQiYgSxkT2/ZgBpb+myAkuI8CQ==}
+    engines: {node: '>=18'}
+    hasBin: true
 
   srvx@1.0.7:
     resolution: {integrity: sha512-8h30Qy2cpYkcXgByHNpV4+jp609bU3ic7MqnfyLQ2Fpa8BgjIaI2zfsDKAIbwm8DcYDrCLqm5izF5KeL2nxdvg==}
@@ -4930,6 +4950,15 @@ packages:
       vite: ^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
     peerDependenciesMeta:
       vite:
+        optional: true
+
+  vitest-spock@0.18.0:
+    resolution: {integrity: sha512-DTTFOq6Zu/7ZnYROwX5TQs6zPKo19Ms8PDTyggpkcuEDhLy8z69xvJRiCCs26IOK2YE+6/b0W3gQueBm6XJIFA==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      vitest: 5.1.1
+    peerDependenciesMeta:
+      vitest:
         optional: true
 
   vitest@5.1.1:
@@ -5882,14 +5911,10 @@ snapshots:
       '@effect/tsgo-win32-arm64': 0.74.3
       '@effect/tsgo-win32-x64': 0.74.3
 
-  '@effect/vitest@4.2.0(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@24.19.4)(@volar/typescript@2.4.28(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(tsx@4.23.15)(typescript@5.9.3)(unplugin-unused@0.6.0)(yaml@2.9.1))(effect@4.2.0)(vitest@5.1.1)':
+  '@effect/vitest@4.2.0(effect@4.2.0)(vitest@5.1.1)':
     dependencies:
       effect: 4.2.0
       vitest: 5.1.1(@types/node@24.19.4)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@24.19.4)(@volar/typescript@2.4.28(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(tsx@4.23.15)(typescript@5.9.3)(unplugin-unused@0.6.0)(yaml@2.9.1))(jsdom@30.1.3)
-    transitivePeerDependencies:
-      - '@vitest/browser-preview'
-      - '@vitest/ui'
-      - vite
 
   '@emmetio/abbreviation@2.3.3':
     dependencies:
@@ -9174,6 +9199,8 @@ snapshots:
 
   scheduler@0.28.0: {}
 
+  semguard@0.8.0: {}
+
   semver@6.3.1: {}
 
   semver@7.8.5: {}
@@ -9277,6 +9304,8 @@ snapshots:
   source-map@0.7.6: {}
 
   space-separated-tokens@2.0.2: {}
+
+  spock-cli@0.18.0: {}
 
   srvx@1.0.7: {}
 
@@ -9759,6 +9788,14 @@ snapshots:
   vitefu@1.1.4(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@24.19.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(tsx@4.23.15)(typescript@6.0.3)(unplugin-unused@0.6.0)(yaml@2.9.1)):
     optionalDependencies:
       vite: '@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@24.19.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(tsx@4.23.15)(typescript@6.0.3)(unplugin-unused@0.6.0)(yaml@2.9.1)'
+
+  vitest-spock@0.18.0(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@24.19.4)(@volar/typescript@2.4.28(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(tsx@4.23.15)(typescript@5.9.3)(unplugin-unused@0.6.0)(yaml@2.9.1))(vitest@5.1.1):
+    optionalDependencies:
+      vitest: 5.1.1(@types/node@24.19.4)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@24.19.4)(@volar/typescript@2.4.28(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(tsx@4.23.15)(typescript@5.9.3)(unplugin-unused@0.6.0)(yaml@2.9.1))(jsdom@30.1.3)
+    transitivePeerDependencies:
+      - '@vitest/browser-preview'
+      - '@vitest/ui'
+      - vite
 
   vitest@5.1.1(@types/node@24.19.4)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@24.19.4)(@volar/typescript@2.4.28(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(tsx@4.23.15)(typescript@5.9.3)(unplugin-unused@0.6.0)(yaml@2.9.1))(jsdom@30.1.3):
     dependencies:

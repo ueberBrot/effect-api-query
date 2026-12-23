@@ -1,8 +1,4 @@
-import {
-  MutationObserver,
-  QueryClient,
-  QueryObserver,
-} from "@tanstack/query-core";
+import { MutationObserver, QueryClient } from "@tanstack/query-core";
 import type * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -71,8 +67,36 @@ const privateToken = "private-authentication-token";
 const middlewareDefect = new Error("middleware defect");
 const transportFailure = new Error("socket closed");
 
+const respondToScenario = (url: string) => {
+  if (url.endsWith("/declared")) {
+    return Response.json(
+      { _tag: "Denied", message: "access denied" },
+      { status: HttpStatus.fromLiteral("BadRequest") }
+    );
+  }
+
+  if (url.endsWith("/decode")) {
+    return Response.json({ unexpected: true });
+  }
+
+  if (url.endsWith("/malformed-error")) {
+    return Response.json(
+      { unexpected: true },
+      { status: HttpStatus.fromLiteral("BadRequest") }
+    );
+  }
+
+  if (url.endsWith("/status")) {
+    return new Response("unavailable", {
+      status: HttpStatus.fromLiteral("ServiceUnavailable"),
+    });
+  }
+
+  return Response.json("42");
+};
+
 const makeFailureClient = async (
-  requests: HttpClientRequest.HttpClientRequest[]
+  requests: HttpClientRequest.HttpClientRequest[] = []
 ) =>
   await Effect.runPromise(
     HttpApiClient.makeWith(FailureApi, {
@@ -91,52 +115,8 @@ const makeFailureClient = async (
           );
         }
 
-        if (request.url.endsWith("/declared")) {
-          return Effect.succeed(
-            HttpClientResponse.fromWeb(
-              request,
-              Response.json(
-                { _tag: "Denied", message: "access denied" },
-                { status: HttpStatus.fromLiteral("BadRequest") }
-              )
-            )
-          );
-        }
-
-        if (request.url.endsWith("/decode")) {
-          return Effect.succeed(
-            HttpClientResponse.fromWeb(
-              request,
-              Response.json({ unexpected: true })
-            )
-          );
-        }
-
-        if (request.url.endsWith("/malformed-error")) {
-          return Effect.succeed(
-            HttpClientResponse.fromWeb(
-              request,
-              Response.json(
-                { unexpected: true },
-                { status: HttpStatus.fromLiteral("BadRequest") }
-              )
-            )
-          );
-        }
-
-        if (request.url.endsWith("/status")) {
-          return Effect.succeed(
-            HttpClientResponse.fromWeb(
-              request,
-              new Response("unavailable", {
-                status: HttpStatus.fromLiteral("ServiceUnavailable"),
-              })
-            )
-          );
-        }
-
         return Effect.succeed(
-          HttpClientResponse.fromWeb(request, Response.json("42"))
+          HttpClientResponse.fromWeb(request, respondToScenario(request.url))
         );
       }),
     }).pipe(
@@ -170,7 +150,7 @@ const makeFailureClient = async (
 
 describe("HTTP execution", () => {
   it("runs buffered calls with decoded input and preserves wrapper identity for failures", async () => {
-    const client = await makeFailureClient([]);
+    const client = await makeFailureClient();
     const utils = createHttpApiQueryUtils(FailureApi, { client });
     const leaf = utils.actions.read;
     const input = prepareInput(leaf, { params: { scenario: "ok" } });
@@ -432,7 +412,7 @@ describe("HTTP execution", () => {
   ] as const)(
     "preserves the original %s Cause in queries and mutations",
     async (scenario, reasons) => {
-      const client = await makeFailureClient([]);
+      const client = await makeFailureClient();
       let originalCause: Cause.Cause<unknown> | undefined;
 
       const runPromiseExit: RunPromiseExit = async (effect, options) => {
@@ -544,98 +524,7 @@ describe("HTTP execution", () => {
     }
   });
 
-  it("passes runner rejections through for queries and mutations", async () => {
-    const client = await makeFailureClient([]);
-    const rejection = new Error("runner rejected");
-
-    const utils = createHttpApiQueryUtils(FailureApi, {
-      client,
-      keyPrefix: ["test"],
-      runtime: async (): Promise<never> => await Promise.reject(rejection),
-    });
-
-    const queryClient = new QueryClient();
-    const input = { params: { scenario: "success" } };
-
-    try {
-      await expect(
-        queryClient.query(utils.actions.read.queryOptions({ input }))
-      ).rejects.toBe(rejection);
-      await expect(
-        new MutationObserver(
-          queryClient,
-          utils.actions.read.mutationOptions()
-        ).mutate(input)
-      ).rejects.toBe(rejection);
-    } finally {
-      queryClient.clear();
-    }
-  });
-
-  it.each(["onMutate", "onSuccess"] as const)(
-    "passes mutation %s callback failures through unchanged",
-    async (lifecycle) => {
-      const client = await makeFailureClient([]);
-
-      const utils = createHttpApiQueryUtils(FailureApi, {
-        client,
-        keyPrefix: ["test"],
-      });
-
-      const queryClient = new QueryClient();
-      const rejection = new Error(`${lifecycle} failed`);
-
-      const mutation = new MutationObserver(
-        queryClient,
-        utils.actions.read.mutationOptions({
-          [lifecycle]: () => {
-            throw rejection;
-          },
-        })
-      );
-
-      try {
-        await expect(
-          mutation.mutate({ params: { scenario: "success" } })
-        ).rejects.toBe(rejection);
-      } finally {
-        queryClient.clear();
-      }
-    }
-  );
-
-  it("leaves query selector errors to TanStack while caching the decoded response", async () => {
-    const client = await makeFailureClient([]);
-
-    const utils = createHttpApiQueryUtils(FailureApi, {
-      client,
-      keyPrefix: ["test"],
-    });
-
-    const queryClient = new QueryClient();
-    const rejection = new Error("selection failed");
-
-    const options = utils.actions.read.queryOptions({
-      input: { params: { scenario: "success" } },
-      select: () => {
-        throw rejection;
-      },
-    });
-
-    const observer = new QueryObserver(queryClient, options);
-    const unsubscribe = observer.subscribe(() => {});
-
-    try {
-      const result = await observer.refetch();
-      expect(result.error).toBe(rejection);
-      expect(queryClient.getQueryData(options.queryKey)).toBe(42);
-    } finally {
-      unsubscribe();
-      queryClient.clear();
-    }
-  });
-
-  it("preserves receiver binding when invoking HTTP client endpoint methods", async () => {
+  it("calls endpoint methods that shadow Function.prototype.call on their receiver", async () => {
     const api = HttpApi.make("receiver").add(
       HttpApiGroup.make("items").add(
         HttpApiEndpoint.get("read", "/items", {

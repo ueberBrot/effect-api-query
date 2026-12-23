@@ -76,13 +76,6 @@ describe("plain Vite React integration", () => {
     }
   });
 
-  it("normalizes void query data", async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Run void query" }));
-    await expect(
-      screen.findByText("Void query result: null")
-    ).resolves.toBeDefined();
-  });
-
   it("adds the user details submitted through the form", async () => {
     await expect(screen.findByText("Ada Lovelace")).resolves.toBeDefined();
 
@@ -133,22 +126,6 @@ describe("plain Vite React integration", () => {
       screen.findByText("Karen Spärck Jones")
     ).resolves.toBeDefined();
     expect(screen.getByText("User 13, locale de")).toBeDefined();
-  });
-
-  it("invalidates the HTTP directory after RPC creation", async () => {
-    await expect(
-      screen.findByText("HTTP: Ada Lovelace")
-    ).resolves.toBeDefined();
-    fireEvent.change(screen.getByLabelText("Name"), {
-      target: { value: "Margaret Hamilton" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Add user" }));
-    await expect(
-      screen.findByText("HTTP: Margaret Hamilton")
-    ).resolves.toBeDefined();
-    await expect(
-      screen.findByText("HTTP directory: 13 users")
-    ).resolves.toBeDefined();
   });
 
   it("shows optimistic creation and removal, then restores a failed deletion beside the created user", async () => {

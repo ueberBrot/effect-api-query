@@ -1,0 +1,317 @@
+// How a query owner accepts work, retires, and releases what it acquired.
+//
+// ADR 0040 has the decisions. A query stops when the owner aborts its signal. A mutation runs until
+// it settles.
+
+type Query;
+
+type Mutation;
+
+const RESOURCES: Int;
+// Only the bug models set these to false.
+const REFUSE: Bool;
+const DRAIN: Bool;
+const NEWEST_FIRST: Bool;
+const RELEASE_ALL: Bool;
+
+type Resource = 0..RESOURCES;
+
+type Work =
+    | Unstarted
+    | Accepted
+    | Settled
+    | Refused
+
+type Retirement =
+    | Active
+    | Draining
+    | Releasing
+    | Retired
+
+struct Owner {
+    retirement: Retirement,
+    aborted: Bool,
+    acquired: 0..=RESOURCES,
+    held: Seq<Resource>,
+    queries: Map<Query, Work>,
+    mutations: Map<Mutation, Work>,
+    broken_release: Bool,
+    // What the promise of `dispose` rejects with.
+    errors: 0..=6,
+}
+
+impl Owner {
+    action init() -> Owner {
+        Owner {
+            retirement: Active,
+            aborted: false,
+            acquired: 0,
+            held: [],
+            queries: {q -> Unstarted for q: Query},
+            mutations: {m -> Unstarted for m: Mutation},
+            broken_release: false,
+            errors: 0,
+        }
+    }
+
+    action acquire(self) -> Owner {
+        require self.retirement == Active && self.acquired < RESOURCES;
+        Self {
+            ..self,
+            acquired: self.acquired + 1,
+            held: self.held.push(self.acquired),
+        }
+    }
+
+    fn accepted(self) -> Work {
+        if self.retirement != Active && REFUSE { Refused } else { Accepted }
+    }
+
+    action start_query(self, q: Query) -> Owner {
+        require self.queries[q] == Unstarted;
+        Self {
+            ..self,
+            queries: self.queries.update(q, self.accepted()),
+        }
+    }
+
+    action start_mutation(self, m: Mutation) -> Owner {
+        require self.mutations[m] == Unstarted;
+        Self {
+            ..self,
+            mutations: self.mutations.update(m, self.accepted()),
+        }
+    }
+
+    // The caller of the work sees every failure. `dispose` reports the ones that it waited for.
+    fn errors_after(self, broken: Bool) -> Int {
+        if broken && self.retirement != Active { self.errors + 1 } else { self.errors }
+    }
+
+    // A query that ends because of the abort is not broken.
+    action settle_query(self, q: Query, broken: Bool) -> Owner {
+        require self.queries[q] == Accepted;
+        Self {
+            ..self,
+            queries: self.queries.update(q, Settled),
+            errors: self.errors_after(broken),
+        }
+    }
+
+    action settle_mutation(self, m: Mutation, broken: Bool) -> Owner {
+        require self.mutations[m] == Accepted;
+        Self {
+            ..self,
+            mutations: self.mutations.update(m, Settled),
+            errors: self.errors_after(broken),
+        }
+    }
+
+    // Before the abort, a stream can run for good.
+    action stop_query(self, q: Query) -> Owner {
+        require self.aborted;
+        self.settle_query(q, false)
+    }
+
+    action dispose(self) -> Owner {
+        require self.retirement == Active;
+        Self {
+            ..self,
+            retirement: Draining,
+        }
+    }
+
+    action abort(self) -> Owner {
+        require self.retirement == Draining && !self.aborted;
+        Self {
+            ..self,
+            aborted: true,
+        }
+    }
+
+    fn drained(self) -> Bool {
+        (
+            all q: Query {
+                self.queries[q] != Accepted
+            }
+        )
+        && all m: Mutation {
+            self.mutations[m] != Accepted
+        }
+    }
+
+    action clear(self) -> Owner {
+        require self.retirement == Draining && self.aborted;
+        require !DRAIN || self.drained();
+        Self {
+            ..self,
+            retirement: Releasing,
+        }
+    }
+
+    action release(self, r: Resource, broken: Bool) -> Owner {
+        require self.retirement == Releasing && self.held.len() > 0;
+        require RELEASE_ALL || !self.broken_release;
+        let last = self.held.len() - 1;
+        require r == (if NEWEST_FIRST { self.held[last] } else { self.held.head() });
+        Self {
+            ..self,
+            held: if NEWEST_FIRST { without_last(self.held) } else { self.held.tail() },
+            broken_release: self.broken_release || broken,
+            errors: if broken { self.errors + 1 } else { self.errors },
+        }
+    }
+
+    action retire(self) -> Owner {
+        require self.retirement == Releasing;
+        require self.held.len() == 0 || (!RELEASE_ALL && self.broken_release);
+        Self {
+            ..self,
+            retirement: Retired,
+        }
+    }
+
+    action next(self) -> Owner {
+        any {
+            self.acquire(),
+            any q: Query {
+                self.start_query(q),
+                any broken: Bool {
+                    self.settle_query(q, broken)
+                },
+            },
+            any m: Mutation {
+                self.start_mutation(m),
+                any broken: Bool {
+                    self.settle_mutation(m, broken)
+                },
+            },
+            self.dispose(),
+            self.abort(),
+            self.clear(),
+            any r: Resource {
+                any broken: Bool {
+                    self.release(r, broken)
+                }
+            },
+            self.retire(),
+        }
+    }
+
+    fn accepted_work_keeps_the_cache_and_every_resource(self) -> Bool {
+        self.drained()
+        || (self.retirement in {Active, Draining} && self.held.len() == self.acquired)
+    }
+
+    // A resource can use the ones acquired before it, also while it closes.
+    fn a_resource_outlives_the_later_ones(self) -> Bool {
+        all i in 0..self.held.len() {
+            self.held[i] == i
+        }
+    }
+
+    fn a_retired_owner_holds_nothing(self) -> Bool {
+        self.retirement != Retired || self.held.len() == 0
+    }
+
+    fn dispose_waits_for_no_new_work(self, next: Owner) -> Bool {
+        self.retirement == Active
+        || (
+            (
+                all q: Query {
+                    next.queries[q] == Accepted ==> self.queries[q] == Accepted
+                }
+            )
+            && all m: Mutation {
+                next.mutations[m] == Accepted ==> self.mutations[m] == Accepted
+            }
+        )
+    }
+
+    fn dispose_ends() -> Temporal {
+        leads_to(fn(s: Owner) { s.retirement != Active }, fn(s: Owner) { s.retirement == Retired })
+    }
+}
+
+fn without_last(items: Seq<Resource>) -> Seq<Resource> {
+    if items.len() <= 1 { [] } else { [items.head()] ++ without_last(items.tail()) }
+}
+
+model retirement {
+    type Query = {view, events};
+    type Mutation = {accepted, late};
+    const RESOURCES = 2;
+    const REFUSE = true;
+    const DRAIN = true;
+    const NEWEST_FIRST = true;
+    const RELEASE_ALL = true;
+    init = Owner::init;
+    next = Owner::next;
+    invariants = [
+        Owner::accepted_work_keeps_the_cache_and_every_resource,
+        Owner::a_resource_outlives_the_later_ones,
+        Owner::a_retired_owner_holds_nothing,
+    ];
+    step_properties = [Owner::dispose_waits_for_no_new_work];
+    deadlock = false;
+}
+
+model work_that_settles {
+    ..retirement;
+    properties = [Owner::dispose_ends];
+    fairness = [
+        weakly_fair(fn(s: Owner) { s.abort() }),
+        weakly_fair(fn(s: Owner) { s.clear() }),
+        weakly_fair(
+            fn(s: Owner) {
+                any r: Resource {
+                    s.release(r, false)
+                }
+            }
+        ),
+        weakly_fair(fn(s: Owner) { s.retire() }),
+        all q: Query {
+            weakly_fair(fn(s: Owner) { s.stop_query(q) })
+        },
+        all m: Mutation {
+            weakly_fair(fn(s: Owner) { s.settle_mutation(m, false) })
+        },
+    ];
+}
+
+// ADR 0040 accepts this: retirement has no timeout.
+model a_stalled_mutation {
+    ..work_that_settles;
+    fairness = [
+        weakly_fair(fn(s: Owner) { s.abort() }),
+        weakly_fair(fn(s: Owner) { s.clear() }),
+        all q: Query {
+            weakly_fair(fn(s: Owner) { s.stop_query(q) })
+        },
+    ];
+    expect = property(Owner::dispose_ends);
+}
+
+model bug_accept_after_dispose {
+    ..retirement;
+    const REFUSE = false;
+    expect = step_property(Owner::dispose_waits_for_no_new_work);
+}
+
+model bug_release_without_draining {
+    ..retirement;
+    const DRAIN = false;
+    expect = invariant(Owner::accepted_work_keeps_the_cache_and_every_resource);
+}
+
+model bug_release_the_oldest_first {
+    ..retirement;
+    const NEWEST_FIRST = false;
+    expect = invariant(Owner::a_resource_outlives_the_later_ones);
+}
+
+model bug_a_failed_release_stops_the_rest {
+    ..retirement;
+    const RELEASE_ALL = false;
+    expect = invariant(Owner::a_retired_owner_holds_nothing);
+}

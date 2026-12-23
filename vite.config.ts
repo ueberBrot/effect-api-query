@@ -45,14 +45,20 @@ const testFiles = ["tests/**/*.test.{ts,tsx}", "examples/**/*.test.{ts,tsx}"];
 const effectTestBlocks = [
   "it.effect",
   "it.live",
-  "it.scoped",
-  "it.scopedLive",
   "it.effect.each",
   "it.live.each",
 ];
 
 const propertyTestBlocks = ["it.prop", "it.effect.prop"];
 const applicationBuildTasks = ["vite-react-build", "tanstack-start-build"];
+
+const peerImports = [
+  "effect",
+  "@tanstack/query-core",
+  "react",
+  "react/jsx-runtime",
+  "@tanstack/react-query",
+];
 
 const effectBarrels = {
   regex: "^(effect|@effect/platform-node)(/[a-z][a-z-]*)?$",
@@ -139,7 +145,6 @@ export default defineConfig({
       ".deepsec/**",
       "tests/types/**",
       "tests/framework-consumers/**",
-      "apps/docs/**/*.astro",
     ],
     options: {
       reportUnusedDisableDirectives: "error",
@@ -152,12 +157,7 @@ export default defineConfig({
         "error",
         { assertionStyle: "never" },
       ],
-      "repo/no-comments": [
-        "error",
-        {
-          publicApiPrefixes: ["src/"],
-        },
-      ],
+      "repo/no-comments": "error",
     },
     overrides: [
       {
@@ -292,12 +292,7 @@ export default defineConfig({
   },
   test: {
     fileParallelism: true,
-    include: [
-      "examples/**/*.test.ts",
-      "examples/**/*.test.tsx",
-      "tests/**/*.test.ts",
-      "tests/**/*.test.tsx",
-    ],
+    include: testFiles,
     passWithNoTests: true,
     setupFiles: ["tests/setup/arbitrary-seed.ts"],
   },
@@ -308,20 +303,8 @@ export default defineConfig({
     },
     clean: true,
     deps: {
-      neverBundle: [
-        "effect",
-        "@tanstack/query-core",
-        "react",
-        "react/jsx-runtime",
-        "@tanstack/react-query",
-      ],
-      onlyImport: [
-        "effect",
-        "@tanstack/query-core",
-        "react",
-        "react/jsx-runtime",
-        "@tanstack/react-query",
-      ],
+      neverBundle: peerImports,
+      onlyImport: peerImports,
     },
     dts: {
       generator: "tsgo",
@@ -435,6 +418,14 @@ export default defineConfig({
         command: "sh scripts/check-skills.sh",
         cache: false,
       },
+      spec: {
+        command: ["spock fmt --check", "spock check --quiet"],
+        cache: false,
+      },
+      semguard: {
+        command: "semguard check --no-server",
+        cache: false,
+      },
       fallow: {
         command: [
           "fallow dead-code --no-cache --include-entry-exports",
@@ -448,9 +439,14 @@ export default defineConfig({
         command: "vp test",
         dependsOn: ["pack", "api-types", "server-local-types"],
         cache: {
-          env: ["ARBITRARY_SEED", "RPC_TRANSPORT_MEASURE", "STREAM_MEASURE"],
+          env: ["ARBITRARY_SEED"],
           output: [],
         },
+      },
+      "test:changed": {
+        command: "vp test run --changed",
+        dependsOn: ["pack"],
+        cache: false,
       },
       "construction-baseline": {
         command: "tsx scripts/measure-construction.mts",
@@ -528,6 +524,8 @@ export default defineConfig({
           "vp run effect-check",
           "vp run toolchain-check",
           "vp run fallow",
+          "vp run semguard",
+          "vp run spec",
           "vp run test",
           "vp run framework-types",
         ],

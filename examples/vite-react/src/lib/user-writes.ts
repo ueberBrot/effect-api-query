@@ -30,10 +30,7 @@ export const makeUsersInvalidator =
     rpcQuery,
     httpQuery,
     isActive,
-  }: Pick<
-    UserWriteOwner,
-    "queryClient" | "rpcQuery" | "httpQuery" | "isActive"
-  >) =>
+  }: Omit<UserWriteOwner, "invalidateUsers">) =>
   async () => {
     if (!isActive()) {
       return;
@@ -65,8 +62,14 @@ interface DirectorySnapshot {
   readonly httpPages: InfiniteData<UserPage> | undefined;
 }
 
+const insertUser = (users: readonly User[], index: number, user: User) => [
+  ...users.slice(0, index),
+  user,
+  ...users.slice(index),
+];
+
 const restoreList = (
-  current: readonly User[] | undefined,
+  current: readonly User[],
   snapshot: readonly User[] | undefined,
   target: DeleteTarget
 ) => {
@@ -74,7 +77,6 @@ const restoreList = (
   const user = snapshot?.[index];
 
   if (
-    current === undefined ||
     user === undefined ||
     current.some((existing) => existing.id === target.id)
   ) {
@@ -107,7 +109,7 @@ const restoreList = (
     position = positions.get(following.id) ?? position;
   }
 
-  return [...current.slice(0, position), user, ...current.slice(position)];
+  return insertUser(current, position, user);
 };
 
 export const makeUserWrites = ({
@@ -158,41 +160,35 @@ export const makeUserWrites = ({
     ]);
   };
 
-  const begin = async () => {
+  const assertActive = () => {
     if (!isActive()) {
       throw new Error("The application owner has retired");
     }
+  };
 
+  const begin = async <A>(apply: (write: number) => A) => {
+    assertActive();
     nextWrite += 1;
     const write = nextWrite;
     pending.add(write);
 
     try {
       await cancel();
+      assertActive();
 
-      if (!isActive()) {
-        throw new Error("The application owner has retired");
-      }
-
-      return write;
+      return apply(write);
     } catch (error) {
       pending.delete(write);
       throw error;
     }
   };
 
-  const settle = async (write: number | undefined) => {
-    if (write === undefined) {
-      return;
-    }
-
+  const settle = async (write: number) => {
     pending.delete(write);
 
-    if (!isActive() || pending.size !== 0) {
-      return;
+    if (isActive() && pending.size === 0) {
+      await invalidateUsers();
     }
-
-    await invalidateUsers();
   };
 
   const editList = (
@@ -304,11 +300,7 @@ export const makeUserWrites = ({
         pageWrites.get(page)?.has(write) === true
           ? patchPage(
               page,
-              restoreList(
-                page.users,
-                snapshot.pages[pageIndex]?.users,
-                target
-              ) ?? page.users,
+              restoreList(page.users, snapshot.pages[pageIndex]?.users, target),
               write,
               1,
               "settled"
@@ -327,13 +319,14 @@ export const makeUserWrites = ({
   ) => {
     const matches = (user: User) => matchesUser(user, target);
 
+    const retain = (users: readonly User[]) =>
+      users.filter((user) => !matches(user) && user.id !== replacement?.id);
+
     for (const key of listKeys) {
       editList(
         key,
         (users) => {
-          const retained = users.filter(
-            (user) => !matches(user) && user.id !== replacement?.id
-          );
+          const retained = retain(users);
 
           if (replacement === undefined) {
             return retained;
@@ -343,11 +336,7 @@ export const makeUserWrites = ({
 
           return index === -1
             ? [...retained, replacement]
-            : [
-                ...retained.slice(0, index),
-                replacement,
-                ...retained.slice(index),
-              ];
+            : insertUser(retained, index, replacement);
         },
         write,
         phase
@@ -372,67 +361,23 @@ export const makeUserWrites = ({
         ...data,
         pages: data.pages.map((page, pageIndex) => {
           const index = page.users.findIndex(matches);
+          let users: readonly User[] = retain(page.users);
 
-          const retained = page.users.filter(
-            (user) => !matches(user) && user.id !== replacement?.id
-          );
-
-          const append =
-            replacement !== undefined &&
-            pageIndex === data.pages.length - 1 &&
-            page.nextCursor === null;
-
-          let users = retained;
-
-          if (replacement !== undefined && index !== -1) {
-            users = [
-              ...retained.slice(0, index),
-              replacement,
-              ...retained.slice(index),
-            ];
-          } else if (append) {
-            users = [...retained, replacement];
+          if (replacement !== undefined) {
+            if (index !== -1) {
+              users = insertUser(users, index, replacement);
+            } else if (
+              pageIndex === data.pages.length - 1 &&
+              page.nextCursor === null
+            ) {
+              users = [...users, replacement];
+            }
           }
 
           return patchPage(page, users, write, totalChange, phase);
         }),
       };
     });
-  };
-
-  const created = async (user: User, write: number) => {
-    if (!isActive()) {
-      return;
-    }
-
-    await cancel();
-
-    if (!isActive()) {
-      return;
-    }
-
-    replaceUser(optimisticUser(write), user, write, 0, "settled");
-    queryClient.setQueryData(
-      rpcQuery.users.get.queryKey({
-        input: { id: user.id, locale: user.locale },
-      }),
-      user
-    );
-    queryClient.setQueryData(
-      httpQuery.users.get.queryKey({
-        input: {
-          params: { id: user.id },
-          query: { locale: user.locale },
-        },
-      }),
-      user
-    );
-  };
-
-  const createFailed = (write: number | undefined) => {
-    if (isActive() && write !== undefined) {
-      replaceUser(optimisticUser(write), undefined, write, -1, "settled");
-    }
   };
 
   const startCreate = async (input: {
@@ -444,37 +389,55 @@ export const makeUserWrites = ({
       locale: input.locale ?? "en",
     });
 
-    const write = await begin();
+    return await begin((write) => {
+      const temporary = optimisticUser(write);
+      replaceUser(
+        temporary,
+        new User({ ...temporary, name, locale: locale ?? "en" }),
+        write,
+        1,
+        "optimistic"
+      );
 
-    if (!isActive()) {
-      pending.delete(write);
-      throw new Error("The application owner has retired");
-    }
+      return {
+        commit: async (user: User) => {
+          if (!isActive()) {
+            return;
+          }
 
-    const temporary = optimisticUser(write);
-    replaceUser(
-      temporary,
-      new User({
-        ...temporary,
-        name,
-        locale: locale ?? "en",
-      }),
-      write,
-      1,
-      "optimistic"
-    );
+          await cancel();
 
-    return {
-      commit: async (user: User) => {
-        await created(user, write);
-      },
-      rollback: () => {
-        createFailed(write);
-      },
-      settle: async () => {
-        await settle(write);
-      },
-    };
+          if (!isActive()) {
+            return;
+          }
+
+          replaceUser(temporary, user, write, 0, "settled");
+          queryClient.setQueryData(
+            rpcQuery.users.get.queryKey({
+              input: { id: user.id, locale: user.locale },
+            }),
+            user
+          );
+          queryClient.setQueryData(
+            httpQuery.users.get.queryKey({
+              input: {
+                params: { id: user.id },
+                query: { locale: user.locale },
+              },
+            }),
+            user
+          );
+        },
+        rollback: () => {
+          if (isActive()) {
+            replaceUser(temporary, undefined, write, -1, "settled");
+          }
+        },
+        settle: async () => {
+          await settle(write);
+        },
+      };
+    });
   };
 
   const createCallbacks: Pick<
@@ -509,13 +472,9 @@ export const makeUserWrites = ({
 
   const finishDelete = (
     target: DeleteTarget,
-    write: number | undefined,
+    write: number,
     succeeded: boolean
   ) => {
-    if (write === undefined) {
-      return;
-    }
-
     const groupKey = deletionKey(target);
     const group = deletionGroups.get(groupKey);
 
@@ -553,7 +512,7 @@ export const makeUserWrites = ({
       if (ownedList(listQuery(key))?.writes.has(group.write) === true) {
         editList(
           key,
-          (current) => restoreList(current, snapshot, target) ?? current,
+          (current) => restoreList(current, snapshot, target),
           group.write,
           "settled"
         );
@@ -568,125 +527,117 @@ export const makeUserWrites = ({
     );
   };
 
-  const deleted = async (target: DeleteTarget, write: number) => {
-    if (isActive()) {
-      await cancel();
-    }
-
-    finishDelete(target, write, true);
-  };
-
   const startDelete = async (target: DeleteTarget) => {
     const matches = (user: User) => matchesUser(user, target);
-    const write = await begin();
 
-    if (!isActive()) {
-      pending.delete(write);
-      throw new Error("The application owner has retired");
-    }
+    return await begin((write) => {
+      const groupKey = deletionKey(target);
+      let group = deletionGroups.get(groupKey);
 
-    const groupKey = deletionKey(target);
-    let group = deletionGroups.get(groupKey);
+      if (group === undefined) {
+        const lists = [
+          queryClient.getQueryData(rpcList),
+          queryClient.getQueryData(httpList),
+        ];
 
-    if (group === undefined) {
-      const lists = [
-        queryClient.getQueryData(rpcList),
-        queryClient.getQueryData(httpList),
-      ];
+        const pages = [
+          queryClient.getQueryData(rpcPages),
+          queryClient.getQueryData(httpPages),
+        ];
 
-      const pages = [
-        queryClient.getQueryData(rpcPages),
-        queryClient.getQueryData(httpPages),
-      ];
+        const listSnapshot = (
+          baseline: readonly User[] | undefined,
+          current: readonly User[] | undefined,
+          owned: boolean
+        ) => {
+          const currentTarget = current?.find(matches);
 
-      const listSnapshot = (
-        baseline: readonly User[] | undefined,
-        current: readonly User[] | undefined,
-        owned: boolean
-      ) => {
-        const currentTarget = current?.find(matches);
+          return owned && baseline !== undefined && baseline.some(matches)
+            ? baseline.map((user) =>
+                matches(user) ? (currentTarget ?? user) : user
+              )
+            : current;
+        };
 
-        return owned && baseline !== undefined && baseline.some(matches)
-          ? baseline.map((user) =>
-              matches(user) ? (currentTarget ?? user) : user
-            )
-          : current;
-      };
+        const pageSnapshot = (
+          baseline: InfiniteData<UserPage> | undefined,
+          current: InfiniteData<UserPage> | undefined
+        ) =>
+          current === undefined
+            ? undefined
+            : {
+                ...current,
+                pages: current.pages.map((page, index) => {
+                  const users = listSnapshot(
+                    baseline?.pages[index]?.users,
+                    page.users,
+                    (pageWrites.get(page)?.size ?? 0) !== 0
+                  );
 
-      const pageSnapshot = (
-        baseline: InfiniteData<UserPage> | undefined,
-        current: InfiniteData<UserPage> | undefined
-      ) =>
-        current === undefined
-          ? undefined
-          : {
-              ...current,
-              pages: current.pages.map((page, index) => {
-                const users = listSnapshot(
-                  baseline?.pages[index]?.users,
-                  page.users,
-                  (pageWrites.get(page)?.size ?? 0) !== 0
-                );
+                  return users === page.users
+                    ? page
+                    : new UserPage({
+                        users: users ?? page.users,
+                        total: page.total,
+                        nextCursor: page.nextCursor,
+                      });
+                }),
+              };
 
-                return users === page.users
-                  ? page
-                  : new UserPage({
-                      users: users ?? page.users,
-                      total: page.total,
-                      nextCursor: page.nextCursor,
-                    });
-              }),
-            };
+        deletionBaseline = {
+          rpcList: listSnapshot(
+            deletionBaseline?.rpcList,
+            lists[0],
+            (ownedList(listQuery(rpcList))?.writes.size ?? 0) !== 0
+          ),
+          httpList: listSnapshot(
+            deletionBaseline?.httpList,
+            lists[1],
+            (ownedList(listQuery(httpList))?.writes.size ?? 0) !== 0
+          ),
+          rpcPages: pageSnapshot(deletionBaseline?.rpcPages, pages[0]),
+          httpPages: pageSnapshot(deletionBaseline?.httpPages, pages[1]),
+        };
 
-      deletionBaseline = {
-        rpcList: listSnapshot(
-          deletionBaseline?.rpcList,
-          lists[0],
-          (ownedList(listQuery(rpcList))?.writes.size ?? 0) !== 0
-        ),
-        httpList: listSnapshot(
-          deletionBaseline?.httpList,
-          lists[1],
-          (ownedList(listQuery(httpList))?.writes.size ?? 0) !== 0
-        ),
-        rpcPages: pageSnapshot(deletionBaseline?.rpcPages, pages[0]),
-        httpPages: pageSnapshot(deletionBaseline?.httpPages, pages[1]),
-      };
+        const applied =
+          lists.some((users) => users?.some(matches) ?? false) ||
+          pages.some(
+            (data) =>
+              data?.pages.some((page) => page.users.some(matches)) ?? false
+          );
 
-      const applied =
-        lists.some((users) => users?.some(matches) ?? false) ||
-        pages.some(
-          (data) =>
-            data?.pages.some((page) => page.users.some(matches)) ?? false
-        );
+        group = {
+          ...deletionBaseline,
+          pending: new Set(),
+          succeeded: false,
+          applied,
+          write,
+        };
+        deletionGroups.set(groupKey, group);
 
-      group = {
-        ...deletionBaseline,
-        pending: new Set(),
-        succeeded: false,
-        applied,
-        write,
-      };
-      deletionGroups.set(groupKey, group);
-
-      if (applied) {
-        replaceUser(target, undefined, write, -1, "optimistic");
+        if (applied) {
+          replaceUser(target, undefined, write, -1, "optimistic");
+        }
       }
-    }
 
-    group.pending.add(write);
+      group.pending.add(write);
 
-    return {
-      commit: async () => {
-        await deleted(target, write);
-      },
-      rollback: () => {
-        finishDelete(target, write, false);
-      },
-      settle: async () => {
-        await settle(write);
-      },
-    };
+      return {
+        commit: async () => {
+          if (isActive()) {
+            await cancel();
+          }
+
+          finishDelete(target, write, true);
+        },
+        rollback: () => {
+          finishDelete(target, write, false);
+        },
+        settle: async () => {
+          await settle(write);
+        },
+      };
+    });
   };
 
   const deleteCallbacks: Pick<

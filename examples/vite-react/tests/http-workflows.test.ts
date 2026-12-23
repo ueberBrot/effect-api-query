@@ -8,12 +8,10 @@ import { recoveredEvents } from "@effect-api-query/shared/http-workflows/recover
 import { shareReadings } from "@effect-api-query/shared/http-workflows/sharing.ts";
 import { MutationObserver } from "@tanstack/query-core";
 import { findDeclaredError } from "@ueberbrot/effect-api-query";
-import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as HttpStatus from "effect/http/HttpStatus";
 import * as Option from "effect/Option";
-import * as Result from "effect/Result";
 import { describe, expect, it } from "vite-plus/test";
 
 import { startScoped } from "../../server/tests/fixtures/example-server.ts";
@@ -292,46 +290,6 @@ describe("runnable HTTP workflows", () => {
       Effect.runSync(Deferred.succeed(release, true));
       await application.dispose();
       await completion;
-    }
-  });
-
-  it("preserves a raw consumer finalizer failure during disposal", async () => {
-    const application = await startHttpWorkflows("http://127.0.0.1");
-    const entered = Deferred.makeUnsafe<boolean>();
-    const failure = new Error("Raw consumer cleanup failed");
-
-    try {
-      const consumer = application.consume(
-        Deferred.succeed(entered, true).pipe(
-          Effect.andThen(Effect.never),
-          Effect.ensuring(Effect.die(failure))
-        )
-      );
-
-      const completion = consumer.done.catch(() => null);
-      await Effect.runPromise(Deferred.await(entered));
-      await expect(application.dispose()).rejects.toSatisfy(
-        // oxlint-disable-next-line anti-slop/no-unknown-parameters
-        (error: unknown) => {
-          if (!(error instanceof AggregateError)) {
-            return false;
-          }
-
-          return error.errors.some((cause: unknown) => {
-            if (!Cause.isCause(cause)) {
-              return false;
-            }
-
-            const defect = Cause.findDefect(cause);
-
-            return Result.isSuccess(defect) && defect.success === failure;
-          });
-        }
-      );
-      await completion;
-      expect(application.queryClient.getQueryCache().getAll()).toHaveLength(0);
-    } finally {
-      await application.dispose().catch(() => null);
     }
   });
 

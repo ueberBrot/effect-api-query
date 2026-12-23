@@ -70,11 +70,7 @@ export const queryClient = new QueryClient({
 });
 ```
 
-Pass the whole HttpApi that the server serves. Each group and endpoint becomes a nested leaf, such as `http.users.get` and `http.orders.list`. The tree builds each leaf on first access, so a large contract costs little. Create a separate tree only for a separate API or service.
-
-The factory does not connect, so both values can live at module level. The first query builds the Layer and the HTTP client.
-
-`retryExecutionError()` tells TanStack Query which failed queries to retry. It retries a transport failure, such as a lost connection or a timeout, up to three times. A declared error, such as `"user-not-found"`, shows at once, because another attempt gets the same answer. See [retry queries](/effect-api-query/guides/retry-queries/).
+The factory does not connect, so both values can live at module level. The [HTTP quick start](/effect-api-query/getting-started/http-quick-start/#create-the-utilities) explains the tree, the Layer, and the retry default.
 
 ### Component and provider
 
@@ -111,7 +107,7 @@ export const App = () => (
 
 `QueryClientProvider` is the standard TanStack Query provider. effect-api-query needs no provider of its own.
 
-`getDeclaredError` returns the single typed failure in the error. That includes failures the contract declares, here `"user-not-found"`, and typed transport failures such as `HttpClientError`. It returns `undefined` while the query has no error, and for defects, interruptions, and errors with several failures. Compare the result with the failures you expect, as the component does with `"user-not-found"`. For a tagged error class, check its `_tag`. Other cases show the generic message. See [handle failures](/effect-api-query/guides/handle-failures/) for the other helpers.
+`getDeclaredError` returns the single typed failure in the error. That can be a failure the contract declares, here `"user-not-found"`, or a typed transport failure such as `HttpClientError`. Compare the result with the failures you expect. For a tagged error class, check its `_tag`. Other cases show the generic message. See [handle failures](/effect-api-query/guides/handle-failures/#read-the-declared-failure) for the cases that return `undefined`.
 
 ### Application entry point
 
@@ -187,20 +183,12 @@ Use these hooks with either adapter. RPC takes [payload constructor input](/effe
 
 Pass native options such as `select`, `staleTime`, and `retry` through the builder. `select` changes what the hook returns while the cache keeps the full query value. Set hashing on QueryClient. See [RPC builders](/effect-api-query/reference/generated-builders/) and [HTTP builders](/effect-api-query/reference/http-builders/) for keys and functions.
 
-## Share policy and refresh affected reads
+Use ordinary hooks when the screen needs cancellation. For buffered reads with Suspense, see [Suspense and error recovery](/effect-api-query/guides/suspense-and-recovery/).
 
-To reuse endpoint-aware defaults across components and loaders, set [shared policies](/effect-api-query/guides/query-defaults/). Local projections and callbacks retain native inference.
+## Continue from here
 
-Pass generated options to `useMutation` and supply variables through `mutate`. Choose which reads to mark stale with [cache keys and filters](/effect-api-query/guides/cache-filters/). See [optimistic updates](/effect-api-query/guides/optimistic-writes/) to seed a result or roll back a local change.
-
-## Streams and Suspense
-
-Ordinary hooks show stream data while fetching continues. Set [history retention](/effect-api-query/guides/choose-stream-history/) and wait for local stream finalizers before releasing clients.
-
-Use ordinary hooks when the screen needs cancellation. For buffered reads with Suspense, see [reset boundaries, handle failed refetches, and start reads together](/effect-api-query/guides/suspense-and-recovery/).
-
-For loaders and server rendering, see [Router and Start](/effect-api-query/guides/tanstack-start/). To try a complete client app, [run the Vite React example](/effect-api-query/examples/#run-vite-react).
-
-## Handle failures and retries
-
-Inspect declared failures, defects, and interruption in the [Effect Cause](/effect-api-query/guides/handle-failures/). Choose [one retry layer](/effect-api-query/guides/retry-queries/) to keep attempt counts predictable.
+- Share defaults across components and loaders with [policies](/effect-api-query/guides/query-defaults/).
+- Refresh reads after a write with [cache keys and filters](/effect-api-query/guides/cache-filters/) or [optimistic updates](/effect-api-query/guides/optimistic-writes/).
+- Set [history retention](/effect-api-query/guides/choose-stream-history/) for streams.
+- Add loaders and server rendering with [Router and Start](/effect-api-query/guides/tanstack-start/) or [Next.js](/effect-api-query/guides/nextjs/).
+- Try a complete client app in the [Vite React example](/effect-api-query/examples/#run-vite-react).

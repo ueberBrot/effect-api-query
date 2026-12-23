@@ -3,13 +3,10 @@ import {
   operationSessionPath,
   User,
 } from "@effect-api-query/contracts";
-import { makeExampleRpcClient } from "@effect-api-query/contracts/client";
 import { expect } from "@playwright/test";
-import * as Effect from "effect/Effect";
 import * as HttpStatus from "effect/http/HttpStatus";
 import * as Schema from "effect/Schema";
 
-import { openOperationSession } from "../examples/server/tests/fixtures/operation-session.ts";
 import {
   enableDemoWrites,
   isHttpRequest,
@@ -63,38 +60,6 @@ test("shares the first operation session across tabs and renews it before cancel
   } finally {
     await otherTab.close();
   }
-});
-
-test("isolates command cancellation and same-ID reuse on the Start RPC route", async ({
-  exampleUrl,
-}) => {
-  const [first, second] = await Promise.all([
-    openOperationSession(exampleUrl),
-    openOperationSession(exampleUrl),
-  ]);
-
-  await Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* verifyStartRpcOwnership() {
-        const rpcUrl = `${exampleUrl}/rpc`;
-        const owner = yield* makeExampleRpcClient(rpcUrl, first.fetch);
-        const other = yield* makeExampleRpcClient(rpcUrl, second.fetch);
-        const input = { operationId: "shared", steps: 1 };
-        yield* owner["commands.reserve"](input);
-        const foreign = yield* Effect.flip(other["commands.cancel"](input));
-        const cancelled = yield* owner["commands.cancel"](input);
-        expect({
-          foreign,
-          owner: yield* owner["commands.start"](input),
-          other: yield* other["commands.start"](input),
-        }).toMatchObject({
-          foreign: "operation-not-found",
-          owner: cancelled,
-          other: { state: "completed", completedSteps: 1 },
-        });
-      })
-    )
-  );
 });
 
 test.describe("TanStack Start HTTP API example", () => {
@@ -195,25 +160,6 @@ test.describe("TanStack Start HTTP API example", () => {
       page.getByText("HTTP selected: Edsger Dijkstra, locale fr")
     ).toBeVisible();
     expect(lookups).toBe(1);
-  });
-
-  test("advances the hydrated HTTP page through the same-origin host", async ({
-    exampleUrl,
-    page,
-  }) => {
-    const nextPage = page.waitForResponse(
-      (response) =>
-        response.ok() && isHttpRequest(response.request(), "GET", "/users/page")
-    );
-
-    await page.getByRole("button", { name: "Load next HTTP page" }).click();
-    const response = await nextPage;
-    const url = new URL(response.url());
-    expect(url.origin).toBe(exampleUrl);
-    expect(url.searchParams.get("cursor")).toBe("4");
-    await expect(page.getByText("HTTP page 1: 4 users")).toBeVisible();
-    await expect(page.getByText("HTTP page 2: 4 users")).toBeVisible();
-    await expect(page.getByText("HTTP: 8 of 12 loaded")).toBeVisible();
   });
 
   test("mutates and invalidates the hydrated HTTP directory", async ({

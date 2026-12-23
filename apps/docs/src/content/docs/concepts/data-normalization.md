@@ -13,7 +13,7 @@ If a constructor increments `id`, input `1` can build a key for `2` and send a r
 
 ## Decoded HTTP inputs
 
-Supply the decoded values for the endpoint's declared `params`, `query`, `headers`, and `payload`. Pass any needed defaults explicitly. Key preparation and the ready HttpApiClient encode the request parts separately.
+Supply the decoded values for the endpoint's declared `params`, `query`, `headers`, and `payload`. Pass any needed defaults explicitly. Key preparation and the HttpApiClient encode the request parts separately.
 
 Supply each declared request object even if all its fields are optional. For a query with no filters, pass `input: { query: {} }`.
 

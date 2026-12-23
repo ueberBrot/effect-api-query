@@ -20,7 +20,7 @@ import {
 } from "#effect-api-query";
 import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
-import { makeRpcTestClient } from "../fixtures/effect-rpc";
+import { makeRpcTestClient, makeUnusedRpcClient } from "../fixtures/effect-rpc";
 import { makeUnusedHttpClient } from "../fixtures/http-client";
 
 const rpcContract = RpcGroup.make(
@@ -92,6 +92,14 @@ const httpContract = HttpApi.make("lazyHttp")
     )
   );
 
+const unusedRpc = createRpcQueryUtils(rpcContract, {
+  client: makeUnusedRpcClient(rpcContract),
+});
+
+const unusedHttp = createHttpApiQueryUtils(httpContract, {
+  client: Effect.runSync(makeUnusedHttpClient(httpContract)),
+});
+
 const isLazyLeafProperty = (
   target: { readonly key: () => readonly unknown[] },
   key: string
@@ -107,183 +115,61 @@ const isLazyLeafProperty = (
 };
 
 describe("unified { input, ... } *Key builders", () => {
-  it.effect(
-    "matches *Options keys across RPC unary, infinite, live, and streamed leaves",
-    () =>
-      Effect.gen(function* verifyRpcUnifiedKeys() {
-        const client = yield* makeContractRpcClient();
+  it.prop(
+    "gives every buffered *Key builder the key of its *Options builder",
+    {
+      input: Schema.Struct({ id: Schema.Int }),
+      params: Schema.Struct({ id: Schema.String }),
+    },
+    ({ input, params }) => {
+      const { get, pages } = unusedRpc.users;
+      const { items } = unusedHttp;
+      const preparedUser = prepareInput(get, input);
+      const preparedItem = prepareInput(items.get, { params });
+      const inputless = { initialPageParam: 0, getNextPageParam: () => null };
 
-        const rpc = createRpcQueryUtils(rpcContract, {
-          client,
-          keyPrefix: ["unified"],
-        });
-
-        const preparedUser = prepareInput(rpc.users.get, { id: 7 });
-
-        const preparedWatch = prepareInput(rpc.events.watch, {
-          channel: "news",
-        });
-
-        expect({
-          query: rpc.users.get.queryKey({ input: { id: 7 } }),
-          preparedQuery: rpc.users.get.queryKey({ input: preparedUser }),
-          infinite: rpc.users.pages.infiniteKey({ input: { cursor: 0 } }),
-          live: rpc.events.watch.liveKey({ input: { channel: "news" } }),
-          liveCoalesced: rpc.events.watch.liveKey({
-            input: preparedWatch,
-            coalesceMs: 50,
+      const pairs = [
+        [get.queryKey({ input }), get.queryOptions({ input: preparedUser })],
+        [get.queryKey({ input: preparedUser }), get.queryOptions({ input })],
+        [
+          pages.infiniteKey({ input: { cursor: input.id } }),
+          pages.infiniteOptions({
+            ...inputless,
+            input: () => ({ cursor: input.id }),
           }),
-          streamed: rpc.events.watch.streamedKey({
-            input: preparedWatch,
-            maxChunks: 10,
-            refetchMode: "append",
+        ],
+        [
+          items.get.queryKey({ input: preparedItem }),
+          items.get.queryOptions({ input: { params } }),
+        ],
+        [
+          items.get.metadataKey({ input: { params } }),
+          items.get.metadataOptions({ input: preparedItem }),
+        ],
+        [
+          items.get.infiniteKey({ input: { params } }),
+          items.get.infiniteOptions({
+            ...inputless,
+            input: () => ({ params }),
           }),
-        }).toStrictEqual({
-          query: rpc.users.get.queryOptions({ input: { id: 7 } }).queryKey,
-          preparedQuery: rpc.users.get.queryOptions({ input: { id: 7 } })
-            .queryKey,
-          infinite: rpc.users.pages.infiniteOptions({
-            input: (cursor: number) => ({ cursor }),
-            initialPageParam: 0,
-            getNextPageParam: () => null,
-          }).queryKey,
-          live: rpc.events.watch.liveOptions({ input: { channel: "news" } })
-            .queryKey,
-          liveCoalesced: rpc.events.watch.liveOptions({
-            input: { channel: "news" },
-            coalesceMs: 50,
-          }).queryKey,
-          streamed: rpc.events.watch.streamedOptions({
-            input: { channel: "news" },
-            maxChunks: 10,
-            refetchMode: "append",
-          }).queryKey,
-        });
+        ],
+        [
+          unusedRpc.health.ping.queryKey(),
+          unusedRpc.health.ping.queryOptions(),
+        ],
+        [
+          unusedRpc.health.ping.infiniteKey(),
+          unusedRpc.health.ping.infiniteOptions(inputless),
+        ],
+        [items.list.metadataKey(), items.list.metadataOptions()],
+        [items.list.infiniteKey(), items.list.infiniteOptions(inputless)],
+        [unusedHttp.ping.queryKey(), unusedHttp.ping.queryOptions()],
+      ] as const;
 
-        expect({
-          inputlessQuery: rpc.health.ping.queryKey(),
-          inputlessInfinite: rpc.health.ping.infiniteKey(),
-          inputlessLive: rpc.events.audit.watch.liveKey(),
-          inputlessLiveCoalesced: rpc.events.audit.watch.liveKey({
-            coalesceMs: 25,
-          }),
-          inputlessStreamed: rpc.events.audit.watch.streamedKey({
-            maxChunks: "unbounded",
-          }),
-          leafKey: rpc.users.get.key(),
-          mutationKey: rpc.users.get.mutationKey(),
-        }).toStrictEqual({
-          inputlessQuery: rpc.health.ping.queryOptions().queryKey,
-          inputlessInfinite: rpc.health.ping.infiniteOptions({
-            initialPageParam: 0,
-            getNextPageParam: () => null,
-          }).queryKey,
-          inputlessLive: rpc.events.audit.watch.liveOptions().queryKey,
-          inputlessLiveCoalesced: rpc.events.audit.watch.liveOptions({
-            coalesceMs: 25,
-          }).queryKey,
-          inputlessStreamed: rpc.events.audit.watch.streamedOptions({
-            maxChunks: "unbounded",
-          }).queryKey,
-          leafKey: [
-            'effect-api-query:v2:["unified"]',
-            "rpc",
-            "users",
-            "get",
-            null,
-          ],
-          mutationKey: [
-            'effect-api-query:v2:["unified"]',
-            "rpc",
-            "users",
-            "get",
-            null,
-            "mutation",
-          ],
-        });
-      })
-  );
-
-  it.effect(
-    "matches *Options keys across HTTP unary, metadata, infinite, live, and streamed leaves",
-    () =>
-      Effect.gen(function* verifyHttpUnifiedKeys() {
-        const client = yield* makeUnusedHttpClient(httpContract);
-
-        const http = createHttpApiQueryUtils(httpContract, {
-          client,
-          keyPrefix: ["unified"],
-        });
-
-        const preparedGet = prepareInput(http.items.get, {
-          params: { id: "a" },
-        });
-
-        const preparedStream = prepareInput(http.items.stream, {
-          params: { id: "s1" },
-        });
-
-        expect({
-          query: http.items.get.queryKey({ input: { params: { id: "a" } } }),
-          preparedQuery: http.items.get.queryKey({ input: preparedGet }),
-          metadata: http.items.get.metadataKey({ input: preparedGet }),
-          infinite: http.items.get.infiniteKey({
-            input: { params: { id: "a" } },
-          }),
-          live: http.items.stream.liveKey({
-            input: preparedStream,
-            coalesceMs: 40,
-          }),
-          streamed: http.items.stream.streamedKey({
-            input: preparedStream,
-            maxChunks: 5,
-            refetchMode: "replace",
-          }),
-        }).toStrictEqual({
-          query: http.items.get.queryOptions({ input: { params: { id: "a" } } })
-            .queryKey,
-          preparedQuery: http.items.get.queryOptions({
-            input: { params: { id: "a" } },
-          }).queryKey,
-          metadata: http.items.get.metadataOptions({ input: preparedGet })
-            .queryKey,
-          infinite: http.items.get.infiniteOptions({
-            input: (id: string) => ({ params: { id } }),
-            initialPageParam: "a",
-            getNextPageParam: () => null,
-          }).queryKey,
-          live: http.items.stream.liveOptions({
-            input: { params: { id: "s1" } },
-            coalesceMs: 40,
-          }).queryKey,
-          streamed: http.items.stream.streamedOptions({
-            input: { params: { id: "s1" } },
-            maxChunks: 5,
-            refetchMode: "replace",
-          }).queryKey,
-        });
-
-        expect({
-          listQuery: http.items.list.queryKey(),
-          listMetadata: http.items.list.metadataKey(),
-          listInfinite: http.items.list.infiniteKey(),
-          globalLive: http.items.globalStream.liveKey(),
-          globalStreamed: http.items.globalStream.streamedKey({ maxChunks: 3 }),
-          ping: http.ping.queryKey(),
-        }).toStrictEqual({
-          listQuery: http.items.list.queryOptions().queryKey,
-          listMetadata: http.items.list.metadataOptions().queryKey,
-          listInfinite: http.items.list.infiniteOptions({
-            initialPageParam: 0,
-            getNextPageParam: () => null,
-          }).queryKey,
-          globalLive: http.items.globalStream.liveOptions().queryKey,
-          globalStreamed: http.items.globalStream.streamedOptions({
-            maxChunks: 3,
-          }).queryKey,
-          ping: http.ping.queryOptions().queryKey,
-        });
-      })
+      for (const [key, options] of pairs) {
+        expect(key).toStrictEqual(options.queryKey);
+      }
+    }
   );
 
   it.effect(

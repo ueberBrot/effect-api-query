@@ -20,7 +20,7 @@ Select `streamed` for accumulated history, `live` for the latest value, `metadat
 
 Invalidation marks matching queries stale and refetches active matches by default. Choose which reads a write affects.
 
-Each generated root or branch matches the complete caller key prefix, including every field of an object and every element of an array. Use the generated filters for both trees when a write affects RPC and HTTP. The original caller tuple is a factory option. Use a generated key for native prefix defaults and filters.
+Each generated root or branch matches the complete caller key prefix, including every field of an object and every element of an array. Use the generated filters for both trees when a write affects RPC and HTTP. For native prefix defaults and filters, pass a generated key. Generated keys encode the `keyPrefix` tuple, so the tuple itself does not match them.
 
 See [optimistic updates](/effect-api-query/guides/optimistic-writes/) to seed results or roll back local changes, and [refresh from events](/effect-api-query/guides/refresh-from-events/) to invalidate from delivered events. Use [cache owners](/effect-api-query/guides/switch-cache-owners/) for identity changes and [defaults and policies](/effect-api-query/guides/query-defaults/) to register defaults by prefix.
 
@@ -134,7 +134,7 @@ A custom encoder defines what the filter can match. If it returns `{ entity: { i
 
 For partial matching, return a JSON object with all safe values that distinguish results. If the output shape changes, update persisted cache version busters. For opaque values, use a broad prefix or an exact generated key. A predicate can read values present in the key or app-owned query metadata.
 
-Concrete keys carry a DataTag, which gives `getQueryData` and `setQueryData` their data types. View prefixes and hand-built keys lack this tag. Treat bulk results as `unknown` until you identify the data shape. A cast alone does not establish the type.
+Concrete keys carry a DataTag, which gives `getQueryData` and `setQueryData` their data types. View prefixes and hand-built keys lack this tag. Treat bulk results as `unknown` until you identify the data shape.
 
 ## Select a view across a branch
 

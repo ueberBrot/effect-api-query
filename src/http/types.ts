@@ -137,18 +137,16 @@ export type SupportedGroups<Api extends HttpApi.Constraint> =
       : never
     : never;
 
-export type HasRequest<Endpoint extends HttpApiEndpoint.ConstraintRequest> = [
+export type InputlessEndpoint<
+  Endpoint extends HttpApiEndpoint.ConstraintRequest,
+> = [
   | Endpoint["~Params"]["Type"]
   | Endpoint["~Query"]["Type"]
   | Endpoint["~Payload"]["Type"]
   | Endpoint["~Headers"]["Type"],
 ] extends [never]
-  ? false
-  : true;
-
-export type InputlessEndpoint<
-  Endpoint extends HttpApiEndpoint.ConstraintRequest,
-> = HasRequest<Endpoint> extends false ? true : false;
+  ? true
+  : false;
 
 export type RequestFields<Endpoint extends HttpApiEndpoint.ConstraintRequest> =
   Omit<
@@ -166,7 +164,7 @@ export type RequestFields<Endpoint extends HttpApiEndpoint.ConstraintRequest> =
   >;
 
 export type Request<Endpoint extends HttpApiEndpoint.ConstraintRequest> =
-  HasRequest<Endpoint> extends false
+  InputlessEndpoint<Endpoint> extends true
     ? void
     : RequestFields<Endpoint> & {
         readonly responseMode?: never;
@@ -175,8 +173,6 @@ export type Request<Endpoint extends HttpApiEndpoint.ConstraintRequest> =
 
 export type Success<Endpoint extends HttpApiEndpoint.ConstraintRequest> =
   HttpApiClient.SuccessType<SuccessSchema<Endpoint>>;
-
-export type Failure<ClientError> = EffectHttpApiQueryError<ClientError>;
 
 export type Member<Value, Key extends PropertyKey> = Key extends keyof Value
   ? Value[Key]
@@ -419,7 +415,7 @@ export type ConcreteKey<
   readonly [...Key, "query"],
   InputlessEndpoint<Endpoint>,
   QueryData<Success<Endpoint>>,
-  Failure<ClientError>
+  EffectHttpApiQueryError<ClientError>
 >;
 
 export type QueryBuilder<
@@ -429,7 +425,7 @@ export type QueryBuilder<
 > = UnaryQueryBuilder<
   Request<Endpoint>,
   QueryData<Success<Endpoint>>,
-  Failure<ClientError>,
+  EffectHttpApiQueryError<ClientError>,
   ConcreteKey<Endpoint, Key, ClientError>,
   readonly [...Key, "query"],
   unknown,
@@ -450,7 +446,7 @@ export type ConcreteMetadataKey<
   readonly [...Key, "metadata"],
   InputlessEndpoint<Endpoint>,
   MetadataData<Endpoint>,
-  Failure<ClientError>
+  EffectHttpApiQueryError<ClientError>
 >;
 
 export type MetadataBuilder<
@@ -460,7 +456,7 @@ export type MetadataBuilder<
 > = UnaryQueryBuilder<
   Request<Endpoint>,
   MetadataData<Endpoint>,
-  Failure<ClientError>,
+  EffectHttpApiQueryError<ClientError>,
   ConcreteMetadataKey<Endpoint, Key, ClientError>,
   readonly [...Key, "metadata"],
   unknown,
@@ -475,7 +471,7 @@ export type ConcreteInfiniteKey<
 > = InfiniteQueryKey<
   Request<Endpoint>,
   QueryData<Success<Endpoint>>,
-  Failure<ClientError>,
+  EffectHttpApiQueryError<ClientError>,
   readonly [...Key, "infinite"],
   PageParam,
   InputlessEndpoint<Endpoint>
@@ -488,7 +484,7 @@ export type InfiniteBuilder<
 > = InfiniteQueryBuilder<
   Request<Endpoint>,
   QueryData<Success<Endpoint>>,
-  Failure<ClientError>,
+  EffectHttpApiQueryError<ClientError>,
   readonly [...Key, "infinite"],
   unknown,
   InputlessEndpoint<Endpoint>
@@ -521,7 +517,7 @@ export type MutationLeaf<
   readonly mutationKey: () => readonly [...Key, "mutation"];
   readonly mutationOptions: MutationBuilder<
     Success<Endpoint>,
-    Failure<ClientError>,
+    EffectHttpApiQueryError<ClientError>,
     Request<Endpoint>,
     readonly [...Key, "mutation"]
   >;
@@ -597,7 +593,7 @@ export type HttpStreamQueryError<
   ClientError,
 > =
   | EffectHttpApiQueryConfigError
-  | Failure<ClientError | StreamFailure<Success<Endpoint>>>;
+  | EffectHttpApiQueryError<ClientError | StreamFailure<Success<Endpoint>>>;
 
 export type StreamedKey<
   Endpoint extends HttpApiEndpoint.ConstraintRequest,
@@ -832,9 +828,9 @@ export type HttpApiKeyEncoder<
 export type InputEndpoints<Group> =
   Queryable<Supported<Endpoints<Group>>> extends infer Endpoint
     ? Endpoint extends HttpApiEndpoint.ConstraintRequest
-      ? HasRequest<Endpoint> extends true
-        ? Endpoint
-        : never
+      ? InputlessEndpoint<Endpoint> extends true
+        ? never
+        : Endpoint
       : never
     : never;
 
@@ -875,10 +871,6 @@ export type RequiredEncodersFrom<Eligible> = Eligible extends infer Endpoint
     : never
   : never;
 
-export type RequiredEncoders<Group> = RequiredEncodersFrom<
-  InputEndpoints<Group>
->;
-
 export type GroupEncoders<Group> =
   InputEndpoints<Group> extends infer Eligible extends
     HttpApiEndpoint.ConstraintRequest
@@ -912,7 +904,7 @@ export type EncoderGroups<Api extends HttpApi.Constraint> =
 export type RequiredEncoderGroupsFrom<EligibleGroups> =
   EligibleGroups extends infer Group
     ? Group extends HttpApiGroup.Constraint
-      ? [RequiredEncoders<Group>] extends [never]
+      ? [RequiredEncodersFrom<InputEndpoints<Group>>] extends [never]
         ? never
         : Group
       : never
@@ -965,13 +957,13 @@ export type ExecutionServices<Value> =
 
 export type ClientServices<Api extends HttpApi.Constraint, Client> =
   Supported<Endpoints<Groups<Api>>> extends infer SupportedEndpoints
-    ? StandardClientParts<Api, Client> extends readonly [infer _E, infer R]
-      ? | HttpApiEndpoint.ClientServices<SupportedEndpoints>
-        | HttpApiEndpoint.ErrorServicesDecode<SupportedEndpoints>
-        | ([SupportedEndpoints] extends [never] ? never : R)
-      : | HttpApiEndpoint.ClientServices<SupportedEndpoints>
-        | HttpApiEndpoint.ErrorServicesDecode<SupportedEndpoints>
-        | ExposedClientServices<Api, Client>
+    ? | HttpApiEndpoint.ClientServices<SupportedEndpoints>
+      | HttpApiEndpoint.ErrorServicesDecode<SupportedEndpoints>
+      | (StandardClientParts<Api, Client> extends readonly [infer _E, infer R]
+          ? [SupportedEndpoints] extends [never]
+            ? never
+            : R
+          : ExposedClientServices<Api, Client>)
     : never;
 
 export type RunnerOption<

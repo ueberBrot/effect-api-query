@@ -183,7 +183,7 @@ const encodeProfiles = Effect.fnUntraced(function* (queryClient: QueryClient) {
 
 Create equivalent registrations from the browser tree. Parse the trusted snapshot, decode its queries with `registry.decodeQueries`, then pass the batch to native `hydrate`. See the [typed example](https://github.com/ueberBrot/effect-api-query/blob/main/tests/types/hydration-contract.ts).
 
-On the server, filter dehydration with `registry.matches(query.queryKey)` and await `registry.encodeQueries`. A preparation failure prevents the cache write. Earlier codec side effects can still occur. Supply the separate encoding and decoding services in the owning runtime.
+A preparation failure prevents the cache write. Earlier codec side effects can still occur. Supply the separate encoding and decoding services in the owning runtime.
 
 A duplicate registration throws `HydrationCodecError` with `DuplicateCodec`. Preparation reports `UnknownQuery` for unmatched keys and `UnsettledQuery` for unsuccessful or promise-bearing entries. Select settled successes. For one synchronous service-free codec, use `hydrationCallbacks(codec)` from the advanced subpath on matching entries.
 

@@ -1,4 +1,3 @@
-import type { QueryKey } from "@tanstack/query-core";
 import type * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type * as Headers from "effect/http/Headers";
@@ -29,7 +28,6 @@ import type {
   DirectCall,
   InfiniteQueryBuilder,
   InfiniteQueryKey,
-  IsInputless,
   UnaryQueryBuilder,
   JsonValue,
   KeyBuilder,
@@ -278,35 +276,17 @@ export type ConcreteLiveKey<
   [unknown?]
 >;
 
-export type StreamingQueryBuilder<
-  Input,
-  Data,
-  Error,
-  Key extends QueryKey,
-  SkippedKey extends QueryKey,
-  Policy = unknown,
-  Inputless extends boolean = IsInputless<Input>,
-> = UnaryQueryBuilder<
-  Input,
-  Data,
-  Error,
-  Key,
-  SkippedKey,
-  Policy & RpcOptionsInput<StreamingRpcOptions>,
-  Inputless
->;
-
 export type StreamedOptionsBuilder<
   R extends Rpc.Any,
   Prefix extends readonly JsonValue[],
   ClientError,
-> = StreamingQueryBuilder<
+> = UnaryQueryBuilder<
   Rpc.PayloadConstructor<R>,
   StreamedData<R>,
   RpcStreamQueryError<R, ClientError>,
   ConcreteStreamedKey<Prefix, R, ClientError>,
   StreamedOperationKey<Prefix, R>,
-  StreamedPolicyOptions,
+  RpcOptionsInput<StreamingRpcOptions> & StreamedPolicyOptions,
   PayloadlessRpc<R>
 >;
 
@@ -314,13 +294,13 @@ export type LiveOptionsBuilder<
   R extends Rpc.Any,
   Prefix extends readonly JsonValue[],
   ClientError,
-> = StreamingQueryBuilder<
+> = UnaryQueryBuilder<
   Rpc.PayloadConstructor<R>,
   QueryData<Rpc.SuccessChunk<R>>,
   RpcLiveError<R, ClientError>,
   ConcreteLiveKey<Prefix, R, ClientError>,
   LiveOperationKey<Prefix, R>,
-  LivePolicyOptions,
+  LivePolicyOptions & RpcOptionsInput<StreamingRpcOptions>,
   PayloadlessRpc<R>
 >;
 
@@ -393,7 +373,7 @@ export interface RpcQueryLeaf<
   R extends Rpc.Any,
   Prefix extends readonly JsonValue[],
   ClientError,
-  ServiceSource extends RpcServiceSource = "client",
+  ServiceSource extends RpcServiceSource,
 > {
   /** Runs the RPC through the leaf's runtime and returns its raw success value. */
   readonly call: DirectCall<
@@ -480,7 +460,7 @@ export type PathTree<
   Entry extends PathEntry,
   Prefix extends readonly JsonValue[],
   ClientError,
-  ServiceSource extends RpcServiceSource = "client",
+  ServiceSource extends RpcServiceSource,
   Path extends readonly string[] = readonly [],
   Groups extends Record<string, PathEntry> = GroupedPathEntries<Entry>,
   RootKey extends readonly JsonValue[] = UtilityRootKey<
@@ -646,12 +626,11 @@ export type CreateRpcQueryUtilsOptions<
   Group extends RpcGroup.Any,
   Prefix extends OptionalKeyPrefix = readonly [],
   ClientError = never,
-> = {
-  /** A ready tag-keyed or flat RPC client whose Scope remains owned by the caller. */
-  readonly client: ReadyRpcClient<RpcsOf<Group>, ClientError>;
-} & KeyPrefixOption<Prefix> &
-  KeyEncoderOption<Group> &
-  RpcRunnerOption<Group>;
+> = CreateRpcQueryUtilsClientOptions<
+  Group,
+  Prefix,
+  ReadyRpcClient<RpcsOf<Group>, ClientError>
+>;
 
 export type CreateRpcQueryUtilsClientOptions<
   Group extends RpcGroup.Any,

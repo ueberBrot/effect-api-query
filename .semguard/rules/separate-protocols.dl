@@ -1,0 +1,6 @@
+% The HTTP and RPC factories never import each other. Move what both need to src/core.
+% An application that uses one protocol must not load the other.
+ts:import_kind(File, Specifier, Target, _),
+matchesRegex(File, "^src/http/"), matchesRegex(Target, "^src/rpc/");
+ts:import_kind(File, Specifier, Target, _),
+matchesRegex(File, "^src/rpc/"), matchesRegex(Target, "^src/http/")

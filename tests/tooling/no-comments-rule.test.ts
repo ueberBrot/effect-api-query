@@ -6,20 +6,14 @@ import noCommentsPlugin from "../../scripts/oxlint-no-comments.mts";
 import type {
   NoCommentsOptions,
   RuleReport,
-  SourceLocation,
+  SourceComment,
 } from "../../scripts/oxlint-no-comments.mts";
-
-interface FakeComment {
-  readonly type: "Line" | "Block";
-  readonly value: string;
-  readonly loc: SourceLocation;
-}
 
 const makeComment = (
   type: "Line" | "Block",
   value: string,
   line = 1
-): FakeComment => ({
+): SourceComment => ({
   type,
   value,
   loc: {
@@ -30,7 +24,7 @@ const makeComment = (
 
 const runRule = (
   relativeFile: string,
-  comments: readonly FakeComment[],
+  comments: readonly SourceComment[],
   options: NoCommentsOptions = {}
 ): readonly RuleReport[] => {
   const reports: RuleReport[] = [];

@@ -152,89 +152,84 @@ const pullRequestState = (remote: string, branch: string) => {
 };
 
 const zero = /^0+$/u;
+const usage = "Use --staged or --push <remote> <url>.";
 const [mode, , remote] = process.argv.slice(2);
 
 if (mode === "--push") {
-  if (remote !== undefined) {
-    const changed = new Set<string>();
+  ok(remote !== undefined, usage);
+  const changed = new Set<string>();
 
-    for (const line of readFileSync(0, "utf-8").trim().split("\n")) {
-      if (!line) {
-        continue;
-      }
-
-      const [localRef, localSha, remoteRef, remoteSha] = line.split(/\s+/u);
-      ok(
-        localRef !== undefined &&
-          localSha !== undefined &&
-          remoteRef !== undefined &&
-          remoteSha !== undefined,
-        "Invalid Git pre-push input."
-      );
-
-      if (zero.test(localSha) || !remoteRef.startsWith("refs/heads/")) {
-        continue;
-      }
-
-      ok(
-        localSha === git("rev-parse", "HEAD").trim(),
-        "Check out the branch being pushed so its targeted checks run against the pushed code."
-      );
-      ok(
-        git("status", "--porcelain", "--untracked-files=all").trim() === "",
-        "Commit or stash working changes before pushing so checks cover the pushed commit."
-      );
-      const branch = remoteRef.slice("refs/heads/".length);
-      const { open, merged } = pullRequestState(remote, branch);
-      ok(
-        open || !merged,
-        `PR branch ${branch} is already merged. Start follow-up work from current main on a new branch.`
-      );
-      checkFiles(
-        splitPaths(git("ls-tree", "-r", "--name-only", "-z", localSha))
-      );
-
-      const base = zero.test(remoteSha)
-        ? git("merge-base", localSha, "refs/remotes/origin/main").trim()
-        : remoteSha;
-
-      for (const file of splitPaths(
-        git("diff", "--name-only", "-z", base, localSha)
-      )) {
-        changed.add(file);
-      }
+  for (const line of readFileSync(0, "utf-8").trim().split("\n")) {
+    if (!line) {
+      continue;
     }
 
-    if (
-      [...changed].some((file) =>
-        /^(?:vite\.config\.ts|tsconfig\.json|scripts\/(?:compiler|check-workflow|lib\/exec)\.mts|scripts\/check-skills\.sh|\.vite-hooks\/|tests\/tooling\/(?:skills-maintenance|workflow-guards)\.test\.ts)/u.test(
-          file
-        )
-      )
-    ) {
-      run("vp", [
-        "test",
-        "--",
-        "tests/tooling/skills-maintenance.test.ts",
-        "tests/tooling/workflow-guards.test.ts",
-      ]);
+    const [localRef, localSha, remoteRef, remoteSha] = line.split(/\s+/u);
+    ok(
+      localRef !== undefined &&
+        localSha !== undefined &&
+        remoteRef !== undefined &&
+        remoteSha !== undefined,
+      "Invalid Git pre-push input."
+    );
+
+    if (zero.test(localSha) || !remoteRef.startsWith("refs/heads/")) {
+      continue;
     }
 
-    if (
-      [...changed].some((file) =>
-        /^(?:pnpm-(?:workspace|lock)\.yaml|package\.json|examples\/[^/]+\/package\.json|scripts\/check-effect-compatibility\.mts)$/u.test(
-          file
-        )
-      )
-    ) {
-      run("vp", ["run", "effect-compatibility"]);
+    ok(
+      localSha === git("rev-parse", "HEAD").trim(),
+      "Check out the branch being pushed so its targeted checks run against the pushed code."
+    );
+    ok(
+      git("status", "--porcelain", "--untracked-files=all").trim() === "",
+      "Commit or stash working changes before pushing so checks cover the pushed commit."
+    );
+    const branch = remoteRef.slice("refs/heads/".length);
+    const { open, merged } = pullRequestState(remote, branch);
+    ok(
+      open || !merged,
+      `PR branch ${branch} is already merged. Start follow-up work from current main on a new branch.`
+    );
+    checkFiles(splitPaths(git("ls-tree", "-r", "--name-only", "-z", localSha)));
+
+    const base = zero.test(remoteSha)
+      ? git("merge-base", localSha, "refs/remotes/origin/main").trim()
+      : remoteSha;
+
+    for (const file of splitPaths(
+      git("diff", "--name-only", "-z", base, localSha)
+    )) {
+      changed.add(file);
     }
   }
+
+  if (
+    [...changed].some((file) =>
+      /^(?:vite\.config\.ts|tsconfig\.json|scripts\/(?:compiler|check-workflow|lib\/exec)\.mts|scripts\/check-skills\.sh|\.vite-hooks\/|tests\/tooling\/(?:skills-maintenance|workflow-guards)\.test\.ts)/u.test(
+        file
+      )
+    )
+  ) {
+    run("vp", [
+      "test",
+      "--",
+      "tests/tooling/skills-maintenance.test.ts",
+      "tests/tooling/workflow-guards.test.ts",
+    ]);
+  }
+
+  if (
+    [...changed].some((file) =>
+      /^(?:pnpm-(?:workspace|lock)\.yaml|package\.json|examples\/[^/]+\/package\.json|scripts\/check-effect-compatibility\.mts)$/u.test(
+        file
+      )
+    )
+  ) {
+    run("vp", ["run", "effect-compatibility"]);
+  }
 } else {
-  ok(
-    mode === undefined || mode === "--staged",
-    "Use --staged or --push <remote> <url>."
-  );
+  ok(mode === undefined || mode === "--staged", usage);
   checkFiles(
     splitPaths(
       mode === "--staged"

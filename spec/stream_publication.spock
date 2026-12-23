@@ -1,0 +1,293 @@
+// How a stream's values become publications: batches for streamed queries, and the newest value
+// for coalesced live queries.
+//
+// The source keeps running while a publication waits, so a deadline can win against a pull that is
+// still open. A consumer always takes a ready publication.
+
+const VALUES: Int;
+const CHUNK: Int;
+const BATCH: Int;
+// `coalesceMs`: a publication holds only the newest value.
+const LATEST: Bool;
+// `publicationMaxWaitMs`, which coalescing always has.
+const DEADLINE: Bool;
+// Only the bug model sets this to false.
+const FLUSH: Bool;
+
+type Value = 0..VALUES;
+
+type Source =
+    | Live
+    | Done
+    | Broken
+    | Interrupted
+
+type Timer =
+    | Off
+    | Started
+    | Reached
+
+struct Publication {
+    source: Source,
+    emitted: 0..=VALUES,
+    chunk: Seq<Value>,
+    pending: Seq<Value>,
+    timer: Timer,
+    published: Seq<Seq<Value>>,
+    closed: Bool,
+}
+
+fn range(from: Int, to: Int) -> Seq<Int> {
+    if from >= to { [] } else { [from] ++ range(from + 1, to) }
+}
+
+fn flatten(batches: Seq<Seq<Value>>) -> Seq<Int> {
+    if batches.len() == 0 { [] } else { batches.head() ++ flatten(batches.tail()) }
+}
+
+impl Publication {
+    action init() -> Publication {
+        Publication {
+            source: Live,
+            emitted: 0,
+            chunk: [],
+            pending: [],
+            timer: Off,
+            published: [],
+            closed: false,
+        }
+    }
+
+    // The next pull starts only when the previous chunk is used up.
+    fn pulling(self) -> Bool {
+        self.source == Live && self.chunk.len() == 0 && !self.closed
+    }
+
+    action emit(self, size: 1..=CHUNK) -> Publication {
+        require self.pulling() && self.emitted + size <= VALUES;
+        Self {
+            ..self,
+            emitted: self.emitted + size,
+            chunk: range(self.emitted, self.emitted + size),
+        }
+    }
+
+    action end(self) -> Publication {
+        require self.pulling();
+        Self {
+            ..self,
+            source: Done,
+        }
+    }
+
+    action fail(self) -> Publication {
+        require self.pulling();
+        Self {
+            ..self,
+            source: Broken,
+        }
+    }
+
+    action interrupt(self) -> Publication {
+        require self.pulling();
+        Self {
+            ..self,
+            source: Interrupted,
+        }
+    }
+
+    // The first value goes out at once, so that a query leaves its pending state early.
+    fn ready(self) -> Bool {
+        self.source != Interrupted
+        && self.pending.len() > 0
+        && (
+            self.published.len() == 0
+            || (!LATEST && self.pending.len() == BATCH)
+            || self.timer == Reached
+            || (FLUSH && self.source in {Done, Broken})
+        )
+    }
+
+    action take(self) -> Publication {
+        require self.chunk.len() > 0 && !self.ready();
+        let pending = if LATEST {
+            [self.chunk.head()]
+        } else {
+            self.pending.push(self.chunk.head())
+        };
+        let taken = Self {
+            ..self,
+            chunk: self.chunk.tail(),
+            pending,
+        };
+        if DEADLINE && self.timer == Off && !taken.ready() {
+            Self {
+                ..taken,
+                timer: Started,
+            }
+        } else {
+            taken
+        }
+    }
+
+    action expire(self) -> Publication {
+        require self.timer == Started;
+        Self {
+            ..self,
+            timer: Reached,
+        }
+    }
+
+    action publish(self) -> Publication {
+        require self.ready();
+        Self {
+            ..self,
+            published: self.published.push(self.pending),
+            pending: [],
+            timer: Off,
+        }
+    }
+
+    action close(self) -> Publication {
+        require self.source != Live && !self.ready() && !self.closed;
+        Self {
+            ..self,
+            timer: Off,
+            closed: true,
+        }
+    }
+
+    action next(self) -> Publication {
+        any {
+            any size: 1..=CHUNK {
+                self.emit(size)
+            },
+            self.end(),
+            self.fail(),
+            self.interrupt(),
+            self.take(),
+            self.expire(),
+            self.publish(),
+            self.close(),
+        }
+    }
+
+    // No value is lost, repeated or reordered before the source stops.
+    fn batches_keep_every_value(self) -> Bool {
+        flatten(self.published) ++ self.pending ++ self.chunk == range(0, self.emitted)
+    }
+
+    // Coalescing skips values but never goes back to an older one.
+    fn publications_only_move_forward(self) -> Bool {
+        let values = flatten(self.published) ++ self.pending ++ self.chunk;
+        all i in 1..values.len() {
+            values[i - 1] < values[i]
+        }
+    }
+
+    fn batches_fit(self) -> Bool {
+        all i in 0..self.published.len() {
+            self.published[i].len() in 1..=(if LATEST { 1 } else { BATCH })
+        }
+    }
+
+    fn the_first_value_goes_out_alone(self) -> Bool {
+        self.published.len() == 0 || self.published[0] == [0]
+    }
+
+    // An end or a failure arrives after the last value. Only an interruption drops waiting values.
+    fn the_last_value_goes_out_before_the_end(self) -> Bool {
+        !self.closed
+        || self.source == Interrupted
+        || self.emitted == 0
+        || (
+            self.pending.len() == 0
+            && flatten(self.published)[flatten(self.published).len() - 1] == self.emitted - 1
+        )
+    }
+
+    fn a_waiting_value_has_a_deadline(self) -> Bool {
+        !DEADLINE
+        || self.source != Live
+        || self.pending.len() == 0
+        || self.timer != Off
+        || self.ready()
+    }
+
+    fn a_waiting_value_goes_out() -> Temporal {
+        leads_to(
+            fn(s: Publication) {
+                s.pending.len() > 0
+            },
+            fn(s: Publication) {
+                s.pending.len() == 0 || s.source == Interrupted
+            },
+        )
+    }
+
+    fn is_closed(self) -> Bool {
+        self.closed
+    }
+}
+
+model batches {
+    const VALUES = 5;
+    const CHUNK = 3;
+    const BATCH = 2;
+    const LATEST = false;
+    const DEADLINE = true;
+    const FLUSH = true;
+    init = Publication::init;
+    next = Publication::next;
+    invariants = [
+        Publication::batches_keep_every_value,
+        Publication::publications_only_move_forward,
+        Publication::batches_fit,
+        Publication::the_first_value_goes_out_alone,
+        Publication::the_last_value_goes_out_before_the_end,
+        Publication::a_waiting_value_has_a_deadline,
+    ];
+    properties = [Publication::a_waiting_value_goes_out];
+    // The source has no fairness: it can stall for good.
+    fairness = [
+        weakly_fair(fn(s: Publication) { s.take() }),
+        weakly_fair(fn(s: Publication) { s.expire() }),
+        weakly_fair(fn(s: Publication) { s.publish() }),
+    ];
+    terminal = Publication::is_closed;
+    hidden = [
+        Publication::take,
+        Publication::expire,
+    ];
+}
+
+model wide_batches {
+    ..batches;
+    const BATCH = 4;
+}
+
+model coalesced {
+    ..batches;
+    const LATEST = true;
+    invariants = [
+        Publication::publications_only_move_forward,
+        Publication::batches_fit,
+        Publication::the_first_value_goes_out_alone,
+        Publication::the_last_value_goes_out_before_the_end,
+        Publication::a_waiting_value_has_a_deadline,
+    ];
+}
+
+// Without `publicationMaxWaitMs`, a stalled source keeps a partial batch back. That is documented.
+model batches_without_a_deadline {
+    ..batches;
+    const DEADLINE = false;
+    expect = property(Publication::a_waiting_value_goes_out);
+}
+
+model bug_end_drops_the_last_batch {
+    ..batches;
+    const FLUSH = false;
+    properties = [];
+    expect = invariant(Publication::the_last_value_goes_out_before_the_end);
+}

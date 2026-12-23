@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { setImmediate } from "node:timers/promises";
 
 import { User } from "@effect-api-query/contracts";
 import { startExampleRpcClient } from "@effect-api-query/contracts/client";
@@ -81,41 +82,6 @@ describe("TanStack Start application ownership", () => {
     await expect(rpcResult).resolves.toBe("interrupted");
     await expect(httpResult).resolves.toBe("interrupted");
     expect(owned.queryClient.getQueryCache().getAll()).toHaveLength(0);
-  });
-
-  it("keeps a ready RPC client alive until idempotent disposal", async () => {
-    const ownedApplication = application;
-    expect(ownedApplication).toBeDefined();
-
-    if (ownedApplication === undefined) {
-      return;
-    }
-
-    const options = ownedApplication.rpcQuery.users.list.queryOptions();
-
-    const users = await ownedApplication.queryClient.query({
-      ...options,
-      staleTime: "static",
-    });
-
-    expect({
-      count: users.length,
-      first: users[0]?.name,
-      last: users[11]?.name,
-    }).toStrictEqual({
-      count: 12,
-      first: "Ada Lovelace",
-      last: "James Gosling",
-    });
-    expect(
-      ownedApplication.queryClient.getQueryData(options.queryKey)
-    ).toStrictEqual(users);
-
-    await Promise.all([ownedApplication.dispose(), ownedApplication.dispose()]);
-
-    expect(
-      ownedApplication.queryClient.getQueryData(options.queryKey)
-    ).toBeUndefined();
   });
 });
 
@@ -272,27 +238,20 @@ describe("TanStack Start execution settlement", () => {
         },
       });
 
-      const options =
-        view === "unary"
-          ? application.rpcQuery.diagnostics.slow.queryOptions({
-              input: { durationMs: 60_000, operationId: "disposal" },
-            })
-          : application.rpcQuery.diagnostics.stream.streamedOptions({
-              maxChunks: "unbounded",
-            });
+      const unary = application.rpcQuery.diagnostics.slow.queryOptions({
+        input: { durationMs: 60_000, operationId: "disposal" },
+      });
+
+      const stream = application.rpcQuery.diagnostics.stream.streamedOptions({
+        maxChunks: "unbounded",
+      });
+
+      const { queryKey } = view === "unary" ? unary : stream;
 
       const pending =
         view === "unary"
-          ? application.queryClient.query(
-              application.rpcQuery.diagnostics.slow.queryOptions({
-                input: { durationMs: 60_000, operationId: "disposal" },
-              })
-            )
-          : application.queryClient.query(
-              application.rpcQuery.diagnostics.stream.streamedOptions({
-                maxChunks: "unbounded",
-              })
-            );
+          ? application.queryClient.query(unary)
+          : application.queryClient.query(stream);
 
       const outcome = Promise.allSettled([pending]);
 
@@ -300,15 +259,18 @@ describe("TanStack Start execution settlement", () => {
         await Effect.runPromise(Deferred.await(entered));
         const disposal = application.dispose();
         await Effect.runPromise(Deferred.await(closing));
-        await Effect.runPromise(Effect.sleep("20 millis"));
-        expect(events).toStrictEqual([]);
+        await setImmediate();
+        expect({
+          events,
+          cached: application.queryClient.getQueryState(queryKey) !== undefined,
+        }).toStrictEqual({ events: [], cached: true });
         await Effect.runPromise(Deferred.succeed(release, true));
         await disposal;
         await outcome;
         expect(events).toStrictEqual(["finalized", "disposed"]);
         await expect(
           application.queryClient.query({
-            queryKey: options.queryKey,
+            queryKey,
             queryFn: async () => await Promise.resolve("late"),
           })
         ).rejects.toMatchObject({ name: "AbortError" });
@@ -359,57 +321,47 @@ describe("TanStack Start execution settlement", () => {
         },
       });
 
-      const pending =
+      const user = new User({
+        id: 1,
+        revision: "user-1",
+        name: "Ada",
+        locale: "en",
+      });
+
+      const createUser = async (name: string) =>
         adapter === "rpc"
-          ? new MutationObserver(
+          ? await new MutationObserver(
               application.queryClient,
               application.rpcQuery.users.create.mutationOptions()
-            ).mutate({ name: "Ada" })
-          : new MutationObserver(
+            ).mutate({ name })
+          : await new MutationObserver(
               application.queryClient,
               application.httpQuery.users.create.mutationOptions()
-            ).mutate({ payload: { name: "Ada" } });
+            ).mutate({ payload: { name } });
 
+      const pending = createUser("Ada");
       const outcome = Promise.allSettled([pending]);
 
       try {
         await Effect.runPromise(Deferred.await(entered));
         const disposal = application.dispose();
-        await Effect.runPromise(Effect.sleep("20 millis"));
-        expect(events).toStrictEqual([]);
-
-        const user = new User({
-          id: 1,
-          revision: "user-1",
-          name: "Ada",
-          locale: "en",
-        });
+        await setImmediate();
+        expect({
+          events,
+          mutations: application.queryClient.getMutationCache().getAll().length,
+        }).toStrictEqual({ events: [], mutations: 1 });
 
         await Effect.runPromise(Deferred.succeed(release, user));
         await expect(pending).resolves.toStrictEqual(user);
         await disposal;
         expect(events).toStrictEqual(["completed", "disposed"]);
 
-        const late =
-          adapter === "rpc"
-            ? new MutationObserver(
-                application.queryClient,
-                application.rpcQuery.users.create.mutationOptions()
-              ).mutate({ name: "late" })
-            : new MutationObserver(
-                application.queryClient,
-                application.httpQuery.users.create.mutationOptions()
-              ).mutate({ payload: { name: "late" } });
-
-        await expect(late).rejects.toMatchObject({ name: "AbortError" });
+        await expect(createUser("late")).rejects.toMatchObject({
+          name: "AbortError",
+        });
         expect(events).toStrictEqual(["completed", "disposed"]);
       } finally {
-        await Effect.runPromise(
-          Deferred.succeed(
-            release,
-            new User({ id: 1, revision: "user-1", name: "Ada", locale: "en" })
-          )
-        );
+        await Effect.runPromise(Deferred.succeed(release, user));
         await application.dispose();
         await outcome;
       }

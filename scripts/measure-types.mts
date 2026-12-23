@@ -35,9 +35,25 @@ const httpClients =
         "sse-overload-typed-error",
       ]);
 
+const minimumVersion = packageVersion(minimumCompiler.package);
+
 const compilers = [
-  { name: "current", package: "@effect/tsgo" },
-  { name: "minimum", package: minimumCompiler.package },
+  {
+    name: "current",
+    version: packageVersion(currentCompiler.package),
+    package: currentCompiler.package,
+    engineVersion: currentCompiler.engineVersion,
+    engine: currentCompiler.engine,
+    languageVersion: currentCompiler.languageVersion,
+  },
+  {
+    name: "minimum",
+    version: minimumVersion,
+    package: minimumCompiler.package,
+    engineVersion: minimumVersion,
+    engine: "typescript",
+    languageVersion: minimumCompiler.languageVersion,
+  },
 ] as const;
 
 const consumers = [
@@ -68,6 +84,14 @@ const workloads = adapters.flatMap<Workload>((adapter) =>
     ? [{ adapter }]
     : httpClients.map((httpClient) => ({ adapter, httpClient }))
 );
+
+const streamsSse = (workload: Workload) =>
+  workload.adapter === "http" && workload.httpClient !== "buffered";
+
+const builderNames = {
+  rpc: { factory: "createRpcQueryUtils", policy: "defineRpcPolicy" },
+  http: { factory: "createHttpApiQueryUtils", policy: "defineHttpApiPolicy" },
+} as const;
 
 const sseEndpoint = `const events = HttpApiEndpoint.get("events", "/events/:id", {
   params: { id: Schema.Int },
@@ -191,7 +215,7 @@ ${isLayerConsumer ? "declare const layer: Layer.Layer<RpcClient.Protocol>;" : `d
     (_, index) => `endpoint("read-${index}"),`
   );
 
-  const sse = workload.httpClient !== "buffered";
+  const sse = streamsSse(workload);
 
   if (mixed) {
     operations[0] = "events,";
@@ -227,11 +251,8 @@ const fixtureImports = (
     return `${effectImport}\n${contractImport}\nimport { createContractHydrationRegistry } from "${packageName}";`;
   }
 
-  const factory =
-    adapter === "rpc" ? "createRpcQueryUtils" : "createHttpApiQueryUtils";
-
+  const { factory, policy } = builderNames[adapter];
   const configured = isConfiguredConsumer(consumer);
-  const policy = adapter === "rpc" ? "defineRpcPolicy" : "defineHttpApiPolicy";
 
   return `${effectImport}\n${contractImport}\nimport { QueryClient } from "@tanstack/query-core";\nimport { ${factory}${configured ? ", configureUtils" : ""}${consumer === "policy" ? `, ${policy}` : ""}${overloaded ? ", type CreateHttpApiQueryUtilsOptions, type EffectHttpApiQueryError, type InferQueryError, type RunPromiseExit, type RuntimeInput" : ""} } from "${packageName}";`;
 };
@@ -252,7 +273,7 @@ const clientSource = (adapter: Workload["adapter"], consumer: Consumer) => {
 
 const fixture = (workload: Workload, count: number, consumer: Consumer) => {
   const { adapter } = workload;
-  const sse = workload.adapter === "http" && workload.httpClient !== "buffered";
+  const sse = streamsSse(workload);
 
   const overloaded =
     workload.adapter === "http" &&
@@ -272,13 +293,14 @@ const fixture = (workload: Workload, count: number, consumer: Consumer) => {
     "const Value = Schema.Struct({ id: Schema.Int, label: Schema.String });";
 
   const contract = contractFixture(workload, count, mixed, consumer);
+  const preamble = `${imports}\n${success}\n${contract}`;
 
   if (consumer === "hydration-bare") {
-    return `${imports}\n${success}\n${contract}\nconst registry = createContractHydrationRegistry(contract);\nexport { registry };\n`;
+    return `${preamble}\nconst registry = createContractHydrationRegistry(contract);\nexport { registry };\n`;
   }
 
   if (consumer === "hydration-paths") {
-    return `${imports}\n${success}\n${contract}\nconst registry = createContractHydrationRegistry(contract, { keyPrefix: ["type-baseline"], paths: { "scale.read-${last}": { query: Value, infinite: { pageParam: Schema.Int } } } });\nexport { registry };\n`;
+    return `${preamble}\nconst registry = createContractHydrationRegistry(contract, { keyPrefix: ["type-baseline"], paths: { "scale.read-${last}": { query: Value, infinite: { pageParam: Schema.Int } } } });\nexport { registry };\n`;
   }
 
   if (consumer === "contract") {
@@ -287,13 +309,12 @@ const fixture = (workload: Workload, count: number, consumer: Consumer) => {
         ? `client("scale.read-${last}", { id: 1 })`
         : `client.scale["read-${last}"]({ params: { id: 1 } })`;
 
-    return `${imports}\n${success}\n${contract}\nconst operation = ${operation};\nexport { contract, operation };\n`;
+    return `${preamble}\nconst operation = ${operation};\nexport { contract, operation };\n`;
   }
 
   const configured = isConfiguredConsumer(consumer);
 
-  const factory =
-    adapter === "rpc" ? "createRpcQueryUtils" : "createHttpApiQueryUtils";
+  const { factory } = builderNames[adapter];
 
   const configuration = configured
     ? configurationFixture(adapter, consumer, last)
@@ -314,7 +335,7 @@ ${mixed ? `export const retained = utils.scale.events.streamedOptions(${adapter 
 ${sse ? useSse : ""}
 ${overloaded ? checkOverload : ""}`;
 
-  return `${imports}\n${success}\n${contract}\n${use}\n`;
+  return `${preamble}\n${use}\n`;
 };
 
 const configurationFixture = (
@@ -325,10 +346,7 @@ const configurationFixture = (
   const settings = `{ query: { retry: false }, paths: { "scale.read-${last}": { query: { staleTime: 1000, interceptors: [async ({ next }) => { const value = await next(); value.label satisfies string; return value; }] } } } }`;
 
   if (consumer === "policy") {
-    const constructor =
-      adapter === "rpc" ? "defineRpcPolicy" : "defineHttpApiPolicy";
-
-    return `const policy = ${constructor}(contract, ${settings}, { keyPrefix: ["type-baseline"] });\nconst utils = configureUtils(raw, policy);\n`;
+    return `const policy = ${builderNames[adapter].policy}(contract, ${settings}, { keyPrefix: ["type-baseline"] });\nconst utils = configureUtils(raw, policy);\n`;
   }
 
   if (consumer === "retention-root") {
@@ -368,8 +386,28 @@ const measurements: {
 
 try {
   const context = prepareConsumer(directory);
+  const source = path.join(directory, "consumer.ts");
+  const config = path.join(directory, "tsconfig.json");
+  writeFileSync(
+    config,
+    JSON.stringify({
+      compilerOptions: {
+        target: "ES2022",
+        lib: ["ES2022", "DOM", "DOM.Iterable"],
+        module: "ESNext",
+        moduleResolution: "Bundler",
+        strict: true,
+        exactOptionalPropertyTypes: true,
+        noUncheckedIndexedAccess: true,
+        skipLibCheck: true,
+        noEmit: true,
+        types: [],
+      },
+      files: [source],
+    })
+  );
 
-  for (const compiler of compilers.filter((entry) =>
+  for (const { name: compiler, ...identity } of compilers.filter((entry) =>
     selectedCompilers.includes(entry.name)
   )) {
     for (const workload of workloads) {
@@ -379,53 +417,26 @@ try {
             continue;
           }
 
-          if (
-            consumer === "layer" &&
-            workload.adapter === "http" &&
-            workload.httpClient !== "buffered"
-          ) {
-            continue;
-          }
-
           if (count < 2 && usesRetention(consumer)) {
             continue;
           }
 
           if (
-            workload.adapter === "http" &&
-            workload.httpClient !== "buffered" &&
-            (consumer === "policy" || usesRetention(consumer))
+            streamsSse(workload) &&
+            (consumer === "layer" ||
+              consumer === "policy" ||
+              usesRetention(consumer))
           ) {
             continue;
           }
 
-          const source = path.join(directory, "consumer.ts");
           writeFileSync(source, fixture(workload, count, consumer));
-          const config = path.join(directory, "tsconfig.json");
-          writeFileSync(
-            config,
-            JSON.stringify({
-              compilerOptions: {
-                target: "ES2022",
-                lib: ["ES2022", "DOM", "DOM.Iterable"],
-                module: "ESNext",
-                moduleResolution: "Bundler",
-                strict: true,
-                exactOptionalPropertyTypes: true,
-                noUncheckedIndexedAccess: true,
-                skipLibCheck: true,
-                noEmit: true,
-                types: [],
-              },
-              files: [source],
-            })
-          );
           const started = performance.now();
 
           const compilation = spawnSync(
             process.execPath,
             [
-              ...compilerCommand(repositoryRoot, compiler.name),
+              ...compilerCommand(repositoryRoot, compiler),
               "--project",
               config,
               "--extendedDiagnostics",
@@ -451,27 +462,10 @@ try {
 
           const output = compilation.stdout;
           measurements.push({
-            compiler: compiler.name,
-            version: packageVersion(compiler.package),
-            package: compiler.package,
-            engineVersion:
-              compiler.name === "current"
-                ? currentCompiler.engineVersion
-                : packageVersion(compiler.package),
-            engine:
-              compiler.name === "current"
-                ? currentCompiler.engine
-                : "typescript",
-            languageVersion:
-              compiler.name === "current"
-                ? currentCompiler.languageVersion
-                : minimumCompiler.languageVersion,
+            compiler,
+            ...identity,
             ...workload,
-            operations:
-              count +
-              (workload.adapter === "http" && workload.httpClient !== "buffered"
-                ? 1
-                : 0),
+            operations: count + (streamsSse(workload) ? 1 : 0),
             utilities: consumer !== "contract",
             consumer,
             exitCode: compilation.status,

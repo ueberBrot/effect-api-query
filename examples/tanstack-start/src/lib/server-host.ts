@@ -13,12 +13,9 @@ const host = Effect.runPromise(
   makeExampleHost(process.env["EXAMPLE_WRITE_TOKEN"]).pipe(Scope.provide(scope))
 );
 
-let disposal: Promise<void> | undefined;
-
 if (import.meta.hot !== undefined) {
   import.meta.hot.dispose(() => {
-    disposal ??= Effect.runPromise(Scope.close(scope, Exit.void));
-    void reportCleanupFailure(disposal);
+    void reportCleanupFailure(Effect.runPromise(Scope.close(scope, Exit.void)));
   });
 }
 

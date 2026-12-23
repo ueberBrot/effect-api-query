@@ -46,7 +46,7 @@ const isImportAlias = (symbol: ts.Symbol) =>
       ts.isNamespaceImport(declaration)
   );
 
-const effectSourceTags = new Map<string, string>();
+const effectSources = new Map<string, string>();
 
 const isInternalEffectExport = (file: string, name: string) => {
   const relative = file.slice(file.indexOf(effectDist) + effectDist.length);
@@ -62,9 +62,9 @@ const isInternalEffectExport = (file: string, name: string) => {
   }
 
   const source =
-    effectSourceTags.get(sourceFile) ?? readFileSync(sourceFile, "utf-8");
+    effectSources.get(sourceFile) ?? readFileSync(sourceFile, "utf-8");
 
-  effectSourceTags.set(sourceFile, source);
+  effectSources.set(sourceFile, source);
 
   const declaration = new RegExp(
     String.raw`/\*\*((?:(?!\*/)[\s\S])*)\*/\s*export\s+(?:declare\s+)?(?:const|function|class|interface|type)\s+${name}\b`,

@@ -22,58 +22,6 @@ const group = RpcGroup.make(
   })
 );
 
-it.effect(
-  "forwards request options on query executions and consumes them before returning options",
-  () =>
-    Effect.gen(function* forwardQueryRequestOptions() {
-      const readyClient = yield* makeRpcTestClient(group, {
-        read: (
-          _payload: { readonly page: number },
-          { headers }: { readonly headers: Headers.Headers }
-        ) => Effect.succeed(headers["x-request-id"] ?? "missing"),
-        watch: (
-          _payload: { readonly page: number },
-          { headers }: { readonly headers: Headers.Headers }
-        ) => Stream.succeed(headers["x-request-id"] ?? "missing"),
-      });
-
-      const requests: unknown[] = [];
-
-      const client: typeof readyClient = (tag, payload, options) => {
-        requests.push(options);
-
-        return readyClient(tag, payload, options);
-      };
-
-      const utils = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["requests"],
-      });
-
-      const rpcOptions = {
-        headers: { "x-request-id": "query" },
-        context: Context.empty(),
-      } satisfies UnaryRpcOptions;
-
-      const options = utils.read.queryOptions({
-        input: { page: 0 },
-        rpcOptions,
-        staleTime: 0,
-      });
-
-      const queryClient = new QueryClient();
-      expect(
-        yield* Effect.promise(async () => await queryClient.query(options))
-      ).toBe("query");
-      expect(
-        yield* Effect.promise(async () => await queryClient.query(options))
-      ).toBe("query");
-      expect(requests).toStrictEqual([rpcOptions, rpcOptions]);
-      expect(options).not.toHaveProperty("rpcOptions");
-      expect(rpcOptions.headers).toStrictEqual({ "x-request-id": "query" });
-    })
-);
-
 class RequestId extends Context.Service<RequestId, string>()(
   "RequestOptionsTest/RequestId"
 ) {}
@@ -94,7 +42,7 @@ const makeExecutionFixture = Effect.fnUntraced(
     const rpcOptions = {
       context: Context.make(RequestId, "local-context"),
       headers: { "x-request-id": "pages" },
-    };
+    } satisfies UnaryRpcOptions;
 
     const requests: unknown[] = [];
 
@@ -111,6 +59,31 @@ const makeExecutionFixture = Effect.fnUntraced(
 
     return { queryClient: new QueryClient(), requests, rpcOptions, utils };
   }
+);
+
+it.effect(
+  "forwards request options on query executions and consumes them before returning options",
+  () =>
+    Effect.gen(function* forwardQueryRequestOptions() {
+      const { queryClient, requests, rpcOptions, utils } =
+        yield* makeExecutionFixture();
+
+      const options = utils.read.queryOptions({
+        input: { page: 0 },
+        rpcOptions,
+        staleTime: 0,
+      });
+
+      expect(
+        yield* Effect.promise(async () => await queryClient.query(options))
+      ).toBe("pages:0");
+      expect(
+        yield* Effect.promise(async () => await queryClient.query(options))
+      ).toBe("pages:0");
+      expect(requests).toStrictEqual([rpcOptions, rpcOptions]);
+      expect(options).not.toHaveProperty("rpcOptions");
+      expect(rpcOptions.headers).toStrictEqual({ "x-request-id": "pages" });
+    })
 );
 
 it.effect("forwards static request options to every infinite page", () =>

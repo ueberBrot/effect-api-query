@@ -1,0 +1,4 @@
+% Only src/react imports React or a TanStack Query adapter. The other entry points work with every adapter.
+ts:import_kind(File, Specifier, _, _),
+matchesRegex(File, "^src/"), !startsWith(File, "src/react/"),
+matchesRegex(Specifier, "^(react|react-dom|vue|svelte|solid-js|@angular/[^/]+|@tanstack/(react|vue|svelte|solid|angular)-[^/]+)(/|$)")

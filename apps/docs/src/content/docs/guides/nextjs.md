@@ -32,7 +32,7 @@ export const makeQueryClient = () =>
   new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
 ```
 
-The tree builds its HTTP client on the first request. Each module graph that imports `api.ts` gets its own tree, so the server can hold more than one. Each browser tab gets one tree. On the server, a tree serves every request, so keep per-user credentials out of its Layer. If a request must send the user's token, [create a tree for that request](/effect-api-query/concepts/client-lifecycle/#create-a-tree-for-each-server-request). It lives as long as the server process. In the browser, it lives as long as the page. Neither needs `dispose()`.
+The tree builds its HTTP client on the first request. Each module graph that imports `api.ts` gets its own tree, so the server can hold more than one. Each browser tab gets one tree. On the server, a tree serves every request, so keep per-user credentials out of its Layer. If a request must send the user's token, [create a tree for that request](/effect-api-query/concepts/client-lifecycle/#create-a-tree-for-each-server-request). The shared tree needs no `dispose()` call. It lives as long as the server process or, in the browser, as long as the page.
 
 `registry` derives a [hydration codec](/effect-api-query/guides/hydrate-query-views/) for each endpoint from the contract. It encodes values that JSON cannot carry, such as Schema classes, bigint values, and bytes. Its codecs need no services, so the Promise helpers can run them.
 
@@ -103,7 +103,7 @@ export function HydrateQueries({
 }
 ```
 
-`Providers` gives each server render a new QueryClient and keeps one QueryClient in the browser. `HydrateQueries` decodes the snapshot into that QueryClient and suspends until decoding finishes. `hydrateQueries` decodes every entry before it writes to the cache. If one entry fails, the Promise rejects and the cache stays unchanged. The nearest error boundary then shows the failure.
+`Providers` gives each server render a new QueryClient and keeps one QueryClient in the browser. `HydrateQueries` decodes the snapshot into that QueryClient and suspends until decoding finishes. If an entry fails to decode, the cache stays unchanged and the nearest error boundary shows the failure.
 
 The `hydrations` map starts one hydration for each QueryClient and snapshot. If React discards a render and builds a new QueryClient, the new client gets its own hydration.
 
@@ -190,7 +190,7 @@ export default async function UserPage({
 
 The page creates a new QueryClient for each request, so users never share server cache entries. `prefetchQuery` does not throw. If the request fails, the query stays out of the snapshot and the browser fetches it again.
 
-`dehydrateQueries` keeps only successful, settled queries that the registry recognizes. It leaves out mutations, failed queries, queries that are still fetching, and queries from other trees. The snapshot holds encoded, JSON-safe data, so Next.js can pass it to a Client Component.
+The snapshot holds encoded, JSON-safe data, so Next.js can pass it to a Client Component.
 
 If every cached value is already JSON-safe, you can skip the registry. Pass the result of the native `dehydrate` to the `HydrationBoundary` of TanStack Query instead.
 

@@ -70,7 +70,7 @@ export const CreateUserForm = ({
           />
         </label>
         <ActionButton disabled={createUser.isPending} type="submit">
-          {createUser.isPending ? "Adding user..." : "Add user"}
+          {createUser.isPending ? "Adding user…" : "Add user"}
         </ActionButton>
       </form>
       {createUser.data === undefined ? null : (

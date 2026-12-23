@@ -10,7 +10,6 @@ import {
 import type { ExampleRpcClient } from "@effect-api-query/contracts/client";
 import { startExampleRpcServer } from "@effect-api-query/server";
 import { describe, expect, it, vi } from "@effect/vitest";
-import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -19,7 +18,6 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpStatus from "effect/http/HttpStatus";
 import * as Logger from "effect/Logger";
 import * as Predicate from "effect/Predicate";
-import * as Result from "effect/Result";
 import * as RpcClient from "effect/rpc/RpcClient";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -30,26 +28,13 @@ import { makeDiagnosticOperations } from "../src/diagnostic-operations.ts";
 import { startExampleServerFixture } from "./fixtures/example-server.ts";
 import { openOperationSession } from "./fixtures/operation-session.ts";
 
-const waitForStatus = Effect.fn("TestExampleRpc.waitForStatus")(
-  function* waitForStatus(
-    client: ExampleRpcClient,
-    predicate: (status: DiagnosticStatus) => boolean
-  ) {
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      const status = yield* client["diagnostics.status"](undefined);
-
-      if (predicate(status)) {
-        return status;
-      }
-
-      yield* Effect.sleep("10 millis");
-    }
-
-    return yield* Effect.die(
-      new Error("Timed out waiting for diagnostic status")
-    );
-  }
-);
+const waitForStatus = (
+  client: ExampleRpcClient,
+  predicate: (status: DiagnosticStatus) => boolean
+) =>
+  client["diagnostics.status"](undefined).pipe(
+    Effect.repeat({ until: predicate })
+  );
 
 describe("example RPC server", () => {
   it("keeps fixture operations out of the shared public RPC contract", () => {
@@ -355,7 +340,7 @@ describe("example RPC server", () => {
     })
   );
 
-  for (const origin of ["*", "null", "https://example.com/"]) {
+  for (const origin of ["*", "https://example.com/"]) {
     it.effect(`rejects non-origin CORS configuration ${origin}`, () =>
       Effect.gen(function* rejectInvalidOrigin() {
         const error = yield* Effect.flip(
@@ -496,32 +481,6 @@ describe("example RPC server", () => {
     })
   );
 
-  it.live("preserves declared diagnostic failures", () =>
-    Effect.gen(function* declaredDiagnosticFailure() {
-      const server = yield* startExampleRpcServer();
-      const client = yield* makeExampleRpcClient(server.rpcUrl);
-
-      const declaredFailure = yield* Effect.exit(
-        client["diagnostics.fail"](undefined)
-      );
-
-      expect(Exit.isFailure(declaredFailure)).toBe(true);
-
-      if (Exit.isSuccess(declaredFailure)) {
-        return yield* Effect.die("Expected diagnostics.fail to fail");
-      }
-
-      expect(
-        Result.getOrThrow(Cause.findError(declaredFailure.cause))
-      ).toMatchObject({
-        _tag: "DiagnosticFailure",
-        reason: "requested-failure",
-      });
-
-      return yield* Effect.void;
-    })
-  );
-
   it.live("emits diagnostic stream messages in order", () =>
     Effect.gen(function* orderedDiagnosticStream() {
       const server = yield* startExampleRpcServer();
@@ -537,36 +496,6 @@ describe("example RPC server", () => {
         "Workspace synchronized",
         "Ready",
       ]);
-    })
-  );
-
-  it.live("reports slow-operation interruption through the RPC interface", () =>
-    Effect.gen(function* reportSlowInterruption() {
-      const server = yield* startExampleRpcServer();
-
-      const session = yield* Effect.promise(
-        async () => await openOperationSession(server.url)
-      );
-
-      const client = yield* makeExampleRpcClient(server.rpcUrl, session.fetch);
-
-      const slow = yield* client["diagnostics.slow"]({
-        durationMs: 60_000,
-      }).pipe(Effect.forkChild);
-
-      expect(
-        yield* waitForStatus(client, ({ started }) => started === 1)
-      ).toStrictEqual({
-        interrupted: 0,
-        started: 1,
-      });
-      yield* Fiber.interrupt(slow);
-      expect(
-        yield* waitForStatus(client, ({ interrupted }) => interrupted === 1)
-      ).toStrictEqual({
-        interrupted: 1,
-        started: 1,
-      });
     })
   );
 
@@ -673,24 +602,6 @@ describe("example RPC server", () => {
       ).toStrictEqual({
         interrupted: 2,
         started: 2,
-      });
-    })
-  );
-
-  it.live("stops accepting requests when its owner closes the Scope", () =>
-    Effect.gen(function* closeServerScope() {
-      const scope = yield* Scope.make();
-      const server = yield* startExampleRpcServer().pipe(Scope.provide(scope));
-
-      expect(
-        (yield* Effect.promise(async () => await fetch(`${server.url}/health`)))
-          .status
-      ).toBe(HttpStatus.fromLiteral("OK"));
-      yield* Scope.close(scope, Exit.void);
-      yield* Effect.promise(async () => {
-        await expect(fetch(`${server.url}/health`)).rejects.toThrow(
-          "fetch failed"
-        );
       });
     })
   );

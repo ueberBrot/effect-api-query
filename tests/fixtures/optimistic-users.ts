@@ -39,7 +39,6 @@ export interface DeleteRequest {
 }
 
 export interface ListRequest {
-  readonly signal: Deferred.Deferred<readonly User[]>;
   readonly succeed: (users: readonly User[]) => Promise<void>;
 }
 
@@ -129,7 +128,6 @@ export const makeControlledUserWrites = Effect.fnUntraced(
 
       const gate = yield* Deferred.make<readonly User[]>();
       yield* Queue.offer(lists, {
-        signal: gate,
         succeed: async (snapshot) => {
           await run(Deferred.succeed(gate, snapshot));
         },

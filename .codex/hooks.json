@@ -1,0 +1,35 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "b=\"$(git rev-parse --show-toplevel)/node_modules/.bin/semguard\"; [ -x \"$b\" ] || { echo \"semguard is not installed: run vp install\" >&2; exit 0; }; exec \"$b\" hook codex",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$(git rev-parse --show-toplevel)/.agents/hooks/check-changes.sh\"",
+            "timeout": 120
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "b=\"$(git rev-parse --show-toplevel)/node_modules/.bin/semguard\"; [ -x \"$b\" ] || { echo \"semguard is not installed: run vp install\" >&2; exit 0; }; exec \"$b\" hook codex",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

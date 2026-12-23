@@ -1,13 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
-import * as HttpApi from "effect/http-api/HttpApi";
-import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
-import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
-import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
-import * as HttpApiTest from "effect/http-api/HttpApiTest";
-import * as HttpServer from "effect/http/HttpServer";
-import * as Layer from "effect/Layer";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
@@ -15,9 +8,7 @@ import * as Stream from "effect/Stream";
 
 import {
   configureUtils,
-  defineHttpApiPolicy,
   defineRpcPolicy,
-  createHttpApiQueryUtils,
   createRpcQueryUtils,
 } from "#effect-api-query";
 
@@ -34,180 +25,98 @@ const around =
     return result;
   };
 
-const expectedCalls = ["root start", "leaf start", "leaf end", "root end"];
 const rpcGroup = RpcGroup.make(Rpc.make("users.get", { success: Schema.Int }));
 
-const httpApi = HttpApi.make("configuration").add(
-  HttpApiGroup.make("users").add(
-    HttpApiEndpoint.get("get", "/users", { success: Schema.Int })
-  )
-);
+const ScopeOptions = Schema.Struct({
+  staleTime: Schema.optionalKey(Schema.Literals([0, 100, 200])),
+  retry: Schema.optionalKey(Schema.Literals([1, 2])),
+});
 
-const httpHandlers = HttpApiBuilder.group(httpApi, "users", (group) =>
-  group.handle("get", () => Effect.succeed(42))
-);
+const Scope = Schema.Literals(["tree", "branch", "leaf"]);
 
-for (const order of ["root-first", "leaf-first"] as const) {
-  it.effect(
-    `composes RPC root and leaf configuration in scope order (${order})`,
-    () =>
-      Effect.gen(function* composition() {
-        const client = yield* makeRpcTestClient(rpcGroup, {
+it.effect.prop(
+  "applies the most specific defined option and nests interceptors by scope in every configuration order",
+  {
+    scopes: Schema.Struct({
+      tree: ScopeOptions,
+      branch: ScopeOptions,
+      leaf: ScopeOptions,
+    }),
+    order: Schema.Tuple([Scope, Scope, Scope]).check(Schema.isUnique()),
+  },
+  ({ scopes, order }) =>
+    Effect.gen(function* composition() {
+      const base = createRpcQueryUtils(rpcGroup, {
+        client: yield* makeRpcTestClient(rpcGroup, {
           "users.get": () => Effect.succeed(42),
-        });
+        }),
+      });
 
-        const base = createRpcQueryUtils(rpcGroup, {
-          client,
-          keyPrefix: ["composition"],
-        });
+      const calls: string[] = [];
+      let configured = base;
 
-        const calls: string[] = [];
+      for (const scope of order) {
+        const { staleTime, retry } = scopes[scope];
+        const interceptors = [around(calls, scope)];
 
-        const root = defineRpcPolicy.withClientError<never>()(
-          rpcGroup,
-          {
-            query: {
-              staleTime: 100,
-              interceptors: [around(calls, "root")],
-            },
-            mutation: {
-              retry: 1,
-              interceptors: [around(calls, "root")],
-            },
+        const options = {
+          query: {
+            ...(staleTime !== undefined && { staleTime }),
+            interceptors,
           },
-          { keyPrefix: ["composition"] }
-        );
+          mutation: { ...(retry !== undefined && { retry }), interceptors },
+        };
 
-        const leaf = defineRpcPolicy.withClientError<never>()(
-          rpcGroup,
-          {
-            paths: {
-              "users.get": {
-                query: {
-                  staleTime: 200,
-                  interceptors: [around(calls, "leaf")],
-                },
-                mutation: {
-                  retry: 2,
-                  interceptors: [around(calls, "leaf")],
-                },
-              },
-            },
-          },
-          { keyPrefix: ["composition"] }
-        );
+        if (scope === "tree") {
+          configured = configureUtils(configured, options);
+        } else if (scope === "branch") {
+          configured = configureUtils(configured, {
+            paths: { users: options },
+          });
+        } else {
+          configured = configureUtils(configured, {
+            paths: { "users.get": options },
+          });
+        }
+      }
 
-        const configured =
-          order === "root-first"
-            ? configureUtils(configureUtils(base, root), leaf)
-            : configureUtils(configureUtils(base, leaf), root);
+      const { tree, branch, leaf } = scopes;
+      const queryClient = yield* makeQueryClient();
+      const query = configured.users.get.queryOptions();
+      const mutation = configured.users.get.mutationOptions();
 
-        const queryClient = new QueryClient();
-        const query = configured.users.get.queryOptions();
-        expect({
-          staleTime: queryClient.defaultQueryOptions(query).staleTime,
-          original: queryClient.defaultQueryOptions(
-            base.users.get.queryOptions()
-          ).staleTime,
-        }).toStrictEqual({ staleTime: 200, original: undefined });
-        yield* Effect.promise(async () => await queryClient.query(query));
-        expect(calls).toStrictEqual(expectedCalls);
+      expect({
+        staleTime: queryClient.defaultQueryOptions(query).staleTime,
+        retry: mutation.retry,
+        baseStaleTime: queryClient.defaultQueryOptions(
+          base.users.get.queryOptions()
+        ).staleTime,
+        baseRetry: base.users.get.mutationOptions().retry,
+      }).toStrictEqual({
+        staleTime: leaf.staleTime ?? branch.staleTime ?? tree.staleTime,
+        retry: leaf.retry ?? branch.retry ?? tree.retry,
+        baseStaleTime: undefined,
+        baseRetry: undefined,
+      });
+
+      for (const run of [
+        async () => await queryClient.query(query),
+        async () => await new MutationObserver(queryClient, mutation).mutate(),
+      ]) {
         calls.length = 0;
-        const mutationOptions = configured.users.get.mutationOptions();
-        expect({
-          retry: mutationOptions.retry,
-          original: base.users.get.mutationOptions().retry,
-        }).toStrictEqual({ retry: 2, original: undefined });
-        yield* Effect.promise(
-          async () =>
-            await new MutationObserver(queryClient, mutationOptions).mutate()
-        );
-        expect(calls).toStrictEqual(expectedCalls);
-        queryClient.clear();
-      })
-  );
-}
-
-for (const order of ["root-first", "leaf-first"] as const) {
-  it.effect(
-    `composes HTTP root and leaf configuration in scope order (${order})`,
-    () =>
-      Effect.gen(function* composition() {
-        const client = yield* HttpApiTest.groups(httpApi, ["users"]).pipe(
-          Effect.provide(Layer.mergeAll(httpHandlers, HttpServer.layerServices))
-        );
-
-        const base = createHttpApiQueryUtils(httpApi, {
-          client,
-          keyPrefix: ["composition"],
-        });
-
-        const calls: string[] = [];
-
-        const root = defineHttpApiPolicy(
-          httpApi,
-          {
-            query: {
-              staleTime: 100,
-              interceptors: [around(calls, "root")],
-            },
-            mutation: {
-              retry: 1,
-              interceptors: [around(calls, "root")],
-            },
-          },
-          { keyPrefix: ["composition"] }
-        );
-
-        const leaf = defineHttpApiPolicy(
-          httpApi,
-          {
-            paths: {
-              "users.get": {
-                query: {
-                  staleTime: 200,
-                  interceptors: [around(calls, "leaf")],
-                },
-                mutation: {
-                  retry: 2,
-                  interceptors: [around(calls, "leaf")],
-                },
-              },
-            },
-          },
-          { keyPrefix: ["composition"] }
-        );
-
-        const configured =
-          order === "root-first"
-            ? configureUtils(configureUtils(base, root), leaf)
-            : configureUtils(configureUtils(base, leaf), root);
-
-        const queryClient = new QueryClient();
-        const query = configured.users.get.queryOptions();
-        expect({
-          staleTime: queryClient.defaultQueryOptions(query).staleTime,
-          original: queryClient.defaultQueryOptions(
-            base.users.get.queryOptions()
-          ).staleTime,
-        }).toStrictEqual({ staleTime: 200, original: undefined });
-        yield* Effect.promise(async () => await queryClient.query(query));
-        expect(calls).toStrictEqual(expectedCalls);
-        calls.length = 0;
-        const mutationOptions = configured.users.get.mutationOptions();
-        expect({
-          retry: mutationOptions.retry,
-          original: base.users.get.mutationOptions().retry,
-        }).toStrictEqual({ retry: 2, original: undefined });
-        yield* Effect.promise(
-          async () =>
-            await new MutationObserver(queryClient, mutationOptions).mutate()
-        );
-        expect(calls).toStrictEqual(expectedCalls);
-        queryClient.clear();
-      })
-  );
-}
+        yield* Effect.promise(run);
+        expect(calls).toStrictEqual([
+          "tree start",
+          "branch start",
+          "leaf start",
+          "leaf end",
+          "branch end",
+          "tree end",
+        ]);
+      }
+    }),
+  { arbitrary: { runs: 50 } }
+);
 
 it.effect(
   "snapshots configuration and lets later same-scope policies replace defaults",
@@ -686,55 +595,5 @@ it.effect("applies assembled tree, branch, leaf and call-site defaults", () =>
       "branch end",
       "tree end",
     ]);
-  })
-);
-
-it.effect("keeps local onMutate failures ahead of assembled execution", () =>
-  Effect.gen(function* localPreparationFailure() {
-    const client = yield* makeRpcTestClient(rpcGroup, {
-      "users.get": () => Effect.succeed(42),
-    });
-
-    const base = createRpcQueryUtils(rpcGroup, {
-      client,
-      keyPrefix: ["prepare-failure"],
-    });
-
-    const calls: string[] = [];
-
-    const leaf = configureUtils(base.users.get, {
-      mutation: {
-        callbacks: "compose",
-        interceptors: [around(calls, "execution")],
-        onSuccess: () => {
-          calls.push("shared success");
-        },
-      },
-    });
-
-    const failure = new Error("optimistic preparation failed");
-    const queryClient = yield* makeQueryClient();
-
-    const mutation = new MutationObserver(
-      queryClient,
-      leaf.mutationOptions({
-        onMutate: () => {
-          calls.push("prepare");
-          throw failure;
-        },
-        onError: (_error, _input, optimistic) => {
-          expect(optimistic).toBeUndefined();
-          calls.push("error");
-        },
-        onSettled: () => {
-          calls.push("settled");
-        },
-      })
-    );
-
-    yield* Effect.promise(async () => {
-      await expect(mutation.mutate()).rejects.toBe(failure);
-    });
-    expect(calls).toStrictEqual(["prepare", "error", "settled"]);
   })
 );

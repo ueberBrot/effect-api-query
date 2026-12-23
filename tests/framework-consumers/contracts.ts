@@ -42,7 +42,7 @@ const group = RpcGroup.make(
   })
 );
 declare const rpcClient: RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>>;
-export const rawRpc = createRpcQueryUtils(group, {
+const rawRpc = createRpcQueryUtils(group, {
   client: rpcClient,
   keyPrefix: ["framework-rpc"],
 });
@@ -73,7 +73,7 @@ const api = HttpApi.make("framework").add(
   )
 );
 declare const httpClient: HttpApiClient.ForApi<typeof api>;
-export const rawHttp = createHttpApiQueryUtils(api, {
+const rawHttp = createHttpApiQueryUtils(api, {
   client: httpClient,
   keyPrefix: ["framework-http"],
 });

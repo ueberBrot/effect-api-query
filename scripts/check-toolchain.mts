@@ -5,8 +5,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import * as Schema from "effect/Schema";
+import vitePlus from "vite-plus/package.json" with { type: "json" };
 import { parse } from "yaml";
 
+import manifest from "../package.json" with { type: "json" };
 import {
   compilerCommand,
   compilerExecutable,
@@ -14,20 +16,6 @@ import {
 } from "./compiler.mts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-
-const vitePlus = Schema.decodeSync(
-  Schema.fromJsonString(
-    Schema.Struct({
-      version: Schema.String,
-      dependencies: Schema.Struct({
-        vite: Schema.String,
-        vitest: Schema.String,
-      }),
-    })
-  )
-)(
-  readFileSync(path.join(root, "node_modules/vite-plus/package.json"), "utf-8")
-);
 
 const { catalog } = Schema.decodeUnknownSync(
   Schema.Struct({
@@ -50,16 +38,10 @@ for (const [name, expected] of [
   );
 }
 
-const { scripts } = Schema.decodeSync(
-  Schema.fromJsonString(
-    Schema.Struct({ scripts: Schema.Struct({ prepare: Schema.String }) })
-  )
-)(readFileSync(path.join(root, "package.json"), "utf-8"));
-
 const compilerInstall = `tsrs@${currentCompiler.engineVersion}`;
 
 for (const [name, content] of [
-  ["package.json prepare", scripts.prepare],
+  ["package.json prepare", manifest.scripts.prepare],
   [
     ".devcontainer/setup.sh",
     readFileSync(path.join(root, ".devcontainer/setup.sh"), "utf-8"),
@@ -71,12 +53,13 @@ for (const [name, content] of [
   );
 }
 
+const compiler = compilerCommand(root, "current");
 const directory = mkdtempSync(path.join(root, "scripts/toolchain-"));
 const source = path.join(directory, "consumer.mts");
 const config = path.join(directory, "tsconfig.json");
 
-const check = (args: string[]) => {
-  const result = spawnSync(process.execPath, args, {
+const execute = (command: string, args: string[]) => {
+  const result = spawnSync(command, args, {
     cwd: root,
     encoding: "utf-8",
     timeout: 60_000,
@@ -90,7 +73,7 @@ const check = (args: string[]) => {
 };
 
 try {
-  const version = check([...compilerCommand(root, "current"), "--version"]);
+  const version = execute(process.execPath, [...compiler, "--version"]);
   ok(
     version.status === 0 &&
       version.output.includes(
@@ -100,16 +83,12 @@ try {
     version.output
   );
 
-  const declarationCompiler = spawnSync(compilerExecutable(), ["--version"], {
-    cwd: root,
-    encoding: "utf-8",
-    timeout: 60_000,
-  });
+  const declarationCompiler = execute(compilerExecutable(), ["--version"]);
 
   ok(
     declarationCompiler.status === 0 &&
-      declarationCompiler.stdout === version.output,
-    declarationCompiler.error?.message ?? declarationCompiler.stderr
+      declarationCompiler.output === version.output,
+    declarationCompiler.output
   );
   writeFileSync(
     config,
@@ -121,8 +100,8 @@ try {
   );
   writeFileSync(source, "export const label: string = 42;\n");
 
-  const ordinary = check([
-    ...compilerCommand(root, "current"),
+  const ordinary = execute(process.execPath, [
+    ...compiler,
     "--project",
     config,
   ]);
@@ -136,11 +115,7 @@ try {
     'import { Effect } from "effect";\nEffect.succeed(1);\n'
   );
 
-  const effect = check([
-    ...compilerCommand(root, "current"),
-    "--project",
-    config,
-  ]);
+  const effect = execute(process.execPath, [...compiler, "--project", config]);
 
   ok(
     effect.status !== 0 && effect.output.includes("floatingEffect"),
@@ -148,7 +123,7 @@ try {
   );
   writeFileSync(source, "export async function value() { return 1; }\n");
 
-  const lint = check([
+  const lint = execute(process.execPath, [
     path.join(root, "node_modules/@effect/tsgo/dist/effect-tsgo.cjs"),
     `--tsrs-lint=${currentCompiler.engineVersion}`,
     "vp",

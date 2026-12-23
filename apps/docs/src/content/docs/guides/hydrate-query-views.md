@@ -9,7 +9,7 @@ This example extends the [Profile codec](/effect-api-query/guides/hydrate-unary-
 
 ## Derive a registry from the contract
 
-Pass the RPC group or HttpApi directly. The registry uses the same keys as the utility tree. If you set `keyPrefix` on the utilities, pass it here too. Use the contract and `keyPrefix` of the tree that reads the cache. Call `dehydrateQueries(queryClient, registry)` on the server and `hydrateQueries(queryClient, registry, state)` in the browser. Import `createContractHydrationRegistry`, `dehydrateQueries`, and `hydrateQueries` from `@ueberbrot/effect-api-query`.
+Pass the RPC group or HttpApi directly. Use the contract and `keyPrefix` of the tree that reads the cache. Import `createContractHydrationRegistry`, `dehydrateQueries`, and `hydrateQueries` from `@ueberbrot/effect-api-query`.
 
 ```ts
 const contractRegistry = createContractHydrationRegistry(group, {
@@ -23,9 +23,7 @@ const hydrateSnapshot = async (queryClient: QueryClient, json: string) =>
   hydrateQueries(queryClient, contractRegistry, JSON.parse(json));
 ```
 
-Prefetch finite queries, then await `snapshotQueries` before you publish the JSON. `dehydrateQueries` keeps only successful, settled queries that the registry recognizes. It leaves out mutations, failed queries, queries that are still fetching, and unregistered queries. The server cache keeps decoded classes, bigint values, bytes, and page parameters.
-
-Await `hydrateSnapshot` before you mount observers. If one entry fails to decode, the Promise rejects and the browser cache stays unchanged. The two Promise helpers work only when the codecs need no services. For codecs with services, see [prepare a snapshot with services](#prepare-a-snapshot-with-services).
+Prefetch finite queries, then await `snapshotQueries` before you publish the JSON. Await `hydrateSnapshot` before you mount observers. See [transfer rich values](/effect-api-query/guides/hydrate-unary-data/#transfer-rich-values-with-a-contract-registry) for the queries that the snapshot leaves out and for decoding failures. The two Promise helpers work only when the codecs need no services. For codecs with services, see [prepare a snapshot with services](#prepare-a-snapshot-with-services).
 
 A registry covers one utility tree. To combine RPC and HTTP registries, use `createHydrationRegistry` from `@ueberbrot/effect-api-query/advanced`. See the [Start snapshot module](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/lib/snapshot-preparation.ts).
 

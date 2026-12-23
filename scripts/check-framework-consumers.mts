@@ -31,7 +31,7 @@ ok(
   `Expected framework names (${frameworks.join(", ")}) or --keep.`
 );
 
-await withArtifactDirectory(
+withArtifactDirectory(
   "framework-consumers",
   { keep, label: "Framework consumer directory" },
   (directory) => {
@@ -60,10 +60,7 @@ await withArtifactDirectory(
               "./contracts.ts",
               "./contract.ts",
               "./api.ts",
-              ...selected.flatMap((framework) => [
-                `./${framework}.ts`,
-                `./${framework}-docs.ts`,
-              ]),
+              ...selected.map((framework) => `./${framework}*.ts`),
             ],
           },
           null,

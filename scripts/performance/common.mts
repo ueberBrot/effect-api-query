@@ -96,18 +96,7 @@ export const installLibraryBuild = (directory: string, sourceRoot: string) => {
 export const prepareConsumer = (directory: string) =>
   performanceContext(installLibraryBuild(directory, repositoryRoot));
 
-export interface PerformanceReport<Measurement, Workload> {
-  readonly context: ReturnType<typeof performanceContext> & {
-    readonly rolldown?: string;
-  };
-  readonly workload: Workload;
-  readonly measurements: readonly Measurement[];
-}
-
-export const writeReport = <Measurement, Workload>(
-  report: PerformanceReport<Measurement, Workload>
-): void => {
-  const json = `${JSON.stringify(report, null, 2)}\n`;
+export const emitReport = (json: string): void => {
   const output = process.env["PERFORMANCE_OUTPUT"];
 
   if (output !== undefined && output.length > 0) {
@@ -116,4 +105,14 @@ export const writeReport = <Measurement, Workload>(
   }
 
   process.stdout.write(json);
+};
+
+export const writeReport = (report: {
+  readonly context: ReturnType<typeof performanceContext> & {
+    readonly rolldown?: string;
+  };
+  readonly workload: object;
+  readonly measurements: readonly object[];
+}): void => {
+  emitReport(`${JSON.stringify(report, null, 2)}\n`);
 };

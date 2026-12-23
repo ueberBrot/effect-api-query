@@ -5,11 +5,11 @@ description: Create the utilities once and rebuild generated options with Vue co
 
 Install `VueQueryPlugin`, create the utilities once, and pass generated options to Vue Query.
 
-See [compatibility](/effect-api-query/reference/compatibility-and-limits/#requirements-and-tested-integrations) for Vue requirements and tested versions.
+See [compatibility](/effect-api-query/reference/compatibility-and-limits/#requirements-and-tested-integrations) for Vue requirements and tested versions. See [cache and client lifetime](/effect-api-query/integrations/#own-the-cache-and-client-lifetime) for cleanup.
 
 ## Create the utilities once
 
-Create `rpc` once, in its own module such as `api.ts`. Pass a Layer that provides the RPC protocol. The first query builds the Effect client from this Layer. The client then stays open while the app runs. You need no extra provider and no cleanup code.
+Create `rpc` once, in its own module such as `api.ts`. Pass a Layer that provides the RPC protocol. The first query builds the Effect client from this Layer. The client stays open while the app runs, so you need no cleanup code.
 
 ```ts
 import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
@@ -26,7 +26,7 @@ const protocol = RpcClient.layerProtocolHttp({ url: "/rpc" }).pipe(
 export const rpc = createRpcQueryUtils(AppRpcs, { layer: protocol });
 ```
 
-For an HTTP API, call `createHttpApiQueryUtils(AppApi, { layer: FetchHttpClient.layer, baseUrl: "/" })` instead. Components import `rpc` from `api.ts`. Call `dispose()` only in tests, on server shutdown, or during hot reload. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose).
+For an HTTP API, call `createHttpApiQueryUtils(AppApi, { layer: FetchHttpClient.layer, baseUrl: "/" })` instead. Components import `rpc` from `api.ts`. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose) for tests, server shutdown, and hot reload.
 
 ## Rebuild options when input changes
 
@@ -62,12 +62,8 @@ Read the selected value from `user.data.value`. The hook infers the selected val
 
 Use the same computed pattern for pages, streams, and HTTP metadata. For a write, pass `rpc.users.write.mutationOptions()` to `useMutation`. Pass each input to `mutate(variables)`. Use `computed` for mutation settings that depend on state.
 
-## Choose native options carefully
+## Set `enabled` and initial data
 
 Vue calls a function-valued `enabled` with no arguments. Set a boolean in computed options or use a zero-argument getter. Adapt Core's `enabled(query)` before using it in Vue.
 
 An initializer that can return `undefined` yields optional data. Plain options with a defined seed keep the data type defined. Vue's computed overload can keep the type optional even with a defined seed. Pass `initialData: undefined` to clear an inherited seed.
-
-## Own the native integration
-
-Use one resolved Query Core version and a compiler that Vue supports. Follow [cache and client lifetime](/effect-api-query/integrations/#own-the-cache-and-client-lifetime) when you dispose of the client or replace an owner.

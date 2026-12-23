@@ -1,7 +1,6 @@
 import { Room } from "@effect-api-query/contracts";
 import type { Reading } from "@effect-api-query/contracts";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { configureUtils } from "@ueberbrot/effect-api-query";
 import {
   createQueryFilter,
   prepareInput,
@@ -46,13 +45,7 @@ export const ReadingsExample = ({
   const [sharing, setSharing] = useState(true);
   const [room, setRoom] = useState<typeof Room.Type>("lab");
 
-  const read = useMemo(
-    () =>
-      configureUtils(application.http.readings.read, {
-        query: { structuralSharing: shareReadings },
-      }),
-    [application]
-  );
+  const { read } = application.http.readings;
 
   const input = useMemo(
     () => prepareInput(read, { query: { room } }),
@@ -61,12 +54,10 @@ export const ReadingsExample = ({
 
   const rooms = useMemo(
     () =>
-      createQueryFilter(
-        application.http.readings.read,
-        "query",
-        (selected: typeof Room.Type) => ({ query: { room: selected } })
-      ),
-    [application]
+      createQueryFilter(read, "query", (selected: typeof Room.Type) => ({
+        query: { room: selected },
+      })),
+    [read]
   );
 
   const query = useQuery(
@@ -89,9 +80,9 @@ export const ReadingsExample = ({
   return (
     <section className="grid gap-5">
       <p>
-        Each fetch decodes fresh Schema classes and dates. With schema-defined
-        sharing, equivalent readings retain their references and memoized cards
-        keep their render counts.
+        Each fetch decodes new Schema class instances and dates. With sharing
+        on, unchanged readings keep their references, so their memoized cards do
+        not render again.
       </p>
       <label className="grid gap-1">
         Room

@@ -83,25 +83,16 @@ export const validateUtilityPaths = <
   for (const operation of operations) {
     const { path } = operation;
 
-    if (path.length === 0) {
+    if (
+      path.length === 0 ||
+      path.some((segment) => !segment || reservedSegments.has(segment))
+    ) {
       throw error(operation, "invalid", path);
-    }
-
-    for (const segment of path) {
-      if (!segment || reservedSegments.has(segment)) {
-        throw error(operation, "invalid", path);
-      }
     }
 
     let current = root;
 
-    for (let index = 0; index < path.length; index += 1) {
-      const segment = path[index];
-
-      if (segment === undefined) {
-        throw error(operation, "invalid", path);
-      }
-
+    for (const [index, segment] of path.entries()) {
       if (current.leaf) {
         throw error(operation, "parent", path.slice(0, index));
       }
@@ -113,8 +104,8 @@ export const validateUtilityPaths = <
         current.children.set(segment, child);
       }
 
-      if (index < path.length - 1 && child.firstDescendant === undefined) {
-        child.firstDescendant = path;
+      if (index < path.length - 1) {
+        child.firstDescendant ??= path;
       }
 
       current = child;
@@ -124,8 +115,8 @@ export const validateUtilityPaths = <
       throw error(operation, "duplicate", path);
     }
 
-    if (current.children.size > 0) {
-      throw error(operation, "descendant", current.firstDescendant ?? path);
+    if (current.firstDescendant !== undefined) {
+      throw error(operation, "descendant", current.firstDescendant);
     }
 
     current.leaf = true;

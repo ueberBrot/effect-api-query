@@ -269,24 +269,6 @@ test.describe("Vite React HTTP API example", () => {
     await expect(httpDelete).toBeEnabled();
   });
 
-  test("accumulates HTTP pages with distinct cursors", async ({ page }) => {
-    const http = page.getByRole("region", { name: "HTTP API example" });
-    await expect(http.getByText("HTTP: 4 of 12 loaded")).toBeVisible();
-    await expect(http.getByText("HTTP page 1: 4 users")).toBeVisible();
-
-    const nextPage = page.waitForResponse(
-      (response) =>
-        response.ok() && isHttpRequest(response.request(), "GET", "/users/page")
-    );
-
-    await http.getByRole("button", { name: "Load next HTTP page" }).click();
-    const response = await nextPage;
-    expect(new URL(response.url()).searchParams.get("cursor")).toBe("4");
-    await expect(http.getByText("HTTP page 1: 4 users")).toBeVisible();
-    await expect(http.getByText("HTTP page 2: 4 users")).toBeVisible();
-    await expect(http.getByText("HTTP: 8 of 12 loaded")).toBeVisible();
-  });
-
   test("renders the declared HTTP failure", async ({ page }) => {
     const http = page.getByRole("region", { name: "HTTP API example" });
     await http

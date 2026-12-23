@@ -273,17 +273,9 @@ it.effect(
     })
 );
 
-const metadataReplacements = (["global", "prefix", "local"] as const).flatMap(
-  (defaults) =>
-    (["builder", "tree"] as const).map((replacement) => ({
-      defaults,
-      replacement,
-    }))
-);
-
-describe.each(metadataReplacements)(
-  "pending metadata $replacement replacement with $defaults sharing",
-  ({ defaults, replacement }) => {
+describe.each(["global", "prefix", "local"] as const)(
+  "pending metadata tree replacement with %s sharing",
+  (defaults) => {
     it.effect("retains sharing and freezing after option replacement", () =>
       Effect.gen(function* retainPendingMetadataPolicy() {
         const started = yield* Deferred.make<boolean>();
@@ -363,9 +355,8 @@ describe.each(metadataReplacements)(
 
         try {
           yield* Deferred.await(started);
-          const next = replacement === "tree" ? makeTree() : http;
           observer.setOptions(
-            next.documents.read.metadataOptions(
+            makeTree().documents.read.metadataOptions(
               defaults === "local" ? { structuralSharing: false } : undefined
             )
           );

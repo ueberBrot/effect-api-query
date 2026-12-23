@@ -197,7 +197,7 @@ if (getDeclaredError(me.error)?._tag === "SignedOut") {
 }
 ```
 
-After the user signs in, the next request reads the new token. Refetch or invalidate the failed queries. If a screen must not query at all while no user is signed in, pass `skipToken` as the input instead. See [conditional queries](/effect-api-query/guides/conditional-queries/).
+After the user signs in, the next request reads the new token. Refetch or invalidate the failed queries. To send no query while the user is signed out, pass `enabled: false`. If the operation takes input, you can pass `skipToken` as the input instead. See [conditional queries](/effect-api-query/guides/conditional-queries/).
 
 If your app already acquires an HttpApiClient and a runtime, pass them instead of a Layer. See [use a ready client](/effect-api-query/concepts/client-lifecycle/#use-a-ready-client).
 

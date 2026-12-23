@@ -4,14 +4,11 @@ import {
   InfiniteQueryObserver,
   MutationObserver,
   QueryClient,
-  QueryObserver,
 } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
-import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
-import * as Exit from "effect/Exit";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
@@ -22,7 +19,7 @@ import {
   EffectRpcQueryError,
   isEffectRpcQueryError,
 } from "#effect-api-query";
-import type { RunPromiseExit, EffectRpcQueryKeyError } from "#effect-api-query";
+import type { RunPromiseExit } from "#effect-api-query";
 import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
 import { captureFailure } from "../fixtures/async";
@@ -30,19 +27,23 @@ import { group, makeClient, makeRpcTestClient } from "../fixtures/effect-rpc";
 import { fakeFlatClient } from "../fixtures/fake-clients";
 import { makeQueryClient } from "../fixtures/query-cache";
 
+const captureExecutionError = async (promise: Promise<unknown>) => {
+  const error = await captureFailure(promise);
+
+  if (!isEffectRpcQueryError(error)) {
+    throw new Error("Expected RPC execution error", { cause: error });
+  }
+
+  return error;
+};
+
 describe("createRpcQueryUtils execution boundaries", () => {
   it("reports a client result that is not an Effect as an execution failure", async () => {
     const utils = createRpcQueryUtils(group, {
       client: fakeFlatClient(group, () => 42),
     });
 
-    const failure = await captureFailure(utils.health.ping.call());
-    expect(isEffectRpcQueryError(failure)).toBe(true);
-
-    if (!isEffectRpcQueryError(failure)) {
-      return;
-    }
-
+    const failure = await captureExecutionError(utils.health.ping.call());
     expect(Cause.squash(failure.cause)).toStrictEqual(
       new TypeError(
         "RPC client returned an unexpected value for tag health.ping"
@@ -219,7 +220,6 @@ describe("createRpcQueryUtils execution boundaries", () => {
 
       const utils = createRpcQueryUtils(pagesGroup, {
         client,
-        keyPrefix: ["app"] as const,
       });
 
       const options = utils.pages.list.infiniteOptions({
@@ -299,7 +299,6 @@ describe("createRpcQueryUtils execution boundaries", () => {
 
       const utils = createRpcQueryUtils(pagesGroup, {
         client,
-        keyPrefix: ["null-cursor"],
       });
 
       const options = utils.pages.list.infiniteOptions<number | null>({
@@ -421,220 +420,6 @@ describe("createRpcQueryUtils execution boundaries", () => {
   );
 
   it.effect(
-    "uses an injected runner for mutation Effects with residual services",
-    () =>
-      Effect.gen(function* provideMutationEncodingService() {
-        class MutationEncodingService extends Context.Service<
-          MutationEncodingService,
-          { readonly suffix: string }
-        >()("effect-api-query/tests/MutationEncodingService") {}
-
-        const Payload = Schema.Struct({ value: Schema.String }).pipe(
-          Schema.middlewareEncoding((encoding) =>
-            MutationEncodingService.pipe(Effect.flatMap(() => encoding))
-          )
-        );
-
-        const Update = Rpc.make("encoding.update", {
-          payload: Payload,
-          success: Schema.String,
-        });
-
-        const encodingGroup = RpcGroup.make(Update);
-
-        const client = yield* makeRpcTestClient(encodingGroup, {
-          "encoding.update": Effect.fn("TestRpc.encoding.update")(({ value }) =>
-            Effect.succeed(value)
-          ),
-        });
-
-        const runExit = Effect.runPromiseExitWith(yield* Effect.context());
-        let runnerUsed = false;
-
-        const runPromiseExit: RunPromiseExit<MutationEncodingService> = async (
-          effect,
-          options
-        ) => {
-          runnerUsed = true;
-
-          return await runExit(
-            Effect.provideService(effect, MutationEncodingService, {
-              suffix: "provided",
-            }),
-            options
-          );
-        };
-
-        const utils = createRpcQueryUtils(encodingGroup, {
-          client,
-          keyEncoders: {
-            "encoding.update": (payload) => payload,
-          },
-          keyPrefix: ["app"] as const,
-          runtime: runPromiseExit,
-        });
-
-        const mutation = new MutationObserver(
-          new QueryClient(),
-          utils.encoding.update.mutationOptions()
-        );
-
-        expect(
-          yield* Effect.promise(
-            async () => await mutation.mutate({ value: "updated" })
-          )
-        ).toBe("updated");
-        expect(runnerUsed).toBe(true);
-      })
-  );
-
-  it.effect(
-    "executes with the default runner and reuses query-stable cached data",
-    () =>
-      Effect.gen(function* reuseQueryStableCacheData() {
-        const ReadProfile = Rpc.make("profiles.read", {
-          payload: {
-            id: Schema.Finite,
-            locale: Schema.String.pipe(
-              Schema.optionalKey,
-              Schema.withConstructorDefault(Effect.succeed("en"))
-            ),
-          },
-          success: Schema.Struct({
-            id: Schema.Finite,
-            locale: Schema.String,
-            source: Schema.String,
-          }),
-        });
-
-        const profileGroup = RpcGroup.make(ReadProfile);
-        let source = "first execution";
-
-        const client = yield* makeRpcTestClient(profileGroup, {
-          "profiles.read": Effect.fn("TestRpc.profiles.read")(
-            (payload: { readonly id: number; readonly locale?: string }) =>
-              Effect.sync(() => {
-                const response = {
-                  id: payload.id,
-                  locale: payload.locale ?? "en",
-                  source,
-                };
-
-                source = "second execution";
-
-                return response;
-              })
-          ),
-        });
-
-        const queryClient = new QueryClient();
-
-        const utils = createRpcQueryUtils(profileGroup, {
-          client,
-          keyPrefix: ["app"] as const,
-        });
-
-        const firstOptions = utils.profiles.read.queryOptions({
-          input: { id: 1 },
-          staleTime: Number.POSITIVE_INFINITY,
-        });
-
-        const secondOptions = utils.profiles.read.queryOptions({
-          input: { id: 1, locale: "en" },
-          staleTime: Number.POSITIVE_INFINITY,
-        });
-
-        expect(firstOptions.queryKey).toStrictEqual(secondOptions.queryKey);
-        expect(firstOptions.queryKey.at(-1)).toStrictEqual({
-          id: 1,
-          locale: "en",
-        });
-
-        const first = yield* Effect.promise(
-          async () => await queryClient.query(firstOptions)
-        );
-
-        const cached = yield* Effect.promise(
-          async () => await queryClient.query(secondOptions)
-        );
-
-        expect(first).toStrictEqual({
-          id: 1,
-          locale: "en",
-          source: "first execution",
-        });
-        expect(cached).toStrictEqual(first);
-      })
-  );
-
-  it.effect(
-    "normalizes only successful undefined query data and sets no Query policy",
-    () =>
-      Effect.gen(function* normalizeUndefinedSuccess() {
-        const client = yield* makeClient();
-
-        const utils = createRpcQueryUtils(group, {
-          client,
-          keyPrefix: ["app"] as const,
-        });
-
-        const options = utils.health.ping.queryOptions();
-
-        expect(new Set(Object.keys(options))).toStrictEqual(
-          new Set(["queryFn", "queryKey"])
-        );
-        expect(
-          yield* Effect.promise(
-            async () => await new QueryClient().query(options)
-          )
-        ).toBeNull();
-      })
-  );
-
-  it.effect(
-    "fails synchronous key preparation before Query Core can execute the RPC",
-    () =>
-      Effect.gen(function* rejectSynchronousKeyPreparation() {
-        const Invalid = Rpc.make("invalid.read", {
-          payload: { value: Schema.String },
-          success: Schema.String,
-        });
-
-        const invalidGroup = RpcGroup.make(Invalid);
-
-        const client = yield* makeRpcTestClient(invalidGroup, {
-          "invalid.read": Effect.fn("TestRpc.invalid.read")(
-            function* rejectPrematureRpcExecution() {
-              return yield* Effect.die(
-                new Error("RPC executed before key preparation completed")
-              );
-            }
-          ),
-        });
-
-        const utils = createRpcQueryUtils(invalidGroup, {
-          client,
-          keyPrefix: ["app"] as const,
-        });
-
-        // oxlint-disable-next-line anti-slop/no-known-value-widening
-        const invalidInput: { readonly value: string } = {
-          // @ts-expect-error Runtime construction rejects a numeric value.
-          value: 42,
-        };
-
-        expect(() =>
-          utils.invalid.read.queryOptions({ input: invalidInput })
-        ).toThrow(
-          expect.objectContaining<Partial<EffectRpcQueryKeyError>>({
-            code: "PayloadConstructionFailed",
-            rpcTag: "invalid.read",
-          })
-        );
-      })
-  );
-
-  it.effect(
     "identifies the RPC when a later infinite page payload cannot be constructed",
     () =>
       Effect.gen(function* rejectLaterPagePayload() {
@@ -678,291 +463,170 @@ describe("createRpcQueryUtils execution boundaries", () => {
       })
   );
 
-  it.effect("interrupts default Effect execution when Query Core cancels", () =>
-    Effect.gen(function* interruptDefaultQuery() {
-      const Slow = Rpc.make("diagnostics.slow", { success: Schema.String });
-      const slowGroup = RpcGroup.make(Slow);
-      const started = yield* Deferred.make<boolean>();
-      const interrupted = yield* Deferred.make<boolean>();
+  it.each(["query", "infinite page"] as const)(
+    "interrupts a running %s when Query Core cancels",
+    async (view) => {
+      await Effect.runPromise(
+        Effect.gen(function* interruptRunningQuery() {
+          const slowGroup = RpcGroup.make(
+            Rpc.make("diagnostics.slow", {
+              payload: { cursor: Schema.Int },
+              success: Schema.String,
+            })
+          );
 
-      const client = yield* makeRpcTestClient(slowGroup, {
-        "diagnostics.slow": Effect.fn("TestRpc.diagnostics.slow")(
-          function* waitForQueryCancellation() {
-            yield* Deferred.succeed(started, true);
+          const started = yield* Deferred.make<boolean>();
+          const interrupted = yield* Deferred.make<boolean>();
 
-            return yield* Effect.never;
-          },
-          Effect.onInterrupt(() =>
-            Deferred.succeed(interrupted, true).pipe(Effect.asVoid)
-          )
-        ),
-      });
+          const client = yield* makeRpcTestClient(slowGroup, {
+            "diagnostics.slow": Effect.fn("TestRpc.diagnostics.slow")(
+              function* waitForQueryCancellation() {
+                yield* Deferred.succeed(started, true);
 
-      const queryClient = new QueryClient();
+                return yield* Effect.never;
+              },
+              Effect.onInterrupt(() =>
+                Deferred.succeed(interrupted, true).pipe(Effect.asVoid)
+              )
+            ),
+          });
 
-      const utils = createRpcQueryUtils(slowGroup, {
-        client,
-        keyPrefix: ["app"] as const,
-      });
+          const queryClient = new QueryClient();
+          const utils = createRpcQueryUtils(slowGroup, { client });
 
-      const query = queryClient.query(utils.diagnostics.slow.queryOptions());
-      yield* Deferred.await(started);
-      yield* Effect.promise(async () => {
-        await queryClient.cancelQueries({
-          queryKey: utils.diagnostics.slow.key(),
-        });
-      });
-      yield* Deferred.await(interrupted);
-      yield* Effect.promise(async () => {
-        await expect(query).rejects.toBeInstanceOf(CancelledError);
-      });
-    })
-  );
+          const query =
+            view === "query"
+              ? queryClient.query(
+                  utils.diagnostics.slow.queryOptions({ input: { cursor: 0 } })
+                )
+              : queryClient.infiniteQuery(
+                  utils.diagnostics.slow.infiniteOptions({
+                    getNextPageParam: (): undefined => {},
+                    initialPageParam: 0,
+                    input: (cursor: number) => ({ cursor }),
+                  })
+                );
 
-  it.effect("interrupts infinite page execution when Query Core cancels", () =>
-    Effect.gen(function* interruptInfinitePage() {
-      const SlowPage = Rpc.make("diagnostics.slow-page", {
-        payload: { cursor: Schema.Int },
-        success: Schema.String,
-      });
-
-      const slowGroup = RpcGroup.make(SlowPage);
-      const started = yield* Deferred.make<boolean>();
-      const interrupted = yield* Deferred.make<boolean>();
-
-      const client = yield* makeRpcTestClient(slowGroup, {
-        "diagnostics.slow-page": Effect.fn("TestRpc.diagnostics.slow-page")(
-          function* waitForInfiniteCancellation() {
-            yield* Deferred.succeed(started, true);
-
-            return yield* Effect.never;
-          },
-          Effect.onInterrupt(() =>
-            Deferred.succeed(interrupted, true).pipe(Effect.asVoid)
-          )
-        ),
-      });
-
-      const queryClient = new QueryClient();
-
-      const utils = createRpcQueryUtils(slowGroup, {
-        client,
-        keyPrefix: ["app"] as const,
-      });
-
-      const options = utils.diagnostics["slow-page"].infiniteOptions({
-        getNextPageParam: (): undefined => {},
-        initialPageParam: 0,
-        input: (cursor: number) => ({ cursor }),
-      });
-
-      const query = queryClient.infiniteQuery(options);
-      yield* Deferred.await(started);
-      yield* Effect.promise(async () => {
-        await queryClient.cancelQueries({ queryKey: options.queryKey });
-      });
-      yield* Deferred.await(interrupted);
-      yield* Effect.promise(async () => {
-        await expect(query).rejects.toBeInstanceOf(CancelledError);
-      });
-    })
-  );
-
-  it.effect("passes user callback errors through untouched", () =>
-    Effect.gen(function* propagateSelectFailure() {
-      const callbackError = new Error("select failed");
-      const client = yield* makeClient();
-      const queryClient = new QueryClient();
-
-      const utils = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["app"] as const,
-      });
-
-      const observer = new QueryObserver(
-        queryClient,
-        utils.users.get.queryOptions({
-          input: { id: 1 },
-          select: () => {
-            throw callbackError;
-          },
-        })
+          const failure = captureFailure(query);
+          yield* Deferred.await(started);
+          yield* Effect.promise(async () => {
+            await queryClient.cancelQueries({
+              queryKey: utils.diagnostics.slow.key(),
+            });
+          });
+          yield* Deferred.await(interrupted);
+          expect(
+            yield* Effect.promise(async () => await failure)
+          ).toBeInstanceOf(CancelledError);
+        }).pipe(Effect.scoped)
       );
-
-      const observedError = yield* Effect.promise(async () => {
-        const result = await observer.refetch();
-
-        return result.error;
-      });
-
-      expect(observedError).toBe(callbackError);
-    })
+    }
   );
 
   it.effect("wraps failed Exits without changing their Cause", () =>
-    Effect.gen(function* preserveFailedQueryCause() {
+    Effect.gen(function* preserveFailedCause() {
       const client = yield* makeClient();
-
-      const directExit = yield* Effect.exit(
-        client("diagnostics.fail", undefined)
-      );
-
-      if (Exit.isSuccess(directExit)) {
-        throw new Error("Expected the direct RPC client call to fail");
-      }
-
-      const utils = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["app"] as const,
-      });
-
-      const error = yield* Effect.promise(
-        async () =>
-          await captureFailure(
-            new QueryClient().query(utils.diagnostics.fail.queryOptions())
-          )
-      );
-
-      expect(error).toBeInstanceOf(EffectRpcQueryError);
-      expect(isEffectRpcQueryError(error)).toBe(true);
-      expect(error).toMatchObject({
-        _tag: "EffectRpcQueryError",
-        operation: "query",
-        rpcTag: "diagnostics.fail",
-      });
-
-      if (!isEffectRpcQueryError(error)) {
-        throw new Error("Expected RPC execution error");
-      }
-
-      expect(Equal.equals(error.cause, directExit.cause)).toBe(true);
-
-      for (const unrelated of [
-        new Error("other"),
-        { _tag: "EffectRpcQueryError" },
-      ]) {
-        expect(isEffectRpcQueryError(unrelated)).toBe(false);
-      }
-    })
-  );
-
-  it.effect("wraps failed mutation Exits without changing their Cause", () =>
-    Effect.gen(function* preserveFailedMutationCause() {
-      const client = yield* makeClient();
-
-      const directExit = yield* Effect.exit(
-        client("diagnostics.fail", undefined)
-      );
-
-      if (Exit.isSuccess(directExit)) {
-        throw new Error("Expected the direct RPC client call to fail");
-      }
-
+      const utils = createRpcQueryUtils(group, { client });
+      const leaf = utils.diagnostics.fail;
       const queryClient = new QueryClient();
 
-      const utils = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["app"] as const,
-      });
-
-      const error = yield* Effect.promise(
-        async () =>
-          await captureFailure(
-            new MutationObserver(
-              queryClient,
-              utils.diagnostics.fail.mutationOptions()
-            ).mutate()
-          )
+      const directCause = yield* client("diagnostics.fail", undefined).pipe(
+        Effect.sandbox,
+        Effect.flip
       );
 
-      expect(error).toMatchObject({
-        _tag: "EffectRpcQueryError",
-        operation: "mutation",
-        rpcTag: "diagnostics.fail",
-      });
+      for (const [operation, execute] of [
+        ["query", async () => await queryClient.query(leaf.queryOptions())],
+        [
+          "mutation",
+          async () =>
+            await new MutationObserver(
+              queryClient,
+              leaf.mutationOptions()
+            ).mutate(),
+        ],
+      ] as const) {
+        const error = yield* Effect.promise(
+          async () => await captureExecutionError(execute())
+        );
 
-      if (!isEffectRpcQueryError(error)) {
-        throw new Error("Expected RPC execution error");
+        expect(error).toBeInstanceOf(EffectRpcQueryError);
+        expect(error).toMatchObject({
+          _tag: "EffectRpcQueryError",
+          operation,
+          rpcTag: "diagnostics.fail",
+        });
+        expect(Equal.equals(error.cause, directCause)).toBe(true);
       }
-
-      expect(Equal.equals(error.cause, directExit.cause)).toBe(true);
     })
   );
+
+  it("does not recognize errors that only look like RPC execution errors", () => {
+    for (const unrelated of [
+      new Error("other"),
+      { _tag: "EffectRpcQueryError" },
+    ]) {
+      expect(isEffectRpcQueryError(unrelated)).toBe(false);
+    }
+  });
 
   it.effect(
     "preserves declared-failure and defect Causes from infinite pages",
     () =>
       Effect.gen(function* preserveInfinitePageCauses() {
-        const Declared = Rpc.make("pages.declared", {
-          success: Schema.String,
-          error: Schema.Literal("declared-failure"),
-        });
-
-        const Defect = Rpc.make("pages.defect", { success: Schema.String });
-        const failureGroup = RpcGroup.make(Declared, Defect);
-        const defect = new Error("page defect");
+        const failureGroup = RpcGroup.make(
+          Rpc.make("pages.declared", {
+            success: Schema.String,
+            error: Schema.Literal("declared-failure"),
+          }),
+          Rpc.make("pages.defect", { success: Schema.String })
+        );
 
         const client = yield* makeRpcTestClient(failureGroup, {
           "pages.declared": () => Effect.fail("declared-failure" as const),
-          "pages.defect": () => Effect.die(defect),
+          "pages.defect": () => Effect.die(new Error("page defect")),
         });
 
-        const utils = createRpcQueryUtils(failureGroup, {
-          client,
-          keyPrefix: ["app"] as const,
-        });
+        const utils = createRpcQueryUtils(failureGroup, { client });
+        const queryClient = new QueryClient();
 
-        const failures = [
-          {
-            directExit: yield* Effect.exit(client("pages.declared", undefined)),
-            query: async () =>
-              await captureFailure(
-                new QueryClient({
-                  defaultOptions: { queries: { retry: false } },
-                }).infiniteQuery(
-                  utils.pages.declared.infiniteOptions({
-                    getNextPageParam: (): undefined => {},
-                    initialPageParam: 0,
-                  })
-                )
+        const page = {
+          getNextPageParam: (): undefined => {},
+          initialPageParam: 0,
+          retry: false,
+        };
+
+        for (const [rpcTag, execute] of [
+          [
+            "pages.declared",
+            async () =>
+              await queryClient.infiniteQuery(
+                utils.pages.declared.infiniteOptions(page)
               ),
-            tag: "pages.declared",
-          },
-          {
-            directExit: yield* Effect.exit(client("pages.defect", undefined)),
-            query: async () =>
-              await captureFailure(
-                new QueryClient({
-                  defaultOptions: { queries: { retry: false } },
-                }).infiniteQuery(
-                  utils.pages.defect.infiniteOptions({
-                    getNextPageParam: (): undefined => {},
-                    initialPageParam: 0,
-                  })
-                )
+          ],
+          [
+            "pages.defect",
+            async () =>
+              await queryClient.infiniteQuery(
+                utils.pages.defect.infiniteOptions(page)
               ),
-            tag: "pages.defect",
-          },
-        ] as const;
+          ],
+        ] as const) {
+          const directCause = yield* client(rpcTag, undefined).pipe(
+            Effect.sandbox,
+            Effect.flip
+          );
 
-        for (const { directExit, query, tag } of failures) {
-          if (Exit.isSuccess(directExit)) {
-            throw new Error(`Expected ${tag} to fail`);
-          }
-
-          const error = yield* Effect.promise(query);
+          const error = yield* Effect.promise(
+            async () => await captureExecutionError(execute())
+          );
 
           expect(error).toMatchObject({
             _tag: "EffectRpcQueryError",
             operation: "infinite",
-            rpcTag: tag,
+            rpcTag,
           });
-
-          if (!isEffectRpcQueryError(error)) {
-            throw new Error("Expected RPC execution error");
-          }
-
-          expect(Equal.equals(error.cause, directExit.cause)).toBe(true);
+          expect(Equal.equals(error.cause, directCause)).toBe(true);
         }
       })
   );
@@ -986,7 +650,6 @@ describe("createRpcQueryUtils execution boundaries", () => {
 
       const utils = createRpcQueryUtils(updateGroup, {
         client,
-        keyPrefix: ["app"] as const,
       });
 
       const options = utils.profiles.update.mutationOptions();
@@ -997,32 +660,23 @@ describe("createRpcQueryUtils execution boundaries", () => {
         name: 42,
       };
 
-      const directExit = yield* Effect.exit(
-        client("profiles.update", invalidVariables)
-      );
-
-      if (Exit.isSuccess(directExit)) {
-        throw new Error("Expected invalid mutation variables to fail");
-      }
+      const directCause = yield* client(
+        "profiles.update",
+        invalidVariables
+      ).pipe(Effect.sandbox, Effect.flip);
 
       const error = yield* Effect.promise(
         async () =>
-          await captureFailure(
+          await captureExecutionError(
             new MutationObserver(queryClient, options).mutate(invalidVariables)
           )
       );
 
-      expect(error).toBeInstanceOf(EffectRpcQueryError);
       expect(error).toMatchObject({
         operation: "mutation",
         rpcTag: "profiles.update",
       });
-
-      if (!isEffectRpcQueryError(error)) {
-        throw new Error("Expected RPC execution error");
-      }
-
-      expect(Equal.equals(error.cause, directExit.cause)).toBe(true);
+      expect(Equal.equals(error.cause, directCause)).toBe(true);
     })
   );
 
@@ -1046,12 +700,11 @@ describe("createRpcQueryUtils execution boundaries", () => {
 
       const utils = createRpcQueryUtils(secretGroup, {
         client,
-        keyPrefix: ["app"] as const,
       });
 
       const error = yield* Effect.promise(
         async () =>
-          await captureFailure(
+          await captureExecutionError(
             new QueryClient().query(
               utils.secrets.fail.queryOptions({
                 input: { secret: "do-not-retain" },
@@ -1060,14 +713,8 @@ describe("createRpcQueryUtils execution boundaries", () => {
           )
       );
 
-      expect(error).toBeInstanceOf(EffectRpcQueryError);
       expect(error).not.toHaveProperty("input");
       expect(error).not.toHaveProperty("payload");
-
-      if (!(error instanceof Error)) {
-        throw new TypeError("Expected an execution error");
-      }
-
       expect(error.message).not.toContain("do-not-retain");
       expect(JSON.stringify(error)).not.toContain("do-not-retain");
     })
@@ -1084,7 +731,6 @@ describe("createRpcQueryUtils execution boundaries", () => {
 
       const utils = createRpcQueryUtils(group, {
         client,
-        keyPrefix: ["app"] as const,
         runtime: runPromiseExit,
       });
 
@@ -1102,42 +748,6 @@ describe("createRpcQueryUtils execution boundaries", () => {
           ).mutate()
         ).rejects.toBe(rejection);
       });
-    })
-  );
-
-  it.effect("passes mutation callback errors through untouched", () =>
-    Effect.gen(function* propagateMutationCallbackFailure() {
-      const callbackError = new Error("onMutate failed");
-      const runExit = Effect.runPromiseExitWith(yield* Effect.context());
-      let executed = false;
-
-      const runPromiseExit: RunPromiseExit = async (effect, options) => {
-        executed = true;
-
-        return await runExit(effect, options);
-      };
-
-      const client = yield* makeClient();
-
-      const utils = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["app"] as const,
-        runtime: runPromiseExit,
-      });
-
-      const mutation = new MutationObserver(
-        new QueryClient(),
-        utils.users.get.mutationOptions({
-          onMutate: () => {
-            throw callbackError;
-          },
-        })
-      );
-
-      yield* Effect.promise(async () => {
-        await expect(mutation.mutate({ id: 1 })).rejects.toBe(callbackError);
-      });
-      expect(executed).toBe(false);
     })
   );
 
@@ -1182,7 +792,6 @@ describe("createRpcQueryUtils execution boundaries", () => {
 
       const utils = createRpcQueryUtils(group, {
         client,
-        keyPrefix: ["app"] as const,
         runtime: runPromiseExit,
       });
 

@@ -211,11 +211,11 @@ export const retryExecutionError =
     error: Error
   ) => boolean) =>
   (failureCount, error) => {
-    if (!(failureCount < maxRetries)) {
-      return false;
-    }
-
     const failure = singleExecutionFailure(error);
 
-    return Option.isSome(failure) && shouldRetry(failure.value, failureCount);
+    return (
+      failureCount < maxRetries &&
+      Option.isSome(failure) &&
+      shouldRetry(failure.value, failureCount)
+    );
   };

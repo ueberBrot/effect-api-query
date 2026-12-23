@@ -97,6 +97,9 @@ const inspectPlainObject = (
   return keys;
 };
 
+const isPlainContainer = (value: PlainObject | unknown[]): boolean =>
+  Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype;
+
 const canInspectAtom = (
   value: unknown,
   cache: ContainerCache,
@@ -106,28 +109,8 @@ const canInspectAtom = (
     return true;
   }
 
-  if (Array.isArray(value)) {
-    const previous = checked.get(value);
-
-    if (previous !== undefined) {
-      return previous;
-    }
-
-    checked.set(value, false);
-
-    const safe =
-      inspectArray(value, cache) &&
-      value.every((item) => canInspectAtom(item, cache, checked));
-
-    checked.set(value, safe);
-
-    return safe;
-  }
-
-  const prototype: unknown = Object.getPrototypeOf(value);
-
-  if (prototype !== Object.prototype) {
-    return prototype !== null;
+  if (!isPlainContainer(value)) {
+    return Object.getPrototypeOf(value) !== null;
   }
 
   const previous = checked.get(value);
@@ -137,11 +120,13 @@ const canInspectAtom = (
   }
 
   checked.set(value, false);
-  const keys = inspectPlainObject(value, cache);
 
-  const safe =
-    keys !== undefined &&
-    keys.every((key) => canInspectAtom(value[key], cache, checked));
+  const safe = Array.isArray(value)
+    ? inspectArray(value, cache) &&
+      value.every((item) => canInspectAtom(item, cache, checked))
+    : (inspectPlainObject(value, cache)?.every((key) =>
+        canInspectAtom(value[key], cache, checked)
+      ) ?? false);
 
   checked.set(value, safe);
 
@@ -165,6 +150,44 @@ const setOwnDataProperty = (
   }
 };
 
+const screenChildren = (
+  value: PlainObject | unknown[],
+  ancestors: Set<object>,
+  cache: ContainerCache,
+  checked: Map<object, boolean>
+): boolean => {
+  let safe = true;
+
+  if (Array.isArray(value)) {
+    if (!inspectArray(value, cache)) {
+      return false;
+    }
+
+    // oxlint-disable-next-line typescript/prefer-for-of
+    for (let index = 0; index < value.length; index += 1) {
+      if (!screenIncoming(value[index], ancestors, cache, checked)) {
+        safe = false;
+      }
+    }
+
+    return safe;
+  }
+
+  const keys = inspectPlainObject(value, cache);
+
+  if (keys === undefined) {
+    return false;
+  }
+
+  for (const key of keys) {
+    if (!screenIncoming(value[key], ancestors, cache, checked)) {
+      safe = false;
+    }
+  }
+
+  return safe;
+};
+
 const screenIncoming = (
   value: unknown,
   ancestors: Set<object>,
@@ -175,44 +198,8 @@ const screenIncoming = (
     return true;
   }
 
-  if (Array.isArray(value)) {
-    if (ancestors.has(value)) {
-      throw new TypeError("Schema sharing requires acyclic plain containers");
-    }
-
-    const existing = checked.get(value);
-
-    if (existing !== undefined) {
-      return existing;
-    }
-
-    if (!inspectArray(value, cache)) {
-      checked.set(value, false);
-
-      return false;
-    }
-
-    ancestors.add(value);
-    let safe = true;
-
-    // oxlint-disable-next-line typescript/prefer-for-of
-    for (let index = 0; index < value.length; index += 1) {
-      if (!screenIncoming(value[index], ancestors, cache, checked)) {
-        safe = false;
-      }
-    }
-
-    ancestors.delete(value);
-
-    checked.set(value, safe);
-
-    return safe;
-  }
-
-  const prototype: unknown = Object.getPrototypeOf(value);
-
-  if (prototype !== Object.prototype) {
-    return prototype !== null;
+  if (!isPlainContainer(value)) {
+    return Object.getPrototypeOf(value) !== null;
   }
 
   if (ancestors.has(value)) {
@@ -225,25 +212,9 @@ const screenIncoming = (
     return existing;
   }
 
-  const keys = inspectPlainObject(value, cache);
-
-  if (keys === undefined) {
-    checked.set(value, false);
-
-    return false;
-  }
-
   ancestors.add(value);
-  let safe = true;
-
-  for (const key of keys) {
-    if (!screenIncoming(value[key], ancestors, cache, checked)) {
-      safe = false;
-    }
-  }
-
+  const safe = screenChildren(value, ancestors, cache, checked);
   ancestors.delete(value);
-
   checked.set(value, safe);
 
   return safe;
@@ -284,44 +255,18 @@ const shareArray = (
         sameAsIncoming && Object.is(shared, next);
 
       if (!matchesPrevious && !matchesIncoming) {
-        values = Array.from({ length });
-
-        for (let prior = 0; prior < index; prior += 1) {
-          values[prior] = sameAsPrevious
-            ? previousArray[prior]
-            : incoming[prior];
-        }
-
-        values[index] = shared;
+        values = (sameAsPrevious ? previousArray : incoming).slice(0, index);
+        values.push(shared);
       }
 
       sameAsPrevious = matchesPrevious;
       sameAsIncoming = matchesIncoming;
     } else {
-      values[index] = shared;
+      values.push(shared);
     }
   }
 
-  if (values !== undefined) {
-    return values;
-  }
-
-  return sameAsPrevious ? previousArray : incoming;
-};
-
-const copyPrefixProperties = (
-  target: Record<string, unknown>,
-  keys: readonly string[],
-  count: number,
-  source: PlainObject
-): void => {
-  for (let prior = 0; prior < count; prior += 1) {
-    const priorKey = keys[prior];
-
-    if (priorKey !== undefined) {
-      setOwnDataProperty(target, priorKey, source[priorKey]);
-    }
-  }
+  return values ?? (sameAsPrevious ? previousArray : incoming);
 };
 
 const sharePlainObject = (
@@ -367,12 +312,12 @@ const sharePlainObject = (
 
       if (!matchesPrevious && !matchesIncoming) {
         values = {};
-        copyPrefixProperties(
-          values,
-          keys,
-          index,
-          sameAsPrevious ? previous : incoming
-        );
+        const source = sameAsPrevious ? previous : incoming;
+
+        for (const priorKey of keys.slice(0, index)) {
+          setOwnDataProperty(values, priorKey, source[priorKey]);
+        }
+
         setOwnDataProperty(values, key, shared);
       }
 

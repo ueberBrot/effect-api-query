@@ -40,17 +40,24 @@ const PersistedDirectory = Schema.fromJsonString(
   })
 );
 
-export const ownerKeyPrefix = (identity: ApplicationOwnerIdentity) => {
-  const owner = Schema.decodeSync(OwnerIdentity)(identity);
+export const captureOwnerIdentity = (
+  identity: ApplicationOwnerIdentity
+): ApplicationOwnerIdentity =>
+  Object.freeze(Schema.decodeSync(OwnerIdentity)(identity));
 
-  return [
+export const ownerKeyPrefix = ({
+  tenantId,
+  userId,
+  sessionGeneration,
+  permissionGeneration,
+}: ApplicationOwnerIdentity) =>
+  [
     "vite-react",
-    owner.tenantId,
-    owner.userId,
-    owner.sessionGeneration,
-    owner.permissionGeneration,
+    tenantId,
+    userId,
+    sessionGeneration,
+    permissionGeneration,
   ] as const;
-};
 
 export const makeOwnerCache = ({
   identity,
@@ -64,11 +71,10 @@ export const makeOwnerCache = ({
   readonly lifecycle: Pick<QueryOwner<unknown>, "queryClient" | "dispose">;
 }) => {
   const { queryClient } = lifecycle;
-  const owner = Object.freeze(Schema.decodeSync(OwnerIdentity)(identity));
-  const storageKey = `effect-api-query:directory:${JSON.stringify(ownerKeyPrefix(owner))}`;
+  const ownerKey = JSON.stringify(ownerKeyPrefix(identity));
+  const storageKey = `effect-api-query:directory:${ownerKey}`;
   let active = true;
   let retirement: Promise<void> | undefined;
-  const isActive = () => active;
 
   const saveDirectory = () => {
     if (storage === undefined) {
@@ -92,7 +98,7 @@ export const makeOwnerCache = ({
     storage.setItem(
       storageKey,
       JSON.stringify({
-        identity: owner,
+        identity,
         schemaVersion: 2,
         keyVersion: 1,
         directories,
@@ -120,10 +126,7 @@ export const makeOwnerCache = ({
     try {
       const snapshot = Schema.decodeSync(PersistedDirectory)(json);
 
-      if (
-        JSON.stringify(ownerKeyPrefix(snapshot.identity)) !==
-        JSON.stringify(ownerKeyPrefix(owner))
-      ) {
+      if (JSON.stringify(ownerKeyPrefix(snapshot.identity)) !== ownerKey) {
         storage.removeItem(storageKey);
 
         return false;
@@ -148,7 +151,6 @@ export const makeOwnerCache = ({
   const retire = async ({
     discardPersistence = true,
   }: { readonly discardPersistence?: boolean } = {}) => {
-    const wasActive = active;
     active = false;
 
     if (retirement !== undefined) {
@@ -165,7 +167,7 @@ export const makeOwnerCache = ({
       try {
         if (discardPersistence) {
           storage?.removeItem(storageKey);
-        } else if (wasActive) {
+        } else {
           saveDirectory();
         }
       } finally {
@@ -176,8 +178,7 @@ export const makeOwnerCache = ({
   };
 
   return {
-    identity: owner,
-    isActive,
+    isActive: () => active,
     persistDirectory,
     restoreDirectory,
     retire,

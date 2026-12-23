@@ -22,24 +22,28 @@ import type { RunPromiseExit, RuntimeInput } from "./types";
 import { isUtilityNode, mapUtilityChildren } from "./utility-node";
 import type { RuntimeUtilityNode, UtilityNode } from "./utility-node";
 
+class QueryOwnerRetiredError extends Error {
+  constructor() {
+    super("Query owner is retired");
+    this.name = "QueryOwnerRetiredError";
+  }
+}
+
 const trackedOwners = new WeakMap<UtilityNode, symbol>();
 
 interface PendingWork {
   readonly result: Promise<unknown>;
   cancelled: boolean;
-  failedExit?: Cause.Cause<unknown> | undefined;
+  exitFailure?: Cause.Cause<unknown> | undefined;
 }
 
 const drainAcceptedWork = async (
   accepted: readonly PendingWork[]
 ): Promise<unknown[]> => {
-  const completions: PendingWork["result"][] = [];
+  const settled = await Promise.allSettled(
+    accepted.map(async ({ result }) => result)
+  );
 
-  for (const { result } of accepted) {
-    completions.push(result);
-  }
-
-  const settled = await Promise.allSettled(completions);
   const failures = new Set<unknown>();
   const wrappedCauses = new Set<Cause.Cause<unknown>>();
 
@@ -56,16 +60,16 @@ const drainAcceptedWork = async (
     }
   }
 
-  for (const { failedExit } of accepted) {
-    if (failedExit !== undefined && !wrappedCauses.has(failedExit)) {
-      failures.add(failedExit);
+  for (const { exitFailure } of accepted) {
+    if (exitFailure !== undefined && !wrappedCauses.has(exitFailure)) {
+      failures.add(exitFailure);
     }
   }
 
   return [...failures];
 };
 
-const failedExitCause = <A, E>(exit: Exit.Exit<A, E>) =>
+const readExitFailure = <A, E>(exit: Exit.Exit<A, E>) =>
   Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)
     ? exit.cause
     : undefined;
@@ -154,7 +158,7 @@ export const acquireQueryOwner = async <A>(
 
   const assertActive = () => {
     if (!active) {
-      throw new Error("Query owner is retired");
+      throw new QueryOwnerRetiredError();
     }
   };
 
@@ -181,16 +185,23 @@ export const acquireQueryOwner = async <A>(
         const value = await execute();
 
         if (!active) {
-          work.failedExit = readFailure?.(value);
+          work.exitFailure = readFailure?.(value);
         }
 
         complete(value);
       } catch (error) {
         const cause = getExecutionCause(error);
-        work.cancelled =
+
+        const refused =
+          signal !== undefined && error instanceof QueryOwnerRetiredError;
+
+        const interrupted =
           signal?.aborted === true &&
           (error instanceof CancelledError ||
+            (error instanceof Error && error.name === "AbortError") ||
             (cause !== undefined && Cause.hasInterruptsOnly(cause)));
+
+        work.cancelled = refused || interrupted;
         fail(error);
       }
     })();
@@ -207,26 +218,16 @@ export const acquireQueryOwner = async <A>(
     const linked = linkRunner(runner, retiring.signal);
     const interruptOnRetire = wrapOptions?.interruptOnRetire;
 
-    return async (effect, options) =>
-      track(
-        async () => {
-          const shouldInterruptOnRetire =
-            interruptOnRetire ?? options?.signal !== undefined;
+    return async (effect, options) => {
+      const run =
+        (interruptOnRetire ?? options?.signal !== undefined) ? linked : runner;
 
-          if (!shouldInterruptOnRetire) {
-            return await runner(
-              effect,
-              options?.signal === undefined
-                ? undefined
-                : { signal: options.signal }
-            );
-          }
-
-          return await linked(effect, options);
-        },
+      return track(
+        async () => run(effect, options),
         undefined,
-        failedExitCause
+        readExitFailure
       );
+    };
   };
 
   const trackQuery = async <Data>({
@@ -274,60 +275,42 @@ export const acquireQueryOwner = async <A>(
 
   const leafOwner: LeafOwner = { token: ownerToken, wrapRunner, wrapExecution };
 
+  const isAlreadyTracked = (token: symbol | undefined) => {
+    if (token !== undefined && token !== ownerToken) {
+      throw new Error("Utility node is already tracked by another query owner");
+    }
+
+    return token !== undefined;
+  };
+
   const trackNode = (node: RuntimeUtilityNode): RuntimeUtilityNode => {
-    const existingOwner = trackedOwners.get(node);
-
-    if (existingOwner !== undefined) {
-      if (existingOwner !== ownerToken) {
-        throw new Error(
-          "Utility node is already tracked by another query owner"
-        );
-      }
-
+    if (isAlreadyTracked(trackedOwners.get(node))) {
       return node;
     }
 
     const recipe = readLeafRecipe(node);
 
     if (recipe !== undefined) {
-      if (recipe.owner === undefined) {
-        return materializeLeaf({ ...recipe, owner: leafOwner });
-      }
-
-      if (recipe.owner.token !== ownerToken) {
-        throw new Error(
-          "Utility node is already tracked by another query owner"
-        );
-      }
-
-      return node;
+      return isAlreadyTracked(recipe.owner?.token)
+        ? node
+        : materializeLeaf({ ...recipe, owner: leafOwner });
     }
 
-    const frozen = mapUtilityChildren(node, trackNode, (slot) => {
-      if (slot.ownerToken === undefined) {
-        return { materialize: () => trackNode(slot.materialize()), ownerToken };
-      }
+    const tracked = mapUtilityChildren(node, trackNode, (slot) =>
+      isAlreadyTracked(slot.ownerToken)
+        ? slot
+        : { materialize: () => trackNode(slot.materialize()), ownerToken }
+    );
 
-      if (slot.ownerToken !== ownerToken) {
-        throw new Error(
-          "Utility node is already tracked by another query owner"
-        );
-      }
-
-      return slot;
-    });
-
-    if (frozen === undefined) {
+    if (tracked === undefined) {
       throw new TypeError("Expected a generated utility leaf");
     }
 
-    if (frozen === node) {
-      return node;
+    if (tracked !== node) {
+      trackedOwners.set(tracked, ownerToken);
     }
 
-    trackedOwners.set(frozen, ownerToken);
-
-    return frozen;
+    return tracked;
   };
 
   function trackUtils<Node extends UtilityNode>(node: Node): Node;
@@ -339,52 +322,48 @@ export const acquireQueryOwner = async <A>(
     return trackNode(node);
   }
 
-  // oxlint-disable-next-line typescript/promise-function-async
-  const dispose = () => {
-    if (disposal !== undefined) {
-      return disposal;
-    }
-
+  const retire = async () => {
     active = false;
     const draining = drainAcceptedWork([...pending]);
-    disposal = (async () => {
-      await Promise.resolve();
-      const failures: unknown[] = [];
-      retiring.abort();
+    await Promise.resolve();
+    const failures: unknown[] = [];
+    retiring.abort();
 
+    try {
+      await queryClient.cancelQueries();
+    } catch (error) {
+      failures.push(error);
+    }
+
+    failures.push(...(await draining));
+
+    try {
+      queryClient.clear();
+    } catch (error) {
+      failures.push(error);
+    }
+
+    for (
+      let release = releases.pop();
+      release !== undefined;
+      release = releases.pop()
+    ) {
       try {
-        await queryClient.cancelQueries();
+        // oxlint-disable-next-line eslint/no-await-in-loop
+        await release();
       } catch (error) {
         failures.push(error);
       }
+    }
 
-      failures.push(...(await draining));
+    if (failures.length > 0) {
+      throw new AggregateError(failures, "Query owner disposal failed");
+    }
+  };
 
-      try {
-        queryClient.clear();
-      } catch (error) {
-        failures.push(error);
-      }
-
-      while (releases.length > 0) {
-        const release = releases.pop();
-
-        if (release === undefined) {
-          break;
-        }
-
-        try {
-          // oxlint-disable-next-line eslint/no-await-in-loop
-          await release();
-        } catch (error) {
-          failures.push(error);
-        }
-      }
-
-      if (failures.length > 0) {
-        throw new AggregateError(failures, "Query owner disposal failed");
-      }
-    })();
+  // oxlint-disable-next-line typescript/promise-function-async
+  const dispose = () => {
+    disposal ??= retire();
 
     return disposal;
   };

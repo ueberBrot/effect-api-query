@@ -12,7 +12,6 @@ export interface SourceComment {
 }
 
 export interface NoCommentsOptions {
-  readonly publicApiPrefixes?: readonly string[];
   readonly ratchet?: Readonly<Record<string, number>>;
 }
 
@@ -60,11 +59,6 @@ const isJsDocComment = (comment: SourceComment): boolean =>
 const normalizeRelativePath = (cwd: string, filename: string): string =>
   path.relative(cwd, filename).split(path.sep).join("/");
 
-const isPublicApiFile = (
-  relativePath: string,
-  prefixes: readonly string[]
-): boolean => prefixes.some((prefix) => relativePath.startsWith(prefix));
-
 const noCommentsRule = {
   meta: {
     type: "problem",
@@ -76,10 +70,6 @@ const noCommentsRule = {
       {
         type: "object",
         properties: {
-          publicApiPrefixes: {
-            type: "array",
-            items: { type: "string" },
-          },
           ratchet: {
             type: "object",
             additionalProperties: {
@@ -93,11 +83,9 @@ const noCommentsRule = {
     ],
   },
   create(context: RuleContext) {
-    const options = context.options[0] ?? {};
-    const publicApiPrefixes = options.publicApiPrefixes ?? ["src/"];
-    const ratchet = options.ratchet ?? {};
+    const ratchet = context.options[0]?.ratchet ?? {};
     const relativePath = normalizeRelativePath(context.cwd, context.filename);
-    const allowJsDoc = isPublicApiFile(relativePath, publicApiPrefixes);
+    const allowJsDoc = relativePath.startsWith("src/");
 
     const allowedCount = Object.hasOwn(ratchet, relativePath)
       ? (ratchet[relativePath] ?? 0)
@@ -105,19 +93,13 @@ const noCommentsRule = {
 
     return {
       Program(node: ProgramNode) {
-        const comments = context.sourceCode.getAllComments();
-
-        const disallowed = comments.filter((comment) => {
-          if (allowJsDoc && isJsDocComment(comment)) {
-            return false;
-          }
-
-          if (isDirectiveComment(comment)) {
-            return false;
-          }
-
-          return true;
-        });
+        const disallowed = context.sourceCode
+          .getAllComments()
+          .filter(
+            (comment) =>
+              !(allowJsDoc && isJsDocComment(comment)) &&
+              !isDirectiveComment(comment)
+          );
 
         if (disallowed.length > allowedCount) {
           for (const comment of disallowed.slice(allowedCount)) {

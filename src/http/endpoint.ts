@@ -111,27 +111,20 @@ const isStreamSchema = (
 ): schema is HttpApiSchema.StreamSchema =>
   Predicate.hasProperty(schema, "~effect/http-api/HttpApiSchema/Stream");
 
-export type QueryableHttpEndpoint =
-  | {
-      readonly kind: "Unary";
-      readonly payloads: readonly Schema.Top[];
-      readonly payloadEncoding:
-        | HttpApiSchema.PayloadEncoding["_tag"]
-        | undefined;
-      readonly successes: readonly Schema.Top[];
-    }
+export type QueryableHttpEndpoint = {
+  readonly payloads: readonly Schema.Top[];
+  readonly payloadEncoding: HttpApiSchema.PayloadEncoding["_tag"] | undefined;
+} & (
+  | { readonly kind: "Unary"; readonly successes: readonly Schema.Top[] }
   | {
       readonly kind: "Streaming";
-      readonly payloads: readonly Schema.Top[];
-      readonly payloadEncoding:
-        | HttpApiSchema.PayloadEncoding["_tag"]
-        | undefined;
       readonly stream: Extract<
         HttpApiSchema.StreamSchema,
         { readonly _tag: "StreamSse" | "StreamNdjson" }
       >;
       readonly headers: Schema.Top | undefined;
-    };
+    }
+);
 
 export const classifyHttpEndpoint = (
   endpoint: HttpApiEndpoint.Top
