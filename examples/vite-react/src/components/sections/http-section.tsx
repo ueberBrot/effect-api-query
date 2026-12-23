@@ -1,12 +1,9 @@
-import { directoryLimits } from "@effect-api-query/contracts";
 import type { User } from "@effect-api-query/contracts";
 import { ActionButton } from "@effect-api-query/shared/ui/action-button.tsx";
+import { DiagnosticControls } from "@effect-api-query/shared/ui/diagnostic-controls.tsx";
 import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
+import { HttpCreateUserForm } from "@effect-api-query/shared/ui/http-create-user-form.tsx";
 import { HttpUserPages } from "@effect-api-query/shared/ui/http-user-pages.tsx";
-import {
-  describeSlowQueryCancellation,
-  useSlowQueryCancellation,
-} from "@effect-api-query/shared/use-slow-query-cancellation.ts";
 import {
   skipToken,
   useInfiniteQuery,
@@ -15,7 +12,6 @@ import {
 } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
-import type { SubmitEvent } from "react";
 
 import type { ViteReactApplication } from "../../lib/application.ts";
 
@@ -100,7 +96,6 @@ const HttpDirectory = ({
                   }
                 );
               }}
-              type="button"
               variant="danger"
             >
               Delete
@@ -113,7 +108,6 @@ const HttpDirectory = ({
           onClick={() => {
             void readCache();
           }}
-          type="button"
           variant="secondary"
         >
           Read cached HTTP directory
@@ -122,7 +116,6 @@ const HttpDirectory = ({
           onClick={() => {
             void refresh();
           }}
-          type="button"
           variant="secondary"
         >
           Invalidate HTTP user queries
@@ -215,38 +208,8 @@ export const HttpSection = ({
     })
   );
 
-  const [name, setName] = useState("");
-  const [locale, setLocale] = useState("");
   const createUser = useMutation(userWrites.httpCreate());
   const failure = useMutation(httpQuery.diagnostics.fail.mutationOptions());
-  const slowQuery = useSlowQueryCancellation(application, "http");
-  const slowMessage = describeSlowQueryCancellation(slowQuery.state);
-
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const userName = name.trim();
-
-    if (userName.length === 0) {
-      return;
-    }
-
-    const userLocale = locale.trim();
-
-    const payload =
-      userLocale === ""
-        ? { name: userName }
-        : { name: userName, locale: userLocale };
-
-    createUser.mutate(
-      { payload },
-      {
-        onSuccess: () => {
-          setName("");
-          setLocale("");
-        },
-      }
-    );
-  };
 
   return (
     <section
@@ -254,7 +217,7 @@ export const HttpSection = ({
       className="border-border bg-card shadow-shadow/40 space-y-5 border p-6 shadow-2xl md:col-span-2"
     >
       <h2 className="display-heading text-foreground text-3xl font-bold">
-        The same directory over HTTP
+        User directory over HTTP
       </h2>
       <p className="text-muted-foreground max-w-3xl leading-7">
         HTTP and RPC share the server directory. Each adapter has its own cache;
@@ -269,38 +232,7 @@ export const HttpSection = ({
         />
         <div className="border-border bg-background space-y-4 border p-5">
           <h3 className="text-xl font-bold">HTTP request inputs</h3>
-          <form className="grid gap-3" onSubmit={submit}>
-            <label className="grid gap-1">
-              HTTP name
-              <input
-                className="border-border-strong bg-muted border p-2"
-                maxLength={directoryLimits.nameLength}
-                required
-                value={name}
-                onChange={(event) => {
-                  setName(event.currentTarget.value);
-                }}
-              />
-            </label>
-            <label className="grid gap-1">
-              HTTP locale (optional)
-              <input
-                className="border-border-strong bg-muted border p-2"
-                maxLength={directoryLimits.localeLength}
-                value={locale}
-                onChange={(event) => {
-                  setLocale(event.currentTarget.value);
-                }}
-              />
-            </label>
-            <ActionButton disabled={createUser.isPending} type="submit">
-              Add HTTP user
-            </ActionButton>
-          </form>
-          {createUser.data === undefined ? null : (
-            <p>HTTP added {createUser.data.name}</p>
-          )}
-          <EffectErrorDetails error={createUser.error} />
+          <HttpCreateUserForm createUser={createUser} />
           <label className="grid gap-1">
             HTTP user details
             <select
@@ -343,42 +275,11 @@ export const HttpSection = ({
             Cancel the browser request, then read the server&apos;s interruption
             count.
           </p>
-          <div className="flex flex-wrap gap-3">
-            <ActionButton
-              onClick={() => {
-                failure.mutate();
-              }}
-              type="button"
-              variant="danger"
-            >
-              Trigger HTTP declared failure
-            </ActionButton>
-            <ActionButton
-              disabled={!slowQuery.canStart}
-              onClick={() => {
-                void slowQuery.start();
-              }}
-              type="button"
-              variant="secondary"
-            >
-              Start slow HTTP query
-            </ActionButton>
-            <ActionButton
-              disabled={!slowQuery.canCancel}
-              onClick={() => {
-                void slowQuery.cancel();
-              }}
-              type="button"
-              variant="secondary"
-            >
-              Cancel HTTP query
-            </ActionButton>
-          </div>
-          <EffectErrorDetails error={failure.error} />
-          {slowQuery.state._tag === "Failed" ? (
-            <EffectErrorDetails error={slowQuery.state.error} />
-          ) : null}
-          {slowMessage === undefined ? null : <p>HTTP: {slowMessage}</p>}
+          <DiagnosticControls
+            application={application}
+            failure={failure}
+            transport="http"
+          />
         </div>
       </div>
     </section>

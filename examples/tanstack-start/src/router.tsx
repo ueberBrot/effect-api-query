@@ -36,18 +36,6 @@ export type CreateTanStackStartRouterOptions = RouterOptions &
     | { readonly application?: never; readonly rpcUrl: string }
   );
 
-const registerBrowserDisposal = (
-  application: TanStackStartApplication
-): void => {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  onPermanentPageHide(() => {
-    void reportCleanupFailure(application.dispose());
-  });
-};
-
 export const createTanStackStartRouter = async (
   options: CreateTanStackStartRouterOptions
 ) => {
@@ -61,13 +49,9 @@ export const createTanStackStartRouter = async (
     options.application ??
     (await startTanStackStartApplication({ rpcUrl: options.rpcUrl }));
 
-  const navigation: {
-    -readonly [Key in keyof RouterOptions]: RouterOptions[Key];
-  } = {};
-
-  if (history !== undefined) {
-    navigation.history = history;
-  }
+  const dispose = () => {
+    void reportCleanupFailure(application.dispose());
+  };
 
   const router = createRouter({
     context: { ...application, isServer },
@@ -77,7 +61,7 @@ export const createTanStackStartRouter = async (
     defaultPendingMs: 150,
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
-    ...navigation,
+    ...(history && { history }),
     isServer,
     routeTree,
     scrollRestoration,
@@ -91,14 +75,12 @@ export const createTanStackStartRouter = async (
       onServerSsrAttach: [
         ...(router.serverSsrLifecycle?.onServerSsrAttach ?? []),
         (serverSsr) => {
-          serverSsr.onCleanup(() => {
-            void reportCleanupFailure(application.dispose());
-          });
+          serverSsr.onCleanup(dispose);
         },
       ],
     };
-  } else {
-    registerBrowserDisposal(application);
+  } else if (typeof window !== "undefined") {
+    onPermanentPageHide(dispose);
   }
 
   return router;

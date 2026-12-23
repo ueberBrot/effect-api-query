@@ -26,7 +26,6 @@ export const PagedUserDeleteButton = ({
       onClick={() => {
         onDelete(user);
       }}
-      type="button"
       variant="danger"
     >
       Delete

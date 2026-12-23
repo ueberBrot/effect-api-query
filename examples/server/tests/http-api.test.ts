@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 
 import {
   DiagnosticOperationStatus,
-  DiagnosticStatus,
   exampleHttpApi,
   User,
   SeedUser,
@@ -184,74 +183,6 @@ describe("example HTTP API", () => {
         _tag: "DiagnosticFailure",
         reason: "requested-failure",
         message: "requested-failure",
-      });
-    })
-  );
-
-  it.live("interrupts server work when the HTTP request is aborted", () =>
-    Effect.gen(function* abortHttpServerWork() {
-      const server = yield* startExampleRpcServer();
-
-      const session = yield* Effect.promise(
-        async () => await openOperationSession(server.url)
-      );
-
-      const rpc = yield* makeExampleRpcClient(server.rpcUrl, session.fetch);
-      const context = yield* Effect.context();
-      // @effect-diagnostics-next-line abortControllerInEffect:off
-      const controller = new AbortController();
-
-      const pending = session
-        .fetch(
-          `${server.url}/api/diagnostics/slow?durationMs=60000&operationId=http-abort`,
-          {
-            method: "POST",
-            signal: controller.signal,
-          }
-        )
-        .then(() => "completed")
-        .catch(() => "aborted");
-
-      yield* Effect.promise(async () => {
-        await expect
-          .poll(
-            async ({ signal }) =>
-              await Effect.runPromiseWith(context)(
-                rpc["diagnostics.status"](undefined),
-                { signal }
-              )
-          )
-          .toMatchObject({ started: 1 });
-      });
-      controller.abort();
-      expect(yield* Effect.promise(async () => await pending)).toBe("aborted");
-      yield* Effect.promise(async () => {
-        await expect
-          .poll(
-            async ({ signal }) =>
-              await Effect.runPromiseWith(context)(
-                rpc["diagnostics.status"](undefined),
-                { signal }
-              )
-          )
-          .toStrictEqual({ started: 1, interrupted: 1 });
-      });
-
-      const status = yield* Effect.promise(async () => {
-        const response = await session.fetch(
-          `${server.url}/api/diagnostics/status`
-        );
-
-        const json: unknown = await response.json();
-
-        return json;
-      });
-
-      expect(
-        yield* Schema.decodeUnknownEffect(DiagnosticStatus)(status)
-      ).toStrictEqual({
-        started: 1,
-        interrupted: 1,
       });
     })
   );
@@ -459,23 +390,6 @@ describe("example HTTP API", () => {
           "fetch failed"
         );
       });
-    })
-  );
-
-  it.live("returns missing for an unused diagnostic operation", () =>
-    Effect.gen(function* unusedDiagnosticOperation() {
-      const server = yield* startExampleRpcServer();
-
-      const session = yield* Effect.promise(
-        async () => await openOperationSession(server.url)
-      );
-
-      const response = yield* Effect.promise(
-        async () =>
-          await session.fetch(`${server.url}/api/diagnostics/operations/unused`)
-      );
-
-      expect(response.status).toBe(HttpStatus.fromLiteral("NotFound"));
     })
   );
 

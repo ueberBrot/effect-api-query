@@ -283,8 +283,12 @@ describe("existing Vite application owner handoff", () => {
           application.httpQuery.users.list.queryOptions()
         )
       ).rejects.toThrow("Query owner is retired");
-      await Effect.runPromise(Effect.sleep("25 millis"));
-      expect(disposed).toBe(false);
+      expect({
+        disposed,
+        cached: application.queryClient.getQueryState(
+          application.httpQuery.users.list.metadataKey()
+        )?.fetchStatus,
+      }).toStrictEqual({ disposed: false, cached: "idle" });
       await Effect.runPromise(Deferred.succeed(release, true));
       await inFlight;
       await disposal;

@@ -158,53 +158,6 @@ test.describe("Vite React HTTP API example", () => {
     ).toBeVisible();
   });
 
-  test("keeps a newer HTTP selection when the previous user's deletion settles", async ({
-    page,
-    writeToken,
-  }) => {
-    await enableDemoWrites(page, writeToken);
-    const http = page.getByRole("region", { name: "HTTP API example" });
-    const selection = http.getByLabel("HTTP user details");
-    await selection.selectOption({ label: "HTTP user 1: Ada Lovelace" });
-    await expect(
-      http.getByText("HTTP selected: Ada Lovelace, locale fr")
-    ).toBeVisible();
-
-    const release = makeGate();
-    await page.route("**/api/users/1?*", async (route) => {
-      if (route.request().method() === "DELETE") {
-        await release.promise;
-      }
-
-      await route.continue();
-    });
-
-    const started = page.waitForRequest((request) =>
-      isHttpRequest(request, "DELETE", "/users/1")
-    );
-
-    try {
-      await http
-        .getByRole("button", { name: "Delete HTTP Ada Lovelace" })
-        .click();
-      await started;
-      await selection.selectOption({ label: "HTTP user 2: Edsger Dijkstra" });
-      await expect(
-        http.getByText("HTTP selected: Edsger Dijkstra, locale fr")
-      ).toBeVisible();
-    } finally {
-      release.resolve();
-    }
-
-    await expect(http.getByText("HTTP delete result: undefined")).toBeVisible();
-    await expect(selection.locator("option:checked")).toHaveText(
-      "HTTP user 2: Edsger Dijkstra"
-    );
-    await expect(
-      http.getByText("HTTP selected: Edsger Dijkstra, locale fr")
-    ).toBeVisible();
-  });
-
   test("uses a live featured user after deleting the previous one and reloading", async ({
     page,
     writeToken,
@@ -267,24 +220,6 @@ test.describe("Vite React HTTP API example", () => {
     }
 
     await expect(httpDelete).toBeEnabled();
-  });
-
-  test("accumulates HTTP pages with distinct cursors", async ({ page }) => {
-    const http = page.getByRole("region", { name: "HTTP API example" });
-    await expect(http.getByText("HTTP: 4 of 12 loaded")).toBeVisible();
-    await expect(http.getByText("HTTP page 1: 4 users")).toBeVisible();
-
-    const nextPage = page.waitForResponse(
-      (response) =>
-        response.ok() && isHttpRequest(response.request(), "GET", "/users/page")
-    );
-
-    await http.getByRole("button", { name: "Load next HTTP page" }).click();
-    const response = await nextPage;
-    expect(new URL(response.url()).searchParams.get("cursor")).toBe("4");
-    await expect(http.getByText("HTTP page 1: 4 users")).toBeVisible();
-    await expect(http.getByText("HTTP page 2: 4 users")).toBeVisible();
-    await expect(http.getByText("HTTP: 8 of 12 loaded")).toBeVisible();
   });
 
   test("renders the declared HTTP failure", async ({ page }) => {

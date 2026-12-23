@@ -2,6 +2,7 @@
 
 import { CommandStatus } from "@effect-api-query/contracts";
 import { QueryClientProvider } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, within } from "@testing-library/react";
 import * as Effect from "effect/Effect";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -9,10 +10,23 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { makeControlledUserWrites } from "../../../tests/fixtures/optimistic-users.ts";
 import { CommandsSection } from "../src/components/sections/commands-section.tsx";
 
+const fakePollingTimers = () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+};
+
+const expectPollingStopped = (queryClient: QueryClient) => {
+  vi.advanceTimersByTime(1000);
+  expect(queryClient.isFetching()).toBe(0);
+};
+
 describe("Cancellable command recovery", () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
 
   it("stops polling a rejected command and retries with its original operation ID", async () => {
+    fakePollingTimers();
     const starts: string[] = [];
     let command: CommandStatus | null = null;
 
@@ -71,9 +85,7 @@ describe("Cancellable command recovery", () => {
           )
         ).toMatchObject({ status: "success", data: null, fetchStatus: "idle" });
       });
-      const reads = readStatus.mock.calls.length;
-      await Effect.runPromise(Effect.sleep("250 millis"));
-      expect(readStatus).toHaveBeenCalledTimes(reads);
+      expectPollingStopped(fixture.application.queryClient);
       fireEvent.click(first.getByRole("button", { name: "Start command" }));
       await expect(
         first.findByText("Server state: completed")
@@ -158,6 +170,8 @@ describe("Cancellable command recovery", () => {
   });
 
   it("stops polling a command missing from the renewed session", async () => {
+    fakePollingTimers();
+
     const readStatus = vi.fn<() => Effect.Effect<never, "operation-not-found">>(
       () => Effect.fail("operation-not-found")
     );
@@ -183,9 +197,7 @@ describe("Cancellable command recovery", () => {
       ).resolves.toBeDefined();
       const alert = await first.findByRole("alert");
       expect(alert.textContent).toContain("commands.status");
-      const reads = readStatus.mock.calls.length;
-      await Effect.runPromise(Effect.sleep("250 millis"));
-      expect(readStatus).toHaveBeenCalledTimes(reads);
+      expectPollingStopped(fixture.application.queryClient);
     } finally {
       cleanup();
       await fixture.application.dispose();

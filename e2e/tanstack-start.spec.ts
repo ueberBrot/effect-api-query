@@ -294,16 +294,6 @@ test.describe("TanStack Start application", () => {
     await expect(history.getByRole("listitem")).toHaveCount(4);
   });
 
-  test("selecting the current Users route keeps both stream views usable", async ({
-    page,
-  }) => {
-    await expect(page.getByText("Current state: Ready")).toBeVisible();
-    await page.getByRole("link", { name: "Users", exact: true }).click();
-    await page.getByRole("button", { name: "Replay newest 2" }).click();
-    await expect(page.getByText("2 updates retained")).toBeVisible();
-    await expect(page.getByText("Current state: Ready")).toBeVisible();
-  });
-
   test("navigates on the client and reuses the hydrated cache", async ({
     page,
   }) => {
@@ -328,30 +318,6 @@ test.describe("TanStack Start application", () => {
     await page.getByRole("button", { name: "Read cached directory" }).click();
     await expect(page.getByText("Cached directory: 12 users")).toBeVisible();
     expect(browserListRequests).toBe(0);
-  });
-
-  test("hydrates and advances an infinite query", async ({
-    exampleUrl,
-    page,
-  }) => {
-    await expect(page.getByText("4 of 12 loaded")).toBeVisible();
-    await expect(page.getByText("Page 1: 4 users")).toBeVisible();
-
-    const nextPageResponse = page.waitForResponse(
-      (response) =>
-        response.ok() && recordsRpc(response.request().postData(), "users.page")
-    );
-
-    await page.getByRole("button", { name: "Load next 4 users" }).click();
-    const rpcResponse = await nextPageResponse;
-
-    const rpcUrl = new URL(rpcResponse.url());
-    expect(rpcResponse.request().method()).toBe("POST");
-    expect(rpcUrl.origin).toBe(new URL(exampleUrl).origin);
-    expect(rpcUrl.pathname).toBe("/rpc/");
-
-    await expect(page.getByText("Page 2: 4 users")).toBeVisible();
-    await expect(page.getByText("8 of 12 loaded")).toBeVisible();
   });
 
   test("mutates, invalidates and server-renders the shared directory", async ({

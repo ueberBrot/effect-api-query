@@ -1,8 +1,4 @@
 import { startExampleRpcServer } from "@effect-api-query/server";
-import type {
-  RunningExampleRpcServer,
-  StartExampleRpcServerOptions,
-} from "@effect-api-query/server";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as Effect from "effect/Effect";
 import * as Logger from "effect/Logger";
@@ -14,7 +10,7 @@ const serverOptions = {
     .filter((origin) => origin !== ""),
   port: 3001,
   writeToken: process.env["EXAMPLE_WRITE_TOKEN"],
-} satisfies StartExampleRpcServerOptions;
+};
 
 const developmentLogger = Logger.layer([
   Logger.consolePretty(),
@@ -23,8 +19,7 @@ const developmentLogger = Logger.layer([
 
 const program = Effect.scoped(
   Effect.gen(function* () {
-    const server: RunningExampleRpcServer =
-      yield* startExampleRpcServer(serverOptions);
+    const server = yield* startExampleRpcServer(serverOptions);
 
     yield* Effect.logInfo(`Example RPC server ready at ${server.rpcUrl}`);
 

@@ -123,6 +123,7 @@ export const DocumentExample = ({
 }) => {
   const { http, queryClient } = application;
   const document = useQuery(http.documents.read.metadataOptions());
+  const etag = document.data?.headers["etag"];
 
   return (
     <section className="grid gap-4">
@@ -135,14 +136,14 @@ export const DocumentExample = ({
       ) : (
         <>
           <p>HTTP status: {String(document.data.status)}</p>
-          <p>ETag: {document.data.headers["etag"]}</p>
-          {document.data.headers["etag"] === undefined ? (
+          <p>ETag: {etag}</p>
+          {etag === undefined ? (
             <p role="alert">The server supplied no ETag.</p>
           ) : (
             <DocumentEditor
               application={application}
               document={document.data.data}
-              etag={document.data.headers["etag"]}
+              etag={etag}
             />
           )}
         </>
@@ -169,6 +170,7 @@ export const MinimalExample = ({
   readonly application: HttpWorkflows;
 }) => {
   const document = useQuery(application.http.documents.read.metadataOptions());
+  const etag = document.data?.headers["etag"];
 
   const mutation = useMutation(
     application.http.documents.write.mutationOptions({
@@ -188,21 +190,16 @@ export const MinimalExample = ({
   return (
     <section className="grid gap-4">
       <p>
-        One ready HTTP client, one QueryClient, generated options, and a native
-        provider. The application drains accepted work before disposing the
-        runtime.
+        Read the document, write a new title, and seed the query from the
+        mutation response.
       </p>
       <p>Current title: {document.data?.data.title ?? "Loading…"}</p>
       <ActionButton
-        disabled={
-          document.data?.headers["etag"] === undefined || mutation.isPending
-        }
+        disabled={etag === undefined || mutation.isPending}
         onClick={() => {
-          if (document.data?.headers["etag"] !== undefined) {
+          if (etag !== undefined) {
             mutation.mutate({
-              headers: {
-                "if-match": document.data.headers["etag"],
-              },
+              headers: { "if-match": etag },
               payload: { title: "My first typed write" },
             });
           }

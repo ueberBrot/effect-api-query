@@ -1,6 +1,8 @@
 import { ActionButton } from "@effect-api-query/shared/ui/action-button.tsx";
 import { ConditionalUserQuery } from "@effect-api-query/shared/ui/conditional-user-query.tsx";
 import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
+import { RpcUserPages } from "@effect-api-query/shared/ui/rpc-user-pages.tsx";
+import { StreamHistory } from "@effect-api-query/shared/ui/stream-history.tsx";
 import {
   noop,
   useInfiniteQuery,
@@ -71,27 +73,6 @@ const UsersPage = () => {
 
   const liveDiagnostic = useSuspenseQuery(liveDiagnosticOptions(rpcQuery));
   const userPages = useInfiniteQuery(userPagesOptions(rpcQuery));
-
-  const loaded =
-    userPages.data?.pages.reduce(
-      (count, page) => count + page.users.length,
-      0
-    ) ?? 0;
-
-  const totalUsers = userPages.data?.pages[0]?.total ?? 0;
-  const pageCount = userPages.data?.pages.length ?? 0;
-  const remainingUsers = Math.max(0, totalUsers - loaded);
-  const nextPageSize = Math.min(PAGE_SIZE, remainingUsers);
-  let nextPageLabel = "All users loaded";
-
-  if (userPages.hasNextPage) {
-    nextPageLabel = `Load next ${String(nextPageSize)} users`;
-  }
-
-  if (userPages.isFetchingNextPage) {
-    nextPageLabel = "Loading next page…";
-  }
-
   const [message, setMessage] = useState<string>();
 
   const addGrace = useMutation(
@@ -111,7 +92,7 @@ const UsersPage = () => {
 
   return (
     <PageLayout
-      description="See how one cache holds a directory preview, a growing list of pages, a stream history, and the latest live value."
+      description="One cache holds a directory preview, infinite pages, a stream history, and a live value."
       title="Compare full queries, pages, and streams"
     >
       <div className="mt-8 grid gap-5 xl:grid-cols-2">
@@ -151,7 +132,6 @@ const UsersPage = () => {
               onClick={() => {
                 addGrace.mutate({ name: "Grace Hopper" });
               }}
-              type="button"
             >
               Add Grace Hopper
             </ActionButton>
@@ -166,52 +146,17 @@ const UsersPage = () => {
         </Panel>
 
         <Panel title="Infinite query: four users at a time">
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-muted-foreground max-w-xl text-sm leading-6">
-              Each bordered block is one RPC response. A click appends the next
-              page without replacing the pages already in the cache.
-            </p>
-            <span className="border-brand-800 bg-brand-950/80 text-brand-200 border px-3 py-1 text-sm font-bold">
-              {String(loaded)} of {String(totalUsers)} loaded
-            </span>
-          </div>
-          <ol className="mt-4 grid gap-3 p-0">
-            {userPages.data?.pages.map((page, pageIndex) => (
-              <li
-                className="border-border bg-background list-none border p-4"
-                key={userPages.data.pageParams[pageIndex]}
-              >
-                <p className="display-heading text-brand-300 text-sm font-bold">
-                  Page {String(pageIndex + 1)}: {String(page.users.length)}{" "}
-                  users
+          <div className="mt-3">
+            <RpcUserPages
+              heading={
+                <p className="text-muted-foreground max-w-xl text-sm leading-6">
+                  Each bordered block is one RPC response. Loading more appends
+                  the next page.
                 </p>
-                <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {page.users.map((user, userIndex) => (
-                    <li
-                      className="border-brand-800 bg-muted/80 text-text-secondary border-l-2 px-3 py-2 text-sm"
-                      key={user.id}
-                    >
-                      <strong>{`#${String(pageIndex * PAGE_SIZE + userIndex + 1)} ${user.name}`}</strong>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ol>
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <ActionButton
-              disabled={!userPages.hasNextPage || userPages.isFetchingNextPage}
-              onClick={() => {
-                void userPages.fetchNextPage();
-              }}
-              type="button"
-            >
-              {nextPageLabel}
-            </ActionButton>
-            <span className="text-muted-foreground text-sm font-medium">
-              {String(pageCount)} {pageCount === 1 ? "page" : "pages"} in the
-              cache
-            </span>
+              }
+              pages={userPages}
+              pageSize={PAGE_SIZE}
+            />
           </div>
         </Panel>
 
@@ -221,67 +166,22 @@ const UsersPage = () => {
 
         <section className="border-border border-l-brand-600 bg-brand-950/10 shadow-shadow/40 border border-l-2 p-6 shadow-2xl xl:col-span-2">
           <h2 className="display-heading text-foreground text-2xl font-black">
-            One stream, two cache models
+            Stream history and live state
           </h2>
           <p className="text-muted-foreground mt-3 max-w-3xl text-sm leading-6">
-            The server emits four states over time. Keep the full timeline or
-            replay with room for only the newest two updates. The live query
-            shows only the newest state.
+            The server emits four states over time. Replay the stream with its
+            full history or only the newest two updates. The live query shows
+            the latest state.
           </p>
           <div className="mt-5 grid gap-4 md:grid-cols-2">
-            <section
-              aria-label="Accumulated stream history"
-              className="border-border bg-background border p-5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="display-heading text-brand-300 text-sm font-bold">
-                  Accumulated stream:{" "}
-                  {boundedHistory ? "newest 2 updates" : "keeps history"}
-                </p>
-                <span className="border-brand-900 bg-brand-950/80 text-brand-200 border px-3 py-1 text-xs font-bold">
-                  {String(diagnostics.data.length)}{" "}
-                  {diagnostics.data.length === 1 ? "update" : "updates"}{" "}
-                  retained
-                </span>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <ActionButton
-                  disabled={diagnostics.isFetching}
-                  onClick={() => {
-                    void replayStream(false);
-                  }}
-                  type="button"
-                  variant="secondary"
-                >
-                  Replay full history
-                </ActionButton>
-                <ActionButton
-                  disabled={diagnostics.isFetching}
-                  onClick={() => {
-                    void replayStream(true);
-                  }}
-                  type="button"
-                  variant="secondary"
-                >
-                  Replay newest 2
-                </ActionButton>
-              </div>
-              <p className="text-muted-foreground mt-3 text-sm">
-                {boundedHistory
-                  ? "Older updates are discarded as new ones arrive."
-                  : "Every update is retained."}
-              </p>
-              <ol className="mt-4 grid gap-2">
-                {diagnostics.data.map((status, index) => (
-                  <li className="flex items-center gap-3 text-sm" key={status}>
-                    <span className="border-brand-900 bg-brand-950 text-brand-200 grid size-7 place-items-center border font-bold">
-                      {String(index + 1)}
-                    </span>
-                    <span>{status}</span>
-                  </li>
-                ))}
-              </ol>
-            </section>
+            <StreamHistory
+              bounded={boundedHistory}
+              isFetching={diagnostics.isFetching}
+              onReplay={(bounded) => {
+                void replayStream(bounded);
+              }}
+              updates={diagnostics.data}
+            />
             <div className="border-border bg-background border p-5">
               <p className="display-heading text-brand-300 text-sm font-bold">
                 Live query: latest only

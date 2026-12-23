@@ -51,13 +51,7 @@
 }
 
 @layer components {
-  .app-backdrop {
-    background: var(--app-black);
-  }
-
   .display-heading {
-    font-family:
-      "Avenir Next", Avenir, "Segoe UI Variable", "Segoe UI", sans-serif;
     text-wrap: balance;
   }
 }

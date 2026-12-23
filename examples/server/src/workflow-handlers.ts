@@ -9,6 +9,7 @@ import {
   uploadLimits,
   UploadPayload,
 } from "@effect-api-query/contracts";
+import type { FeedScenario } from "@effect-api-query/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
@@ -96,10 +97,7 @@ const updates = (after: number, scenario: "normal" | "gap", limit = 8) =>
     )
   );
 
-const feed = (
-  after: number,
-  scenario: "normal" | "disconnect" | "gap" | "expired"
-) => {
+const feed = (after: number, scenario: typeof FeedScenario.Type) => {
   if (scenario === "expired" && after > 0 && after < 5) {
     return Stream.fail(new ReplayExpired());
   }

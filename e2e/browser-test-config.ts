@@ -1,16 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
-import * as Config from "effect/Config";
-import * as ConfigProvider from "effect/ConfigProvider";
-import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 
-const ci = Option.getOrUndefined(
-  Effect.runSync(
-    Config.String("CI")
-      .pipe(Config.option)
-      .parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true }))
-  )
-);
+const ci = process.env["CI"];
 
 export const browserTestDefaults = defineConfig({
   expect: { timeout: 10_000 },

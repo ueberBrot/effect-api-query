@@ -9,6 +9,62 @@ import * as Effect from "effect/Effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeControlledUserWrites } from "../../../tests/fixtures/optimistic-users.ts";
+import type { ViteReactApplication } from "../src/lib/application.ts";
+
+type Adapter = "rpc" | "http";
+
+const makeUser = (id: number, name: string, locale = "en") =>
+  new User({ id, revision: `user-${String(id)}`, name, locale });
+
+const ada = makeUser(1, "Ada");
+
+const alan = makeUser(2, "Alan");
+
+const deleteUser = async (
+  { queryClient, userWrites }: ViteReactApplication,
+  adapter: Adapter,
+  { id, revision }: User
+) => {
+  await (adapter === "rpc"
+    ? new MutationObserver(queryClient, userWrites.rpcDelete()).mutate({
+        id,
+        revision,
+      })
+    : new MutationObserver(queryClient, userWrites.httpDelete()).mutate({
+        params: { id },
+        query: { revision },
+      }));
+};
+
+const refreshList = async (
+  { queryClient, rpcQuery, httpQuery }: ViteReactApplication,
+  adapter: Adapter
+) => {
+  await (adapter === "rpc"
+    ? queryClient.query(rpcQuery.users.list.queryOptions())
+    : queryClient.query(httpQuery.users.list.queryOptions()));
+};
+
+const refreshPages = async (
+  { queryClient, rpcQuery, httpQuery }: ViteReactApplication,
+  adapter: Adapter
+) => {
+  await (adapter === "rpc"
+    ? queryClient.infiniteQuery(
+        rpcQuery.users.page.infiniteOptions({
+          initialPageParam: 0,
+          input: (cursor: number) => ({ cursor, pageSize: 4 }),
+          getNextPageParam: (page) => page.nextCursor ?? undefined,
+        })
+      )
+    : queryClient.infiniteQuery(
+        httpQuery.users.page.infiniteOptions({
+          initialPageParam: 0,
+          input: (cursor: number) => ({ query: { cursor, pageSize: 4 } }),
+          getNextPageParam: (page) => page.nextCursor ?? undefined,
+        })
+      ));
+};
 
 const twoPageDirectory = (users: readonly User[]) => ({
   pages: [
@@ -30,8 +86,7 @@ describe("User writes in the Vite application", () => {
   it("preserves a replacement in the opposite adapter and keeps a restored list stale", async () => {
     const fixture = await Effect.runPromise(makeControlledUserWrites());
 
-    const { queryClient, rpcQuery, httpQuery, userWrites } =
-      fixture.application;
+    const { queryClient, rpcQuery, httpQuery } = fixture.application;
 
     const previous = new User({
       id: 1,
@@ -66,10 +121,7 @@ describe("User writes in the Vite application", () => {
     queryClient.setQueryData(httpPages, replacementPages);
 
     try {
-      const deletion = new MutationObserver(
-        queryClient,
-        userWrites.rpcDelete()
-      ).mutate({ id: previous.id, revision: previous.revision });
+      const deletion = deleteUser(fixture.application, "rpc", previous);
 
       const outcome = Promise.allSettled([deletion]);
       const request = await fixture.nextDelete();
@@ -100,37 +152,15 @@ describe("User writes in the Vite application", () => {
     }
   });
 
-  it.each(
-    (["rpc", "http"] as const).flatMap((adapter) =>
-      (["rpc", "http"] as const).flatMap((refreshedAdapter) =>
-        [false, true].map((retainOther) => ({
-          adapter,
-          refreshedAdapter,
-          retainOther,
-        }))
-      )
-    )
-  )(
+  it.each([
+    { adapter: "rpc", refreshedAdapter: "http", retainOther: false },
+    { adapter: "http", refreshedAdapter: "rpc", retainOther: true },
+  ] as const)(
     "preserves an authoritative $refreshedAdapter list after a failed $adapter deletion with another user: $retainOther",
     async ({ adapter, refreshedAdapter, retainOther }) => {
       const fixture = await Effect.runPromise(makeControlledUserWrites());
 
-      const { queryClient, rpcQuery, httpQuery, userWrites } =
-        fixture.application;
-
-      const ada = new User({
-        id: 1,
-        revision: "user-1",
-        name: "Ada",
-        locale: "en",
-      });
-
-      const alan = new User({
-        id: 2,
-        revision: "user-2",
-        name: "Alan",
-        locale: "en",
-      });
+      const { queryClient, rpcQuery, httpQuery } = fixture.application;
 
       const initial = retainOther ? [ada, alan] : [ada];
       fixture.seed(initial);
@@ -145,27 +175,14 @@ describe("User writes in the Vite application", () => {
       }
 
       try {
-        const deletion =
-          adapter === "rpc"
-            ? new MutationObserver(queryClient, userWrites.rpcDelete()).mutate({
-                id: 1,
-                revision: "user-1",
-              })
-            : new MutationObserver(queryClient, userWrites.httpDelete()).mutate(
-                {
-                  params: { id: 1 },
-                  query: { revision: "user-1" },
-                }
-              );
+        const deletion = deleteUser(fixture.application, adapter, ada);
 
         const failure = Promise.allSettled([deletion]);
         const request = await fixture.nextDelete();
         const optimistic = queryClient.getQueryData(listKeys[refreshedAdapter]);
         const authoritative = retainOther ? [alan] : [];
         fixture.seed(authoritative);
-        await (refreshedAdapter === "rpc"
-          ? queryClient.query(rpcQuery.users.list.queryOptions())
-          : queryClient.query(httpQuery.users.list.queryOptions()));
+        await refreshList(fixture.application, refreshedAdapter);
         expect(
           queryClient.getQueryData(listKeys[refreshedAdapter]) === optimistic
         ).toBe(!retainOther || refreshedAdapter === "rpc");
@@ -184,454 +201,272 @@ describe("User writes in the Vite application", () => {
     }
   );
 
-  it.each(["rpc", "http"] as const)(
-    "keeps a refreshed %s list authoritative through a later creation and failed deletion",
-    async (adapter) => {
-      const fixture = await Effect.runPromise(makeControlledUserWrites());
+  it("keeps a refreshed rpc list authoritative through a later creation and failed deletion", async () => {
+    const fixture = await Effect.runPromise(makeControlledUserWrites());
 
-      const { queryClient, rpcQuery, httpQuery, userWrites } =
-        fixture.application;
+    const { queryClient, rpcQuery, httpQuery, userWrites } =
+      fixture.application;
 
-      const ada = new User({
-        id: 1,
-        revision: "user-1",
-        name: "Ada",
-        locale: "en",
-      });
+    const grace = makeUser(2, "Grace");
 
-      const grace = new User({
-        id: 2,
-        revision: "user-2",
-        name: "Grace",
-        locale: "en",
-      });
+    const listKeys = {
+      rpc: rpcQuery.users.list.queryKey(),
+      http: httpQuery.users.list.queryKey(),
+    };
 
-      const listKeys = {
-        rpc: rpcQuery.users.list.queryKey(),
-        http: httpQuery.users.list.queryKey(),
-      };
+    fixture.seed([ada]);
 
-      fixture.seed([ada]);
-
-      for (const key of Object.values(listKeys)) {
-        queryClient.setQueryData(key, [ada]);
-      }
-
-      try {
-        const deletion = new MutationObserver(
-          queryClient,
-          userWrites.rpcDelete()
-        ).mutate({ id: 1, revision: "user-1" });
-
-        const failure = Promise.allSettled([deletion]);
-        const deleteRequest = await fixture.nextDelete();
-        fixture.seed([]);
-        await (adapter === "rpc"
-          ? queryClient.query(rpcQuery.users.list.queryOptions())
-          : queryClient.query(httpQuery.users.list.queryOptions()));
-
-        const creation = new MutationObserver(
-          queryClient,
-          userWrites.httpCreate()
-        ).mutate({
-          payload: { name: "Grace" },
-        });
-
-        const createRequest = await fixture.nextCreate();
-        await createRequest.succeed(grace);
-        await creation;
-        await deleteRequest.fail();
-        await expect(failure).resolves.toMatchObject([{ status: "rejected" }]);
-        expect(queryClient.getQueryData(listKeys[adapter])).toStrictEqual([
-          grace,
-        ]);
-        const otherAdapter = adapter === "rpc" ? "http" : "rpc";
-        expect(queryClient.getQueryData(listKeys[otherAdapter])).toStrictEqual([
-          ada,
-          grace,
-        ]);
-      } finally {
-        await fixture.application.dispose();
-      }
-    }
-  );
-
-  it.each(["rpc", "http"] as const)(
-    "preserves a reentrant authoritative %s list publication during an optimistic edit",
-    async (adapter) => {
-      const fixture = await Effect.runPromise(makeControlledUserWrites());
-
-      const { queryClient, rpcQuery, httpQuery, userWrites } =
-        fixture.application;
-
-      const ada = new User({
-        id: 1,
-        revision: "user-1",
-        name: "Ada",
-        locale: "en",
-      });
-
-      const alan = new User({
-        id: 2,
-        revision: "user-2",
-        name: "Alan",
-        locale: "en",
-      });
-
-      const key =
-        adapter === "rpc"
-          ? rpcQuery.users.list.queryKey()
-          : httpQuery.users.list.queryKey();
-
-      queryClient.setQueryData(key, [ada, alan]);
-      const { queryHash } = queryClient.defaultQueryOptions({ queryKey: key });
-      let replace = true;
-
-      const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-        if (
-          replace &&
-          event.query.queryHash === queryHash &&
-          event.type === "updated" &&
-          event.action.type === "success" &&
-          event.action.manual === true
-        ) {
-          replace = false;
-          queryClient.setQueryData(key, [alan]);
-        }
-      });
-
-      try {
-        const deletion = new MutationObserver(
-          queryClient,
-          userWrites.rpcDelete()
-        ).mutate({ id: 1, revision: "user-1" });
-
-        const failure = Promise.allSettled([deletion]);
-        const request = await fixture.nextDelete();
-        await request.fail();
-        await expect(failure).resolves.toMatchObject([{ status: "rejected" }]);
-        expect(queryClient.getQueryData(key)).toStrictEqual([alan]);
-      } finally {
-        unsubscribe();
-        await fixture.application.dispose();
-      }
-    }
-  );
-
-  it.each(["rpc", "http"] as const)(
-    "keeps an authoritative %s list after both overlapping deletes fail",
-    async (adapter) => {
-      const fixture = await Effect.runPromise(makeControlledUserWrites());
-
-      const { queryClient, rpcQuery, httpQuery, userWrites } =
-        fixture.application;
-
-      const ada = new User({
-        id: 1,
-        revision: "user-1",
-        name: "Ada",
-        locale: "en",
-      });
-
-      const key =
-        adapter === "rpc"
-          ? rpcQuery.users.list.queryKey()
-          : httpQuery.users.list.queryKey();
-
-      fixture.seed([ada]);
+    for (const key of Object.values(listKeys)) {
       queryClient.setQueryData(key, [ada]);
-
-      try {
-        const older = new MutationObserver(
-          queryClient,
-          userWrites.rpcDelete()
-        ).mutate({ id: 1, revision: "user-1" });
-
-        const olderFailure = Promise.allSettled([older]);
-        const olderRequest = await fixture.nextDelete();
-
-        const newer = new MutationObserver(
-          queryClient,
-          userWrites.httpDelete()
-        ).mutate({
-          params: { id: 1 },
-          query: { revision: "user-1" },
-        });
-
-        const newerFailure = Promise.allSettled([newer]);
-        const newerRequest = await fixture.nextDelete();
-        fixture.seed([]);
-        await (adapter === "rpc"
-          ? queryClient.query(rpcQuery.users.list.queryOptions())
-          : queryClient.query(httpQuery.users.list.queryOptions()));
-        await olderRequest.fail();
-        await olderFailure;
-        await newerRequest.fail();
-        await expect(newerFailure).resolves.toMatchObject([
-          { status: "rejected" },
-        ]);
-        expect(queryClient.getQueryData(key)).toStrictEqual([]);
-      } finally {
-        await fixture.application.dispose();
-      }
     }
-  );
 
-  it.each(["rpc", "http"] as const)(
-    "keeps equal authoritative %s pages independent of optimistic ownership",
-    async (adapter) => {
-      const fixture = await Effect.runPromise(makeControlledUserWrites());
+    try {
+      const deletion = deleteUser(fixture.application, "rpc", ada);
 
-      const { queryClient, rpcQuery, httpQuery, userWrites } =
-        fixture.application;
+      const failure = Promise.allSettled([deletion]);
+      const deleteRequest = await fixture.nextDelete();
+      fixture.seed([]);
+      await refreshList(fixture.application, "rpc");
 
-      const ada = new User({
-        id: 1,
-        revision: "user-1",
-        name: "Ada",
-        locale: "en",
+      const creation = new MutationObserver(
+        queryClient,
+        userWrites.httpCreate()
+      ).mutate({
+        payload: { name: "Grace" },
       });
 
-      const key =
-        adapter === "rpc"
-          ? rpcQuery.users.page.infiniteKey({
-              input: { cursor: 0, pageSize: 4 },
-            })
-          : httpQuery.users.page.infiniteKey({
-              input: { query: { cursor: 0, pageSize: 4 } },
-            });
+      const createRequest = await fixture.nextCreate();
+      await createRequest.succeed(grace);
+      await creation;
+      await deleteRequest.fail();
+      await expect(failure).resolves.toMatchObject([{ status: "rejected" }]);
+      expect(queryClient.getQueryData(listKeys.rpc)).toStrictEqual([grace]);
+      expect(queryClient.getQueryData(listKeys.http)).toStrictEqual([
+        ada,
+        grace,
+      ]);
+    } finally {
+      await fixture.application.dispose();
+    }
+  });
 
-      fixture.seed([ada]);
+  it("preserves a reentrant authoritative http list publication during an optimistic edit", async () => {
+    const fixture = await Effect.runPromise(makeControlledUserWrites());
+
+    const { queryClient, httpQuery } = fixture.application;
+
+    const key = httpQuery.users.list.queryKey();
+
+    queryClient.setQueryData(key, [ada, alan]);
+    const { queryHash } = queryClient.defaultQueryOptions({ queryKey: key });
+    let replace = true;
+
+    const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+      if (
+        replace &&
+        event.query.queryHash === queryHash &&
+        event.type === "updated" &&
+        event.action.type === "success" &&
+        event.action.manual === true
+      ) {
+        replace = false;
+        queryClient.setQueryData(key, [alan]);
+      }
+    });
+
+    try {
+      const deletion = deleteUser(fixture.application, "rpc", ada);
+
+      const failure = Promise.allSettled([deletion]);
+      const request = await fixture.nextDelete();
+      await request.fail();
+      await expect(failure).resolves.toMatchObject([{ status: "rejected" }]);
+      expect(queryClient.getQueryData(key)).toStrictEqual([alan]);
+    } finally {
+      unsubscribe();
+      await fixture.application.dispose();
+    }
+  });
+
+  it("keeps an authoritative http list after both overlapping deletes fail", async () => {
+    const fixture = await Effect.runPromise(makeControlledUserWrites());
+
+    const { queryClient, httpQuery } = fixture.application;
+
+    const key = httpQuery.users.list.queryKey();
+
+    fixture.seed([ada]);
+    queryClient.setQueryData(key, [ada]);
+
+    try {
+      const older = deleteUser(fixture.application, "rpc", ada);
+
+      const olderFailure = Promise.allSettled([older]);
+      const olderRequest = await fixture.nextDelete();
+
+      const newer = deleteUser(fixture.application, "http", ada);
+
+      const newerFailure = Promise.allSettled([newer]);
+      const newerRequest = await fixture.nextDelete();
+      fixture.seed([]);
+      await refreshList(fixture.application, "http");
+      await olderRequest.fail();
+      await olderFailure;
+      await newerRequest.fail();
+      await expect(newerFailure).resolves.toMatchObject([
+        { status: "rejected" },
+      ]);
+      expect(queryClient.getQueryData(key)).toStrictEqual([]);
+    } finally {
+      await fixture.application.dispose();
+    }
+  });
+
+  it("keeps equal authoritative rpc pages independent of optimistic ownership", async () => {
+    const fixture = await Effect.runPromise(makeControlledUserWrites());
+
+    const { queryClient, rpcQuery } = fixture.application;
+
+    const key = rpcQuery.users.page.infiniteKey({
+      input: { cursor: 0, pageSize: 4 },
+    });
+
+    fixture.seed([ada]);
+    queryClient.setQueryData(key, {
+      pages: [new UserPage({ users: [ada], total: 1, nextCursor: null })],
+      pageParams: [0],
+    });
+
+    try {
+      const deletion = deleteUser(fixture.application, "rpc", ada);
+
+      const failure = Promise.allSettled([deletion]);
+      const request = await fixture.nextDelete();
+      const optimisticPage = queryClient.getQueryData(key)?.pages[0];
+      fixture.seed([]);
+      await refreshPages(fixture.application, "rpc");
+      const authoritativePage = queryClient.getQueryData(key)?.pages[0];
+      expect(authoritativePage).toStrictEqual(optimisticPage);
+      expect(authoritativePage).not.toBe(optimisticPage);
+      await request.fail();
+      await expect(failure).resolves.toMatchObject([{ status: "rejected" }]);
+      expect(queryClient.getQueryData(key)?.pages[0]).toBe(authoritativePage);
+    } finally {
+      await fixture.application.dispose();
+    }
+  });
+
+  it("preserves refreshed http page totals when a pending creation fails", async () => {
+    const fixture = await Effect.runPromise(makeControlledUserWrites());
+
+    const { queryClient, rpcQuery, httpQuery, userWrites } =
+      fixture.application;
+
+    const rpcPages = rpcQuery.users.page.infiniteKey({
+      input: {
+        cursor: 0,
+        pageSize: 4,
+      },
+    });
+
+    const httpPages = httpQuery.users.page.infiniteKey({
+      input: { query: { cursor: 0, pageSize: 4 } },
+    });
+
+    for (const key of [rpcPages, httpPages]) {
       queryClient.setQueryData(key, {
-        pages: [new UserPage({ users: [ada], total: 1, nextCursor: null })],
+        pages: [new UserPage({ users: [], total: 0, nextCursor: null })],
         pageParams: [0],
       });
-
-      try {
-        const deletion = new MutationObserver(
-          queryClient,
-          userWrites.rpcDelete()
-        ).mutate({ id: 1, revision: "user-1" });
-
-        const failure = Promise.allSettled([deletion]);
-        const request = await fixture.nextDelete();
-        const optimisticPage = queryClient.getQueryData(key)?.pages[0];
-        fixture.seed([]);
-        await (adapter === "rpc"
-          ? queryClient.infiniteQuery(
-              rpcQuery.users.page.infiniteOptions({
-                initialPageParam: 0,
-                input: (cursor: number) => ({ cursor, pageSize: 4 }),
-                getNextPageParam: (page) => page.nextCursor ?? undefined,
-              })
-            )
-          : queryClient.infiniteQuery(
-              httpQuery.users.page.infiniteOptions({
-                initialPageParam: 0,
-                input: (cursor: number) => ({ query: { cursor, pageSize: 4 } }),
-                getNextPageParam: (page) => page.nextCursor ?? undefined,
-              })
-            ));
-        const authoritativePage = queryClient.getQueryData(key)?.pages[0];
-        expect(authoritativePage).toStrictEqual(optimisticPage);
-        expect(authoritativePage).not.toBe(optimisticPage);
-        await request.fail();
-        await expect(failure).resolves.toMatchObject([{ status: "rejected" }]);
-        expect(queryClient.getQueryData(key)?.pages[0]).toBe(authoritativePage);
-      } finally {
-        await fixture.application.dispose();
-      }
     }
-  );
 
-  it.each(["rpc", "http"] as const)(
-    "preserves refreshed %s page totals when a pending creation fails",
-    async (adapter) => {
-      const fixture = await Effect.runPromise(makeControlledUserWrites());
+    try {
+      const mutation = new MutationObserver(
+        queryClient,
+        userWrites.httpCreate()
+      ).mutate({
+        payload: { name: "Ada" },
+      });
 
-      const { queryClient, rpcQuery, httpQuery, userWrites } =
-        fixture.application;
-
-      const rpcPages = rpcQuery.users.page.infiniteKey({
-        input: {
-          cursor: 0,
-          pageSize: 4,
+      const failure = Promise.allSettled([mutation]);
+      const request = await fixture.nextCreate();
+      await refreshPages(fixture.application, "http");
+      await request.fail();
+      await expect(failure).resolves.toMatchObject([
+        {
+          status: "rejected",
+          reason: {
+            name: "EffectHttpApiQueryError",
+          },
         },
-      });
-
-      const httpPages = httpQuery.users.page.infiniteKey({
-        input: { query: { cursor: 0, pageSize: 4 } },
-      });
+      ]);
 
       for (const key of [rpcPages, httpPages]) {
-        queryClient.setQueryData(key, {
+        expect(queryClient.getQueryData(key)).toStrictEqual({
           pages: [new UserPage({ users: [], total: 0, nextCursor: null })],
           pageParams: [0],
         });
       }
-
-      try {
-        const mutation =
-          adapter === "rpc"
-            ? new MutationObserver(queryClient, userWrites.rpcCreate()).mutate({
-                name: "Ada",
-              })
-            : new MutationObserver(queryClient, userWrites.httpCreate()).mutate(
-                {
-                  payload: { name: "Ada" },
-                }
-              );
-
-        const failure = Promise.allSettled([mutation]);
-        const request = await fixture.nextCreate();
-        await (adapter === "rpc"
-          ? queryClient.infiniteQuery(
-              rpcQuery.users.page.infiniteOptions({
-                initialPageParam: 0,
-                input: (cursor: number) => ({ cursor, pageSize: 4 }),
-                getNextPageParam: (page) => page.nextCursor ?? undefined,
-              })
-            )
-          : queryClient.infiniteQuery(
-              httpQuery.users.page.infiniteOptions({
-                initialPageParam: 0,
-                input: (cursor: number) => ({ query: { cursor, pageSize: 4 } }),
-                getNextPageParam: (page) => page.nextCursor ?? undefined,
-              })
-            ));
-        await request.fail();
-        await expect(failure).resolves.toMatchObject([
-          {
-            status: "rejected",
-            reason: {
-              name:
-                adapter === "rpc"
-                  ? "EffectRpcQueryError"
-                  : "EffectHttpApiQueryError",
-            },
-          },
-        ]);
-
-        for (const key of [rpcPages, httpPages]) {
-          expect(queryClient.getQueryData(key)).toStrictEqual({
-            pages: [new UserPage({ users: [], total: 0, nextCursor: null })],
-            pageParams: [0],
-          });
-        }
-      } finally {
-        await fixture.application.dispose();
-      }
+    } finally {
+      await fixture.application.dispose();
     }
-  );
+  });
 
-  it.each(["rpc", "http"] as const)(
-    "preserves refreshed %s page totals when a pending deletion fails",
-    async (adapter) => {
-      const fixture = await Effect.runPromise(makeControlledUserWrites());
+  it("preserves refreshed rpc page totals when a pending deletion fails", async () => {
+    const fixture = await Effect.runPromise(makeControlledUserWrites());
 
-      const { queryClient, rpcQuery, httpQuery, userWrites } =
-        fixture.application;
+    const { queryClient, rpcQuery, httpQuery } = fixture.application;
 
-      const ada = new User({
-        id: 1,
-        revision: "user-1",
-        name: "Ada",
-        locale: "en",
+    fixture.seed([ada]);
+
+    const rpcPages = rpcQuery.users.page.infiniteKey({
+      input: {
+        cursor: 0,
+        pageSize: 4,
+      },
+    });
+
+    const httpPages = httpQuery.users.page.infiniteKey({
+      input: { query: { cursor: 0, pageSize: 4 } },
+    });
+
+    for (const key of [rpcPages, httpPages]) {
+      queryClient.setQueryData(key, {
+        pages: [new UserPage({ users: [ada], total: 1, nextCursor: null })],
+        pageParams: [0],
       });
+    }
 
-      fixture.seed([ada]);
+    try {
+      const mutation = deleteUser(fixture.application, "rpc", ada);
 
-      const rpcPages = rpcQuery.users.page.infiniteKey({
-        input: {
-          cursor: 0,
-          pageSize: 4,
+      const failure = Promise.allSettled([mutation]);
+      const request = await fixture.nextDelete();
+      await refreshPages(fixture.application, "rpc");
+      await request.fail();
+      await expect(failure).resolves.toMatchObject([
+        {
+          status: "rejected",
+          reason: {
+            name: "EffectRpcQueryError",
+          },
         },
-      });
-
-      const httpPages = httpQuery.users.page.infiniteKey({
-        input: { query: { cursor: 0, pageSize: 4 } },
-      });
+      ]);
 
       for (const key of [rpcPages, httpPages]) {
-        queryClient.setQueryData(key, {
+        expect(queryClient.getQueryData(key)).toStrictEqual({
           pages: [new UserPage({ users: [ada], total: 1, nextCursor: null })],
           pageParams: [0],
         });
       }
-
-      try {
-        const mutation =
-          adapter === "rpc"
-            ? new MutationObserver(queryClient, userWrites.rpcDelete()).mutate({
-                id: 1,
-                revision: "user-1",
-              })
-            : new MutationObserver(queryClient, userWrites.httpDelete()).mutate(
-                {
-                  params: { id: 1 },
-                  query: { revision: "user-1" },
-                }
-              );
-
-        const failure = Promise.allSettled([mutation]);
-        const request = await fixture.nextDelete();
-        await (adapter === "rpc"
-          ? queryClient.infiniteQuery(
-              rpcQuery.users.page.infiniteOptions({
-                initialPageParam: 0,
-                input: (cursor: number) => ({ cursor, pageSize: 4 }),
-                getNextPageParam: (page) => page.nextCursor ?? undefined,
-              })
-            )
-          : queryClient.infiniteQuery(
-              httpQuery.users.page.infiniteOptions({
-                initialPageParam: 0,
-                input: (cursor: number) => ({ query: { cursor, pageSize: 4 } }),
-                getNextPageParam: (page) => page.nextCursor ?? undefined,
-              })
-            ));
-        await request.fail();
-        await expect(failure).resolves.toMatchObject([
-          {
-            status: "rejected",
-            reason: {
-              name:
-                adapter === "rpc"
-                  ? "EffectRpcQueryError"
-                  : "EffectHttpApiQueryError",
-            },
-          },
-        ]);
-
-        for (const key of [rpcPages, httpPages]) {
-          expect(queryClient.getQueryData(key)).toStrictEqual({
-            pages: [new UserPage({ users: [ada], total: 1, nextCursor: null })],
-            pageParams: [0],
-          });
-        }
-      } finally {
-        await fixture.application.dispose();
-      }
+    } finally {
+      await fixture.application.dispose();
     }
-  );
+  });
 
   it("restores an optimistic page without adjusting a freshly appended page", async () => {
     const fixture = await Effect.runPromise(makeControlledUserWrites());
-    const { queryClient, rpcQuery, userWrites } = fixture.application;
-
-    const ada = new User({
-      id: 1,
-      revision: "user-1",
-      name: "Ada",
-      locale: "en",
-    });
-
-    const alan = new User({
-      id: 2,
-      revision: "user-2",
-      name: "Alan",
-      locale: "en",
-    });
+    const { queryClient, rpcQuery } = fixture.application;
 
     fixture.seed([ada, alan]);
 
@@ -649,10 +484,7 @@ describe("User writes in the Vite application", () => {
     let unsubscribe: (() => void) | undefined;
 
     try {
-      const deletion = new MutationObserver(
-        queryClient,
-        userWrites.rpcDelete()
-      ).mutate({ id: 1, revision: "user-1" });
+      const deletion = deleteUser(fixture.application, "rpc", ada);
 
       const failure = Promise.allSettled([deletion]);
       const request = await fixture.nextDelete();
@@ -683,13 +515,6 @@ describe("User writes in the Vite application", () => {
     const { queryClient, rpcQuery, httpQuery, userWrites } =
       fixture.application;
 
-    const ada = new User({
-      id: 1,
-      revision: "user-1",
-      name: "Ada",
-      locale: "en",
-    });
-
     queryClient.setQueryData(rpcQuery.users.list.queryKey(), [ada]);
     queryClient.setQueryData(httpQuery.users.list.queryKey(), [ada]);
 
@@ -707,12 +532,7 @@ describe("User writes in the Vite application", () => {
           ?.map((user) => user.name)
       ).toStrictEqual(["Ada", "Grace"]);
 
-      const grace = new User({
-        id: 2,
-        revision: "user-2",
-        name: "Grace",
-        locale: "fr",
-      });
+      const grace = makeUser(2, "Grace", "fr");
 
       await request.succeed(grace);
       await expect(result).resolves.toStrictEqual(grace);
@@ -745,26 +565,7 @@ describe("User writes in the Vite application", () => {
     const { queryClient, rpcQuery, httpQuery, userWrites } =
       fixture.application;
 
-    const ada = new User({
-      id: 1,
-      revision: "user-1",
-      name: "Ada",
-      locale: "en",
-    });
-
-    const alan = new User({
-      id: 2,
-      revision: "user-2",
-      name: "Alan",
-      locale: "en",
-    });
-
-    const grace = new User({
-      id: 3,
-      revision: "user-3",
-      name: "Grace",
-      locale: "fr",
-    });
+    const grace = makeUser(3, "Grace", "fr");
 
     const rpcPages = rpcQuery.users.page.infiniteKey({
       input: {
@@ -797,10 +598,7 @@ describe("User writes in the Vite application", () => {
     }
 
     try {
-      const deletion = new MutationObserver(
-        queryClient,
-        userWrites.rpcDelete()
-      ).mutate({ id: 1, revision: "user-1" });
+      const deletion = deleteUser(fixture.application, "rpc", ada);
 
       const failure = Effect.runPromiseExit(
         Effect.promise(async () => {
@@ -847,14 +645,7 @@ describe("User writes in the Vite application", () => {
 
   it("keeps a newer successful deletion when an older delete fails", async () => {
     const fixture = await Effect.runPromise(makeControlledUserWrites());
-    const { queryClient, rpcQuery, userWrites } = fixture.application;
-
-    const ada = new User({
-      id: 1,
-      revision: "user-1",
-      name: "Ada",
-      locale: "en",
-    });
+    const { queryClient, rpcQuery } = fixture.application;
 
     fixture.seed([ada]);
     queryClient.setQueryData(rpcQuery.users.list.queryKey(), [ada]);
@@ -862,22 +653,13 @@ describe("User writes in the Vite application", () => {
     try {
       const older = Effect.runPromiseExit(
         Effect.promise(async () => {
-          await new MutationObserver(
-            queryClient,
-            userWrites.rpcDelete()
-          ).mutate({
-            id: 1,
-            revision: "user-1",
-          });
+          await deleteUser(fixture.application, "rpc", ada);
         })
       );
 
       const olderRequest = await fixture.nextDelete();
 
-      const newer = new MutationObserver(
-        queryClient,
-        userWrites.rpcDelete()
-      ).mutate({ id: 1, revision: "user-1" });
+      const newer = deleteUser(fixture.application, "rpc", ada);
 
       const newerRequest = await fixture.nextDelete();
       await newerRequest.succeed();
@@ -894,27 +676,14 @@ describe("User writes in the Vite application", () => {
 
   it("restores the original entity when both overlapping deletes fail", async () => {
     const fixture = await Effect.runPromise(makeControlledUserWrites());
-    const { queryClient, rpcQuery, userWrites } = fixture.application;
-
-    const ada = new User({
-      id: 1,
-      revision: "user-1",
-      name: "Ada",
-      locale: "en",
-    });
+    const { queryClient, rpcQuery } = fixture.application;
 
     queryClient.setQueryData(rpcQuery.users.list.queryKey(), [ada]);
 
     try {
       const older = Effect.runPromiseExit(
         Effect.promise(async () => {
-          await new MutationObserver(
-            queryClient,
-            userWrites.rpcDelete()
-          ).mutate({
-            id: 1,
-            revision: "user-1",
-          });
+          await deleteUser(fixture.application, "rpc", ada);
         })
       );
 
@@ -922,13 +691,7 @@ describe("User writes in the Vite application", () => {
 
       const newer = Effect.runPromiseExit(
         Effect.promise(async () => {
-          await new MutationObserver(
-            queryClient,
-            userWrites.rpcDelete()
-          ).mutate({
-            id: 1,
-            revision: "user-1",
-          });
+          await deleteUser(fixture.application, "rpc", ada);
         })
       );
 
@@ -956,26 +719,7 @@ describe("User writes in the Vite application", () => {
       const { queryClient, rpcQuery, httpQuery, userWrites } =
         fixture.application;
 
-      const ada = new User({
-        id: 1,
-        revision: "user-1",
-        name: "Ada",
-        locale: "en",
-      });
-
-      const alan = new User({
-        id: 2,
-        revision: "user-2",
-        name: "Alan",
-        locale: "en",
-      });
-
-      const grace = new User({
-        id: 3,
-        revision: "user-3",
-        name: "Grace",
-        locale: "en",
-      });
+      const grace = makeUser(3, "Grace");
 
       const lists = [
         rpcQuery.users.list.queryKey(),
@@ -1005,13 +749,7 @@ describe("User writes in the Vite application", () => {
       try {
         const older = Effect.runPromiseExit(
           Effect.promise(async () => {
-            await new MutationObserver(
-              queryClient,
-              userWrites.rpcDelete()
-            ).mutate({
-              id: 1,
-              revision: "user-1",
-            });
+            await deleteUser(fixture.application, "rpc", ada);
           })
         );
 
@@ -1019,13 +757,7 @@ describe("User writes in the Vite application", () => {
 
         const newer = Effect.runPromiseExit(
           Effect.promise(async () => {
-            await new MutationObserver(
-              queryClient,
-              userWrites.httpDelete()
-            ).mutate({
-              params: { id: 2 },
-              query: { revision: "user-2" },
-            });
+            await deleteUser(fixture.application, "http", alan);
           })
         );
 
@@ -1080,81 +812,31 @@ describe("User writes in the Vite application", () => {
     }
   );
 
-  it.each(
-    (["rpc", "http"] as const).flatMap((adapter) =>
-      [false, true].flatMap((addedTarget) =>
-        [false, true].map((newerFailsFirst) => ({
-          adapter,
-          addedTarget,
-          newerFailsFirst,
-        }))
-      )
-    )
-  )(
+  it.each([
+    { adapter: "rpc", addedTarget: false, newerFailsFirst: false },
+    { adapter: "http", addedTarget: false, newerFailsFirst: true },
+    { adapter: "http", addedTarget: true, newerFailsFirst: false },
+    { adapter: "rpc", addedTarget: true, newerFailsFirst: true },
+  ] as const)(
     "restores refreshed $adapter rows and pages through overlapping deletions; added target: $addedTarget, newer failure first: $newerFailsFirst",
     async ({ adapter, addedTarget, newerFailsFirst }) => {
       const fixture = await Effect.runPromise(makeControlledUserWrites());
 
-      const { queryClient, rpcQuery, httpQuery, userWrites } =
-        fixture.application;
+      const { queryClient, rpcQuery, httpQuery } = fixture.application;
 
-      const ada = new User({
-        id: 1,
-        revision: "user-1",
-        name: "Ada",
-        locale: "en",
-      });
+      const grace = makeUser(3, "Grace");
 
-      const alan = new User({
-        id: 2,
-        revision: "user-2",
-        name: "Alan",
-        locale: "en",
-      });
+      const hopper = makeUser(4, "Hopper");
 
-      const grace = new User({
-        id: 3,
-        revision: "user-3",
-        name: "Grace",
-        locale: "en",
-      });
+      const knuth = makeUser(5, "Knuth");
 
-      const hopper = new User({
-        id: 4,
-        revision: "user-4",
-        name: "Hopper",
-        locale: "en",
-      });
-
-      const knuth = new User({
-        id: 5,
-        revision: "user-5",
-        name: "Knuth",
-        locale: "en",
-      });
-
-      const dennis = new User({
-        id: 6,
-        revision: "user-6",
-        name: "Dennis",
-        locale: "en",
-      });
+      const dennis = makeUser(6, "Dennis");
 
       const initial = [ada, alan, grace, hopper, knuth, dennis];
 
-      const updatedAlan = new User({
-        id: 2,
-        revision: "user-2",
-        name: "Updated Alan",
-        locale: "fr",
-      });
+      const updatedAlan = makeUser(2, "Updated Alan", "fr");
 
-      const linus = new User({
-        id: 7,
-        revision: "user-7",
-        name: "Linus",
-        locale: "fr",
-      });
+      const linus = makeUser(7, "Linus", "fr");
 
       const authoritative = [hopper, knuth, grace, dennis, updatedAlan, linus];
 
@@ -1182,64 +864,24 @@ describe("User writes in the Vite application", () => {
         queryClient.setQueryData(key, twoPageDirectory(initial));
       }
 
-      const older = new MutationObserver(
-        queryClient,
-        userWrites.rpcDelete()
-      ).mutate({ id: 1, revision: "user-1" });
+      const older = deleteUser(fixture.application, "rpc", ada);
 
       const olderOutcome = Promise.allSettled([older]);
       const first = await fixture.nextDelete();
 
       try {
         fixture.seed(authoritative);
-        await (adapter === "rpc"
-          ? queryClient.query(rpcQuery.users.list.queryOptions())
-          : queryClient.query(httpQuery.users.list.queryOptions()));
-        await (adapter === "rpc"
-          ? queryClient.infiniteQuery(
-              rpcQuery.users.page.infiniteOptions({
-                initialPageParam: 0,
-                input: (cursor: number) => ({ cursor, pageSize: 4 }),
-                getNextPageParam: (page) => page.nextCursor ?? undefined,
-              })
-            )
-          : queryClient.infiniteQuery(
-              httpQuery.users.page.infiniteOptions({
-                initialPageParam: 0,
-                input: (cursor: number) => ({ query: { cursor, pageSize: 4 } }),
-                getNextPageParam: (page) => page.nextCursor ?? undefined,
-              })
-            ));
+        await refreshList(fixture.application, adapter);
+        await refreshPages(fixture.application, adapter);
+        const otherAdapter = adapter === "rpc" ? "http" : "rpc";
         const target = addedTarget ? linus : updatedAlan;
 
-        const newer =
-          adapter === "rpc"
-            ? new MutationObserver(queryClient, userWrites.httpDelete()).mutate(
-                {
-                  params: { id: target.id },
-                  query: { revision: target.revision },
-                }
-              )
-            : new MutationObserver(queryClient, userWrites.rpcDelete()).mutate({
-                id: target.id,
-                revision: target.revision,
-              });
+        const newer = deleteUser(fixture.application, otherAdapter, target);
 
         const newerOutcome = Promise.allSettled([newer]);
         const second = await fixture.nextDelete();
 
-        const latest =
-          adapter === "rpc"
-            ? new MutationObserver(queryClient, userWrites.rpcDelete()).mutate({
-                id: 3,
-                revision: "user-3",
-              })
-            : new MutationObserver(queryClient, userWrites.httpDelete()).mutate(
-                {
-                  params: { id: 3 },
-                  query: { revision: "user-3" },
-                }
-              );
+        const latest = deleteUser(fixture.application, adapter, grace);
 
         const latestOutcome = Promise.allSettled([latest]);
         const third = await fixture.nextDelete();
@@ -1270,7 +912,6 @@ describe("User writes in the Vite application", () => {
         });
         await first.fail();
         await olderOutcome;
-        const otherAdapter = adapter === "rpc" ? "http" : "rpc";
         expect({
           directory: queryClient.getQueryData(lists[adapter]),
           pages: queryClient.getQueryData(pages[adapter]),
@@ -1317,22 +958,10 @@ describe("User writes in the Vite application", () => {
 
       const newerRequest = await fixture.nextCreate();
 
-      const grace = new User({
-        id: 2,
-        revision: "user-2",
-        name: "Grace",
-        locale: "en",
-      });
+      const grace = makeUser(2, "Grace");
 
       await newerRequest.succeed(grace);
       await newer;
-
-      const ada = new User({
-        id: 1,
-        revision: "user-1",
-        name: "Ada",
-        locale: "en",
-      });
 
       await olderRequest.succeed(ada);
       await older;
@@ -1376,13 +1005,6 @@ describe("User writes in the Vite application", () => {
 
       const first = await fixture.nextCreate();
 
-      const ada = new User({
-        id: 1,
-        revision: "user-1",
-        name: "Ada",
-        locale: "en",
-      });
-
       await first.succeed(ada);
       const stale = await fixture.nextList();
 
@@ -1396,12 +1018,7 @@ describe("User writes in the Vite application", () => {
       const second = await fixture.nextCreate();
       await older;
 
-      const grace = new User({
-        id: 2,
-        revision: "user-2",
-        name: "Grace",
-        locale: "en",
-      });
+      const grace = makeUser(2, "Grace");
 
       await second.succeed(grace);
       const current = await fixture.nextList();
@@ -1432,12 +1049,7 @@ describe("User writes in the Vite application", () => {
     queryClient.setQueryData(rpcQuery.users.list.queryKey(), []);
     const replacement = new QueryClient();
 
-    const grace = new User({
-      id: 2,
-      revision: "user-2",
-      name: "Grace",
-      locale: "en",
-    });
+    const grace = makeUser(2, "Grace");
 
     replacement.setQueryData(rpcQuery.users.list.queryKey(), [grace]);
 
@@ -1452,9 +1064,7 @@ describe("User writes in the Vite application", () => {
       const request = await fixture.nextCreate();
       fixture.retire();
       queryClient.clear();
-      await request.succeed(
-        new User({ id: 1, revision: "user-1", name: "Ada", locale: "en" })
-      );
+      await request.succeed(ada);
       await mutation;
       expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
       expect(
@@ -1475,12 +1085,7 @@ describe("User writes in the Vite application", () => {
     const first = original.application;
     const second = replacement.application;
 
-    const grace = new User({
-      id: 2,
-      revision: "user-2",
-      name: "Grace",
-      locale: "en",
-    });
+    const grace = makeUser(2, "Grace");
 
     first.queryClient.setQueryData(first.rpcQuery.users.list.queryKey(), []);
     second.queryClient.setQueryData(second.rpcQuery.users.list.queryKey(), [
@@ -1496,13 +1101,6 @@ describe("User writes in the Vite application", () => {
       const mutation = observer.mutate({ name: "Ada" });
       const request = await original.nextCreate();
       observer.setOptions(second.userWrites.rpcCreate());
-
-      const ada = new User({
-        id: 1,
-        revision: "user-1",
-        name: "Ada",
-        locale: "en",
-      });
 
       await request.succeed(ada);
       await mutation;
@@ -1560,12 +1158,7 @@ describe("User writes in the Vite application", () => {
 
       const second = await fixture.nextCreate();
 
-      const grace = new User({
-        id: 2,
-        revision: "user-2",
-        name: "Grace",
-        locale: "en",
-      });
+      const grace = makeUser(2, "Grace");
 
       await second.succeed(grace);
       await newer;

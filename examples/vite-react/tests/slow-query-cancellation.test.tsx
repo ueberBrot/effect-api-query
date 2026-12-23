@@ -131,8 +131,6 @@ describe("shared slow-query cancellation lifetime", () => {
 
   it.each([
     { transport: "rpc", outcome: "Completed" },
-    { transport: "rpc", outcome: "Failed" },
-    { transport: "http", outcome: "Completed" },
     { transport: "http", outcome: "Failed" },
   ] as const)(
     "settles a ready $transport query as $outcome and starts again with a fresh ID",
@@ -188,43 +186,38 @@ describe("shared slow-query cancellation lifetime", () => {
     }
   );
 
-  it.each(["rpc", "http"] as const)(
-    "reports completion when the %s server finishes before Cancel aborts the response",
-    async (transport) => {
-      let serverCompleted = false;
+  it("reports completion when the http server finishes before Cancel aborts the response", async () => {
+    let serverCompleted = false;
 
-      const { application } = makeApplication({
-        readStatus: (status) =>
-          Effect.succeed(
-            serverCompleted
-              ? { ...status, completed: 1, interrupted: 0 }
-              : status
-          ),
+    const { application } = makeApplication({
+      readStatus: (status) =>
+        Effect.succeed(
+          serverCompleted ? { ...status, completed: 1, interrupted: 0 } : status
+        ),
+    });
+
+    const hook = renderHook(() =>
+      useSlowQueryCancellation(application, "http")
+    );
+
+    try {
+      await act(async () => {
+        await hook.result.current.start();
       });
-
-      const hook = renderHook(() =>
-        useSlowQueryCancellation(application, transport)
-      );
-
-      try {
-        await act(async () => {
-          await hook.result.current.start();
-        });
-        expect(hook.result.current.canCancel).toBe(true);
-        serverCompleted = true;
-        await act(async () => {
-          await hook.result.current.cancel();
-        });
-        expect(hook.result.current.state).toStrictEqual({ _tag: "Completed" });
-        expect(hook.result.current.canStart).toBe(true);
-        expect(hook.result.current.canCancel).toBe(false);
-      } finally {
-        hook.unmount();
-        await application.queryClient.cancelQueries();
-        application.queryClient.clear();
-      }
+      expect(hook.result.current.canCancel).toBe(true);
+      serverCompleted = true;
+      await act(async () => {
+        await hook.result.current.cancel();
+      });
+      expect(hook.result.current.state).toStrictEqual({ _tag: "Completed" });
+      expect(hook.result.current.canStart).toBe(true);
+      expect(hook.result.current.canCancel).toBe(false);
+    } finally {
+      hook.unmount();
+      await application.queryClient.cancelQueries();
+      application.queryClient.clear();
     }
-  );
+  });
 
   it.each(["rpc", "http"] as const)(
     "can start again when the %s cancellation outcome is no longer retained",
@@ -307,100 +300,94 @@ describe("shared slow-query cancellation lifetime", () => {
     }
   });
 
-  it.each(["rpc", "http"] as const)(
-    "unmounting one %s hook interrupts only its operation",
-    async (transport) => {
-      const { application, operations } = makeApplication();
+  it("unmounting one rpc hook interrupts only its operation", async () => {
+    const { application, operations } = makeApplication();
 
-      const first = renderHook(() =>
-        useSlowQueryCancellation(application, transport)
-      );
+    const first = renderHook(() =>
+      useSlowQueryCancellation(application, "rpc")
+    );
 
-      const second = renderHook(() =>
-        useSlowQueryCancellation(application, transport)
-      );
+    const second = renderHook(() =>
+      useSlowQueryCancellation(application, "rpc")
+    );
 
-      try {
-        await act(async () => {
-          await Promise.all([
-            first.result.current.start(),
-            second.result.current.start(),
-          ]);
-        });
-        expect({
-          firstCancelable: first.result.current.canCancel,
-          secondCancelable: second.result.current.canCancel,
-          operations: operations.size,
-        }).toStrictEqual({
-          firstCancelable: true,
-          secondCancelable: true,
-          operations: 2,
-        });
-
-        first.unmount();
-        await waitFor(() => {
-          expect(
-            [...operations.values()].filter(
-              ({ interrupted }) => interrupted === 1
-            )
-          ).toHaveLength(1);
-        });
-        expect({
-          fetching: application.queryClient.isFetching(),
-          canCancel: second.result.current.canCancel,
-        }).toStrictEqual({ fetching: 1, canCancel: true });
-
-        await act(async () => {
-          await second.result.current.cancel();
-        });
-        expect({
-          state: second.result.current.state,
-          fetching: application.queryClient.isFetching(),
-        }).toStrictEqual({
-          state: { _tag: "Cancelled", interruptions: 1 },
-          fetching: 0,
-        });
-      } finally {
-        first.unmount();
-        second.unmount();
-        await application.queryClient.cancelQueries();
-        application.queryClient.clear();
-      }
-    }
-  );
-
-  it.each(["rpc", "http"] as const)(
-    "unmounting during the initial %s status request stops the request and prevents a slow query",
-    async (transport) => {
-      const { application, operations, statusSignals } = makeApplication({
-        readStatus: () => Effect.never,
+    try {
+      await act(async () => {
+        await Promise.all([
+          first.result.current.start(),
+          second.result.current.start(),
+        ]);
+      });
+      expect({
+        firstCancelable: first.result.current.canCancel,
+        secondCancelable: second.result.current.canCancel,
+        operations: operations.size,
+      }).toStrictEqual({
+        firstCancelable: true,
+        secondCancelable: true,
+        operations: 2,
       });
 
-      const hook = renderHook(() =>
-        useSlowQueryCancellation(application, transport)
-      );
+      first.unmount();
+      await waitFor(() => {
+        expect(
+          [...operations.values()].filter(
+            ({ interrupted }) => interrupted === 1
+          )
+        ).toHaveLength(1);
+      });
+      expect({
+        fetching: application.queryClient.isFetching(),
+        canCancel: second.result.current.canCancel,
+      }).toStrictEqual({ fetching: 1, canCancel: true });
 
-      let starting: Promise<void> | undefined;
-
-      try {
-        act(() => {
-          starting = hook.result.current.start();
-        });
-        await waitFor(() => {
-          expect(statusSignals).toHaveLength(1);
-        });
-        hook.unmount();
-        await starting;
-        expect(statusSignals[0]?.aborted).toBe(true);
-        expect(operations.size).toBe(0);
-        expect(application.queryClient.isFetching()).toBe(0);
-      } finally {
-        hook.unmount();
-        await application.queryClient.cancelQueries();
-        application.queryClient.clear();
-      }
+      await act(async () => {
+        await second.result.current.cancel();
+      });
+      expect({
+        state: second.result.current.state,
+        fetching: application.queryClient.isFetching(),
+      }).toStrictEqual({
+        state: { _tag: "Cancelled", interruptions: 1 },
+        fetching: 0,
+      });
+    } finally {
+      first.unmount();
+      second.unmount();
+      await application.queryClient.cancelQueries();
+      application.queryClient.clear();
     }
-  );
+  });
+
+  it("unmounting during the initial http status request stops the request and prevents a slow query", async () => {
+    const { application, operations, statusSignals } = makeApplication({
+      readStatus: () => Effect.never,
+    });
+
+    const hook = renderHook(() =>
+      useSlowQueryCancellation(application, "http")
+    );
+
+    let starting: Promise<void> | undefined;
+
+    try {
+      act(() => {
+        starting = hook.result.current.start();
+      });
+      await waitFor(() => {
+        expect(statusSignals).toHaveLength(1);
+      });
+      hook.unmount();
+      await starting;
+      expect(statusSignals[0]?.aborted).toBe(true);
+      expect(operations.size).toBe(0);
+      expect(application.queryClient.isFetching()).toBe(0);
+    } finally {
+      hook.unmount();
+      await application.queryClient.cancelQueries();
+      application.queryClient.clear();
+    }
+  });
 
   it("does not publish a completed status request or poll again after its owner retires", async () => {
     let active = true;

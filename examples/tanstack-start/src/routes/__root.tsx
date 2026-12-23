@@ -12,9 +12,18 @@ import type { TanStackStartApplication } from "../lib/application.ts";
 
 import stylesheet from "../styles.css?url";
 
+const pageLinks = [
+  { to: "/", label: "Users" },
+  { to: "/http", label: "HTTP users" },
+  { to: "/http-failure", label: "HTTP SSR failure" },
+  { to: "/details", label: "Featured user" },
+  { to: "/diagnostics", label: "Diagnostics" },
+  { to: "/failure", label: "SSR failure" },
+] as const;
+
 const Root = () => (
   <Document>
-    <div className="app-backdrop text-text-secondary grid min-h-screen grid-rows-[auto_1fr_auto]">
+    <div className="text-text-secondary grid min-h-screen grid-rows-[auto_1fr_auto]">
       <header className="border-border bg-background/95 border-b backdrop-blur">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <NavigationLink to="/" variant="brand">
@@ -31,72 +40,19 @@ const Root = () => (
                   HTTP workflows
                 </NavigationLink>
               </li>
-              <li className="list-none">
-                <NavigationLink
-                  activeProps={{
-                    className:
-                      "border-brand-800 bg-brand-950/60 text-brand-200",
-                  }}
-                  to="/"
-                >
-                  Users
-                </NavigationLink>
-              </li>
-              <li className="list-none">
-                <NavigationLink
-                  activeProps={{
-                    className:
-                      "border-brand-800 bg-brand-950/60 text-brand-200",
-                  }}
-                  to="/http"
-                >
-                  HTTP users
-                </NavigationLink>
-              </li>
-              <li className="list-none">
-                <NavigationLink
-                  activeProps={{
-                    className:
-                      "border-brand-800 bg-brand-950/60 text-brand-200",
-                  }}
-                  to="/http-failure"
-                >
-                  HTTP SSR failure
-                </NavigationLink>
-              </li>
-              <li className="list-none">
-                <NavigationLink
-                  activeProps={{
-                    className:
-                      "border-brand-800 bg-brand-950/60 text-brand-200",
-                  }}
-                  to="/details"
-                >
-                  Featured user
-                </NavigationLink>
-              </li>
-              <li className="list-none">
-                <NavigationLink
-                  activeProps={{
-                    className:
-                      "border-brand-800 bg-brand-950/60 text-brand-200",
-                  }}
-                  to="/diagnostics"
-                >
-                  Diagnostics
-                </NavigationLink>
-              </li>
-              <li className="list-none">
-                <NavigationLink
-                  activeProps={{
-                    className:
-                      "border-brand-800 bg-brand-950/60 text-brand-200",
-                  }}
-                  to="/failure"
-                >
-                  SSR failure
-                </NavigationLink>
-              </li>
+              {pageLinks.map(({ to, label }) => (
+                <li className="list-none" key={to}>
+                  <NavigationLink
+                    activeProps={{
+                      className:
+                        "border-brand-800 bg-brand-950/60 text-brand-200",
+                    }}
+                    to={to}
+                  >
+                    {label}
+                  </NavigationLink>
+                </li>
+              ))}
             </ul>
           </nav>
           <DemoWriteAccess />

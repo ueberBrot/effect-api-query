@@ -18,7 +18,7 @@ import * as Effect from "effect/Effect";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 
-type StartKeyPrefix = readonly ["tanstack-start", string];
+export type StartKeyPrefix = readonly ["tanstack-start", string];
 
 const makeExampleRpcQueryUtils = (
   client: ExampleRpcClient,
@@ -45,7 +45,7 @@ const makeExampleHttpQueryUtils = (
   });
 
 export interface TanStackStartApplication {
-  readonly keyPrefix: readonly ["tanstack-start", string];
+  readonly keyPrefix: StartKeyPrefix;
   readonly runPreparation: <A, E>(effect: Effect.Effect<A, E>) => Promise<A>;
   readonly captureSnapshot: typeof fetchStreamSnapshot;
   readonly httpQuery: ReturnType<typeof makeExampleHttpQueryUtils>;

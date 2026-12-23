@@ -1,5 +1,5 @@
 import { FeedScenario } from "@effect-api-query/contracts";
-import { useQuery } from "@tanstack/react-query";
+import { noop, useQuery } from "@tanstack/react-query";
 import * as Schema from "effect/Schema";
 import { useEffect, useState } from "react";
 
@@ -23,35 +23,38 @@ export const EventsExample = ({
   const [events, setEvents] = useState<readonly number[]>([]);
   const [refreshes, setRefreshes] = useState(0);
   const [error, setError] = useState<unknown>();
+  const consuming = run > 0 && state !== "completed" && state !== "failed";
+
   useEffect(() => {
+    if (run === 0) {
+      return noop;
+    }
+
     let active = true;
 
-    const consumer =
-      run === 0
-        ? undefined
-        : application.consume(
-            recoveredEvents(application, scenario, {
-              event: (event) => {
-                if (active) {
-                  setEvents((values) => [...values, event.sequence]);
-                }
-              },
-              state: (value) => {
-                if (active) {
-                  setState(value);
-                }
-              },
-              refresh: () => {
-                if (active) {
-                  setRefreshes((count) => count + 1);
-                }
-              },
-            })
-          );
+    const consumer = application.consume(
+      recoveredEvents(application, scenario, {
+        event: (event) => {
+          if (active) {
+            setEvents((values) => [...values, event.sequence]);
+          }
+        },
+        state: (value) => {
+          if (active) {
+            setState(value);
+          }
+        },
+        refresh: () => {
+          if (active) {
+            setRefreshes((count) => count + 1);
+          }
+        },
+      })
+    );
 
     void (async () => {
       try {
-        await consumer?.done;
+        await consumer.done;
       } catch (error_) {
         if (active) {
           setError(error_);
@@ -61,23 +64,22 @@ export const EventsExample = ({
 
     return () => {
       active = false;
-      consumer?.stop();
+      consumer.stop();
     };
   }, [application, scenario, run]);
 
   return (
     <section className="grid gap-5">
       <p>
-        Notifications refresh the document in the native query cache. The
-        application owns replay cursors, retry delays, and authoritative
-        refreshes.
+        Each notification refreshes the document query. The application handles
+        replay cursors, retry delays, and full refreshes.
       </p>
       <label className="grid gap-1">
         Delivery scenario
         <select
           className="border-border bg-background border p-2"
           value={scenario}
-          disabled={run > 0 && state !== "completed" && state !== "failed"}
+          disabled={consuming}
           onChange={(event) => {
             setRun(0);
             setScenario(
@@ -93,7 +95,7 @@ export const EventsExample = ({
       </label>
       <div className="flex gap-3">
         <ActionButton
-          disabled={run > 0 && state !== "completed" && state !== "failed"}
+          disabled={consuming}
           onClick={() => {
             setEvents([]);
             setRefreshes(0);

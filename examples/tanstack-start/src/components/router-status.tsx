@@ -1,3 +1,4 @@
+import { ActionButton } from "@effect-api-query/shared/ui/action-button.tsx";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
@@ -35,12 +36,6 @@ export const ErrorPage = ({ error, reset }: ErrorComponentProps) => (
     <p className="border-destructive-900/80 border-l-destructive-600 bg-destructive-950/50 text-destructive-200 border border-l-4 p-4 text-sm">
       {error instanceof Error ? error.message : String(error)}
     </p>
-    <button
-      className="border-brand-500 bg-brand-600 text-primary-foreground hover:bg-brand-500 rounded-sm border px-4 py-2 text-sm font-bold"
-      onClick={reset}
-      type="button"
-    >
-      Try again
-    </button>
+    <ActionButton onClick={reset}>Try again</ActionButton>
   </StatusPage>
 );

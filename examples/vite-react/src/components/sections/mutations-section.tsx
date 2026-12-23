@@ -28,7 +28,6 @@ export const MutationsSection = ({
           onClick={() => {
             void voidQuery.refetch();
           }}
-          type="button"
           variant="secondary"
         >
           Run void query
