@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "b8bd0783cda20595c3135365d6fa10ba566bd69f3cf270b21933c0a4efc916e2",
+      "fingerprint": "b5ba7c409b020b29c8134d0dc2c79a1a39853e3604c449c5b95407a762fd489b",
       "snapshot": {
         "GLOSSARY.md": "977cbf4cda37885a242bbb446d7365babe3a0bc2c5d6a96d1d6825030b99df71",
         "README.md": "084f6e05f1ba7e1a6df14267dd5ca2b0da309f34792c2e26080689520751a497",
@@ -126,11 +126,11 @@
         "docs/adr/0069-declare-invalidation-on-mutations.md": "47da976328bcf60f1b26ecaba23b744403a96e403bfba3f1f482373b660a320e",
         "docs/adr/0070-follow-retry-after-in-the-client-layer.md": "6a6cb0cd04bb65c56cf1722e47bba5e1e50555e593c40c79f03df5f89732328f",
         "e2e/directory-pages.spec.ts": "18e433aca551b13eaca990ce65de54011de76b9a751f97a4a765fc9b4b9c904a",
-        "e2e/example-application.ts": "72040af37fb26a7a240fd00b52bda4552c138dc10cdfb1073ebdef4ea8476d7f",
+        "e2e/example-application.ts": "3cab062bc5f74eb217d025f1845866cf24ebb26432ea7faab592201ee5f276fc",
         "e2e/example-host.ts": "80e99e2470d5d57185ed1dd5a3bb81cbf89ef0dc9b0646fc96fa63878ea52f0b",
         "e2e/http-workflows.spec.ts": "56ddaf07334b183a4c4059ddb05948d32089fc468794c4d2f8eac2b9c9350d52",
         "e2e/tanstack-start-http.spec.ts": "71006c4f6353f3aee5c7771f0e66b046cd2603a105e193a7791817ed7c1476ed",
-        "e2e/vite-http.spec.ts": "680fb9a5eef737ad31de674b381bd58a8f1c42ce644984fc52dd53a6d487ef65",
+        "e2e/vite-http.spec.ts": "935579bbae0854fd92420b8019c77457f0e514c27ccabbed4ee72bd3aae2be5b",
         "e2e/vite-react.spec.ts": "dd85dda0394da4ff5d11337a89fa5621d3dcbbe8bfa82b72dc27a7fb1c994178",
         "examples/contracts/src/client.ts": "83ea8a46d8e8f420363e61f887eadd295d13bd24447bcd9c8a8437940ccd7198",
         "examples/contracts/src/command-status.ts": "04d5c79e1d0e6e78ded533a32b3bb44a3fd8832811ba9ec550dd6ed694b8ab8c",
@@ -207,7 +207,7 @@
         "examples/tanstack-start/src/lib/server-host.ts": "b1157fe097ad4c0a54536e5e3f0e39c839dc7d7395bbe2c59f765f7d4d7e3c95",
         "examples/tanstack-start/src/lib/snapshot-preparation.ts": "d2eb190465eaf52604800fd882642c32152836163c178c5ea2204580bdff2d78",
         "examples/tanstack-start/src/router.tsx": "252c47ef4df96b32a383f92cf66106fd466abd031cdade9eebe1d68b2ffcc097",
-        "examples/tanstack-start/src/routes/__root.tsx": "48f69efb6aab263921aa32d3d872f7e16093b048abfe59ca35e01dc9774658cf",
+        "examples/tanstack-start/src/routes/__root.tsx": "55f2e58dfb8b189b3128c0e5b2c4d5c1cbd4d7602d0a5ad832f17a00723f0798",
         "examples/tanstack-start/src/routes/http.tsx": "b3c6699928e910caf1ca0188818e99ee1d77ed3dee20b8b47c221da876f9c65b",
         "examples/tanstack-start/src/routes/index.tsx": "8ff32bb6de1575663a6f1000bca28281e86ebbf9f2da9ddccfdc6a234f0dd764",
         "examples/tanstack-start/tests/application.test.ts": "8722bb31af74d2ee21bd0a93ed0290db10c686b2373a5f9953cb2d5b7a3196fa",
@@ -561,17 +561,17 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "fc862332cfa9da21c71428a7b1eb8ce71c1c6c24",
+      "head": "a459e6fa935cb5c8cae7022cb45779034a46211e",
       "outcome": "no-change",
-      "reason": "Only locked versions of development tools changed. The published package, its peer ranges, and the documented usage stay the same.",
+      "reason": "Browser tests wait for hydration, one test route pattern is corrected, and the demo app marks its body as hydrated. Library behavior and guidance are unchanged.",
       "evidence": [
-        "pnpm-workspace.yaml",
-        "pnpm-lock.yaml",
-        ".deepsec/pnpm-workspace.yaml"
+        "e2e/example-application.ts",
+        "e2e/vite-http.spec.ts",
+        "examples/tanstack-start/src/routes/__root.tsx"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "52a44df5680b40e4556ce1e2e6cd8229fecc1fe9d4269fbc8b447e0830f28a7e",
+      "fingerprint": "bd37b007a577c4ed94060308d08fcaee0deb81850a3d99fc630a50aa91467a0b",
       "snapshot": {
         "GLOSSARY.md": "977cbf4cda37885a242bbb446d7365babe3a0bc2c5d6a96d1d6825030b99df71",
         "README.md": "084f6e05f1ba7e1a6df14267dd5ca2b0da309f34792c2e26080689520751a497",
@@ -697,11 +697,11 @@
         "docs/adr/0069-declare-invalidation-on-mutations.md": "47da976328bcf60f1b26ecaba23b744403a96e403bfba3f1f482373b660a320e",
         "docs/adr/0070-follow-retry-after-in-the-client-layer.md": "6a6cb0cd04bb65c56cf1722e47bba5e1e50555e593c40c79f03df5f89732328f",
         "e2e/directory-pages.spec.ts": "18e433aca551b13eaca990ce65de54011de76b9a751f97a4a765fc9b4b9c904a",
-        "e2e/example-application.ts": "72040af37fb26a7a240fd00b52bda4552c138dc10cdfb1073ebdef4ea8476d7f",
+        "e2e/example-application.ts": "3cab062bc5f74eb217d025f1845866cf24ebb26432ea7faab592201ee5f276fc",
         "e2e/example-host.ts": "80e99e2470d5d57185ed1dd5a3bb81cbf89ef0dc9b0646fc96fa63878ea52f0b",
         "e2e/http-workflows.spec.ts": "56ddaf07334b183a4c4059ddb05948d32089fc468794c4d2f8eac2b9c9350d52",
         "e2e/tanstack-start-http.spec.ts": "71006c4f6353f3aee5c7771f0e66b046cd2603a105e193a7791817ed7c1476ed",
-        "e2e/vite-http.spec.ts": "680fb9a5eef737ad31de674b381bd58a8f1c42ce644984fc52dd53a6d487ef65",
+        "e2e/vite-http.spec.ts": "935579bbae0854fd92420b8019c77457f0e514c27ccabbed4ee72bd3aae2be5b",
         "e2e/vite-react.spec.ts": "dd85dda0394da4ff5d11337a89fa5621d3dcbbe8bfa82b72dc27a7fb1c994178",
         "examples/contracts/src/client.ts": "83ea8a46d8e8f420363e61f887eadd295d13bd24447bcd9c8a8437940ccd7198",
         "examples/contracts/src/command-status.ts": "04d5c79e1d0e6e78ded533a32b3bb44a3fd8832811ba9ec550dd6ed694b8ab8c",
@@ -778,7 +778,7 @@
         "examples/tanstack-start/src/lib/server-host.ts": "b1157fe097ad4c0a54536e5e3f0e39c839dc7d7395bbe2c59f765f7d4d7e3c95",
         "examples/tanstack-start/src/lib/snapshot-preparation.ts": "d2eb190465eaf52604800fd882642c32152836163c178c5ea2204580bdff2d78",
         "examples/tanstack-start/src/router.tsx": "252c47ef4df96b32a383f92cf66106fd466abd031cdade9eebe1d68b2ffcc097",
-        "examples/tanstack-start/src/routes/__root.tsx": "48f69efb6aab263921aa32d3d872f7e16093b048abfe59ca35e01dc9774658cf",
+        "examples/tanstack-start/src/routes/__root.tsx": "55f2e58dfb8b189b3128c0e5b2c4d5c1cbd4d7602d0a5ad832f17a00723f0798",
         "examples/tanstack-start/src/routes/http.tsx": "b3c6699928e910caf1ca0188818e99ee1d77ed3dee20b8b47c221da876f9c65b",
         "examples/tanstack-start/src/routes/index.tsx": "8ff32bb6de1575663a6f1000bca28281e86ebbf9f2da9ddccfdc6a234f0dd764",
         "examples/tanstack-start/tests/application.test.ts": "8722bb31af74d2ee21bd0a93ed0290db10c686b2373a5f9953cb2d5b7a3196fa",
@@ -1132,13 +1132,13 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "fc862332cfa9da21c71428a7b1eb8ce71c1c6c24",
+      "head": "a459e6fa935cb5c8cae7022cb45779034a46211e",
       "outcome": "no-change",
-      "reason": "Only locked versions of development tools changed. The published package, its peer ranges, and the documented usage stay the same.",
+      "reason": "Browser tests wait for hydration, one test route pattern is corrected, and the demo app marks its body as hydrated. Library behavior and guidance are unchanged.",
       "evidence": [
-        "pnpm-workspace.yaml",
-        "pnpm-lock.yaml",
-        ".deepsec/pnpm-workspace.yaml"
+        "e2e/example-application.ts",
+        "e2e/vite-http.spec.ts",
+        "examples/tanstack-start/src/routes/__root.tsx"
       ]
     },
     "source:vite.config.ts": {

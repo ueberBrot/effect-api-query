@@ -9,6 +9,10 @@ import * as Schema from "effect/Schema";
 
 const decodeOrigin = Schema.decodeUnknownSync(Schema.String);
 
+const waitForHydration = async (page: Page) => {
+  await page.locator("body[data-hydrated]").waitFor();
+};
+
 export const exampleTest = base.extend<{
   exampleHost: "standalone" | "start";
   exampleUrl: string;
@@ -18,6 +22,28 @@ export const exampleTest = base.extend<{
   // oxlint-disable-next-line eslint/no-empty-pattern
   writeToken: async ({}, use) => {
     await use(randomUUID());
+  },
+  page: async ({ exampleHost, page }, use) => {
+    if (exampleHost === "start") {
+      const goto = page.goto.bind(page);
+      const reload = page.reload.bind(page);
+
+      page.goto = async (...args) => {
+        const response = await goto(...args);
+        await waitForHydration(page);
+
+        return response;
+      };
+
+      page.reload = async (...args) => {
+        const response = await reload(...args);
+        await waitForHydration(page);
+
+        return response;
+      };
+    }
+
+    await use(page);
   },
   exampleUrl: [
     async ({ exampleHost, writeToken }, use) => {
