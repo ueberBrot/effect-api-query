@@ -9,7 +9,7 @@ The package has three entry points. Most apps need only the root.
 | --- | --- |
 | `@ueberbrot/effect-api-query` | Factories, policies, configuration, errors and error helpers, inference types, and Promise hydration helpers |
 | `@ueberbrot/effect-api-query/advanced` | Helpers for owners, stream snapshots and recovery, filters, hand-written codecs, prepared input, Effect cache operations, and loader descriptors |
-| `@ueberbrot/effect-api-query/react` | Optional React context helpers for query owners |
+| `@ueberbrot/effect-api-query/react` | Optional React components: snapshot hydration and context helpers for query owners |
 
 ## Root
 
@@ -97,6 +97,8 @@ Import these values and types from `@ueberbrot/effect-api-query/advanced`.
 See [cache keys and filters](/effect-api-query/guides/cache-filters/), [query effects](/effect-api-query/guides/query-effects/), and [loader selections](/effect-api-query/guides/loader-descriptors/) for examples.
 
 ## React subpath
+
+Import `HydrateQueries` from `@ueberbrot/effect-api-query/react` to decode a snapshot in a component. `HydrateQueriesProps` is the type of its props. See [hydrate in React](/effect-api-query/guides/hydrate-query-views/#hydrate-in-react).
 
 Import `createQueryUtilsContext`, `QueryOwnerProvider`, and `useQueryOwner` from `@ueberbrot/effect-api-query/react`. They pass a query owner to components. An app with a module-level tree needs only `QueryClientProvider` from TanStack Query. See [per-user caches and owner swaps](/effect-api-query/guides/react-query/#per-user-caches-and-owner-swaps).
 

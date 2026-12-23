@@ -25,6 +25,8 @@ const hydrateSnapshot = async (queryClient: QueryClient, json: string) =>
 
 Prefetch finite queries, then await `snapshotQueries` before you publish the JSON. Await `hydrateSnapshot` before you mount observers. See [transfer rich values](/effect-api-query/guides/hydrate-unary-data/#transfer-rich-values-with-a-contract-registry) for the queries that the snapshot leaves out and for decoding failures. The two Promise helpers work only when the codecs need no services. For codecs with services, see [prepare a snapshot with services](#prepare-a-snapshot-with-services).
 
+In React, render [`HydrateQueries`](#hydrate-in-react) instead of calling `hydrateQueries`.
+
 A registry covers one utility tree. To combine RPC and HTTP registries, use `createHydrationRegistry` from `@ueberbrot/effect-api-query/advanced`. See the [Start snapshot module](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/lib/snapshot-preparation.ts).
 
 Derivation covers buffered queries, live values, and accumulated history by default. HTTP metadata hydration is opt-in so unfiltered server-only response headers do not enter browser snapshots: configure `views: { metadata: { headers: ["etag"] } }` (or `headers: []`), a per-path `paths[path].metadata: { headers: [...] }`, or a custom `metadata` codec. Use `paths` to override a view or register infinite pages with `infinite: { pageParam }`. A custom `query` codec also supplies the decoded data codec for metadata and pages unless you override them.
@@ -47,6 +49,34 @@ const viewRegistry = createHydrationRegistry([
 ```
 
 The live codec includes `null` because live queries convert whole `undefined` emissions. A registration covers every input and stream policy for that leaf and view. Register ordinary and metadata views separately. If prefixes overlap, the most specific one wins. A duplicate registration throws `HydrationCodecError` with code `DuplicateCodec`.
+
+## Hydrate in React
+
+`HydrateQueries` from `@ueberbrot/effect-api-query/react` decodes a snapshot and renders the native `HydrationBoundary` with it. The children find the data in the cache on their first render.
+
+```tsx
+export function Hydrate({
+  state,
+  children,
+}: {
+  readonly state: DehydratedState;
+  readonly children: ReactNode;
+}) {
+  return (
+    <HydrateQueries registry={registry} state={state}>
+      {children}
+    </HydrateQueries>
+  );
+}
+```
+
+- `registry` must come from the same contract and `keyPrefix` as the registry that encoded the snapshot.
+- `state` is the result of `dehydrateQueries`, or `null` or `undefined` if there is no snapshot. Pass the same object on each render, because each new object is decoded again.
+- `queryClient` is optional. The default is the client of the nearest `QueryClientProvider`.
+
+If a codec decodes asynchronously, the component suspends until the data is ready. This requires React 19 and a `Suspense` boundary. On React 18, call `hydrateQueries` before you render. If an entry fails to decode, the cache stays unchanged and the nearest error boundary receives the failure.
+
+The [Next.js guide](/effect-api-query/guides/nextjs/) shows the component in an application.
 
 ## Prepare a snapshot with services
 

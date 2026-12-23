@@ -1,9 +1,13 @@
 import { QueryClient } from "@tanstack/query-core";
-import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
+import {
+  createContractHydrationRegistry,
+  createRpcQueryUtils,
+} from "@ueberbrot/effect-api-query";
 import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import type { QueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import {
   createQueryUtilsContext,
+  HydrateQueries,
   QueryOwnerProvider,
   useQueryOwner,
 } from "@ueberbrot/effect-api-query/react";
@@ -151,3 +155,15 @@ void wrongOwnerType;
 // @ts-expect-error Provider enforces utils type matches Utils.
 const wrongUtilsType = <Provider utils={{ wrong: true }} />;
 void wrongUtilsType;
+
+const registry = createContractHydrationRegistry(group);
+const hydrated = (
+  <HydrateQueries registry={registry} state={undefined}>
+    <div />
+  </HydrateQueries>
+);
+void hydrated;
+
+// @ts-expect-error A snapshot cannot be decoded without its registry.
+const withoutRegistry = <HydrateQueries state={null} />;
+void withoutRegistry;

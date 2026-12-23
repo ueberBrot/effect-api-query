@@ -173,7 +173,11 @@ const verifiedPages = [
   ],
   [
     "guides/hydrate-query-views",
-    ["tests/types/docs-hydration-views", "tests/types/hydration-contract"],
+    [
+      "tests/types/docs-hydration-views",
+      "tests/types/docs-nextjs-providers.tsx",
+      "tests/types/hydration-contract",
+    ],
   ],
   [
     "guides/hydrate-unary-data",

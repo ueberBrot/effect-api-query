@@ -16,7 +16,7 @@ Pass generated options to your framework's TanStack Query hooks, a QueryClient, 
 | [Svelte](/effect-api-query/guides/svelte-query/) | Reactive accessors and Svelte declaration resolution |
 | [Angular](/effect-api-query/guides/angular-query/) | Signal accessors, injection context, and skipped-query result types |
 | [Router and Start](/effect-api-query/guides/tanstack-start/) | Shared loader/component options and independent SSR resources |
-| [Next.js App Router](/effect-api-query/guides/nextjs/) | Server Component prefetch, `dehydrateQueries`, and `hydrateQueries` in a Client Component |
+| [Next.js App Router](/effect-api-query/guides/nextjs/) | Server Component prefetch, `dehydrateQueries`, and the `HydrateQueries` component |
 
 For provider and rendering details specific to your framework, use its TanStack Query documentation.
 

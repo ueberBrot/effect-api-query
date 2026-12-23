@@ -1,10 +1,16 @@
 "use client";
 
-import type { QueryClient } from "@tanstack/query-core";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { createContext, useContext } from "react";
+import type { DehydratedState, QueryClient } from "@tanstack/query-core";
+import { HydrationBoundary, QueryClientProvider } from "@tanstack/react-query";
+import * as Result from "effect/Result";
+import * as React from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import type { HydrationRegistry } from "../core/hydration";
+import {
+  decodedHydration,
+  readSnapshotDecoding,
+} from "../core/hydration-snapshot";
 import type { QueryOwner } from "../core/query-owner";
 
 const missingProvider = Symbol("missingProvider");
@@ -38,7 +44,7 @@ const provideKeyedQueryClient = (
     </QueryClientProvider>
   );
 
-const QueryOwnerContext = createContext<
+const QueryOwnerContext = React.createContext<
   QueryOwner<unknown> | typeof missingProvider
 >(missingProvider);
 
@@ -124,7 +130,7 @@ export const QueryOwnerProvider = ({
  * @throws {Error} When called outside a `QueryOwnerProvider` or owner-backed utils `Provider`.
  */
 export const useQueryOwner = (): QueryOwner<unknown> => {
-  const owner = useContext(QueryOwnerContext);
+  const owner = React.useContext(QueryOwnerContext);
 
   if (owner === missingProvider) {
     throw new Error(
@@ -144,7 +150,7 @@ export const createQueryUtilsContext = <Utils,>(options?: {
 }): QueryUtilsContext<Utils> => {
   const displayName = options?.displayName;
 
-  const UtilsContext = createContext<Utils | typeof missingProvider>(
+  const UtilsContext = React.createContext<Utils | typeof missingProvider>(
     missingProvider
   );
 
@@ -178,7 +184,7 @@ export const createQueryUtilsContext = <Utils,>(options?: {
   }
 
   const useQueryUtils = (): Utils => {
-    const value = useContext(UtilsContext);
+    const value = React.useContext(UtilsContext);
 
     if (value === missingProvider) {
       const target =
@@ -194,4 +200,68 @@ export const createQueryUtilsContext = <Utils,>(options?: {
     Provider,
     useQueryUtils,
   };
+};
+
+/**
+ * Props accepted by {@link HydrateQueries}.
+ */
+export interface HydrateQueriesProps {
+  /** The registry that encoded the snapshot, or one built from the same contract and `keyPrefix`. */
+  readonly registry: HydrationRegistry<never, unknown>;
+  /** The result of `dehydrateQueries`. Pass the same object on each render. */
+  readonly state: DehydratedState | null | undefined;
+  /** The `QueryClient` to hydrate. The default is the one from the nearest `QueryClientProvider`. */
+  readonly queryClient?: QueryClient;
+  /** The elements that read the hydrated queries. */
+  readonly children?: ReactNode;
+}
+
+const useDecodedState = (
+  registry: HydrationRegistry<never, unknown>,
+  state: DehydratedState | null | undefined
+): DehydratedState | null | undefined => {
+  if (!state) {
+    return state;
+  }
+
+  const decoding = readSnapshotDecoding(registry, state);
+
+  if (!(decoding instanceof Promise)) {
+    return Result.getOrThrowWith(decoding, (failure) => failure);
+  }
+
+  if (!("use" in React)) {
+    throw new Error(
+      "HydrateQueries needs React 19 for codecs that decode asynchronously. Call hydrateQueries before you render instead."
+    );
+  }
+
+  return React.use(decoding);
+};
+
+/**
+ * Decodes a snapshot from `dehydrateQueries` and renders the native `<HydrationBoundary>` with it.
+ * New queries are in the cache before the children render. Queries that the cache already holds
+ * change after commit, and only if the snapshot is newer.
+ *
+ * Codecs that decode asynchronously suspend the component, which requires React 19. A decoding
+ * failure leaves the cache unchanged and goes to the nearest error boundary.
+ */
+export const HydrateQueries = ({
+  children,
+  queryClient,
+  registry,
+  state,
+}: HydrateQueriesProps): ReactElement => {
+  const decoded = useDecodedState(registry, state);
+
+  return (
+    <HydrationBoundary
+      options={decodedHydration}
+      state={decoded}
+      {...(queryClient && { queryClient })}
+    >
+      {children}
+    </HydrationBoundary>
+  );
 };
