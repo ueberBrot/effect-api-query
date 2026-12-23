@@ -1,8 +1,8 @@
-import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Option from "effect/Option";
@@ -13,6 +13,7 @@ import * as Stream from "effect/Stream";
 import type { RunnerWrapper } from "./leaf-recipe";
 import { linkRunner } from "./linked-abort";
 import { resolveRuntime } from "./runtime";
+import { maxTimerDelayMs } from "./timer";
 import type { DisposeOptions, RunPromiseExit, RuntimeInput } from "./types";
 
 export interface ClientSource<BuildError> {
@@ -55,11 +56,6 @@ export interface ClientSetup<Identifier, Service, MakeError> {
 interface BuiltClient {
   readonly client: unknown;
   readonly context: Context.Context<never>;
-}
-
-interface DisposePolicy {
-  readonly stop: AbortSignal;
-  readonly drain?: Set<Promise<unknown>> | undefined;
 }
 
 interface Generation<BuildError> {
@@ -132,8 +128,6 @@ const perBuild = <Invoker>(
   };
 };
 
-const maxTimerDelayMs = 2_147_483_647;
-
 const disposeDeadlineMs = (options: DisposeOptions | undefined) => {
   const timeoutMs = options?.timeoutMs ?? Number.POSITIVE_INFINITY;
 
@@ -167,29 +161,42 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
     const runtime = ManagedRuntime.make(layer);
     let built = false;
 
-    const build = runtime.contextEffect.pipe(
-      Effect.flatMap((context) =>
-        Option.match(Context.getOption(context, setup.service), {
-          onNone: () => Effect.die(setup.missingService()),
-          onSome: (service) =>
-            setup.make(service, context).pipe(
-              Scope.provide(runtime.scope),
-              Effect.map((client): BuiltClient => ({ client, context }))
-            ),
-        })
-      ),
-      Effect.tap(() =>
-        Effect.sync(() => {
-          built = true;
-        })
-      )
-    );
+    const build = Effect.gen(function* buildClient() {
+      const context = yield* runtime.contextEffect;
+      const service = Context.getOption(context, setup.service);
 
-    return {
+      if (Option.isNone(service)) {
+        return yield* Effect.die(setup.missingService());
+      }
+
+      const client = yield* setup
+        .make(service.value, context)
+        .pipe(Scope.provide(runtime.scope));
+
+      built = true;
+
+      return { client, context };
+    });
+
+    let building: Fiber.Fiber<BuiltClient, LayerError | MakeError> | undefined;
+
+    const generation: Generation<LayerError | MakeError> = {
       runtime,
-      acquire: Effect.runSync(Effect.cached(build)),
+      acquire: Effect.contextWith((context: Context.Context<never>) => {
+        building ??= Effect.runForkWith(context)(
+          build.pipe(
+            Effect.tapCause(() =>
+              Effect.promise(async () => retire(generation))
+            )
+          )
+        );
+
+        return Fiber.join(building);
+      }),
       isBuilt: () => built,
     };
+
+    return generation;
   };
 
   let disposed = false;
@@ -202,7 +209,7 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
   const streamsClosed = Deferred.makeUnsafe<never>();
 
   const retire = async (failed: Generation<LayerError | MakeError>) => {
-    if (!disposed && current === failed) {
+    if (!disposed) {
       current = start();
     }
 
@@ -229,24 +236,20 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
 
   const run = resolveRunner(undefined);
 
-  const runLinked = ({
-    stop,
-    drain,
-  }: DisposePolicy): RunPromiseExit<unknown> => {
-    const linked = linkRunner(run, stop);
+  const interruptOnDispose = linkRunner(run, closing.signal);
+  const interruptOnDeadline = linkRunner(run, forcing.signal);
 
+  // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
+  const awaitOnDispose: RunPromiseExit<unknown> = async (effect, options) => {
     // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
-    return async (effect, options) => {
-      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
-      const execution = linked(effect, options);
-      drain?.add(execution);
+    const execution = interruptOnDeadline(effect, options);
+    draining.add(execution);
 
-      try {
-        return await execution;
-      } finally {
-        drain?.delete(execution);
-      }
-    };
+    try {
+      return await execution;
+    } finally {
+      draining.delete(execution);
+    }
   };
 
   const acquire = Effect.suspend(() => {
@@ -254,15 +257,7 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
       return Effect.die(setup.disposed());
     }
 
-    const generation = current;
-
-    return generation.acquire.pipe(
-      Effect.tapCause((cause) =>
-        Cause.hasInterruptsOnly(cause)
-          ? Effect.void
-          : Effect.promise(async () => retire(generation))
-      )
-    );
+    return current.acquire;
   });
 
   return {
@@ -292,10 +287,7 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
           )
         ).pipe(Stream.interruptWhen(Deferred.await(streamsClosed)));
     },
-    leafRunners: classifyRunners(
-      runLinked({ stop: closing.signal }),
-      runLinked({ stop: forcing.signal, drain: draining })
-    ),
+    leafRunners: classifyRunners(interruptOnDispose, awaitOnDispose),
     dispose: async (options) => {
       const deadlineMs = disposeDeadlineMs(options);
       disposed = true;

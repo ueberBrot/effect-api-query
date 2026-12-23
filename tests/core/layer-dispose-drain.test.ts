@@ -1,8 +1,6 @@
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
@@ -12,7 +10,7 @@ import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   createHttpApiQueryUtils,
@@ -20,7 +18,7 @@ import {
   getExecutionCause,
 } from "#effect-api-query";
 
-import { captureFailure, dieDefect } from "../fixtures/async";
+import { captureFailure, dieDefect, gate } from "../fixtures/async";
 import { fetchLayer, serveRpc } from "../fixtures/in-process-server";
 import type { InProcessServer } from "../fixtures/in-process-server";
 
@@ -36,46 +34,30 @@ const accountsRpc = RpcGroup.make(
   Rpc.make("accounts.watch", { success: Schema.Int, stream: true })
 );
 
-interface Gate {
-  readonly entered: Deferred.Deferred<boolean>;
-  readonly released: Deferred.Deferred<boolean>;
-}
+const makeGates = () => ({ entered: gate(), released: gate() });
 
-const makeGate = (): Gate => ({
-  entered: Deferred.makeUnsafe<boolean>(),
-  released: Deferred.makeUnsafe<boolean>(),
-});
+type Gates = ReturnType<typeof makeGates>;
 
-const enter = (gate: Gate) => Deferred.succeed(gate.entered, true);
-
-const awaitEntered = async (gate: Gate) => {
-  await Effect.runPromise(Deferred.await(gate.entered));
-};
-
-const release = (gate: Gate) => {
-  Deferred.doneUnsafe(gate.released, Exit.succeed(true));
-};
-
-const makeServer = (gate: Gate, events: string[]) =>
+const makeServer = ({ entered, released }: Gates, events: string[]) =>
   serveRpc(
     accountsRpc,
     accountsRpc.toLayer({
-      "accounts.read": () => enter(gate).pipe(Effect.andThen(Effect.never)),
+      "accounts.read": () =>
+        Effect.sync(entered.open).pipe(Effect.andThen(Effect.never)),
       "accounts.rename": ({ id }) =>
-        enter(gate).pipe(
-          Effect.andThen(Deferred.await(gate.released)),
-          Effect.andThen(
-            Effect.sync(() => {
-              events.push("renamed");
+        Effect.promise(async () => {
+          entered.open();
+          await released.promise;
+          events.push("renamed");
 
-              return id;
-            })
-          )
-        ),
+          return id;
+        }),
       "accounts.watch": () =>
         Stream.concat(
           Stream.make(1),
-          Stream.fromEffect(enter(gate).pipe(Effect.andThen(Effect.never)))
+          Stream.fromEffect(
+            Effect.sync(entered.open).pipe(Effect.andThen(Effect.never))
+          )
         ),
     }),
     { serialization: "ndjson" }
@@ -101,14 +83,14 @@ const eventsApi = HttpApi.make("dispose-events").add(
   )
 );
 
-const makeHttpUtils = (gate: Gate) =>
+const makeHttpUtils = ({ entered }: Gates) =>
   createHttpApiQueryUtils(eventsApi, {
     baseUrl: "http://test.local",
     layer: fetchLayer(async () => {
       const body = new ReadableStream<Uint8Array>({
         start: (controller) => {
           controller.enqueue(new TextEncoder().encode("data: 1\n\n"));
-          Effect.runSync(enter(gate));
+          entered.open();
         },
       });
 
@@ -123,18 +105,24 @@ const makeHttpUtils = (gate: Gate) =>
 const servers: InProcessServer[] = [];
 
 const setup = () => {
-  const gate = makeGate();
+  const gates = makeGates();
   const events: string[] = [];
-  const server = makeServer(gate, events);
+  const server = makeServer(gates, events);
   servers.push(server);
 
-  return { gate, events, rpc: makeUtils(server, events) };
+  return { ...gates, events, rpc: makeUtils(server, events) };
 };
 
 const disposedCode = async (execution: Promise<unknown>) => {
   const defect = dieDefect(await captureFailure(execution));
 
   return defect instanceof Error && "code" in defect ? defect.code : undefined;
+};
+
+const isInterrupted = async (execution: Promise<unknown>) => {
+  const cause = getExecutionCause(await captureFailure(execution));
+
+  return cause !== undefined && Cause.hasInterruptsOnly(cause);
 };
 
 describe("draining dispose", () => {
@@ -146,8 +134,11 @@ describe("draining dispose", () => {
     );
   });
 
-  it("finishes an in-flight mutation before closing the runtime", async () => {
-    const { gate, events, rpc } = setup();
+  it.each([
+    ["without options", undefined],
+    ["with an infinite timeoutMs", { timeoutMs: Number.POSITIVE_INFINITY }],
+  ])("finishes an in-flight mutation %s", async (_name, options) => {
+    const { entered, released, events, rpc } = setup();
     const queryClient = new QueryClient();
 
     const rename = new MutationObserver(
@@ -156,115 +147,93 @@ describe("draining dispose", () => {
     );
 
     const renamed = captureFailure(rename.mutate({ id: 7 }));
-    await awaitEntered(gate);
+    await entered.promise;
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
     const disposed = (async () => {
-      await rpc.dispose();
+      await rpc.dispose(options);
       events.push("disposed");
     })();
+
+    vi.runAllTimers();
+    vi.useRealTimers();
 
     await expect(
       disposedCode(rpc.accounts.read.call({ input: { id: 1 } }))
     ).resolves.toBe("UtilsDisposed");
     expect(events).toStrictEqual([]);
-    release(gate);
+    released.open();
     await expect(renamed).resolves.toBe(7);
     await disposed;
     expect(events).toStrictEqual(["renamed", "closed", "disposed"]);
   });
 
-  it("finishes an in-flight direct call before closing the runtime", async () => {
-    const { gate, events, rpc } = setup();
-    const called = rpc.accounts.rename.call({ input: { id: 8 } });
-    await awaitEntered(gate);
-    const disposed = rpc.dispose();
-    release(gate);
-    await expect(called).resolves.toBe(8);
-    await disposed;
-    expect(events).toStrictEqual(["renamed", "closed"]);
-  });
-
   it("interrupts in-flight mutations after timeoutMs", async () => {
-    const { gate, events, rpc } = setup();
+    const { entered, events, rpc } = setup();
 
-    const called = captureFailure(
+    const interrupted = isInterrupted(
       rpc.accounts.rename.call({ input: { id: 9 } })
     );
 
-    await awaitEntered(gate);
+    await entered.promise;
     await rpc.dispose({ timeoutMs: 5 });
-    const cause = getExecutionCause(await called);
-    expect(cause !== undefined && Cause.hasInterruptsOnly(cause)).toBe(true);
+    await expect(interrupted).resolves.toBe(true);
     expect(events).toStrictEqual(["closed"]);
   });
 
   it.each([-1, Number.NaN, 2_147_483_648])(
     "rejects timeoutMs %s before it disposes",
     async (timeoutMs) => {
-      const { gate, events, rpc } = setup();
+      const { released, events, rpc } = setup();
       await expect(rpc.dispose({ timeoutMs })).rejects.toThrow(
         "timeoutMs must be Infinity or a number of milliseconds from 0 to 2147483647"
       );
       expect(events).toStrictEqual([]);
-      release(gate);
+      released.open();
       await expect(
         rpc.accounts.rename.call({ input: { id: 11 } })
       ).resolves.toBe(11);
     }
   );
 
-  it("waits for an in-flight mutation when timeoutMs is Infinity", async () => {
-    const { gate, events, rpc } = setup();
-    const called = rpc.accounts.rename.call({ input: { id: 10 } });
-    await awaitEntered(gate);
-    const disposed = rpc.dispose({ timeoutMs: Number.POSITIVE_INFINITY });
-    await Effect.runPromise(Effect.sleep("50 millis"));
-    expect(events).toStrictEqual([]);
-    release(gate);
-    await expect(called).resolves.toBe(10);
-    await disposed;
-    expect(events).toStrictEqual(["renamed", "closed"]);
-  });
-
   it("interrupts a running query", async () => {
-    const { gate, rpc } = setup();
+    const { entered, rpc } = setup();
     const queryClient = new QueryClient();
 
-    const read = captureFailure(
+    const interrupted = isInterrupted(
       queryClient.query({
         ...rpc.accounts.read.queryOptions({ input: { id: 1 } }),
         retry: false,
       })
     );
 
-    await awaitEntered(gate);
+    await entered.promise;
     await rpc.dispose();
-    const cause = getExecutionCause(await read);
-    expect(cause !== undefined && Cause.hasInterruptsOnly(cause)).toBe(true);
+    await expect(interrupted).resolves.toBe(true);
   });
 
   it("interrupts a running stream", async () => {
-    const { gate, rpc } = setup();
+    const { entered, rpc } = setup();
     const queryClient = new QueryClient();
 
-    const watch = captureFailure(
+    const interrupted = isInterrupted(
       queryClient.query({ ...rpc.accounts.watch.liveOptions(), retry: false })
     );
 
-    await awaitEntered(gate);
+    await entered.promise;
     await rpc.dispose();
-    const cause = getExecutionCause(await watch);
-    expect(cause !== undefined && Cause.hasInterruptsOnly(cause)).toBe(true);
+    await expect(interrupted).resolves.toBe(true);
   });
 
   it.each(["live", "streamed"] as const)(
     "interrupts a running HTTP %s stream",
     async (view) => {
-      const gate = makeGate();
-      const http = makeHttpUtils(gate);
+      const gates = makeGates();
+      const http = makeHttpUtils(gates);
       const queryClient = new QueryClient();
 
-      const watch = captureFailure(
+      const interrupted = isInterrupted(
         view === "live"
           ? queryClient.query({
               ...http.accounts.watch.liveOptions(),
@@ -276,10 +245,9 @@ describe("draining dispose", () => {
             })
       );
 
-      await awaitEntered(gate);
+      await gates.entered.promise;
       await http.dispose();
-      const cause = getExecutionCause(await watch);
-      expect(cause !== undefined && Cause.hasInterruptsOnly(cause)).toBe(true);
+      await expect(interrupted).resolves.toBe(true);
     }
   );
 });
