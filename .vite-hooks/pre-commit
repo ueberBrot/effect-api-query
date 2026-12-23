@@ -3,3 +3,4 @@ set -eu
 
 node --import tsx scripts/check-workflow.mts --staged
 vp staged
+vp exec semguard check --no-server </dev/null >&2

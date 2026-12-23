@@ -20,9 +20,25 @@ Before creating tracked documentation or reports, follow [file placement](docs/a
 
 Before writing or changing `it.prop` or `it.effect.prop` tests, read [property tests](docs/agents/property-tests.md).
 
+### Protocol specs
+
+`spec/*.spock` models `dispose` and rebuilds of Layer-owned trees, query owners, Reactivity invalidation, and stream publication, refetches, and snapshots. Read `vp exec spock skill` before changing a spec. After changing a protocol or its code, run `vp run spec` and `vp test run tests/core/*conformance.test.ts`, which checks real runs against the models. When they disagree, find out whether the code or the spec is wrong. Relax an invariant only when the decision behind it changed.
+
+### Architecture rules
+
+`semguard` checks our rules in `.semguard/rules/*.dl` and its rule packs. Query the code graph and draft rules through its MCP server. Each rule file says why it exists. Change the code to satisfy a rule. Ask before changing a rule or switching one off in `semguard.toml`.
+
 ### Domain docs
 
 Before exploring the codebase, read [the domain documentation guide](docs/agents/domain.md) for `GLOSSARY.md` vocabulary and relevant ADRs.
+
+## Quality gate
+
+- While iterating, run `vp run test:changed`.
+- At the end of a turn, hooks run `vp run check --fix` and `semguard`, and return the errors to fix.
+- Before finishing a code change, run `vp run quality` and report its result. It covers formatting, lint, types, Fallow, semguard, the specs, all Vitest tests, and the framework consumers.
+- For a change to an example application, also run `vp run e2e:chromium`. For a change to published types or peer ranges, also run `vp run effect-compatibility`.
+- Fix the code behind a finding. Ask before suppressing it.
 
 ## Learning more about Effect
 

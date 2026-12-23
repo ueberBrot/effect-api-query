@@ -1,0 +1,336 @@
+// What an accumulated query shows while its stream is fetched, cancelled and fetched again.
+//
+// ADR 0037 has the decisions. A value is in flight between the source and the cache. The query can
+// be cancelled in that gap, and the next fetch can start before the old one is cleaned up.
+
+type Mode =
+    | Reset
+    | Append
+    | Replace
+
+const MODE: Mode;
+const FETCHES: Int;
+const VALUES: Int;
+// Only the bug models set these to false.
+const GUARD: Bool;
+const STREAM_FIRST: Bool;
+const CLEAR_SEED: Bool;
+
+type Fetch = 0..FETCHES;
+
+// The fetch that a cached value came from. `FETCHES` is a seed.
+type Origin = 0..=FETCHES;
+
+type Phase =
+    | Unstarted
+    | Running
+    | Ended
+    | Settled
+    | Cancelled
+
+struct Run {
+    phase: Phase,
+    refetch: Bool,
+    emitted: 0..=VALUES,
+    in_flight: Bool,
+    collected: 0..=VALUES,
+    written: Bool,
+}
+
+struct Query {
+    data: Seq<Origin>,
+    // Query Core puts this back when a fetch is cancelled.
+    before: Seq<Origin>,
+    fetched: Bool,
+    runs: Map<Fetch, Run>,
+}
+
+fn times(f: Fetch, count: Int) -> Seq<Origin> {
+    if count <= 0 { [] } else { [f] ++ times(f, count - 1) }
+}
+
+fn count(data: Seq<Origin>, f: Fetch) -> Int {
+    if data.len() == 0 { 0 } else { (if data.head() == f { 1 } else { 0 }) + count(data.tail(), f) }
+}
+
+impl Query {
+    action init() -> Query {
+        Query {
+            data: [],
+            before: [],
+            fetched: false,
+            runs:
+                {
+                    f -> Run {
+                        phase: Unstarted,
+                        refetch: false,
+                        emitted: 0,
+                        in_flight: false,
+                        collected: 0,
+                        written: false,
+                    } for f: Fetch
+                },
+        }
+    }
+
+    fn write(self, f: Fetch, run: Run, data: Seq<Origin>) -> Query {
+        Self { data, before: data, fetched: true, runs: self.runs.update(f, run), }
+    }
+
+    fn with_run(self, f: Fetch, run: Run) -> Query {
+        Self {
+            ..self,
+            runs: self.runs.update(f, run),
+        }
+    }
+
+    action start(self, f: Fetch) -> Query {
+        require self.runs[f].phase == Unstarted;
+        require all g in 0..f {
+            self.runs[g].phase in {Settled, Cancelled}
+        };
+        Self {
+            ..self.with_run(
+                f,
+                Run {
+                    ..self.runs[f],
+                    phase: Running,
+                    refetch: self.fetched,
+                }
+            ),
+            data: if MODE == Reset && self.fetched { [] } else { self.data },
+            before: self.data,
+        }
+    }
+
+    // `replace` keeps the old values visible until the new ones are complete.
+    fn collects(self, f: Fetch) -> Bool {
+        MODE == Replace && (self.runs[f].refetch || !STREAM_FIRST)
+    }
+
+    action emit(self, f: Fetch) -> Query {
+        let run = self.runs[f];
+        require run.phase == Running && !run.in_flight && run.emitted < VALUES;
+        self.with_run(
+            f,
+            Run {
+                ..run,
+                emitted: run.emitted + 1,
+                in_flight: true,
+            }
+        )
+    }
+
+    action collect(self, f: Fetch) -> Query {
+        let run = self.runs[f];
+        require run.phase == Running && run.in_flight && self.collects(f);
+        self.with_run(
+            f,
+            Run {
+                ..run,
+                in_flight: false,
+                collected: run.collected + 1,
+            }
+        )
+    }
+
+    // `initialData` or the application can fill a query that a reset emptied.
+    action seed(self, f: Fetch) -> Query {
+        let run = self.runs[f];
+        require MODE == Reset && run.phase == Running && run.refetch && !run.written;
+        require self.data == [];
+        self.write(f, run, [FETCHES])
+    }
+
+    // A reset starts from its own first value, not from a seed.
+    fn kept(self, f: Fetch) -> Seq<Origin> {
+        let run = self.runs[f];
+        if MODE == Reset && run.refetch && !run.written && CLEAR_SEED { [] } else { self.data }
+    }
+
+    action publish(self, f: Fetch) -> Query {
+        let run = self.runs[f];
+        require run.in_flight && !self.collects(f);
+        require run.phase == Running || !GUARD;
+        self.write(
+            f,
+            Run {
+                ..run,
+                in_flight: false,
+                written: true,
+            },
+            self.kept(f).push(f)
+        )
+    }
+
+    action drop(self, f: Fetch) -> Query {
+        let run = self.runs[f];
+        require run.phase == Cancelled && run.in_flight;
+        self.with_run(
+            f,
+            Run {
+                ..run,
+                in_flight: false,
+            }
+        )
+    }
+
+    action end(self, f: Fetch) -> Query {
+        let run = self.runs[f];
+        require run.phase == Running && !run.in_flight;
+        self.with_run(
+            f,
+            Run {
+                ..run,
+                phase: Ended,
+            }
+        )
+    }
+
+    action replace(self, f: Fetch) -> Query {
+        let run = self.runs[f];
+        require self.collects(f) && !run.written;
+        require run.phase == Ended || (!GUARD && run.phase == Cancelled);
+        self.write(
+            f,
+            Run {
+                ..run,
+                written: true,
+            },
+            times(f, run.collected)
+        )
+    }
+
+    action settle(self, f: Fetch) -> Query {
+        let run = self.runs[f];
+        require run.phase == Ended && (run.written || !self.collects(f));
+        self.write(
+            f,
+            Run {
+                ..run,
+                phase: Settled,
+            },
+            self.kept(f)
+        )
+    }
+
+    action cancel(self, f: Fetch) -> Query {
+        require self.runs[f].phase in {Running, Ended};
+        Self {
+            ..self.with_run(
+                f,
+                Run {
+                    ..self.runs[f],
+                    phase: Cancelled,
+                }
+            ),
+            data: self.before,
+        }
+    }
+
+    action next(self) -> Query {
+        any f: Fetch {
+            self.start(f),
+            self.emit(f),
+            self.collect(f),
+            self.seed(f),
+            self.publish(f),
+            self.drop(f),
+            self.end(f),
+            self.replace(f),
+            self.settle(f),
+            self.cancel(f),
+        }
+    }
+
+    // Only `append` mixes the values of two fetches.
+    fn data_keeps_the_order_of_the_fetches(self) -> Bool {
+        all i in 1..self.data.len() {
+            if MODE == Append {
+                self.data[i - 1] <= self.data[i]
+            } else {
+                self.data[i - 1] == self.data[i]
+            }
+        }
+    }
+
+    fn a_first_fetch_shows_every_value_at_once(self) -> Bool {
+        all f: Fetch {
+            let run = self.runs[f];
+            run.refetch
+            || run.phase != Running
+            || count(self.data, f) + (if run.in_flight { 1 } else { 0 }) == run.emitted
+        }
+    }
+
+    fn a_replacement_is_complete(self) -> Bool {
+        MODE != Replace
+        || all f: Fetch {
+            !self.runs[f].refetch || count(self.data, f) in {0, self.runs[f].emitted}
+        }
+    }
+
+    // Cancelling a later fetch can put older values back.
+    fn a_cancelled_fetch_writes_nothing(self, next: Query) -> Bool {
+        all f: Fetch {
+            self.runs[f].phase == Cancelled
+            ==> count(next.data, f) <= {count(self.data, f), count(self.before, f)}.max()
+        }
+    }
+}
+
+model reset {
+    const MODE = Reset;
+    const FETCHES = 3;
+    const VALUES = 2;
+    const GUARD = true;
+    const STREAM_FIRST = true;
+    const CLEAR_SEED = true;
+    init = Query::init;
+    next = Query::next;
+    invariants = [
+        Query::data_keeps_the_order_of_the_fetches,
+        Query::a_first_fetch_shows_every_value_at_once,
+        Query::a_replacement_is_complete,
+    ];
+    step_properties = [Query::a_cancelled_fetch_writes_nothing];
+    hidden = [
+        Query::collect,
+        Query::drop,
+    ];
+    deadlock = false;
+}
+
+model append {
+    ..reset;
+    const MODE = Append;
+}
+
+model replace {
+    ..reset;
+    const MODE = Replace;
+}
+
+model bug_a_cancelled_fetch_publishes {
+    ..append;
+    const GUARD = false;
+    expect = step_property(Query::a_cancelled_fetch_writes_nothing);
+}
+
+model bug_a_cancelled_fetch_replaces {
+    ..replace;
+    const GUARD = false;
+    expect = step_property(Query::a_cancelled_fetch_writes_nothing);
+}
+
+model bug_replace_hides_the_first_fetch {
+    ..replace;
+    const STREAM_FIRST = false;
+    expect = invariant(Query::a_first_fetch_shows_every_value_at_once);
+}
+
+model bug_a_reset_keeps_a_seed {
+    ..reset;
+    const CLEAR_SEED = false;
+    expect = invariant(Query::data_keeps_the_order_of_the_fetches);
+}

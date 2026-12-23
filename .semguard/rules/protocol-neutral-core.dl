@@ -1,0 +1,7 @@
+% Core knows a protocol only where it takes a contract or an error of either one.
+knows_protocols("src/core/contract-hydration.ts").
+knows_protocols("src/core/contract-hydration-types.ts").
+knows_protocols("src/core/declared-error.ts").
+ts:import_kind(File, Specifier, Target, _),
+matchesRegex(File, "^src/core/"), matchesRegex(Target, "^src/(http|rpc)/"),
+!knows_protocols(File)

@@ -1,0 +1,8 @@
+% Run a client Effect with the caller's runner, so that its services and tracing apply.
+% runtime.ts and client-source.ts choose that runner. hydration-snapshot.ts runs only Schema codecs.
+runs_effects("src/core/runtime.ts").
+runs_effects("src/core/client-source.ts").
+runs_effects("src/core/hydration-snapshot.ts").
+ts:expr(_, _, member, Name, File, Line),
+startsWith(File, "src/"), !runs_effects(File),
+matchesRegex(Name, "^run(Promise|Sync|Fork|Callback)(Exit)?(With)?$")

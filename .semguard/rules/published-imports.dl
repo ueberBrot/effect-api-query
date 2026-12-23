@@ -1,0 +1,3 @@
+% The published source imports only packages and other source files, never tests, examples or scripts.
+ts:import_kind(File, Specifier, Target, _),
+startsWith(File, "src/"), matchesRegex(Target, "^(tests|examples|scripts|apps|e2e)/")

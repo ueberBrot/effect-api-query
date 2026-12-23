@@ -1,0 +1,5 @@
+% The HTTP and RPC factories never import each other. Move what both need to src/core.
+ts:import_kind(File, Specifier, Target, _),
+matchesRegex(File, "^src/http/"), matchesRegex(Target, "^src/rpc/");
+ts:import_kind(File, Specifier, Target, _),
+matchesRegex(File, "^src/rpc/"), matchesRegex(Target, "^src/http/")

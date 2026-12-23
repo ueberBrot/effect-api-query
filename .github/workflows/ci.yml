@@ -54,6 +54,9 @@ jobs:
           INTENT_REVIEW_BASE: ${{ github.event.pull_request.base.sha }}
         run: vp run skills-maintenance-check
 
+      - name: Check the compiler and Vite+ version pins
+        run: vp run toolchain-check
+
       - name: Run type-aware linting and TypeScript checking
         run: vp run typecheck
 
@@ -68,6 +71,12 @@ jobs:
 
       - name: Run Fallow audits
         run: vp run fallow
+
+      - name: Check architecture rules
+        run: vp run semguard
+
+      - name: Check models of the lifecycle protocols
+        run: vp run spec
 
       - name: Run Vitest
         run: vp run test

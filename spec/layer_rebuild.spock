@@ -1,0 +1,245 @@
+// How a tree that owns its Layer replaces a build that failed.
+//
+// ADR 0060 has the decisions: callers share a build, a failed build releases its runtime, and the
+// next call builds again. `layer_dispose.spock` covers the work that runs with a client.
+
+type Caller;
+
+const BUILDS: Int;
+// Only the bug models set these to false.
+const REPLACE: Bool;
+const AWAIT_EVERY_BUILD: Bool;
+
+type Build = 0..BUILDS;
+
+// A closing build cannot run work, but its resources are still open.
+type State =
+    | Unbuilt
+    | Building
+    | Open
+    | Closing
+    | Closed
+
+type Call =
+    | Unstarted
+    | Waiting(Build)
+    | Finished
+    | Failed
+    | Left
+    | Stopped
+    | Refused
+
+struct Tree {
+    current: Build,
+    builds: Map<Build, State>,
+    calls: Map<Caller, Call>,
+    disposed: Bool,
+    closed: Bool,
+}
+
+impl Tree {
+    action init() -> Tree {
+        Tree {
+            current: 0,
+            builds: {b -> Unbuilt for b: Build},
+            calls: {c -> Unstarted for c: Caller},
+            disposed: false,
+            closed: false,
+        }
+    }
+
+    fn with_call(self, c: Caller, call: Call) -> Tree {
+        Self {
+            ..self,
+            calls: self.calls.update(c, call),
+        }
+    }
+
+    fn with_build(self, b: Build, state: State) -> Tree {
+        Self {
+            ..self,
+            builds: self.builds.update(b, state),
+        }
+    }
+
+    action call(self, c: Caller) -> Tree {
+        require self.calls[c] == Unstarted;
+        if self.disposed {
+            self.with_call(c, Refused)
+        } else if self.builds[self.current] == Open {
+            self.with_call(c, Finished)
+        } else if self.builds[self.current] == Unbuilt {
+            self.with_build(self.current, Building).with_call(c, Waiting(self.current))
+        } else {
+            self.with_call(c, Waiting(self.current))
+        }
+    }
+
+    // The caller aborts, or `dispose` stops its query. The build or its release goes on.
+    action leave(self, c: Caller) -> Tree {
+        require match self.calls[c] {
+            Waiting(b) => self.builds[b] in {Building, Closing, Closed},
+            _ => false,
+        };
+        self.with_call(c, Left)
+    }
+
+    // Every caller that waits for the build gets this outcome.
+    fn settle_calls(self, b: Build, outcome: Call) -> Tree {
+        Self {
+            ..self,
+            calls:
+                {
+                    c -> if self.calls[c] == Waiting(b) {
+                        outcome
+                    } else {
+                        self.calls[c]
+                    } for c: Caller
+                },
+        }
+    }
+
+    action build(self, b: Build) -> Tree {
+        require self.builds[b] == Building;
+        self.with_build(b, Open).settle_calls(b, Finished)
+    }
+
+    // The build replaces itself, so it does not matter whether a caller still waits.
+    action fail_build(self, b: Build) -> Tree {
+        // The last build of the model succeeds.
+        require self.builds[b] == Building && b < BUILDS - 1;
+        Self {
+            ..self.with_build(b, Closing),
+            current: if REPLACE { b + 1 } else { self.current },
+        }
+    }
+
+    action release(self, b: Build) -> Tree {
+        require self.builds[b] == Closing;
+        self.with_build(b, Closed)
+    }
+
+    // A caller sees the failure after the build released its resources.
+    action reject(self, c: Caller) -> Tree {
+        require let Waiting(b) = self.calls[c];
+        require self.builds[b] == Closed;
+        self.with_call(c, Failed)
+    }
+
+    action dispose(self) -> Tree {
+        require !self.disposed;
+        let tree = if self.builds[self.current] in {Building, Open} {
+            self.with_build(self.current, Closing)
+        } else {
+            self
+        };
+        Self {
+            ..tree.settle_calls(self.current, Stopped),
+            disposed: true,
+        }
+    }
+
+    action close(self) -> Tree {
+        require self.disposed && !self.closed;
+        require all b: Build {
+            self.builds[b] != Closing || (!AWAIT_EVERY_BUILD && b != self.current)
+        };
+        Self {
+            ..self,
+            closed: true,
+        }
+    }
+
+    action next(self) -> Tree {
+        any {
+            any c: Caller { self.call(c), self.leave(c), self.reject(c) },
+            any b: Build { self.build(b), self.fail_build(b), self.release(b) },
+            self.dispose(),
+            self.close(),
+        }
+    }
+
+    // A second open build would never be released.
+    fn only_the_current_build_is_usable(self) -> Bool {
+        all b: Build {
+            self.builds[b] in {Building, Open} ==> b == self.current
+        }
+    }
+
+    fn a_failed_build_is_replaced(self) -> Bool {
+        self.disposed || !(self.builds[self.current] in {Closing, Closed})
+    }
+
+    fn a_closed_tree_holds_nothing(self) -> Bool {
+        !self.closed
+        || all b: Build {
+            self.builds[b] in {Unbuilt, Closed}
+        }
+    }
+
+    fn every_call_ends() -> Temporal {
+        all c: Caller {
+            leads_to(
+                fn(s: Tree) {
+                    s.calls[c] != Unstarted
+                },
+                fn(s: Tree) {
+                    s.calls[c] in {Finished, Failed, Left, Stopped, Refused}
+                },
+            )
+        }
+    }
+
+    fn dispose_ends() -> Temporal {
+        leads_to(fn(s: Tree) { s.disposed }, fn(s: Tree) { s.closed })
+    }
+}
+
+model rebuild {
+    type Caller = {first, second, third, fourth};
+    const BUILDS = 3;
+    const REPLACE = true;
+    const AWAIT_EVERY_BUILD = true;
+    init = Tree::init;
+    next = Tree::next;
+    invariants = [
+        Tree::only_the_current_build_is_usable,
+        Tree::a_failed_build_is_replaced,
+        Tree::a_closed_tree_holds_nothing,
+    ];
+    hidden = [Tree::reject,];
+    deadlock = false;
+}
+
+model builds_that_settle {
+    ..rebuild;
+    type Caller = {first, second};
+    properties = [
+        Tree::every_call_ends,
+        Tree::dispose_ends,
+    ];
+    fairness = [
+        all b: Build {
+            weakly_fair(fn(s: Tree) { any { s.build(b), s.fail_build(b) } })
+        },
+        all b: Build {
+            weakly_fair(fn(s: Tree) { s.release(b) })
+        },
+        all c: Caller {
+            weakly_fair(fn(s: Tree) { s.reject(c) })
+        },
+        weakly_fair(fn(s: Tree) { s.close() }),
+    ];
+}
+
+model bug_dispose_forgets_a_failed_build {
+    ..rebuild;
+    const AWAIT_EVERY_BUILD = false;
+    expect = invariant(Tree::a_closed_tree_holds_nothing);
+}
+
+model bug_a_failed_build_stays_current {
+    ..rebuild;
+    const REPLACE = false;
+    expect = invariant(Tree::a_failed_build_is_replaced);
+}

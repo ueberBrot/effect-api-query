@@ -1,0 +1,280 @@
+// How a stream snapshot turns a query that may never end into one value.
+//
+// The first publication, the end of the query, `timeoutMs`, the caller's signal and a cancellation
+// race. The first one decides. The snapshot then stops the query and waits for its cleanup.
+
+// Only the bug models set these to false.
+const TIMER: Bool;
+const REFUSE: Bool;
+const AWAIT_CLEANUP: Bool;
+const REPORT_CLEANUP: Bool;
+const REJECT_CANCELLED: Bool;
+
+// `Unstarted` while a persister holds the query function back, also past the end of the snapshot.
+type Execution =
+    | Unstarted
+    | Running
+    | Cleaning
+    | Ended
+    | Broken
+    | Refused
+
+type Outcome =
+    | Pending
+    | Value
+    | TimedOut
+    | Aborted
+    | Cancelled
+    | Failed
+
+struct Snapshot {
+    execution: Execution,
+    // What ended the wait, and what the caller gets.
+    decision: Outcome,
+    outcome: Outcome,
+    timer: Bool,
+    listener: Bool,
+    subscribed: Bool,
+}
+
+impl Snapshot {
+    action init() -> Snapshot {
+        Snapshot {
+            execution: Unstarted,
+            decision: Pending,
+            outcome: Pending,
+            timer: TIMER,
+            listener: true,
+            subscribed: true,
+        }
+    }
+
+    fn decided(self, decision: Outcome) -> Outcome {
+        if self.decision == Pending { decision } else { self.decision }
+    }
+
+    action start(self) -> Snapshot {
+        require self.execution == Unstarted;
+        Self {
+            ..self,
+            execution: if self.decision == Pending || !REFUSE { Running } else { Refused },
+        }
+    }
+
+    // A persister answers without the query function, and can still call it later.
+    action restore(self, broken: Bool) -> Snapshot {
+        require self.execution == Unstarted && self.decision == Pending;
+        Self {
+            ..self,
+            decision: if broken { Failed } else { Value },
+        }
+    }
+
+    // The first publication stops the query at once.
+    action publish(self) -> Snapshot {
+        require self.execution == Running;
+        Self {
+            ..self,
+            execution: Cleaning,
+            decision: self.decided(Value),
+        }
+    }
+
+    action finish(self) -> Snapshot {
+        require self.execution == Running;
+        Self {
+            ..self,
+            execution: Ended,
+            decision: self.decided(Value),
+        }
+    }
+
+    action fail(self) -> Snapshot {
+        require self.execution == Running;
+        Self {
+            ..self,
+            execution: Broken,
+            decision: self.decided(Failed),
+        }
+    }
+
+    action time_out(self) -> Snapshot {
+        require self.timer;
+        Self {
+            ..self,
+            decision: self.decided(TimedOut),
+        }
+    }
+
+    action abort(self) -> Snapshot {
+        require self.listener;
+        Self {
+            ..self,
+            decision: self.decided(Aborted),
+        }
+    }
+
+    fn stopped(self) -> Execution {
+        if self.execution == Running { Cleaning } else { self.execution }
+    }
+
+    // The application cancels the query through its QueryClient.
+    action cancel(self) -> Snapshot {
+        require self.execution in {Unstarted, Running};
+        Self {
+            ..self,
+            execution: self.stopped(),
+            decision: self.decided(Cancelled),
+        }
+    }
+
+    action stop(self) -> Snapshot {
+        require self.decision != Pending && self.subscribed;
+        Self {
+            ..self,
+            execution: self.stopped(),
+            timer: false,
+            listener: false,
+            subscribed: false,
+        }
+    }
+
+    action clean(self, broken: Bool) -> Snapshot {
+        require self.execution == Cleaning;
+        Self {
+            ..self,
+            execution: if broken { Broken } else { Ended },
+        }
+    }
+
+    // A cancelled query still has the value that an earlier fetch left in the cache.
+    fn result(self) -> Outcome {
+        if self.decision == Cancelled && !REJECT_CANCELLED {
+            Value
+        } else if self.decision == Value && self.execution == Broken && REPORT_CLEANUP {
+            Failed
+        } else {
+            self.decision
+        }
+    }
+
+    action settle(self) -> Snapshot {
+        require self.decision != Pending && self.outcome == Pending;
+        require !self.subscribed;
+        require !AWAIT_CLEANUP || !(self.execution in {Running, Cleaning});
+        Self {
+            ..self,
+            outcome: self.result(),
+        }
+    }
+
+    action next(self) -> Snapshot {
+        any {
+            self.start(),
+            any broken: Bool {
+                self.restore(broken)
+            },
+            self.publish(),
+            self.finish(),
+            self.fail(),
+            self.time_out(),
+            self.abort(),
+            self.cancel(),
+            self.stop(),
+            any broken: Bool {
+                self.clean(broken)
+            },
+            self.settle(),
+        }
+    }
+
+    fn a_settled_snapshot_leaves_nothing_behind(self) -> Bool {
+        self.outcome == Pending
+        || !(
+            self.timer || self.listener || self.subscribed
+            || self.execution in {Running, Cleaning}
+        )
+    }
+
+    fn a_value_comes_from_this_snapshot(self) -> Bool {
+        self.outcome != Value || (self.decision == Value && self.execution != Broken)
+    }
+
+    fn the_first_event_decides(self, next: Snapshot) -> Bool {
+        self.decision == Pending || next.decision == self.decision
+    }
+
+    fn the_wait_ends() -> Temporal {
+        eventually(fn(s: Snapshot) { s.outcome != Pending })
+    }
+}
+
+model snapshot {
+    const TIMER = true;
+    const REFUSE = true;
+    const AWAIT_CLEANUP = true;
+    const REPORT_CLEANUP = true;
+    const REJECT_CANCELLED = true;
+    init = Snapshot::init;
+    next = Snapshot::next;
+    invariants = [
+        Snapshot::a_settled_snapshot_leaves_nothing_behind,
+        Snapshot::a_value_comes_from_this_snapshot,
+    ];
+    step_properties = [Snapshot::the_first_event_decides];
+    properties = [Snapshot::the_wait_ends];
+    // The query has no fairness until its cleanup: its source can stall for good.
+    fairness = [
+        weakly_fair(fn(s: Snapshot) { s.time_out() }),
+        weakly_fair(fn(s: Snapshot) { s.stop() }),
+        weakly_fair(fn(s: Snapshot) { s.clean(false) }),
+        weakly_fair(fn(s: Snapshot) { s.settle() }),
+    ];
+    hidden = [Snapshot::stop];
+    deadlock = false;
+}
+
+// `timeoutMs` does not bound the cleanup. That is documented.
+model a_stalled_cleanup {
+    ..snapshot;
+    fairness = [
+        weakly_fair(fn(s: Snapshot) { s.time_out() }),
+        weakly_fair(fn(s: Snapshot) { s.stop() }),
+        weakly_fair(fn(s: Snapshot) { s.settle() }),
+    ];
+    expect = property(Snapshot::the_wait_ends);
+}
+
+model bug_no_timer {
+    ..snapshot;
+    const TIMER = false;
+    expect = property(Snapshot::the_wait_ends);
+}
+
+model bug_start_after_the_end {
+    ..snapshot;
+    const REFUSE = false;
+    properties = [];
+    expect = invariant(Snapshot::a_settled_snapshot_leaves_nothing_behind);
+}
+
+model bug_settle_before_the_cleanup {
+    ..snapshot;
+    const AWAIT_CLEANUP = false;
+    properties = [];
+    expect = invariant(Snapshot::a_settled_snapshot_leaves_nothing_behind);
+}
+
+model bug_lost_cleanup_failure {
+    ..snapshot;
+    const REPORT_CLEANUP = false;
+    properties = [];
+    expect = invariant(Snapshot::a_value_comes_from_this_snapshot);
+}
+
+model bug_cancelled_snapshot_returns_old_data {
+    ..snapshot;
+    const REJECT_CANCELLED = false;
+    properties = [];
+    expect = invariant(Snapshot::a_value_comes_from_this_snapshot);
+}

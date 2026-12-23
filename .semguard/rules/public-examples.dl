@@ -1,0 +1,5 @@
+% Example applications and documentation samples import the library as a consumer does, from "@ueberbrot/effect-api-query".
+consumer(File) :- ts:file(File), startsWith(File, "examples/").
+consumer(File) :- ts:file(File), matchesRegex(File, "^tests/types/docs-").
+ts:import_kind(File, Specifier, _, _),
+consumer(File), matchesRegex(Specifier, "^(#effect-api-query|([.][.]/)+src/(core|http|rpc|react)/)")
