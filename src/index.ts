@@ -116,6 +116,11 @@ export type { SkipToken } from "@tanstack/query-core";
 export { configureUtils } from "./core/configure-utils";
 
 export type {
+  InvalidationTarget,
+  MutationInvalidation,
+} from "./core/mutation-invalidation";
+
+export type {
   ConfiguredUtils,
   UtilsConfiguration,
 } from "./core/configure-utils";

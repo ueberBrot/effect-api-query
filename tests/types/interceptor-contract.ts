@@ -104,3 +104,12 @@ const directWrite = configureUtils(rpc.read, {
   },
 }).mutationOptions;
 directWrite().mutationFn({ id: 1 });
+configureUtils(rpc, {
+  mutation: {
+    invalidates: ({ data }) => {
+      // @ts-expect-error Leaves of a tree differ, so shared results are unknown.
+      data.name;
+      return [rpc, rpc.read];
+    },
+  },
+});

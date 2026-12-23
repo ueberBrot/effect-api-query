@@ -34,6 +34,7 @@ Import these values and types from `@ueberbrot/effect-api-query`.
 | `UtilsConfiguration`, `ConfiguredUtils` | Type configuration and the configured utility tree. |
 | `QueryPolicy`, `MutationPolicy` | Types for reusable native policies specific to a leaf. |
 | `MutationPolicyOptions` | Selects callback replacement or shared-before-local composition. |
+| `MutationInvalidation`, `InvalidationTarget` | Types for the `invalidates` configuration of a mutation. |
 | `QueryInterceptor`, `MutationInterceptor` | Type native execution context, input, and continuation. |
 | `getDeclaredError` | Returns the single typed failure of an execution error, or `undefined`. |
 | `isEffectApiQueryError`, `getExecutionCause` | Recognize either execution wrapper and read its original Cause. |

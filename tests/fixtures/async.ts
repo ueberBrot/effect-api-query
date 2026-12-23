@@ -1,3 +1,5 @@
+import { once } from "node:events";
+
 import { getExecutionCause } from "#effect-api-query";
 
 /* oxlint-disable anti-slop/no-unknown-returns */
@@ -26,6 +28,25 @@ export const captureThrown = <E>(
   }
 
   throw new Error(`Expected ${ErrorClass.name}`);
+};
+
+export const captureUnhandledRejection = async (
+  run: () => Promise<unknown>
+): Promise<unknown> => {
+  const listeners = process.listeners("unhandledRejection");
+  process.removeAllListeners("unhandledRejection");
+
+  try {
+    const reported = once(process, "unhandledRejection");
+    await run();
+    const reasons: unknown[] = await reported;
+
+    return reasons[0];
+  } finally {
+    for (const listener of listeners) {
+      process.on("unhandledRejection", listener);
+    }
+  }
 };
 /* oxlint-enable anti-slop/no-unknown-returns */
 

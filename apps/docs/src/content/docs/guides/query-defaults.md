@@ -125,6 +125,45 @@ const diagnostics = configureUtils(rpc.diagnostics.stream, {
 
 Leaf options win over native prefix defaults. See [streaming](/effect-api-query/guides/streaming/#keep-staletime-off-stream-views).
 
+## Invalidate queries after a mutation
+
+List the queries that a mutation changes in `mutation.invalidates`. A target is a tree, a branch, or a leaf of the utilities, or a TanStack Query filter.
+
+```ts
+const createAndRefresh = configureUtils(rpc.users.create, {
+  mutation: { invalidates: [rpc.users] },
+});
+```
+
+Pass a function to choose the targets from the result (`data`) and the variables (`input`). This example configures the whole tree:
+
+```ts
+const app = configureUtils(rpc, {
+  paths: {
+    "users.create": {
+      mutation: {
+        invalidates: ({ data }) => [
+          rpc.users.list,
+          rpc.users.get.queryFilter({ view: "query", input: { id: data.id } }),
+        ],
+      },
+    },
+  },
+});
+```
+
+After each success, the matching queries are stale and the active ones fetch again.
+
+- The mutation does not wait for the refetches, because an active live query never finishes. To keep the mutation pending until the new data is there, return `queryClient.invalidateQueries(...)` from `onSuccess` instead.
+- Callbacks at the call site, such as `onSuccess`, do not replace the invalidation. The invalidation starts before they run.
+- The most specific configuration wins. An empty list turns off the list of a broader scope.
+- A list on a tree or branch applies to every mutation below it. There, a function gets `data` and `input` as `unknown`.
+- A target branch includes its live and accumulated streams, which reconnect. To leave them open, use `rpc.users.queryFilter({ view: "query" })` as the target.
+- `rpc.users.create.call()` does not invalidate anything, because a direct call has no QueryClient.
+- If the function throws, the mutation still succeeds, and the error is reported as an unhandled rejection.
+
+Do not combine `invalidates` with [optimistic writes](/effect-api-query/guides/optimistic-writes/) that can overlap. A refetch between two writes can bring back an old value.
+
 ## Share mutation behavior
 
 Set `mutation.onSuccess` to cache the returned user and invalidate affected reads.
