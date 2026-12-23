@@ -159,6 +159,7 @@ After each success, the matching queries become stale and the active ones fetch 
 - A list on a tree or branch applies to every mutation below it. A list on a narrower scope replaces it, and an empty list there turns it off.
 - A branch as a target also reconnects its live and accumulated streams. To leave them open, use `rpc.users.queryFilter({ view: "query" })`.
 - A direct `call()` invalidates nothing, because it has no QueryClient.
+- If the function throws, the mutation still succeeds, but the error becomes an unhandled rejection. On a server, that can end the Node process.
 
 Do not combine `invalidates` with [optimistic writes](/effect-api-query/guides/optimistic-writes/) that can overlap. A refetch between two writes can bring back an old value.
 
