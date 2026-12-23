@@ -1,5 +1,49 @@
 # effect-api-query
 
+## 0.12.0
+
+### Minor Changes
+
+- [#295](https://github.com/ueberBrot/effect-api-query/pull/295) [`fc86233`](https://github.com/ueberBrot/effect-api-query/commit/fc862332cfa9da21c71428a7b1eb8ce71c1c6c24) - Declare which queries a mutation invalidates. The mutation does not wait for the refetches.
+
+  ```ts
+  configureUtils(rpc.users.create, {
+    mutation: { invalidates: [rpc.users] },
+  });
+  ```
+
+- [#295](https://github.com/ueberBrot/effect-api-query/pull/295) [`fc86233`](https://github.com/ueberBrot/effect-api-query/commit/fc862332cfa9da21c71428a7b1eb8ce71c1c6c24) - Add `withRetryAfter()` for the HTTP client Layer. After a 429 or 503 response with a `Retry-After` header, the client waits as long as the server asks and sends the request again. By default, it retries three times and waits at most 30 seconds each time.
+
+  ```ts
+  FetchHttpClient.layer.pipe(withRetryAfter());
+  ```
+
+- [#295](https://github.com/ueberBrot/effect-api-query/pull/295) [`fc86233`](https://github.com/ueberBrot/effect-api-query/commit/fc862332cfa9da21c71428a7b1eb8ce71c1c6c24) - Add `HydrateQueries` to `@ueberbrot/effect-api-query/react`. It restores a `dehydrateQueries` snapshot before its children render:
+
+  ```tsx
+  <HydrateQueries registry={registry} state={state}>
+    <UserCard id={id} />
+  </HydrateQueries>
+  ```
+
+- [#295](https://github.com/ueberBrot/effect-api-query/pull/295) [`fc86233`](https://github.com/ueberBrot/effect-api-query/commit/fc862332cfa9da21c71428a7b1eb8ce71c1c6c24) - Keep cached `Date`, `Schema.Class`, `Option`, and other decoded values when a refetch returns equal data. Components that select an unchanged value no longer render again.
+
+  An equal refetch no longer creates new object references. If your code relies on them, or a `Schema.Class` has private state, see [Share Decoded Values](https://ueberbrot.github.io/effect-api-query/guides/share-decoded-values/). Set `structuralSharing: false` to turn it off.
+
+### Patch Changes
+
+- [#295](https://github.com/ueberBrot/effect-api-query/pull/295) [`fc86233`](https://github.com/ueberBrot/effect-api-query/commit/fc862332cfa9da21c71428a7b1eb8ce71c1c6c24) - Cover decoded-value sharing, `HydrateQueries`, `invalidates`, `withRetryAfter`, and query tests in the shipped agent skill.
+
+- [#293](https://github.com/ueberBrot/effect-api-query/pull/293) [`3552ba9`](https://github.com/ueberBrot/effect-api-query/commit/3552ba94c499b179314534bf013be1aa4cb730e6) - Fix `dispose()` on a query owner, which rejected with `Query owner is retired` while a tracked query waited in an interceptor.
+
+- [#293](https://github.com/ueberBrot/effect-api-query/pull/293) [`3552ba9`](https://github.com/ueberBrot/effect-api-query/commit/3552ba94c499b179314534bf013be1aa4cb730e6) - Correct the signed-out example in the shipped agent skill. It now uses `enabled: false`, because an operation without input rejects `skipToken`.
+
+- [#293](https://github.com/ueberBrot/effect-api-query/pull/293) [`3552ba9`](https://github.com/ueberBrot/effect-api-query/commit/3552ba94c499b179314534bf013be1aa4cb730e6) - Show HTTP errors as `EffectHttpApiQueryError<...>` in editor hovers and compiler messages, not as an internal type named `Failure<...>`.
+
+- [#293](https://github.com/ueberBrot/effect-api-query/pull/293) [`3552ba9`](https://github.com/ueberBrot/effect-api-query/commit/3552ba94c499b179314534bf013be1aa4cb730e6) - Build a Layer again after every failed build, also when all callers aborted or the build interrupted itself.
+
+- [#293](https://github.com/ueberBrot/effect-api-query/pull/293) [`3552ba9`](https://github.com/ueberBrot/effect-api-query/commit/3552ba94c499b179314534bf013be1aa4cb730e6) - Remove the setup steps for this repository's demo apps from the shipped agent skill.
+
 ## 0.11.2
 
 ### Patch Changes
