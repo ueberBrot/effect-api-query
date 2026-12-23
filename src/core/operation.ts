@@ -65,15 +65,17 @@ export interface BufferedOperation extends OperationIdentity {
   ) => Effect.Effect<unknown, unknown, unknown>;
 }
 
-export interface MetadataOperation {
+export interface ExecutableOperation<Operation extends string> {
   readonly invoke: BufferedOperation["invoke"];
   readonly errors: {
     readonly execution: (
-      operation: "metadata",
+      operation: Operation,
       cause: Cause.Cause<unknown>
     ) => Error;
   };
 }
+
+export type MetadataOperation = ExecutableOperation<"metadata">;
 
 export interface UnaryOperation extends BufferedOperation {
   readonly kind: "Unary";

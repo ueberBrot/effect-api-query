@@ -26,52 +26,65 @@ import {
   streamPublicationBatches,
 } from "./stream-publication";
 import { closeScopeOnPullEnd } from "./stream-pull";
+import { maxTimerDelayMs } from "./timer";
 import type { JsonValue, RunPromiseExit, StreamRefetchMode } from "./types";
 
 type StreamQueryPolicy =
   | {
-      readonly maxChunks: number | undefined;
       readonly _tag: "Accumulated";
+      readonly maxChunks: number | undefined;
       readonly refetchMode: StreamRefetchMode;
       readonly publicationBatchSize: number;
       readonly publicationMaxWaitMs: number | undefined;
     }
   | { readonly _tag: "Live"; readonly coalesceMs: number | undefined };
 
-const validatePublicationDeadline: (
-  value: unknown,
-  option?: string
-) => asserts value is number | undefined = (
-  publicationMaxWaitMs,
-  option = "publicationMaxWaitMs"
-) => {
-  if (
-    publicationMaxWaitMs !== undefined &&
-    (!Predicate.isNumber(publicationMaxWaitMs) ||
-      !Number.isSafeInteger(publicationMaxWaitMs) ||
-      publicationMaxWaitMs <= 0 ||
-      publicationMaxWaitMs > 2_147_483_647)
-  ) {
-    throw new RangeError(`${option} must be an integer from 1 to 2147483647`);
+interface PreparedStreamPolicy {
+  readonly policy: StreamQueryPolicy;
+  readonly history: Readonly<Record<string, JsonValue>> | undefined;
+}
+
+export const isPositiveSafeInteger: Predicate.Refinement<unknown, number> = (
+  value
+): value is number =>
+  Predicate.isNumber(value) && Number.isSafeInteger(value) && value > 0;
+
+const deadlineOption = (
+  options: RuntimeOptions,
+  name: "coalesceMs" | "publicationMaxWaitMs"
+): number | undefined => {
+  const value = options[name];
+
+  if (value === undefined) {
+    return value;
   }
+
+  if (!isPositiveSafeInteger(value) || value > maxTimerDelayMs) {
+    throw new RangeError(
+      `${name} must be an integer from 1 to ${maxTimerDelayMs}`
+    );
+  }
+
+  return value;
 };
 
-const policyFields = [
-  "coalesceMs",
-  "maxChunks",
-  "refetchMode",
-  "publicationBatchSize",
-  "publicationMaxWaitMs",
-  "sseOptions",
-];
+const viewPolicyFields = {
+  live: ["coalesceMs", "sseOptions"],
+  streamed: [
+    "maxChunks",
+    "refetchMode",
+    "publicationBatchSize",
+    "publicationMaxWaitMs",
+    "sseOptions",
+  ],
+};
+
+const policyFields = [...viewPolicyFields.live, ...viewPolicyFields.streamed];
 
 export const isStreamPolicyOption = (
-  view: "live" | "streamed",
+  view: StreamQueryOperation,
   name: string
-): boolean =>
-  name === "sseOptions" ||
-  (policyFields.includes(name) &&
-    (name === "coalesceMs") === (view === "live"));
+): boolean => viewPolicyFields[view].includes(name);
 
 const omitStreamPolicy = <Options extends object>(
   options: Options
@@ -85,96 +98,72 @@ const omitStreamPolicy = <Options extends object>(
   return rest;
 };
 
-const accumulatedHistory = ({
-  maxChunks,
-  refetchMode,
-  publicationBatchSize,
-  publicationMaxWaitMs,
-}: Extract<StreamQueryPolicy, { readonly _tag: "Accumulated" }>) => ({
-  maxChunks: maxChunks ?? null,
-  refetchMode,
-  ...(publicationBatchSize === 1
-    ? undefined
-    : {
-        publicationBatchSize,
-        ...(publicationMaxWaitMs === undefined
-          ? undefined
-          : { publicationMaxWaitMs }),
-      }),
-});
+const prepareLivePolicy = (options: RuntimeOptions): PreparedStreamPolicy => {
+  const coalesceMs = deadlineOption(options, "coalesceMs");
 
-const prepareStreamPolicy = (
+  return {
+    policy: { _tag: "Live", coalesceMs },
+    history: coalesceMs === undefined ? undefined : { coalesceMs },
+  };
+};
+
+const prepareAccumulatedPolicy = (
   options: RuntimeOptions,
-  operation: StreamQueryOperation,
   invalid: OperationErrors["config"]
-) => {
-  let policy: StreamQueryPolicy;
+): PreparedStreamPolicy => {
+  const {
+    maxChunks,
+    refetchMode = "reset",
+    publicationBatchSize = 1,
+  } = options;
 
-  if (operation === "streamed") {
-    const {
-      maxChunks,
-      refetchMode = "reset",
-      publicationBatchSize = 1,
-      publicationMaxWaitMs,
-    } = options;
+  if (maxChunks !== "unbounded" && !isPositiveSafeInteger(maxChunks)) {
+    throw invalid(
+      "InvalidMaxChunks",
+      "maxChunks must be a positive safe integer or 'unbounded'"
+    );
+  }
 
-    if (
-      maxChunks !== "unbounded" &&
-      (!Predicate.isNumber(maxChunks) ||
-        !Number.isSafeInteger(maxChunks) ||
-        maxChunks <= 0)
-    ) {
-      throw invalid(
-        "InvalidMaxChunks",
-        "maxChunks must be a positive safe integer or 'unbounded'"
-      );
-    }
+  if (
+    refetchMode !== "reset" &&
+    refetchMode !== "append" &&
+    refetchMode !== "replace"
+  ) {
+    throw invalid(
+      "InvalidRefetchMode",
+      "refetchMode must be reset, append, or replace"
+    );
+  }
 
-    if (
-      refetchMode !== "reset" &&
-      refetchMode !== "append" &&
-      refetchMode !== "replace"
-    ) {
-      throw invalid(
-        "InvalidRefetchMode",
-        "refetchMode must be reset, append, or replace"
-      );
-    }
+  if (!isPositiveSafeInteger(publicationBatchSize)) {
+    throw new RangeError(
+      "publicationBatchSize must be a positive safe integer"
+    );
+  }
 
-    if (
-      !Predicate.isNumber(publicationBatchSize) ||
-      !Number.isSafeInteger(publicationBatchSize) ||
-      publicationBatchSize <= 0
-    ) {
-      throw new RangeError(
-        "publicationBatchSize must be a positive safe integer"
-      );
-    }
+  const publicationMaxWaitMs = deadlineOption(options, "publicationMaxWaitMs");
 
-    validatePublicationDeadline(publicationMaxWaitMs);
-    policy = {
+  return {
+    policy: {
       _tag: "Accumulated",
       maxChunks: maxChunks === "unbounded" ? undefined : maxChunks,
       refetchMode,
       publicationBatchSize,
       publicationMaxWaitMs,
-    };
-  } else {
-    validatePublicationDeadline(options["coalesceMs"], "coalesceMs");
-    policy = { _tag: "Live", coalesceMs: options["coalesceMs"] };
-  }
-
-  if (policy._tag === "Live") {
-    return {
-      policy,
-      history:
-        policy.coalesceMs === undefined
-          ? undefined
-          : { coalesceMs: policy.coalesceMs },
-    };
-  }
-
-  return { policy, history: accumulatedHistory(policy) };
+    },
+    history: {
+      maxChunks: maxChunks === "unbounded" ? null : maxChunks,
+      refetchMode,
+      ...(publicationBatchSize === 1
+        ? undefined
+        : {
+            publicationBatchSize,
+            ...(publicationMaxWaitMs === undefined
+              ? undefined
+              : { publicationMaxWaitMs }),
+          }),
+    },
+  };
 };
 
 interface MakeStreamQueryOptions {
@@ -307,16 +296,6 @@ const streamQueryIterable = <A>(
         return result;
       },
       return: close,
-      async throw(cause?: unknown) {
-        detach();
-
-        if (iterator.throw !== undefined) {
-          return await iterator.throw(cause);
-        }
-
-        await close();
-        throw cause;
-      },
     };
   },
 });
@@ -527,15 +506,12 @@ export const prepareStream = (
   options: RuntimeOptions,
   operation: StreamQueryOperation
 ): StreamPreparation => {
-  const { sseOptions } = options;
+  const { policy, history } =
+    operation === "live"
+      ? prepareLivePolicy(options)
+      : prepareAccumulatedPolicy(options, errors.config);
 
-  const { policy, history } = prepareStreamPolicy(
-    options,
-    operation,
-    errors.config
-  );
-
-  const source = stream(sseOptions);
+  const source = stream(options["sseOptions"]);
 
   return {
     identity:

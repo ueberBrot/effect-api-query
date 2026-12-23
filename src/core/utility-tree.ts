@@ -6,7 +6,7 @@ import { createBranchFilter } from "./branch-filter";
 import type { FilterPath } from "./branch-filter";
 import type { ClientSource, LeafRunners } from "./client-source";
 import { isCallback } from "./configure";
-import type { RuntimeOptions } from "./configure";
+import type { RuntimeOptions, RuntimeQueryBuilder } from "./configure";
 import type { QueryView } from "./inference";
 import {
   branchKey,
@@ -22,7 +22,10 @@ import type {
   RunnerWrapper,
   StreamDefaults,
 } from "./leaf-recipe";
-import { prepareMetadataExecution } from "./metadata-query";
+import {
+  prepareMetadataExecution,
+  shareMetadataOptions,
+} from "./metadata-query";
 import type {
   BufferedOperation,
   MutationOperation,
@@ -178,7 +181,6 @@ const createLeafFilter =
 
 const prepareQueryOptions = (
   description: OperationDescription,
-
   argument: unknown
 ) => {
   if (argument !== undefined && !Predicate.isObject(argument)) {
@@ -202,16 +204,6 @@ const prepareQueryOptions = (
 
   return { input, options, requestOptions };
 };
-
-const finalizeQueryOptions = <QueryFn>(
-  options: RuntimeOptions,
-  queryKey: readonly JsonValue[],
-  queryFn: QueryFn
-) => ({
-  ...options,
-  queryFn,
-  queryKey,
-});
 
 const createKeyBuilder =
   (
@@ -245,37 +237,44 @@ const createQueryBuilders = (
   owner: PreparedInputOwner,
   prepareOptions: (
     options: RuntimeOptions,
-
     requestOptions: unknown,
-
-    input: unknown
+    skipped: boolean
   ) => QueryPreparation,
-
   prepareIdentity?: (options: RuntimeOptions) => readonly JsonValue[]
-) => ({
-  key: createKeyBuilder(owner, operationKey, prepareIdentity),
-
-  options: (argument?: RuntimeOptions) => {
+) => {
+  const buildOptions: RuntimeQueryBuilder = (argument) => {
     const { input, options, requestOptions } = prepareQueryOptions(
       description,
       argument
     );
 
-    const prepared = prepareOptions(options, requestOptions, input);
+    const skipped =
+      description.input._tag !== "Inputless" && input === skipToken;
 
-    if (description.input._tag !== "Inputless" && input === skipToken) {
-      return finalizeQueryOptions(prepared.options, operationKey, skipToken);
+    const prepared = prepareOptions(options, requestOptions, skipped);
+
+    if (skipped) {
+      return {
+        ...prepared.options,
+        queryFn: skipToken,
+        queryKey: operationKey,
+      };
     }
 
     const query = prepareQuery(owner, input, operationKey, prepared.identity);
 
-    return finalizeQueryOptions(
-      prepared.options,
-      query.key,
-      prepared.makeQuery(query.input)
-    );
-  },
-});
+    return {
+      ...prepared.options,
+      queryFn: prepared.makeQuery(query.input),
+      queryKey: query.key,
+    };
+  };
+
+  return {
+    key: createKeyBuilder(owner, operationKey, prepareIdentity),
+    options: buildOptions,
+  };
+};
 
 const createInfiniteBuilders = (
   description: UnaryOperation,
@@ -290,14 +289,18 @@ const createInfiniteBuilders = (
       ? () => infiniteOperationKey
       : createKeyBuilder(owner, infiniteOperationKey);
 
-  const infiniteOptions = (argument?: RuntimeOptions) => {
+  const infiniteOptions: RuntimeQueryBuilder = (argument) => {
     const { input, options, requestOptions } = prepareQueryOptions(
       description,
       argument
     );
 
     if (description.input._tag !== "Inputless" && input === skipToken) {
-      return finalizeQueryOptions(options, infiniteOperationKey, skipToken);
+      return {
+        ...options,
+        queryFn: skipToken,
+        queryKey: infiniteOperationKey,
+      };
     }
 
     const { initialPageParam } = options;
@@ -325,16 +328,9 @@ const createInfiniteBuilders = (
     const initialInput = pageInputFor(initialPageParam);
     const prepared = prepareQuery(owner, initialInput, infiniteOperationKey);
 
-    return finalizeQueryOptions(
-      options,
-      prepared.key,
-      async ({
-        pageParam,
-        signal,
-      }: {
-        readonly pageParam?: unknown;
-        readonly signal: AbortSignal;
-      }) => {
+    return {
+      ...options,
+      queryFn: async ({ pageParam, signal }) => {
         const pageRequest = pageInputFor(pageParam);
 
         const executionInput =
@@ -350,8 +346,9 @@ const createInfiniteBuilders = (
           requestOptions,
           signal
         );
-      }
-    );
+      },
+      queryKey: prepared.key,
+    };
   };
 
   return { infiniteKey, infiniteOptions };
@@ -466,15 +463,14 @@ const createUnaryBuilders = (
           description,
           viewKey(operationKey, "metadata"),
           owner,
-          (options, requestOptions, input) => ({
+          (options, requestOptions, skipped) => ({
             identity: [],
-            options,
+            options: skipped ? options : shareMetadataOptions(options),
             makeQuery: prepareMetadataExecution(
               metadata,
               options,
               runPromiseExit,
-              requestOptions,
-              description.input._tag !== "Inputless" && input === skipToken
+              requestOptions
             ),
           })
         );
@@ -507,17 +503,12 @@ const createStreamingBuilders = (
       viewKey(operationKey, operation),
       owner,
       (options, requestOptions) => {
-        const {
-          identity,
-          options: rest,
-          makeQuery,
-        } = prepareStream(description, options, operation);
+        const prepared = prepareStream(description, options, operation);
 
         return {
-          identity,
-          options: rest,
+          ...prepared,
           makeQuery: (input) =>
-            makeQuery(input, runPromiseExit, requestOptions),
+            prepared.makeQuery(input, runPromiseExit, requestOptions),
         };
       },
       (options) =>
@@ -559,6 +550,8 @@ const normalizeKeyEncoders = <Operation extends OperationDescription>(
     }
   }
 
+  const keyEncoders = new Map<string, RuntimeKeyEncoder>();
+
   for (const [id, encoder] of suppliedEncoders) {
     if (encoder === undefined) {
       continue;
@@ -574,19 +567,13 @@ const normalizeKeyEncoders = <Operation extends OperationDescription>(
     if (!isCallback(encoder)) {
       throw new TypeError("Key encoders must be functions");
     }
+
+    keyEncoders.set(id, encoder);
   }
 
   for (const [id, { operation, required }] of encodable) {
-    if (required && !isCallback(suppliedEncoders.get(id))) {
+    if (required && !keyEncoders.has(id)) {
       throw errors.missingEncoder(operation);
-    }
-  }
-
-  const keyEncoders = new Map<string, RuntimeKeyEncoder>();
-
-  for (const [id, encoder] of suppliedEncoders) {
-    if (isCallback(encoder)) {
-      keyEncoders.set(id, encoder);
     }
   }
 
@@ -651,13 +638,7 @@ const insertLeaf = (
   let branch = tree;
   branch.paths.push(filterPath);
 
-  for (let index = 0; index < segments.length - 1; index += 1) {
-    const segment = segments[index];
-
-    if (segment === undefined) {
-      continue;
-    }
-
+  for (const [index, segment] of segments.slice(0, -1).entries()) {
     let child = branch.children.get(segment);
 
     if (child === undefined) {
@@ -730,14 +711,54 @@ const insertLeaf = (
 
 export type TreeSource = Pick<ClientSource<unknown>, "leafRunners" | "dispose">;
 
-const createTree = (
-  prefix: readonly JsonValue[],
-  operations: readonly OperationDescription[],
-  keyEncoders: ReadonlyMap<string, RuntimeKeyEncoder>,
-  source: TreeSource
-) => {
-  const tree = buildBranch(prefix);
+export const createUtilityTree = <Operation extends OperationDescription>(
+  operations: readonly Operation[],
+  {
+    prefixOptions,
+    keyNamespace,
+    keyEncoders: suppliedEncoders,
+    source,
+    errors,
+  }: {
+    readonly prefixOptions: KeyPrefixInput;
+    readonly keyNamespace: readonly string[];
+    readonly keyEncoders: ReadonlyMap<string, unknown>;
+    readonly source: TreeSource;
+    readonly errors: TreeErrors<Operation>;
+  }
+): RuntimeUtilityNode => {
+  const prefix = utilityRootKey(
+    normalizeUtilityKeyPrefix(prefixOptions, errors.invalidPrefix),
+    keyNamespace
+  );
+
+  validateUtilityPaths(operations, (operation, issue, segments) =>
+    issue === "invalid"
+      ? errors.invalidPath(operation)
+      : errors.pathCollision(
+          operation,
+          segments,
+          issue === "duplicate" ? "duplicates" : "collides with"
+        )
+  );
+
   const { dispose } = source;
+
+  if (dispose !== undefined) {
+    const owned = operations.find(({ path }) => path[0] === "dispose");
+
+    if (owned !== undefined) {
+      throw errors.pathCollision(owned, ["dispose"], "collides with");
+    }
+  }
+
+  const keyEncoders = normalizeKeyEncoders(
+    operations,
+    suppliedEncoders,
+    errors
+  );
+
+  const tree = buildBranch(prefix);
 
   if (dispose !== undefined) {
     tree.node["dispose"] = dispose;
@@ -749,49 +770,4 @@ const createTree = (
   }
 
   return freezeBranch(tree);
-};
-
-export const createUtilityTree = <Operation extends OperationDescription>(
-  operations: readonly Operation[],
-  options: {
-    readonly prefixOptions: KeyPrefixInput;
-    readonly keyNamespace: readonly string[];
-    readonly keyEncoders: ReadonlyMap<string, unknown>;
-    readonly source: TreeSource;
-    readonly errors: TreeErrors<Operation>;
-  }
-): RuntimeUtilityNode => {
-  const prefix = utilityRootKey(
-    normalizeUtilityKeyPrefix(
-      options.prefixOptions,
-      options.errors.invalidPrefix
-    ),
-    options.keyNamespace
-  );
-
-  validateUtilityPaths(operations, (operation, issue, segments) =>
-    issue === "invalid"
-      ? options.errors.invalidPath(operation)
-      : options.errors.pathCollision(
-          operation,
-          segments,
-          issue === "duplicate" ? "duplicates" : "collides with"
-        )
-  );
-  const { dispose } = options.source;
-
-  if (dispose !== undefined) {
-    const owned = operations.find(({ path }) => path[0] === "dispose");
-
-    if (owned !== undefined) {
-      throw options.errors.pathCollision(owned, ["dispose"], "collides with");
-    }
-  }
-
-  return createTree(
-    prefix,
-    operations,
-    normalizeKeyEncoders(operations, options.keyEncoders, options.errors),
-    options.source
-  );
 };

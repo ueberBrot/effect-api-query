@@ -8,6 +8,7 @@ import * as Predicate from "effect/Predicate";
 import * as EffectRegExp from "effect/RegExp";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
+import * as EffectString from "effect/String";
 
 import {
   canonicalize,
@@ -15,7 +16,7 @@ import {
 } from "../core/canonical-key";
 import type { OperationInput } from "../core/operation";
 import { createSchemaKeyEncoding } from "../core/schema-key";
-import type { SchemaKeyEncoding } from "../core/schema-key";
+import type { SchemaKeyAnalysis, SchemaKeyEncoding } from "../core/schema-key";
 import type { JsonValue } from "../core/types";
 import { EffectHttpApiQueryConfigError } from "./config-error";
 import { classifyHttpEndpoint } from "./endpoint";
@@ -53,12 +54,8 @@ const getPartKeyEncoding = (
   schema: Schema.Top,
   options: SchemaAST.ParseOptions | undefined
 ): SchemaKeyEncoding => {
-  if (options !== undefined) {
-    return createSchemaKeyEncoding(Schema.Struct({ [part]: schema }), options);
-  }
-
   const cache = partEncodings[part];
-  const cached = cache.get(schema);
+  const cached = options === undefined ? cache.get(schema) : undefined;
 
   if (cached !== undefined) {
     return cached;
@@ -66,17 +63,15 @@ const getPartKeyEncoding = (
 
   const encoding = createSchemaKeyEncoding(
     Schema.Struct({ [part]: schema }),
-    undefined
+    options
   );
 
-  if (encoding.cacheable) {
+  if (options === undefined && encoding.cacheable) {
     cache.set(schema, encoding);
   }
 
   return encoding;
 };
-
-type RedactionAnalysis = "Safe" | "RequiresEncoder" | "Retry";
 
 interface EndpointRedactedNames {
   readonly query: readonly (string | RegExp)[];
@@ -89,15 +84,8 @@ interface RequestNormalizationOptions {
   readonly redactPayloadAsQuery: boolean;
 }
 
-const formatWireName = (path: readonly string[]): string => {
-  const [first, ...rest] = path;
-
-  if (first === undefined) {
-    return "";
-  }
-
-  return rest.length === 0 ? first : `${first}[${rest.join("][")}]`;
-};
+const formatWireName = ([first = "", ...rest]: readonly string[]): string =>
+  first + rest.map((segment) => `[${segment}]`).join("");
 
 const collectRedactedNames = (
   annotationContexts: readonly Context.Context<never>[]
@@ -129,36 +117,13 @@ const collectRedactedNames = (
 };
 
 const mergeRedactionAnalysis = (
-  left: RedactionAnalysis,
-  right: RedactionAnalysis
-): RedactionAnalysis => {
-  if (left === "RequiresEncoder" || right === "RequiresEncoder") {
+  ...analyses: readonly SchemaKeyAnalysis[]
+): SchemaKeyAnalysis => {
+  if (analyses.includes("RequiresEncoder")) {
     return "RequiresEncoder";
   }
 
-  if (left === "Retry" || right === "Retry") {
-    return "Retry";
-  }
-
-  return "Safe";
-};
-
-const toUnicodeScalarString = (value: string): string => {
-  let result = "";
-  let changed = false;
-
-  for (const char of value) {
-    const code = char.codePointAt(0);
-
-    if (code !== undefined && code >= 0xd8_00 && code <= 0xdf_ff) {
-      result += "\uFFFD";
-      changed = true;
-    } else {
-      result += char;
-    }
-  }
-
-  return changed ? result : value;
+  return analyses.includes("Retry") ? "Retry" : "Safe";
 };
 
 const matchesHeaderRedaction = (
@@ -177,7 +142,7 @@ const matchesQueryRedaction = (
     return false;
   }
 
-  const wellFormed = toUnicodeScalarString(wireName);
+  const wellFormed = EffectString.toWellFormed(wireName);
 
   return (
     Headers.isRedactedName(wireName, patterns) ||
@@ -205,13 +170,13 @@ const inspectRedactedAst = (
   nested: boolean,
   prefix: readonly string[],
   seen: Set<SchemaAST.AST>
-): RedactionAnalysis => {
+): SchemaKeyAnalysis => {
   if (isOpenRedactedAst(ast, nested, prefix.length)) {
     return "RequiresEncoder";
   }
 
   if (SchemaAST.isUnion(ast)) {
-    let result: RedactionAnalysis = "Safe";
+    let result: SchemaKeyAnalysis = "Safe";
 
     for (const member of ast.types) {
       result = mergeRedactionAnalysis(
@@ -257,17 +222,17 @@ const inspectRedactedAst = (
     return "RequiresEncoder";
   }
 
-  let result: RedactionAnalysis = "Safe";
+  let result: SchemaKeyAnalysis = "Safe";
 
   for (const property of ast.propertySignatures) {
     if (Predicate.isSymbol(property.name)) {
       continue;
     }
 
-    const nextPath = [...prefix, String(property.name)];
+    const name = String(property.name);
 
     if (!nested) {
-      if (matchesHeaderRedaction(formatWireName(nextPath), patterns)) {
+      if (matchesHeaderRedaction(name, patterns)) {
         return "RequiresEncoder";
       }
 
@@ -276,7 +241,7 @@ const inspectRedactedAst = (
 
     result = mergeRedactionAnalysis(
       result,
-      inspectRedactedAst(property.type, patterns, true, nextPath, seen)
+      inspectRedactedAst(property.type, patterns, true, [...prefix, name], seen)
     );
 
     if (result === "RequiresEncoder") {
@@ -291,7 +256,7 @@ const inspectSchemaRedaction = (
   schema: Schema.Top | undefined,
   patterns: readonly (string | RegExp)[],
   nested: boolean
-): RedactionAnalysis => {
+): SchemaKeyAnalysis => {
   if (schema === undefined || patterns.length === 0) {
     return "Safe";
   }
@@ -305,12 +270,14 @@ const inspectSchemaRedaction = (
   );
 };
 
+type EncodedRequest = Partial<Record<RequestPart, Schema.Top["Encoded"]>>;
+
 const requestKeyEncoding = (
   fields: RequestFields,
   annotations: Context.Context<never>,
   redactedNames: EndpointRedactedNames,
   redactPayloadAsQuery: boolean
-): SchemaKeyEncoding => {
+) => {
   const fallback = Context.getOrUndefined(annotations, HttpApi.ParseOptions);
 
   const overrides = {
@@ -321,26 +288,25 @@ const requestKeyEncoding = (
   };
 
   const redactedAnalysis = mergeRedactionAnalysis(
-    mergeRedactionAnalysis(
-      inspectSchemaRedaction(fields.headers, redactedNames.headers, false),
-      inspectSchemaRedaction(fields.query, redactedNames.query, true)
-    ),
+    inspectSchemaRedaction(fields.headers, redactedNames.headers, false),
+    inspectSchemaRedaction(fields.query, redactedNames.query, true),
     redactPayloadAsQuery
       ? inspectSchemaRedaction(fields.payload, redactedNames.query, true)
       : "Safe"
   );
 
-  const parts = requestParts.flatMap((part) => {
+  const encoders = requestParts.flatMap((part) => {
     const schema = fields[part];
-    const options = overrides[part] ?? fallback;
 
-    return schema === undefined ? [] : [{ part, schema, options }];
+    return schema === undefined
+      ? []
+      : [
+          [
+            part,
+            getPartKeyEncoding(part, schema, overrides[part] ?? fallback),
+          ] as const,
+        ];
   });
-
-  const encoders = parts.map(
-    ({ part, schema, options }) =>
-      [part, getPartKeyEncoding(part, schema, options)] as const
-  );
 
   const requiresEncoder =
     encoders.some(([, encoding]) => encoding.requiresEncoder) ||
@@ -353,12 +319,13 @@ const requestKeyEncoding = (
   return {
     requiresEncoder,
     cacheable,
-    encode: (input) => {
+    // oxlint-disable-next-line anti-slop/no-unknown-parameters
+    encode: (input: unknown): EncodedRequest => {
       if (!Predicate.isObject(input)) {
         throw new TypeError("HTTP request input must be an object");
       }
 
-      const encoded: Partial<Record<RequestPart, Schema.Top["Encoded"]>> = {};
+      const encoded: EncodedRequest = {};
 
       for (const [part, encoding] of encoders) {
         const partInput = part in input ? { [part]: input[part] } : {};
@@ -377,37 +344,22 @@ const requestKeyEncoding = (
   };
 };
 
-const isPlainObject = (
-  value: unknown
+const isPlainObject = <Value>(
+  value: Value
   // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type
-): value is Record<string, unknown> =>
+): value is Value & Record<string, unknown> =>
   Predicate.isObject(value) &&
   (Object.getPrototypeOf(value) === Object.prototype ||
     Object.getPrototypeOf(value) === null);
 
-interface WireParamEntry {
-  readonly values: string[];
-  sources: number;
-}
-
-const recordWireParam = (
-  byName: Map<string, WireParamEntry>,
+const rejectRedactedQueryName = (
   wireName: string,
-  value: string,
-  newSource: boolean
+  redactedPatterns: readonly (string | RegExp)[]
 ) => {
-  const existing = byName.get(wireName);
-
-  if (existing === undefined) {
-    byName.set(wireName, { values: [value], sources: 1 });
-
-    return;
-  }
-
-  existing.values.push(value);
-
-  if (newSource) {
-    existing.sources += 1;
+  if (matchesQueryRedaction(wireName, redactedPatterns)) {
+    throw new TypeError(
+      "Redacted HTTP query parameters require a custom key encoder"
+    );
   }
 };
 
@@ -415,7 +367,7 @@ const collectWireParams = (
   // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type
   record: Record<string, unknown>,
   prefix: readonly string[],
-  byName: Map<string, WireParamEntry>,
+  sourcesByName: Map<string, string[][]>,
   redactedPatterns: readonly (string | RegExp)[],
   seen: WeakSet<object>
 ) => {
@@ -426,43 +378,27 @@ const collectWireParams = (
   seen.add(record);
 
   for (const [key, item] of Object.entries(record)) {
-    if (item === undefined) {
+    const path = [...prefix, key];
+
+    if (isPlainObject(item)) {
+      collectWireParams(item, path, sourcesByName, redactedPatterns, seen);
       continue;
     }
 
-    const nextPath = [...prefix, key];
-    const wireName = formatWireName(nextPath);
-    const serializedName = toUnicodeScalarString(wireName);
+    const items: readonly unknown[] = Array.isArray(item) ? item : [item];
+    const present = items.filter((value) => value !== undefined);
 
-    if (Array.isArray(item)) {
-      let emitted = false;
-
-      for (const element of item) {
-        if (element === undefined) {
-          continue;
-        }
-
-        if (!emitted && matchesQueryRedaction(wireName, redactedPatterns)) {
-          throw new TypeError(
-            "Redacted HTTP query parameters require a custom key encoder"
-          );
-        }
-
-        recordWireParam(byName, serializedName, String(element), !emitted);
-        emitted = true;
-      }
-    } else if (isPlainObject(item)) {
-      collectWireParams(item, nextPath, byName, redactedPatterns, seen);
-    } else {
-      if (matchesQueryRedaction(wireName, redactedPatterns)) {
-        throw new TypeError(
-          "Redacted HTTP query parameters require a custom key encoder"
-        );
-      }
-
-      // oxlint-disable-next-line typescript/no-base-to-string
-      recordWireParam(byName, serializedName, String(item), true);
+    if (present.length === 0) {
+      continue;
     }
+
+    const wireName = formatWireName(path);
+    rejectRedactedQueryName(wireName, redactedPatterns);
+
+    const serializedName = EffectString.toWellFormed(wireName);
+    const sources = sourcesByName.get(serializedName) ?? [];
+    sources.push(present.map(String));
+    sourcesByName.set(serializedName, sources);
   }
 
   seen.delete(record);
@@ -476,18 +412,9 @@ const normalizeUrlEncodedPart = (
   // oxlint-disable-next-line anti-slop/no-unknown-returns
 ): unknown => {
   if (Array.isArray(value)) {
-    if (redactedPatterns.length > 0) {
-      for (const entry of value) {
-        if (
-          Array.isArray(entry) &&
-          entry.length > 0 &&
-          Predicate.isString(entry[0]) &&
-          matchesQueryRedaction(entry[0], redactedPatterns)
-        ) {
-          throw new TypeError(
-            "Redacted HTTP query parameters require a custom key encoder"
-          );
-        }
+    for (const entry of value) {
+      if (Array.isArray(entry) && Predicate.isString(entry[0])) {
+        rejectRedactedQueryName(entry[0], redactedPatterns);
       }
     }
 
@@ -498,20 +425,21 @@ const normalizeUrlEncodedPart = (
     return value;
   }
 
-  const byName = new Map<string, WireParamEntry>();
-  collectWireParams(value, [], byName, redactedPatterns, seen);
-  // oxlint-disable-next-line typescript/no-unsafe-assignment
-  const collidingOrder: Record<string, readonly string[]> = Object.create(null);
-  let hasCollision = false;
+  const sourcesByName = new Map<string, string[][]>();
+  collectWireParams(value, [], sourcesByName, redactedPatterns, seen);
 
-  for (const [wireName, entry] of byName) {
-    if (entry.sources > 1) {
-      collidingOrder[wireName] = entry.values;
-      hasCollision = true;
-    }
-  }
+  const collisions = [...sourcesByName].filter(
+    ([, sources]) => sources.length > 1
+  );
 
-  return hasCollision ? [value, collidingOrder] : value;
+  return collisions.length === 0
+    ? value
+    : [
+        value,
+        Object.fromEntries(
+          collisions.map(([wireName, sources]) => [wireName, sources.flat()])
+        ),
+      ];
 };
 
 const normalizeHeaders = (
@@ -526,8 +454,7 @@ const normalizeHeaders = (
 
   seen.add(rawHeaders);
 
-  const prototype: unknown = Object.getPrototypeOf(rawHeaders);
-  const plain = prototype === Object.prototype || prototype === null;
+  const plain = isPlainObject(rawHeaders);
   const lowered = new Map<string, JsonValue>();
 
   for (const name of Object.keys(rawHeaders)) {
@@ -566,82 +493,57 @@ const normalizeHeaders = (
 
   seen.delete(rawHeaders);
 
-  const sortedKeys = [...lowered.keys()];
-  sortedKeys.sort();
-  const headers: Record<string, JsonValue> = {};
+  const headers = [...lowered];
+  headers.sort(([left], [right]) => (left < right ? -1 : 1));
 
-  for (const key of sortedKeys) {
-    const entry = lowered.get(key);
-
-    if (entry !== undefined) {
-      headers[key] = entry;
-    }
-  }
-
-  return Object.freeze(headers);
+  return Object.freeze(Object.fromEntries(headers));
 };
 
+const canonicalRequestParts = [
+  "headers",
+  "params",
+  "payload",
+  "query",
+] as const satisfies readonly RequestPart[];
+
 const normalizeRequestKey = (
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  value: unknown,
-  options: RequestNormalizationOptions
+  encoded: EncodedRequest,
+  {
+    redactedNames,
+    urlEncodedPayload,
+    redactPayloadAsQuery,
+  }: RequestNormalizationOptions
 ): JsonValue => {
-  if (!Predicate.isObject(value)) {
-    throw new TypeError("Encoded HTTP requests must be objects");
-  }
-
-  const prototype: unknown = Object.getPrototypeOf(value);
-
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw new TypeError("Key values must contain only plain objects");
-  }
-
   const seen = new WeakSet();
-  seen.add(value);
-
-  const keys = Object.keys(value);
-  keys.sort();
   const canonical: Record<string, JsonValue> = {};
 
-  for (const key of keys) {
-    const item = value[key];
+  for (const part of canonicalRequestParts) {
+    const value = encoded[part];
 
-    if (item === undefined) {
+    if (value === undefined) {
       continue;
     }
 
-    if (key === "__proto__" || key === "constructor") {
-      throw new TypeError(
-        "Key objects must not contain __proto__ or constructor properties"
-      );
-    }
-
-    if (key === "headers" && Predicate.isObject(item)) {
-      canonical[key] = normalizeHeaders(
-        item,
-        options.redactedNames.headers,
+    if (part === "headers" && Predicate.isObject(value)) {
+      canonical[part] = normalizeHeaders(value, redactedNames.headers, seen);
+    } else if (part === "query") {
+      canonical[part] = canonicalizeOmittingUndefined(
+        normalizeUrlEncodedPart(value, redactedNames.query, seen),
         seen
       );
-    } else if (key === "query") {
-      canonical[key] = canonicalizeOmittingUndefined(
-        normalizeUrlEncodedPart(item, options.redactedNames.query, seen),
-        seen
-      );
-    } else if (key === "payload" && options.urlEncodedPayload) {
-      canonical[key] = canonicalizeOmittingUndefined(
+    } else if (part === "payload" && urlEncodedPayload) {
+      canonical[part] = canonicalizeOmittingUndefined(
         normalizeUrlEncodedPart(
-          item,
-          options.redactPayloadAsQuery ? options.redactedNames.query : [],
+          value,
+          redactPayloadAsQuery ? redactedNames.query : [],
           seen
         ),
         seen
       );
     } else {
-      canonical[key] = canonicalizeOmittingUndefined(item, seen);
+      canonical[part] = canonicalizeOmittingUndefined(value, seen);
     }
   }
-
-  seen.delete(value);
 
   return Object.freeze(canonical);
 };
@@ -706,12 +608,6 @@ export const createHttpRequest = (
     return { ...description, input: { _tag: "Inputless" } };
   }
 
-  let annotations = Context.empty();
-
-  for (const layer of annotationLayers) {
-    annotations = Context.merge(annotations, layer);
-  }
-
   const redactedNames = collectRedactedNames(annotationLayers);
 
   const redactPayloadAsQuery =
@@ -723,7 +619,7 @@ export const createHttpRequest = (
 
   const keyEncoding = requestKeyEncoding(
     fields,
-    annotations,
+    Context.mergeAll(...annotationLayers),
     redactedNames,
     redactPayloadAsQuery
   );
@@ -733,6 +629,17 @@ export const createHttpRequest = (
     urlEncodedPayload,
     redactPayloadAsQuery,
   };
+
+  const encodingFailed = (
+    code: "KeyEncoderFailed" | "RequestEncodingFailed",
+    cause: unknown
+  ) =>
+    new EffectHttpApiQueryKeyError(
+      code,
+      identity,
+      `Could not encode the HTTP key for ${identity.groupId}/${identity.endpoint}`,
+      cause
+    );
 
   const invalidKey = (cause: unknown) =>
     new EffectHttpApiQueryKeyError(
@@ -751,27 +658,26 @@ export const createHttpRequest = (
       pageInput: (input) => input,
       invalidKey,
       prepare: (input, encoder) => {
-        let keyValue: unknown;
-
-        try {
-          keyValue = encoder ? encoder(input) : keyEncoding.encode(input);
-        } catch (error) {
-          throw new EffectHttpApiQueryKeyError(
-            encoder ? "KeyEncoderFailed" : "RequestEncodingFailed",
-            identity,
-            `Could not encode the HTTP key for ${identity.groupId}/${identity.endpoint}`,
-            error
-          );
+        if (encoder) {
+          try {
+            return { input, keyValue: encoder(input) };
+          } catch (error) {
+            throw encodingFailed("KeyEncoderFailed", error);
+          }
         }
 
-        if (encoder) {
-          return { input, keyValue };
+        let encoded: EncodedRequest;
+
+        try {
+          encoded = keyEncoding.encode(input);
+        } catch (error) {
+          throw encodingFailed("RequestEncodingFailed", error);
         }
 
         try {
           return {
             input,
-            keyValue: normalizeRequestKey(keyValue, normalization),
+            keyValue: normalizeRequestKey(encoded, normalization),
             canonical: true as const,
           };
         } catch (error) {

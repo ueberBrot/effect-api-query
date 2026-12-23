@@ -1,6 +1,5 @@
 import { hashKey } from "@tanstack/query-core";
 import type { QueryKey } from "@tanstack/query-core";
-import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 import { canonicalize, canonicalizeArray } from "./canonical-key";
@@ -10,7 +9,7 @@ import type {
   SupportedQueryView,
 } from "./inference";
 import { viewPrefix } from "./key-layout";
-import { descriptorInput } from "./prepared-input";
+import { descriptorInput, isPreparedInput } from "./prepared-input";
 import type { PreparedInput } from "./prepared-input";
 import type { JsonValue } from "./types";
 
@@ -56,10 +55,17 @@ const isBoundDescriptorInput = <
   Leaf extends { readonly key: () => QueryKey },
   View extends Exclude<SupportedQueryView<Leaf>, "infinite">,
 >(
-  value: PreparedInput<InferInput<Leaf>> | InferInput<Leaf> | undefined,
-  hasToken: boolean
+  value: PreparedInput<InferInput<Leaf>> | InferInput<Leaf> | undefined
 ): value is BoundDescriptorInput<Leaf, View> =>
-  hasToken ? Predicate.isObject(value) : value === undefined;
+  value === undefined || isPreparedInput(value);
+
+const rejectAs = <A>(code: QueryDescriptorError["code"], run: () => A): A => {
+  try {
+    return run();
+  } catch {
+    throw new QueryDescriptorError(code);
+  }
+};
 
 /** Binds one explicit operation/view to each receiving ready-client owner. */
 export const createQueryDescriptor = <
@@ -89,52 +95,37 @@ export const createQueryDescriptor = <
   const encode = Schema.encodeUnknownSync(options.input);
   const decode = Schema.decodeUnknownSync(options.input);
 
-  const prepare = (input: InferInput<Leaf>) => {
-    try {
-      return descriptorInput(leaf.key, input);
-    } catch {
-      throw new QueryDescriptorError("Input");
-    }
-  };
+  const restore = (encoded: JsonValue) =>
+    rejectAs("Input", () => descriptorInput(leaf.key, decode(encoded)));
 
   return Object.freeze({
     capture: (input: InferInput<Leaf>): QueryDescriptor<Leaf, View> => {
-      try {
-        const prepared = prepare(input);
-        const encoded = canonicalize(encode(input));
-        const restored = prepare(decode(encoded));
+      const { identity } = rejectAs("Input", () =>
+        descriptorInput(leaf.key, input)
+      );
 
-        if (hashKey([prepared.identity]) !== hashKey([restored.identity])) {
-          throw new QueryDescriptorError("Identity");
-        }
+      const encoded = rejectAs("Input", () => canonicalize(encode(input)));
 
-        return Object.freeze({
-          version: 1,
-          contract,
-          operation,
-          view,
-          input: encoded,
-          identity: prepared.identity,
-        });
-      } catch (error) {
-        if (error instanceof QueryDescriptorError) {
-          throw error;
-        }
-
-        throw new QueryDescriptorError("Input");
+      if (hashKey([identity]) !== hashKey([restore(encoded).identity])) {
+        throw new QueryDescriptorError("Identity");
       }
+
+      return Object.freeze({
+        version: 1,
+        contract,
+        operation,
+        view,
+        input: encoded,
+        identity,
+      });
     },
     // oxlint-disable-next-line anti-slop/no-unknown-parameters
     bind: (value: unknown) => {
-      let descriptor;
-
-      try {
-        descriptor = Schema.decodeUnknownSync(envelope, {
-          onExcessProperty: "error",
-        })(canonicalize(value));
-      } catch {
-        throw new QueryDescriptorError("Malformed");
-      }
+      const descriptor = rejectAs("Malformed", () =>
+        Schema.decodeUnknownSync(envelope, { onExcessProperty: "error" })(
+          canonicalize(value)
+        )
+      );
 
       if (
         descriptor.contract !== contract ||
@@ -144,15 +135,7 @@ export const createQueryDescriptor = <
         throw new QueryDescriptorError("Incompatible");
       }
 
-      let input: InferInput<Leaf>;
-
-      try {
-        input = decode(descriptor.input);
-      } catch {
-        throw new QueryDescriptorError("Input");
-      }
-
-      const prepared = prepare(input);
+      const prepared = restore(descriptor.input);
 
       if (hashKey([prepared.identity]) !== hashKey([descriptor.identity])) {
         throw new QueryDescriptorError("Identity");
@@ -160,12 +143,7 @@ export const createQueryDescriptor = <
 
       const boundInput = prepared.token?.();
 
-      if (
-        !isBoundDescriptorInput<Leaf, View>(
-          boundInput,
-          prepared.token !== undefined
-        )
-      ) {
+      if (!isBoundDescriptorInput<Leaf, View>(boundInput)) {
         throw new QueryDescriptorError("Input");
       }
 

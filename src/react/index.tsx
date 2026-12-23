@@ -7,8 +7,7 @@ import type { ReactElement, ReactNode } from "react";
 
 import type { QueryOwner } from "../core/query-owner";
 
-const missingQueryOwner = Symbol("missingQueryOwner");
-const missingQueryUtils = Symbol("missingQueryUtils");
+const missingProvider = Symbol("missingProvider");
 
 const queryClientTokens = new WeakMap<QueryClient, number>();
 let nextQueryClientToken = 1;
@@ -40,8 +39,8 @@ const provideKeyedQueryClient = (
   );
 
 const QueryOwnerContext = createContext<
-  QueryOwner<unknown> | typeof missingQueryOwner
->(missingQueryOwner);
+  QueryOwner<unknown> | typeof missingProvider
+>(missingProvider);
 
 QueryOwnerContext.displayName = "QueryOwnerContext";
 
@@ -127,7 +126,7 @@ export const QueryOwnerProvider = ({
 export const useQueryOwner = (): QueryOwner<unknown> => {
   const owner = useContext(QueryOwnerContext);
 
-  if (owner === missingQueryOwner) {
+  if (owner === missingProvider) {
     throw new Error(
       "useQueryOwner must be used within a QueryOwnerProvider or a query utils Provider given an owner."
     );
@@ -145,8 +144,8 @@ export const createQueryUtilsContext = <Utils,>(options?: {
 }): QueryUtilsContext<Utils> => {
   const displayName = options?.displayName;
 
-  const UtilsContext = createContext<Utils | typeof missingQueryUtils>(
-    missingQueryUtils
+  const UtilsContext = createContext<Utils | typeof missingProvider>(
+    missingProvider
   );
 
   if (displayName !== undefined) {
@@ -154,7 +153,7 @@ export const createQueryUtilsContext = <Utils,>(options?: {
   }
 
   const Provider = (props: QueryUtilsProviderProps<Utils>): ReactElement => {
-    if ("owner" in props && props.owner !== undefined) {
+    if (props.owner !== undefined) {
       return (
         <QueryOwnerProvider
           owner={props.owner}
@@ -181,7 +180,7 @@ export const createQueryUtilsContext = <Utils,>(options?: {
   const useQueryUtils = (): Utils => {
     const value = useContext(UtilsContext);
 
-    if (value === missingQueryUtils) {
+    if (value === missingProvider) {
       const target =
         displayName === undefined ? "its Provider" : `${displayName}.Provider`;
 

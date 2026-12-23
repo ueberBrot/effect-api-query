@@ -1,6 +1,3 @@
-import * as EffectArray from "effect/Array";
-import * as Effect from "effect/Effect";
-import * as Function from "effect/Function";
 import type * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
 import * as Predicate from "effect/Predicate";
@@ -8,8 +5,6 @@ import type * as Rpc from "effect/rpc/Rpc";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcSchema from "effect/rpc/RpcSchema";
 import * as Schema from "effect/Schema";
-import * as SchemaAST from "effect/SchemaAST";
-import * as SchemaParser from "effect/SchemaParser";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import { httpContractEndpoints } from "../http/contract";
@@ -19,6 +14,14 @@ import {
 } from "../http/endpoint";
 import type { QueryableHttpEndpoint } from "../http/endpoint";
 import { isRpcGroup, rpcContractOperations } from "../rpc/contract";
+import {
+  adaptQueryData,
+  adaptStreamedElement,
+  adaptWrappedBody,
+  protectUnion,
+  stripBodylessTransport,
+  taggedUnion,
+} from "./cached-data-codec";
 import type {
   HttpContractDecodingServices,
   HttpContractEncodingServices,
@@ -54,136 +57,83 @@ import {
   validateUtilityPaths,
 } from "./utility-path";
 
-function mapOrSame<A>(
-  items: EffectArray.NonEmptyReadonlyArray<A>,
-  f: (item: A) => A
-): EffectArray.NonEmptyReadonlyArray<A>;
-function mapOrSame<A>(items: readonly A[], f: (item: A) => A): readonly A[];
-function mapOrSame<A>(items: readonly A[], f: (item: A) => A): readonly A[] {
-  const mapped = items.map(f);
-
-  return mapped.every((item, index) => item === items[index]) ? items : mapped;
-}
-
 const rpcAllowedViews = new Set(["query", "live", "streamed"]);
 const httpAllowedViews = new Set(["query", "metadata", "live", "streamed"]);
-
-const UndefinedElementCodec =
-  /* @__PURE__ */
-  (() =>
-    Schema.Tuple([Schema.Literal("undefined")]).pipe(
-      Schema.decodeTo(
-        Schema.Undefined,
-        SchemaTransformation.transform({
-          decode: Function.constUndefined,
-          encode: () => ["undefined"] as const,
-        })
-      )
-    ))();
 
 const readOwn = (record: Record<string, unknown>, key: string) =>
   Object.hasOwn(record, key) ? record[key] : undefined;
 
-const normalizeKeyPrefix = (
-  options: Record<string, unknown> | undefined
-): readonly JsonValue[] =>
-  normalizeUtilityKeyPrefix(
-    options,
-    (message, cause) =>
-      new HydrationCodecError("InvalidKeyPrefix", { message, cause })
-  );
+const invalidConfig = (message: string, path?: string, view?: QueryView) =>
+  new HydrationCodecError("InvalidContractPath", { message, path, view });
 
 interface ValidatedViews {
-  readonly toggles: ReadonlyMap<string, boolean>;
+  readonly disabled: ReadonlySet<string>;
   readonly metadataHeaders: readonly string[] | undefined;
 }
 
-const parseMetadataHeadersConfig = (
-  value: unknown,
+const readMetadataHeaders = (
+  config: unknown,
   path?: string
-): readonly string[] | false | undefined => {
-  if (value === undefined || value === false) {
-    return value;
+): readonly string[] | undefined => {
+  if (config === undefined || config === false) {
+    return undefined;
   }
 
-  if (!Predicate.isObject(value)) {
-    throw new HydrationCodecError("InvalidContractPath", {
-      path,
-      view: "metadata",
-      message:
-        "HTTP metadata hydration requires an explicit header allowlist ({ headers: [...] }), a custom codec, or false",
-    });
+  const invalid = (message: string) => invalidConfig(message, path, "metadata");
+
+  if (!Predicate.isObject(config)) {
+    throw invalid(
+      "HTTP metadata hydration requires an explicit header allowlist ({ headers: [...] }), a custom codec, or false"
+    );
   }
 
-  const keys = Object.getOwnPropertyNames(value);
+  const keys = Object.getOwnPropertyNames(config);
 
-  if (
-    keys.some((key) => key !== "headers") ||
-    !Object.hasOwn(value, "headers")
-  ) {
-    throw new HydrationCodecError("InvalidContractPath", {
-      path,
-      view: "metadata",
-      message:
-        'HTTP metadata hydration config must only specify a "headers" string array',
-    });
+  if (keys.length !== 1 || keys[0] !== "headers") {
+    throw invalid(
+      'HTTP metadata hydration config must only specify a "headers" string array'
+    );
   }
 
-  const rawHeaders = value["headers"];
+  const { headers } = config;
 
-  if (!Array.isArray(rawHeaders)) {
-    throw new HydrationCodecError("InvalidContractPath", {
-      path,
-      view: "metadata",
-      message:
-        "HTTP metadata hydration headers must be an array of non-empty header names",
-    });
+  if (!Array.isArray(headers)) {
+    throw invalid(
+      "HTTP metadata hydration headers must be an array of non-empty header names"
+    );
   }
 
-  const headers: string[] = [];
-
-  for (let index = 0; index < rawHeaders.length; index += 1) {
-    if (!Object.hasOwn(rawHeaders, index)) {
-      throw new HydrationCodecError("InvalidContractPath", {
-        path,
-        view: "metadata",
-        message: "HTTP metadata hydration headers must not be a sparse array",
-      });
+  return Array.from(headers, (header: unknown, index) => {
+    if (!Object.hasOwn(headers, index)) {
+      throw invalid(
+        "HTTP metadata hydration headers must not be a sparse array"
+      );
     }
-
-    const header: unknown = rawHeaders[index];
 
     if (!Predicate.isString(header) || header.trim().length === 0) {
-      throw new HydrationCodecError("InvalidContractPath", {
-        path,
-        view: "metadata",
-        message:
-          "HTTP metadata hydration headers must be an array of non-empty header names",
-      });
+      throw invalid(
+        "HTTP metadata hydration headers must be an array of non-empty header names"
+      );
     }
 
-    headers.push(header);
-  }
-
-  return headers;
+    return header;
+  });
 };
 
 const validateViews = (
   options: Record<string, unknown> | undefined,
   allowed: ReadonlySet<string>
 ): ValidatedViews => {
-  const toggles = new Map<string, boolean>();
+  const disabled = new Set<string>();
   let metadataHeaders: readonly string[] | undefined;
   const views = options?.["views"];
 
   if (views === undefined) {
-    return { toggles, metadataHeaders };
+    return { disabled, metadataHeaders };
   }
 
   if (!Predicate.isObject(views)) {
-    throw new HydrationCodecError("InvalidContractPath", {
-      message: "views must be an object of view configurations",
-    });
+    throw invalidConfig("views must be an object of view configurations");
   }
 
   for (const key of new Set([
@@ -196,28 +146,21 @@ const validateViews = (
       });
     }
 
-    const value = key === "metadata" ? readOwn(views, key) : views[key];
-
-    if (value === undefined) {
-      continue;
-    }
-
     if (key === "metadata") {
-      const parsed = parseMetadataHeadersConfig(value);
-      metadataHeaders = parsed === false ? undefined : parsed;
+      metadataHeaders = readMetadataHeaders(readOwn(views, key));
       continue;
     }
 
-    if (!Predicate.isBoolean(value)) {
-      throw new HydrationCodecError("InvalidContractPath", {
-        message: `Hydration view "${key}" must be a boolean`,
-      });
-    }
+    const value = views[key];
 
-    toggles.set(key, value);
+    if (value === false) {
+      disabled.add(key);
+    } else if (value !== undefined && value !== true) {
+      throw invalidConfig(`Hydration view "${key}" must be a boolean`);
+    }
   }
 
-  return { toggles, metadataHeaders };
+  return { disabled, metadataHeaders };
 };
 
 const isWithHeadersValue = (
@@ -225,317 +168,17 @@ const isWithHeadersValue = (
 ): value is HttpApiSchema.withHeaders<unknown, unknown> =>
   Predicate.hasProperty(value, HttpApiSchema.WithHeadersValueTypeId);
 
-const acceptsTag = (
-  ast: SchemaAST.AST,
-  tags: ReadonlySet<SchemaAST.AST["_tag"]>,
-  seen: Set<SchemaAST.AST>
-): boolean => {
-  if (seen.has(ast)) {
-    return false;
-  }
-
-  seen.add(ast);
-
-  if (tags.has(ast._tag)) {
-    return true;
-  }
-
-  if (SchemaAST.isUnion(ast)) {
-    return ast.types.some((member) => acceptsTag(member, tags, seen));
-  }
-
-  if (SchemaAST.isSuspend(ast)) {
-    return acceptsTag(ast.thunk(), tags, seen);
-  }
-
-  return false;
-};
-
-const undefinedTags = new Set<SchemaAST.AST["_tag"]>(["Undefined", "Void"]);
-const nullTags = new Set<SchemaAST.AST["_tag"]>(["Null"]);
-
-const acceptsUndefined = (ast: SchemaAST.AST): boolean =>
-  acceptsTag(ast, undefinedTags, new Set());
-
-const acceptsNull = (ast: SchemaAST.AST): boolean =>
-  acceptsTag(ast, nullTags, new Set());
-
-const stripTopLevelUndefined = (
-  ast: SchemaAST.AST
-): SchemaAST.AST | undefined => {
-  if (undefinedTags.has(ast._tag)) {
-    return undefined;
-  }
-
-  if (SchemaAST.isSuspend(ast)) {
-    return new SchemaAST.Suspend(
-      () => stripTopLevelUndefined(ast.thunk()) ?? Schema.Never.ast,
-      ast.annotations,
-      ast.checks,
-      ast.encoding,
-      ast.context
-    );
-  }
-
-  if (SchemaAST.isUnion(ast)) {
-    const remaining: SchemaAST.AST[] = [];
-
-    for (const member of ast.types) {
-      const stripped = stripTopLevelUndefined(member);
-
-      if (stripped !== undefined) {
-        remaining.push(stripped);
-      }
-    }
-
-    if (remaining.length === 0) {
-      return undefined;
-    }
-
-    return new SchemaAST.Union(
-      remaining,
-      ast.options,
-      ast.annotations,
-      ast.checks,
-      ast.encoding,
-      ast.context,
-      ast.encodingChecks
-    );
-  }
-
-  return ast;
-};
-
-const tagCodec = (tag: number | string, codec: Schema.Top): Schema.Top =>
-  Schema.Tuple([Schema.Literal(tag), codec]).pipe(
-    Schema.decodeTo(
-      Schema.Unknown,
-      SchemaTransformation.transform({
-        decode: ([, value]) => value,
-        encode: (value) => [tag, value] as const,
-      })
-    )
-  );
-
-const preferExactMembers = <DecodingServices, EncodingServices>(
-  union: Schema.Codec<unknown, unknown, DecodingServices, EncodingServices>
-): Schema.Top => {
-  const encode = SchemaParser.encodeUnknownEffect(union, {});
-  const decode = SchemaParser.decodeUnknownEffect(union, {});
-
-  return Schema.Unknown.pipe(
-    Schema.decodeTo(
-      Schema.Unknown,
-      SchemaTransformation.transformEffect({
-        decode,
-        encode: (value, options) =>
-          options.onExcessProperty === "error"
-            ? encode(value, options)
-            : encode(value, { ...options, onExcessProperty: "error" }).pipe(
-                Effect.catch(() => encode(value, options))
-              ),
-      })
-    )
-  );
-};
-
-const copyCodecAst = (
-  ast: SchemaAST.AST,
-  fields: Partial<Pick<SchemaAST.AST, "context" | "encoding">>
-): SchemaAST.AST => {
-  const prototype: unknown = Object.getPrototypeOf(ast);
-  const copy = {};
-  Object.setPrototypeOf(copy, Predicate.isObject(prototype) ? prototype : null);
-
-  return Object.assign(copy, ast, fields);
-};
-
-const protectUnion = (codec: Schema.Top): Schema.Top => {
-  const preserveUnionMembers = Function.memoize(
-    (ast: SchemaAST.AST): SchemaAST.AST => {
-      if (ast.encoding !== undefined) {
-        const link = EffectArray.lastNonEmpty(ast.encoding);
-        const encoded = preserveUnionMembers(link.to);
-
-        return encoded === link.to
-          ? ast
-          : copyCodecAst(ast, {
-              encoding: EffectArray.append(
-                ast.encoding.slice(0, -1),
-                new SchemaAST.Link(encoded, link.transformation)
-              ),
-            });
-      }
-
-      if (SchemaAST.isObjects(ast)) {
-        const properties = mapOrSame(ast.propertySignatures, (property) => {
-          const type = preserveUnionMembers(property.type);
-
-          return type === property.type
-            ? property
-            : new SchemaAST.PropertySignature(property.name, type);
-        });
-
-        const indexes = mapOrSame(ast.indexSignatures, (index) => {
-          const type = preserveUnionMembers(index.type);
-
-          return type === index.type
-            ? index
-            : new SchemaAST.IndexSignature(index.parameter, type);
-        });
-
-        return properties === ast.propertySignatures &&
-          indexes === ast.indexSignatures
-          ? ast
-          : new SchemaAST.Objects(
-              properties,
-              indexes,
-              ast.annotations,
-              ast.checks,
-              undefined,
-              ast.context,
-              ast.encodingChecks
-            );
-      }
-
-      if (SchemaAST.isArrays(ast)) {
-        const elements = mapOrSame(ast.elements, preserveUnionMembers);
-        const rest = mapOrSame(ast.rest, preserveUnionMembers);
-
-        return elements === ast.elements && rest === ast.rest
-          ? ast
-          : new SchemaAST.Arrays(
-              ast.isMutable,
-              elements,
-              rest,
-              ast.annotations,
-              ast.checks,
-              undefined,
-              ast.context,
-              ast.encodingChecks
-            );
-      }
-
-      if (SchemaAST.isSuspend(ast)) {
-        return new SchemaAST.Suspend(
-          () => preserveUnionMembers(ast.thunk()),
-          ast.annotations,
-          ast.checks,
-          ast.encoding,
-          ast.context
-        );
-      }
-
-      if (!SchemaAST.isUnion(ast) || ast.types.length < 2) {
-        return ast;
-      }
-
-      const members = ast.types.map(
-        (member, index) =>
-          tagCodec(index, Schema.make<Schema.Top>(preserveUnionMembers(member)))
-            .ast
-      );
-
-      const union = Schema.make<Schema.Top>(
-        new SchemaAST.Union(
-          members,
-          ast.options,
-          ast.annotations,
-          ast.checks,
-          undefined,
-          undefined,
-          ast.encodingChecks
-        )
-      );
-
-      const protectedAst = preferExactMembers(union).ast;
-
-      if (ast.context === undefined || protectedAst.encoding === undefined) {
-        return protectedAst;
-      }
-
-      const [link] = protectedAst.encoding;
-
-      return copyCodecAst(protectedAst, {
-        context: ast.context,
-        encoding: [
-          new SchemaAST.Link(
-            copyCodecAst(link.to, { context: ast.context }),
-            link.transformation
-          ),
-        ],
-      });
-    }
-  );
-
-  return Schema.make<Schema.Top>(preserveUnionMembers(codec.ast));
-};
-
-const adaptStreamedElement = (codec: Schema.Top): Schema.Top => {
-  if (!acceptsUndefined(codec.ast)) {
-    return protectUnion(codec);
-  }
-
-  const withoutUndefined = stripTopLevelUndefined(codec.ast);
-
-  if (withoutUndefined === undefined) {
-    return UndefinedElementCodec;
-  }
-
-  const nonUndefinedCodec = protectUnion(
-    Schema.make<Schema.Top>(withoutUndefined)
-  );
-
-  return Schema.Union([
-    UndefinedElementCodec,
-    tagCodec("value", nonUndefinedCodec),
-  ]);
-};
-
-const adaptQueryData = (codec: Schema.Top): Schema.Top => {
-  if (!acceptsUndefined(codec.ast)) {
-    return protectUnion(codec);
-  }
-
-  const withoutUndefined = stripTopLevelUndefined(codec.ast);
-
-  if (withoutUndefined === undefined) {
-    return Schema.Null;
-  }
-
-  const nonUndefined = protectUnion(Schema.make<Schema.Top>(withoutUndefined));
-
-  return acceptsNull(codec.ast)
-    ? nonUndefined
-    : Schema.Union([
-        tagCodec("null", Schema.Null),
-        tagCodec("value", nonUndefined),
-      ]);
-};
-
 const makeAllowedHeadersCodec = (
   allowedHeaders: readonly string[]
 ): Schema.Top => {
   const allowed = new Set(allowedHeaders.map((name) => name.toLowerCase()));
 
-  const filterHeaders = (record: Readonly<Record<string, string>>) => {
-    const filtered: Record<string, string> = {};
-
-    for (const [name, value] of Object.entries(record)) {
-      const lower = name.toLowerCase();
-
-      if (allowed.has(lower)) {
-        Object.defineProperty(filtered, lower, {
-          value,
-          enumerable: true,
-          configurable: true,
-          writable: true,
-        });
-      }
-    }
-
-    return filtered;
-  };
+  const filterHeaders = (record: Readonly<Record<string, string>>) =>
+    Object.fromEntries(
+      Object.entries(record)
+        .map(([name, value]) => [name.toLowerCase(), value] as const)
+        .filter(([name]) => allowed.has(name))
+    );
 
   return Schema.Record(Schema.String, Schema.String).pipe(
     Schema.decodeTo(
@@ -568,10 +211,6 @@ const makeInfiniteCodec = (
     pageParams: Schema.Array(pageParamCodec),
   });
 
-const asCodec = (
-  schema: Schema.Top
-): Schema.Codec<unknown, unknown, unknown, unknown> => schema;
-
 const wrapWithHeaders = (
   bodyCodec: Schema.Top,
   headersCodec: Schema.Top,
@@ -579,10 +218,7 @@ const wrapWithHeaders = (
   description: "response value" | "stream chunk"
 ): Schema.Top =>
   Schema.Struct({
-    body:
-      acceptsUndefined(bodyCodec.ast) && acceptsNull(bodyCodec.ast)
-        ? adaptStreamedElement(bodyCodec)
-        : protectUnion(bodyCodec),
+    body: adaptWrappedBody(bodyCodec),
     headers: protectUnion(headersCodec),
   }).pipe(
     Schema.decodeTo(
@@ -600,101 +236,6 @@ const wrapWithHeaders = (
       })
     )
   );
-
-const isImplicitJsonLink = (
-  link: SchemaAST.Link,
-  schema: Schema.Top
-): boolean => {
-  const fallback = Schema.toCodecJson(schema).ast.encoding?.[0];
-
-  return (
-    fallback !== undefined &&
-    link.to.annotations === fallback.to.annotations &&
-    link.transformation === fallback.transformation &&
-    (!SchemaAST.isUnion(fallback.to) ||
-      (SchemaAST.isUnion(link.to) && link.to.types === fallback.to.types))
-  );
-};
-
-const isTerminalVoidAst = (ast: SchemaAST.AST): boolean => {
-  if (!SchemaAST.isVoid(ast)) {
-    return false;
-  }
-
-  if (ast.encoding === undefined) {
-    return true;
-  }
-
-  return (
-    ast.encoding.length === 1 &&
-    isImplicitJsonLink(ast.encoding[0], Schema.Void)
-  );
-};
-
-const isBodylessTransportEncoding = (ast: SchemaAST.AST): boolean => {
-  let current = ast;
-
-  while (current.encoding !== undefined) {
-    const next = EffectArray.lastNonEmpty(current.encoding).to;
-
-    if (isTerminalVoidAst(next)) {
-      return true;
-    }
-
-    current = next;
-  }
-
-  return false;
-};
-
-const stripBodylessTransport = (ast: SchemaAST.AST): SchemaAST.AST => {
-  if (isBodylessTransportEncoding(ast)) {
-    return SchemaAST.toType(ast);
-  }
-
-  if (ast.encoding !== undefined) {
-    const encoding = mapOrSame(ast.encoding, (link) => {
-      const target = stripBodylessTransport(link.to);
-
-      return target === link.to
-        ? link
-        : new SchemaAST.Link(target, link.transformation);
-    });
-
-    return encoding === ast.encoding ||
-      !EffectArray.isReadonlyArrayNonEmpty(encoding)
-      ? ast
-      : copyCodecAst(ast, { encoding });
-  }
-
-  if (SchemaAST.isUnion(ast)) {
-    const members = mapOrSame(ast.types, stripBodylessTransport);
-
-    return members === ast.types
-      ? ast
-      : new SchemaAST.Union(
-          members,
-          ast.options,
-          ast.annotations,
-          ast.checks,
-          ast.encoding,
-          ast.context,
-          ast.encodingChecks
-        );
-  }
-
-  if (SchemaAST.isSuspend(ast)) {
-    return new SchemaAST.Suspend(
-      () => stripBodylessTransport(ast.thunk()),
-      ast.annotations,
-      ast.checks,
-      ast.encoding,
-      ast.context
-    );
-  }
-
-  return ast;
-};
 
 const deriveBufferedMemberCodec = (
   schema: Schema.Top,
@@ -741,9 +282,7 @@ const deriveHttpBufferedCodec = (
 
   return memberCodecs.length === 1 && first !== undefined
     ? first
-    : preferExactMembers(
-        Schema.Union(memberCodecs.map((codec, index) => tagCodec(index, codec)))
-      );
+    : taggedUnion(memberCodecs);
 };
 
 const deriveHttpMetadataCodec = (
@@ -848,13 +387,8 @@ const validateSegments = (
     parent: "collides with a parent operation",
   };
 
-  validateUtilityPaths(
-    operations,
-    ({ name }, kind) =>
-      new HydrationCodecError("InvalidContractPath", {
-        path: name,
-        message: `Contract path "${name}" ${messages[kind]}`,
-      })
+  validateUtilityPaths(operations, ({ name }, kind) =>
+    invalidConfig(`Contract path "${name}" ${messages[kind]}`, name)
   );
 };
 
@@ -868,12 +402,36 @@ const readPathsOption = (
   }
 
   if (!Predicate.isObject(paths)) {
-    throw new HydrationCodecError("InvalidContractPath", {
-      message: "paths must be an object keyed by contract dot-paths",
-    });
+    throw invalidConfig("paths must be an object keyed by contract dot-paths");
   }
 
   return paths;
+};
+
+const validateContractPaths = (
+  operations: readonly { readonly name: string }[],
+  paths: Record<string, unknown>
+): void => {
+  const pathCounts = new Map<string, number>();
+
+  for (const { name: path } of operations) {
+    pathCounts.set(path, (pathCounts.get(path) ?? 0) + 1);
+  }
+
+  for (const path of Object.getOwnPropertyNames(paths)) {
+    const count = pathCounts.get(path);
+
+    if (count === undefined) {
+      throw new HydrationCodecError("UnknownPath", { path });
+    }
+
+    if (count > 1) {
+      throw invalidConfig(
+        `HTTP hydration path "${path}" is ambiguous across dotted group and endpoint identifiers`,
+        path
+      );
+    }
+  }
 };
 
 const readViewOverrides = (
@@ -907,7 +465,7 @@ const extractInfiniteConfig = (
   path: string,
   infinite: unknown
 ):
-  | { readonly pageParam: Schema.Top; readonly page?: Schema.Top }
+  | { readonly pageParam: Schema.Top; readonly page: Schema.Top | undefined }
   | undefined => {
   if (infinite === undefined || infinite === false) {
     return undefined;
@@ -917,24 +475,24 @@ const extractInfiniteConfig = (
   const pageParam = readOwn(config, "pageParam");
 
   if (!Schema.isSchema(pageParam)) {
-    throw new HydrationCodecError("InvalidContractPath", {
+    throw invalidConfig(
+      `Infinite hydration config for "${path}" requires a pageParam schema`,
       path,
-      view: "infinite",
-      message: `Infinite hydration config for "${path}" requires a pageParam schema`,
-    });
+      "infinite"
+    );
   }
 
   const page = readOwn(config, "page");
 
   if (page !== undefined && !Schema.isSchema(page)) {
-    throw new HydrationCodecError("InvalidContractPath", {
+    throw invalidConfig(
+      `Infinite hydration page override for "${path}" must be a Schema`,
       path,
-      view: "infinite",
-      message: `Infinite hydration page override for "${path}" must be a Schema`,
-    });
+      "infinite"
+    );
   }
 
-  return page === undefined ? { pageParam } : { pageParam, page };
+  return { pageParam, page };
 };
 
 const resolvePathConfigObject = (
@@ -946,10 +504,10 @@ const resolvePathConfigObject = (
   }
 
   if (pathConfig !== undefined && !Predicate.isObject(pathConfig)) {
-    throw new HydrationCodecError("InvalidContractPath", {
-      path,
-      message: `Hydration config for "${path}" must be false or a view map`,
-    });
+    throw invalidConfig(
+      `Hydration config for "${path}" must be false or a view map`,
+      path
+    );
   }
 
   return pathConfig ?? {};
@@ -972,28 +530,30 @@ type CodecDerivations =
       readonly streamed: () => Schema.Top;
     };
 
-const collectOperationCodecs = (
-  codecs: CompiledHydrationCodec[],
+const configurableViews = (derive: CodecDerivations): ReadonlySet<string> => {
+  if ("live" in derive) {
+    return streamKeys;
+  }
+
+  return derive.metadata === undefined ? unaryKeys : metadataKeys;
+};
+
+const compileOperationCodecs = (
   operationPrefix: readonly JsonValue[],
   path: string,
   config: Record<string, unknown>,
   views: ValidatedViews,
   derive: CodecDerivations
-): void => {
-  let allowed = streamKeys;
-
-  if (!("live" in derive)) {
-    allowed = derive.metadata === undefined ? unaryKeys : metadataKeys;
-  }
-
-  const overrides = readViewOverrides(path, config, allowed);
+): readonly CompiledHydrationCodec[] => {
+  const codecs: CompiledHydrationCodec[] = [];
+  const overrides = readViewOverrides(path, config, configurableViews(derive));
 
   const register = (view: QueryView, schema: Schema.Top) => {
     codecs.push(
       compileHydrationCodec(
         viewKey(operationPrefix, view),
-        asCodec(schema),
-        view === "metadata" ? { postDecode: freezeMetadata } : undefined
+        schema,
+        view === "metadata" ? freezeMetadata : undefined
       )
     );
   };
@@ -1007,7 +567,7 @@ const collectOperationCodecs = (
 
     if (
       custom !== undefined ||
-      (override !== false && views.toggles.get(view) !== false)
+      (override !== false && !views.disabled.has(view))
     ) {
       register(view, custom ?? deriveDefault());
     }
@@ -1019,7 +579,7 @@ const collectOperationCodecs = (
     registerDefault("live", derive.live);
     registerDefault("streamed", derive.streamed);
 
-    return;
+    return codecs;
   }
 
   const customQuery = registerDefault("query", () => derive.query("query"));
@@ -1030,13 +590,13 @@ const collectOperationCodecs = (
 
     if (Schema.isSchema(metadataOverride)) {
       register("metadata", metadataOverride);
-    } else if (metadataOverride !== false) {
+    } else {
       const allowedHeaders =
         metadataOverride === undefined
           ? views.metadataHeaders
-          : parseMetadataHeadersConfig(metadataOverride, path);
+          : readMetadataHeaders(metadataOverride, path);
 
-      if (allowedHeaders !== undefined && allowedHeaders !== false) {
+      if (allowedHeaders !== undefined) {
         register("metadata", deriveMetadata(customQuery, allowedHeaders));
       }
     }
@@ -1053,6 +613,8 @@ const collectOperationCodecs = (
       )
     );
   }
+
+  return codecs;
 };
 
 const rpcCodecDerivations = (
@@ -1081,7 +643,7 @@ const rpcCodecDerivations = (
 interface ContractRegistryOperation {
   readonly name: string;
   readonly path: readonly string[];
-  readonly derive: () => CodecDerivations;
+  readonly derive: CodecDerivations;
 }
 
 const buildContractRegistry = (
@@ -1092,7 +654,12 @@ const buildContractRegistry = (
     readonly operations: () => readonly ContractRegistryOperation[];
   }
 ): HydrationRegistry<unknown, unknown> => {
-  const keyPrefix = normalizeKeyPrefix(options);
+  const keyPrefix = normalizeUtilityKeyPrefix(
+    options,
+    (message, cause) =>
+      new HydrationCodecError("InvalidKeyPrefix", { message, cause })
+  );
+
   const views = validateViews(options, contract.allowedViews);
   const paths = readPathsOption(options);
   const operations = contract.operations();
@@ -1100,27 +667,23 @@ const buildContractRegistry = (
   validateSegments(operations);
   validateContractPaths(operations, paths);
 
-  const codecs: CompiledHydrationCodec[] = [];
   const rootPrefix = utilityRootKey(keyPrefix, contract.namespace);
 
-  for (const { name: path, path: segments, derive } of operations) {
-    const config = resolvePathConfigObject(path, readOwn(paths, path));
+  return buildHydrationRegistry(
+    operations.flatMap(({ name, path, derive }) => {
+      const config = resolvePathConfigObject(name, readOwn(paths, name));
 
-    if (config === false) {
-      continue;
-    }
-
-    collectOperationCodecs(
-      codecs,
-      utilityOperationKey(rootPrefix, segments),
-      path,
-      config,
-      views,
-      derive()
-    );
-  }
-
-  return buildHydrationRegistry(codecs);
+      return config === false
+        ? []
+        : compileOperationCodecs(
+            utilityOperationKey(rootPrefix, path),
+            name,
+            config,
+            views,
+            derive
+          );
+    })
+  );
 };
 
 const buildRpcContractRegistry = (
@@ -1134,7 +697,7 @@ const buildRpcContractRegistry = (
       rpcContractOperations(group).map(({ tag, path, rpc }) => ({
         name: tag,
         path,
-        derive: () => rpcCodecDerivations(rpc, tag),
+        derive: rpcCodecDerivations(rpc, tag),
       })),
   });
 
@@ -1159,32 +722,6 @@ const httpCodecDerivations = (
               )
             : makeMetadataCodec(customQuery, allowedHeaders),
       };
-
-const validateContractPaths = (
-  operations: readonly { readonly name: string }[],
-  paths: Record<string, unknown>
-): void => {
-  const pathCounts = new Map<string, number>();
-
-  for (const { name: path } of operations) {
-    pathCounts.set(path, (pathCounts.get(path) ?? 0) + 1);
-  }
-
-  for (const path of Object.getOwnPropertyNames(paths)) {
-    const count = pathCounts.get(path);
-
-    if (count === undefined) {
-      throw new HydrationCodecError("UnknownPath", { path });
-    }
-
-    if (count > 1) {
-      throw new HydrationCodecError("InvalidContractPath", {
-        path,
-        message: `HTTP hydration path "${path}" is ambiguous across dotted group and endpoint identifiers`,
-      });
-    }
-  }
-};
 
 const buildHttpContractRegistry = (
   api: HttpApi.Top,
@@ -1211,7 +748,7 @@ const buildHttpContractRegistry = (
           {
             name,
             path,
-            derive: () => httpCodecDerivations(classified, name),
+            derive: httpCodecDerivations(classified, name),
           },
         ];
       }),
@@ -1280,9 +817,7 @@ export function createContractHydrationRegistry(
   options?: Record<string, unknown>
 ): HydrationRegistry<unknown, unknown> {
   if (options !== undefined && !Predicate.isObject(options)) {
-    throw new HydrationCodecError("InvalidContractPath", {
-      message: "Contract hydration options must be an object",
-    });
+    throw invalidConfig("Contract hydration options must be an object");
   }
 
   if (isRpcGroup(contract)) {

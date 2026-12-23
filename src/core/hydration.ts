@@ -137,18 +137,10 @@ export class HydrationCodecError extends Error {
     );
     this.name = "HydrationCodecError";
     this.code = code;
-
-    if (details?.path !== undefined) {
-      this.path = details.path;
-    }
-
-    if (details?.view !== undefined) {
-      this.view = details.view;
-    }
+    this.path = details?.path;
+    this.view = details?.view;
   }
 }
-
-type Queries = DehydratedState["queries"];
 
 /** Prepares all query data before the application calls native hydrate or serializes a snapshot. */
 export interface HydrationRegistry<
@@ -211,13 +203,10 @@ const packageRegistries = new WeakMap<
 export const compileHydrationCodec = (
   prefix: QueryKey,
   schema: Schema.Codec<unknown, unknown, unknown, unknown>,
-  options?: {
-    // oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns
-    readonly postDecode?: (value: unknown) => unknown;
-  }
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns
+  postDecode?: (value: unknown) => unknown
 ): CompiledHydrationCodec => {
   const decode = Schema.decodeUnknownEffect(schema);
-  const postDecode = options?.postDecode;
 
   return {
     prefix,
@@ -239,17 +228,12 @@ export const buildHydrationRegistry = (
     { duplicateError: () => new HydrationCodecError("DuplicateCodec") }
   );
 
-  const transform = <R>(
-    queries: DehydratedState["queries"],
-    convert: (
-      codec: CompiledHydrationCodec,
-      // oxlint-disable-next-line anti-slop/no-unknown-parameters
-      data: unknown
-    ) => Effect.Effect<unknown, Schema.SchemaError, R>
-  ) =>
+  const transformQueries = (direction: "encode" | "decode") =>
     // oxlint-disable-next-line unicorn/no-array-for-each
     Effect.forEach(
-      Effect.fnUntraced(function* transformQuery(query: Queries[number]) {
+      Effect.fnUntraced(function* transformQuery(
+        query: DehydratedState["queries"][number]
+      ) {
         if (query.state.status !== "success" || query.promise !== undefined) {
           return yield* Effect.fail(new HydrationCodecError("UnsettledQuery"));
         }
@@ -260,20 +244,17 @@ export const buildHydrationRegistry = (
           return yield* Effect.fail(new HydrationCodecError("UnknownQuery"));
         }
 
-        const data = yield* convert(codec, query.state.data);
+        // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+        const data = yield* codec[direction](query.state.data);
 
         return { ...query, state: { ...query.state, data } };
       })
-    )(queries);
+    );
 
   const registry: HydrationRegistry<unknown, unknown> = {
     matches: (key) => codecFor(key) !== undefined,
-    encodeQueries: (queries) =>
-      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-      transform(queries, (codec, data) => codec.encode(data)),
-    decodeQueries: (queries) =>
-      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-      transform(queries, (codec, data) => codec.decode(data)),
+    encodeQueries: transformQueries("encode"),
+    decodeQueries: transformQueries("decode"),
   };
 
   packageRegistries.set(registry, codecs);
@@ -307,24 +288,18 @@ export function createHydrationRegistry(
   const compiled: CompiledHydrationCodec[] = [];
 
   for (const entry of entries) {
-    if (Predicate.isObject(entry)) {
-      const existing = packageRegistries.get(entry);
+    const existing = packageRegistries.get(entry);
 
-      if (existing !== undefined) {
-        compiled.push(...existing);
-        continue;
-      }
-    }
-
-    if (isHydrationCodec(entry)) {
+    if (existing !== undefined) {
+      compiled.push(...existing);
+    } else if (isHydrationCodec(entry)) {
       compiled.push(compileHydrationCodec(entry.prefix, entry.schema));
-      continue;
+    } else {
+      throw new HydrationCodecError("UnencodableSchema", {
+        message:
+          "Hydration registry entries must be HydrationCodec values or package-created HydrationRegistry instances",
+      });
     }
-
-    throw new HydrationCodecError("UnencodableSchema", {
-      message:
-        "Hydration registry entries must be HydrationCodec values or package-created HydrationRegistry instances",
-    });
   }
 
   return buildHydrationRegistry(compiled);

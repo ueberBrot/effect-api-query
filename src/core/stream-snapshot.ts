@@ -4,9 +4,12 @@ import type {
   QueryClient,
   QueryExecuteOptions,
   QueryFunction,
+  QueryFunctionContext,
   QueryKey,
 } from "@tanstack/query-core";
 import * as Predicate from "effect/Predicate";
+
+import { maxTimerDelayMs } from "./timer";
 
 export interface StreamSnapshotOptions {
   readonly mode?: "fresh" | "cached";
@@ -30,9 +33,11 @@ const validateSnapshotControls = (
   if (
     !Number.isFinite(timeoutMs) ||
     timeoutMs <= 0 ||
-    timeoutMs > 2_147_483_647
+    timeoutMs > maxTimerDelayMs
   ) {
-    throw new RangeError("timeoutMs must be positive and at most 2147483647");
+    throw new RangeError(
+      `timeoutMs must be positive and at most ${maxTimerDelayMs}`
+    );
   }
 };
 
@@ -88,7 +93,7 @@ export const fetchStreamSnapshot = async <
   let executionSignal: AbortSignal | undefined;
   let failed = false;
   let failure: unknown;
-  const pending = new Set<Promise<void>>();
+  const executions: Promise<TQueryFnData>[] = [];
   let cancellation: Promise<void> | undefined;
 
   const cancel = async () => {
@@ -96,6 +101,24 @@ export const fetchStreamSnapshot = async <
       predicate: (query) => query.queryHash === queryHash,
     });
     await cancellation;
+  };
+
+  const execute = async (context: QueryFunctionContext<TQueryKey>) => {
+    if (closed || context.signal.aborted) {
+      throw new CancelledError({ revert: true });
+    }
+
+    failed = false;
+    failure = undefined;
+    executionSignal = context.signal;
+
+    try {
+      return await options.queryFn(context);
+    } catch (error) {
+      failed = true;
+      failure = error;
+      throw error;
+    }
   };
 
   let ready!: () => void;
@@ -150,32 +173,10 @@ export const fetchStreamSnapshot = async <
       staleTime: 0,
       initialDataUpdatedAt: 0,
       queryFn: async (context) => {
-        if (closed || context.signal.aborted) {
-          throw new CancelledError({ revert: true });
-        }
+        const execution = execute(context);
+        executions.push(execution);
 
-        failed = false;
-        failure = undefined;
-        executionSignal = context.signal;
-        let finished!: () => void;
-
-        // oxlint-disable-next-line promise/avoid-new
-        const cleanup = new Promise<void>((resolve) => {
-          finished = resolve;
-        });
-
-        pending.add(cleanup);
-
-        try {
-          return await options.queryFn(context);
-        } catch (error) {
-          failed = true;
-          failure = error;
-          throw error;
-        } finally {
-          pending.delete(cleanup);
-          finished();
-        }
+        return await execution;
       },
     });
 
@@ -194,7 +195,7 @@ export const fetchStreamSnapshot = async <
     clearTimeout(timer);
     signal?.removeEventListener("abort", onAbort);
     await cancel();
-    await Promise.all(pending);
+    await Promise.allSettled(executions);
   }
 
   if (failed) {

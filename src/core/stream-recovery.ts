@@ -2,7 +2,6 @@ import * as Cause from "effect/Cause";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Option from "effect/Option";
 import * as Pull from "effect/Pull";
 import * as Result from "effect/Result";
 import * as Scope from "effect/Scope";
@@ -131,12 +130,12 @@ const recoverWithPolicy = <A, E, R, C, EG, RG, EF, RF, RS>(
 
           const source = Stream.suspend(() => options.connect(cursor)).pipe(
             Stream.rechunk(1),
-            Stream.mapEffect(
+            Stream.filterEffect(
               Effect.fnUntraced(function* trackCursor(value: A) {
                 const next = check(options.cursor(value));
 
                 if (!policy.accept(cursor, next)) {
-                  return Option.none<A>();
+                  return false;
                 }
 
                 if (policy.isGap?.(cursor, next) === true) {
@@ -146,11 +145,9 @@ const recoverWithPolicy = <A, E, R, C, EG, RG, EF, RF, RS>(
                 cursor = next;
                 yield* state({ status: "connected", cursor, attempt });
 
-                return Option.some(value);
+                return true;
               })
-            ),
-            Stream.filter(Option.isSome),
-            Stream.map((value) => value.value)
+            )
           );
 
           const pull = yield* Stream.toPull(source).pipe(
@@ -158,24 +155,14 @@ const recoverWithPolicy = <A, E, R, C, EG, RG, EF, RF, RS>(
             Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause)))
           );
 
-          return {
-            pull: Effect.uninterruptibleMask((restore) =>
-              closeScopeOnPullEnd(scope, restore(pull))
-            ),
-          };
+          current = Effect.uninterruptibleMask((restore) =>
+            closeScopeOnPullEnd(scope, restore(pull))
+          );
+
+          return yield* current;
         });
 
-        const read = Effect.suspend(
-          () =>
-            current ??
-            open.pipe(
-              Effect.flatMap(({ pull }) => {
-                current = pull;
-
-                return pull;
-              })
-            )
-        );
+        const read = Effect.suspend(() => current ?? open);
 
         const next: Pull.Pull<Chunk, E | EG | EF, void, R | RG | RF | RS> =
           read.pipe(

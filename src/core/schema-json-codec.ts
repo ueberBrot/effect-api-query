@@ -13,11 +13,12 @@ export const unencodableSchema = (path: string, view: QueryView) =>
     message: `Schema for "${path}" (${view}) is not JSON-encodable; provide a custom codec override or disable it with false`,
   });
 
-const hasRepresentation = (ast: SchemaAST.AST, id: string): boolean => {
+const isRedacted = (ast: SchemaAST.AST): boolean => {
   const representation = ast.annotations?.["representation"];
 
   return (
-    Predicate.hasProperty(representation, "id") && representation.id === id
+    Predicate.hasProperty(representation, "id") &&
+    representation.id === "effect/schema/Redacted"
   );
 };
 
@@ -92,6 +93,13 @@ const reliesOnImplicitJsonFallback = (
   );
 };
 
+const unencodableTags = new Set<SchemaAST.AST["_tag"]>([
+  "Any",
+  "BigInt",
+  "Symbol",
+  "UniqueSymbol",
+]);
+
 const isUnencodableAst = (
   ast: SchemaAST.AST,
   seen: Set<SchemaAST.AST>
@@ -102,16 +110,12 @@ const isUnencodableAst = (
 
   seen.add(ast);
 
-  if (hasRepresentation(ast, "effect/schema/Redacted")) {
-    return true;
-  }
-
   if (ast.encoding !== undefined) {
     const [firstLink] = ast.encoding;
 
     if (
       (isOpaqueDeclaration(ast) || SchemaAST.isUnknown(ast)) &&
-      (SchemaAST.isUnknown(firstLink.to) || firstLink.to._tag === "Any")
+      (SchemaAST.isUnknown(firstLink.to) || SchemaAST.isAny(firstLink.to))
     ) {
       return true;
     }
@@ -119,20 +123,6 @@ const isUnencodableAst = (
     return ast.encoding.some((link) => isUnencodableAst(link.to, seen));
   }
 
-  return isUnencodableBodyAst(ast, seen);
-};
-
-const unencodableTags = new Set<SchemaAST.AST["_tag"]>([
-  "Any",
-  "BigInt",
-  "Symbol",
-  "UniqueSymbol",
-]);
-
-const isUnencodableBodyAst = (
-  ast: SchemaAST.AST,
-  seen: Set<SchemaAST.AST>
-): boolean => {
   if (unencodableTags.has(ast._tag) || isOpaqueDeclaration(ast)) {
     return true;
   }
@@ -145,37 +135,18 @@ const isUnencodableBodyAst = (
     );
   }
 
-  if (SchemaAST.isArrays(ast)) {
-    return (
-      ast.elements.some((element) => isUnencodableAst(element, seen)) ||
-      ast.rest.some((rest) => isUnencodableAst(rest, seen))
-    );
+  if (SchemaAST.isDeclaration(ast)) {
+    return false;
   }
 
-  if (SchemaAST.isObjects(ast)) {
-    return (
-      ast.propertySignatures.some(
-        (property) =>
-          !Predicate.isString(property.name) ||
-          isUnencodableAst(property.type, seen)
-      ) ||
-      ast.indexSignatures.some(
-        (signature) =>
-          isUnencodableAst(signature.parameter, seen) ||
-          isUnencodableAst(signature.type, seen)
-      )
-    );
+  if (
+    SchemaAST.isObjects(ast) &&
+    ast.propertySignatures.some(({ name }) => !Predicate.isString(name))
+  ) {
+    return true;
   }
 
-  if (SchemaAST.isUnion(ast)) {
-    return ast.types.some((member) => isUnencodableAst(member, seen));
-  }
-
-  if (SchemaAST.isSuspend(ast)) {
-    return isUnencodableAst(ast.thunk(), seen);
-  }
-
-  return false;
+  return someNestedAst(ast, (child) => isUnencodableAst(child, seen));
 };
 
 const containsRedactedAst = (
@@ -188,7 +159,7 @@ const containsRedactedAst = (
 
   seen.add(ast);
 
-  if (hasRepresentation(ast, "effect/schema/Redacted")) {
+  if (isRedacted(ast)) {
     return true;
   }
 

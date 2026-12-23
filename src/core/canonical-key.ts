@@ -2,7 +2,7 @@ import * as Predicate from "effect/Predicate";
 
 import type { JsonValue } from "./types";
 
-const canonicalizeArrayInternal = (
+const copyArray = (
   value: readonly unknown[],
   omitUndefined: boolean,
   seen: WeakSet<object>
@@ -28,12 +28,18 @@ const canonicalizeArrayInternal = (
   return Object.freeze(copy);
 };
 
-const canonicalizeObjectInternal = (
+const copyPlainObject = (
   // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type
   value: Record<string, unknown>,
   omitUndefined: boolean,
   seen: WeakSet<object>
 ): JsonValue => {
+  if (seen.has(value)) {
+    throw new TypeError("Key values must not contain cycles");
+  }
+
+  seen.add(value);
+
   const prototype: unknown = Object.getPrototypeOf(value);
 
   if (prototype !== Object.prototype && prototype !== null) {
@@ -93,23 +99,14 @@ const canonicalizeValue = (
 
   const tracker = seen ?? new WeakSet();
 
-  if (Array.isArray(value)) {
-    return canonicalizeArrayInternal(value, omitUndefined, tracker);
-  }
-
-  if (tracker.has(value)) {
-    throw new TypeError("Key values must not contain cycles");
-  }
-
-  tracker.add(value);
-
-  return canonicalizeObjectInternal(value, omitUndefined, tracker);
+  return Array.isArray(value)
+    ? copyArray(value, omitUndefined, tracker)
+    : copyPlainObject(value, omitUndefined, tracker);
 };
 
 export const canonicalizeArray = (
-  value: readonly unknown[],
-  seen = new WeakSet()
-): readonly JsonValue[] => canonicalizeArrayInternal(value, false, seen);
+  value: readonly unknown[]
+): readonly JsonValue[] => copyArray(value, false, new WeakSet());
 
 /** Copies strict JSON into the immutable representation used by keys and filters. */
 export const canonicalize = (

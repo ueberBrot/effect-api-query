@@ -114,48 +114,29 @@ const batchStream = <A, E, R>(
           : undefined;
       });
 
-      const pullOrWaitDeadline = Effect.gen(function* pullOrDeadline() {
+      const awaitPullOrDeadline = Effect.gen(function* pullOrDeadline() {
         const activePull =
           pendingPull ??
           (yield* Effect.forkIn(pull, scope, {
             startImmediately: true,
           }));
 
-        const polled = activePull.pollUnsafe();
-
-        if (polled !== undefined) {
-          pendingPull = undefined;
-
-          return { _tag: "Pull" as const, exit: polled };
-        }
-
         pendingPull = activePull;
+        let exit = activePull.pollUnsafe();
 
-        const gate = deadline?.gate;
+        if (exit === undefined) {
+          const awaitPull = Fiber.await(activePull);
 
-        if (gate === undefined) {
-          const exit = yield* Fiber.await(activePull);
-          pendingPull = undefined;
-
-          return { _tag: "Pull" as const, exit };
+          exit = yield* deadline === undefined
+            ? awaitPull
+            : Effect.raceFirst(awaitPull, Deferred.await(deadline.gate));
         }
 
-        if (Deferred.isDoneUnsafe(gate)) {
-          return { _tag: "Deadline" as const };
-        }
-
-        const outcome = yield* Effect.raceFirst(
-          Fiber.await(activePull).pipe(
-            Effect.map((exit) => ({ _tag: "Pull" as const, exit }))
-          ),
-          Deferred.await(gate).pipe(Effect.as({ _tag: "Deadline" as const }))
-        );
-
-        if (outcome._tag === "Pull") {
+        if (exit !== undefined) {
           pendingPull = undefined;
         }
 
-        return outcome;
+        return exit;
       });
 
       yield* Effect.addFinalizer(() =>
@@ -195,14 +176,12 @@ const batchStream = <A, E, R>(
       > = Effect.gen(function* pullNextBatch() {
         while (true) {
           if (terminalCause !== undefined) {
-            if (Cause.hasInterruptsOnly(terminalCause)) {
-              pending = undefined;
-            } else {
-              const batch = takePending();
+            const batch = Cause.hasInterruptsOnly(terminalCause)
+              ? undefined
+              : takePending();
 
-              if (batch !== undefined) {
-                return yield* flushBatch(batch);
-              }
+            if (batch !== undefined) {
+              return yield* flushBatch(batch);
             }
 
             const cause = terminalCause;
@@ -217,25 +196,17 @@ const batchStream = <A, E, R>(
             return yield* flushBatch(ready);
           }
 
-          const outcome = yield* pullOrWaitDeadline;
+          const exit = yield* awaitPullOrDeadline;
 
-          if (outcome._tag === "Deadline") {
-            const batch = takePending();
-
-            if (batch !== undefined) {
-              return yield* flushBatch(batch);
-            }
-
-            yield* clearDeadline;
+          if (exit === undefined) {
             continue;
           }
 
-          if (Exit.isFailure(outcome.exit)) {
-            terminalCause = outcome.exit.cause;
-            continue;
+          if (Exit.isFailure(exit)) {
+            terminalCause = exit.cause;
+          } else {
+            chunkIterator = exit.value[Symbol.iterator]();
           }
-
-          chunkIterator = outcome.exit.value[Symbol.iterator]();
         }
       });
 

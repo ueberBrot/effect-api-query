@@ -27,7 +27,12 @@ const queryViews: readonly QueryView[] = [
   "streamed",
 ];
 
-export const configurationViews = [...queryViews, "mutation"] as const;
+export type ConfigurationView = QueryView | "mutation";
+
+export const configurationViews: readonly ConfigurationView[] = [
+  ...queryViews,
+  "mutation",
+];
 
 export const hasLeafViews = (node: RuntimeUtilityNode) =>
   configurationViews.some((view) => Object.hasOwn(node, `${view}Options`));
@@ -47,7 +52,7 @@ export const queryBuilders = (leaf: GeneratedLeaf): QueryBuilderEntry[] =>
   });
 
 export type RuntimeConfiguration = Partial<
-  Record<QueryView | "mutation", RuntimeViewConfiguration>
+  Record<ConfigurationView, RuntimeViewConfiguration>
 >;
 
 export interface ConfigurationLayer {
@@ -111,14 +116,19 @@ const scopeConfigurations = (
   return [...scopes.values()];
 };
 
+const configurationsForView = (
+  configurations: readonly RuntimeConfiguration[],
+  view: ConfigurationView
+) =>
+  configurations.flatMap((entry) =>
+    entry[view] === undefined ? [] : [entry[view]]
+  );
+
 const inheritedPolicy = (
   configurations: readonly RuntimeConfiguration[],
   view: QueryView
 ) => {
-  const inherited = configurations.flatMap((entry) =>
-    entry[view] === undefined ? [] : [entry[view]]
-  );
-
+  const inherited = configurationsForView(configurations, view);
   const policy: RuntimeOptions = {};
 
   for (const entry of inherited) {
@@ -158,9 +168,7 @@ const configureLeaf = (
     }
   }
 
-  const mutations = configurations.flatMap((entry) =>
-    entry.mutation === undefined ? [] : [entry.mutation]
-  );
+  const mutations = configurationsForView(configurations, "mutation");
 
   let { mutationOptions } = node;
 

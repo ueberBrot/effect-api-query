@@ -485,18 +485,15 @@ export type UnaryQueryBuilderImpl<
         <Selected = Data, Supplied extends object = UninferredBuilderOptions>(
           options: ExactBuilderOptions<
             WithDefinedInitialData<
-              Omit<
-                ConditionalQueryOptions<
-                  Data,
-                  Error,
-                  Selected,
-                  Key | SkippedKey
-                >,
-                OwnedQueryOption
+              QueryInput<
+                Data,
+                Error,
+                Selected,
+                Key | SkippedKey,
+                AdapterOptions
               >,
               Data
-            > &
-              AdapterOptions & { readonly input: Input | SkipToken },
+            > & { readonly input: Input | SkipToken },
             Supplied
           >
         ): WithDefinedInitialData<
@@ -510,18 +507,15 @@ export type UnaryQueryBuilderImpl<
         <Selected = Data, Supplied extends object = UninferredBuilderOptions>(
           options: ExactBuilderOptions<
             WithUndefinedInitialData<
-              Omit<
-                ConditionalQueryOptions<
-                  Data,
-                  Error,
-                  Selected,
-                  Key | SkippedKey
-                >,
-                OwnedQueryOption
+              QueryInput<
+                Data,
+                Error,
+                Selected,
+                Key | SkippedKey,
+                AdapterOptions
               >,
               Data
-            > &
-              AdapterOptions & { readonly input: Input | SkipToken },
+            > & { readonly input: Input | SkipToken },
             Supplied
           >
         ): SuppliedQueryOptions<

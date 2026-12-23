@@ -85,7 +85,6 @@ const canMatchSegment = (
   segments.has(segment);
 
 export interface QueryPrefixIndexOptions {
-  readonly order?: "discovery" | "longest-first";
   readonly duplicateError?: () => Error;
 }
 
@@ -136,23 +135,18 @@ const indexHashedPrefixes = <Value>(
     bucket.last = collectSegment(bucket.last, prefix[length - 1]);
   }
 
-  const buckets =
-    options.order === "discovery"
-      ? [...byLength.values()]
-      : EffectArray.sort(
-          byLength.values(),
-          Order.mapInput(
-            Order.flip(Order.Number),
-            (bucket: Bucket) => bucket.length
-          )
-        );
+  const longestFirst = EffectArray.sortWith(
+    byLength.values(),
+    (bucket) => bucket.length,
+    Order.flip(Order.Number)
+  );
 
   return (key: QueryKey): Value | undefined => {
     if (key.length < minLength) {
       return undefined;
     }
 
-    for (const { length, values, first, last } of buckets) {
+    for (const { length, values, first, last } of longestFirst) {
       if (
         key.length >= length &&
         canMatchSegment(last, key[length - 1]) &&
