@@ -5,7 +5,7 @@ const ci = process.env["CI"];
 export const browserTestDefaults = defineConfig({
   expect: { timeout: 10_000 },
   forbidOnly: Boolean(ci),
-  fullyParallel: false,
+  fullyParallel: true,
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },
@@ -18,5 +18,5 @@ export const browserTestDefaults = defineConfig({
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },
-  workers: 1,
+  workers: ci === undefined ? "50%" : 1,
 });

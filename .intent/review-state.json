@@ -1130,15 +1130,15 @@
       ]
     },
     "source:e2e/browser-test-config.ts": {
-      "fingerprint": "e97fa60d5eb5d29bc1586d2b9fce3c24d73a43a38f208cb35a86b94b118a8f8f",
+      "fingerprint": "8a4497d7682fb5493714d14ec001909705f47a92ff23bea718a35c890e4ee425",
       "snapshot": {
-        "e2e/browser-test-config.ts": "05adc8b585aeb8efdd468e13af993af343d5bbc472ccdab9847b2b5230970143"
+        "e2e/browser-test-config.ts": "d288ce353066ef4452ef454057b66cbafffc0efafa41ebc67ca9f3523e58ac2e"
       },
-      "head": "0322ce7c43d67ed05abfad256a734e8f648e795b",
+      "head": "50aefc75315d301f6d387cc95dd91797f6799f3e",
       "outcome": "no-change",
-      "reason": "Reads CI from process.env instead of an Effect Config pipeline with the same result. Test configuration only.",
+      "reason": "Only the repository's own browser test runner settings changed. Shipped guidance does not describe them.",
       "evidence": [
-        "Checks on the working tree over 0322ce7c: vp run quality (95 files, 1229 tests, both compilers), effect-compatibility (546 tests against the packed library), docs-build, e2e:chromium. Firefox and WebKit e2e not run: browsers not installed."
+        "e2e/browser-test-config.ts sets fullyParallel and workers for the repository's Playwright suite."
       ]
     },
     "source:e2e/packed-hosts.spec.ts": {
