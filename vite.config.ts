@@ -617,15 +617,15 @@ export default defineConfig({
         dependsOn: applicationBuildTasks,
       },
       quality: {
-        command: [
-          "vp run check",
-          "vp run effect-check",
-          "vp run toolchain-check",
-          "vp run fallow",
-          "vp run semguard",
-          "vp run spec",
-          "vp run test",
-          "vp run framework-types",
+        command: "vp run toolchain-check",
+        dependsOn: [
+          "check",
+          "effect-check",
+          "fallow",
+          "semguard",
+          "spec",
+          "test",
+          "framework-types",
         ],
       },
       server: {
