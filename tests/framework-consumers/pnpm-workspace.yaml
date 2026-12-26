@@ -5,5 +5,10 @@ minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
 trustLockfile: false
+
+# pnpm waits 10 s and then 60 s by default, so an install without network access hangs for 70 s.
+fetchRetryMintimeout: 1000
+fetchRetryMaxtimeout: 5000
+
 allowBuilds:
   vue-demi@0.14.10: false

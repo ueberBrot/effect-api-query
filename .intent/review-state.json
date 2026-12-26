@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "342a5267c3bf792699a34f8130e69e4a27c6388dc7a61de1c957248af3c93da4",
+      "fingerprint": "ada935414468de67bd36925a3a261bce09d0804960ba1118003de26aec294de6",
       "snapshot": {
         "GLOSSARY.md": "977cbf4cda37885a242bbb446d7365babe3a0bc2c5d6a96d1d6825030b99df71",
         "README.md": "084f6e05f1ba7e1a6df14267dd5ca2b0da309f34792c2e26080689520751a497",
@@ -17,12 +17,14 @@
         "apps/docs/src/content/docs/examples.md": "1f32ade3a27b9a35243eaf034b06e1c1c001e5345d6dc7fe1b16ebdae8deb93c",
         "apps/docs/src/content/docs/examples/cancellable-commands.md": "759e702c2cd34e13d27ef28879bea41488da6f6be8f95ef8ccb6c35adf26781a",
         "apps/docs/src/content/docs/examples/http-workflows.md": "0b259f91c3616f33691d85b94b83fd0c43329a8414ca0c672e9034f78032c40a",
+        "apps/docs/src/content/docs/getting-started/compatibility-and-stability.md": null,
         "apps/docs/src/content/docs/getting-started/feature-support.md": "67ebe3486251030028dcd9bf97ff666853827d5cb991fc9a0672363e41ee248b",
         "apps/docs/src/content/docs/getting-started/http-quick-start.md": "019ac6ef723c0a6541d06534e76e24c4575624087cda36e02d9dc76cbd80af2c",
         "apps/docs/src/content/docs/getting-started/installation.md": "a8bc13133e1f707cb4c42a62ac5a420f5e0b7eaf658538c04693ff1cfeb76f0f",
         "apps/docs/src/content/docs/getting-started/quick-start.md": "949c914e5ba8a86d6897123fa9a22c393d1bb6b90e4fcdfbb386ced9854b6457",
         "apps/docs/src/content/docs/guides/angular-query.md": "4f1544e85044fc7e2665df5ce34a7537fa9399256c5df0ab927add51c20f6ecd",
         "apps/docs/src/content/docs/guides/cache-filters.md": "db71679485f380c2d9829858a20e58c23dca7dd97240456bb695730ca778be2d",
+        "apps/docs/src/content/docs/guides/cache-management.md": null,
         "apps/docs/src/content/docs/guides/cancellation.md": "f0728f0e5497eff49134b2746248ba63829a0d3c36a5369f0abc964fccfeccac",
         "apps/docs/src/content/docs/guides/choose-stream-history.md": "0a60a74aa292f93bf8d18a8826a6343a7541d27435f1c80d263bda77046dc4f7",
         "apps/docs/src/content/docs/guides/conditional-queries.md": "10944f3122935d93c8447f8d0fd3d9805fabea2e9c13739a51feae71e473db73",
@@ -240,7 +242,7 @@
         "examples/vite-react/tests/user-writes.test.ts": "76144db5e65421db0500559bdaac1a7e9cd23d91609e4b327414bfc52c172117",
         "examples/vite-react/vite.config.ts": "68b64cb963fcb1fa90330d04519202729d9e692229d25f81a26c14a3733362d9",
         "package.json": "69b982af2edb7c094b1727a542d113dc755adf6ccedef1d635ff4a7cf15d746b",
-        "pnpm-workspace.yaml": "db20ba3049605c3884abdc9ed95dd4f6aa6d5a6944459ded4e8ca570864e0125",
+        "pnpm-workspace.yaml": "6a092fea7ccfd6d414e0f7dcf6409e34df1496e3e51e9e8d3c24cef866bca5ca",
         "scripts/check-changesets.mts": "4ccb8dcfad08e7866b23932392023ab3d6b7c496961fa871434132c051caee9b",
         "scripts/check-effect-compatibility.mts": "ad4cbb2138fb8e9db601d3db18f2a24d96fdd955fd76ef99111990d870d00dce",
         "scripts/check-framework-consumers.mts": "766b31c19bfaf3766ca238c0f4bf210392a3226e4844103d6401a7263eb873e8",
@@ -256,7 +258,9 @@
         "scripts/performance/budgets.mts": "cb5dc2965cdb56a96111d2e1c85865188bdd5b6ecf76768bcdf641adb4da38be",
         "scripts/performance/common.mts": "cea3049153b4270ebeda543f3d5f6c0de3b73b63ec5e2243cc75a4e9ceb0e4f1",
         "scripts/resolve-docs-release.mts": "d56815e82d4a668b9b37fc3df719bbedf9b7b02b8403d19660356a8d31230cc8",
+        "scripts/verify-docs-examples.mts": null,
         "scripts/verify-docs-version.mts": "d194a9412a820810afb9477f8a2253d2f76c7274bb6e03fde6f2048c7b88f5ff",
+        "scripts/verify-packed-consumer.mts": null,
         "scripts/version-packages.mts": "d57691d14e410e882cbf39dba39e7fe1d00e8a36f51542da023b020156c21b45",
         "skills/effect-api-query/SKILL.md": "df1d729c308d51a98813e6a46d92810d71a75470629fd988d811ecb6ffc75703",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
@@ -335,6 +339,7 @@
         "src/rpc/errors.ts": "bd9291a350f5926cec68ec5832e7469f2d7d08b60ee77f700bba16a799ea2467",
         "src/rpc/key-error.ts": "2d912ec90f4b5194d1e1b893afe56fd12410642948ad4e4081a050eaa9e09f63",
         "src/rpc/operation.ts": "7f918a71a45bc05f1ef18f0e803dfb7d84130cc8b93c35ef5a314002fa4efcf2",
+        "src/rpc/streamed-query.ts": null,
         "src/rpc/types.ts": "cf0262e7996cbea9ec1a9f55e52830236ba823bea83219af62e2d892aa542134",
         "tests/core/cache-recipes.test.ts": "0cff65da7cc00fc3fcc62f5e9c3a015ef62c2756ffe1b6eab08576ad90050b4c",
         "tests/core/configure-utils-composition.test.ts": "c3c6c43c6bc8cc3b048226823898f87d428028585a3d276a748ec30a5f840486",
@@ -378,6 +383,13 @@
         "tests/core/stream-snapshot-conformance.test.ts": "6ddc2303d310f7f94d3eac823955bbea368ac3f8e1665652c6a06abefc583111",
         "tests/core/stream-snapshot.test.ts": "e186dfc56ad942ffd3018d1d7e699b8c67a861ca8d05f13d6ba0736a75110305",
         "tests/core/streamed-query-stale-time.test.ts": "ebda6ea3759c25d9128f6dc8a3d41d34863d505028796afc8ca8d1e034f03711",
+        "tests/create-http-api-query-utils.test.ts": null,
+        "tests/create-rpc-query-utils-configuration.test.ts": null,
+        "tests/create-rpc-query-utils-execution.test.ts": null,
+        "tests/create-rpc-query-utils-keys.test.ts": null,
+        "tests/create-rpc-query-utils-request-options.test.ts": null,
+        "tests/create-rpc-query-utils-streaming.test.ts": null,
+        "tests/create-rpc-query-utils.test.ts": null,
         "tests/fixtures/async.ts": "0f6e12dfc2b7bb98dbce06b3b45a4bb9f551152363d16179c04b37bc9a9198e9",
         "tests/fixtures/decode-utf8.ts": "f0441c8aa2553ce2c1dccff7cac1bbaec2cdc668916278c7a0efff90482ace61",
         "tests/fixtures/decoding-service.ts": "3b3be5e3b009692250c357bf2ac7c0fc7b448beabc069407236e01d9af3bc1de",
@@ -415,6 +427,11 @@
         "tests/framework-consumers/svelte.ts": "652f8d97d781803239ca667497768077167fffaabec851d5a076f692c376223c",
         "tests/framework-consumers/vue-docs.ts": "0488f2481affda436f2988f51dcf038e99598e4035b4a1ea165c8e421009d324",
         "tests/framework-consumers/vue.ts": "e23859e5fe8f8e24a55d8e782dd2880d1a6d88859bdf40ff7b60e8b0c150ab50",
+        "tests/http-execution.test.ts": null,
+        "tests/http-multipart.test.ts": null,
+        "tests/http-query-options.test.ts": null,
+        "tests/http-semantic-keys.test.ts": null,
+        "tests/http-transport-cancellation.test.ts": null,
         "tests/http/cached-views.test.ts": "2fabf0043eff6faed9a4ed9b3bf959d7d08ed882069997f4ba5ec489fc76bf8e",
         "tests/http/create-utils.test.ts": "9b902a57cd53522cc1c852dc55607f70f8c488b84e4c7e0e5f227184c6becffc",
         "tests/http/execution.test.ts": "ec203ed5a88a0ba1cc04849c5ef7e253afea172c35b87fc1e57e4d15eb211d8a",
@@ -544,15 +561,15 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "5bf242cdd024edcf3873f547aa76a785770d942a",
+      "head": "38f86271c1e61e390377331f396e0e7bb0fd8149",
       "outcome": "no-change",
-      "reason": "Only repository tooling changed: tsx is removed in favour of Node's type stripping, the Git sandbox tests run asynchronously, and Vitest splits stateless files into a shared-worker project. The library source, public API, peer ranges, and shipped guidance are unchanged.",
+      "reason": "Only pnpm's retry waits for this workspace and the framework fixtures changed. Consumers do not inherit them, and no dependency version changed.",
       "evidence": [
-        "Changed: package.json, pnpm-workspace.yaml, tests/fixtures/git-environment.ts, tests/tooling/skills-maintenance.test.ts, tests/tooling/version-packages.test.ts, tests/tooling/workflow-guards.test.ts at 5bf242cdd024edcf3873f547aa76a785770d942a"
+        "pnpm-workspace.yaml and tests/framework-consumers/pnpm-workspace.yaml set fetchRetryMintimeout and fetchRetryMaxtimeout. pnpm-lock.yaml and the catalog are unchanged."
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "993d1aaf20c3037a41f14f12c6b50dabc5a46cfce1e782b639248a3b6b22da53",
+      "fingerprint": "4121c27d3fb78b2db2740cba08113c4b27b27a147378558dc7cea79b6e957a60",
       "snapshot": {
         "GLOSSARY.md": "977cbf4cda37885a242bbb446d7365babe3a0bc2c5d6a96d1d6825030b99df71",
         "README.md": "084f6e05f1ba7e1a6df14267dd5ca2b0da309f34792c2e26080689520751a497",
@@ -569,12 +586,14 @@
         "apps/docs/src/content/docs/examples.md": "1f32ade3a27b9a35243eaf034b06e1c1c001e5345d6dc7fe1b16ebdae8deb93c",
         "apps/docs/src/content/docs/examples/cancellable-commands.md": "759e702c2cd34e13d27ef28879bea41488da6f6be8f95ef8ccb6c35adf26781a",
         "apps/docs/src/content/docs/examples/http-workflows.md": "0b259f91c3616f33691d85b94b83fd0c43329a8414ca0c672e9034f78032c40a",
+        "apps/docs/src/content/docs/getting-started/compatibility-and-stability.md": null,
         "apps/docs/src/content/docs/getting-started/feature-support.md": "67ebe3486251030028dcd9bf97ff666853827d5cb991fc9a0672363e41ee248b",
         "apps/docs/src/content/docs/getting-started/http-quick-start.md": "019ac6ef723c0a6541d06534e76e24c4575624087cda36e02d9dc76cbd80af2c",
         "apps/docs/src/content/docs/getting-started/installation.md": "a8bc13133e1f707cb4c42a62ac5a420f5e0b7eaf658538c04693ff1cfeb76f0f",
         "apps/docs/src/content/docs/getting-started/quick-start.md": "949c914e5ba8a86d6897123fa9a22c393d1bb6b90e4fcdfbb386ced9854b6457",
         "apps/docs/src/content/docs/guides/angular-query.md": "4f1544e85044fc7e2665df5ce34a7537fa9399256c5df0ab927add51c20f6ecd",
         "apps/docs/src/content/docs/guides/cache-filters.md": "db71679485f380c2d9829858a20e58c23dca7dd97240456bb695730ca778be2d",
+        "apps/docs/src/content/docs/guides/cache-management.md": null,
         "apps/docs/src/content/docs/guides/cancellation.md": "f0728f0e5497eff49134b2746248ba63829a0d3c36a5369f0abc964fccfeccac",
         "apps/docs/src/content/docs/guides/choose-stream-history.md": "0a60a74aa292f93bf8d18a8826a6343a7541d27435f1c80d263bda77046dc4f7",
         "apps/docs/src/content/docs/guides/conditional-queries.md": "10944f3122935d93c8447f8d0fd3d9805fabea2e9c13739a51feae71e473db73",
@@ -792,7 +811,7 @@
         "examples/vite-react/tests/user-writes.test.ts": "76144db5e65421db0500559bdaac1a7e9cd23d91609e4b327414bfc52c172117",
         "examples/vite-react/vite.config.ts": "68b64cb963fcb1fa90330d04519202729d9e692229d25f81a26c14a3733362d9",
         "package.json": "69b982af2edb7c094b1727a542d113dc755adf6ccedef1d635ff4a7cf15d746b",
-        "pnpm-workspace.yaml": "db20ba3049605c3884abdc9ed95dd4f6aa6d5a6944459ded4e8ca570864e0125",
+        "pnpm-workspace.yaml": "6a092fea7ccfd6d414e0f7dcf6409e34df1496e3e51e9e8d3c24cef866bca5ca",
         "scripts/check-changesets.mts": "4ccb8dcfad08e7866b23932392023ab3d6b7c496961fa871434132c051caee9b",
         "scripts/check-effect-compatibility.mts": "ad4cbb2138fb8e9db601d3db18f2a24d96fdd955fd76ef99111990d870d00dce",
         "scripts/check-framework-consumers.mts": "766b31c19bfaf3766ca238c0f4bf210392a3226e4844103d6401a7263eb873e8",
@@ -808,7 +827,9 @@
         "scripts/performance/budgets.mts": "cb5dc2965cdb56a96111d2e1c85865188bdd5b6ecf76768bcdf641adb4da38be",
         "scripts/performance/common.mts": "cea3049153b4270ebeda543f3d5f6c0de3b73b63ec5e2243cc75a4e9ceb0e4f1",
         "scripts/resolve-docs-release.mts": "d56815e82d4a668b9b37fc3df719bbedf9b7b02b8403d19660356a8d31230cc8",
+        "scripts/verify-docs-examples.mts": null,
         "scripts/verify-docs-version.mts": "d194a9412a820810afb9477f8a2253d2f76c7274bb6e03fde6f2048c7b88f5ff",
+        "scripts/verify-packed-consumer.mts": null,
         "scripts/version-packages.mts": "d57691d14e410e882cbf39dba39e7fe1d00e8a36f51542da023b020156c21b45",
         "skills/effect-api-query/SKILL.md": "df1d729c308d51a98813e6a46d92810d71a75470629fd988d811ecb6ffc75703",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
@@ -887,6 +908,7 @@
         "src/rpc/errors.ts": "bd9291a350f5926cec68ec5832e7469f2d7d08b60ee77f700bba16a799ea2467",
         "src/rpc/key-error.ts": "2d912ec90f4b5194d1e1b893afe56fd12410642948ad4e4081a050eaa9e09f63",
         "src/rpc/operation.ts": "7f918a71a45bc05f1ef18f0e803dfb7d84130cc8b93c35ef5a314002fa4efcf2",
+        "src/rpc/streamed-query.ts": null,
         "src/rpc/types.ts": "cf0262e7996cbea9ec1a9f55e52830236ba823bea83219af62e2d892aa542134",
         "tests/core/cache-recipes.test.ts": "0cff65da7cc00fc3fcc62f5e9c3a015ef62c2756ffe1b6eab08576ad90050b4c",
         "tests/core/configure-utils-composition.test.ts": "c3c6c43c6bc8cc3b048226823898f87d428028585a3d276a748ec30a5f840486",
@@ -930,6 +952,13 @@
         "tests/core/stream-snapshot-conformance.test.ts": "6ddc2303d310f7f94d3eac823955bbea368ac3f8e1665652c6a06abefc583111",
         "tests/core/stream-snapshot.test.ts": "e186dfc56ad942ffd3018d1d7e699b8c67a861ca8d05f13d6ba0736a75110305",
         "tests/core/streamed-query-stale-time.test.ts": "ebda6ea3759c25d9128f6dc8a3d41d34863d505028796afc8ca8d1e034f03711",
+        "tests/create-http-api-query-utils.test.ts": null,
+        "tests/create-rpc-query-utils-configuration.test.ts": null,
+        "tests/create-rpc-query-utils-execution.test.ts": null,
+        "tests/create-rpc-query-utils-keys.test.ts": null,
+        "tests/create-rpc-query-utils-request-options.test.ts": null,
+        "tests/create-rpc-query-utils-streaming.test.ts": null,
+        "tests/create-rpc-query-utils.test.ts": null,
         "tests/fixtures/async.ts": "0f6e12dfc2b7bb98dbce06b3b45a4bb9f551152363d16179c04b37bc9a9198e9",
         "tests/fixtures/decode-utf8.ts": "f0441c8aa2553ce2c1dccff7cac1bbaec2cdc668916278c7a0efff90482ace61",
         "tests/fixtures/decoding-service.ts": "3b3be5e3b009692250c357bf2ac7c0fc7b448beabc069407236e01d9af3bc1de",
@@ -967,6 +996,11 @@
         "tests/framework-consumers/svelte.ts": "652f8d97d781803239ca667497768077167fffaabec851d5a076f692c376223c",
         "tests/framework-consumers/vue-docs.ts": "0488f2481affda436f2988f51dcf038e99598e4035b4a1ea165c8e421009d324",
         "tests/framework-consumers/vue.ts": "e23859e5fe8f8e24a55d8e782dd2880d1a6d88859bdf40ff7b60e8b0c150ab50",
+        "tests/http-execution.test.ts": null,
+        "tests/http-multipart.test.ts": null,
+        "tests/http-query-options.test.ts": null,
+        "tests/http-semantic-keys.test.ts": null,
+        "tests/http-transport-cancellation.test.ts": null,
         "tests/http/cached-views.test.ts": "2fabf0043eff6faed9a4ed9b3bf959d7d08ed882069997f4ba5ec489fc76bf8e",
         "tests/http/create-utils.test.ts": "9b902a57cd53522cc1c852dc55607f70f8c488b84e4c7e0e5f227184c6becffc",
         "tests/http/execution.test.ts": "ec203ed5a88a0ba1cc04849c5ef7e253afea172c35b87fc1e57e4d15eb211d8a",
@@ -1096,11 +1130,11 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "5bf242cdd024edcf3873f547aa76a785770d942a",
+      "head": "38f86271c1e61e390377331f396e0e7bb0fd8149",
       "outcome": "no-change",
-      "reason": "Only repository tooling changed: tsx is removed in favour of Node's type stripping, the Git sandbox tests run asynchronously, and Vitest splits stateless files into a shared-worker project. The library source, public API, peer ranges, and shipped guidance are unchanged.",
+      "reason": "Only pnpm's retry waits for this workspace and the framework fixtures changed. Consumers do not inherit them, and no dependency version changed.",
       "evidence": [
-        "Changed: package.json, pnpm-workspace.yaml, tests/fixtures/git-environment.ts, tests/tooling/skills-maintenance.test.ts, tests/tooling/version-packages.test.ts, tests/tooling/workflow-guards.test.ts at 5bf242cdd024edcf3873f547aa76a785770d942a"
+        "pnpm-workspace.yaml and tests/framework-consumers/pnpm-workspace.yaml set fetchRetryMintimeout and fetchRetryMaxtimeout. pnpm-lock.yaml and the catalog are unchanged."
       ]
     },
     "source:vite.config.ts": {
@@ -2964,15 +2998,15 @@
       ]
     },
     "source:tests/framework-consumers/pnpm-workspace.yaml": {
-      "fingerprint": "8c330735aef442df94230fe2875056c9943b2096353d90f8c7838f60ed4ba72b",
+      "fingerprint": "d482ca634ef04a3f81d672297a484662668a32413aa3ee20c82bd4c6f54b7f91",
       "snapshot": {
-        "tests/framework-consumers/pnpm-workspace.yaml": "6f69cfd27a5e10ae3ef329ea0b38ab490d6de2f4c873c417cef787dadaaeb4b8"
+        "tests/framework-consumers/pnpm-workspace.yaml": "fa88021e1cb091c2ec0f5390d7f2d4289648984563c7a5b0387872c577ab2d6e"
       },
-      "head": "eb7c0bedbdad04ee7fc5cd17af125cbb5ba8c43a",
+      "head": "38f86271c1e61e390377331f396e0e7bb0fd8149",
       "outcome": "no-change",
-      "reason": "The fixture explicitly disables the vue-demi install script. The packed framework check already installs with ignored scripts. The policy is fixture-local and adds no consumer setup step.",
+      "reason": "Only pnpm's retry waits for this workspace and the framework fixtures changed. Consumers do not inherit them, and no dependency version changed.",
       "evidence": [
-        "Reviewed 8016013..eb7c0be for tests/framework-consumers/pnpm-workspace.yaml and scripts/check-framework-consumers.mts. The packed Vue, Solid, Svelte, and Angular fixtures passed both compilers via vp run framework-types."
+        "pnpm-workspace.yaml and tests/framework-consumers/pnpm-workspace.yaml set fetchRetryMintimeout and fetchRetryMaxtimeout. pnpm-lock.yaml and the catalog are unchanged."
       ]
     },
     "source:tests/framework-consumers/tsconfig.json": {
