@@ -77,10 +77,9 @@ jobs:
         env:
           BROWSER: ${{ matrix.browser }}
           SHARD: ${{ matrix.shard }}
-          WORKERS: ${{ matrix.browser == 'webkit' && 2 || 1 }}
         run: |
           vp run --ignore-depends-on "e2e:$BROWSER" \
-            --shard="$SHARD" --workers="$WORKERS"
+            --shard="$SHARD" --workers=2
 
       - name: Preserve Playwright failure diagnostics
         if: failure()
