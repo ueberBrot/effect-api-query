@@ -122,6 +122,32 @@ const setup = () => {
   return { ...gates, events, rpc: makeUtils(server, events) };
 };
 
+const setupCleanup = () => {
+  const { entered, released } = makeGates();
+  const events: string[] = [];
+
+  const http = createHttpApiQueryUtils(reportsApi, {
+    baseUrl: "http://test.local",
+    transformClient: HttpClient.transform(() =>
+      Effect.sync(entered.open).pipe(
+        Effect.andThen(Effect.never),
+        Effect.onInterrupt(() =>
+          Effect.promise(async () => {
+            await released.promise;
+            events.push("cleaned");
+          })
+        )
+      )
+    ),
+    layer: Layer.merge(
+      fetchLayer(async () => await Promise.resolve(new Response())),
+      recordClose(events)
+    ),
+  });
+
+  return { entered, released, events, http };
+};
+
 const disposedCode = async (execution: Promise<unknown>) => {
   const defect = dieDefect(await captureFailure(execution));
 
@@ -223,28 +249,7 @@ describe("draining dispose", () => {
   });
 
   it("releases the Layer after the finalizers of an interrupted query", async () => {
-    const entered = gate();
-    const cleaned = gate();
-    const events: string[] = [];
-
-    const http = createHttpApiQueryUtils(reportsApi, {
-      baseUrl: "http://test.local",
-      transformClient: HttpClient.transform(() =>
-        Effect.sync(entered.open).pipe(
-          Effect.andThen(Effect.never),
-          Effect.onInterrupt(() =>
-            Effect.promise(async () => {
-              await cleaned.promise;
-              events.push("cleaned");
-            })
-          )
-        )
-      ),
-      layer: Layer.merge(
-        fetchLayer(async () => await Promise.resolve(new Response())),
-        recordClose(events)
-      ),
-    });
+    const { entered, released, events, http } = setupCleanup();
 
     const interrupted = isInterrupted(
       new QueryClient().query({
@@ -257,10 +262,27 @@ describe("draining dispose", () => {
     const disposed = http.dispose();
     await setImmediate();
     expect(events).toStrictEqual([]);
-    cleaned.open();
+    released.open();
     await disposed;
     await expect(interrupted).resolves.toBe(true);
     expect(events).toStrictEqual(["cleaned", "closed"]);
+  });
+
+  it("stops waiting for the finalizers of a query after timeoutMs", async () => {
+    const { entered, released, events, http } = setupCleanup();
+
+    const interrupted = isInterrupted(
+      new QueryClient().query({
+        ...http.reports.read.queryOptions(),
+        retry: false,
+      })
+    );
+
+    await entered.promise;
+    await http.dispose({ timeoutMs: 5 });
+    expect(events).toStrictEqual(["closed"]);
+    released.open();
+    await expect(interrupted).resolves.toBe(true);
   });
 
   it("interrupts a running stream", async () => {

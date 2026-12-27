@@ -204,8 +204,10 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
   let current = start();
   const retiring = new Set<Promise<void>>();
   const draining = new Set<Promise<unknown>>();
+  const stopping = new Set<Promise<unknown>>();
   const closing = new AbortController();
   const forcing = new AbortController();
+  const deadlinePassed = Deferred.makeUnsafe<true>();
   const streamsClosed = Deferred.makeUnsafe<never>();
 
   const retire = async (failed: Generation<LayerError | MakeError>) => {
@@ -228,7 +230,13 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
     Deferred.doneUnsafe(streamsClosed, Exit.interrupt());
 
     if (current.isBuilt()) {
-      await Promise.allSettled(draining);
+      await Promise.all([
+        Promise.allSettled(draining),
+        Promise.race([
+          Promise.allSettled(stopping),
+          Effect.runPromise(Deferred.await(deadlinePassed)),
+        ]),
+      ]);
     }
 
     await Promise.all([current.runtime.dispose(), ...retiring]);
@@ -236,19 +244,22 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
 
   const run = resolveRunner(undefined);
 
-  const drainedRunner = (interrupt: AbortSignal): RunPromiseExit<unknown> => {
+  const trackedRunner = (
+    interrupt: AbortSignal,
+    executions: Set<Promise<unknown>>
+  ): RunPromiseExit<unknown> => {
     const runner = linkRunner(run, interrupt);
 
     // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
     return async (effect, options) => {
       // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
       const execution = runner(effect, options);
-      draining.add(execution);
+      executions.add(execution);
 
       try {
         return await execution;
       } finally {
-        draining.delete(execution);
+        executions.delete(execution);
       }
     };
   };
@@ -289,8 +300,8 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
         ).pipe(Stream.interruptWhen(Deferred.await(streamsClosed)));
     },
     leafRunners: classifyRunners(
-      drainedRunner(closing.signal),
-      drainedRunner(forcing.signal)
+      trackedRunner(closing.signal, stopping),
+      trackedRunner(forcing.signal, draining)
     ),
     dispose: async (options) => {
       const deadlineMs = disposeDeadlineMs(options);
@@ -302,6 +313,7 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
           ? undefined
           : setTimeout(() => {
               forcing.abort();
+              Deferred.doneUnsafe(deadlinePassed, Exit.succeed(true));
             }, deadlineMs);
 
       try {

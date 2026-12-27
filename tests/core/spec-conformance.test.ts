@@ -200,6 +200,9 @@ describe("specs in spec/", () => {
       const refused = await captureFailure(rpc.accounts.rename.call());
       expect(dieDefect(refused)).toMatchObject({ code: "UtilsDisposed" });
       await read;
+      trace.step("stop_interrupted", ["query"], {
+        "interrupted[query]": "Stopped",
+      });
 
       if (timeoutMs === undefined) {
         release.open();

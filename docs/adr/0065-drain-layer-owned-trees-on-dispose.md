@@ -13,17 +13,18 @@ ADR 0060's `dispose` closes the runtime at once, so execution started before `di
 1. Reject new executions with `UtilsDisposed`.
 2. Interrupt running query, infinite, metadata, live, and streamed executions that this tree started.
 3. Wait for the mutation and `call` executions of this tree whose `mutationFn` or `call` already started.
-4. Close the runtime, the client, and every Layer resource.
+4. Wait for the finalizers of the executions that step 2 interrupted, because they can use Layer services.
+5. Close the runtime, the client, and every Layer resource.
 
 The tree classifies an execution by the builder that started it, not by whether the caller passed an `AbortSignal`. A `call` with a signal still drains. Effects that the caller runs from `effect` are not tracked; they observe the closed runtime as before.
 
-A dispose during the first build skips step 3 and closes the runtime at once, as in ADR 0060. No execution has a client yet, so nothing can drain. Repeated calls share one outcome.
+A dispose during the first build skips steps 3 and 4 and closes the runtime at once, as in ADR 0060. No execution has a client yet, so nothing can drain. Repeated calls share one outcome.
 
 The wait has no default bound. `dispose({ timeoutMs })` interrupts mutations and calls that are still running after `timeoutMs` milliseconds. The name matches the other millisecond options, such as `timeoutMs` and `publicationMaxWaitMs`. Each call can pass its own `timeoutMs`, so a later call can shorten the wait that an earlier call started.
 
 `timeoutMs: Infinity` means no deadline, the same as omitting it. `dispose` rejects with a `TypeError`, before it changes any state, when `timeoutMs` is NaN, negative, or a finite value above 2147483647. Node and browsers fire a timer whose delay is above 2147483647 or `Infinity` almost at once, so passing such a value through would interrupt after about 1 ms. Rejecting it is preferred to clamping it, because a clamped deadline of about 24.8 days silently differs from what the caller wrote.
 
-The deadline only starts interruption. Interrupted executions still run their finalizers, and step 4 still releases every Layer resource, so `timeoutMs` does not bound the total time of `dispose`.
+The deadline only starts interruption. Interrupted executions still run their finalizers, and step 5 still releases every Layer resource, so `timeoutMs` does not bound the total time of `dispose`. After the deadline, `dispose` stops waiting for the finalizers of step 4, so a query finalizer that never ends cannot keep it pending. Without `timeoutMs`, it can.
 
 ## Consequences
 

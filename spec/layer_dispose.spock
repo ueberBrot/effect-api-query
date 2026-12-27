@@ -1,7 +1,8 @@
 // How a tree that owns its Layer builds a client, runs work with it, and disposes it.
 //
 // ADR 0065 has the decisions. A `drained` execution is a mutation or a `call`, which dispose waits
-// for. An `interrupted` execution is any query view, which dispose stops.
+// for. An `interrupted` execution is any query view, which dispose stops. Its finalizers run while it
+// is `Stopping`, and dispose waits for them until the deadline.
 
 type Drained;
 
@@ -17,6 +18,7 @@ type Work =
     | Running
     | Finished
     | Failed
+    | Stopping
     | Stopped
     | Refused
 
@@ -30,6 +32,7 @@ struct Tree {
     runtime: Runtime,
     disposed: Bool,
     deadline: Bool,
+    forced: Bool,
     drained: Map<Drained, Work>,
     interrupted: Map<Interrupted, Work>,
 }
@@ -40,6 +43,7 @@ impl Tree {
             runtime: Unbuilt,
             disposed: false,
             deadline: false,
+            forced: false,
             drained: {d -> Unstarted for d: Drained},
             interrupted: {i -> Unstarted for i: Interrupted},
         }
@@ -133,6 +137,15 @@ impl Tree {
         }
     }
 
+    // Its finalizers ended.
+    action stop_interrupted(self, i: Interrupted) -> Tree {
+        require self.interrupted[i] == Stopping;
+        Self {
+            ..self,
+            interrupted: self.interrupted.update(i, Stopped),
+        }
+    }
+
     // Nothing has a client before the first build ends, so there is nothing to wait for.
     // A later call can add the `timeoutMs` that the first one left out.
     action dispose(self, deadline: Bool) -> Tree {
@@ -144,10 +157,10 @@ impl Tree {
             deadline: self.deadline || deadline,
             interrupted:
                 {
-                    i -> if self.interrupted[i] in {Building, Running} {
-                        Stopped
+                    i -> if tree.interrupted[i] == Running {
+                        Stopping
                     } else {
-                        self.interrupted[i]
+                        tree.interrupted[i]
                     } for i: Interrupted
                 },
         }
@@ -155,12 +168,10 @@ impl Tree {
 
     // `timeoutMs` ran out.
     action force(self) -> Tree {
-        require self.deadline && self.runtime == Open;
-        require exists d: Drained {
-            self.drained[d] == Running
-        };
+        require self.deadline && !self.forced && self.runtime == Open;
         Self {
             ..self,
+            forced: true,
             drained:
                 {
                     d -> if self.drained[d] == Running {
@@ -178,6 +189,11 @@ impl Tree {
         || all d: Drained {
             self.drained[d] != Running
         };
+        require !WAIT
+        || self.forced
+        || all i: Interrupted {
+            self.interrupted[i] != Stopping
+        };
         Self {
             ..self,
             runtime: Closed,
@@ -187,7 +203,11 @@ impl Tree {
     action next(self) -> Tree {
         any {
             any d: Drained { self.start_drained(d), self.finish_drained(d) },
-            any i: Interrupted { self.start_interrupted(i), self.finish_interrupted(i) },
+            any i: Interrupted {
+                self.start_interrupted(i),
+                self.finish_interrupted(i),
+                self.stop_interrupted(i),
+            },
             self.build(),
             self.fail_build(),
             any deadline: Bool {
@@ -224,6 +244,14 @@ impl Tree {
                 !(self.interrupted[i] in {Building, Running})
             }
         )
+    }
+
+    fn finalizers_have_an_open_runtime(self) -> Bool {
+        self.runtime == Open
+        || self.forced
+        || all i: Interrupted {
+            self.interrupted[i] != Stopping
+        }
     }
 
     fn dispose_stops_every_query(self) -> Bool {
@@ -264,6 +292,7 @@ model lifecycle {
     invariants = [
         Tree::running_work_has_an_open_runtime,
         Tree::a_closed_tree_has_no_unfinished_work,
+        Tree::finalizers_have_an_open_runtime,
         Tree::dispose_stops_every_query,
     ];
     step_properties = [
@@ -281,9 +310,13 @@ model mutations_that_settle {
         all d: Drained {
             weakly_fair(fn(s: Tree) { s.finish_drained(d) })
         },
+        all i: Interrupted {
+            weakly_fair(fn(s: Tree) { s.stop_interrupted(i) })
+        },
     ];
 }
 
+// Neither the mutation nor a finalizer has to end.
 model a_stalled_mutation_with_a_deadline {
     ..lifecycle;
     properties = [Tree::a_deadline_closes_the_runtime];
