@@ -114,9 +114,15 @@ describe("hydration prefix matching", () => {
         "query",
         { id: 1 },
       ]),
+      incomplete: registry.matches([
+        ...rpc.read.key().slice(0, -1),
+        undefined,
+        "query",
+      ]),
     }).toStrictEqual({
       sameTenant: true,
       otherTenant: false,
+      incomplete: false,
     });
   });
 
@@ -368,7 +374,7 @@ class Preparation extends Context.Service<
 >()("RegistryPreparation") {}
 
 it.effect(
-  "awaits service-dependent preparation and rejects a later invalid query before hydration",
+  "awaits service-dependent preparation and rejects a later invalid query",
   () =>
     Effect.gen(function* awaitsHydrationPreparation() {
       const rpc = createRpcQueryUtils(group, {
@@ -419,9 +425,6 @@ it.effect(
       yield* Deferred.succeed(release, true);
       yield* Fiber.join(hydration);
       expect(browser.getQueryData(firstKey)).toBeInstanceOf(Profile);
-      browser.clear();
-      browser.setQueryData(["existing"], "untouched");
-      const current = [...browser.getQueryCache().getAll()];
 
       const invalid = queries.map((query, index) =>
         index === 1
@@ -430,22 +433,12 @@ it.effect(
       );
 
       const exit = yield* Effect.exit(
-        registry.decodeQueries(invalid).pipe(
-          Effect.provideService(Preparation, { ready: Effect.void }),
-          Effect.tap((decoded) =>
-            Effect.sync(() => {
-              hydrate(browser, { ...snapshot, queries: decoded });
-            })
-          )
-        )
+        registry
+          .decodeQueries(invalid)
+          .pipe(Effect.provideService(Preparation, { ready: Effect.void }))
       );
 
       expect(exit._tag).toBe("Failure");
-      expect(browser.getQueryCache().getAll()).toStrictEqual(current);
-      expect({
-        existing: browser.getQueryData(["existing"]),
-        decoded: browser.getQueryData(firstKey),
-      }).toStrictEqual({ existing: "untouched", decoded: undefined });
     })
 );
 

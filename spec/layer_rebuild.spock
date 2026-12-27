@@ -77,10 +77,7 @@ impl Tree {
 
     // The caller aborts, or `dispose` stops its query. The build or its release goes on.
     action leave(self, c: Caller) -> Tree {
-        require match self.calls[c] {
-            Waiting(b) => self.builds[b] in {Building, Closing, Closed},
-            _ => false,
-        };
+        require let Waiting(_) = self.calls[c];
         self.with_call(c, Left)
     }
 

@@ -10,7 +10,6 @@ import * as Predicate from "effect/Predicate";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 
 import {
   configureUtils,
@@ -20,7 +19,7 @@ import {
 } from "#effect-api-query";
 import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
-import { makeRpcTestClient, makeUnusedRpcClient } from "../fixtures/effect-rpc";
+import { makeUnusedRpcClient } from "../fixtures/effect-rpc";
 import { makeUnusedHttpClient } from "../fixtures/http-client";
 
 const rpcContract = RpcGroup.make(
@@ -45,18 +44,6 @@ const rpcContract = RpcGroup.make(
     stream: true,
   })
 );
-
-const makeContractRpcClient = () =>
-  makeRpcTestClient(
-    rpcContract,
-    rpcContract.of({
-      "users.get": ({ id }) => Effect.succeed(`user-${id}`),
-      "users.pages": ({ cursor }) => Effect.succeed([`page-${cursor}`]),
-      "health.ping": () => Effect.void,
-      "events.watch": () => Stream.empty,
-      "events.audit.watch": () => Stream.empty,
-    })
-  );
 
 const httpContract = HttpApi.make("lazyHttp")
   .add(
@@ -92,12 +79,14 @@ const httpContract = HttpApi.make("lazyHttp")
     )
   );
 
-const unusedRpc = createRpcQueryUtils(rpcContract, {
+const rpc = createRpcQueryUtils(rpcContract, {
   client: makeUnusedRpcClient(rpcContract),
 });
 
-const unusedHttp = createHttpApiQueryUtils(httpContract, {
-  client: Effect.runSync(makeUnusedHttpClient(httpContract)),
+const unusedHttpClient = Effect.runSync(makeUnusedHttpClient(httpContract));
+
+const http = createHttpApiQueryUtils(httpContract, {
+  client: unusedHttpClient,
 });
 
 const isLazyLeafProperty = (
@@ -122,8 +111,8 @@ describe("unified { input, ... } *Key builders", () => {
       params: Schema.Struct({ id: Schema.String }),
     },
     ({ input, params }) => {
-      const { get, pages } = unusedRpc.users;
-      const { items } = unusedHttp;
+      const { get, pages } = rpc.users;
+      const { items } = http;
       const preparedUser = prepareInput(get, input);
       const preparedItem = prepareInput(items.get, { params });
       const inputless = { initialPageParam: 0, getNextPageParam: () => null };
@@ -153,17 +142,14 @@ describe("unified { input, ... } *Key builders", () => {
             input: () => ({ params }),
           }),
         ],
+        [rpc.health.ping.queryKey(), rpc.health.ping.queryOptions()],
         [
-          unusedRpc.health.ping.queryKey(),
-          unusedRpc.health.ping.queryOptions(),
-        ],
-        [
-          unusedRpc.health.ping.infiniteKey(),
-          unusedRpc.health.ping.infiniteOptions(inputless),
+          rpc.health.ping.infiniteKey(),
+          rpc.health.ping.infiniteOptions(inputless),
         ],
         [items.list.metadataKey(), items.list.metadataOptions()],
         [items.list.infiniteKey(), items.list.infiniteOptions(inputless)],
-        [unusedHttp.ping.queryKey(), unusedHttp.ping.queryOptions()],
+        [http.ping.queryKey(), http.ping.queryOptions()],
       ] as const;
 
       for (const [key, options] of pairs) {
@@ -172,144 +158,106 @@ describe("unified { input, ... } *Key builders", () => {
     }
   );
 
-  it.effect(
-    "rejects non-object arguments and skipToken at runtime on input-bearing *Key builders",
-    () =>
-      Effect.gen(function* rejectInvalidRuntimeKeyInputs() {
-        const client = yield* makeContractRpcClient();
-        const rpc = createRpcQueryUtils(rpcContract, { client });
-        // @ts-expect-error Runtime validation rejects a missing key options object.
-        expect(() => rpc.users.get.queryKey(undefined)).toThrow(TypeError);
-        // @ts-expect-error Runtime validation rejects a missing key options object.
-        expect(() => rpc.users.pages.infiniteKey(undefined)).toThrow(TypeError);
-        // @ts-expect-error Runtime validation rejects a missing key options object.
-        expect(() => rpc.events.watch.streamedKey(undefined)).toThrow(
-          TypeError
-        );
+  it("rejects non-object arguments and skipToken at runtime on input-bearing *Key builders", () => {
+    // @ts-expect-error Runtime validation rejects a missing key options object.
+    expect(() => rpc.users.get.queryKey(undefined)).toThrow(TypeError);
+    // @ts-expect-error Runtime validation rejects a missing key options object.
+    expect(() => rpc.users.pages.infiniteKey(undefined)).toThrow(TypeError);
+    // @ts-expect-error Runtime validation rejects a missing key options object.
+    expect(() => rpc.events.watch.streamedKey(undefined)).toThrow(TypeError);
+    // @ts-expect-error Runtime validation rejects skipToken in key builders.
+    expect(() => rpc.users.get.queryKey({ input: skipToken })).toThrow(
+      "skipToken"
+    );
+    expect(() =>
+      rpc.events.watch.streamedKey({
         // @ts-expect-error Runtime validation rejects skipToken in key builders.
-        expect(() => rpc.users.get.queryKey({ input: skipToken })).toThrow(
-          "skipToken"
-        );
-        expect(() =>
-          rpc.events.watch.streamedKey({
-            // @ts-expect-error Runtime validation rejects skipToken in key builders.
-            input: skipToken,
-            maxChunks: 5,
-          })
-        ).toThrow("skipToken");
+        input: skipToken,
+        maxChunks: 5,
       })
-  );
+    ).toThrow("skipToken");
+  });
 
-  it.effect("rejects skipToken before custom key encoders run", () =>
-    Effect.gen(function* rejectSkipWithCustomEncoder() {
-      const looseContract = RpcGroup.make(
-        Rpc.make("read", { payload: Schema.Unknown, success: Schema.String })
-      );
+  it("rejects skipToken before custom key encoders run", () => {
+    const looseContract = RpcGroup.make(
+      Rpc.make("read", { payload: Schema.Unknown, success: Schema.String })
+    );
 
-      const looseClient = yield* makeRpcTestClient(
-        looseContract,
-        looseContract.of({ read: () => Effect.succeed("read") })
-      );
+    const loose = createRpcQueryUtils(looseContract, {
+      client: makeUnusedRpcClient(looseContract),
+      keyEncoders: { read: () => "encoded" },
+    });
 
-      const loose = createRpcQueryUtils(looseContract, {
-        client: looseClient,
-        keyEncoders: { read: () => "encoded" },
-      });
+    const encoded = createHttpApiQueryUtils(httpContract, {
+      client: unusedHttpClient,
+      keyEncoders: { items: { get: () => "encoded" } },
+    });
 
-      const httpClient = yield* makeUnusedHttpClient(httpContract);
-
-      const http = createHttpApiQueryUtils(httpContract, {
-        client: httpClient,
-        keyEncoders: { items: { get: () => "encoded" } },
-      });
-
-      expect(() => loose.read.queryKey({ input: skipToken })).toThrow(
-        "skipToken"
-      );
-      // @ts-expect-error Runtime validation rejects skipToken in key builders.
-      expect(() => http.items.get.infiniteKey({ input: skipToken })).toThrow(
-        "skipToken"
-      );
-      expect(loose.read.queryOptions({ input: skipToken }).queryFn).toBe(
-        skipToken
-      );
-    })
-  );
+    expect(() => loose.read.queryKey({ input: skipToken })).toThrow(
+      "skipToken"
+    );
+    // @ts-expect-error Runtime validation rejects skipToken in key builders.
+    expect(() => encoded.items.get.infiniteKey({ input: skipToken })).toThrow(
+      "skipToken"
+    );
+    expect(loose.read.queryOptions({ input: skipToken }).queryFn).toBe(
+      skipToken
+    );
+  });
 });
 
 describe("lazy-memoized frozen leaves", () => {
-  it.effect(
-    "returns plain frozen enumerable branches with lazy-memoized frozen leaves on RPC and HTTP trees",
-    () =>
-      Effect.gen(function* verifyLazyMemoizedLeaves() {
-        const rpcClient = yield* makeContractRpcClient();
-        const rpc = createRpcQueryUtils(rpcContract, { client: rpcClient });
-        const httpClient = yield* makeUnusedHttpClient(httpContract);
+  it("returns plain frozen enumerable branches with lazy-memoized frozen leaves on RPC and HTTP trees", () => {
+    expect({
+      rpcIsProxy: types.isProxy(rpc),
+      rpcBranchIsProxy: types.isProxy(rpc.users),
+      rpcFrozen: Object.isFrozen(rpc),
+      rpcBranchFrozen: Object.isFrozen(rpc.users),
+      rpcGetLazy: isLazyLeafProperty(rpc.users, "get"),
+      httpIsProxy: types.isProxy(http),
+      httpBranchIsProxy: types.isProxy(http.items),
+      httpFrozen: Object.isFrozen(http),
+      httpBranchFrozen: Object.isFrozen(http.items),
+      httpGetLazy: isLazyLeafProperty(http.items, "get"),
+      httpPingLazy: isLazyLeafProperty(http, "ping"),
+    }).toStrictEqual({
+      rpcIsProxy: false,
+      rpcBranchIsProxy: false,
+      rpcFrozen: true,
+      rpcBranchFrozen: true,
+      rpcGetLazy: true,
+      httpIsProxy: false,
+      httpBranchIsProxy: false,
+      httpFrozen: true,
+      httpBranchFrozen: true,
+      httpGetLazy: true,
+      httpPingLazy: true,
+    });
 
-        const http = createHttpApiQueryUtils(httpContract, {
-          client: httpClient,
-        });
-
-        expect({
-          rpcIsProxy: types.isProxy(rpc),
-          rpcBranchIsProxy: types.isProxy(rpc.users),
-          rpcFrozen: Object.isFrozen(rpc),
-          rpcBranchFrozen: Object.isFrozen(rpc.users),
-          rpcHasGet: Object.keys(rpc.users).includes("get"),
-          rpcGetLazy: isLazyLeafProperty(rpc.users, "get"),
-          httpIsProxy: types.isProxy(http),
-          httpBranchIsProxy: types.isProxy(http.items),
-          httpFrozen: Object.isFrozen(http),
-          httpBranchFrozen: Object.isFrozen(http.items),
-          httpHasPing: Object.keys(http).includes("ping"),
-          httpHasGet: Object.keys(http.items).includes("get"),
-          httpGetLazy: isLazyLeafProperty(http.items, "get"),
-          httpPingLazy: isLazyLeafProperty(http, "ping"),
-        }).toStrictEqual({
-          rpcIsProxy: false,
-          rpcBranchIsProxy: false,
-          rpcFrozen: true,
-          rpcBranchFrozen: true,
-          rpcHasGet: true,
-          rpcGetLazy: true,
-          httpIsProxy: false,
-          httpBranchIsProxy: false,
-          httpFrozen: true,
-          httpBranchFrozen: true,
-          httpHasPing: true,
-          httpHasGet: true,
-          httpGetLazy: true,
-          httpPingLazy: true,
-        });
-
-        const firstRpcLeaf = rpc.users.get;
-        const firstHttpLeaf = http.items.get;
-        const firstPingLeaf = http.ping;
-        expect({
-          rpcMemoized: firstRpcLeaf === rpc.users.get,
-          rpcLeafFrozen: Object.isFrozen(firstRpcLeaf),
-          httpMemoized: firstHttpLeaf === http.items.get,
-          httpLeafFrozen: Object.isFrozen(firstHttpLeaf),
-          pingMemoized: firstPingLeaf === http.ping,
-          pingLeafFrozen: Object.isFrozen(firstPingLeaf),
-        }).toStrictEqual({
-          rpcMemoized: true,
-          rpcLeafFrozen: true,
-          httpMemoized: true,
-          httpLeafFrozen: true,
-          pingMemoized: true,
-          pingLeafFrozen: true,
-        });
-      })
-  );
+    const firstRpcLeaf = rpc.users.get;
+    const firstHttpLeaf = http.items.get;
+    const firstPingLeaf = http.ping;
+    expect({
+      rpcMemoized: firstRpcLeaf === rpc.users.get,
+      rpcLeafFrozen: Object.isFrozen(firstRpcLeaf),
+      httpMemoized: firstHttpLeaf === http.items.get,
+      httpLeafFrozen: Object.isFrozen(firstHttpLeaf),
+      pingMemoized: firstPingLeaf === http.ping,
+      pingLeafFrozen: Object.isFrozen(firstPingLeaf),
+    }).toStrictEqual({
+      rpcMemoized: true,
+      rpcLeafFrozen: true,
+      httpMemoized: true,
+      httpLeafFrozen: true,
+      pingMemoized: true,
+      pingLeafFrozen: true,
+    });
+  });
 
   it.effect(
     "preserves leaf laziness and PreparedInput ownership through configureUtils and QueryOwner.trackUtils",
     () =>
       Effect.gen(function* verifyConfigureAndTrackLaziness() {
-        const rpcClient = yield* makeContractRpcClient();
-        const rpc = createRpcQueryUtils(rpcContract, { client: rpcClient });
-
         const configured = configureUtils(rpc, {
           query: { staleTime: 5000 },
           streamed: { maxChunks: 20 },

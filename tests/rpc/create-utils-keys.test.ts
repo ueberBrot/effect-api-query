@@ -151,6 +151,7 @@ describe("createRpcQueryUtils semantic key properties", () => {
         viewFilter: utils.json.read.queryFilter({ view: "query" }).queryKey,
         inputFilter: utils.json.read.queryFilter({ view: "query", input })
           .queryKey,
+        pingFilter: utils.ping.queryFilter({ view: "query" }),
         projected: createQueryFilter(
           utils.json.read,
           "query",
@@ -172,6 +173,7 @@ describe("createRpcQueryUtils semantic key properties", () => {
         viewPrefix: [...read, "query"],
         viewFilter: [...read, "query"],
         inputFilter: [...read, "query", slot],
+        pingFilter: { queryKey: [...root, "ping", null, "query"] },
         projected: [...read, "query", slot],
       });
 

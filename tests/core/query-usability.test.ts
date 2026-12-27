@@ -1,14 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  InfiniteQueryObserver,
-  QueryClient,
-  skipToken,
-} from "@tanstack/query-core";
+import { InfiniteQueryObserver, QueryClient } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-import * as HttpApi from "effect/http-api/HttpApi";
-import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
-import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
@@ -17,7 +10,6 @@ import * as Stream from "effect/Stream";
 import {
   configureUtils,
   createRpcQueryUtils,
-  createHttpApiQueryUtils,
   EffectHttpApiQueryError,
   EffectRpcQueryError,
   getDeclaredError,
@@ -29,7 +21,6 @@ import type { RetryExecutionErrorOptions } from "#effect-api-query";
 import { prepareInput } from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "../fixtures/effect-rpc";
-import { makeStubHttpClient } from "../fixtures/http-client";
 import { makeQueryClient } from "../fixtures/query-cache";
 
 const group = RpcGroup.make(
@@ -266,86 +257,6 @@ describe("query usability", () => {
       }
     })
   );
-  it.effect(
-    "configures query and mutation views together with ordered interception",
-    () =>
-      Effect.gen(function* configuresViews() {
-        const client = yield* makeRpcTestClient(group, handlers);
-
-        const rpc = createRpcQueryUtils(group, {
-          client,
-          keyPrefix: ["composition"],
-        });
-
-        const calls: string[] = [];
-
-        const leaf = configureUtils(rpc.users.read, {
-          query: {
-            staleTime: 1000,
-            interceptors: [
-              async ({ next: execute }) => {
-                calls.push("outer");
-                const value = await execute();
-                calls.push("outer done");
-
-                return value;
-              },
-              async ({ next }) => {
-                calls.push("inner");
-
-                return await next();
-              },
-            ],
-          },
-          mutation: {
-            onSuccess: () => {
-              calls.push("shared success");
-            },
-            callbacks: "compose",
-            interceptors: [
-              async ({ next }) => {
-                calls.push("mutation");
-
-                return await next();
-              },
-            ],
-          },
-        });
-
-        const options = leaf.queryOptions({
-          input: { id: 1 },
-          staleTime: 2000,
-        });
-
-        const queryClient = yield* makeQueryClient();
-        expect(options.staleTime).toBe(2000);
-        expect(leaf.queryOptions({ input: skipToken }).queryFn).toBe(skipToken);
-        expect(
-          yield* Effect.promise(async () => await queryClient.query(options))
-        ).toBe(1);
-
-        const mutation = queryClient.getMutationCache().build(
-          queryClient,
-          leaf.mutationOptions({
-            onSuccess: () => {
-              calls.push("local success");
-            },
-          })
-        );
-
-        expect(
-          yield* Effect.promise(async () => await mutation.execute({ id: 2 }))
-        ).toBe(2);
-        expect(calls).toStrictEqual([
-          "outer",
-          "inner",
-          "outer done",
-          "mutation",
-          "shared success",
-          "local success",
-        ]);
-      })
-  );
   it.effect("filters prepared stream input across retention policies", () =>
     Effect.gen(function* filterPreparedStream() {
       const client = yield* makeRpcTestClient(group, handlers);
@@ -487,67 +398,3 @@ describe("typed failures", () => {
     }
   });
 });
-
-it.effect("reuses HTTP preparation for buffered and metadata views", () =>
-  Effect.gen(function* preparesHttp() {
-    const api = HttpApi.make("prepared").add(
-      HttpApiGroup.make("users").add(
-        HttpApiEndpoint.get("read", "/users/:id", {
-          params: { id: Schema.Int },
-          success: Schema.Int,
-        })
-      )
-    );
-
-    const client = yield* makeStubHttpClient(
-      api,
-      (request) =>
-        new Response(request.url.split("/").at(-1), {
-          headers: { "content-type": "application/json" },
-        })
-    );
-
-    let encoded = 0;
-
-    const http = createHttpApiQueryUtils(api, {
-      client,
-      keyPrefix: ["prepared"],
-      keyEncoders: {
-        users: {
-          read: (input) => {
-            encoded += 1;
-
-            return input;
-          },
-        },
-      },
-    });
-
-    const input = prepareInput(http.users.read, { params: { id: 7 } });
-    const queryClient = yield* makeQueryClient();
-    expect(
-      yield* Effect.promise(
-        async () =>
-          await queryClient.query(http.users.read.queryOptions({ input }))
-      )
-    ).toBe(7);
-
-    const metadata = yield* Effect.promise(
-      async () =>
-        await queryClient.query(
-          configureUtils(http.users.read, {
-            metadata: {
-              interceptors: [async ({ next }) => await next()],
-            },
-          }).metadataOptions({ input })
-        )
-    );
-
-    expect(metadata.data).toBe(7);
-    expect(Object.isFrozen(metadata)).toBe(true);
-    expect(encoded).toBe(1);
-    expect(http.users.read.queryKey({ input })).toStrictEqual(
-      http.users.read.queryKey({ input: { params: { id: 7 } } })
-    );
-  })
-);

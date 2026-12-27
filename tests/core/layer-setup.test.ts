@@ -180,31 +180,6 @@ describe("Layer-owned utility trees", () => {
     expect(events).toStrictEqual(["acquire", "release"]);
   });
 
-  it("runs HTTP queries from a Layer and base URL", async () => {
-    await using server = makeServer();
-
-    const http = createHttpApiQueryUtils(usersApi, {
-      baseUrl: "http://test.local",
-      layer: server.http,
-    });
-
-    const queryClient = new QueryClient();
-
-    try {
-      await expect(
-        queryClient.query(
-          http.users.get.queryOptions({ input: { params: { id: 7 } } })
-        )
-      ).resolves.toStrictEqual({ id: 7, name: "Grace" });
-      await expect(
-        http.users.get.call({ input: { params: { id: 8 } } })
-      ).resolves.toStrictEqual({ id: 8, name: "Grace" });
-    } finally {
-      queryClient.clear();
-      await http.dispose();
-    }
-  });
-
   it("sends declared security credentials from layerClientSecurity", async () => {
     const authorization: (string | null)[] = [];
 

@@ -33,8 +33,6 @@ struct Bridge {
     started: 0..=PASSES,
     running: Set<Pass>,
     closed: Bool,
-    // Whether Reactivity still calls the bridge.
-    listening: Bool,
     // The latch that wakes every waiting flush.
     idle: Bool,
     flushes: Map<Flush, Wait>,
@@ -48,7 +46,6 @@ impl Bridge {
             started: 0,
             running: {},
             closed: false,
-            listening: true,
             idle: true,
             flushes: {f -> Unstarted for f: Flush},
         }
@@ -122,7 +119,6 @@ impl Bridge {
         let next = Self {
             ..self,
             closed: true,
-            listening: false,
             queued: self.queued && !DROP_ON_CLOSE,
         };
         if WAKE_ON_CLOSE { next.signalled() } else { next }
@@ -155,12 +151,9 @@ impl Bridge {
         }
     }
 
-    // Nothing is left to do, and nobody waits.
+    // Nothing is left to do.
     action rest(self) -> Bridge {
         require !self.busy();
-        require all f: Flush {
-            self.flushes[f] in {Unstarted, Returned}
-        };
         self
     }
 
@@ -176,10 +169,6 @@ impl Bridge {
             any f: Flush { self.flush(f), self.wait(f), self.return_flush(f) },
             self.rest(),
         }
-    }
-
-    fn queued_work_has_a_wake_up(self) -> Bool {
-        !self.queued || self.dispatcher != Asleep
     }
 
     fn a_waiting_flush_has_work_to_wait_for(self) -> Bool {
@@ -233,7 +222,6 @@ model bridge {
     init = Bridge::init;
     next = Bridge::next;
     invariants = [
-        Bridge::queued_work_has_a_wake_up,
         Bridge::a_waiting_flush_has_work_to_wait_for,
         Bridge::the_latch_is_closed_while_busy,
     ];

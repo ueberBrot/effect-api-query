@@ -1,6 +1,5 @@
 import { afterAll, describe, expect, it } from "@effect/vitest";
-import { QueryClient } from "@tanstack/query-core";
-import type { DehydratedState } from "@tanstack/query-core";
+import { QueryClient, dehydrate } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Rpc from "effect/rpc/Rpc";
@@ -25,10 +24,6 @@ const group = RpcGroup.make(
     payload: { id: Schema.Int },
     success: Profile,
     error: Schema.String,
-  }),
-  Rpc.make("profile.rename", {
-    payload: { name: Schema.String },
-    success: Profile,
   })
 );
 
@@ -53,7 +48,6 @@ const makeTree = async () => {
 
         return id === 7 ? Effect.never : Effect.succeed(profile(id));
       },
-      "profile.rename": () => Effect.succeed(profile(9)),
     }).pipe(Scope.provide(scope))
   );
 
@@ -93,6 +87,7 @@ describe("snapshot helpers", () => {
       })
     );
     server.setQueryData(["unregistered"], 1);
+    server.getMutationCache().build(server, {}).state.isPaused = true;
 
     const state = await dehydrateQueries(server, registry);
     expect(state.mutations).toStrictEqual([]);
@@ -133,34 +128,11 @@ describe("snapshot helpers", () => {
 
   it("rejects an unknown entry without changing the cache", async () => {
     const browser = new QueryClient();
-
-    const state: DehydratedState = {
-      mutations: [],
-      queries: [
-        {
-          queryKey: ["unknown"],
-          queryHash: '["unknown"]',
-          state: {
-            data: 1,
-            dataUpdateCount: 1,
-            dataUpdatedAt: 1,
-            error: null,
-            errorUpdateCount: 0,
-            errorUpdatedAt: 0,
-            fetchFailureCount: 0,
-            fetchFailureReason: null,
-            fetchMeta: null,
-            isInvalidated: false,
-            status: "success",
-            fetchStatus: "idle",
-          },
-          dehydratedAt: 0,
-        },
-      ],
-    };
+    const server = new QueryClient();
+    server.setQueryData(["unknown"], 1);
 
     const error = await captureFailure(
-      hydrateQueries(browser, registry, state)
+      hydrateQueries(browser, registry, dehydrate(server))
     );
 
     expect(error).toBeInstanceOf(HydrationCodecError);

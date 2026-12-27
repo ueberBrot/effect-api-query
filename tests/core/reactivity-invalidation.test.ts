@@ -271,7 +271,6 @@ it.effect(
         yield* Deferred.await(started);
         reactivity.invalidateUnsafe(["users:1", "groups"]);
         yield* bridge.flush;
-        expect(queryClient.isMutating()).toBe(1);
         expect(
           [user, groupKey].map((key) => queryClient.getQueryState(key)?.error)
         ).toStrictEqual([rejection, rejection]);

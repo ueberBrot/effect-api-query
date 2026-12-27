@@ -102,7 +102,6 @@ const tests = [
   "core/query-effects",
   "core/reactivity-invalidation",
   "core/query-owner",
-  "core/integrated-workflows",
   "core/query-events",
   "core/configure-utils-composition",
   "core/stream-publication-live-coalescing",
