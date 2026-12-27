@@ -66,6 +66,7 @@ ok(
 );
 
 const { values } = parseArgs({
+  args: process.argv.slice(2).filter((arg) => arg !== "--"),
   options: { keep: { default: false, type: "boolean" } },
 });
 
