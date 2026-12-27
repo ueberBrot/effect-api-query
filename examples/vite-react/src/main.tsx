@@ -41,11 +41,9 @@ const startSelectedExample = async () => {
     };
   }
 
-  const sessionFetch = await startOperationSession(rpcUrl);
-
   const application = await startViteReactApplication({
     rpcUrl,
-    fetch: sessionFetch,
+    fetch: startOperationSession(rpcUrl),
     httpBaseUrl,
     directoryStorage: globalThis.sessionStorage,
   });

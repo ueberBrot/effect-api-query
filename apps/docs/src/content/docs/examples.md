@@ -43,7 +43,7 @@ Vite starts the development server and proxies `/rpc` and `/api` to the standalo
 
 For direct reads from another standalone server, set `VITE_HTTP_BASE_URL` to the API origin. The contract adds `/api`. On the standalone server, set `EXAMPLE_ALLOWED_ORIGINS` to a comma-separated list of app origins, such as `http://127.0.0.1:5173,http://127.0.0.1:4173`. Use exact HTTP or HTTPS origins without paths or trailing slashes.
 
-Browser write access and cancellable operations use the same-origin proxy. The apps acquire an unprivileged operation session on load and renew it during use. A session that expires while the app is inactive starts a fresh scope on the next request.
+Browser write access and cancellable operations use the same-origin proxy. The apps acquire an unprivileged operation session on load and renew it during use. If that fails, reads still work and only cancellable operations are rejected. A session that expires while the app is inactive starts a fresh scope on the next request.
 
 ### Compare HTTP and RPC
 
