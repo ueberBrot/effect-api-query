@@ -59,9 +59,25 @@ export type SuccessSchema<Endpoint extends HttpApiEndpoint.ConstraintRequest> =
 export type ResponseBody<S> =
   S extends HttpApiSchema.WithHeaders<infer Body, Schema.Top> ? Body : S;
 
-export type MultipartPayload =
-  | Brand.Brand<HttpApiSchema.MultipartTypeId>
-  | Brand.Brand<HttpApiSchema.MultipartStreamTypeId>;
+/** Every brand of a Schema, from the last one to the first. */
+export type BrandNames<S> =
+  S extends Schema.brand<infer Inner, infer Name>
+    ? Name | BrandNames<Inner>
+    : never;
+
+/** Finds the multipart kinds of a payload. A brand on `any` is lost, so that case reads the Schema. */
+export type MultipartKind<
+  Payload extends Schema.Constraint,
+  Kind,
+> = 0 extends 1 & Payload["Type"]
+  ? Payload extends { readonly schema: { readonly Rebuild: infer Rebuilt } }
+    ? Extract<BrandNames<Rebuilt>, Kind>
+    : never
+  : Extract<Payload["Type"], Kind extends string ? Brand.Brand<Kind> : never>;
+
+export type AnyMultipart =
+  | HttpApiSchema.MultipartTypeId
+  | HttpApiSchema.MultipartStreamTypeId;
 
 export type SseEndpoint<Endpoint> =
   Endpoint extends HttpApiEndpoint.ConstraintRequest
@@ -87,9 +103,9 @@ export type Supported<Endpoint> =
   Endpoint extends HttpApiEndpoint.ConstraintRequest
     ? [
         | Extract<Endpoint["~Payload"], HttpApiSchema.StreamSchema>
-        | Extract<
-            Endpoint["~Payload"]["Type"],
-            Brand.Brand<HttpApiSchema.MultipartStreamTypeId>
+        | MultipartKind<
+            Endpoint["~Payload"],
+            HttpApiSchema.MultipartStreamTypeId
           >
         | Extract<ResponseBody<SuccessSchema<Endpoint>>, HttpApiSchema.Upgrade>,
       ] extends [never]
@@ -102,9 +118,7 @@ export type Supported<Endpoint> =
         ? Endpoint
         : [StreamingEndpoint<Endpoint>] extends [never]
           ? never
-          : [Extract<Endpoint["~Payload"]["Type"], MultipartPayload>] extends [
-                never,
-              ]
+          : [MultipartKind<Endpoint["~Payload"], AnyMultipart>] extends [never]
             ? Endpoint
             : never
       : never
@@ -112,7 +126,7 @@ export type Supported<Endpoint> =
 
 export type Queryable<Endpoint> =
   Endpoint extends HttpApiEndpoint.ConstraintRequest
-    ? [Extract<Endpoint["~Payload"]["Type"], MultipartPayload>] extends [never]
+    ? [MultipartKind<Endpoint["~Payload"], AnyMultipart>] extends [never]
       ? Endpoint
       : never
     : never;
@@ -663,12 +677,10 @@ export type RequiredEncodersFrom<Eligible> = Eligible extends infer Endpoint
   ? Endpoint extends HttpApiEndpoint.ConstraintRequest
     ? [EncodingServices<Endpoint>] extends [never]
       ? true extends
-          | ContainsRedacted<
-              | Endpoint["~Params"]["Type"]
-              | Endpoint["~Query"]["Type"]
-              | Endpoint["~Payload"]["Type"]
-              | Endpoint["~Headers"]["Type"]
-            >
+          | ContainsRedacted<Endpoint["~Params"]["Type"]>
+          | ContainsRedacted<Endpoint["~Query"]["Type"]>
+          | ContainsRedacted<Endpoint["~Payload"]["Type"]>
+          | ContainsRedacted<Endpoint["~Headers"]["Type"]>
           | IsUnion<PayloadSchemas<Endpoint["~Payload"]>>
         ? Endpoint
         : never

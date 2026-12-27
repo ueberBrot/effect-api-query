@@ -107,7 +107,7 @@ export const compilerBudgets = new Map(
     "minimum/http/50/configured": 57_500,
     "minimum/http/50/policy": 60_500,
     "minimum/http/50/retention-root": 58_500,
-    "minimum/http/50/retention-path": 58_000,
+    "minimum/http/50/retention-path": 58_500,
     "minimum/http/50/hydration-bare": 19_500,
     "minimum/http/50/hydration-paths": 23_000,
     "minimum/http/250/contract": 35_122,

@@ -340,11 +340,9 @@ export type RpcQueryUtils<
 export type NeedsKeyEncoder<R extends Rpc.Any> = [
   PayloadSchema<R>["EncodingServices"],
 ] extends [never]
-  ? PayloadSchema<R>["ast"] extends SchemaAST.Any | SchemaAST.Unknown
-    ? false
-    : true extends ContainsRedacted<Rpc.Payload<R>>
-      ? true
-      : false
+  ? true extends ContainsRedacted<Rpc.Payload<R>>
+    ? true
+    : false
   : true;
 
 export type RequiredEncoderRpcsFrom<Eligible> = Eligible extends Rpc.Any

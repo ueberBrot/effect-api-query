@@ -346,6 +346,63 @@ createContractHydrationRegistry(httpApi, { views: { metadtaa: false } });
 // @ts-expect-error Unknown HTTP path is rejected
 createContractHydrationRegistry(httpApi, { paths: { "data.missing": false } });
 
+declare const condition: boolean;
+
+const rpcConditionalPath = createContractHydrationRegistry(rpcGroup, {
+  paths: { "users.read": condition ? false : { query: false } },
+});
+type _RpcConditionalPathServices = Assert<
+  Equal<typeof rpcConditionalPath, HydrationRegistry<DecB, EncB>>
+>;
+
+const httpConditionalPath = createContractHydrationRegistry(httpApi, {
+  views: { metadata: { headers: ["etag"] } },
+  paths: { "data.profile": condition ? false : { query: false } },
+});
+type _HttpConditionalPathServices = Assert<
+  Equal<typeof httpConditionalPath, typeof httpBare>
+>;
+
+const httpConditionalMetadata = createContractHydrationRegistry(httpApi, {
+  views: { query: false, live: false, streamed: false },
+  paths: {
+    "data.profile": { metadata: condition ? false : { headers: ["etag"] } },
+  },
+});
+type _HttpConditionalMetadataServices = Assert<
+  Equal<typeof httpConditionalMetadata, HydrationRegistry<DecA, EncA>>
+>;
+
+const headersApi = HttpApi.make("types-headers").add(
+  HttpApiGroup.make("data").add(
+    HttpApiEndpoint.get("profile", "/profile", {
+      success: HttpApiSchema.WithHeaders(ServiceProfileA, ServiceHeaders),
+    })
+  )
+);
+const ProfileWithHeaders = HttpApiSchema.WithHeaders(Profile, {
+  "x-id": Schema.String,
+});
+
+const httpHeadersQueryOverride = createContractHydrationRegistry(headersApi, {
+  paths: { "data.profile": { query: ProfileWithHeaders } },
+});
+type _HttpHeadersQueryOverrideServices = Assert<
+  Equal<typeof httpHeadersQueryOverride, HydrationRegistry<never, never>>
+>;
+
+const httpHeadersPageOverride = createContractHydrationRegistry(headersApi, {
+  paths: {
+    "data.profile": {
+      query: false,
+      infinite: { pageParam: Cursor, page: ProfileWithHeaders },
+    },
+  },
+});
+type _HttpHeadersPageOverrideServices = Assert<
+  Equal<typeof httpHeadersPageOverride, HydrationRegistry<never, never>>
+>;
+
 declare const maybeOptions:
   | {
       readonly paths?: {
@@ -394,6 +451,11 @@ void [
   httpQueryInheritMetadata,
   httpConditionalPathMetadata,
   httpQueryDisabledNoMetadata,
+  rpcConditionalPath,
+  httpConditionalPath,
+  httpConditionalMetadata,
+  httpHeadersQueryOverride,
+  httpHeadersPageOverride,
   optionalSound,
   composed,
 ];
