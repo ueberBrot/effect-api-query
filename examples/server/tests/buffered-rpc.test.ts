@@ -292,4 +292,70 @@ describe("example buffered RPC limits", () => {
       expect(refused.status).toBe(HttpStatus.fromLiteral("PayloadTooLarge"));
     })
   );
+
+  it.effect("ends a streamed response that passes the byte limit", () =>
+    Effect.gen(function* limitStreamedBytes() {
+      const started = yield* Deferred.make<null>();
+      const finished = yield* Deferred.make<null>();
+      const read = yield* Deferred.make<null>();
+
+      const layer = Layer.effect(
+        ExampleDomain,
+        Effect.gen(function* provideDelayedReply() {
+          const domain = yield* ExampleDomain;
+
+          return {
+            ...domain,
+            users: {
+              ...domain.users,
+              get: () =>
+                Effect.andThen(
+                  Deferred.succeed(started, null),
+                  Effect.never
+                ).pipe(Effect.ensuring(Deferred.succeed(finished, null))),
+            },
+            diagnostics: {
+              ...domain.diagnostics,
+              slow: () =>
+                Effect.andThen(
+                  Deferred.await(started),
+                  Deferred.await(read)
+                ).pipe(Effect.as("a".repeat(maxBufferedRpcResponseBytes))),
+            },
+          };
+        })
+      ).pipe(Layer.provide(ExampleDomain.layer));
+
+      const handle = yield* makeExampleWebHandler(layer);
+
+      const messages = [
+        rpc(0, "diagnostics.ping"),
+        rpc(1, "users.get", { id: 1 }),
+        rpc(2, "diagnostics.slow", {}),
+      ];
+
+      const response = yield* Effect.promise(
+        async () =>
+          await handle(
+            new Request("http://localhost/rpc", {
+              method: "POST",
+              headers: { "content-type": "application/x-ndjson" },
+              body: messages
+                .map((message) => `${JSON.stringify(message)}\n`)
+                .join(""),
+            })
+          )
+      );
+
+      expect(response.status).toBe(HttpStatus.fromLiteral("OK"));
+      yield* Deferred.succeed(read, null);
+
+      const body = yield* Effect.exit(
+        Effect.tryPromise(async () => await response.text())
+      );
+
+      expect(Exit.isFailure(body)).toBe(true);
+      yield* Deferred.await(finished);
+    })
+  );
 });

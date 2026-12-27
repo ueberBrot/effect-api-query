@@ -3,7 +3,7 @@ title: Executable Examples
 description: Run the repository's React Query and TanStack Start applications.
 ---
 
-Run Vite React for a browser app with a separate API server. Run TanStack Start for server rendering and hydration. Both use the same RPC and HTTP contracts and handlers. The RPC routes accept a request body of up to 1 MiB, a batch of up to 16 messages, and up to 1 MiB of response data. They reject anything larger with HTTP 413. The apps use NDJSON, so stream values arrive one by one. If an NDJSON response passes the limit after it has started, the server ends it early and the call fails.
+Run Vite React for a browser app with a separate API server. Run TanStack Start for server rendering and hydration. Both use the same RPC and HTTP contracts and handlers. The RPC routes accept a request body of up to 1 MiB, a batch of up to 16 messages, and up to 1 MiB of response data. They reject anything larger with HTTP 413. The apps use NDJSON, so stream values arrive one by one. If other operations of an NDJSON request are still running when its response passes the limit, the server ends the connection instead and the call fails.
 
 | Example | Demonstrates | API host | Application URL |
 | --- | --- | --- | --- |
