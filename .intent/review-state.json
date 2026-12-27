@@ -1104,15 +1104,15 @@
       ]
     },
     "source:vite.config.ts": {
-      "fingerprint": "f6845673bcb00bff557c673e7bdb816403648487f66327fc46b155a373423cdd",
+      "fingerprint": "325feed2eae06ab9a1bcca7faa822d85252a9d592167e1fb9fee69bf82b561b8",
       "snapshot": {
-        "vite.config.ts": "62c7894dfa91a6b65b2022db14e48d17ef5ee96f67a9aae730e04dd71c1d54d0"
+        "vite.config.ts": "870d124c19d476d6af9de698b6ef386a4726fb019e875f7f568aee9e1f45d859"
       },
-      "head": "c11a266bd786eed5d25a5ea1ccdac0baece03f7f",
+      "head": "1bc55a1eadae897a0a5993929790833ca9ab27d6",
       "outcome": "no-change",
-      "reason": "Only when the repository's own hooks run the check changed. Shipped guidance does not describe these hooks.",
+      "reason": "Only the caching of two repository checks changed. Shipped guidance does not describe these tasks.",
       "evidence": [
-        "vite.config.ts staged tasks and .agents/hooks/check-changes.sh. The package build settings in vite.config.ts are unchanged."
+        "vite.config.ts cache settings for framework-types and effect-compatibility, on top of the hook change from #301. The package build settings are unchanged."
       ]
     },
     "source:.github/workflows/release.yml": {

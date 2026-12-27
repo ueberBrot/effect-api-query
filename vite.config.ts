@@ -111,6 +111,28 @@ const effectTestBlocks = [
 ];
 
 const propertyTestBlocks = ["it.prop", "it.effect.prop"];
+
+const installEnv = [
+  "*_PROXY",
+  "*_proxy",
+  "NPM_CONFIG_*",
+  "npm_config_*",
+  "PNPM_CONFIG_*",
+  "pnpm_config_*",
+  "NODE_EXTRA_CA_CERTS",
+  "SSL_CERT_*",
+];
+
+const consumerCheckInputs = [
+  ".node-version",
+  "dist/**",
+  "package.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "scripts/compiler.mts",
+  "scripts/lib/**",
+];
+
 const applicationBuildTasks = ["vite-react-build", "tanstack-start-build"];
 
 const peerImports = [
@@ -552,12 +574,38 @@ export default defineConfig({
       "framework-types": {
         command: "node scripts/check-framework-consumers.mts",
         dependsOn: ["pack"],
-        cache: false,
+        cache: {
+          input: [
+            ...consumerCheckInputs,
+            "scripts/check-framework-consumers.mts",
+            "tests/framework-consumers/**",
+            "!tests/framework-consumers/node_modules/**",
+          ],
+          output: [],
+          untrackedEnv: installEnv,
+        },
       },
       "effect-compatibility": {
         command: "node scripts/check-effect-compatibility.mts",
         dependsOn: ["pack"],
-        cache: false,
+        cache: {
+          env: ["ARBITRARY_SEED"],
+          input: [
+            ...consumerCheckInputs,
+            "scripts/check-effect-compatibility.mts",
+            "tsconfig.json",
+            "apps/docs/package.json",
+            "examples/**",
+            "tests/**",
+            "!**/node_modules/**",
+            "!examples/*/dist/**",
+            "!examples/**/.vite/**",
+            "!tests/framework-consumers/**",
+            "!tests/tooling/**",
+          ],
+          output: [],
+          untrackedEnv: installEnv,
+        },
       },
       "type-baseline": {
         command: "node scripts/measure-types.mts",
