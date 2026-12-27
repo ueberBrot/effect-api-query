@@ -44,7 +44,10 @@ export const createBranchFilter = (
   };
 
   return ({ view, predicate, ...options }: BranchQueryFilterOptions = {}) => {
-    if (Predicate.hasProperty(options, "input")) {
+    if (
+      Predicate.hasProperty(options, "input") &&
+      options.input !== undefined
+    ) {
       throw new TypeError("queryFilter input requires a leaf");
     }
 
