@@ -1104,15 +1104,15 @@
       ]
     },
     "source:vite.config.ts": {
-      "fingerprint": "3a093cca4c875d9eca1e43640e7008208bccec307a413345892c9fdd9c77c2dd",
+      "fingerprint": "f6845673bcb00bff557c673e7bdb816403648487f66327fc46b155a373423cdd",
       "snapshot": {
-        "vite.config.ts": "aa397778d9813158ba34ad4f0599927874b20db96959a415e0f4e6e22ea8cba1"
+        "vite.config.ts": "62c7894dfa91a6b65b2022db14e48d17ef5ee96f67a9aae730e04dd71c1d54d0"
       },
-      "head": "5bf242cdd024edcf3873f547aa76a785770d942a",
+      "head": "c11a266bd786eed5d25a5ea1ccdac0baece03f7f",
       "outcome": "no-change",
-      "reason": "Only repository tooling changed: tsx is removed in favour of Node's type stripping, the Git sandbox tests run asynchronously, and Vitest splits stateless files into a shared-worker project. The library source, public API, peer ranges, and shipped guidance are unchanged.",
+      "reason": "Only when the repository's own hooks run the check changed. Shipped guidance does not describe these hooks.",
       "evidence": [
-        "Changed: vite.config.ts at 5bf242cdd024edcf3873f547aa76a785770d942a"
+        "vite.config.ts staged tasks and .agents/hooks/check-changes.sh. The package build settings in vite.config.ts are unchanged."
       ]
     },
     "source:.github/workflows/release.yml": {
