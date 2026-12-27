@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import * as Function from "effect/Function";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
@@ -22,7 +23,8 @@ const reportsApi = HttpApi.make("slow-cleanup").add(
 );
 
 export const makeSlowCleanupUtils = (
-  record: (event: "opened" | "cleaned" | "closed") => void
+  record: (event: "opened" | "cleaned" | "closed") => void,
+  onRequest: () => void = Function.constVoid
 ) => {
   const entered = gate();
   const released = gate();
@@ -32,7 +34,12 @@ export const makeSlowCleanupUtils = (
     record("cleaned");
   };
 
-  const hang = Effect.sync(entered.open).pipe(
+  const enter = () => {
+    entered.open();
+    onRequest();
+  };
+
+  const hang = Effect.sync(enter).pipe(
     Effect.andThen(Effect.never),
     Effect.onInterrupt(() => Effect.promise(clean))
   );
@@ -45,7 +52,7 @@ export const makeSlowCleanupUtils = (
             new Response(
               new ReadableStream<Uint8Array>({
                 pull: async () => {
-                  entered.open();
+                  enter();
                   await released.promise;
                 },
                 cancel: clean,

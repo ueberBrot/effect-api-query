@@ -245,6 +245,7 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
   const closeAll = async () => {
     closing.abort();
     Deferred.doneUnsafe(streamsClosed, Exit.interrupt());
+    await Promise.resolve();
 
     if (current.isBuilt()) {
       await Promise.all([

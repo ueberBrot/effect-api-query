@@ -145,10 +145,10 @@ export const fetchStreamSnapshot = async <
     ) {
       captured = true;
       closed = true;
+      void cancel();
 
       if (event.action.manual === true) {
         ready();
-        void cancel();
       }
     }
   });

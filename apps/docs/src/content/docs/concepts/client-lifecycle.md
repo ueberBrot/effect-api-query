@@ -49,7 +49,7 @@ await rpc.dispose({ timeoutMs: 5000 });
 
 `timeoutMs` accepts `Infinity` and the whole range from 0 to 2147483647. `Infinity` means no limit. For any other value, the promise from `dispose` rejects with a `TypeError`, and the tree stays usable.
 
-Set `timeoutMs` if a finalizer can hang, because `dispose` waits for it otherwise. A query that waits for a WebSocket that is not connected delays `dispose` by up to one second, because Effect's RPC client tries to send the interrupt.
+Set `timeoutMs` if a query or stream finalizer can hang, because `dispose` waits for it otherwise. A query that waits for a WebSocket that is not connected delays `dispose` by up to one second, because Effect's RPC client tries to send the interrupt.
 
 The interrupted mutations and calls still run their finalizers, and the release of the Layer comes after that. So `timeoutMs` does not limit the total time of `dispose`.
 

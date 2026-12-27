@@ -275,6 +275,47 @@ describe("draining dispose", () => {
     }
   );
 
+  it.each(["query", "live", "call"] as const)(
+    "waits for the finalizer of a %s that disposes the tree while it starts",
+    async (kind) => {
+      const events: string[] = [];
+      let disposed: Promise<void> | undefined;
+
+      const { entered, released, http } = makeSlowCleanupUtils(
+        (event) => {
+          events.push(event);
+        },
+        () => {
+          disposed ??= http.dispose(
+            kind === "call" ? { timeoutMs: 0 } : undefined
+          );
+        }
+      );
+
+      const { read, watch } = http.reports;
+      const queryClient = new QueryClient();
+
+      const interrupted = isInterrupted(
+        {
+          query: async () =>
+            await queryClient.query(read.queryOptions({ retry: false })),
+          live: async () =>
+            await queryClient.query(watch.liveOptions({ retry: false })),
+          call: async () => await read.call(),
+        }[kind]()
+      );
+
+      await entered.promise;
+      await setImmediate();
+      expect(events).toStrictEqual(["opened"]);
+
+      released.open();
+      await disposed;
+      expect(events).toStrictEqual(["opened", "cleaned", "closed"]);
+      await expect(interrupted).resolves.toBe(true);
+    }
+  );
+
   it("interrupts a running stream", async () => {
     const { entered, rpc } = setup();
     const queryClient = new QueryClient();

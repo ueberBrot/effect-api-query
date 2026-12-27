@@ -1,7 +1,7 @@
 import { setImmediate } from "node:timers/promises";
 
 import { it } from "@effect/vitest";
-import { QueryClient, QueryObserver } from "@tanstack/query-core";
+import { QueryCache, QueryClient, QueryObserver } from "@tanstack/query-core";
 import type { QueryKey } from "@tanstack/query-core";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -579,6 +579,50 @@ describe("stream snapshots", () => {
         data: 2,
         fetchStatus: "idle",
       });
+    })
+  );
+
+  it.effect("lets the query refetch as soon as an empty stream ends", () =>
+    Effect.gen(function* refetchesEmptyStream() {
+      let runs = 0;
+
+      const rpc = yield* makeWatchUtils(
+        () =>
+          Stream.unwrap(
+            Effect.sync(() => {
+              runs += 1;
+
+              return Stream.empty;
+            })
+          ),
+        ["refetched-empty-snapshot"]
+      );
+
+      const options = rpc.watch.streamedOptions({ maxChunks: 10 });
+      let refetched: Promise<void> | undefined;
+
+      const queryClient: QueryClient = new QueryClient({
+        queryCache: new QueryCache({
+          onSuccess: () => {
+            refetched ??= queryClient.refetchQueries({
+              queryKey: options.queryKey,
+            });
+          },
+        }),
+      });
+
+      yield* Effect.promise(async () => {
+        await expect(
+          fetchStreamSnapshot(queryClient, options)
+        ).resolves.toStrictEqual([]);
+        await setImmediate();
+      });
+      expect({
+        fetchStatus: queryClient.getQueryState(options.queryKey)?.fetchStatus,
+        runs,
+      }).toStrictEqual({ fetchStatus: "idle", runs: 2 });
+      yield* Effect.promise(async () => await refetched);
+      queryClient.clear();
     })
   );
 
