@@ -499,7 +499,7 @@ const createStreamingBuilders = (
   description: StreamingOperation,
   operationKey: readonly JsonValue[],
   owner: PreparedInputOwner,
-  runPromiseExit: RunPromiseExit<unknown>,
+  runners: LeafRunners,
   defaults: StreamDefaults | undefined
 ) => {
   const createView = (operation: "live" | "streamed") =>
@@ -516,8 +516,16 @@ const createStreamingBuilders = (
 
         return {
           ...prepared,
-          makeQuery: (input) =>
-            prepared.makeQuery(input, runPromiseExit, requestOptions),
+          makeQuery: (input) => {
+            const queryFn = prepared.makeQuery(
+              input,
+              runners.query,
+              requestOptions
+            );
+
+            return async (context) =>
+              await runners.trackStream(queryFn(context));
+          },
         };
       },
       (options) =>
@@ -693,7 +701,7 @@ const insertLeaf = (
             description,
             operationKey,
             inputOwner,
-            runners.query,
+            runners,
             streamDefaults
           )
         : createUnaryBuilders(description, operationKey, inputOwner, runners);

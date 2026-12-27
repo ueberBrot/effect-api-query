@@ -14,7 +14,7 @@ import { createRpcQueryUtils, isEffectRpcQueryError } from "#effect-api-query";
 import type { KeyPrefix } from "#effect-api-query";
 import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
-import { captureFailure } from "../fixtures/async.ts";
+import { captureFailure, gate } from "../fixtures/async.ts";
 import { makeWatchUtils, watchGroup } from "../fixtures/effect-rpc.ts";
 import { fakeFlatClient } from "../fixtures/fake-clients.ts";
 import {
@@ -574,6 +574,53 @@ describe("stream snapshots", () => {
       yield* Effect.promise(async () => {
         await fetchStreamSnapshot(queryClient, options);
         await queryClient.refetchQueries({ queryKey: options.queryKey });
+      });
+      expect(queryClient.getQueryState(options.queryKey)).toMatchObject({
+        data: 2,
+        fetchStatus: "idle",
+      });
+    })
+  );
+
+  it.effect("lets the query refetch while the capture still cleans up", () =>
+    Effect.gen(function* refetchesDuringCleanup() {
+      const cleaning = gate();
+      const cleaned = gate();
+      let runs = 0;
+
+      const rpc = yield* makeWatchUtils(
+        () =>
+          Stream.sync(() => {
+            runs += 1;
+
+            return runs;
+          }).pipe(
+            Stream.concat(Stream.never),
+            Stream.ensuring(
+              Effect.promise(async () => {
+                cleaning.open();
+                await cleaned.promise;
+              })
+            ),
+            Stream.takeUntil((run) => run === 2)
+          ),
+        ["refetched-during-cleanup"]
+      );
+
+      const options = rpc.watch.liveOptions();
+      const queryClient = yield* makeQueryClient();
+
+      yield* Effect.promise(async () => {
+        const captured = fetchStreamSnapshot(queryClient, options);
+        await cleaning.promise;
+
+        const refetched = queryClient.refetchQueries({
+          queryKey: options.queryKey,
+        });
+
+        cleaned.open();
+        await expect(captured).resolves.toBe(1);
+        await refetched;
       });
       expect(queryClient.getQueryState(options.queryKey)).toMatchObject({
         data: 2,

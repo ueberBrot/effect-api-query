@@ -1,6 +1,6 @@
 // How a tree that owns its Layer builds a client, runs work with it, and disposes it.
 //
-// ADR 0065 has the decisions. A `drained` execution is a mutation or a `call`, which dispose waits
+// ADR 0065 and ADR 0071 have the decisions. A `drained` execution is a mutation or a `call`, which dispose waits
 // for. An `interrupted` execution is any query view, which dispose stops. Its finalizers run while it
 // is `Stopping`, and dispose waits for them until the deadline.
 
@@ -10,6 +10,7 @@ type Interrupted;
 
 // Only the bug models set these to false.
 const WAIT: Bool;
+const WAIT_FOR_FINALIZERS: Bool;
 const REFUSE: Bool;
 
 type Work =
@@ -189,7 +190,7 @@ impl Tree {
         || all d: Drained {
             self.drained[d] != Running
         };
-        require !WAIT
+        require !WAIT_FOR_FINALIZERS
         || self.forced
         || all i: Interrupted {
             self.interrupted[i] != Stopping
@@ -286,6 +287,7 @@ model lifecycle {
     type Drained = {mutation, call};
     type Interrupted = {query, stream};
     const WAIT = true;
+    const WAIT_FOR_FINALIZERS = true;
     const REFUSE = true;
     init = Tree::init;
     next = Tree::next;
@@ -338,6 +340,12 @@ model bug_close_without_waiting {
     ..lifecycle;
     const WAIT = false;
     expect = invariant(Tree::running_work_has_an_open_runtime);
+}
+
+model bug_close_during_finalizers {
+    ..lifecycle;
+    const WAIT_FOR_FINALIZERS = false;
+    expect = invariant(Tree::finalizers_have_an_open_runtime);
 }
 
 model bug_accept_after_dispose {

@@ -108,13 +108,6 @@ export const fetchStreamSnapshot = async <
   const executions: Promise<TQueryFnData>[] = [];
   let cancellation: Promise<void> | undefined;
 
-  const cancel = async () => {
-    cancellation ??= queryClient.cancelQueries({
-      predicate: (query) => query.queryHash === queryHash,
-    });
-    await cancellation;
-  };
-
   const execute = async (context: QueryFunctionContext<TQueryKey>) => {
     if (closed || context.signal.aborted) {
       throw new CancelledError({ revert: true });
@@ -181,6 +174,19 @@ export const fetchStreamSnapshot = async <
     return await execution;
   };
 
+  const cancel = async () => {
+    replaceQueryFn(
+      cache.get<TQueryFnData, TError, TQueryFnData, TQueryKey>(queryHash),
+      capture,
+      options.queryFn
+    );
+
+    cancellation ??= queryClient.cancelQueries({
+      predicate: (query) => query.queryHash === queryHash,
+    });
+    await cancellation;
+  };
+
   let result: TData;
 
   try {
@@ -214,12 +220,6 @@ export const fetchStreamSnapshot = async <
     signal?.removeEventListener("abort", onAbort);
     await cancel();
     await Promise.allSettled(executions);
-
-    replaceQueryFn(
-      cache.get<TQueryFnData, TError, TQueryFnData, TQueryKey>(queryHash),
-      capture,
-      options.queryFn
-    );
   }
 
   if (failed) {
