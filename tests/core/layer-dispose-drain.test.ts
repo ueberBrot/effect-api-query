@@ -7,6 +7,7 @@ import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+import * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -87,6 +88,12 @@ const eventsApi = HttpApi.make("dispose-events").add(
   )
 );
 
+const renamesApi = HttpApi.make("renames").add(
+  HttpApiGroup.make("accounts").add(
+    HttpApiEndpoint.post("rename", "/rename", { success: Schema.Finite })
+  )
+);
+
 const makeHttpUtils = ({ entered }: Gates) =>
   createHttpApiQueryUtils(eventsApi, {
     baseUrl: "http://test.local",
@@ -151,6 +158,45 @@ const startSlowCleanup = async (view: (typeof views)[number]) => {
   await entered.promise;
 
   return { events, http, interrupted, released };
+};
+
+const setupIntercepted = async ({ built = true } = {}) => {
+  const run = setup();
+  const intercepted = gate();
+  const resumed = gate();
+
+  const pauseThenNext = async <A>({
+    next,
+  }: {
+    readonly next: () => Promise<A>;
+  }) => {
+    intercepted.open();
+    await resumed.promise;
+
+    return await next();
+  };
+
+  const accounts = configureUtils(run.rpc.accounts, {
+    paths: {
+      read: { query: { interceptors: [pauseThenNext] } },
+      rename: { mutation: { interceptors: [pauseThenNext] } },
+    },
+  });
+
+  const rename = async () =>
+    await new MutationObserver(
+      new QueryClient(),
+      accounts.rename.mutationOptions()
+    ).mutate({ id: 7 });
+
+  run.released.open();
+
+  if (built) {
+    await run.rpc.accounts.rename.call({ input: { id: 1 } });
+    run.events.length = 0;
+  }
+
+  return { ...run, accounts, intercepted, resumed, rename };
 };
 
 const disposedCode = async (execution: Promise<unknown>) => {
@@ -356,29 +402,8 @@ describe("draining dispose", () => {
   );
 
   it("does not wait for a stuck query interceptor", async () => {
-    const { events, released, rpc } = setup();
-    const intercepted = gate();
-    const resumed = gate();
-
-    const accounts = configureUtils(rpc.accounts, {
-      paths: {
-        read: {
-          query: {
-            interceptors: [
-              async ({ next }) => {
-                intercepted.open();
-                await resumed.promise;
-
-                return await next();
-              },
-            ],
-          },
-        },
-      },
-    });
-
-    released.open();
-    await rpc.accounts.rename.call({ input: { id: 1 } });
+    const { accounts, events, intercepted, resumed, rpc } =
+      await setupIntercepted();
 
     const read = disposedCode(
       new QueryClient().query({
@@ -389,8 +414,187 @@ describe("draining dispose", () => {
 
     await intercepted.promise;
     await rpc.dispose();
-    expect(events).toStrictEqual(["renamed", "closed"]);
+    expect(events).toStrictEqual(["closed"]);
     resumed.open();
     await expect(read).resolves.toBe("UtilsDisposed");
+  });
+
+  it("finishes a mutation that waits in an interceptor", async () => {
+    const { events, intercepted, rename, resumed, rpc } =
+      await setupIntercepted();
+
+    const renamed = rename();
+    await intercepted.promise;
+    const disposed = rpc.dispose();
+    await setImmediate();
+    expect(events).toStrictEqual([]);
+
+    resumed.open();
+    await expect(renamed).resolves.toBe(7);
+    await disposed;
+    expect(events).toStrictEqual(["renamed", "closed"]);
+  });
+
+  it("refuses new executions while a mutation waits in an interceptor", async () => {
+    const { accounts, intercepted, rename, resumed, rpc } =
+      await setupIntercepted();
+
+    const renamed = rename();
+    await intercepted.promise;
+    const disposed = rpc.dispose();
+    const refused = disposedCode(rename());
+
+    await expect(
+      disposedCode(accounts.rename.call({ input: { id: 2 } }))
+    ).resolves.toBe("UtilsDisposed");
+    await expect(
+      Effect.runPromise(accounts.rename.effect({ input: { id: 3 } }))
+    ).rejects.toMatchObject({ code: "UtilsDisposed" });
+
+    resumed.open();
+    await expect(refused).resolves.toBe("UtilsDisposed");
+    await expect(renamed).resolves.toBe(7);
+    await disposed;
+  });
+
+  it("refuses a held mutation of another tree", async () => {
+    const { accounts, intercepted, rename, resumed, rpc } =
+      await setupIntercepted();
+
+    const refusals: unknown[] = [];
+
+    await using other = createHttpApiQueryUtils(renamesApi, {
+      baseUrl: "http://test.local",
+      layer: fetchLayer(async () => await Promise.resolve(Response.json(7))),
+      transformClient: HttpClient.tapRequest(() =>
+        accounts.rename.effect({ input: { id: 2 } }).pipe(
+          Effect.catchCause((cause) =>
+            Effect.sync(() => refusals.push(Cause.squash(cause)))
+          ),
+          Effect.asVoid
+        )
+      ),
+    });
+
+    const renamed = rename();
+    await intercepted.promise;
+    const disposed = rpc.dispose();
+
+    await expect(
+      new MutationObserver(
+        new QueryClient(),
+        other.accounts.rename.mutationOptions()
+      ).mutate()
+    ).resolves.toBe(7);
+    expect(refusals).toMatchObject([{ code: "UtilsDisposed" }]);
+
+    resumed.open();
+    await renamed;
+    await disposed;
+  });
+
+  it.each([
+    ["after timeoutMs", { built: true, options: { timeoutMs: 5 } }],
+    ["before the first build", { built: false, options: undefined }],
+  ])(
+    "does not wait for a stuck mutation interceptor %s",
+    async (_name, { built, options }) => {
+      const { events, intercepted, rename, resumed, rpc } =
+        await setupIntercepted({ built });
+
+      const renamed = disposedCode(rename());
+      await intercepted.promise;
+      await rpc.dispose(options);
+      const closed = [...events];
+      resumed.open();
+      await expect(renamed).resolves.toBe("UtilsDisposed");
+      expect(events).toStrictEqual(closed);
+    }
+  );
+
+  it("refuses a held mutation from the moment timeoutMs passes", async () => {
+    const { events, intercepted, rename, resumed, rpc } =
+      await setupIntercepted();
+
+    const renamed = disposedCode(rename());
+    await intercepted.promise;
+    const started = [...events];
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    try {
+      const disposed = rpc.dispose({ timeoutMs: 5 });
+      vi.advanceTimersByTime(5);
+      resumed.open();
+      await expect(renamed).resolves.toBe("UtilsDisposed");
+      await disposed;
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(events).toStrictEqual([...started, "closed"]);
+  });
+
+  it("closes after a mutation interceptor fails before next", async () => {
+    const { events, released, rpc } = setup();
+    const refusal = new Error("offline");
+    const intercepted = gate();
+    const resumed = gate();
+    released.open();
+    await rpc.accounts.rename.call({ input: { id: 1 } });
+
+    const accounts = configureUtils(rpc.accounts, {
+      mutation: {
+        interceptors: [
+          async () => {
+            intercepted.open();
+            await resumed.promise;
+            throw refusal;
+          },
+        ],
+      },
+    });
+
+    const renamed = captureFailure(
+      new MutationObserver(
+        new QueryClient(),
+        accounts.rename.mutationOptions()
+      ).mutate({ id: 7 })
+    );
+
+    await intercepted.promise;
+    const disposed = rpc.dispose();
+    await setImmediate();
+    expect(events).toStrictEqual(["renamed"]);
+    resumed.open();
+    await disposed;
+    await expect(renamed).resolves.toBe(refusal);
+    expect(events).toStrictEqual(["renamed", "closed"]);
+  });
+
+  it("lets a mutation interceptor await dispose after next", async () => {
+    const { events, released, rpc } = setup();
+    released.open();
+
+    const accounts = configureUtils(rpc.accounts, {
+      mutation: {
+        interceptors: [
+          async ({ next }) => {
+            try {
+              return await next();
+            } finally {
+              await rpc.dispose();
+            }
+          },
+        ],
+      },
+    });
+
+    await expect(
+      new MutationObserver(
+        new QueryClient(),
+        accounts.rename.mutationOptions()
+      ).mutate({ id: 7 })
+    ).resolves.toBe(7);
+    expect(events).toStrictEqual(["renamed", "closed"]);
   });
 });

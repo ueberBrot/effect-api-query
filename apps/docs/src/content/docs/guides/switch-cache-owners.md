@@ -50,7 +50,7 @@ const switchTenant = async (tenantId: string) => {
 };
 ```
 
-`dispose()` waits only for a mutation whose request already started. TanStack Query can accept a mutation and start its request later. A mutation waits behind an earlier mutation with the same `scope.id`, and a mutation pauses while the device is offline. If you dispose of the tree before these mutations start, they fail with `UtilsDisposed`. So `mutationsSettled` waits until `queryClient.isMutating` finds no pending mutation under the old prefix. A paused mutation keeps the switch waiting until the device is online again and the mutation finishes.
+`dispose()` waits only for a mutation whose `mutationFn` already started. TanStack Query can accept a mutation and start it later. A mutation waits behind an earlier mutation with the same `scope.id`, and a mutation pauses while the device is offline. If you dispose of the tree before these mutations start, they fail with `UtilsDisposed`. So `mutationsSettled` waits until `queryClient.isMutating` finds no pending mutation under the old prefix. A paused mutation keeps the switch waiting until the device is online again and the mutation finishes.
 
 Create the new tree first, so consumers always have a tree that accepts executions. If you dispose of the old tree first, a render in between starts queries on a disposed tree. Those queries fail with `UtilsDisposed`. The new order also lets an old mutation finish while the new screen already works.
 

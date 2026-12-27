@@ -40,7 +40,10 @@ export const isObjectPrototypeMethod = (
 export interface LeafRunners {
   readonly query: RunPromiseExit<unknown>;
   readonly call: RunPromiseExit<unknown>;
-  readonly mutation: RunPromiseExit<unknown>;
+  /** Runs a mutation from its first interceptor on, so that dispose can wait for it. */
+  readonly mutation: <A>(
+    attempt: (run: RunPromiseExit<unknown>) => Promise<A>
+  ) => Promise<A>;
 }
 
 export interface ClientSourceOptions<LayerError> {
@@ -85,13 +88,20 @@ const resolveRunner = (
 const classifyRunners =
   (
     interruptOnDispose: RunPromiseExit<unknown>,
-    awaitOnDispose: RunPromiseExit<unknown>
+    awaitOnDispose: RunPromiseExit<unknown>,
+    mutation: LeafRunners["mutation"]
   ) =>
   (wrap?: LeafOwner["wrapRunner"]): LeafRunners => ({
     query: wrap?.(interruptOnDispose) ?? interruptOnDispose,
     call: wrap?.(awaitOnDispose) ?? awaitOnDispose,
-    mutation: awaitOnDispose,
+    mutation,
   });
+
+/** Names the tree that holds the running mutation, so that only this tree still accepts its requests after dispose. */
+const HoldingTree = Context.Reference<AbortSignal | null>(
+  "effect-api-query/HoldingTree",
+  { defaultValue: () => null }
+);
 
 const readySource = (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
@@ -111,7 +121,11 @@ const readySource = (
 
       return (...args) => Stream.suspend(() => invoke(...args));
     },
-    leafRunners: classifyRunners(runner, runner),
+    leafRunners: classifyRunners(
+      runner,
+      runner,
+      async (attempt) => await attempt(runner)
+    ),
     dispose: undefined,
   };
 };
@@ -153,6 +167,19 @@ const disposeDeadlineMs = (options: DisposeOptions | undefined) => {
   }
 
   return timeoutMs;
+};
+
+const track = async <A>(
+  executions: Set<Promise<unknown>>,
+  execution: Promise<A>
+) => {
+  executions.add(execution);
+
+  try {
+    return await execution;
+  } finally {
+    executions.delete(execution);
+  }
 };
 
 const layerSource = <LayerError, Identifier, Service, MakeError>(
@@ -208,11 +235,13 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
   };
 
   let disposed = false;
+  let refusesHeld = false;
   let disposal: Promise<void> | undefined;
   let current = start();
   const retiring = new Set<Promise<void>>();
   const draining = new Set<Promise<unknown>>();
   const stopping = new Set<Promise<unknown>>();
+  const held = new Set<Promise<unknown>>();
   const closing = new AbortController();
   const forcing = new AbortController();
   const deadlinePassed = Deferred.makeUnsafe<true>();
@@ -235,16 +264,20 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
   const closeAll = async () => {
     closing.abort();
     await Promise.resolve();
+    const isBuilt = current.isBuilt();
 
-    if (current.isBuilt()) {
-      await Promise.all([
-        Promise.allSettled(draining),
-        Promise.race([
-          Promise.allSettled(stopping),
-          Effect.runPromise(Deferred.await(deadlinePassed)),
-        ]),
+    if (isBuilt) {
+      await Promise.race([
+        Promise.allSettled([...held, ...stopping]),
+        Effect.runPromise(Deferred.await(deadlinePassed)),
       ]);
       Deferred.doneUnsafe(deadlinePassed, Exit.succeed(true));
+    }
+
+    refusesHeld = true;
+
+    if (isBuilt) {
+      await Promise.allSettled(draining);
     }
 
     await Promise.all([current.runtime.dispose(), ...retiring]);
@@ -259,26 +292,48 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
     const runner = linkRunner(run, interrupt);
 
     // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
-    return async (effect, options) => {
+    return async (effect, options) =>
       // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
-      const execution = runner(effect, options);
-      executions.add(execution);
-
-      try {
-        return await execution;
-      } finally {
-        executions.delete(execution);
-      }
-    };
+      await track(executions, runner(effect, options));
   };
 
-  const acquire = Effect.suspend(() => {
+  const interruptOnDispose = trackedRunner(closing.signal, stopping);
+  const awaitOnDispose = trackedRunner(forcing.signal, draining);
+
+  const mutation: LeafRunners["mutation"] = async (attempt) => {
     if (disposed) {
-      return Effect.die(setup.disposed());
+      return await attempt(awaitOnDispose);
     }
 
-    return current.acquire;
-  });
+    const settled = Deferred.makeUnsafe<true>();
+    const release = () => Deferred.doneUnsafe(settled, Exit.succeed(true));
+    void track(held, Effect.runPromise(Deferred.await(settled)));
+
+    try {
+      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
+      return await attempt(async (effect, options) => {
+        try {
+          return await awaitOnDispose(
+            // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
+            Effect.provideService(effect, HoldingTree, closing.signal),
+            options
+          );
+        } finally {
+          release();
+        }
+      });
+    } finally {
+      release();
+    }
+  };
+
+  const acquire = HoldingTree.pipe(
+    Effect.flatMap((tree) =>
+      (tree === closing.signal ? refusesHeld : disposed)
+        ? Effect.die(setup.disposed())
+        : current.acquire
+    )
+  );
 
   return {
     bindEffect: (prepare) => {
@@ -307,10 +362,7 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
           )
         );
     },
-    leafRunners: classifyRunners(
-      trackedRunner(closing.signal, stopping),
-      trackedRunner(forcing.signal, draining)
-    ),
+    leafRunners: classifyRunners(interruptOnDispose, awaitOnDispose, mutation),
     dispose: async (options) => {
       const deadlineMs = disposeDeadlineMs(options);
       disposed = true;
@@ -320,6 +372,7 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
         deadlineMs === Number.POSITIVE_INFINITY
           ? undefined
           : setTimeout(() => {
+              refusesHeld = true;
               forcing.abort();
               Deferred.doneUnsafe(deadlinePassed, Exit.succeed(true));
             }, deadlineMs);

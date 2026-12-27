@@ -1,6 +1,7 @@
 import type { QueryFunction } from "@tanstack/query-core";
 import * as EffectArray from "effect/Array";
 
+import type { LeafRunners } from "./client-source";
 import type {
   RuntimeCallback,
   RuntimeExecution,
@@ -121,7 +122,11 @@ export const queryAttempt =
 /** Starts the invalidation here, so that callbacks at the call site cannot replace it. */
 export const mutationAttempt = (
   { mutations, owner }: LeafSettings,
-  execute: RuntimeMutationFunction
+  hold: LeafRunners["mutation"],
+  execute: (
+    input: Parameters<RuntimeMutationFunction>[0],
+    runner: RunPromiseExit<unknown>
+  ) => ReturnType<RuntimeMutationFunction>
 ): RuntimeMutationFunction => {
   const interceptors = mutations.flatMap((scope) => scope.interceptors ?? []);
   let invalidates: RuntimeInvalidation | undefined;
@@ -130,19 +135,20 @@ export const mutationAttempt = (
     invalidates = scope.invalidates ?? invalidates;
   }
 
-  return async (input, context) => {
-    const run = intercept(interceptors, { input, context }, async () =>
-      execute(input)
-    );
+  return async (input, context) =>
+    await hold(async (runner) => {
+      const run = intercept(interceptors, { input, context }, async () =>
+        execute(input, runner)
+      );
 
-    return await runAttempt(async () => {
-      const data = await run();
+      return await runAttempt(async () => {
+        const data = await run();
 
-      if (context !== undefined && invalidates !== undefined) {
-        void invalidateTargets(context.client, invalidates, { data, input });
-      }
+        if (context !== undefined && invalidates !== undefined) {
+          void invalidateTargets(context.client, invalidates, { data, input });
+        }
 
-      return data;
-    }, owner);
-  };
+        return data;
+      }, owner);
+    });
 };

@@ -383,14 +383,17 @@ const createBufferedBuilders = (
     return {
       ...options,
 
-      mutationFn: mutationAttempt(settings, async (variables) =>
-        executeBuffered(
-          description,
-          "mutation",
-          variables,
-          runners.mutation,
-          requestOptions
-        )
+      mutationFn: mutationAttempt(
+        settings,
+        runners.mutation,
+        async (variables, runner) =>
+          executeBuffered(
+            description,
+            "mutation",
+            variables,
+            runner,
+            requestOptions
+          )
       ),
       mutationKey,
     };
