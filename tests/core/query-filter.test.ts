@@ -64,6 +64,16 @@ describe("query filters", () => {
     expect(() => branch.queryFilter({ input })).toThrow(
       new TypeError("queryFilter input requires a leaf")
     );
+
+    const inputless = createRpcQueryUtils(
+      RpcGroup.make(Rpc.make("list", { success: Schema.String })),
+      { client: makeUnusedRpcClient(localizedGroup) }
+    ).list;
+
+    // @ts-expect-error Runtime validation rejects an input that the leaf does not take.
+    expect(() => inputless.queryFilter({ view: "query", input })).toThrow(
+      new TypeError("queryFilter input requires an operation with input")
+    );
   });
 
   it.prop(

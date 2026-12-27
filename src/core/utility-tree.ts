@@ -158,6 +158,10 @@ const createLeafFilter =
     const inputless = description.input._tag === "Inputless";
     const hasInput = Object.hasOwn(argument, "input");
 
+    if (inputless && input !== undefined) {
+      throw new TypeError("queryFilter input requires an operation with input");
+    }
+
     const { identity, options } =
       description.kind === "Streaming" &&
       (view === "live" || view === "streamed")

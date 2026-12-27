@@ -1,7 +1,6 @@
 import * as EffectArray from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Function from "effect/Function";
-import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
@@ -118,32 +117,40 @@ const tagCodec = (tag: number | string, codec: Schema.Top): Schema.Top =>
     )
   );
 
-const countPayloadKeys =
-  /* @__PURE__ */
-  (() =>
-    Function.flow(
-      Schema.decodeUnknownOption(
-        Schema.Tuple([Schema.Unknown, Schema.ObjectKeyword])
-      ),
-      Option.match({
-        onNone: () => 0,
-        onSome: ([, payload]) => Object.keys(payload).length,
-      })
-    ))();
+type EncodedValue =
+  | { readonly [key: string]: EncodedValue }
+  | readonly EncodedValue[]
+  | boolean
+  | number
+  | string
+  | null
+  | undefined;
 
-const preferExactMembers = <DecodingServices, EncodingServices>(
-  union: Schema.Codec<unknown, unknown, DecodingServices, EncodingServices>
-): Schema.Top => {
-  const encode = SchemaParser.encodeUnknownEffect(union);
-  const decode = SchemaParser.decodeUnknownEffect(union);
+const countKeys = (encoded: EncodedValue): number => {
+  if (!Predicate.isObjectOrArray(encoded)) {
+    return 0;
+  }
+
+  const values = Object.values(encoded);
+
+  return values.reduce<number>(
+    (count, value) => count + countKeys(value),
+    Array.isArray(encoded) ? 0 : values.length
+  );
+};
+
+const preferExactMembers = (union: Schema.Top): Schema.Top => {
+  const codecOf = (ast: SchemaAST.AST) =>
+    Schema.make<Schema.Codec<unknown, EncodedValue>>(ast);
+
+  const encode = SchemaParser.encodeUnknownEffect(codecOf(union.ast));
+  const decode = SchemaParser.decodeUnknownEffect(codecOf(union.ast));
 
   const memberEncoders = (
     SchemaAST.isUnion(union.ast) ? union.ast.types : []
-  ).map((member) =>
-    SchemaParser.encodeUnknownEffect(Schema.make<typeof union>(member))
-  );
+  ).map((member) => SchemaParser.encodeUnknownEffect(codecOf(member)));
 
-  return Schema.Unknown.pipe(
+  return Schema.make<Schema.Codec<EncodedValue>>(Schema.Unknown.ast).pipe(
     Schema.decodeTo(
       Schema.Unknown,
       SchemaTransformation.transformEffect({
@@ -153,22 +160,27 @@ const preferExactMembers = <DecodingServices, EncodingServices>(
             ? encode(value, options)
             : encode(value, { ...options, onExcessProperty: "error" }).pipe(
                 Effect.catch(() =>
-                  Effect.flatMap(encode(value, options), (first) =>
-                    Effect.reduce(
-                      memberEncoders,
+                  Effect.flatMap(encode(value, options), (first) => {
+                    const index =
+                      Predicate.hasProperty(first, 0) &&
+                      Predicate.isNumber(first[0])
+                        ? first[0]
+                        : -1;
+
+                    return Effect.reduce(
+                      memberEncoders.slice(index + 1),
                       () => first,
                       (largest, encodeMember) =>
                         encodeMember(value, options).pipe(
                           Effect.map((candidate) =>
-                            countPayloadKeys(candidate) >
-                            countPayloadKeys(largest)
+                            countKeys(candidate) > countKeys(largest)
                               ? candidate
                               : largest
                           ),
                           Effect.orElseSucceed(() => largest)
                         )
-                    )
-                  )
+                    );
+                  })
                 )
               ),
       })

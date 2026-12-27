@@ -31,7 +31,7 @@ An accumulated stream key includes the retention and refetch settings. Use a fin
 
 When upgrading from the original flat prefix format, bump your persisted-cache version or buster and discard old TanStack snapshots before restoring. Deploy matching versions on both sides of SSR. The old tuples can be ambiguous and have no automatic migration. See [Switch Cache Owners](/effect-api-query/guides/switch-cache-owners/).
 
-RPC keys use the Schema-encoded payload. The library drops `undefined` object members and freezes the JSON. Unsupported values, failed construction, and failed encoding raise `EffectRpcQueryKeyError` before network execution. Payloads that need encoding services or contain redacted values require a [custom key encoder](/effect-api-query/guides/custom-key-encoders/).
+RPC keys use the Schema-encoded payload. The library drops `undefined` object members and freezes the JSON, so `{}` and `{ id: undefined }` share a key. If your handler returns different results for them, add a custom key encoder. Unsupported values, failed construction, and failed encoding raise `EffectRpcQueryKeyError` before network execution. Payloads that need encoding services or contain redacted values require a [custom key encoder](/effect-api-query/guides/custom-key-encoders/).
 
 HTTP keys use decoded request input. The library encodes each declared part, drops `undefined` object members, normalizes header names, and freezes the JSON. Labels keep the query and payload distinct even if both add URL parameters. The key reflects the declared request and its encoding rules.
 

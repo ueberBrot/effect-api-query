@@ -1648,6 +1648,16 @@ describe.each<{
     value: { id: "1", owner: labeledAccount },
   },
   {
+    name: "a nested field that only the later union member declares",
+    success: Schema.Union([
+      Schema.Struct({ data: Schema.Struct({ id: Schema.String }) }),
+      Schema.Struct({
+        data: Schema.Struct({ id: Schema.String, owner: LabeledAccount }),
+      }),
+    ]),
+    value: { data: { id: "1", owner: labeledAccount } },
+  },
+  {
     name: "a class whose in-memory input is not JSON",
     success: Schema.Struct({ id: Schema.BigIntFromString }).pipe(
       Schema.decodeTo(LabeledAccount)
@@ -1721,6 +1731,58 @@ it.effect("encodes each value of a recursive union once per level", () =>
       yield* restoreQueries(registry, [[rpcKey("read"), tree]])
     ).toStrictEqual([tree]);
     expect(encodes).toBe(1);
+  })
+);
+
+it.effect("encodes a recursive union with a class once per level", () =>
+  Effect.gen(function* encodesRecursiveClassUnion() {
+    interface Owned {
+      readonly child: Tree;
+      readonly owner: LabeledAccount;
+    }
+
+    type Tree = Owned | string;
+
+    let encodes = 0;
+
+    const Leaf = Schema.String.pipe(
+      Schema.decodeTo(
+        Schema.String,
+        SchemaTransformation.transform({
+          decode: (value) => value,
+          encode: (value) => {
+            encodes += 1;
+
+            return value;
+          },
+        })
+      )
+    );
+
+    const TreeSchema: Schema.Codec<Tree, unknown> = Schema.Union([
+      Leaf,
+      Schema.Struct({
+        child: Schema.suspend(() => TreeSchema),
+        owner: LabeledAccount,
+      }),
+    ]);
+
+    let tree: Tree = "leaf";
+
+    const depth = 8;
+
+    for (let level = 0; level < depth; level += 1) {
+      tree = { child: tree, owner: labeledAccount };
+    }
+
+    const registry = createContractHydrationRegistry(
+      RpcGroup.make(Rpc.make("read", { success: TreeSchema }))
+    );
+
+    expect(
+      yield* restoreQueries(registry, [[rpcKey("read"), tree]])
+    ).toStrictEqual([tree]);
+    expect(encodes).toBeLessThanOrEqual(depth + 1);
   })
 );
 
