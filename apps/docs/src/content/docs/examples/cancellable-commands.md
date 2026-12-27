@@ -46,6 +46,9 @@ const start = useMutation(
     onMutate: async () => {
       await rpcQuery.commands.reserve.call({ input });
       setReserved(true);
+      if (queryClient.getQueryState(statusKey)?.status === "error") {
+        void queryClient.resetQueries({ queryKey: statusKey, exact: true });
+      }
     },
     onSettled: reconcile,
   })
@@ -81,7 +84,7 @@ start.mutate(input);
 cancel.mutate(input);
 ```
 
-Disable Start while it is pending or once the server accepts the command. If Start fails or the response is uncertain, reuse the same ID while the server still retains the record. Disable Cancel until `reserved` is true, during cancellation, and after terminal status. See the [complete panel](https://github.com/ueberBrot/effect-api-query/blob/main/examples/vite-react/src/components/sections/commands-section.tsx).
+Disable Start while it is pending or once the server accepts the command. If Start fails or the response is uncertain, reuse the same ID while the server still retains the record. A new reservation resets a failed status query, so polling starts again. Disable Cancel until `reserved` is true, during cancellation, and after terminal status. See the [complete panel](https://github.com/ueberBrot/effect-api-query/blob/main/examples/vite-react/src/components/sections/commands-section.tsx).
 
 The cancel handler signals the worker and waits for it to stop. Both mutations reconcile the active status query in `onSettled` while automatic status recovery is available. If reconciliation joins an in-flight request and that request only reports the reservation, read status again after the mutation response. Poll while the command runs or status is unresolved. Stop at terminal status, a missing operation, or when Start has settled and only the reservation remains.
 
