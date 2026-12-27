@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 
 import {
   enableDemoWrites,
+  everyBrowser,
   isHttpRequest,
   prepareExampleApplication,
   startExampleTest as test,
@@ -42,57 +43,59 @@ const expectRequestAbortedOnDeparture = async (
   expect(failed.failure()?.errorText).toMatch(/abort|cancel/iu);
 };
 
-test("restored Start app can fetch and still disposes on permanent departure", async ({
-  exampleUrl,
-  page,
-}) => {
-  await prepareExampleApplication(page, exampleUrl);
-  await page.getByRole("button", { name: "Read cached directory" }).click();
-  await expect(page.getByText("Cached directory: 12 users")).toBeVisible();
-  await simulateBackForwardCacheRestore(page);
-  await page.getByRole("button", { name: "Load next 4 users" }).click();
-  await expect(page.getByText("8 of 12 loaded")).toBeVisible();
+test(
+  "restored Start app can fetch and still disposes on permanent departure",
+  { tag: everyBrowser },
+  async ({ exampleUrl, page }) => {
+    await prepareExampleApplication(page, exampleUrl);
+    await page.getByRole("button", { name: "Read cached directory" }).click();
+    await expect(page.getByText("Cached directory: 12 users")).toBeVisible();
+    await simulateBackForwardCacheRestore(page);
+    await page.getByRole("button", { name: "Load next 4 users" }).click();
+    await expect(page.getByText("8 of 12 loaded")).toBeVisible();
 
-  await page.getByRole("link", { name: "Diagnostics", exact: true }).click();
+    await page.getByRole("link", { name: "Diagnostics", exact: true }).click();
 
-  const started = page.waitForRequest((request) =>
-    recordsRpc(request.postData(), "diagnostics.slow")
-  );
+    const started = page.waitForRequest((request) =>
+      recordsRpc(request.postData(), "diagnostics.slow")
+    );
 
-  await page.getByRole("button", { name: "Start slow query" }).click();
-  const request = await started;
-  await expect(page.getByText("Ready to cancel")).toBeVisible();
-  await expectRequestAbortedOnDeparture(page, request);
-});
+    await page.getByRole("button", { name: "Start slow query" }).click();
+    const request = await started;
+    await expect(page.getByText("Ready to cancel")).toBeVisible();
+    await expectRequestAbortedOnDeparture(page, request);
+  }
+);
 
-test("restored workflows can stream and still dispose on permanent departure", async ({
-  exampleUrl,
-  page,
-}) => {
-  await page.goto(`${exampleUrl}/workflows?example=streams`);
-  const start = page.getByRole("button", { name: "Start streams" });
-  await start.click();
-  await expect(
-    page.getByText("Latest update: 8", { exact: true })
-  ).toBeVisible();
-  await expect(page.getByText("Streams idle", { exact: true })).toBeVisible();
-  await simulateBackForwardCacheRestore(page);
+test(
+  "restored workflows can stream and still dispose on permanent departure",
+  { tag: everyBrowser },
+  async ({ exampleUrl, page }) => {
+    await page.goto(`${exampleUrl}/workflows?example=streams`);
+    const start = page.getByRole("button", { name: "Start streams" });
+    await start.click();
+    await expect(
+      page.getByText("Latest update: 8", { exact: true })
+    ).toBeVisible();
+    await expect(page.getByText("Streams idle", { exact: true })).toBeVisible();
+    await simulateBackForwardCacheRestore(page);
 
-  await page.getByLabel("HTTP stream format").selectOption("ndjson");
-  await start.click();
-  await expect(
-    page.getByText("Latest update: 8", { exact: true })
-  ).toBeVisible();
-  await expect(page.getByText("Streams idle", { exact: true })).toBeVisible();
+    await page.getByLabel("HTTP stream format").selectOption("ndjson");
+    await start.click();
+    await expect(
+      page.getByText("Latest update: 8", { exact: true })
+    ).toBeVisible();
+    await expect(page.getByText("Streams idle", { exact: true })).toBeVisible();
 
-  const started = page.waitForRequest((request) =>
-    isHttpRequest(request, "GET", "/workflows/ndjson")
-  );
+    const started = page.waitForRequest((request) =>
+      isHttpRequest(request, "GET", "/workflows/ndjson")
+    );
 
-  await start.click();
-  const request = await started;
-  await expectRequestAbortedOnDeparture(page, request);
-});
+    await start.click();
+    const request = await started;
+    await expectRequestAbortedOnDeparture(page, request);
+  }
+);
 
 test("deleting the featured user updates cached navigation and a document reload", async ({
   exampleUrl,
@@ -222,54 +225,58 @@ test.describe("TanStack Start application", () => {
     await prepareExampleApplication(page, exampleUrl);
   });
 
-  test("server-renders and hydrates without a duplicate successful query", async ({
-    browser,
-    exampleUrl,
-    page,
-  }) => {
-    const serverRenderedContext = await browser.newContext({
-      javaScriptEnabled: false,
-    });
+  test(
+    "server-renders and hydrates without a duplicate successful query",
+    { tag: everyBrowser },
+    async ({ browser, exampleUrl, page }) => {
+      const serverRenderedContext = await browser.newContext({
+        javaScriptEnabled: false,
+      });
 
-    try {
-      const serverRenderedPage = await serverRenderedContext.newPage();
-      const serverRenderedResponse = await serverRenderedPage.goto(exampleUrl);
+      try {
+        const serverRenderedPage = await serverRenderedContext.newPage();
 
-      expect(serverRenderedResponse?.ok()).toBe(true);
-      await expect(
-        serverRenderedPage.getByText("Ada Lovelace", { exact: true })
-      ).toBeVisible();
-      await expect(
-        serverRenderedPage.getByText("Edsger Dijkstra", { exact: true })
-      ).toBeVisible();
-      await expect(
-        serverRenderedPage.getByText("Connection opened", { exact: true })
-      ).toBeVisible();
-      await expect(
-        serverRenderedPage.getByText("Current state: Connection opened")
-      ).toBeVisible();
-    } finally {
-      await serverRenderedContext.close();
-    }
+        const serverRenderedResponse =
+          await serverRenderedPage.goto(exampleUrl);
 
-    let browserListRequests = 0;
-    page.on("request", (request) => {
-      if (recordsRpc(request.postData(), "users.list")) {
-        browserListRequests += 1;
+        expect(serverRenderedResponse?.ok()).toBe(true);
+        await expect(
+          serverRenderedPage.getByText("Ada Lovelace", { exact: true })
+        ).toBeVisible();
+        await expect(
+          serverRenderedPage.getByText("Edsger Dijkstra", { exact: true })
+        ).toBeVisible();
+        await expect(
+          serverRenderedPage.getByText("Connection opened", { exact: true })
+        ).toBeVisible();
+        await expect(
+          serverRenderedPage.getByText("Current state: Connection opened")
+        ).toBeVisible();
+      } finally {
+        await serverRenderedContext.close();
       }
-    });
 
-    const response = await page.reload();
+      let browserListRequests = 0;
+      page.on("request", (request) => {
+        if (recordsRpc(request.postData(), "users.list")) {
+          browserListRequests += 1;
+        }
+      });
 
-    expect(response?.ok()).toBe(true);
-    await expect(page.getByText("Ada Lovelace", { exact: true })).toBeVisible();
-    await expect(
-      page.getByText("Edsger Dijkstra", { exact: true })
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Read cached directory" }).click();
-    await expect(page.getByText("Cached directory: 12 users")).toBeVisible();
-    expect(browserListRequests).toBe(0);
-  });
+      const response = await page.reload();
+
+      expect(response?.ok()).toBe(true);
+      await expect(
+        page.getByText("Ada Lovelace", { exact: true })
+      ).toBeVisible();
+      await expect(
+        page.getByText("Edsger Dijkstra", { exact: true })
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Read cached directory" }).click();
+      await expect(page.getByText("Cached directory: 12 users")).toBeVisible();
+      expect(browserListRequests).toBe(0);
+    }
+  );
 
   test("hydrates stream snapshots and refetches their remaining values", async ({
     page,
