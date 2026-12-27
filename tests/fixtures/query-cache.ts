@@ -1,9 +1,15 @@
 import { QueryClient } from "@tanstack/query-core";
-import type { QueryClientConfig } from "@tanstack/query-core";
+import type {
+  QueryClientConfig,
+  QueryFunction,
+  QueryKey,
+} from "@tanstack/query-core";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import { expect, vi } from "vite-plus/test";
+
+import { captureFailure } from "./async";
 
 export const makeQueryClient = (config?: QueryClientConfig) =>
   Effect.acquireRelease(
@@ -13,6 +19,31 @@ export const makeQueryClient = (config?: QueryClientConfig) =>
         queryClient.clear();
       })
   );
+
+export const observeExecution = async (
+  queryClient: QueryClient,
+  options: {
+    readonly queryKey: QueryKey;
+    readonly queryFn: QueryFunction;
+  }
+) => {
+  let execution: Promise<unknown> | undefined;
+
+  void captureFailure(
+    queryClient.query({
+      queryKey: options.queryKey,
+      retry: false,
+      queryFn: async (context) => {
+        const running = Promise.resolve(options.queryFn(context));
+        execution = captureFailure(running);
+
+        return await running;
+      },
+    })
+  );
+
+  return await execution;
+};
 
 export const waitForQueryState = Effect.fnUntraced(function* waitForQueryState(
   queryClient: QueryClient,

@@ -24,7 +24,7 @@ See [queries](/effect-api-query/guides/queries/) for a read example.
 
 Pass ordinary options to native query, Suspense, or prefetch hooks, or to QueryClient. `select` changes the consumer's data, while the key retains the full cached type. Callbacks infer result, error, and input types. The type of `initialData` determines the native hook overload.
 
-The builder supplies the key and function and removes `input`. Set hashing through QueryClient defaults and keep it stable. Per-call hash overrides and conflicting stream identities throw `EffectHttpApiQueryConfigError` with code `UnsupportedQueryHash`.
+The builder supplies the key and function and removes `input`. Set hashing through QueryClient defaults and keep it stable. Per-call hash overrides, and stream refetches of an entry with an older hash, throw `EffectHttpApiQueryConfigError` with code `UnsupportedQueryHash`.
 
 Pass a complete request or `input: skipToken`. Skipping preserves other options, returns the exact sentinel as `queryFn`, and uses the operation prefix. It encodes and sends no request. Native skipped hook data can be undefined even when initial data exists.
 
@@ -80,7 +80,7 @@ Pass native options, decoded input if required, and these stream controls.
 
 The query caches a readonly array in emission order. It preserves `undefined` elements and decoded header wrappers. An empty stream can succeed. Acquisition and consumption failures produce `EffectHttpApiQueryError` with operation `streamed`. Its Cause retains HTTP, Schema, and ready-client failures. SSE can also report declared failures, `Sse.Retry`, and `Sse.SseError`. NDJSON framing and decoding follow the client's error channel.
 
-The runner supplies stream services and receives the query abort signal. Cancellation closes the iterator and follows native cache reversion.
+The runner supplies stream services and receives the query abort signal. Cancellation interrupts the stream and follows native cache reversion.
 
 The first event publishes immediately. Later events publish by batch. Completion or failure flushes pending values, except that `replace` publishes only on success. Cancellation discards pending values. Set a deadline if a quiet stream must publish a partial batch. Invalid size or deadline throws `RangeError` before execution, even for skipped input. The builder strips the controls from native options.
 

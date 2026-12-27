@@ -176,12 +176,19 @@ describe("Start request-local execution", () => {
     });
 
     try {
-      const capture = application.captureSnapshot(
-        application.queryClient,
+      const { queryFn, ...options } =
         application.rpcQuery.diagnostics.stream.streamedOptions({
           maxChunks: "unbounded",
-        })
-      );
+        });
+
+      const capture = application.captureSnapshot(application.queryClient, {
+        ...options,
+        queryFn: async (context) => {
+          await Promise.resolve();
+
+          return await queryFn(context);
+        },
+      });
 
       const failure = (async () => {
         try {
@@ -202,6 +209,28 @@ describe("Start request-local execution", () => {
       expect(application.queryClient.getQueryCache().hasListeners()).toBe(
         false
       );
+      expect(application.queryClient.getQueryCache().getAll()).toHaveLength(0);
+    } finally {
+      await application.dispose();
+    }
+  });
+
+  it("interrupts an open stream when the request is disposed", async () => {
+    await using host = await startScoped(makeExampleHost());
+    const application = await startServerApplication({ host });
+
+    const options = application.rpcQuery.diagnostics.stream.streamedOptions({
+      maxChunks: "unbounded",
+    });
+
+    try {
+      const pending = application.queryClient.query(options);
+
+      await expect
+        .poll(() => application.queryClient.getQueryData(options.queryKey))
+        .toHaveLength(1);
+      await application.dispose();
+      await expect(pending).resolves.toHaveLength(1);
       expect(application.queryClient.getQueryCache().getAll()).toHaveLength(0);
     } finally {
       await application.dispose();

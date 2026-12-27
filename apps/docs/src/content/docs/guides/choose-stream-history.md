@@ -89,7 +89,7 @@ Use `liveOptions({ coalesceMs: 50 })` when each emission contains complete state
 
 Each fetch publishes the first value immediately. The next value starts a timer. New arrivals replace the pending value without extending the deadline. The timer publishes the latest pending value even if the next pull is blocked. The event loop can delay the timer. Completion or failure publishes the pending value before settling. Empty completion still fails. Successful `undefined` becomes `null`.
 
-A refetch starts a new cycle. Cancellation drops pending values, clears the timer, and closes the iterator. Native cache reversion still applies. Wait for [local cleanup](/effect-api-query/guides/cancellation/#release-resources-after-local-cleanup) before releasing shared resources.
+A refetch starts a new cycle. Cancellation drops pending values, clears the timer, and interrupts the stream. Native cache reversion still applies. Wait for [local cleanup](/effect-api-query/guides/cancellation/#release-resources-after-local-cleanup) before releasing shared resources.
 
 Set a default with `configureUtils(leaf, { live: { coalesceMs: 50 } })`. Omit the local setting to inherit it. Pass `coalesceMs: undefined` to clear it. For exact access, reuse `queryKey` or pass the same policy to `liveKey({ input, coalesceMs: 50 })`. If the operation takes no input, use `liveKey({ coalesceMs: 50 })`. Explicit deadlines have distinct keys. For HTTP SSE, also pass the same local `sseOptions`.
 

@@ -16,10 +16,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { createTrace } from "vitest-spock";
 
 import { createRpcQueryUtils } from "#effect-api-query";
-import {
-  streamLiveSnapshots,
-  streamPublicationBatches,
-} from "#effect-api-query/core/stream-publication";
+import { publishStream } from "#effect-api-query/core/stream-publication";
 
 import { captureFailure, dieDefect, gate } from "../fixtures/async";
 import { serveRpc } from "../fixtures/in-process-server";
@@ -88,22 +85,20 @@ describe("specs in spec/", () => {
           )
         );
 
-        const publications =
-          model === "coalesced"
-            ? streamLiveSnapshots(source, 50).pipe(
-                Stream.map((value) => [value])
-              )
-            : streamPublicationBatches(source, model === "batches" ? 2 : 4, 50);
+        const sizes = {
+          batches: 2,
+          wide_batches: 4,
+          coalesced: "latest",
+        } as const;
 
-        const consumer = yield* publications.pipe(
-          Stream.runForEach((batch) =>
-            Effect.sync(() => {
-              published.push(batch);
-              trace.step("publish", { published: [...published] });
-            })
-          ),
-          Effect.forkChild
-        );
+        const consumer = yield* publishStream(
+          source,
+          { size: sizes[model], maxWaitMs: 50 },
+          (values) => {
+            published.push(values);
+            trace.step("publish", { published: [...published] });
+          }
+        ).pipe(Effect.forkChild);
 
         for (const step of steps) {
           if (step === "wait") {

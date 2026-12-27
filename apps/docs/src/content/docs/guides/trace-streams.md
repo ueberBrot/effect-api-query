@@ -98,7 +98,7 @@ The span records the declared API and endpoint, receipt, and cleanup. Keep emitt
 
 ## Pass the transformation to the tree
 
-In `trace-feed.ts`, pass the transformation as `transformResponse`. The snapshot helper captures one live value, closes the iterator, and waits for cleanup. Then `await using` disposes of the tree, which exports the remaining spans.
+In `trace-feed.ts`, pass the transformation as `transformResponse`. The snapshot helper captures one live value, interrupts the stream, and waits for cleanup. Then `await using` disposes of the tree, which exports the remaining spans.
 
 ```ts
 const captureTracedFeed = async (baseUrl: string, signal: AbortSignal) => {

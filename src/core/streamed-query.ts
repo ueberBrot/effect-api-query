@@ -1,34 +1,27 @@
-import type { QueryFunctionContext } from "@tanstack/query-core";
+import type { QueryFunction, QueryFunctionContext } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Predicate from "effect/Predicate";
-import * as Pull from "effect/Pull";
-import * as Result from "effect/Result";
-import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import type { RuntimeOptions } from "./configure";
 import { markFetched } from "./decoded-sharing";
+import { linkRunner } from "./linked-abort";
 import type {
   OperationErrors,
   StreamingOperation,
   StreamPreparation,
   StreamQueryOperation,
 } from "./operation";
-import { validateStreamHash } from "./stream-hash-index";
-import {
-  streamLiveSnapshots,
-  streamPublicationBatches,
-} from "./stream-publication";
-import { closeScopeOnPullEnd } from "./stream-pull";
+import { publishStream } from "./stream-publication";
 import { maxTimerDelayMs } from "./timer";
 import type { JsonValue, RunPromiseExit, StreamRefetchMode } from "./types";
 
 type StreamQueryPolicy =
   | {
       readonly _tag: "Accumulated";
-      readonly maxChunks: number | undefined;
+      readonly maxChunks: number;
       readonly refetchMode: StreamRefetchMode;
       readonly publicationBatchSize: number;
       readonly publicationMaxWaitMs: number | undefined;
@@ -142,7 +135,7 @@ const prepareAccumulatedPolicy = (
   return {
     policy: {
       _tag: "Accumulated",
-      maxChunks: maxChunks === "unbounded" ? undefined : maxChunks,
+      maxChunks: maxChunks === "unbounded" ? Infinity : maxChunks,
       refetchMode,
       publicationBatchSize,
       publicationMaxWaitMs,
@@ -162,246 +155,122 @@ const prepareAccumulatedPolicy = (
   };
 };
 
-interface MakeStreamQueryOptions {
+interface MakeStreamQueryOptions<E, R> {
   readonly policy: StreamQueryPolicy;
   readonly operation: StreamQueryOperation;
-  readonly source: Stream.Stream<unknown, unknown, unknown>;
+  readonly source: Stream.Stream<unknown, E, R>;
   readonly errors: OperationErrors;
-  readonly runPromiseExit: RunPromiseExit<unknown>;
+  readonly runPromiseExit: RunPromiseExit<R>;
 }
 
-const consumeQueryStream = async <A, Data>(
-  context: QueryFunctionContext,
-  stream: AsyncIterable<A>,
-  initialValue: Data,
-  reducer: (previous: Data, value: A) => Data
-): Promise<Data> => {
-  const { client, queryKey, signal } = context;
+type Write<Data> = (update: (previous: Data | undefined) => Data) => void;
 
-  for await (const value of stream) {
-    if (signal.aborted) {
-      break;
-    }
-
-    client.setQueryData<Data>(queryKey, (previous) =>
-      // oxlint-disable-next-line typescript/prefer-nullish-coalescing
-      reducer(previous === undefined ? initialValue : previous, value)
-    );
-  }
-
-  const data = client.getQueryData<Data>(queryKey);
-
-  // oxlint-disable-next-line typescript/prefer-nullish-coalescing
-  return data === undefined ? initialValue : data;
-};
-
-const consumeReplacement = async <A>(
-  { client, queryKey, signal }: QueryFunctionContext,
-  batches: AsyncIterable<readonly A[]>,
-  maxChunks: number | undefined
-): Promise<A[]> => {
-  const history: A[] = [];
-  let start = 0;
-
-  for await (const batch of batches) {
-    if (signal.aborted) {
-      break;
-    }
-
-    for (const value of batch) {
-      if (maxChunks === undefined || history.length < maxChunks) {
-        history.push(value);
-      } else {
-        history[start] = value;
-        start = (start + 1) % maxChunks;
-      }
-    }
-  }
-
-  if (!signal.aborted) {
-    client.setQueryData<A[]>(
-      queryKey,
-      start === 0
-        ? history
-        : [...history.slice(start), ...history.slice(0, start)]
-    );
-  }
-
-  return client.getQueryData<A[]>(queryKey) ?? [];
-};
-
-const streamQueryIterable = <A>(
-  source: AsyncIterable<A>,
-  signal: AbortSignal,
-  onEmpty?: () => Error
-): AsyncIterable<A> => ({
-  [Symbol.asyncIterator]() {
-    const iterator = source[Symbol.asyncIterator]();
-    let closePromise: Promise<IteratorResult<A>> | undefined;
-    let emitted = false;
-
-    const detach = () => {
-      signal.removeEventListener("abort", onAbort);
-    };
-
-    const close = async () => {
-      closePromise ??= (async () => {
-        try {
-          return (
-            (await iterator.return?.()) ?? { done: true, value: undefined }
-          );
-        } finally {
-          detach();
-        }
-      })();
-
-      return await closePromise;
-    };
-
-    const onAbort = () => {
-      void Promise.resolve().then(close).catch(detach);
-    };
-
-    signal.addEventListener("abort", onAbort, { once: true });
-
-    return {
-      async next() {
-        let result: IteratorResult<A>;
-
-        if (signal.aborted) {
-          result = await close();
-        } else {
-          try {
-            result = await iterator.next();
-          } catch (error) {
-            detach();
-            throw error;
-          }
-        }
-
-        if (result.done === true) {
-          detach();
-
-          if (!emitted && !signal.aborted && onEmpty !== undefined) {
-            throw onEmpty();
-          }
-        } else {
-          emitted = true;
-        }
-
-        return result;
-      },
-      return: close,
-    };
-  },
-});
-
-const makeStreamQuery = ({
+const makeStreamQuery = <E, R>({
   policy,
   operation,
   source,
   errors,
   runPromiseExit,
-}: MakeStreamQueryOptions) => {
-  const executionError = (cause: Cause.Cause<unknown>) =>
-    errors.execution(operation, cause);
+}: MakeStreamQueryOptions<E, R>): QueryFunction => {
+  const openQuery = ({ client, queryKey, signal }: QueryFunctionContext) => {
+    signal.throwIfAborted();
 
-  const validateHash = (context: QueryFunctionContext) =>
-    validateStreamHash(context, () =>
-      errors.config(
+    const { queryHash } = client.defaultQueryOptions({ queryKey });
+    const query = client.getQueryCache().get(queryHash);
+
+    if (
+      query?.queryKey !== queryKey ||
+      query.state.fetchStatus !== "fetching"
+    ) {
+      throw errors.config(
         "UnsupportedQueryHash",
-        "Stream queries require consistent QueryClient hashing"
-      )
-    );
-
-  const guardedStream = (signal: AbortSignal) =>
-    Stream.unwrap(
-      Effect.gen(function* consumeStream() {
-        const scope = yield* Scope.make();
-        yield* Effect.addFinalizer((exit) =>
-          Scope.close(scope, exit).pipe(
-            Effect.catchCause((cause) => Effect.die(executionError(cause)))
-          )
-        );
-        // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-        const pull = yield* Stream.toPull(source).pipe(Scope.provide(scope));
-
-        return Stream.fromPull(
-          Effect.succeed(
-            Effect.uninterruptibleMask((restore) =>
-              // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-              closeScopeOnPullEnd(scope, restore(pull)).pipe(
-                Effect.catchCause((cause) => {
-                  const completion = Pull.filterDone(cause);
-
-                  if (
-                    Result.isFailure(completion) &&
-                    (!signal.aborted ||
-                      !Cause.hasInterruptsOnly(completion.failure))
-                  ) {
-                    return Effect.fail(executionError(completion.failure));
-                  }
-
-                  // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-                  return Effect.failCause(cause);
-                })
-              )
-            )
-          )
-        );
-      })
-    );
-
-  const openStream = async <A>(
-    stream: Stream.Stream<A, unknown, unknown>,
-    signal: AbortSignal,
-    onEmpty?: () => Error
-  ) => {
-    // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-    const exit = await runPromiseExit(Stream.toAsyncIterableEffect(stream), {
-      signal,
-    });
-
-    if (Exit.isFailure(exit)) {
-      throw executionError(exit.cause);
+        "Stream queries must run through QueryClient with consistent hashing"
+      );
     }
 
-    return streamQueryIterable(exit.value, signal, onEmpty);
+    return query;
+  };
+
+  const run = async <Data>(
+    { client, queryKey, signal }: QueryFunctionContext,
+    publication: (write: Write<Data>) => Effect.Effect<void, E, R>
+  ) => {
+    const failedWrite = new AbortController();
+
+    const write: Write<Data> = (update) => {
+      if (signal.aborted || failedWrite.signal.aborted) {
+        return;
+      }
+
+      try {
+        client.setQueryData<Data>(queryKey, update);
+      } catch (error) {
+        failedWrite.abort(error);
+      }
+    };
+
+    const exit = await linkRunner(runPromiseExit, failedWrite.signal)(
+      publication(write),
+      { signal }
+    );
+
+    failedWrite.signal.throwIfAborted();
+
+    if (
+      Exit.isFailure(exit) &&
+      !(signal.aborted && Cause.hasInterruptsOnly(exit.cause))
+    ) {
+      throw errors.execution(operation, exit.cause);
+    }
   };
 
   if (policy._tag === "Live") {
-    return async (context: QueryFunctionContext) => {
-      const query = validateHash(context);
+    const { coalesceMs } = policy;
 
-      return await consumeQueryStream(
-        context,
-        await openStream(
-          streamLiveSnapshots(guardedStream(context.signal), policy.coalesceMs),
-          context.signal,
-          errors.emptyStream
-        ),
-        null,
-        // oxlint-disable-next-line anti-slop/no-unknown-parameters
-        (_latest: unknown, value: unknown) => {
-          if (query !== undefined && query.state.fetchFailureCount > 0) {
-            query.setState({ fetchFailureCount: 0, fetchFailureReason: null });
+    return async (context) => {
+      const query = openQuery(context);
+      let emitted = false;
+
+      await run<unknown>(context, (write) =>
+        publishStream(
+          source,
+          {
+            size: coalesceMs === undefined ? 1 : "latest",
+            maxWaitMs: coalesceMs,
+          },
+          ([value]) => {
+            emitted = true;
+            write(() => {
+              if (query.state.fetchFailureCount > 0) {
+                query.setState({
+                  fetchFailureCount: 0,
+                  fetchFailureReason: null,
+                });
+              }
+
+              return value === undefined ? null : markFetched(context, value);
+            });
           }
-
-          return value === undefined ? null : markFetched(context, value);
-        }
+        )
       );
+
+      if (!emitted && !context.signal.aborted) {
+        throw errors.emptyStream();
+      }
+
+      return query.state.data;
     };
   }
 
   const { maxChunks, refetchMode, publicationBatchSize, publicationMaxWaitMs } =
     policy;
 
-  return async (context: QueryFunctionContext) => {
-    const query = validateHash(context);
-    const isRefetch = query?.isFetched() === true;
-    const reset = refetchMode === "reset" && isRefetch;
+  return async (context) => {
+    const query = openQuery(context);
+    const isRefetch = query.isFetched();
+    let restarting = isRefetch && refetchMode === "reset";
 
-    if (reset && !context.signal.aborted) {
+    if (restarting) {
       query.setState({
         data: undefined,
         dataUpdateCount: 0,
@@ -418,54 +287,30 @@ const makeStreamQuery = ({
       });
     }
 
-    const batches = await openStream(
-      streamPublicationBatches(
-        guardedStream(context.signal),
-        publicationBatchSize,
-        publicationMaxWaitMs
-      ),
-      context.signal
+    await run<readonly unknown[]>(context, (write) =>
+      isRefetch && refetchMode === "replace"
+        ? Stream.runCollect(Stream.takeRight(source, maxChunks)).pipe(
+            Effect.flatMap((values) =>
+              Effect.sync(() => {
+                write(() => values);
+              })
+            )
+          )
+        : publishStream(
+            source,
+            { size: publicationBatchSize, maxWaitMs: publicationMaxWaitMs },
+            (values) => {
+              write((previous = []) => {
+                const history = restarting ? [] : previous;
+                restarting = false;
+
+                return [...history, ...values].slice(-maxChunks);
+              });
+            }
+          )
     );
 
-    if (isRefetch && refetchMode === "replace") {
-      return await consumeReplacement(context, batches, maxChunks);
-    }
-
-    let emitted = false;
-    const initialValue: unknown[] = [];
-
-    const result = await consumeQueryStream(
-      context,
-      batches,
-      initialValue,
-      (values: unknown[], batch: readonly unknown[]) => {
-        const history = reset && !emitted ? [] : values;
-        emitted = true;
-
-        if (maxChunks === undefined) {
-          return [...history, ...batch];
-        }
-
-        const start = Math.max(0, history.length + batch.length - maxChunks);
-        // oxlint-disable-next-line unicorn/no-new-array
-        const next = new Array<unknown>(history.length + batch.length - start);
-
-        for (
-          let index = start;
-          index < history.length + batch.length;
-          index += 1
-        ) {
-          next[index - start] =
-            index < history.length
-              ? history[index]
-              : batch[index - history.length];
-        }
-
-        return next;
-      }
-    );
-
-    return reset && !emitted ? [] : result;
+    return restarting ? [] : (query.state.data ?? []);
   };
 };
 
