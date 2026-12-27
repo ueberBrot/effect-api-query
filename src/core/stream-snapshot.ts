@@ -8,9 +8,11 @@ import type {
   QueryFunctionContext,
   QueryKey,
 } from "@tanstack/query-core";
+import * as Cause from "effect/Cause";
 import * as Function from "effect/Function";
 import * as Predicate from "effect/Predicate";
 
+import { getExecutionCause } from "./declared-error";
 import { maxTimerDelayMs } from "./timer";
 
 export interface StreamSnapshotOptions {
@@ -73,7 +75,7 @@ export const fetchStreamSnapshot = async <
 >(
   queryClient: QueryClient,
   options: StreamSnapshotQueryOptions<TQueryFnData, TError, TData, TQueryKey>,
-  { mode = "fresh", signal, timeoutMs = 10_000 }: StreamSnapshotOptions = {}
+  { mode, signal, timeoutMs = 10_000 }: StreamSnapshotOptions = {}
 ): Promise<TData> => {
   signal?.throwIfAborted();
   validateSnapshotControls(options, timeoutMs);
@@ -116,12 +118,13 @@ export const fetchStreamSnapshot = async <
 
   assertIdle(existing);
   existing?.invalidate();
-  signal?.throwIfAborted();
 
   const query = cache.build<TQueryFnData, TError, TQueryFnData, TQueryKey>(
     queryClient,
     { ...options, queryHash, initialDataUpdatedAt: 0 }
   );
+
+  signal?.throwIfAborted();
 
   const current = cache.get<TQueryFnData, TError, TQueryFnData, TQueryKey>(
     queryHash
@@ -133,11 +136,11 @@ export const fetchStreamSnapshot = async <
     throw new Error("Stream snapshots require a query that stays cached");
   }
 
-  const updatesBefore = query.state.dataUpdateCount;
+  const before = query.state;
+  let updatesBefore = before.dataUpdateCount;
   let ownPromise: Promise<TQueryFnData> | undefined;
   let ownSignal: AbortSignal | undefined;
   let closed = false;
-  let released = false;
   let captured: Promise<TData> | undefined;
   let failure: { readonly error: unknown } | undefined;
   let cancellation: Promise<void> | undefined;
@@ -158,21 +161,7 @@ export const fetchStreamSnapshot = async <
    * The snapshot owns one fetch of one query, until that fetch ends or the application cancels,
    * replaces, or removes it. A later fetch belongs to the application.
    */
-  const owns = () =>
-    !released && (ownPromise === undefined || query.promise === ownPromise);
-
-  const release = () => {
-    closed = true;
-    released = true;
-
-    if (query.options.queryFn === capture) {
-      query.options = {
-        ...query.options,
-        queryFn: options.queryFn,
-        ...(persister !== undefined && { persister }),
-      };
-    }
-  };
+  const owns = () => ownPromise === undefined || query.promise === ownPromise;
 
   const capturePublication = () => {
     captured ??= readCached();
@@ -180,22 +169,28 @@ export const fetchStreamSnapshot = async <
     decide();
   };
 
-  /** An earlier cache listener can replace the fetch before this one hears of its publication. */
+  /** An earlier cache listener can end the fetch before this one hears of its publication. */
   const onCancelled = () => {
-    if (!released && query.state.dataUpdateCount > updatesBefore) {
+    const { data, dataUpdateCount, isInvalidated } = query.state;
+
+    const reverted =
+      isInvalidated &&
+      data === before.data &&
+      dataUpdateCount === before.dataUpdateCount;
+
+    if (dataUpdateCount > updatesBefore && !reverted) {
       capturePublication();
     }
 
-    release();
     abandon(new CancelledError({ revert: true }));
   };
 
-  const watchCancellation = async (fetch: typeof ownPromise) => {
+  const watchPausedFetch = async () => {
     try {
-      await fetch;
+      await ownPromise;
     } catch (error) {
       if (error instanceof CancelledError) {
-        onCancelled();
+        abandon(error);
       }
     }
   };
@@ -203,6 +198,7 @@ export const fetchStreamSnapshot = async <
   const adopt = (candidate: AbortSignal): boolean => {
     if (ownSignal === undefined && owns()) {
       ownSignal = candidate;
+      ownPromise = query.promise;
       candidate.addEventListener("abort", onCancelled, { once: true });
     }
 
@@ -214,12 +210,17 @@ export const fetchStreamSnapshot = async <
       throw new CancelledError({ revert: true });
     }
 
-    failure = undefined;
-
     try {
       return await options.queryFn(context);
     } catch (error) {
-      if (error !== context.signal.reason) {
+      const cause = getExecutionCause(error);
+
+      const interrupted =
+        error === context.signal.reason ||
+        (error instanceof Error && error.name === "AbortError") ||
+        (cause !== undefined && Cause.hasInterruptsOnly(cause));
+
+      if (context.signal.aborted && !interrupted) {
         failure = { error };
       }
 
@@ -244,8 +245,6 @@ export const fetchStreamSnapshot = async <
         return await persister(options.queryFn, context, persisted);
       }
 
-      failure = undefined;
-
       return await persister(
         async (own) =>
           await track({
@@ -258,21 +257,25 @@ export const fetchStreamSnapshot = async <
     });
 
   const stop = cache.subscribe((event) => {
-    if (event.type !== "updated" || event.query !== query || !owns()) {
+    if (
+      event.type !== "updated" ||
+      event.query !== query ||
+      query.state.fetchStatus === "idle" ||
+      !owns()
+    ) {
       return;
     }
 
-    const { type } = event.action;
+    const { dataUpdateCount } = query.state;
 
-    if (type === "success" && query.state.fetchStatus !== "idle") {
+    if (event.action.type === "setState") {
+      updatesBefore = dataUpdateCount;
+    } else if (
+      event.action.type === "success" &&
+      dataUpdateCount > updatesBefore
+    ) {
       capturePublication();
       void cancel();
-    } else if (
-      type === "success" ||
-      type === "error" ||
-      (type === "fetch" && ownPromise !== undefined)
-    ) {
-      release();
     }
   });
 
@@ -309,8 +312,8 @@ export const fetchStreamSnapshot = async <
       ...(persist !== undefined && { persister: persist }),
     });
 
-    ownPromise = query.promise;
-    void watchCancellation(ownPromise);
+    ownPromise ??= query.promise;
+    void watchPausedFetch();
     await Promise.race([decision, fetching]);
     result = await (captured ?? fetching);
   } finally {
@@ -319,7 +322,6 @@ export const fetchStreamSnapshot = async <
     clearTimeout(timer);
     signal?.removeEventListener("abort", onAbort);
     await cancel();
-    release();
     abandoned.abort();
     ownSignal?.removeEventListener("abort", onCancelled);
     await Promise.allSettled(executions);

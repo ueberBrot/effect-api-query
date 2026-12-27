@@ -296,6 +296,9 @@ describe("stream snapshots", () => {
                 fetchStreamSnapshot(queryClient, options)
               ).rejects.toThrow("idle query without observers");
             });
+            expect(
+              queryClient.getQueryState(options.queryKey)?.isInvalidated
+            ).toBe(false);
 
             const observed = yield* Effect.promise(
               async () =>
@@ -570,7 +573,10 @@ describe("stream snapshots", () => {
     }
   });
 
-  test("settles when cancelled before the first streamed value", async () => {
+  test.each([
+    { name: "without data", seeded: false },
+    { name: "over cached data", seeded: true },
+  ])("settles when cancelled before a value $name", async ({ seeded }) => {
     const started = Deferred.makeUnsafe<boolean>();
     const finalized = Deferred.makeUnsafe<boolean>();
 
@@ -584,6 +590,11 @@ describe("stream snapshots", () => {
     }).watch.streamedOptions({ maxChunks: "unbounded" });
 
     const queryClient = new QueryClient();
+
+    if (seeded) {
+      queryClient.setQueryData(options.queryKey, [0]);
+    }
+
     const subscriptions = trackSnapshotSubscriptions(queryClient);
     const capture = subscriptions.capture();
 
@@ -610,16 +621,25 @@ describe("stream snapshots", () => {
     }
   });
 
-  test("handles an abort during its own invalidation", async () => {
+  test.each([
+    { name: "its own invalidation", seeded: true },
+    { name: "the creation of its query", seeded: false },
+  ])("handles an abort during $name", async ({ seeded }) => {
     const queryClient = new QueryClient();
     const queryKey = ["aborted-invalidation"];
     const controller = new AbortController();
     const reason = new Error("left the page");
     const unhandled = vi.fn<(error: Error) => void>();
-    queryClient.setQueryData(queryKey, 1);
+
+    if (seeded) {
+      queryClient.setQueryData(queryKey, 1);
+    }
 
     const stop = queryClient.getQueryCache().subscribe((event) => {
-      if (event.type === "updated" && event.action.type === "invalidate") {
+      if (
+        event.type === "added" ||
+        (event.type === "updated" && event.action.type === "invalidate")
+      ) {
         controller.abort(reason);
       }
     });
@@ -825,6 +845,128 @@ describe("stream snapshots", () => {
         })
     );
 
+    it.effect(
+      "refuses a query that a subscriber removes when it is added",
+      () =>
+        Effect.gen(function* removesOnAdded() {
+          const queryClient = yield* makeQueryClient();
+          const queryFn = vi.fn<() => number>(() => 1);
+
+          const stop = queryClient.getQueryCache().subscribe((event) => {
+            if (event.type === "added") {
+              queryClient.removeQueries({ queryKey });
+            }
+          });
+
+          yield* Effect.promise(async () => {
+            await expect(
+              fetchStreamSnapshot(queryClient, { queryKey, queryFn })
+            ).rejects.toThrow("a query that stays cached");
+          });
+          stop();
+          expect(queryFn).not.toHaveBeenCalled();
+        })
+    );
+
+    it.effect("returns the value although a subscriber cancels on it", () =>
+      Effect.gen(function* cancelsOnPublication() {
+        const queryClient = yield* makeQueryClient();
+
+        const rpc = yield* makeWatchUtils(
+          () => Stream.make(1).pipe(Stream.concat(Stream.never)),
+          ["cancelled-publication"]
+        );
+
+        const options = rpc.watch.liveOptions();
+        queryClient.setQueryData(options.queryKey, 0);
+
+        const stop = queryClient.getQueryCache().subscribe((event) => {
+          if (event.type === "updated" && event.action.type === "success") {
+            void queryClient.cancelQueries({ queryKey: options.queryKey });
+          }
+        });
+
+        yield* Effect.promise(async () => {
+          await expect(fetchStreamSnapshot(queryClient, options)).resolves.toBe(
+            1
+          );
+        });
+        stop();
+      })
+    );
+
+    describe.each([
+      { name: "failure", first: Stream.die(new Error("stream failed")) },
+      { name: "success", first: Stream.make(1) },
+    ])("a snapshot that a subscriber starts on a $name", ({ first }) => {
+      it.effect("returns its own value", () =>
+        Effect.gen(function* capturesAfterFetch() {
+          const queryClient = yield* makeQueryClient();
+          let runs = 0;
+
+          const rpc = yield* makeWatchUtils(
+            () =>
+              Stream.suspend(() => {
+                runs += 1;
+
+                return runs === 1
+                  ? first
+                  : Stream.make(runs).pipe(Stream.concat(Stream.never));
+              }),
+            ["nested-snapshot"]
+          );
+
+          const options = rpc.watch.liveOptions({ retry: false });
+          let snapshot: Promise<number> | undefined;
+
+          const stop = queryClient.getQueryCache().subscribe((event) => {
+            if (
+              event.type === "updated" &&
+              ["error", "success"].includes(event.action.type) &&
+              queryClient.isFetching() === 0
+            ) {
+              snapshot ??= fetchStreamSnapshot(queryClient, options);
+            }
+          });
+
+          yield* Effect.promise(async () => {
+            await queryClient.query(options).catch(noop);
+            await expect(snapshot).resolves.toBe(2);
+          });
+          stop();
+          expect(queryClient.isFetching()).toBe(0);
+        })
+      );
+    });
+
+    it.effect("ignores the publication of a refetch after its own fetch", () =>
+      Effect.gen(function* publishesAfterEnd() {
+        const queryClient = yield* makeQueryClient();
+        let refetched: Promise<number> | undefined;
+
+        const stop = queryClient.getQueryCache().subscribe((event) => {
+          if (event.type === "updated" && event.action.type === "success") {
+            refetched ??= queryClient.query({
+              queryKey,
+              queryFn: () => {
+                queryClient.setQueryData(queryKey, 9);
+
+                return 9;
+              },
+            });
+          }
+        });
+
+        yield* Effect.promise(async () => {
+          await expect(
+            fetchStreamSnapshot(queryClient, { queryKey, queryFn: () => 1 })
+          ).resolves.toBe(1);
+          await expect(refetched).resolves.toBe(9);
+        });
+        stop();
+      })
+    );
+
     it.effect("ignores data that a subscriber writes after a failure", () =>
       Effect.gen(function* writesAfterFailure() {
         const queryClient = yield* makeQueryClient();
@@ -956,6 +1098,30 @@ describe("stream snapshots", () => {
               attempts += 1;
 
               return attempts === 1 ? await run(context) : 8;
+            },
+          })
+        ).resolves.toBe(8);
+      });
+    })
+  );
+
+  it.effect("returns data that a persister falls back to", () =>
+    Effect.gen(function* fallsBack() {
+      const queryClient = yield* makeQueryClient();
+
+      yield* Effect.promise(async () => {
+        await expect(
+          fetchStreamSnapshot(queryClient, {
+            queryKey: ["fallback-persister"],
+            queryFn: (): number => {
+              throw new Error("offline");
+            },
+            persister: async (run, context) => {
+              try {
+                return await run(context);
+              } catch {
+                return 8;
+              }
             },
           })
         ).resolves.toBe(8);
