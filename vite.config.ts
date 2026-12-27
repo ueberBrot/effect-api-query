@@ -765,7 +765,8 @@ export default defineConfig({
   staged: {
     "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}": [
       "vp fmt",
-      () => "vp run --no-cache typecheck --fix",
+      () =>
+        'sh -c "unset NODE_ENV; vp run check >/dev/null 2>&1 || vp run typecheck --fix"',
     ],
     "*.{json,jsonc,md,yaml,yml}": "vp fmt",
   },

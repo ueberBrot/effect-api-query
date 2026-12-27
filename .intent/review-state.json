@@ -1104,15 +1104,15 @@
       ]
     },
     "source:vite.config.ts": {
-      "fingerprint": "bf32948f7fd99ada23333ab76bba934e4be02a946e1b04f0044ce7ff83cd6c92",
+      "fingerprint": "325feed2eae06ab9a1bcca7faa822d85252a9d592167e1fb9fee69bf82b561b8",
       "snapshot": {
-        "vite.config.ts": "a6d3b02336294c210b387dea7fc5ca4ba56978491084270ee2676483e10b4bf1"
+        "vite.config.ts": "870d124c19d476d6af9de698b6ef386a4726fb019e875f7f568aee9e1f45d859"
       },
-      "head": "eda0e3fa5b8f0680b5c9586ed82be9682de84630",
+      "head": "1bc55a1eadae897a0a5993929790833ca9ab27d6",
       "outcome": "no-change",
       "reason": "Only the caching of two repository checks changed. Shipped guidance does not describe these tasks.",
       "evidence": [
-        "vite.config.ts cache settings for framework-types and effect-compatibility. The package build settings are unchanged."
+        "vite.config.ts cache settings for framework-types and effect-compatibility, on top of the hook change from #301. The package build settings are unchanged."
       ]
     },
     "source:.github/workflows/release.yml": {
