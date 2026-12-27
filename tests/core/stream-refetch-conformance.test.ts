@@ -47,11 +47,32 @@ const recordFetches = Effect.fnUntraced(function* recordFetches(
   let hasSettled = false;
   let cancelDelay: number | undefined;
 
+  let cancelled: Parameters<typeof trace.step> | undefined;
+
+  const recordCancellation = () => {
+    if (cancelled !== undefined) {
+      trace.step(...cancelled);
+      cancelled = undefined;
+    }
+  };
+
+  const record = (...step: Parameters<typeof trace.step>) => {
+    const [action] = step;
+
+    if (action === "settle") {
+      cancelled = undefined;
+    } else {
+      recordCancellation();
+    }
+
+    trace.step(...step);
+  };
+
   const cancel = () => {
     void queryClient.cancelQueries();
 
     if (!hasSettled) {
-      trace.step("cancel", [fetch], observe());
+      cancelled = ["cancel", [fetch], observe()];
     }
   };
 
@@ -64,7 +85,7 @@ const recordFetches = Effect.fnUntraced(function* recordFetches(
         Effect.succeed(
           Effect.gen(function* pullNextStep() {
             const step = yield* Queue.take(steps);
-            trace.step(step, [current]);
+            record(step, [current]);
 
             if (cancelDelay !== undefined) {
               void afterMicrotasks(cancelDelay, cancel);
@@ -104,7 +125,7 @@ const recordFetches = Effect.fnUntraced(function* recordFetches(
   queryClient.getQueryCache().subscribe((event) => {
     if (event.type === "updated" && event.action.type === "success") {
       hasSettled = event.action.manual !== true;
-      trace.step(
+      record(
         event.action.manual === true ? nameWrite() : "settle",
         [fetch],
         observe()
@@ -122,7 +143,7 @@ const recordFetches = Effect.fnUntraced(function* recordFetches(
       hasSettled = false;
       const current = fetch;
       const query = captureFailure(queryClient.query(options));
-      trace.step("start", [current], observe());
+      record("start", [current], observe());
       void query.then(() => Queue.offerUnsafe(settled, current));
     }),
     send,
@@ -138,9 +159,11 @@ const recordFetches = Effect.fnUntraced(function* recordFetches(
 
         return send(step);
       }).pipe(Effect.andThen(Queue.take(settled))),
-    check: Effect.promise(
-      async () => await checkTrace("stream_refetch", mode, trace)
-    ),
+    check: Effect.promise(async () => {
+      recordCancellation();
+
+      return await checkTrace("stream_refetch", mode, trace);
+    }),
   };
 });
 
