@@ -80,7 +80,16 @@ jobs:
       - *setup_pnpm
       - *setup_repository
 
+      # The run of the newest push prepares the version. An older one can bring back a version that is already merged.
+      - name: Check for a newer push
+        id: tip
+        shell: bash
+        run: |
+          tip="$(git ls-remote origin refs/heads/main | cut -f 1)"
+          echo "sha=$tip" >>"$GITHUB_OUTPUT"
+
       - name: Create or update version pull request
+        if: steps.tip.outputs.sha == github.sha
         uses: changesets/action/version@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           commit-message: Version Packages

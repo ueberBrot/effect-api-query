@@ -4,20 +4,25 @@ input=$(cat)
 cd "$(git rev-parse --show-toplevel)" || exit 0
 
 checked=$(git rev-parse --git-path last-checked-tree)
-index=$(git rev-parse --git-path check-changes-index)
+index=$(mktemp "$(git rev-parse --git-path check-changes-index).XXXXXX")
+trap 'rm -f "$index" "$index.lock"' EXIT
 
+# Prints nothing if Git fails. The result then does not count as checked.
 tree() {
-  cp "$(git rev-parse --git-path index)" "$index"
-  GIT_INDEX_FILE=$index git add -A
-  GIT_INDEX_FILE=$index git write-tree
+  cp "$(git rev-parse --git-path index)" "$index" &&
+    GIT_INDEX_FILE=$index git add -A &&
+    GIT_INDEX_FILE=$index git write-tree
 }
 
 before=$(tree)
-[ -s "$checked" ] && [ "$before" = "$(cat "$checked")" ] && exit 0
+[ -n "$before" ] && [ -s "$checked" ] && [ "$before" = "$(cat "$checked")" ] && exit 0
 
 # Reuses the result when `vp run check` or `vp run quality` already passed for these files.
 if NO_COLOR=1 vp run check >/dev/null 2>&1; then
-  echo "$before" >"$checked"
+  # An edit during the check can hide what the check saw.
+  if [ -n "$before" ] && [ "$before" = "$(tree)" ]; then
+    echo "$before" >"$checked"
+  fi
   exit 0
 fi
 

@@ -63,7 +63,7 @@ const specs = [
       },
       {
         source:
-          "^(?:export const makeBufferedRpcHttpEffect = RpcServer\\.toHttpEffect\\(|\\s*const rpcHttpEffect = yield\\* makeBufferedRpcHttpEffect\\.pipe\\()",
+          "^(?:const make(?:Buffered|Streamed)RpcHttpEffect = RpcServer\\.toHttpEffect\\(|\\s*const rpcHttpEffect = yield\\* makeRpcHttpEffect\\.pipe\\()",
         label: "Effect RPC HTTP transport binding",
       },
       {
@@ -75,8 +75,8 @@ const specs = [
     examples: [
       'const CommandsStart = Rpc.make("commands.start", {',
       "const handlersLayer = exampleRpcGroup.toLayer(",
-      "export const makeBufferedRpcHttpEffect = RpcServer.toHttpEffect(",
-      "    const rpcHttpEffect = yield* makeBufferedRpcHttpEffect.pipe(",
+      "const makeBufferedRpcHttpEffect = RpcServer.toHttpEffect(",
+      "    const rpcHttpEffect = yield* makeRpcHttpEffect.pipe(",
       "      POST: async ({ request }) => await handleApiRequest(request),",
     ],
     closesSurfaceIds: ["example-effect-rpc"],

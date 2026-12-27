@@ -381,7 +381,7 @@ const measurements: {
   exitCode: number;
   errors: readonly string[];
   wallMilliseconds: number;
-  diagnostics: CompilerDiagnostics;
+  diagnostics?: CompilerDiagnostics;
 }[] = [];
 
 try {
@@ -473,7 +473,9 @@ try {
               .split("\n")
               .filter((line) => line.includes("error TS")),
             wallMilliseconds: performance.now() - started,
-            diagnostics: parseDiagnostics(output),
+            ...(compilation.status === 0 && {
+              diagnostics: parseDiagnostics(output),
+            }),
           });
         }
       }
@@ -523,7 +525,7 @@ try {
         ? compilerBudgets.get(`${fixtureKey}/configured`)
         : undefined);
 
-    const { instantiations } = measurement.diagnostics;
+    const instantiations = measurement.diagnostics?.instantiations ?? 0;
 
     if (budget !== undefined && instantiations > budget) {
       process.exitCode = 1;

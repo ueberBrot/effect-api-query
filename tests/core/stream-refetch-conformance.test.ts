@@ -44,11 +44,15 @@ const recordFetches = Effect.fnUntraced(function* recordFetches(
   const taken = yield* Queue.unbounded<"emit" | "end">();
   let fetch = -1;
   let seeding = false;
+  let hasSettled = false;
   let cancelDelay: number | undefined;
 
   const cancel = () => {
     void queryClient.cancelQueries();
-    trace.step("cancel", [fetch], observe());
+
+    if (!hasSettled) {
+      trace.step("cancel", [fetch], observe());
+    }
   };
 
   const { history } = createRpcQueryUtils(historyRpc, {
@@ -99,6 +103,7 @@ const recordFetches = Effect.fnUntraced(function* recordFetches(
 
   queryClient.getQueryCache().subscribe((event) => {
     if (event.type === "updated" && event.action.type === "success") {
+      hasSettled = event.action.manual !== true;
       trace.step(
         event.action.manual === true ? nameWrite() : "settle",
         [fetch],
@@ -114,6 +119,7 @@ const recordFetches = Effect.fnUntraced(function* recordFetches(
     start: Effect.gen(function* startFetch() {
       source = yield* Queue.unbounded<"emit" | "end">();
       fetch += 1;
+      hasSettled = false;
       const current = fetch;
       const query = captureFailure(queryClient.query(options));
       trace.step("start", [current], observe());
@@ -168,10 +174,10 @@ describe.each(modes)("refetchMode %s", (mode) => {
   );
 });
 
-describe.each([0, 1, 2, 3, 4, 5, 6, 7])(
+describe.each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])(
   "a replacement cancelled %i microtasks after its stream ends",
   (delay) => {
-    it.effect("is written as the spec allows", () =>
+    it.effect("is written or dropped as the spec allows", () =>
       Effect.gen(function* recordLateCancellation() {
         const query = yield* recordFetches("replace");
         yield* query.start;

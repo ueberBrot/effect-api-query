@@ -124,6 +124,13 @@ const check = (
     },
   });
 
+const runStopHook = (cwd: string) =>
+  spawnSync("sh", [stopHook], {
+    cwd,
+    input: "{}",
+    env: fixtureCommandEnvironment(cwd),
+  }).status;
+
 const push = (
   cwd: string,
   base: string,
@@ -228,17 +235,37 @@ printf broken > app.ts
 `
         );
 
-        const stop = () =>
-          spawnSync("sh", [stopHook], {
-            cwd,
-            input: "{}",
-            env: fixtureCommandEnvironment(cwd),
-          }).status;
-
-        expect([stop(), stop()]).toStrictEqual([0, 2]);
+        expect([runStopHook(cwd), runStopHook(cwd)]).toStrictEqual([0, 2]);
       });
     }
   );
+
+  it("checks again when a file changed before the check read it", () => {
+    withRepository((cwd) => {
+      write(cwd, "app.ts", "broken");
+      write(
+        cwd,
+        ".git/bin/vp",
+        "#!/bin/sh\n[ -e .git/seen ] && exit 1\ntouch .git/seen\nprintf clean > app.ts\n"
+      );
+
+      expect(runStopHook(cwd)).toBe(0);
+      write(cwd, "app.ts", "broken");
+      expect(runStopHook(cwd)).toBe(2);
+    });
+  });
+
+  it("checks although another hook holds a lock on its index", () => {
+    withRepository((cwd) => {
+      write(cwd, "app.ts", "clean");
+      write(cwd, ".git/bin/vp", '#!/bin/sh\n[ "$(cat app.ts)" = clean ]\n');
+      write(cwd, ".git/check-changes-index.lock");
+
+      expect(runStopHook(cwd)).toBe(0);
+      write(cwd, "app.ts", "broken");
+      expect(runStopHook(cwd)).toBe(2);
+    });
+  });
 
   it("allows maintained docs and the three Intent records", () => {
     withRepository((cwd) => {
