@@ -1,12 +1,14 @@
 import { CancelledError } from "@tanstack/query-core";
 import type {
   DefaultError,
+  Query,
   QueryClient,
   QueryExecuteOptions,
   QueryFunction,
   QueryFunctionContext,
   QueryKey,
 } from "@tanstack/query-core";
+import * as Function from "effect/Function";
 import * as Predicate from "effect/Predicate";
 
 import { maxTimerDelayMs } from "./timer";
@@ -50,6 +52,16 @@ export type StreamSnapshotQueryOptions<
   readonly queryFn: QueryFunction<A, K>;
   readonly queryHash?: never;
   readonly queryKeyHashFn?: never;
+};
+
+const replaceQueryFn = <A, E, K extends QueryKey>(
+  query: Query<A, E, A, K> | undefined,
+  current: QueryFunction<A, K>,
+  replacement: QueryFunction<A, K>
+): void => {
+  if (query?.options.queryFn === current) {
+    query.options = { ...query.options, queryFn: replacement };
+  }
 };
 
 export const fetchStreamSnapshot = async <
@@ -130,6 +142,8 @@ export const fetchStreamSnapshot = async <
     rejectPublication = reject;
   });
 
+  publication.catch(Function.constVoid);
+
   const stop = cache.subscribe((event) => {
     if (
       event.query.queryHash === queryHash &&
@@ -147,16 +161,25 @@ export const fetchStreamSnapshot = async <
   });
 
   const onAbort = () => {
+    closed = true;
     rejectPublication(signal?.reason);
   };
 
   signal?.addEventListener("abort", onAbort, { once: true });
 
   const timer = setTimeout(() => {
+    closed = true;
     rejectPublication(
       new DOMException("Stream snapshot timed out", "TimeoutError")
     );
   }, timeoutMs);
+
+  const capture: typeof options.queryFn = async (context) => {
+    const execution = execute(context);
+    executions.push(execution);
+
+    return await execution;
+  };
 
   let result: TData;
 
@@ -172,12 +195,7 @@ export const fetchStreamSnapshot = async <
       queryHash,
       staleTime: 0,
       initialDataUpdatedAt: 0,
-      queryFn: async (context) => {
-        const execution = execute(context);
-        executions.push(execution);
-
-        return await execution;
-      },
+      queryFn: capture,
     });
 
     await Promise.race([publication, fetching]);
@@ -196,6 +214,12 @@ export const fetchStreamSnapshot = async <
     signal?.removeEventListener("abort", onAbort);
     await cancel();
     await Promise.allSettled(executions);
+
+    replaceQueryFn(
+      cache.get<TQueryFnData, TError, TQueryFnData, TQueryKey>(queryHash),
+      capture,
+      options.queryFn
+    );
   }
 
   if (failed) {

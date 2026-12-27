@@ -17,7 +17,10 @@ import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 import { captureFailure } from "../fixtures/async.ts";
 import { makeWatchUtils, watchGroup } from "../fixtures/effect-rpc.ts";
 import { fakeFlatClient } from "../fixtures/fake-clients.ts";
-import { trackSnapshotSubscriptions } from "../fixtures/query-cache.ts";
+import {
+  makeQueryClient,
+  trackSnapshotSubscriptions,
+} from "../fixtures/query-cache.ts";
 import { releaseDefects } from "../fixtures/stream-finalizers";
 
 const makePreviouslyHashedClient = () =>
@@ -517,6 +520,67 @@ describe("stream snapshots", () => {
       subscriptions.subscribe.mockRestore();
     }
   });
+
+  test("handles an abort during its own invalidation", async () => {
+    const queryClient = new QueryClient();
+    const queryKey = ["aborted-invalidation"];
+    const controller = new AbortController();
+    const reason = new Error("left the page");
+    const unhandled = vi.fn<(error: Error) => void>();
+    queryClient.setQueryData(queryKey, 1);
+
+    const stop = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type === "updated" && event.action.type === "invalidate") {
+        controller.abort(reason);
+      }
+    });
+
+    process.on("unhandledRejection", unhandled);
+
+    try {
+      await expect(
+        fetchStreamSnapshot(
+          queryClient,
+          { queryKey, queryFn: () => 2 },
+          { signal: controller.signal }
+        )
+      ).rejects.toBe(reason);
+      await setImmediate();
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+      stop();
+      queryClient.clear();
+    }
+  });
+
+  it.effect("lets the captured query refetch without an observer", () =>
+    Effect.gen(function* refetchesCapturedQuery() {
+      let runs = 0;
+
+      const rpc = yield* makeWatchUtils(
+        () =>
+          Stream.sync(() => {
+            runs += 1;
+
+            return runs;
+          }),
+        ["refetched-snapshot"]
+      );
+
+      const options = rpc.watch.liveOptions();
+      const queryClient = yield* makeQueryClient();
+
+      yield* Effect.promise(async () => {
+        await fetchStreamSnapshot(queryClient, options);
+        await queryClient.refetchQueries({ queryKey: options.queryKey });
+      });
+      expect(queryClient.getQueryState(options.queryKey)).toMatchObject({
+        data: 2,
+        fetchStatus: "idle",
+      });
+    })
+  );
 
   test("takes a fresh snapshot after a cached error", async () => {
     const { finalized, options } = makeOpenHistory(["recover-snapshot"]);
