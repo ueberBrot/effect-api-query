@@ -69,15 +69,9 @@ describe("@ueberbrot/effect-api-query/react", () => {
       );
 
       expect(screen.getByText("owner-a")).toBeDefined();
-      expect({
-        observedClient,
-        observedOwner,
-        observedUtils,
-      }).toStrictEqual({
-        observedClient: owner.queryClient,
-        observedOwner: owner,
-        observedUtils: owner.resources,
-      });
+      expect(observedClient).toBe(owner.queryClient);
+      expect(observedOwner).toBe(owner);
+      expect(observedUtils).toBe(owner.resources);
     } finally {
       await owner.dispose();
     }
@@ -188,10 +182,8 @@ describe("@ueberbrot/effect-api-query/react", () => {
         </QueryOwnerProvider>
       );
 
-      expect({ observedClient, observedOwner }).toStrictEqual({
-        observedClient: owner.queryClient,
-        observedOwner: owner,
-      });
+      expect(observedClient).toBe(owner.queryClient);
+      expect(observedOwner).toBe(owner);
 
       view.rerender(
         <QueryClientProvider client={outerClient}>
@@ -200,10 +192,8 @@ describe("@ueberbrot/effect-api-query/react", () => {
           </QueryOwnerProvider>
         </QueryClientProvider>
       );
-      expect({ observedClient, observedOwner }).toStrictEqual({
-        observedClient: outerClient,
-        observedOwner: owner,
-      });
+      expect(observedClient).toBe(outerClient);
+      expect(observedOwner).toBe(owner);
     } finally {
       outerClient.clear();
       await owner.dispose();

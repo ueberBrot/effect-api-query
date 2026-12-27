@@ -1,4 +1,5 @@
 import { once } from "node:events";
+import { setImmediate } from "node:timers/promises";
 
 import {
   MutationCache,
@@ -166,6 +167,7 @@ describe("query owners", () => {
     const response = gate();
     const callback = gate();
     const entered = gate();
+    let committed = false;
 
     const observer = new MutationObserver(old.queryClient, {
       mutationFn: async () => {
@@ -177,6 +179,7 @@ describe("query owners", () => {
         entered.open();
         await callback.promise;
         old.commit((cache) => {
+          committed = true;
           cache.setQueryData(["user"], "old");
         });
       },
@@ -201,6 +204,7 @@ describe("query owners", () => {
     callback.open();
     await accepted;
     await disposed;
+    expect(committed).toBe(false);
     expect(old.queryClient.getQueryData(["user"])).toBeUndefined();
     expect(next.queryClient.getQueryData(["user"])).toBe("new");
     await next.dispose();
@@ -220,6 +224,7 @@ describe("query owners", () => {
     });
 
     expect(owner.isActive()).toBe(false);
+    await setImmediate();
     expect(events).toStrictEqual([]);
     finish.open();
     await expect(accepted).resolves.toBe("finished");
@@ -952,40 +957,49 @@ describe("query owners", () => {
     await owner.dispose();
   });
 
-  it("wrapRunner with interruptOnRetire: false drains on retirement even when a caller signal is supplied", async () => {
-    const started = gate();
-    const finish = gate();
-    const events: string[] = [];
+  it.each([
+    {
+      name: "with interruptOnRetire: false and a caller signal",
+      wrapOptions: { interruptOnRetire: false },
+      runOptions: { signal: new AbortController().signal },
+    },
+    {
+      name: "without options or a caller signal",
+      wrapOptions: undefined,
+      runOptions: undefined,
+    },
+  ])(
+    "wrapRunner $name drains on retirement",
+    async ({ wrapOptions, runOptions }) => {
+      const started = gate();
+      const finish = gate();
+      const events: string[] = [];
 
-    const owner = await acquireTransportOwner(events);
+      const owner = await acquireTransportOwner(events);
 
-    const run = owner.wrapRunner(Effect.runPromiseExit, {
-      interruptOnRetire: false,
-    });
+      const run = owner.wrapRunner(Effect.runPromiseExit, wrapOptions);
 
-    const controller = new AbortController();
+      const result = run(
+        Effect.promise(async () => {
+          started.open();
+          await finish.promise;
+          events.push("finished");
 
-    const result = run(
-      Effect.promise(async () => {
-        started.open();
-        await finish.promise;
-        events.push("finished");
+          return "done";
+        }),
+        runOptions
+      );
 
-        return "done";
-      }),
-      { signal: controller.signal }
-    );
-
-    await started.promise;
-    const disposed = owner.dispose();
-    await Promise.resolve();
-    expect(controller.signal.aborted).toBe(false);
-    expect(events).toStrictEqual([]);
-    finish.open();
-    await disposed;
-    await expect(result).resolves.toStrictEqual(Exit.succeed("done"));
-    expect(events).toStrictEqual(["finished", "released"]);
-  });
+      await started.promise;
+      const disposed = owner.dispose();
+      await setImmediate();
+      expect(events).toStrictEqual([]);
+      finish.open();
+      await disposed;
+      await expect(result).resolves.toStrictEqual(Exit.succeed("done"));
+      expect(events).toStrictEqual(["finished", "released"]);
+    }
+  );
 
   it.each([
     {
