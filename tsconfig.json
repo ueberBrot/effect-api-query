@@ -34,6 +34,7 @@
               "examples/**/*.ts",
               "examples/**/*.tsx",
               "scripts/**/*.mts",
+              "src/core/cached-data-codec.ts",
               "src/core/contract-hydration.ts",
               "src/core/contract-hydration-types.ts",
               "src/core/declared-error.ts",

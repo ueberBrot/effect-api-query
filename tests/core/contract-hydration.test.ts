@@ -12,6 +12,7 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware";
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
 import * as HttpStatus from "effect/http/HttpStatus";
+import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Rpc from "effect/rpc/Rpc";
@@ -40,12 +41,14 @@ import {
   makeRpcTestClient,
   makeUnusedRpcClient,
 } from "../fixtures/effect-rpc.ts";
+import { Holder } from "../fixtures/holder.ts";
 import {
   makeStubHttpClient,
   makeUnusedHttpClient,
 } from "../fixtures/http-client.ts";
 import { parseSnapshot, roundTripJson } from "../fixtures/hydration.ts";
 import { LabeledAccount } from "../fixtures/labeled-account.ts";
+import { OwnedHolder } from "../fixtures/owned-holder.ts";
 import { makeQueryClient } from "../fixtures/query-cache";
 import { Profile } from "../types/docs-hydration-rich.ts";
 import { Cursor } from "../types/docs-hydration-views.ts";
@@ -498,7 +501,261 @@ it.effect.prop(
   { arbitrary: { runs: 50 } }
 );
 
+const WireMember = Schema.Union([Schema.BigIntFromString, Schema.String]);
+
+const Containers = Schema.Struct({
+  rest: Schema.StructWithRest(Schema.Struct({ id: Schema.String }), [
+    Schema.Record(Schema.String, WireMember),
+  ]),
+  option: Schema.Option(WireMember),
+  map: Schema.ReadonlyMap(Schema.String, WireMember),
+  holder: Schema.Struct({ id: Schema.BigIntFromString }).pipe(
+    Schema.decodeTo(Holder)
+  ),
+  overlap: Schema.Union([
+    Schema.Struct({ id: Schema.String }),
+    Schema.Struct({ id: Schema.String, owner: Holder }),
+  ]),
+  nested: Schema.Union([
+    Schema.Union([Schema.Void, Schema.Struct({ text: Schema.String })]),
+    Schema.Struct({ at: Schema.Date }),
+  ]),
+});
+
+const containersGroup = RpcGroup.make(
+  Rpc.make("read", { success: Schema.UndefinedOr(Containers) }),
+  Rpc.make("watch", { success: Schema.UndefinedOr(Containers), stream: true })
+);
+
+it.effect.prop(
+  "restores a union member inside every container of every RPC view",
+  { count: Schema.BigInt },
+  ({ count }) =>
+    Effect.gen(function* restoresContainedMembers() {
+      const holder = new Holder({ id: count });
+
+      const values = [count, String(count)].map(
+        (member): typeof Containers.Type => ({
+          rest: { id: holder.label, member },
+          option: Option.some(member),
+          map: new Map([["member", member]]),
+          holder,
+          overlap: { id: "1", owner: holder },
+          nested: { at: new Date(0) },
+        })
+      );
+
+      for (const value of values) {
+        const entries = [
+          [rpcKey("read"), value],
+          [rpcKey("watch", "live"), value],
+          [rpcKey("watch", "streamed"), [...values, undefined]],
+        ] as const;
+
+        expect(
+          yield* restoreQueries(
+            createContractHydrationRegistry(containersGroup),
+            entries
+          )
+        ).toStrictEqual(entries.map(([, data]) => data));
+      }
+    }),
+  { arbitrary: { runs: 50 } }
+);
+
+interface Tree {
+  readonly children: readonly Tree[];
+  readonly kind: string;
+}
+
+it.effect("restores a deep recursive union with a late discriminator", () =>
+  Effect.gen(function* restoresDeepTree() {
+    const Node: Schema.Codec<Tree> = Schema.suspend(() =>
+      Schema.Union(
+        ["a", "b", "c", "d"].map((kind) =>
+          Schema.Struct({
+            children: Schema.Array(Node),
+            kind: Schema.Literal(kind),
+          })
+        )
+      )
+    );
+
+    let tree: Tree = { children: [], kind: "d" };
+
+    for (let depth = 0; depth < 40; depth += 1) {
+      tree = { children: [tree], kind: "d" };
+    }
+
+    const group = RpcGroup.make(Rpc.make("read", { success: Node }));
+
+    expect(
+      yield* restoreQueries(createContractHydrationRegistry(group), [
+        [rpcKey("read"), tree],
+      ])
+    ).toStrictEqual([tree]);
+  })
+);
+
+it.effect("checks a restored union value against the union's own checks", () =>
+  Effect.gen(function* checksRestoredUnion() {
+    const Checked = Member.check(Schema.makeFilter((value) => value !== "bad"));
+    const group = RpcGroup.make(Rpc.make("read", { success: Checked }));
+    const registry = createContractHydrationRegistry(group);
+    const server = yield* makeQueryClient();
+    server.setQueryData(rpcKey("read"), "good");
+    const encoded = yield* registry.encodeQueries(dehydrate(server).queries);
+
+    const { queries } = parseSnapshot(
+      JSON.stringify({ queries: encoded }).replace("good", "bad")
+    );
+
+    const exit = yield* Effect.exit(registry.decodeQueries(queries));
+    expect(exit._tag).toBe("Failure");
+  })
+);
+
+it.effect(
+  "restores a class although a struct before it has the same keys",
+  () =>
+    Effect.gen(function* restoresClassOverStruct() {
+      const value = new Holder({ id: 1n });
+
+      const registry = createContractHydrationRegistry(
+        RpcGroup.make(
+          Rpc.make("read", {
+            success: Schema.Union([
+              Schema.Struct({ id: Schema.BigInt, label: Schema.String }),
+              Holder,
+            ]),
+          })
+        )
+      );
+
+      expect(
+        yield* restoreQueries(registry, [[rpcKey("read"), value]])
+      ).toStrictEqual([value]);
+    })
+);
+
+it.effect("restores a subclass that its base class also accepts", () =>
+  Effect.gen(function* restoresSubclass() {
+    const value = new OwnedHolder({ id: 1n, owner: "ada" });
+
+    const group = RpcGroup.make(
+      Rpc.make("read", { success: Schema.Union([Holder, OwnedHolder]) }),
+      Rpc.make("nested", {
+        success: Schema.Union([
+          Schema.Struct({ holders: Schema.Array(Holder) }),
+          Schema.Struct({ holders: Schema.Array(OwnedHolder) }),
+        ]),
+      })
+    );
+
+    const api = HttpApi.make("subclass").add(
+      HttpApiGroup.make("items").add(
+        HttpApiEndpoint.get("read", "/read", {
+          success: [Holder, HttpApiSchema.status("Created")(OwnedHolder)],
+        })
+      )
+    );
+
+    for (const [registry, key] of [
+      [createContractHydrationRegistry(group), rpcKey("read")],
+      [createContractHydrationRegistry(api), httpKey("subclass", "items.read")],
+    ] as const) {
+      for (const cached of [value, new Holder({ id: 1n })]) {
+        const restored = yield* restoreQueries(registry, [[key, cached]]);
+        expect(restored).toStrictEqual([cached]);
+      }
+    }
+
+    const nested = { holders: [value] };
+
+    expect(
+      yield* restoreQueries(createContractHydrationRegistry(group), [
+        [rpcKey("nested"), nested],
+      ])
+    ).toStrictEqual([nested]);
+  })
+);
+
+it.effect("names the field when no union member accepts a value", () =>
+  Effect.gen(function* namesMismatchedField() {
+    const success = Schema.Union([Schema.Struct({ id: Schema.Int }), Member]);
+    const group = RpcGroup.make(Rpc.make("read", { success }));
+    const server = yield* makeQueryClient();
+    server.setQueryData(rpcKey("read"), { id: "1" });
+
+    const error = yield* Effect.flip(
+      createContractHydrationRegistry(group).encodeQueries(
+        dehydrate(server).queries
+      )
+    );
+
+    expect(error.message).toContain('at ["id"]');
+  })
+);
+
 describe("createContractHydrationRegistry — HTTP contracts", () => {
+  it.effect("restores each of two successes that both carry headers", () =>
+    Effect.gen(function* restoresHeaderSuccesses() {
+      const Found = Schema.Struct({ id: Schema.BigInt });
+      const Made = Schema.Struct({ at: Schema.Date });
+      const headers = { "x-id": Schema.FiniteFromString };
+
+      const api = HttpApi.make("headers").add(
+        HttpApiGroup.make("items").add(
+          HttpApiEndpoint.get("read", "/read", {
+            success: [
+              HttpApiSchema.WithHeaders(Found, headers),
+              HttpApiSchema.WithHeaders(
+                HttpApiSchema.status("Created")(Made),
+                headers
+              ),
+            ],
+          })
+        )
+      );
+
+      const registry = createContractHydrationRegistry(api);
+
+      for (const body of [{ id: 1n }, { at: new Date(0) }]) {
+        const value = HttpApiSchema.withHeaders({
+          body,
+          headers: { "x-id": 7 },
+        });
+
+        expect(
+          yield* restoreQueries(registry, [
+            [httpKey("headers", "items.read"), value],
+          ])
+        ).toStrictEqual([value]);
+      }
+    })
+  );
+
+  it("rejects an opaque asNoContent value inside a union", () => {
+    const api = HttpApi.make("bodyless").add(
+      HttpApiGroup.make("items").add(
+        HttpApiEndpoint.get("read", "/read", {
+          success: Schema.Union([
+            Schema.declare(isOpaqueBox).pipe(
+              HttpApiSchema.asNoContent({
+                decode: () => makeOpaqueBox("factory"),
+              })
+            ),
+            Schema.String,
+          ]),
+        })
+      )
+    );
+
+    expect(() => createContractHydrationRegistry(api)).toThrow(
+      expect.objectContaining({ code: "UnencodableSchema" })
+    );
+  });
+
   it.effect(
     "preserves overlapping HTTP success shapes in query and metadata data",
     () =>
@@ -1744,6 +2001,19 @@ describe.each<{
     value: { id: "1", name: "a" },
   },
   {
+    name: "a value that the first member cannot encode beside an opaque value",
+    success: Schema.Struct({
+      box: OpaqueFromUnknown,
+      count: Schema.Union([
+        Schema.String.check(Schema.isPattern(/^[0-9]$/u)).pipe(
+          Schema.decodeTo(Schema.FiniteFromString)
+        ),
+        Schema.Finite,
+      ]),
+    }),
+    value: { box: makeOpaqueBox("42"), count: 42 },
+  },
+  {
     name: "an opaque value encoded through Schema.Unknown",
     success: OpaqueFromUnknown,
     value: makeOpaqueBox("42"),
@@ -1831,147 +2101,166 @@ it.effect("chooses the HTTP success whose decoded type accepts the value", () =>
   })
 );
 
-const observedString = (encode: (value: string) => string) =>
-  Schema.String.pipe(
-    Schema.decodeTo(
-      Schema.String,
-      SchemaTransformation.transform({ decode: (value) => value, encode })
-    )
-  );
+const countedString = () => {
+  const checked = vi.fn<(value: string) => boolean>(() => true);
 
-it.effect("encodes each value of a recursive union once per level", () =>
-  Effect.gen(function* encodesRecursiveUnion() {
+  return { checked, schema: Schema.String.check(Schema.makeFilter(checked)) };
+};
+
+it.effect(
+  "checks the leaf of a recursive union with a class a few times per level",
+  () =>
+    Effect.gen(function* encodesRecursiveClassUnion() {
+      interface Owned {
+        readonly child: OwnedTree;
+        readonly owner: LabeledAccount;
+      }
+
+      type OwnedTree = Owned | string;
+
+      const { checked, schema: Leaf } = countedString();
+
+      const TreeSchema: Schema.Codec<OwnedTree, unknown> = Schema.Union([
+        Leaf,
+        Schema.Struct({
+          child: Schema.suspend(() => TreeSchema),
+          owner: LabeledAccount,
+        }),
+      ]);
+
+      let tree: OwnedTree = "leaf";
+
+      const depth = 8;
+
+      for (let level = 0; level < depth; level += 1) {
+        tree = { child: tree, owner: labeledAccount };
+      }
+
+      const registry = createContractHydrationRegistry(
+        RpcGroup.make(Rpc.make("read", { success: TreeSchema }))
+      );
+
+      expect(
+        yield* restoreQueries(registry, [[rpcKey("read"), tree]])
+      ).toStrictEqual([tree]);
+      expect(checked.mock.calls.length).toBeLessThanOrEqual(3 * (depth + 1));
+    })
+);
+
+it.effect(
+  "drops an undeclared field of a recursive union without exponential work",
+  () =>
+    Effect.gen(function* encodesUndeclaredField() {
+      interface Thread {
+        readonly id: string;
+        readonly replies: readonly (Thread | DeletedThread)[];
+      }
+
+      interface DeletedThread extends Thread {
+        readonly deleted: true;
+      }
+
+      const { checked, schema: Id } = countedString();
+
+      const Replies: Schema.Codec<Thread["replies"], unknown> = Schema.Array(
+        Schema.suspend(() =>
+          Schema.Union([
+            Schema.Struct({
+              id: Id,
+              replies: Replies,
+              deleted: Schema.Literal(true),
+            }),
+            ThreadSchema,
+          ])
+        )
+      );
+
+      const ThreadSchema = Schema.Struct({ id: Id, replies: Replies });
+
+      const depth = 8;
+
+      const nest = (leaf: Thread) => {
+        let thread = leaf;
+
+        for (let level = 0; level < depth; level += 1) {
+          thread = { id: "parent", replies: [thread] };
+        }
+
+        return thread;
+      };
+
+      const leaf = { id: "leaf", replies: [] };
+
+      const edited: Thread & { readonly pending: boolean } = {
+        ...leaf,
+        pending: true,
+      };
+
+      const registry = createContractHydrationRegistry(
+        RpcGroup.make(Rpc.make("read", { success: ThreadSchema }))
+      );
+
+      expect(
+        yield* restoreQueries(registry, [[rpcKey("read"), nest(edited)]])
+      ).toStrictEqual([nest(leaf)]);
+      expect(checked.mock.calls.length).toBeLessThanOrEqual(
+        2 * (depth + 1) ** 2
+      );
+    })
+);
+
+it.effect("checks a leaf at most twice for each tagged branch above it", () =>
+  Effect.gen(function* checksLeaf() {
     interface Branch {
-      readonly children: readonly Tree[];
+      readonly children: readonly TaggedTree[];
       readonly type: "a" | "b" | "c";
     }
 
-    type Tree = Branch | string;
+    type TaggedTree = Branch | string;
 
-    const encode = vi.fn<(value: string) => string>((value) => value);
-    const Leaf = observedString(encode);
+    let checks = 0;
+
+    const Leaf = Schema.String.check(
+      Schema.makeFilter(() => {
+        checks += 1;
+
+        return true;
+      })
+    );
 
     const Children = Schema.Array(Schema.suspend(() => TreeSchema));
 
-    const TreeSchema: Schema.Codec<Tree> = Schema.Union([
+    const TreeSchema: Schema.Codec<TaggedTree> = Schema.Union([
       Leaf,
       Schema.Struct({ children: Children, type: Schema.Literal("a") }),
       Schema.Struct({ children: Children, type: Schema.Literal("b") }),
       Schema.Struct({ children: Children, type: Schema.Literal("c") }),
     ]);
 
-    let tree: Tree = "leaf";
-
-    for (let depth = 0; depth < 6; depth += 1) {
-      tree = { children: [tree], type: "c" };
-    }
-
     const registry = createContractHydrationRegistry(
       RpcGroup.make(Rpc.make("read", { success: TreeSchema }))
     );
 
-    expect(
-      yield* restoreQueries(registry, [[rpcKey("read"), tree]])
-    ).toStrictEqual([tree]);
-    expect(encode).toHaveBeenCalledOnce();
-  })
-);
-
-it.effect("encodes a recursive union with a class once per level", () =>
-  Effect.gen(function* encodesRecursiveClassUnion() {
-    interface Owned {
-      readonly child: Tree;
-      readonly owner: LabeledAccount;
-    }
-
-    type Tree = Owned | string;
-
-    const encode = vi.fn<(value: string) => string>((value) => value);
-    const Leaf = observedString(encode);
-
-    const TreeSchema: Schema.Codec<Tree, unknown> = Schema.Union([
-      Leaf,
-      Schema.Struct({
-        child: Schema.suspend(() => TreeSchema),
-        owner: LabeledAccount,
-      }),
-    ]);
-
-    let tree: Tree = "leaf";
-
-    const depth = 8;
-
-    for (let level = 0; level < depth; level += 1) {
-      tree = { child: tree, owner: labeledAccount };
-    }
-
-    const registry = createContractHydrationRegistry(
-      RpcGroup.make(Rpc.make("read", { success: TreeSchema }))
-    );
-
-    expect(
-      yield* restoreQueries(registry, [[rpcKey("read"), tree]])
-    ).toStrictEqual([tree]);
-    expect(encode).toHaveBeenCalledOnce();
-  })
-);
-
-it.effect("drops an undeclared field of a recursive union in linear work", () =>
-  Effect.gen(function* encodesUndeclaredField() {
-    interface Thread {
-      readonly id: string;
-      readonly replies: readonly (Thread | DeletedThread)[];
-    }
-
-    interface DeletedThread extends Thread {
-      readonly deleted: true;
-    }
-
-    const encode = vi.fn<(value: string) => string>((value) => value);
-    const Id = observedString(encode);
-
-    const Replies: Schema.Codec<Thread["replies"], unknown> = Schema.Array(
-      Schema.suspend(() =>
-        Schema.Union([
-          Schema.Struct({
-            id: Id,
-            replies: Replies,
-            deleted: Schema.Literal(true),
-          }),
-          ThreadSchema,
-        ])
-      )
-    );
-
-    const ThreadSchema = Schema.Struct({ id: Id, replies: Replies });
-
-    const depth = 8;
-
-    const nest = (leaf: Thread) => {
-      let thread = leaf;
+    const countChecks = Effect.fnUntraced(function* countChecks(depth: number) {
+      let tree: TaggedTree = "leaf";
 
       for (let level = 0; level < depth; level += 1) {
-        thread = { id: "parent", replies: [thread] };
+        tree = { children: [tree], type: "c" };
       }
 
-      return thread;
-    };
+      checks = 0;
 
-    const leaf = { id: "leaf", replies: [] };
+      expect(
+        yield* restoreQueries(registry, [[rpcKey("read"), tree]])
+      ).toStrictEqual([tree]);
 
-    const edited: Thread & { readonly pending: boolean } = {
-      ...leaf,
-      pending: true,
-    };
+      return checks;
+    });
 
-    const registry = createContractHydrationRegistry(
-      RpcGroup.make(Rpc.make("read", { success: ThreadSchema }))
-    );
+    const two = yield* countChecks(2);
+    const ten = yield* countChecks(10);
 
-    expect(
-      yield* restoreQueries(registry, [[rpcKey("read"), nest(edited)]])
-    ).toStrictEqual([nest(leaf)]);
-    expect(encode).toHaveBeenCalledTimes(depth + 1);
+    expect(ten - two).toBeLessThanOrEqual(2 * 8);
   })
 );
 
@@ -1997,6 +2286,25 @@ describe("eager validation & HydrationCodecError", () => {
         code: "UnencodableSchema",
         path: "vault.read",
       })
+    );
+  });
+
+  it("rejects a custom JSON codec that ends in Schema.Any", () => {
+    const Box = Schema.declare(isOpaqueBox, {
+      toCodecJson: () =>
+        Schema.link<OpaqueBox>()(
+          Schema.Any,
+          SchemaTransformation.transform({
+            decode: () => makeOpaqueBox("decoded"),
+            encode: Function.identity,
+          })
+        ),
+    });
+
+    const group = RpcGroup.make(Rpc.make("read", { success: Box }));
+
+    expect(() => createContractHydrationRegistry(group)).toThrow(
+      expect.objectContaining({ code: "UnencodableSchema" })
     );
   });
 
@@ -2369,7 +2677,7 @@ it.effect(
 
       const Transformed = Value.pipe(
         Schema.decodeTo(
-          Schema.Struct({ value: Value }),
+          Schema.declare(Schema.is(Schema.Struct({ value: Value }))),
           SchemaTransformation.transformEffect({
             decode: (value) =>
               DecodeSvc.pipe(

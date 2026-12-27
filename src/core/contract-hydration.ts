@@ -14,14 +14,7 @@ import {
 } from "../http/endpoint";
 import type { QueryableHttpEndpoint } from "../http/endpoint";
 import { isRpcGroup, rpcContractOperations } from "../rpc/contract";
-import {
-  adaptMembers,
-  adaptQueryData,
-  adaptStreamedElement,
-  adaptWrappedBody,
-  protectUnion,
-  stripBodylessTransport,
-} from "./cached-data-codec";
+import { cachedDataCodec } from "./cached-data-codec";
 import type {
   HttpContractDecodingServices,
   HttpContractEncodingServices,
@@ -45,12 +38,6 @@ import {
   viewKey,
 } from "./key-layout";
 import { freezeMetadata } from "./metadata-query";
-import {
-  assertJsonEncodable,
-  deriveJsonCodec,
-  rejectRedacted,
-  unencodableSchema,
-} from "./schema-json-codec";
 import type { JsonValue } from "./types";
 import {
   normalizeUtilityKeyPrefix,
@@ -163,11 +150,6 @@ const validateViews = (
   return { disabled, metadataHeaders };
 };
 
-const isWithHeadersValue = (
-  value: unknown
-): value is HttpApiSchema.withHeaders<unknown, unknown> =>
-  Predicate.hasProperty(value, HttpApiSchema.WithHeadersValueTypeId);
-
 const makeAllowedHeadersCodec = (
   allowedHeaders: readonly string[]
 ): Schema.Top => {
@@ -211,80 +193,6 @@ const makeInfiniteCodec = (
     pageParams: Schema.Array(pageParamCodec),
   });
 
-const wrapWithHeaders = (
-  bodyCodec: Schema.Top,
-  headersCodec: Schema.Top,
-  type: Schema.toType<HttpApiSchema.WithHeaders<Schema.Top, Schema.Top>>,
-  description: "response value" | "stream chunk"
-): Schema.Top =>
-  Schema.Struct({
-    body: adaptWrappedBody(bodyCodec),
-    headers: protectUnion(headersCodec),
-  }).pipe(
-    Schema.decodeTo(
-      type,
-      SchemaTransformation.transform({
-        decode: ({ body, headers }) =>
-          HttpApiSchema.withHeaders({ body, headers }),
-        encode: (value) => {
-          if (!isWithHeadersValue(value)) {
-            throw new TypeError(`Expected a WithHeaders ${description}`);
-          }
-
-          return { body: value.body, headers: value.headers };
-        },
-      })
-    )
-  );
-
-const deriveBufferedMemberCodec = (
-  schema: Schema.Top,
-  path: string,
-  view: QueryView
-): Schema.Top => {
-  rejectRedacted(schema, path, view);
-
-  if (HttpApiSchema.isWithHeaders(schema)) {
-    return wrapWithHeaders(
-      deriveBufferedMemberCodec(schema.schema, path, view),
-      deriveJsonCodec(schema.headers, path, view),
-      Schema.toType(schema),
-      "response value"
-    );
-  }
-
-  if (HttpApiSchema.getEncodeToWithHeadersParts(schema) !== undefined) {
-    return deriveJsonCodec(Schema.toType(schema), path, view);
-  }
-
-  const stripped = stripBodylessTransport(schema.ast);
-
-  return deriveJsonCodec(
-    stripped === schema.ast ? schema : Schema.make<Schema.Top>(stripped),
-    path,
-    view
-  );
-};
-
-const deriveHttpBufferedCodec = (
-  successes: readonly Schema.Top[],
-  path: string,
-  view: QueryView
-): Schema.Top => {
-  const effective =
-    successes.length > 0 ? successes : [HttpApiSchema.NoContent];
-
-  const memberCodecs = effective.map((schema) =>
-    deriveBufferedMemberCodec(schema, path, view)
-  );
-
-  const [first] = memberCodecs;
-
-  return memberCodecs.length === 1 && first !== undefined
-    ? adaptQueryData(first)
-    : adaptMembers(memberCodecs);
-};
-
 const deriveHttpMetadataCodec = (
   successes: ReadonlyMap<number, readonly Schema.Top[]>,
   path: string,
@@ -294,7 +202,7 @@ const deriveHttpMetadataCodec = (
     const [members] = successes.values();
 
     return makeMetadataCodec(
-      deriveHttpBufferedCodec(members ?? [], path, "metadata"),
+      cachedDataCodec(members ?? [], path, "metadata"),
       allowedHeaders
     );
   }
@@ -302,7 +210,7 @@ const deriveHttpMetadataCodec = (
   return Schema.Union(
     [...successes].map(([status, members]) =>
       makeMetadataCodec(
-        deriveHttpBufferedCodec(members, path, "metadata"),
+        cachedDataCodec(members, path, "metadata"),
         allowedHeaders,
         Schema.Literal(status)
       )
@@ -315,33 +223,26 @@ type StreamingHttpEndpoint = Extract<
   { readonly kind: "Streaming" }
 >;
 
-const deriveHttpStreamChunk = (
-  stream: StreamingHttpEndpoint["stream"],
-  path: string,
-  view: QueryView
+const streamChunkSchema = (
+  stream: StreamingHttpEndpoint["stream"]
 ): Schema.Top => {
   if (stream._tag === "StreamNdjson") {
-    return deriveJsonCodec(stream.schema, path, view);
+    return stream.schema;
   }
+
+  const { events } = stream;
 
   if (
     stream.sseMode === "data" &&
-    Predicate.hasProperty(stream.events, "fields") &&
-    Predicate.isObject(stream.events.fields) &&
-    Predicate.hasProperty(stream.events.fields["data"], "to") &&
-    Schema.isSchema(stream.events.fields["data"].to)
+    Predicate.hasProperty(events, "fields") &&
+    Predicate.isObject(events.fields) &&
+    Predicate.hasProperty(events.fields["data"], "to") &&
+    Schema.isSchema(events.fields["data"].to)
   ) {
-    const dataCodec = stream.events.fields["data"].to;
-    assertJsonEncodable(dataCodec, path, view);
-
-    return dataCodec;
+    return events.fields["data"].to;
   }
 
-  if (!Schema.isSchema(stream.events)) {
-    throw unencodableSchema(path, view);
-  }
-
-  return deriveJsonCodec(stream.events, path, view);
+  return Schema.make<Schema.Top>(events.ast);
 };
 
 const deriveHttpStreamCodec = (
@@ -349,29 +250,13 @@ const deriveHttpStreamCodec = (
   path: string,
   view: "live" | "streamed"
 ): Schema.Top => {
-  const chunk = deriveHttpStreamChunk(stream, path, view);
+  const chunk = streamChunkSchema(stream);
 
-  if (headers !== undefined) {
-    const headerCodec = deriveJsonCodec(headers, path, view);
-
-    const wrapped = wrapWithHeaders(
-      chunk,
-      headerCodec,
-      Schema.toType(
-        HttpApiSchema.WithHeaders(
-          Schema.toType(chunk),
-          Schema.toType(headerCodec)
-        )
-      ),
-      "stream chunk"
-    );
-
-    return view === "live" ? wrapped : Schema.Array(wrapped);
-  }
-
-  return view === "live"
-    ? adaptQueryData(chunk)
-    : Schema.Array(adaptStreamedElement(chunk));
+  return cachedDataCodec(
+    [headers === undefined ? chunk : HttpApiSchema.WithHeaders(chunk, headers)],
+    path,
+    view
+  );
 };
 
 const validateSegments = (
@@ -624,20 +509,15 @@ const rpcCodecDerivations = (
   const { successSchema } = rpc;
 
   if (RpcSchema.isStreamSchema(successSchema)) {
-    const chunk = successSchema.success;
+    const chunk = [successSchema.success];
 
     return {
-      live: () => adaptQueryData(deriveJsonCodec(chunk, path, "live")),
-      streamed: () =>
-        Schema.Array(
-          adaptStreamedElement(deriveJsonCodec(chunk, path, "streamed"))
-        ),
+      live: () => cachedDataCodec(chunk, path, "live"),
+      streamed: () => cachedDataCodec(chunk, path, "streamed"),
     };
   }
 
-  return {
-    query: (view) => adaptQueryData(deriveJsonCodec(successSchema, path, view)),
-  };
+  return { query: (view) => cachedDataCodec([successSchema], path, view) };
 };
 
 interface ContractRegistryOperation {
@@ -711,8 +591,7 @@ const httpCodecDerivations = (
         streamed: () => deriveHttpStreamCodec(classified, path, "streamed"),
       }
     : {
-        query: (view) =>
-          deriveHttpBufferedCodec(classified.successes, path, view),
+        query: (view) => cachedDataCodec(classified.successes, path, view),
         metadata: (customQuery, allowedHeaders) =>
           customQuery === undefined
             ? deriveHttpMetadataCodec(

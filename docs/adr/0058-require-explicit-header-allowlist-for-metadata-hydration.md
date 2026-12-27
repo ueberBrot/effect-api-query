@@ -1,6 +1,6 @@
 # Require explicit header allowlists for contract-derived HTTP metadata hydration
 
-Status: Accepted. Amends [ADR 0047](0047-derive-hydration-codecs-from-contracts.md).
+Status: Accepted. Amends [ADR 0047](0047-derive-hydration-codecs-from-contracts.md). Point 3 amended by [ADR 0074](0074-derive-hydration-codecs-from-cached-values.md).
 
 ## Context
 

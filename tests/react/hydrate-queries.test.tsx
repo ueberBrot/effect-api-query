@@ -27,10 +27,10 @@ const group = RpcGroup.make(Rpc.make("account", { success: Account }));
 
 const registry = createContractHydrationRegistry(group);
 
-const slowRegistry = createContractHydrationRegistry(
-  RpcGroup.make(
-    Rpc.make("account", {
-      success: Account.pipe(
+const slowRegistry = createContractHydrationRegistry(group, {
+  paths: {
+    account: {
+      query: Schema.toCodecJson(Account).pipe(
         Schema.middlewareDecoding((decoding) =>
           Effect.andThen(
             Effect.promise(async () => {
@@ -40,9 +40,9 @@ const slowRegistry = createContractHydrationRegistry(
           )
         )
       ),
-    })
-  )
-);
+    },
+  },
+});
 
 const rpc = createRpcQueryUtils(group, { client: makeUnusedRpcClient(group) });
 
