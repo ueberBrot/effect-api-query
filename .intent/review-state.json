@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "568aaa269c10c6c8b4055c8114913fcade215c5c56f683b54971fdd54144dec5",
+      "fingerprint": "be53ad7243c6a79e667f7fd9a9bcd72d25752458046b06dc14d429d12f664df5",
       "snapshot": {
         "GLOSSARY.md": "977cbf4cda37885a242bbb446d7365babe3a0bc2c5d6a96d1d6825030b99df71",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -120,7 +120,7 @@
         "docs/adr/0061-move-specialist-exports-to-an-advanced-subpath.md": "8c386570e866c5df2f47e04f6bac8de6bf3e4bba899dc42e18b678c4a4d157e5",
         "docs/adr/0062-add-plain-error-and-snapshot-helpers.md": "4b565f62cb4531ddc5c815ad7f74d67d20ef4f1800c6755a799ab0614be7b0c1",
         "docs/adr/0064-move-effect-support-to-4-2.md": "ecc16b1c9905d7d6c6999e39ba2ecebd84c12a4633c851023f738fb31360dce4",
-        "docs/adr/0065-drain-layer-owned-trees-on-dispose.md": "980570aff0cc7ecbc3f6aee0657f1a4ad55d869ccc3af9d68829e4ade1dc4e74",
+        "docs/adr/0065-drain-layer-owned-trees-on-dispose.md": "7fa879004b9087dd54019a4ec19f585c42586a6a404d551b19f2c0ee961b35d6",
         "docs/adr/0067-share-decoded-values-by-default.md": "ea7d5bd96326b1d8124e2cb2aeb3e7d9920203e55af3fdd146b9a863f5e603c3",
         "docs/adr/0068-hydrate-snapshots-in-a-react-component.md": "642ba6a1fc6ea87a48a95a5782902c669d0f91db0e7d7eaeb9c4929c39454744",
         "docs/adr/0069-declare-invalidation-on-mutations.md": "47da976328bcf60f1b26ecaba23b744403a96e403bfba3f1f482373b660a320e",
@@ -560,17 +560,16 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "69f30854e8d3e1e29d0b56fb4580df9ca2aff39f",
+      "head": "7acf1c850e9160d47aab63a183b74636bbee8e27",
       "outcome": "no-change",
-      "reason": "Bug fixes for cancelled runs, disposal and stream snapshots; the shipped guidance already describes the intended behavior.",
+      "reason": "ADR 0065 now names the stream finalizers that dispose does not wait for; the skill never claimed otherwise.",
       "evidence": [
         "docs/adr/0065-drain-layer-owned-trees-on-dispose.md",
-        "tests/core/layer-dispose-drain.test.ts",
-        "tests/core/stream-snapshot.test.ts"
+        "skills/effect-api-query/SKILL.md"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "114a0fe4bd96216cdc6ef98fbfd501c54b51c5c27c8f6c49024f77a4b0c0c74d",
+      "fingerprint": "fd0e5a5c47ed07e8e7180cf6874424e8ec063d6e77638c2e8dcfc1aaebd50231",
       "snapshot": {
         "GLOSSARY.md": "977cbf4cda37885a242bbb446d7365babe3a0bc2c5d6a96d1d6825030b99df71",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -690,7 +689,7 @@
         "docs/adr/0061-move-specialist-exports-to-an-advanced-subpath.md": "8c386570e866c5df2f47e04f6bac8de6bf3e4bba899dc42e18b678c4a4d157e5",
         "docs/adr/0062-add-plain-error-and-snapshot-helpers.md": "4b565f62cb4531ddc5c815ad7f74d67d20ef4f1800c6755a799ab0614be7b0c1",
         "docs/adr/0064-move-effect-support-to-4-2.md": "ecc16b1c9905d7d6c6999e39ba2ecebd84c12a4633c851023f738fb31360dce4",
-        "docs/adr/0065-drain-layer-owned-trees-on-dispose.md": "980570aff0cc7ecbc3f6aee0657f1a4ad55d869ccc3af9d68829e4ade1dc4e74",
+        "docs/adr/0065-drain-layer-owned-trees-on-dispose.md": "7fa879004b9087dd54019a4ec19f585c42586a6a404d551b19f2c0ee961b35d6",
         "docs/adr/0067-share-decoded-values-by-default.md": "ea7d5bd96326b1d8124e2cb2aeb3e7d9920203e55af3fdd146b9a863f5e603c3",
         "docs/adr/0068-hydrate-snapshots-in-a-react-component.md": "642ba6a1fc6ea87a48a95a5782902c669d0f91db0e7d7eaeb9c4929c39454744",
         "docs/adr/0069-declare-invalidation-on-mutations.md": "47da976328bcf60f1b26ecaba23b744403a96e403bfba3f1f482373b660a320e",
@@ -1130,13 +1129,12 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "69f30854e8d3e1e29d0b56fb4580df9ca2aff39f",
-      "outcome": "no-change",
-      "reason": "Bug fixes for cancelled runs, disposal and stream snapshots; the shipped guidance already describes the intended behavior.",
+      "head": "7acf1c850e9160d47aab63a183b74636bbee8e27",
+      "outcome": "updated",
+      "reason": "ADR 0065 now names the stream finalizers that dispose does not wait for; the skill never claimed otherwise.",
       "evidence": [
         "docs/adr/0065-drain-layer-owned-trees-on-dispose.md",
-        "tests/core/layer-dispose-drain.test.ts",
-        "tests/core/stream-snapshot.test.ts"
+        "skills/effect-api-query/SKILL.md"
       ]
     },
     "source:vite.config.ts": {
