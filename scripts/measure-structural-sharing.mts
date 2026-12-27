@@ -1,6 +1,6 @@
 import { performance } from "node:perf_hooks";
 
-import { QueryClient } from "@tanstack/query-core";
+import { QueryClient, replaceEqualDeep } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Rpc from "effect/rpc/Rpc";
@@ -63,7 +63,7 @@ const program = Effect.gen(function* () {
             structuralSharing: {
               helper: shareSnapshot,
               recipe: shareSnapshotRecipe,
-              native: true,
+              native: replaceEqualDeep,
               disabled: false,
             }[policy],
           },
