@@ -1,4 +1,4 @@
-import type { QueryFunction, QueryFunctionContext } from "@tanstack/query-core";
+import type { QueryFunction } from "@tanstack/query-core";
 import type * as Cause from "effect/Cause";
 import type * as Effect from "effect/Effect";
 import type * as Stream from "effect/Stream";
@@ -100,7 +100,7 @@ export interface StreamPreparation {
     input: unknown,
     runner: RunPromiseExit<unknown>,
     requestOptions: unknown
-  ) => (context: QueryFunctionContext) => Promise<unknown>;
+  ) => QueryFunction;
 }
 
 export interface StreamSource {

@@ -1,234 +1,68 @@
 import * as Cause from "effect/Cause";
-import * as Clock from "effect/Clock";
-import * as Deferred from "effect/Deferred";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Fiber from "effect/Fiber";
-import * as Pull from "effect/Pull";
-import * as Scope from "effect/Scope";
+import * as FiberHandle from "effect/FiberHandle";
 import * as Stream from "effect/Stream";
 
-type NonEmptyBatch<A> = readonly [A, ...A[]];
-
-const batchStream = <A, E, R>(
+export const publishStream = Effect.fnUntraced(function* publishStream<A, E, R>(
   source: Stream.Stream<A, E, R>,
-  batchSize: number,
-  maxWaitMs: number | undefined,
-  latestOnly: boolean
-): Stream.Stream<NonEmptyBatch<A>, E, R> =>
-  Stream.unwrap(
-    Effect.gen(function* setupPublication() {
-      const scope = yield* Scope.Scope;
-      const clock = yield* Clock.Clock;
-      const pull = yield* Stream.toPull(source);
-      let first = true;
-      let pending: [A, ...A[]] | undefined;
-      let chunkIterator: Iterator<A> | undefined;
+  {
+    size,
+    maxWaitMs,
+    stopped,
+  }: {
+    readonly size: number | "latest";
+    readonly maxWaitMs?: number | undefined;
+    /** Ends a source that emits without a pause, where an interruption would arrive late. */
+    readonly stopped?: () => boolean;
+  },
+  publish: (values: readonly A[]) => void
+) {
+  const deadline = yield* FiberHandle.make();
+  let first = true;
+  let pending: A[] = [];
 
-      let pendingPull:
-        | Fiber.Fiber<NonEmptyBatch<A>, E | Cause.Done>
-        | undefined;
+  const flush = Effect.sync(() => {
+    if (pending.length > 0) {
+      const values = pending;
+      pending = [];
+      publish(values);
+    }
+  });
 
-      let deadline:
-        | {
-            readonly at: bigint;
-            readonly gate: Deferred.Deferred<undefined>;
-            readonly fiber: Fiber.Fiber<void>;
-          }
-        | undefined;
-
-      let terminalCause: Cause.Cause<E | Cause.Done> | undefined;
-
-      const clearDeadline = Effect.suspend(() => {
-        const fiber = deadline?.fiber;
-        deadline = undefined;
-
-        return fiber === undefined ? Effect.void : Fiber.interrupt(fiber);
-      });
-
-      const startDeadline = Effect.fnUntraced(function* startDeadlineTimer(
-        milliseconds: number
-      ) {
-        const gate = Deferred.makeUnsafe<undefined>();
-
-        const at =
-          clock.monotonicTimeNanosUnsafe() + BigInt(milliseconds) * 1_000_000n;
-
-        const fiber = yield* Effect.sleep(Duration.millis(milliseconds)).pipe(
-          Effect.andThen(Deferred.succeed(gate, undefined)),
-          Effect.asVoid,
-          Effect.forkIn(scope, { startImmediately: true })
-        );
-
-        deadline = { at, gate, fiber };
-      });
-
-      const takePending = (): NonEmptyBatch<A> | undefined => {
-        const batch = pending;
-        pending = undefined;
-
-        return batch;
-      };
-
-      const flushBatch = (batch: NonEmptyBatch<A>) =>
-        clearDeadline.pipe(Effect.as([batch] as const));
-
-      const isDeadlineReached = () =>
-        deadline !== undefined &&
-        (Deferred.isDoneUnsafe(deadline.gate) ||
-          clock.monotonicTimeNanosUnsafe() >= deadline.at);
-
-      const drainChunk = Effect.gen(function* drainCurrentChunk() {
-        while (chunkIterator !== undefined) {
-          if (pending !== undefined && isDeadlineReached()) {
-            return takePending();
-          }
-
-          const next = chunkIterator.next();
-
-          if (next.done === true) {
-            chunkIterator = undefined;
-            break;
-          }
-
-          if (pending === undefined || latestOnly) {
-            pending = [next.value];
-          } else {
-            pending.push(next.value);
-          }
-
-          if (first || pending.length === batchSize) {
-            first = false;
-
-            return takePending();
-          }
-
-          if (deadline === undefined && maxWaitMs !== undefined) {
-            yield* startDeadline(maxWaitMs);
-          }
-        }
-
-        return pending !== undefined && isDeadlineReached()
-          ? takePending()
-          : undefined;
-      });
-
-      const awaitPullOrDeadline = Effect.gen(function* pullOrDeadline() {
-        const activePull =
-          pendingPull ??
-          (yield* Effect.forkIn(pull, scope, {
-            startImmediately: true,
-          }));
-
-        pendingPull = activePull;
-        let exit = activePull.pollUnsafe();
-
-        if (exit === undefined) {
-          const awaitPull = Fiber.await(activePull);
-
-          exit = yield* deadline === undefined
-            ? awaitPull
-            : Effect.raceFirst(awaitPull, Deferred.await(deadline.gate));
-        }
-
-        if (exit !== undefined) {
-          pendingPull = undefined;
-        }
-
-        return exit;
-      });
-
-      yield* Effect.addFinalizer(() =>
-        Effect.gen(function* finalizePublication() {
-          yield* clearDeadline;
-          const outstanding = pendingPull;
-          pendingPull = undefined;
-          let cause = terminalCause;
-          terminalCause = undefined;
-
-          if (outstanding !== undefined) {
-            yield* Fiber.interrupt(outstanding);
-            const exit = yield* Fiber.await(outstanding);
-
-            if (Exit.isFailure(exit)) {
-              ({ cause } = exit);
-            }
-          }
-
-          if (
-            cause !== undefined &&
-            !Pull.isDoneCause(cause) &&
-            !Cause.hasInterruptsOnly(cause)
-          ) {
-            return yield* Effect.die(Cause.squash(cause));
-          }
-
-          return yield* Effect.void;
-        })
-      );
-
-      const nextBatch: Pull.Pull<
-        NonEmptyBatch<NonEmptyBatch<A>>,
-        E,
-        void,
-        R
-      > = Effect.gen(function* pullNextBatch() {
-        while (true) {
-          if (terminalCause !== undefined) {
-            const batch = Cause.hasInterruptsOnly(terminalCause)
-              ? undefined
-              : takePending();
-
-            if (batch !== undefined) {
-              return yield* flushBatch(batch);
-            }
-
-            const cause = terminalCause;
-            terminalCause = undefined;
-
-            return yield* Effect.failCause(cause);
-          }
-
-          const ready = yield* drainChunk;
-
-          if (ready !== undefined) {
-            return yield* flushBatch(ready);
-          }
-
-          const exit = yield* awaitPullOrDeadline;
-
-          if (exit === undefined) {
-            continue;
-          }
-
-          if (Exit.isFailure(exit)) {
-            terminalCause = exit.cause;
-          } else {
-            chunkIterator = exit.value[Symbol.iterator]();
-          }
-        }
-      });
-
-      return Stream.fromPull(Effect.succeed(nextBatch));
-    })
+  const flushOrStop = Effect.andThen(flush, () =>
+    stopped?.() === true ? Effect.interrupt : Effect.void
   );
 
-export const streamPublicationBatches = <A, E, R>(
-  source: Stream.Stream<A, E, R>,
-  batchSize: number,
-  maxWaitMs?: number
-): Stream.Stream<readonly A[], E, R> =>
-  batchSize === 1
-    ? source.pipe(Stream.map((value): readonly A[] => [value]))
-    : batchStream(source, batchSize, maxWaitMs, false);
+  yield* source.pipe(
+    Stream.runForEach((value) =>
+      Effect.suspend(() => {
+        const opensBatch = pending.length === 0;
 
-export const streamLiveSnapshots = <A, E, R>(
-  source: Stream.Stream<A, E, R>,
-  coalesceMs: number | undefined
-): Stream.Stream<A, E, R> =>
-  coalesceMs === undefined
-    ? source
-    : batchStream(source, Infinity, coalesceMs, true).pipe(
-        Stream.map((batch) => batch[0])
-      );
+        if (size === "latest") {
+          pending = [value];
+        } else {
+          pending.push(value);
+        }
+
+        if (first || pending.length === size) {
+          first = false;
+
+          return flushOrStop;
+        }
+
+        return opensBatch && maxWaitMs !== undefined
+          ? FiberHandle.run(
+              deadline,
+              Effect.sleep(maxWaitMs).pipe(Effect.andThen(flush))
+            )
+          : Effect.void;
+      })
+    ),
+    Effect.onExit((exit) =>
+      Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)
+        ? Effect.void
+        : flush
+    )
+  );
+}, Effect.scoped);

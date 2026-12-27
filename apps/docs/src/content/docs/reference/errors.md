@@ -16,7 +16,7 @@ Factory or builder configuration failures throw synchronously. Incompatible hash
 - `RpcPathCollision`: two paths collide. In the Layer form, a top-level path named `dispose` also collides.
 - `MissingKeyEncoder`
 - `UnknownKeyEncoder`
-- `UnsupportedQueryHash`: a builder received `queryKeyHashFn` or `queryHash`. During stream execution, this code also reports a default hash mismatch or a conflicting cached identity.
+- `UnsupportedQueryHash`: a builder received `queryKeyHashFn` or `queryHash`. During stream execution, this code also reports that the hashing changed after the cache entry was created, or that Query Core did not start the fetch.
 
 The error can also expose `rpcTag`, `path`, and an underlying `cause`.
 
@@ -57,7 +57,7 @@ HTTP factory and builder failures throw synchronously. Incompatible hashing can 
 - `MissingKeyEncoder`
 - `UnknownKeyEncoder`
 - `UnsupportedEndpointMetadata`
-- `UnsupportedQueryHash`: a builder received `queryKeyHashFn` or `queryHash`. During stream execution, this code also reports a default hash mismatch or a conflicting cached identity.
+- `UnsupportedQueryHash`: a builder received `queryKeyHashFn` or `queryHash`. During stream execution, this code also reports that the hashing changed after the cache entry was created, or that Query Core did not start the fetch.
 
 The error exposes `apiId`. When available, it also exposes `groupId`, `endpoint`, `method`, `path`, and an underlying `cause`.
 

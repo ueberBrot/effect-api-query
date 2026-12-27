@@ -1,6 +1,6 @@
 ---
 title: Trace Stream Consumption
-description: Trace every request, and keep an application span open through HTTP SSE pulls and asynchronous iterator cleanup.
+description: Trace every request, and keep an application span open through HTTP SSE pulls and asynchronous stream cleanup.
 ---
 
 Merge a telemetry Layer into the tree's `layer` to trace every request. A request span does not cover the pulls and cleanup of a stream, so give each stream its own span.
@@ -98,7 +98,7 @@ The span records the declared API and endpoint, receipt, and cleanup. Keep emitt
 
 ## Pass the transformation to the tree
 
-In `trace-feed.ts`, pass the transformation as `transformResponse`. The snapshot helper captures one live value, closes the iterator, and waits for cleanup. Then `await using` disposes of the tree, which exports the remaining spans.
+In `trace-feed.ts`, pass the transformation as `transformResponse`. The snapshot helper captures one live value, interrupts the stream, and waits for cleanup. Then `await using` disposes of the tree, which exports the remaining spans.
 
 ```ts
 const captureTracedFeed = async (baseUrl: string, signal: AbortSignal) => {

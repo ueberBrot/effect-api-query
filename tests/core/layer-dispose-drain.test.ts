@@ -15,6 +15,7 @@ import * as Stream from "effect/Stream";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
   getExecutionCause,
@@ -353,4 +354,43 @@ describe("draining dispose", () => {
       await expect(interrupted).resolves.toBe(true);
     }
   );
+
+  it("does not wait for a stuck query interceptor", async () => {
+    const { events, released, rpc } = setup();
+    const intercepted = gate();
+    const resumed = gate();
+
+    const accounts = configureUtils(rpc.accounts, {
+      paths: {
+        read: {
+          query: {
+            interceptors: [
+              async ({ next }) => {
+                intercepted.open();
+                await resumed.promise;
+
+                return await next();
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    released.open();
+    await rpc.accounts.rename.call({ input: { id: 1 } });
+
+    const read = disposedCode(
+      new QueryClient().query({
+        ...accounts.read.queryOptions({ input: { id: 1 } }),
+        retry: false,
+      })
+    );
+
+    await intercepted.promise;
+    await rpc.dispose();
+    expect(events).toStrictEqual(["renamed", "closed"]);
+    resumed.open();
+    await expect(read).resolves.toBe("UtilsDisposed");
+  });
 });

@@ -1,6 +1,6 @@
 # Wait for query finalizers on dispose
 
-Status: Accepted. Partially amends [ADR 0065](0065-drain-layer-owned-trees-on-dispose.md) for interrupted executions.
+Status: Accepted. Partially amends [ADR 0065](0065-drain-layer-owned-trees-on-dispose.md) for interrupted executions. Partially amended by [ADR 0072](0072-run-a-stream-fetch-as-one-effect.md) for how the tree tracks a stream.
 
 ## Context
 

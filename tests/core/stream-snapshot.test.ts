@@ -15,9 +15,9 @@ import type {
   QueryFunctionContext,
   QueryKey,
 } from "@tanstack/query-core";
+import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
 import * as Stream from "effect/Stream";
 import { describe, expect, it as test, vi } from "vite-plus/test";
@@ -109,7 +109,11 @@ const refetchAfterSnapshot = (
     let refetched: Promise<void> | undefined;
 
     const refetch = () => {
-      refetched ??= queryClient.refetchQueries({ queryKey: options.queryKey });
+      if (runs === 1) {
+        refetched ??= queryClient.refetchQueries({
+          queryKey: options.queryKey,
+        });
+      }
     };
 
     const queryClient: QueryClient = new QueryClient({
@@ -515,7 +519,12 @@ describe("stream snapshots", () => {
           throw new TypeError("Expected an RPC execution error");
         }
 
-        expect(Equal.equals(error.cause, releaseDefects)).toBe(true);
+        expect(Cause.hasInterrupts(error.cause)).toBe(true);
+        expect(
+          error.cause.reasons.filter(
+            (reason) => !Cause.isInterruptReason(reason)
+          )
+        ).toStrictEqual(releaseDefects.reasons);
         expect(queryClient.isFetching()).toBe(0);
       } finally {
         Effect.runSync(Deferred.succeed(release, true));

@@ -1,10 +1,6 @@
-import type * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import type * as Rpc from "effect/rpc/Rpc";
 import type * as RpcClient from "effect/rpc/RpcClient";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
-
-import type { RunPromiseExit } from "#effect-api-query";
 
 export const fakeFlatClient = <Rpcs extends Rpc.Any>(
   _group: RpcGroup.RpcGroup<Rpcs>,
@@ -35,17 +31,4 @@ export const fakeFlatClient = <Rpcs extends Rpc.Any>(
   }
 
   return client;
-};
-
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- The fake runner returns this value for every Effect.
-export const fakeRunner = (value: unknown): RunPromiseExit => {
-  function run<A, E>(
-    effect: Effect.Effect<A, E>,
-    options?: { readonly signal?: AbortSignal }
-  ): Promise<Exit.Exit<A, E>>;
-  async function run(): Promise<Exit.Exit<unknown>> {
-    return await Promise.resolve(Exit.succeed(value));
-  }
-
-  return run;
 };

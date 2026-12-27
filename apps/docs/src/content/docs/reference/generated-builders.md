@@ -30,7 +30,7 @@ Builders remove `input` and adapter-specific controls before returning native op
 
 Concrete input gives `queryOptions`, `streamedOptions`, and `liveOptions` a callable query function and a payload-specific key. Conditional input preserves both key and function shapes. Input typed `unknown` or `any` also yields conditional options because it can contain `skipToken`.
 
-Set hashing through QueryClient defaults and keep it stable while entries exist. Per-call `queryKeyHashFn` and `queryHash` throw `EffectRpcQueryConfigError` with code `UnsupportedQueryHash`. Stream execution also uses this code if a hashing change conflicts with an existing key.
+Set hashing through QueryClient defaults and keep it stable while entries exist. Per-call `queryKeyHashFn` and `queryHash` throw `EffectRpcQueryConfigError` with code `UnsupportedQueryHash`. A stream refetch also uses this code if the hashing changed after its entry was created.
 
 ## Run an RPC directly
 

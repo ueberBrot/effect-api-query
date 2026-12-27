@@ -32,7 +32,7 @@ This site documents the package version shown in the header. Before 1.0, breakin
 | Streaming request payloads, raw byte responses, and HTTP upgrades | Client transport contract | Omitted endpoints |
 | Response metadata | Declared RPC result | Buffered decoded data with frozen status and header snapshots |
 | Conditional reads | `skipToken` for input-bearing query builders | Same, including buffered metadata |
-| Query cancellation | Signal forwarding and iterator cleanup | Same, with `fetch` able to abort the pending request |
+| Query cancellation | Signal forwarding and stream cleanup | Same, with `fetch` able to abort the pending request |
 | Mutation cancellation | Explicit application command | Explicit application operation |
 | Keys and failures | `rpc` namespace, dotted paths, full Cause | `http` namespace, literal paths, full Cause and declaration identity |
 
