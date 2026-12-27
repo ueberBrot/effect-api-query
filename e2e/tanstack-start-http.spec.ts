@@ -1,3 +1,5 @@
+import { getEventListeners } from "node:events";
+
 import {
   DiagnosticOperationStatus,
   operationSessionPath,
@@ -15,6 +17,17 @@ import {
   startExampleTest as test,
   recordsRpc,
 } from "./example-application.ts";
+
+const decodeStartServer = Schema.decodeUnknownSync(
+  Schema.Struct({
+    default: Schema.Struct({
+      fetch: Schema.declare(
+        (value): value is (request: Request) => Promise<Response> =>
+          typeof value === "function"
+      ),
+    }),
+  })
+);
 
 test(
   "shares the first operation session across tabs and renews it before cancelling",
@@ -387,3 +400,28 @@ test.describe("TanStack Start HTTP API example", () => {
     expect(failures).toBe(1);
   });
 });
+
+for (const [accept, status] of [
+  ["text/html", HttpStatus.fromLiteral("OK")],
+  ["application/json", HttpStatus.fromLiteral("NotAcceptable")],
+] as const) {
+  test(`Start releases the request application after ${String(status)}`, async () => {
+    const entry = new URL(
+      "../examples/tanstack-start/dist/server/server.js",
+      import.meta.url
+    );
+
+    const { default: server } = decodeStartServer(await import(entry.href));
+
+    const request = new Request("http://127.0.0.1:3000/details", {
+      headers: { accept },
+    });
+
+    const response = await server.fetch(request);
+    await response.text();
+    expect(response.status).toBe(status);
+    await expect
+      .poll(() => getEventListeners(request.signal, "abort"))
+      .toHaveLength(0);
+  });
+}
