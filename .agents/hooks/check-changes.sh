@@ -14,7 +14,8 @@ tree() {
 
 [ -s "$checked" ] && [ "$(tree)" = "$(cat "$checked")" ] && exit 0
 
-output=$(NO_COLOR=1 vp run --no-cache check --fix 2>&1)
+# Reuses the result when `vp run check` or `vp run quality` already passed for these files.
+output=$(NO_COLOR=1 vp run check 2>&1) || output=$(NO_COLOR=1 vp run check --fix 2>&1)
 status=$?
 
 if [ $status -eq 0 ]; then
