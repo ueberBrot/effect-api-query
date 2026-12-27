@@ -1104,15 +1104,15 @@
       ]
     },
     "source:vite.config.ts": {
-      "fingerprint": "3a093cca4c875d9eca1e43640e7008208bccec307a413345892c9fdd9c77c2dd",
+      "fingerprint": "325feed2eae06ab9a1bcca7faa822d85252a9d592167e1fb9fee69bf82b561b8",
       "snapshot": {
-        "vite.config.ts": "aa397778d9813158ba34ad4f0599927874b20db96959a415e0f4e6e22ea8cba1"
+        "vite.config.ts": "870d124c19d476d6af9de698b6ef386a4726fb019e875f7f568aee9e1f45d859"
       },
-      "head": "5bf242cdd024edcf3873f547aa76a785770d942a",
+      "head": "1bc55a1eadae897a0a5993929790833ca9ab27d6",
       "outcome": "no-change",
-      "reason": "Only repository tooling changed: tsx is removed in favour of Node's type stripping, the Git sandbox tests run asynchronously, and Vitest splits stateless files into a shared-worker project. The library source, public API, peer ranges, and shipped guidance are unchanged.",
+      "reason": "Only the caching of two repository checks changed. Shipped guidance does not describe these tasks.",
       "evidence": [
-        "Changed: vite.config.ts at 5bf242cdd024edcf3873f547aa76a785770d942a"
+        "vite.config.ts cache settings for framework-types and effect-compatibility, on top of the hook change from #301. The package build settings are unchanged."
       ]
     },
     "source:.github/workflows/release.yml": {
@@ -1130,15 +1130,15 @@
       ]
     },
     "source:e2e/browser-test-config.ts": {
-      "fingerprint": "e97fa60d5eb5d29bc1586d2b9fce3c24d73a43a38f208cb35a86b94b118a8f8f",
+      "fingerprint": "2a5389226c52910c675eb4b472a01ca6ea11bb74b45783865f0eabcb87f2412f",
       "snapshot": {
-        "e2e/browser-test-config.ts": "05adc8b585aeb8efdd468e13af993af343d5bbc472ccdab9847b2b5230970143"
+        "e2e/browser-test-config.ts": "7040476c6543b3dbd2ee14742fb9e5d4278669965ca2b97340e664c6176a39b3"
       },
-      "head": "0322ce7c43d67ed05abfad256a734e8f648e795b",
+      "head": "c19829ae80714f70c2dafd10759f1c77d1d5b647",
       "outcome": "no-change",
-      "reason": "Reads CI from process.env instead of an Effect Config pipeline with the same result. Test configuration only.",
+      "reason": "Only the repository's own browser test runner settings changed. Shipped guidance does not describe them.",
       "evidence": [
-        "Checks on the working tree over 0322ce7c: vp run quality (95 files, 1229 tests, both compilers), effect-compatibility (546 tests against the packed library), docs-build, e2e:chromium. Firefox and WebKit e2e not run: browsers not installed."
+        "e2e/browser-test-config.ts sets workers to 2 in CI. playwright.yml no longer passes --workers."
       ]
     },
     "source:e2e/packed-hosts.spec.ts": {
