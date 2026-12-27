@@ -1,6 +1,7 @@
 import * as Cause from "effect/Cause";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
@@ -10,6 +11,7 @@ import * as Schema from "effect/Schema";
 import { EffectHttpApiQueryConfigError } from "../http/config-error";
 import { isEffectHttpApiQueryError } from "../http/errors";
 import type { EffectHttpApiQueryError } from "../http/errors";
+import { isFinalRequest } from "../http/retry-after";
 import { EffectRpcQueryConfigError } from "../rpc/config-error";
 import { isEffectRpcQueryError } from "../rpc/errors";
 import type { EffectRpcQueryError } from "../rpc/errors";
@@ -190,6 +192,26 @@ const isLostResponse = <Failure>(
   );
 };
 
+/**
+ * Compares the request, because clients wrap the response. Middleware can send the same request
+ * again, so a failure without a response is not the one that `withRetryAfter` gave up on.
+ */
+const isGivenUp = (failure: ExecutionFailure<unknown>): boolean => {
+  const error =
+    Schema.is(RpcClientError.RpcClientError)(failure) &&
+    failure.reason._tag === "HttpError"
+      ? failure.reason.cause
+      : failure;
+
+  return (
+    Predicate.hasProperty(error, "response") &&
+    error.response !== undefined &&
+    Predicate.hasProperty(error, "request") &&
+    HttpClientRequest.isHttpClientRequest(error.request) &&
+    isFinalRequest(error.request)
+  );
+};
+
 const isRead = ({ operation }: ExecutionError<unknown>) =>
   operation !== "mutation" && operation !== "call";
 
@@ -203,6 +225,10 @@ const isRead = ({ operation }: ExecutionError<unknown>) =>
  * that is lost on the way, and passes on the `HttpClientError` of an HTTP error
  * response that cannot be decoded. A mutation or a direct `call` may have
  * finished its write by then.
+ *
+ * A response that `withRetryAfter` gave up on is not retried, even if
+ * `shouldRetry` accepts it. An error that the contract declares carries no
+ * request, so `shouldRetry` decides about it.
  */
 export const retryExecutionError =
   <Error = unknown>({
@@ -219,7 +245,11 @@ export const retryExecutionError =
       error
     );
 
-    if (!(failureCount < maxRetries) || Option.isNone(failure)) {
+    if (
+      !(failureCount < maxRetries) ||
+      Option.isNone(failure) ||
+      isGivenUp(failure.value)
+    ) {
       return false;
     }
 
