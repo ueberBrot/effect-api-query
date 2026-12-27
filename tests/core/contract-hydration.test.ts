@@ -1722,6 +1722,28 @@ describe.each<{
     value: 42,
   },
   {
+    name: "a value beside a smaller member and one that only decodes",
+    success: Schema.Union([
+      Schema.Struct({ id: Schema.String }),
+      Schema.Struct({ uid: Schema.String }).pipe(
+        Schema.decodeTo(
+          Schema.Struct({ id: Schema.String, name: Schema.String }),
+          {
+            decode: SchemaGetter.transform(
+              ({ uid }: { readonly uid: string }) => ({
+                id: uid,
+                name: "",
+              })
+            ),
+            encode: SchemaGetter.forbidden(() => "decode only"),
+          }
+        )
+      ),
+      Schema.Struct({ id: Schema.String, name: Schema.String }),
+    ]),
+    value: { id: "1", name: "a" },
+  },
+  {
     name: "an opaque value encoded through Schema.Unknown",
     success: OpaqueFromUnknown,
     value: makeOpaqueBox("42"),
