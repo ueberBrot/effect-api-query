@@ -13,7 +13,7 @@ ADR 0060's `dispose` closes the runtime at once, so execution started before `di
 1. Reject new executions with `UtilsDisposed`.
 2. Interrupt running query, infinite, metadata, live, and streamed executions that this tree started.
 3. Wait for the mutation and `call` executions of this tree whose `mutationFn` or `call` already started.
-4. Wait for the finalizers of the executions that step 2 interrupted, because they can use Layer services.
+4. Wait for the finalizers of the query, infinite, and metadata executions that step 2 interrupted, because they can use Layer services.
 5. Close the runtime, the client, and every Layer resource.
 
 The tree classifies an execution by the builder that started it, not by whether the caller passed an `AbortSignal`. A `call` with a signal still drains. Effects that the caller runs from `effect` are not tracked; they observe the closed runtime as before.
@@ -29,6 +29,8 @@ The deadline only starts interruption. Interrupted executions still run their fi
 ## Consequences
 
 `await rpc.dispose()` and `await using` release a tree without losing a mutation whose execution already started. Interrupted queries fail with an interrupt-only Cause; streams stop the same way.
+
+`dispose` does not wait for the finalizers of an open live or streamed query. The runner settles when the stream opens, and an async iterator consumes the rest, so the tree does not see when it closes. A stream finalizer can therefore run after the Layer is released.
 
 Draining covers only executions that started. TanStack Query can accept a mutation and call `mutationFn` later: behind an earlier mutation with the same `scope.id`, after a pause while offline, or after `onMutate` settles when `mutate()` ran in the same tick as `dispose`. Such a mutation reaches the tree after step 1 and fails with `UtilsDisposed`. The tree cannot see these mutations because they live in the QueryClient, which it does not own. Applications that must keep them wait until `queryClient.isMutating({ mutationKey: tree.key() })` is 0 before they call `dispose`.
 
