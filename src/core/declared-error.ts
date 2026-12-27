@@ -75,35 +75,69 @@ export function getExecutionCause<Error>(error: Error) {
   return isEffectApiQueryError(error) ? error.cause : undefined;
 }
 
-const isUndecodedErrorResponse = <Failure>([
+const isPermanentBodyError = (
+  cause: HttpClientError.DecodeError["cause"]
+): boolean =>
+  Predicate.isTagged(cause, "MaxBytesError") ||
+  (Predicate.isError(cause) &&
+    (cause.name === "SyntaxError" || cause.name === "AbortError"));
+
+const isUnreadBody = (
+  reason: HttpClientError.HttpClientErrorReason
+): reason is HttpClientError.DecodeError =>
+  reason._tag === "DecodeError" &&
+  reason.cause !== undefined &&
+  !isPermanentBodyError(reason.cause);
+
+const undecodedErrorResponse = <Failure>([
   status,
   decoding,
   ...rest
-]: readonly Cause.Reason<Failure>[]) =>
-  rest.length === 0 &&
-  status?._tag === "Fail" &&
-  HttpClientError.isHttpClientError(status.error) &&
-  status.error.reason._tag === "StatusCodeError" &&
-  decoding?._tag === "Fail" &&
-  (Schema.isSchemaError(decoding.error) ||
-    (HttpClientError.isHttpClientError(decoding.error) &&
-      decoding.error.response === status.error.response));
+]: readonly Cause.Reason<Failure>[]) => {
+  if (
+    rest.length > 0 ||
+    status?._tag !== "Fail" ||
+    decoding?._tag !== "Fail" ||
+    !HttpClientError.isHttpClientError(status.error) ||
+    status.error.reason._tag !== "StatusCodeError"
+  ) {
+    return Option.none();
+  }
+
+  if (Schema.isSchemaError(decoding.error)) {
+    return Option.some(status.error);
+  }
+
+  if (
+    !HttpClientError.isHttpClientError(decoding.error) ||
+    decoding.error.request !== status.error.request
+  ) {
+    return Option.none();
+  }
+
+  return Option.some(
+    isUnreadBody(decoding.error.reason) ? decoding.error : status.error
+  );
+};
 
 const singleExecutionFailure = <Error>(error: Error) => {
   const reasons = getExecutionCause(error)?.reasons ?? [];
   const [reason] = reasons;
 
-  return reason?._tag === "Fail" &&
-    (reasons.length === 1 || isUndecodedErrorResponse(reasons))
-    ? Option.some(reason.error)
+  if (reasons.length === 1 && reason?._tag === "Fail") {
+    return Option.some(reason.error);
+  }
+
+  return isEffectHttpApiQueryError(error)
+    ? undecodedErrorResponse(reasons)
     : Option.none();
 };
 
 /**
  * Returns the single typed failure of an RPC or HTTP execution error.
  * Returns `undefined` for other errors, defects, interruptions, and composite Causes.
- * An HTTP error response whose body does not match the contract, such as a
- * gateway page, returns its `HttpClientError` with the status.
+ * An HTTP error response that cannot be decoded, such as a gateway page,
+ * returns its `HttpClientError`.
  */
 export function getDeclaredError<Error>(
   error: Error
@@ -112,7 +146,10 @@ export function getDeclaredError<Error>(error: Error) {
   return Option.getOrUndefined(singleExecutionFailure(error));
 }
 
-/** Matches one typed failure only; defects, interruptions and composite Causes never match. */
+/**
+ * Matches the failure that `getDeclaredError` returns; defects, interruptions
+ * and composite Causes never match.
+ */
 export function findDeclaredError<
   Error,
   Tag extends Tagged<FailureOf<Error>>["_tag"],
@@ -136,8 +173,9 @@ const isHandler = <Value>(
   Predicate.isFunction(value);
 
 /**
- * Handles a single tagged failure. Calls `orElse` with the original error for an
- * unmatched tag, a non-execution error, a defect, an interruption, or a composite Cause.
+ * Handles the tagged failure that `getDeclaredError` returns. Calls `orElse`
+ * with the original error for an unmatched tag, a non-execution error, a
+ * defect, an interruption, or a composite Cause.
  */
 export function matchDeclaredError<
   Error,
@@ -178,15 +216,12 @@ const hasTransientResponse = (
   response: HttpClientResponse.HttpClientResponse | undefined
 ) => response !== undefined && HttpClient.isTransientResponse(response);
 
-const isLostBody = ({ cause }: HttpClientError.DecodeError) =>
-  cause !== undefined && !(cause instanceof SyntaxError);
-
 const isRetryableRpcHttpError = ({
   kind,
   cause,
 }: HttpClientError.HttpClientErrorSchema) =>
   kind === "TransportError" ||
-  (cause instanceof HttpClientError.DecodeError && isLostBody(cause)) ||
+  (cause instanceof HttpClientError.DecodeError && isUnreadBody(cause)) ||
   ((cause instanceof HttpClientError.StatusCodeError ||
     cause instanceof HttpClientError.DecodeError ||
     cause instanceof HttpClientError.EmptyBodyError) &&
@@ -203,8 +238,8 @@ const isRetryableRpcReason = (
  * Returns `true` for a transient failure, as Effect's `HttpClient.isTransientError`
  * defines it: a `Cause.TimeoutError`, an HTTP client error from a failed
  * connection or a timeout, or a response with status 408, 429, 500, 502, 503,
- * or 504. Also returns `true` when the connection is lost while the response
- * body arrives, for an RPC client error other than a protocol defect, and for
+ * or 504. Also returns `true` when the response body cannot be read to its end,
+ * for example because the connection is lost, for an RPC client error other than a protocol defect, and for
  * an RPC HTTP error with one of those statuses. Returns `false` for declared
  * contract errors and every other value. RPC over HTTP reports a non-RPC
  * response body, such as a gateway error page, as a protocol defect; add
@@ -215,8 +250,7 @@ const isRetryableRpcReason = (
 export const isRetryableFailure = (failure: unknown): boolean =>
   HttpClient.isTransientError(failure) ||
   (HttpClientError.isHttpClientError(failure) &&
-    ((failure.reason._tag === "DecodeError" && isLostBody(failure.reason)) ||
-      hasTransientResponse(failure.response))) ||
+    (isUnreadBody(failure.reason) || hasTransientResponse(failure.response))) ||
   (Schema.is(RpcClientError.RpcClientError)(failure) &&
     isRetryableRpcReason(failure.reason));
 

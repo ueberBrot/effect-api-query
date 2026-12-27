@@ -51,7 +51,7 @@ const http = createHttpApiQueryUtils(contract, {
 
 Supply an encoder for multiple buffered nonmultipart payload alternatives, even when they share a content type. For binary input, you can return `{ bytes: Array.from(payload) }`. Execution still uses the original `Uint8Array`.
 
-HTTP input also needs an encoder if key encoding needs services or contains explicit `Redacted` values. Opaque encoding middleware follows the same conservative rule. Supply execution services through the runner separately. The factory rejects encoders for unknown, omitted, inputless, and mutation-only endpoints.
+HTTP input also needs an encoder if key encoding needs services or contains explicit `Redacted` values. Names listed in `HttpApi.RedactedNames` need one too, for headers, query parameters, and path parameters. Opaque encoding middleware follows the same conservative rule. Supply execution services through the runner separately. The factory rejects encoders for unknown, omitted, inputless, and mutation-only endpoints.
 
 Buffered multipart endpoints are mutation-only, including those that also accept plain payloads. Pass `FormData` to the mutation. Leave the endpoint out of `keyEncoders`.
 

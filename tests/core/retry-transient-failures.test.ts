@@ -23,6 +23,8 @@ import * as Socket from "effect/socket/Socket";
 import {
   createHttpApiQueryUtils,
   createRpcQueryUtils,
+  EffectHttpApiQueryError,
+  EffectRpcQueryError,
   getDeclaredError,
   isRetryableFailure,
   retryExecutionError,
@@ -49,6 +51,14 @@ const usersApi = HttpApi.make("retry-api").add(
       params: { id: Schema.Int },
       success: Schema.Int,
       error: Schema.TaggedStruct("ReadFailed", {}),
+    }),
+    HttpApiEndpoint.get("report", "/report/:id", {
+      params: { id: Schema.Int },
+      success: Schema.Int,
+      error: [
+        Schema.TaggedStruct("ReadFailed", {}),
+        Schema.String.pipe(HttpApiSchema.asText()),
+      ],
     })
   )
 );
@@ -130,6 +140,16 @@ const readUser = async (
     retryDelay: 0,
   });
 
+const readReport = async (
+  http: ReturnType<typeof makeHttp>,
+  queryClient: QueryClient
+) =>
+  await queryClient.query({
+    ...http.users.report.queryOptions({ input: { params: { id: 1 } } }),
+    retry: retryExecutionError(),
+    retryDelay: 0,
+  });
+
 const readPlain = async (
   http: ReturnType<typeof makeHttp>,
   queryClient: QueryClient
@@ -201,6 +221,24 @@ const httpFailure = (status: number) =>
       response: statusResponse(status),
     }),
   });
+
+const decodeFailure = (cause: Error) =>
+  new HttpClientError.HttpClientError({
+    reason: new HttpClientError.DecodeError({
+      request,
+      response: statusResponse(200),
+      cause,
+    }),
+  });
+
+const httpFailureOf = (cause: Cause.Cause<HttpClientError.HttpClientError>) =>
+  getDeclaredError(
+    new EffectHttpApiQueryError(
+      { apiId: "a", groupId: "users", endpoint: "read", method: "GET" },
+      "query",
+      cause
+    )
+  );
 
 const rpcHttpFailure = (status: number) =>
   new RpcClientError.RpcClientError({
@@ -310,6 +348,27 @@ describe("retrying transient transport failures", () => {
     await expect(httpAttempts(lostBody(), readPlain)).resolves.toBe(4);
   });
 
+  it("retries a connection lost while the body of a declared error arrives", async () => {
+    await expect(
+      Promise.all([
+        httpAttempts(
+          lostBody(HttpStatus.fromLiteral("InternalServerError")),
+          readFailing
+        ),
+        httpAttempts(lostBody(HttpStatus.fromLiteral("NotFound")), readUser),
+      ])
+    ).resolves.toStrictEqual([4, 4]);
+  });
+
+  it("retries a gateway page when the error declares several content types", async () => {
+    await expect(
+      httpAttempts(
+        gatewayPage(HttpStatus.fromLiteral("InternalServerError")),
+        readReport
+      )
+    ).resolves.toBe(4);
+  });
+
   it("does not retry an HTTP body that is not JSON", async () => {
     await expect(
       httpAttempts(gatewayPage(200, "application/json"), readPlain)
@@ -417,6 +476,57 @@ describe("retrying transient transport failures", () => {
       http: retriedStatuses(httpFailure),
       rpc: retriedStatuses(rpcHttpFailure),
     }).toStrictEqual({ http: transient, rpc: transient });
+  });
+
+  it("returns one failure only for the two halves of one HTTP response", () => {
+    const status = Cause.fail(
+      httpFailure(HttpStatus.fromLiteral("ServiceUnavailable"))
+    );
+
+    const lost = decodeFailure(new TypeError("terminated"));
+    const pair = Cause.combine(status, Cause.fail(lost));
+
+    const otherResponse = new HttpClientError.HttpClientError({
+      reason: new HttpClientError.TransportError({
+        request: HttpClientRequest.get("http://test.local/other"),
+      }),
+    });
+
+    expect({
+      pair: httpFailureOf(pair),
+      three: httpFailureOf(Cause.combine(pair, Cause.fail(lost))),
+      unrelated: httpFailureOf(
+        Cause.combine(status, Cause.fail(otherResponse))
+      ),
+      rpc: getDeclaredError(
+        new EffectRpcQueryError("users.read", "query", pair)
+      ),
+    }).toStrictEqual({
+      pair: lost,
+      three: undefined,
+      unrelated: undefined,
+      rpc: undefined,
+    });
+  });
+
+  it("classifies body errors", () => {
+    const tooLarge = Object.assign(new Error("maxBytes exceeded"), {
+      _tag: "MaxBytesError",
+    });
+
+    expect({
+      lost: isRetryableFailure(decodeFailure(new TypeError("terminated"))),
+      malformed: isRetryableFailure(decodeFailure(new SyntaxError("bad JSON"))),
+      aborted: isRetryableFailure(
+        decodeFailure(new DOMException("aborted", "AbortError"))
+      ),
+      tooLarge: isRetryableFailure(decodeFailure(tooLarge)),
+    }).toStrictEqual({
+      lost: true,
+      malformed: false,
+      aborted: false,
+      tooLarge: false,
+    });
   });
 
   it("classifies single typed failures", () => {

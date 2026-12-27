@@ -76,7 +76,7 @@ const getPartKeyEncoding = (
 interface EndpointRedactedNames {
   readonly query: readonly (string | RegExp)[];
   readonly headers: readonly (string | RegExp)[];
-  readonly params: readonly RegExp[];
+  readonly path: boolean;
 }
 
 interface RequestNormalizationOptions {
@@ -88,12 +88,18 @@ interface RequestNormalizationOptions {
 const formatWireName = ([first = "", ...rest]: readonly string[]): string =>
   first + rest.map((segment) => `[${segment}]`).join("");
 
+const isRedactedPath = (path: string, names: readonly string[]) =>
+  [...path.matchAll(/::|:(?<name>\w+)/gu)].some(({ groups }) =>
+    names.includes(groups?.["name"] ?? "")
+  );
+
 const collectRedactedNames = (
-  annotationContexts: readonly Context.Context<never>[]
+  annotationContexts: readonly Context.Context<never>[],
+  endpointPath: string
 ): EndpointRedactedNames => {
   const query: (string | RegExp)[] = [];
   const headers: (string | RegExp)[] = [];
-  const params: RegExp[] = [];
+  let path = false;
 
   for (const annotations of annotationContexts) {
     const options = Context.getOrUndefined(annotations, HttpApi.RedactedNames);
@@ -114,12 +120,10 @@ const collectRedactedNames = (
       headers.push(...options.headers);
     }
 
-    for (const name of options.params ?? []) {
-      params.push(new RegExp(`^${EffectRegExp.escape(name)}$`, "u"));
-    }
+    path ||= isRedactedPath(endpointPath, options.params ?? []);
   }
 
-  return { query, headers, params };
+  return { query, headers, path };
 };
 
 const mergeRedactionAnalysis = (
@@ -294,7 +298,7 @@ const requestKeyEncoding = (
   };
 
   const redactedAnalysis = mergeRedactionAnalysis(
-    inspectSchemaRedaction(fields.params, redactedNames.params, false),
+    redactedNames.path ? "RequiresEncoder" : "Safe",
     inspectSchemaRedaction(fields.headers, redactedNames.headers, false),
     inspectSchemaRedaction(fields.query, redactedNames.query, true),
     redactPayloadAsQuery
@@ -615,7 +619,7 @@ export const createHttpRequest = (
     return { ...description, input: { _tag: "Inputless" } };
   }
 
-  const redactedNames = collectRedactedNames(annotationLayers);
+  const redactedNames = collectRedactedNames(annotationLayers, endpoint.path);
 
   const redactPayloadAsQuery =
     fields.payload !== undefined && !HttpMethod.hasBody(endpoint.method);

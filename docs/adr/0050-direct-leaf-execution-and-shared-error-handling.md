@@ -16,9 +16,9 @@ Expose `call` and `effect` on unary RPC and buffered HTTP leaves, including buff
 
 Use `isEffectApiQueryError` and `getExecutionCause` across both wrappers. `findDeclaredError` and `matchDeclaredError` classify a Cause with exactly one tagged failure. `retryExecutionError` delegates a Cause with one typed failure to the app's retry decision, up to three retries by default.
 
-`HttpApiClient` reports an undecodable response on a declared error status, such as a gateway page, as two failures: the status, then the decoding failure. Both describe one response, so the helpers treat the pair as its `HttpClientError` with the status.
+`HttpApiClient` reports an undecodable response on a declared error status, such as a gateway page, as two failures: the status, then the decoding failure. Both describe one response, so for an HTTP execution error the helpers treat the pair as one `HttpClientError`: the status, or the decoding failure when the body could not be read to its end. The two failures share the request. They do not always share the response, because Effect wraps it. Valid JSON that does not match the declared error counts as undecodable, because gateways also answer with JSON.
 
-Effect wraps a response body that stops arriving in a `DecodeError`, as it does for a body that is not JSON. `isRetryableFailure` treats a `DecodeError` as a lost connection when it has a cause other than a `SyntaxError`. A response that breaks the contract carries no cause.
+Effect wraps a response body that stops arriving in a `DecodeError`, as it does for a body that is not JSON. `isRetryableFailure` treats a `DecodeError` as a lost connection when it has a cause other than a `SyntaxError`, an `AbortError`, or the `MaxBytesError` of a size limit. A response that breaks the contract carries no cause. Clients report a lost connection with different errors, and some read errors that never go away, such as corrupt compression, look the same. They cost up to three extra requests.
 
 Reserve `call`, `effect`, and `queryFilter` as utility path segments.
 

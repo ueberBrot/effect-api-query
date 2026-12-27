@@ -15,7 +15,9 @@ const queryClient = new QueryClient({
 });
 ```
 
-Without arguments, `retryExecutionError()` uses `isRetryableFailure` and allows up to three retries. `isRetryableFailure(failure)` returns `true` for RPC and HTTP transport failures, such as a timeout or a connection that is lost before or during the response. It also returns `true` for HTTP status 408, 429, 500, 502, 503, and 504, the same statuses that Effect retries. It returns `false` for other statuses, such as 501. It returns `false` for declared errors, such as `NotFound`. `retryExecutionError` calls it only for a typed failure, so it never retries a defect or an interruption. A defect is an unexpected error, such as a bug. An interruption is a cancelled run.
+Without arguments, `retryExecutionError()` uses `isRetryableFailure` and allows up to three retries. `isRetryableFailure(failure)` returns `true` for RPC and HTTP transport failures, such as a timeout or a connection that is lost before or during the response. Effect reports every interrupted response body the same way, so a body that is damaged on the way, such as corrupt compression, counts too. A body over the size limit does not. It also returns `true` for HTTP status 408, 429, 500, 502, 503, and 504, the same statuses that Effect retries. It returns `false` for other statuses, such as 501. It returns `false` for declared errors, such as `NotFound`. `retryExecutionError` calls it only for a typed failure, so it never retries a defect or an interruption. A defect is an unexpected error, such as a bug. An interruption is a cancelled run.
+
+A stream that loses its connection after some values starts again from the beginning. With `refetchMode: "append"`, the new values are added after the ones already in the cache, so a server that replays its history creates duplicates. Set `retry: false` for such a query, or use `reset`.
 
 The package does not change the TanStack Query defaults. Your app opts in when it sets `retry`.
 
@@ -135,7 +137,7 @@ const retryPolicy = (isTransient: (failure: unknown) => boolean) => ({
 });
 ```
 
-`retryExecutionError` calls `shouldRetry` only for a single typed failure from either execution wrapper. It stops on defects, interruptions, composite Causes, and unwrapped runner failures.
+`retryExecutionError` calls `shouldRetry` only for a single typed failure from either execution wrapper. It stops on defects, interruptions, composite Causes, and unwrapped runner failures. An HTTP error response that cannot be decoded counts as one failure, its `HttpClientError`.
 
 ### Bind a typed RPC policy
 

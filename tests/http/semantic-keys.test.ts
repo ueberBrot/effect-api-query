@@ -930,10 +930,18 @@ describe("HTTP semantic keys", () => {
       )
     );
 
+    const positionalParamsRedacted = HttpApi.make("tuple-params-redacted").add(
+      HttpApiGroup.make("g").add(
+        HttpApiEndpoint.get("read", "/invites/:0", {
+          params: Schema.Tuple([Schema.String]),
+        }).annotate(HttpApi.RedactedNames, { params: ["0"] })
+      )
+    );
+
     const otherParamsRedacted = HttpApi.make("other-params-redacted").add(
       HttpApiGroup.make("g").add(
-        HttpApiEndpoint.get("read", "/invites/:tokenId", {
-          params: { tokenId: Schema.String },
+        HttpApiEndpoint.get("read", "/invites::token/:tokenId/:Token", {
+          params: { tokenId: Schema.String, Token: Schema.String },
         }).annotate(HttpApi.RedactedNames, { params: ["token"] })
       )
     );
@@ -941,6 +949,12 @@ describe("HTTP semantic keys", () => {
     expectMissingEncoder(() => {
       createHttpApiQueryUtils(paramsRedacted, {
         client: Effect.runSync(makeUnusedHttpClient(paramsRedacted)),
+        keyPrefix: ["test"],
+      });
+    });
+    expectMissingEncoder(() => {
+      createHttpApiQueryUtils(positionalParamsRedacted, {
+        client: Effect.runSync(makeUnusedHttpClient(positionalParamsRedacted)),
         keyPrefix: ["test"],
       });
     });

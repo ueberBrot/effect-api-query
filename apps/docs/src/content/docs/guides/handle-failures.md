@@ -22,7 +22,7 @@ if (failure?._tag === "NotFound") {
 
 - The value is not an RPC or HTTP execution error, or it is `null`.
 - The Cause contains a defect or an interruption.
-- The Cause contains more than one failure.
+- The Cause contains more than one failure. One case is different: Effect reports an HTTP error response that it cannot decode, such as a gateway page, as two failures. The helpers return one `HttpClientError` for it.
 
 The return type is the union of typed failures for that leaf. It includes declared errors, errors from the ready client or the Layer, and typed transport errors. To name that union, use `InferDeclaredError`.
 
