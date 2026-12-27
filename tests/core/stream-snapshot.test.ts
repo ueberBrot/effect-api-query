@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { setImmediate } from "node:timers/promises";
 
 import { it } from "@effect/vitest";
@@ -790,6 +791,40 @@ describe("stream snapshots", () => {
       })
     );
 
+    it.effect(
+      "refuses a query that a subscriber fetches when it is added",
+      () =>
+        Effect.gen(function* fetchesOnAdded() {
+          const queryClient = yield* makeQueryClient();
+          const release = gate();
+          const queryFn = vi.fn<() => number>(() => 1);
+          let fetched: Promise<number> | undefined;
+
+          const stop = queryClient.getQueryCache().subscribe((event) => {
+            if (event.type === "added") {
+              fetched = queryClient.query({
+                queryKey,
+                queryFn: async () => {
+                  await release.promise;
+
+                  return 5;
+                },
+              });
+            }
+          });
+
+          yield* Effect.promise(async () => {
+            await expect(
+              fetchStreamSnapshot(queryClient, { queryKey, queryFn })
+            ).rejects.toThrow("idle query without observers");
+            release.open();
+            await expect(fetched).resolves.toBe(5);
+          });
+          stop();
+          expect(queryFn).not.toHaveBeenCalled();
+        })
+    );
+
     it.effect("ignores data that a subscriber writes after a failure", () =>
       Effect.gen(function* writesAfterFailure() {
         const queryClient = yield* makeQueryClient();
@@ -877,6 +912,80 @@ describe("stream snapshots", () => {
       })
     );
   });
+
+  it.effect("stops a run that its persister leaves behind", () =>
+    Effect.gen(function* abandonsRun() {
+      const queryClient = yield* makeQueryClient();
+      let aborted = false;
+
+      yield* Effect.promise(async () => {
+        await expect(
+          fetchStreamSnapshot(queryClient, {
+            queryKey: ["racing-persister"],
+            queryFn: async ({ signal }) => {
+              await once(signal, "abort");
+              ({ aborted } = signal);
+              signal.throwIfAborted();
+
+              return 1;
+            },
+            persister: async (run, context) =>
+              await Promise.race([run(context), Promise.resolve(8)]),
+          })
+        ).resolves.toBe(8);
+      });
+      expect(aborted).toBe(true);
+    })
+  );
+
+  it.effect("returns restored data after a failed attempt", () =>
+    Effect.gen(function* restoresOnRetry() {
+      const queryClient = yield* makeQueryClient();
+      let attempts = 0;
+
+      yield* Effect.promise(async () => {
+        await expect(
+          fetchStreamSnapshot(queryClient, {
+            queryKey: ["retried-persister"],
+            retry: 1,
+            retryDelay: 0,
+            queryFn: (): number => {
+              throw new Error("first attempt failed");
+            },
+            persister: async (run, context) => {
+              attempts += 1;
+
+              return attempts === 1 ? await run(context) : 8;
+            },
+          })
+        ).resolves.toBe(8);
+      });
+    })
+  );
+
+  it.effect("applies select once to a publication", () =>
+    Effect.gen(function* selectsOnce() {
+      const queryClient = yield* makeQueryClient();
+      const queryKey = ["selected-snapshot"];
+      const select = vi.fn<(value: number) => string>(String);
+
+      yield* Effect.promise(async () => {
+        await expect(
+          fetchStreamSnapshot(queryClient, {
+            queryKey,
+            queryFn: ({ signal }) => {
+              queryClient.setQueryData(queryKey, 1);
+              signal.throwIfAborted();
+
+              return 2;
+            },
+            select,
+          })
+        ).resolves.toBe("1");
+      });
+      expect(select).toHaveBeenCalledOnce();
+    })
+  );
 
   it.effect("lets the query refetch while the capture still cleans up", () =>
     Effect.gen(function* refetchesDuringCleanup() {

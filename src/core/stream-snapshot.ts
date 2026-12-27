@@ -83,11 +83,32 @@ export const fetchStreamSnapshot = async <
   }
 
   const cache = queryClient.getQueryCache();
-  const { persister, queryHash } = queryClient.defaultQueryOptions(options);
+
+  const { persister, queryHash, select } =
+    queryClient.defaultQueryOptions(options);
+
   const existing = cache.get(queryHash);
 
+  let selected: { readonly from: TQueryFnData; readonly to: TData } | undefined;
+
+  /** The fetch and the read of its publication both apply `select`, to the same data. */
+  const selectOnce = select && {
+    select: (data: TQueryFnData): TData => {
+      if (selected?.from !== data) {
+        selected = { from: data, to: select(data) };
+      }
+
+      return selected.to;
+    },
+  };
+
   const readCached = async () =>
-    await queryClient.query({ ...options, queryHash, staleTime: "static" });
+    await queryClient.query({
+      ...options,
+      ...selectOnce,
+      queryHash,
+      staleTime: "static",
+    });
 
   if (mode === "cached" && existing?.state.status === "success") {
     return await readCached();
@@ -96,18 +117,32 @@ export const fetchStreamSnapshot = async <
   assertIdle(existing);
   existing?.invalidate();
   signal?.throwIfAborted();
+
+  const query = cache.build<TQueryFnData, TError, TQueryFnData, TQueryKey>(
+    queryClient,
+    { ...options, queryHash, initialDataUpdatedAt: 0 }
+  );
+
+  const current = cache.get<TQueryFnData, TError, TQueryFnData, TQueryKey>(
+    queryHash
+  );
+
   assertIdle(cache.get(queryHash));
 
-  let query: Query<TQueryFnData, TError, TQueryFnData, TQueryKey> | undefined;
+  if (current !== query) {
+    throw new Error("Stream snapshots require a query that stays cached");
+  }
+
+  const updatesBefore = query.state.dataUpdateCount;
   let ownPromise: Promise<TQueryFnData> | undefined;
   let ownSignal: AbortSignal | undefined;
-  let updatesBefore = 0;
   let closed = false;
   let released = false;
   let captured: Promise<TData> | undefined;
   let failure: { readonly error: unknown } | undefined;
   let cancellation: Promise<void> | undefined;
   const executions: Promise<TQueryFnData>[] = [];
+  const abandoned = new AbortController();
   let decide!: () => void;
   let abandon!: (reason: AbortSignal["reason"]) => void;
 
@@ -124,13 +159,13 @@ export const fetchStreamSnapshot = async <
    * replaces, or removes it. A later fetch belongs to the application.
    */
   const owns = () =>
-    !released && (ownPromise === undefined || query?.promise === ownPromise);
+    !released && (ownPromise === undefined || query.promise === ownPromise);
 
   const release = () => {
     closed = true;
     released = true;
 
-    if (query?.options.queryFn === capture) {
+    if (query.options.queryFn === capture) {
       query.options = {
         ...query.options,
         queryFn: options.queryFn,
@@ -147,7 +182,7 @@ export const fetchStreamSnapshot = async <
 
   /** An earlier cache listener can replace the fetch before this one hears of its publication. */
   const onCancelled = () => {
-    if (!released && (query?.state.dataUpdateCount ?? 0) > updatesBefore) {
+    if (!released && query.state.dataUpdateCount > updatesBefore) {
       capturePublication();
     }
 
@@ -184,7 +219,10 @@ export const fetchStreamSnapshot = async <
     try {
       return await options.queryFn(context);
     } catch (error) {
-      failure = { error };
+      if (error !== context.signal.reason) {
+        failure = { error };
+      }
+
       throw error;
     }
   };
@@ -201,30 +239,26 @@ export const fetchStreamSnapshot = async <
 
   const persist: typeof persister =
     persister &&
-    (async (_run, context, persisted) =>
-      await persister(
-        adopt(context.signal) ? track : options.queryFn,
-        context,
-        persisted
-      ));
-
-  const stop = cache.subscribe((event) => {
-    if (event.type !== "updated" || event.query.queryHash !== queryHash) {
-      return;
-    }
-
-    if (query === undefined) {
-      if (event.action.type === "fetch") {
-        query = cache.get<TQueryFnData, TError, TQueryFnData, TQueryKey>(
-          queryHash
-        );
-        updatesBefore = event.query.state.dataUpdateCount;
+    (async (_run, context, persisted) => {
+      if (!adopt(context.signal)) {
+        return await persister(options.queryFn, context, persisted);
       }
 
-      return;
-    }
+      failure = undefined;
 
-    if (event.query !== query || !owns()) {
+      return await persister(
+        async (own) =>
+          await track({
+            ...own,
+            signal: AbortSignal.any([own.signal, abandoned.signal]),
+          }),
+        context,
+        persisted
+      );
+    });
+
+  const stop = cache.subscribe((event) => {
+    if (event.type !== "updated" || event.query !== query || !owns()) {
       return;
     }
 
@@ -233,14 +267,18 @@ export const fetchStreamSnapshot = async <
     if (type === "success" && query.state.fetchStatus !== "idle") {
       capturePublication();
       void cancel();
-    } else if (type === "success" || type === "error" || type === "fetch") {
+    } else if (
+      type === "success" ||
+      type === "error" ||
+      (type === "fetch" && ownPromise !== undefined)
+    ) {
       release();
     }
   });
 
   const cancel = async () => {
     if (owns()) {
-      cancellation = query?.cancel({ revert: true });
+      cancellation = query.cancel({ revert: true });
     }
 
     await cancellation;
@@ -263,6 +301,7 @@ export const fetchStreamSnapshot = async <
   try {
     const fetching = queryClient.query({
       ...options,
+      ...selectOnce,
       queryHash,
       staleTime: 0,
       initialDataUpdatedAt: 0,
@@ -270,7 +309,7 @@ export const fetchStreamSnapshot = async <
       ...(persist !== undefined && { persister: persist }),
     });
 
-    ownPromise = query?.promise;
+    ownPromise = query.promise;
     void watchCancellation(ownPromise);
     await Promise.race([decision, fetching]);
     result = await (captured ?? fetching);
@@ -281,6 +320,7 @@ export const fetchStreamSnapshot = async <
     signal?.removeEventListener("abort", onAbort);
     await cancel();
     release();
+    abandoned.abort();
     ownSignal?.removeEventListener("abort", onCancelled);
     await Promise.allSettled(executions);
   }
