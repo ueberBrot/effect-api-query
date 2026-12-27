@@ -2,6 +2,7 @@ import { describe, it } from "@effect/vitest";
 import { dehydrate, hydrate } from "@tanstack/query-core";
 import type { QueryKey } from "@tanstack/query-core";
 import * as Context from "effect/Context";
+import * as Mac from "effect/crypto/Mac";
 import * as Effect from "effect/Effect";
 import * as Sse from "effect/encoding/Sse";
 import * as Function from "effect/Function";
@@ -43,6 +44,7 @@ import {
   makeUnusedHttpClient,
 } from "../fixtures/http-client.ts";
 import { parseSnapshot, roundTripJson } from "../fixtures/hydration.ts";
+import { LabeledAccount } from "../fixtures/labeled-account.ts";
 import { makeQueryClient } from "../fixtures/query-cache";
 import { Profile } from "../types/docs-hydration-rich.ts";
 import { Cursor } from "../types/docs-hydration-views.ts";
@@ -1590,7 +1592,150 @@ describe("contract hydration options", () => {
   });
 });
 
+const labeledAccount = new LabeledAccount({ id: 2n });
+
+const OpaqueFromUnknown = Schema.fromJsonString(Schema.Unknown).pipe(
+  Schema.decodeTo(
+    Schema.declare(isOpaqueBox),
+    SchemaTransformation.transformEffect({
+      decode: (json) =>
+        Effect.map(
+          SchemaParser.decodeUnknownEffect(Schema.String)(json),
+          makeOpaqueBox
+        ),
+      encode: (box) => Effect.succeed(box.secret),
+    })
+  )
+);
+
+describe.each<{
+  readonly name: string;
+  readonly success: Schema.Codec<unknown, unknown>;
+  readonly value: unknown;
+}>([
+  {
+    name: "a fixed property beside a union index signature",
+    success: Schema.StructWithRest(Schema.Struct({ id: Schema.String }), [
+      Schema.Record(Schema.String, Member),
+    ]),
+    value: { id: "x", count: 1n, text: "1" },
+  },
+  {
+    name: "a fixed property beside a union template-literal signature",
+    success: Schema.StructWithRest(Schema.Struct({ "x-id": Schema.String }), [
+      Schema.Record(Schema.TemplateLiteral(["x-", Schema.String]), Member),
+    ]),
+    value: { "x-id": "x", "x-count": 1n, "x-text": "1" },
+  },
+  {
+    name: "a union nested in an optional value",
+    success: Schema.UndefinedOr(Schema.Struct({ id: Member })),
+    value: { id: "42" },
+  },
+  {
+    name: "a union nested in a one-member union",
+    success: Schema.Struct({
+      nested: Schema.Union([Schema.Struct({ id: Member })]),
+    }),
+    value: { nested: { id: "42" } },
+  },
+  {
+    name: `a union member with the instance field "${labeledAccount.label}"`,
+    success: Schema.Union([
+      Schema.Struct({ id: Schema.String }),
+      Schema.Struct({ id: Schema.String, owner: LabeledAccount }),
+    ]),
+    value: { id: "1", owner: labeledAccount },
+  },
+  {
+    name: "a class whose in-memory input is not JSON",
+    success: Schema.Struct({ id: Schema.BigIntFromString }).pipe(
+      Schema.decodeTo(LabeledAccount)
+    ),
+    value: new LabeledAccount({ id: 1n }),
+  },
+  {
+    name: "an opaque value encoded through Schema.Unknown",
+    success: OpaqueFromUnknown,
+    value: makeOpaqueBox("42"),
+  },
+])("lossless derivation", ({ name, success, value }) => {
+  it.effect(`restores ${name}`, () =>
+    Effect.gen(function* restoresValue() {
+      const registry = createContractHydrationRegistry(
+        RpcGroup.make(Rpc.make("read", { success }))
+      );
+
+      expect(
+        yield* restoreQueries(registry, [[rpcKey("read"), value]])
+      ).toStrictEqual([value]);
+    })
+  );
+});
+
+it.effect("encodes each value of a recursive union once per level", () =>
+  Effect.gen(function* encodesRecursiveUnion() {
+    interface Branch {
+      readonly children: readonly Tree[];
+      readonly type: "a" | "b" | "c";
+    }
+
+    type Tree = Branch | string;
+
+    let encodes = 0;
+
+    const Leaf = Schema.String.pipe(
+      Schema.decodeTo(
+        Schema.String,
+        SchemaTransformation.transform({
+          decode: (value) => value,
+          encode: (value) => {
+            encodes += 1;
+
+            return value;
+          },
+        })
+      )
+    );
+
+    const Children = Schema.Array(Schema.suspend(() => TreeSchema));
+
+    const TreeSchema: Schema.Codec<Tree> = Schema.Union([
+      Leaf,
+      Schema.Struct({ children: Children, type: Schema.Literal("a") }),
+      Schema.Struct({ children: Children, type: Schema.Literal("b") }),
+      Schema.Struct({ children: Children, type: Schema.Literal("c") }),
+    ]);
+
+    let tree: Tree = "leaf";
+
+    for (let depth = 0; depth < 6; depth += 1) {
+      tree = { children: [tree], type: "c" };
+    }
+
+    const registry = createContractHydrationRegistry(
+      RpcGroup.make(Rpc.make("read", { success: TreeSchema }))
+    );
+
+    expect(
+      yield* restoreQueries(registry, [[rpcKey("read"), tree]])
+    ).toStrictEqual([tree]);
+    expect(encodes).toBe(1);
+  })
+);
+
 describe("eager validation & HydrationCodecError", () => {
+  it.each([
+    Schema.MacKey(Mac.hmacSha256),
+    Schema.Struct({ key: Schema.MacKey(Mac.hmacSha256) }),
+  ])("rejects crypto keys, which Effect never writes as JSON", (success) => {
+    const group = RpcGroup.make(Rpc.make("read", { success }));
+
+    expect(() => createContractHydrationRegistry(group)).toThrow(
+      expect.objectContaining({ code: "UnencodableSchema", path: "read" })
+    );
+  });
+
   it.effect("derives explicitly JSON-backed opaque and unknown schemas", () =>
     Effect.gen(function* roundTripsExplicitJsonCodecs() {
       const decodeString = SchemaParser.decodeUnknownEffect(Schema.String);

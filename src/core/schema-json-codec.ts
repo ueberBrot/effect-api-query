@@ -13,19 +13,26 @@ export const unencodableSchema = (path: string, view: QueryView) =>
     message: `Schema for "${path}" (${view}) is not JSON-encodable; provide a custom codec override or disable it with false`,
   });
 
-const isRedacted = (ast: SchemaAST.AST): boolean => {
+const representationId = (ast: SchemaAST.AST): string => {
   const representation = ast.annotations?.["representation"];
 
-  return (
-    Predicate.hasProperty(representation, "id") &&
-    representation.id === "effect/schema/Redacted"
-  );
+  return Predicate.hasProperty(representation, "id") &&
+    Predicate.isString(representation.id)
+    ? representation.id
+    : "";
 };
+
+const isRedacted = (ast: SchemaAST.AST): boolean =>
+  representationId(ast) === "effect/schema/Redacted";
+
+const isCryptoKey = (ast: SchemaAST.AST): boolean =>
+  representationId(ast).startsWith("effect/crypto/");
 
 const isOpaqueDeclaration = (ast: SchemaAST.AST): boolean =>
   SchemaAST.isDeclaration(ast) &&
-  !Predicate.isFunction(ast.annotations?.["toCodecJson"]) &&
-  !Predicate.isFunction(ast.annotations?.["toCodec"]);
+  (isCryptoKey(ast) ||
+    (!Predicate.isFunction(ast.annotations?.["toCodecJson"]) &&
+      !Predicate.isFunction(ast.annotations?.["toCodec"])));
 
 const someNestedAst = (
   ast: SchemaAST.AST,
@@ -111,16 +118,7 @@ const isUnencodableAst = (
   seen.add(ast);
 
   if (ast.encoding !== undefined) {
-    const [firstLink] = ast.encoding;
-
-    if (
-      (isOpaqueDeclaration(ast) || SchemaAST.isUnknown(ast)) &&
-      (SchemaAST.isUnknown(firstLink.to) || SchemaAST.isAny(firstLink.to))
-    ) {
-      return true;
-    }
-
-    return ast.encoding.some((link) => isUnencodableAst(link.to, seen));
+    return isUnencodableAst(EffectArray.lastNonEmpty(ast.encoding).to, seen);
   }
 
   if (unencodableTags.has(ast._tag) || isOpaqueDeclaration(ast)) {

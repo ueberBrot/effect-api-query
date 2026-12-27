@@ -1,6 +1,7 @@
 import * as EffectArray from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Function from "effect/Function";
+import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
@@ -109,7 +110,7 @@ const stripTopLevelUndefined = (
 const tagCodec = (tag: number | string, codec: Schema.Top): Schema.Top =>
   Schema.Tuple([Schema.Literal(tag), codec]).pipe(
     Schema.decodeTo(
-      Schema.Unknown,
+      Schema.toType(codec),
       SchemaTransformation.transform({
         decode: ([, value]) => value,
         encode: (value) => [tag, value] as const,
@@ -117,11 +118,30 @@ const tagCodec = (tag: number | string, codec: Schema.Top): Schema.Top =>
     )
   );
 
+const countPayloadKeys =
+  /* @__PURE__ */
+  (() =>
+    Function.flow(
+      Schema.decodeUnknownOption(
+        Schema.Tuple([Schema.Unknown, Schema.ObjectKeyword])
+      ),
+      Option.match({
+        onNone: () => 0,
+        onSome: ([, payload]) => Object.keys(payload).length,
+      })
+    ))();
+
 const preferExactMembers = <DecodingServices, EncodingServices>(
   union: Schema.Codec<unknown, unknown, DecodingServices, EncodingServices>
 ): Schema.Top => {
   const encode = SchemaParser.encodeUnknownEffect(union);
   const decode = SchemaParser.decodeUnknownEffect(union);
+
+  const memberEncoders = (
+    SchemaAST.isUnion(union.ast) ? union.ast.types : []
+  ).map((member) =>
+    SchemaParser.encodeUnknownEffect(Schema.make<typeof union>(member))
+  );
 
   return Schema.Unknown.pipe(
     Schema.decodeTo(
@@ -132,11 +152,48 @@ const preferExactMembers = <DecodingServices, EncodingServices>(
           options.onExcessProperty === "error"
             ? encode(value, options)
             : encode(value, { ...options, onExcessProperty: "error" }).pipe(
-                Effect.catch(() => encode(value, options))
+                Effect.catch(() =>
+                  Effect.flatMap(encode(value, options), (first) =>
+                    Effect.reduce(
+                      memberEncoders,
+                      () => first,
+                      (largest, encodeMember) =>
+                        encodeMember(value, options).pipe(
+                          Effect.map((candidate) =>
+                            countPayloadKeys(candidate) >
+                            countPayloadKeys(largest)
+                              ? candidate
+                              : largest
+                          ),
+                          Effect.orElseSucceed(() => largest)
+                        )
+                    )
+                  )
+                )
               ),
       })
     )
   );
+};
+
+const excludeKeys = (
+  parameter: SchemaAST.AST,
+  declared: ReadonlySet<PropertyKey>
+): SchemaAST.AST => {
+  if (
+    !(
+      SchemaAST.isString(parameter) || SchemaAST.isTemplateLiteral(parameter)
+    ) ||
+    parameter.encoding !== undefined
+  ) {
+    return parameter;
+  }
+
+  const matches = SchemaParser.is(Schema.make<Schema.Top>(parameter));
+
+  return Schema.String.check(
+    Schema.makeFilter((key) => !declared.has(key) && matches(key))
+  ).ast;
 };
 
 const copyCodecAst = (
@@ -176,12 +233,21 @@ export const protectUnion = (codec: Schema.Top): Schema.Top => {
             : new SchemaAST.PropertySignature(property.name, type);
         });
 
+        const declared = new Set(
+          ast.propertySignatures.map((property) => property.name)
+        );
+
         const indexes = mapOrSame(ast.indexSignatures, (index) => {
           const type = preserveUnionMembers(index.type);
 
           return type === index.type
             ? index
-            : new SchemaAST.IndexSignature(index.parameter, type);
+            : new SchemaAST.IndexSignature(
+                declared.size === 0
+                  ? index.parameter
+                  : excludeKeys(index.parameter, declared),
+                type
+              );
         });
 
         return properties === ast.propertySignatures &&
@@ -226,8 +292,24 @@ export const protectUnion = (codec: Schema.Top): Schema.Top => {
         );
       }
 
-      if (!SchemaAST.isUnion(ast) || ast.types.length < 2) {
+      if (!SchemaAST.isUnion(ast)) {
         return ast;
+      }
+
+      if (ast.types.length < 2) {
+        const types = mapOrSame(ast.types, preserveUnionMembers);
+
+        return types === ast.types
+          ? ast
+          : new SchemaAST.Union(
+              types,
+              ast.options,
+              ast.annotations,
+              ast.checks,
+              undefined,
+              ast.context,
+              ast.encodingChecks
+            );
       }
 
       const members = ast.types.map(
