@@ -4,11 +4,26 @@ export interface PlainObject {
   readonly [key: PropertyKey]: unknown;
 }
 
-/** Decides which containers sharing can walk, and which keys it compares. */
-export interface ContainerInspector {
-  readonly isDenseArray: (value: readonly unknown[]) => boolean;
-  readonly plainKeys: (value: PlainObject) => readonly string[] | undefined;
-}
+export type Container = PlainObject | readonly unknown[];
+
+export const isDenseArray = (value: readonly unknown[]): boolean => {
+  if (Object.getPrototypeOf(value) !== Array.prototype) {
+    return false;
+  }
+
+  const keys = Object.keys(value);
+
+  return (
+    keys.length === value.length &&
+    (keys.length === 0 || keys.at(-1) === String(keys.length - 1))
+  );
+};
+
+const plainKeys = (value: PlainObject): readonly string[] | undefined => {
+  const keys = Object.keys(value);
+
+  return Reflect.ownKeys(value).length === keys.length ? keys : undefined;
+};
 
 const setOwnDataProperty = (
   target: Record<string, unknown>,
@@ -29,10 +44,9 @@ const setOwnDataProperty = (
 
 export type ShareNode = (previous: unknown, incoming: unknown) => unknown;
 
-export const shareArray = (
-  previous: unknown,
+const shareArray = (
+  previous: Container,
   incoming: readonly unknown[],
-  { isDenseArray }: ContainerInspector,
   share: ShareNode
 ): unknown => {
   if (
@@ -76,10 +90,9 @@ export const shareArray = (
   return values ?? (sameAsPrevious ? previousArray : incoming);
 };
 
-export const sharePlainObject = (
-  previous: unknown,
+const sharePlainObject = (
+  previous: Container,
   incoming: PlainObject,
-  { plainKeys }: ContainerInspector,
   share: ShareNode
 ): unknown => {
   const keys = plainKeys(incoming);
@@ -142,3 +155,13 @@ export const sharePlainObject = (
 
   return values ?? (sameAsPrevious ? previous : incoming);
 };
+
+/** Shares the children of two arrays or plain objects with the same prototype. */
+export const shareContainer = (
+  previous: Container,
+  incoming: Container,
+  share: ShareNode
+): unknown =>
+  Predicate.isObject(incoming)
+    ? sharePlainObject(previous, incoming, share)
+    : shareArray(previous, incoming, share);

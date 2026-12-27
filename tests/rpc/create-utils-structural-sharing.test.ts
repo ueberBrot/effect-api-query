@@ -1,5 +1,4 @@
 import { expect, it } from "@effect/vitest";
-import { QueryClient, QueryObserver } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Rpc from "effect/rpc/Rpc";
@@ -15,112 +14,49 @@ import {
   Snapshot,
 } from "../types/docs-structural-sharing";
 
-const snapshot = (
-  revision: number,
-  changed = false,
-  attachment: URL | null = null
-) => ({
-  revision,
+const snapshot = (order: readonly ("temperature" | "humidity")[]) => ({
+  revision: 1,
   readings: [1, 2].map(
     (id) =>
       new Reading({
         id,
         observedAt: new Date("2026-01-01T00:00:00.000Z"),
-        values: new Map([
-          ["temperature", changed && id === 2 ? 21 : 20],
-          ["humidity", 50],
-        ]),
+        values: new Map(order.map((name) => [name, 20])),
         labels: new Set(["indoor", "calibrated"]),
         note: Option.some("calibrated"),
-        attachment,
       })
   ),
 });
 
-it.effect(
-  "opts in to equivalent decoded records and nested reference reuse",
-  () =>
-    Effect.gen(function* shareDecodedRecords() {
-      let next = snapshot(1);
-      const group = RpcGroup.make(Rpc.make("read", { success: Snapshot }));
+it.effect("applies a custom comparison that ignores the order of a Map", () =>
+  Effect.gen(function* shareReorderedMaps() {
+    let next = snapshot(["temperature", "humidity"]);
+    const group = RpcGroup.make(Rpc.make("read", { success: Snapshot }));
 
-      const client = yield* makeRpcTestClient(group, {
-        read: () => Effect.sync(() => next),
-      });
+    const client = yield* makeRpcTestClient(group, {
+      read: () => Effect.sync(() => next),
+    });
 
-      const base = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["sharing"],
-      });
+    const rpc = configureUtils(
+      createRpcQueryUtils(group, { client, keyPrefix: ["sharing"] }),
+      { paths: { read: { query: { structuralSharing: shareSnapshot } } } }
+    );
 
-      const rpc = configureUtils(base, {
-        paths: {
-          read: { query: { structuralSharing: shareSnapshot } },
-        },
-      });
+    const queryClient = yield* makeQueryClient();
+    const options = rpc.read.queryOptions();
 
-      const queryClient = new QueryClient();
+    const first = yield* Effect.promise(
+      async () => await queryClient.query(options)
+    );
 
-      const observer = new QueryObserver(
-        queryClient,
-        rpc.read.queryOptions({
-          enabled: false,
-          select: (data) => data.readings[0],
-        })
-      );
+    next = snapshot(["humidity", "temperature"]);
+    yield* Effect.promise(async () => await queryClient.query(options));
+    expect(queryClient.getQueryData(options.queryKey)).toBe(first);
 
-      const stop = observer.subscribe(() => {});
-
-      try {
-        const first = yield* Effect.promise(
-          async () => await queryClient.query(rpc.read.queryOptions())
-        );
-
-        next = snapshot(1);
-        next.readings = next.readings.map(
-          ({ id, observedAt, note, attachment }) =>
-            new Reading({
-              id,
-              observedAt,
-              values: new Map([
-                ["humidity", 50],
-                ["temperature", 20],
-              ]),
-              labels: new Set(["calibrated", "indoor"]),
-              note,
-              attachment,
-            })
-        );
-        yield* Effect.promise(
-          async () => await queryClient.query(rpc.read.queryOptions())
-        );
-        const equal = queryClient.getQueryData(rpc.read.queryKey());
-        expect(equal).toBe(first);
-        expect(observer.getCurrentResult().data).toBe(first.readings[0]);
-        next = snapshot(2, true);
-        yield* Effect.promise(
-          async () => await queryClient.query(rpc.read.queryOptions())
-        );
-        const changed = queryClient.getQueryData(rpc.read.queryKey());
-        expect({
-          newSnapshot: changed !== first,
-          sameFirst: changed?.readings[0] === first.readings[0],
-          newSecond: changed?.readings[1] === next.readings[1],
-          temperature: changed?.readings[1]?.values.get("temperature"),
-          selectedFirst: observer.getCurrentResult().data === first.readings[0],
-        }).toStrictEqual({
-          newSnapshot: true,
-          sameFirst: true,
-          newSecond: true,
-          temperature: 21,
-          selectedFirst: true,
-        });
-        expect(rpc.read.queryKey()).toStrictEqual(base.read.queryKey());
-      } finally {
-        stop();
-        queryClient.clear();
-      }
-    })
+    next = { ...next, revision: 2 };
+    yield* Effect.promise(async () => await queryClient.query(options));
+    expect(queryClient.getQueryData(options.queryKey)?.revision).toBe(2);
+  })
 );
 
 it.effect("shares equal records by default and honors a local override", () =>
@@ -128,7 +64,7 @@ it.effect("shares equal records by default and honors a local override", () =>
     const group = RpcGroup.make(Rpc.make("read", { success: Snapshot }));
 
     const client = yield* makeRpcTestClient(group, {
-      read: () => Effect.sync(() => snapshot(1)),
+      read: () => Effect.sync(() => snapshot(["temperature", "humidity"])),
     });
 
     const rpc = createRpcQueryUtils(group, {

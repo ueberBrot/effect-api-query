@@ -9,12 +9,7 @@ import * as RpcTest from "effect/rpc/RpcTest";
 
 import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
 
-import {
-  Reading,
-  shareSnapshot,
-  shareSnapshotRecipe,
-  Snapshot,
-} from "../tests/types/docs-structural-sharing.ts";
+import { Reading, Snapshot } from "../tests/types/docs-structural-sharing.ts";
 
 const snapshot = (records: number, version: number, changed: number) => ({
   revision: version,
@@ -27,7 +22,6 @@ const snapshot = (records: number, version: number, changed: number) => ({
         values: new Map([["temperature", id < changed ? version : 20]]),
         labels: new Set(["indoor"]),
         note: Option.some("calibrated"),
-        attachment: null,
       })
   ),
 });
@@ -50,20 +44,14 @@ const program = Effect.gen(function* () {
 
   for (const records of [10, 1000]) {
     for (const workload of ["equal", "one-changed", "all-changed"] as const) {
-      for (const policy of [
-        "native",
-        "recipe",
-        "helper",
-        "disabled",
-      ] as const) {
+      for (const policy of ["native", "decoded", "disabled"] as const) {
         const queryClient = new QueryClient();
 
         const read = configureUtils(rpc.read, {
           query: {
             structuralSharing: {
-              helper: shareSnapshot,
-              recipe: shareSnapshotRecipe,
               native: replaceEqualDeep,
+              decoded: true,
               disabled: false,
             }[policy],
           },

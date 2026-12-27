@@ -9,19 +9,14 @@ import type {
   EffectRpcQueryError,
   InferQueryData,
 } from "@ueberbrot/effect-api-query";
-import { schemaStructuralSharing } from "@ueberbrot/effect-api-query/advanced";
 import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import type { HttpApiClient } from "effect/http-api";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
 
-import {
-  Reading,
-  shareMetadataSnapshot,
-  shareSnapshot,
-  Snapshot,
-} from "./docs-structural-sharing";
+import { shareSnapshot, Snapshot } from "./docs-structural-sharing";
+import type { Reading } from "./docs-structural-sharing";
 
 const group = RpcGroup.make(
   Rpc.make("read", { success: Snapshot, error: Schema.Literal("missing") })
@@ -62,7 +57,7 @@ function readingQueries<E>(
     },
   });
   queryClient.setQueryData(options.queryKey, {
-    // @ts-expect-error A rich-value policy preserves the declared cached data.
+    // @ts-expect-error A sharing function preserves the declared cached data.
     revision: "wrong",
     readings: [],
   });
@@ -73,10 +68,7 @@ function readingQueries<E>(
     client: httpClient,
     keyPrefix: ["readings"],
   });
-  const metadata = configureUtils(http.readings.read, {
-    metadata: { structuralSharing: shareMetadataSnapshot },
-  });
-  const metadataOptions = metadata.metadataOptions({
+  const metadataOptions = http.readings.read.metadataOptions({
     select: ({ data }) => data.readings.length,
     retry: (_count, error) => {
       error satisfies EffectHttpApiQueryError<unknown>;
@@ -87,18 +79,7 @@ function readingQueries<E>(
   queryClient.getQueryData(metadataOptions.queryKey)?.data satisfies
     | typeof Snapshot.Type
     | undefined;
-  return { read, metadata };
+  return read;
 }
 
 void readingQueries;
-
-// @ts-expect-error Equivalence is mandatory; encoded equality is never inferred.
-schemaStructuralSharing(Reading, {});
-schemaStructuralSharing(Reading, {
-  // @ts-expect-error The equivalence must accept decoded Reading values.
-  equivalence: (a: string, b: string) => a === b,
-});
-// @ts-expect-error Sharing must be synchronous.
-schemaStructuralSharing(Reading, { equivalence: async () => true });
-// @ts-expect-error A schema is required.
-schemaStructuralSharing({}, { equivalence: () => true });

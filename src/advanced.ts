@@ -50,11 +50,6 @@ export { queryEffects, QueryClientService } from "./core/query-effects";
 
 export { QueryClientOperationError } from "./core/query-client-operation-error";
 
-/** Shares unchanged decoded values between fetches. @api public */
-export { schemaStructuralSharing } from "./core/schema-structural-sharing";
-
-export type { SchemaStructuralSharingOptions } from "./core/schema-structural-sharing";
-
 /** Owns a QueryClient, its resources, and their retirement. @api public */
 export { acquireQueryOwner } from "./core/query-owner";
 

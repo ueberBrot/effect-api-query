@@ -10,12 +10,8 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import type { RuntimeOptions } from "./configure";
-import { shareArray, sharePlainObject } from "./container-sharing";
-import type {
-  ContainerInspector,
-  PlainObject,
-  ShareNode,
-} from "./container-sharing";
+import { isDenseArray, shareContainer } from "./container-sharing";
+import type { Container, PlainObject, ShareNode } from "./container-sharing";
 
 const maxDepth = 500;
 
@@ -25,8 +21,6 @@ const maxDepth = 500;
  * deep, so it does not pay for them.
  */
 const recordedDepth = 12;
-
-type Container = PlainObject | readonly unknown[];
 
 type Comparisons<Outcome> = Map<Container, Map<Container, Outcome>>;
 
@@ -143,19 +137,6 @@ const isExactly = <Instance>(
 ): value is Instance =>
   value instanceof base && Object.getPrototypeOf(value) === base.prototype;
 
-const isDenseArray = (value: readonly unknown[]): boolean => {
-  if (Object.getPrototypeOf(value) !== Array.prototype) {
-    return false;
-  }
-
-  const keys = Object.keys(value);
-
-  return (
-    keys.length === value.length &&
-    (keys.length === 0 || keys.at(-1) === String(keys.length - 1))
-  );
-};
-
 const hasOwnState = (
   value: Date | ReadonlyMap<unknown, unknown> | ReadonlySet<unknown>
 ) => Reflect.ownKeys(value).length > 0;
@@ -230,25 +211,11 @@ const isSameValue: SameContent<boolean> = (previous, incoming, walk) =>
     Object.getPrototypeOf(previous) === Object.getPrototypeOf(incoming) &&
     compareOnce(walk, walk.verdicts, previous, incoming, false, isSameObject));
 
-const plainKeys = (value: PlainObject): readonly string[] | undefined => {
-  if (!isPlainObject(value)) {
-    return undefined;
-  }
-
-  const keys = Object.keys(value);
-
-  return Reflect.ownKeys(value).length === keys.length ? keys : undefined;
-};
-
-const decodedContainers: ContainerInspector = { isDenseArray, plainKeys };
-
 export const shareDecodedData: ShareNode = (previous, incoming) => {
   const walk: Walk = { depth: 0, verdicts: new Map(), shared: new Map() };
 
   const shareChildren = (oldValue: Container, newValue: Container) =>
-    Predicate.isObject(newValue)
-      ? sharePlainObject(oldValue, newValue, decodedContainers, share)
-      : shareArray(oldValue, newValue, decodedContainers, share);
+    shareContainer(oldValue, newValue, share);
 
   const share: ShareNode = (oldValue, newValue) => {
     if (Object.is(oldValue, newValue)) {

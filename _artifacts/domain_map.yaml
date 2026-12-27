@@ -30,7 +30,6 @@ skills:
       - Mutation policies that declare the queries they invalidate
       - An HTTP client Layer plugin that follows Retry-After for HttpApi and RPC over HTTP
       - Test seams with seeded data, a replaced fetch, or an in-memory client
-      - Opt-in schemaStructuralSharing for immutable decoded atoms in plain containers, with explicit equivalence for custom fields and meaningful class state
       - Input-field skipping, pagination, explicit stream retention, publication deadlines, uncached event consumption, owner-scoped event-to-cache recovery, and lifetime tracing
       - Stable Query Core stream publication, native cache writes, independent observer lifetimes, and complete cleanup Causes
       - Opt-in live snapshot coalescing, fixed pending timers with event-loop delay, terminal flush, cancellation discard, configured HTTP decoder identity, and RPC tuple compatibility
@@ -285,7 +284,7 @@ skills:
       - mistake: Expect the default sharing to compare hidden state
         mechanism: The default comparison reads own properties, so private fields of a Schema.Class are invisible to it, and other custom classes are always replaced.
         wrong_pattern: Add private state to a Schema.Class and rely on the default to publish its changes.
-        correct_pattern: Set schemaStructuralSharing with an equivalence that includes the private state.
+        correct_pattern: Implement Effect's Equal and Hash on the class and compare all fields.
         source: src/core/decoded-sharing.ts
         priority: MEDIUM
         status: active
@@ -293,7 +292,7 @@ skills:
         mechanism: Effect equality can cache comparisons and inspect custom objects, while Schema equivalence follows declared fields and annotations.
         wrong_pattern: Use generic Equal.equals or encoded JSON to reuse arbitrary mutable or custom cached objects.
         correct_pattern: >-
-          Use schemaStructuralSharing with explicit decoded atom equivalence that includes private or extra state. Keep validation and equivalence synchronous and service-free. Use plain objects and dense arrays with enumerable data properties. Shared references can form an acyclic graph. Incoming cycles through supported containers throw before callbacks. Preserve HTTP metadata freezing.
+          Keep the default comparison. For looser rules, set structuralSharing to a function with a Schema equivalence of the whole result. Preserve HTTP metadata freezing.
         source: tests/types/docs-structural-sharing.ts
         priority: HIGH
         status: active

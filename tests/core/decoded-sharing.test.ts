@@ -19,7 +19,9 @@ import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
 
 import { makeRpcTestClient, makeUnusedRpcClient } from "../fixtures/effect-rpc";
 import { Reading, Report } from "../fixtures/sensor-report";
+import { TaggedList } from "../fixtures/tagged-list";
 import { ZonedDate } from "../fixtures/zoned-date";
+import { Weight } from "../types/docs-structural-sharing";
 
 const group = RpcGroup.make(
   Rpc.make("report", { success: Report }),
@@ -84,6 +86,19 @@ class Counter {
     return this.#count > 0;
   }
 }
+
+const withHidden = (hidden: number) =>
+  Object.defineProperty({ shown: 1 }, "hidden", { value: hidden });
+
+const hiddenTag = Symbol("tag");
+
+const weight = (unit: string) => new Weight({ grams: 5 }).shownIn(unit);
+
+const weights = (first: string) => [
+  weight(first),
+  Option.some(weight("oz")),
+  new Map([["today", weight("oz")]]),
+];
 
 const sparseArray = () => {
   const list = [5, 1];
@@ -311,6 +326,19 @@ describe("sharing of decoded query data", () => {
     ],
     ["an invalid Date", new Date(0), new Date(Number.NaN)],
     ["negative zero", 0, -0],
+    [
+      "the private state of an Array subclass",
+      new TaggedList("a"),
+      new TaggedList("b"),
+    ],
+    ["a hidden property", withHidden(1), withHidden(2)],
+    ["a symbol property", { [hiddenTag]: 1 }, { [hiddenTag]: 2 }],
+    ["private state that Equal compares", weight("g"), weight("oz")],
+    [
+      "private state inside an Option",
+      Option.some(weight("g")),
+      Option.some(weight("oz")),
+    ],
     ["a different class", new Reading(readingFields()), readingFields()],
   ])(
     "never keeps an old value when %s changed",
@@ -450,6 +478,17 @@ describe("sharing of decoded query data", () => {
 
     const ordinary = { ...previous };
     expect(cacheTwice(previous, ordinary).data).toBe(ordinary);
+  });
+
+  it("keeps equal private state that Equal compares", () => {
+    const previous = weights("g");
+    expect(cacheTwice(previous, weights("g")).data).toBe(previous);
+
+    const cached: unknown = cacheTwice(previous, weights("oz")).data;
+    expect(
+      Array.isArray(cached) &&
+        cached.map((value, index) => Object.is(value, previous[index]))
+    ).toStrictEqual([false, true, true]);
   });
 
   it("compares an object that is reused on many paths once", () => {

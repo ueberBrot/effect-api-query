@@ -1,6 +1,31 @@
-import { replaceEqualDeep } from "@tanstack/query-core";
-import { schemaStructuralSharing } from "@ueberbrot/effect-api-query/advanced";
-import { Equivalence, Schema } from "effect";
+import { Equal, Hash, Schema } from "effect";
+
+export class Weight
+  extends Schema.Class<Weight, { readonly brand: unique symbol }>("Weight")({
+    grams: Schema.Finite,
+  })
+  implements Equal.Equal
+{
+  #unit = "g";
+
+  shownIn(unit: string) {
+    const weight = new Weight(this);
+    weight.#unit = unit;
+    return weight;
+  }
+
+  [Hash.symbol]() {
+    return Hash.string(`${this.grams} ${this.#unit}`);
+  }
+
+  [Equal.symbol](that: unknown) {
+    return (
+      that instanceof Weight &&
+      that.grams === this.grams &&
+      that.#unit === this.#unit
+    );
+  }
+}
 
 export class Reading extends Schema.Class<
   Reading,
@@ -11,9 +36,6 @@ export class Reading extends Schema.Class<
   values: Schema.ReadonlyMap(Schema.String, Schema.Int),
   labels: Schema.ReadonlySet(Schema.String),
   note: Schema.OptionFromNullOr(Schema.String),
-  attachment: Schema.Unknown.pipe(
-    Schema.overrideToEquivalence(() => Equivalence.strictEqual())
-  ),
 }) {}
 
 export const Snapshot = Schema.Struct({
@@ -22,21 +44,11 @@ export const Snapshot = Schema.Struct({
 });
 
 const isSnapshot = Schema.is(Snapshot);
-const equivalentReading = Schema.toEquivalence(Reading);
-export const shareSnapshotRecipe = (
-  previous: unknown,
-  incoming: unknown
-): unknown => {
-  if (!isSnapshot(previous) || !isSnapshot(incoming)) return incoming;
-  const readings = incoming.readings.map((reading, index) => {
-    const old = previous.readings[index];
-    return old !== undefined && equivalentReading(old, reading) ? old : reading;
-  });
-  return replaceEqualDeep(previous, { ...incoming, readings });
-};
+const sameSnapshot = Schema.toEquivalence(Snapshot);
 
-export const shareSnapshot = schemaStructuralSharing(Reading, {
-  equivalence: Schema.toEquivalence(Reading),
-});
-
-export const shareMetadataSnapshot = shareSnapshot;
+export const shareSnapshot = (previous: unknown, incoming: unknown) =>
+  isSnapshot(previous) &&
+  isSnapshot(incoming) &&
+  sameSnapshot(previous, incoming)
+    ? previous
+    : incoming;

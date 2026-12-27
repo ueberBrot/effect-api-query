@@ -29,7 +29,9 @@ The cache keeps an old value only if the new one has the same class and the same
 | `DateTime`, `Duration`, `BigDecimal` | The value, the name of the time zone, and the scale are equal |
 | `Option`, `Result`, and other values that implement Effect's `Equal` | All own properties are equal and `Equal.equals` returns true |
 
-The cache replaces every other value, because the comparison cannot see all of its state. Examples are `HashMap`, `HashSet`, `URLSearchParams`, `Headers`, `Redacted`, subclasses of `Date` or `Map`, and classes that do not come from `Schema.Class`. The comparison also cannot see private fields of a `Schema.Class`. For a class with private fields, use [your own comparison](#define-the-decoded-semantics).
+The cache replaces every other value, because the comparison cannot see all of its state. Examples are `HashMap`, `HashSet`, `URLSearchParams`, `Headers`, `Redacted`, subclasses of `Date` or `Map`, and other classes that neither come from `Schema.Class` nor implement `Equal`. It also cannot see [private fields](#compare-private-fields) of a `Schema.Class`.
+
+Metadata views compare their `data`, `status`, and `headers` in the same way.
 
 A `liveOptions` query compares each value with the one before it. It keeps the cached value when its stream starts again, so it also compares values across runs.
 
@@ -50,55 +52,58 @@ Turn sharing off in these cases:
 - Your code expects a new reference after each refetch. For example, it tells an optimistic object from the one that the server sent. If both are equal, the cache keeps the optimistic object.
 - A large response changes on every fetch. The comparison then costs time and saves no renders.
 
-## Define the decoded semantics
+## Compare private fields
 
-Use `schemaStructuralSharing` when the default comparison does not fit. For example, a class has private fields, or the order of a `Map` does not matter. You supply a Schema and an equivalence, which is a function that decides if two values are equal.
-
-This class compares its `attachment` field by reference and its other fields by content:
+A decoded instance usually gets its private fields from its other fields, so the default is safe for a response. If a Schema transform or your own code sets a private field, implement Effect's `Equal` on the class. Compare all fields, because `Equal.equals` uses the same method everywhere:
 
 ```ts
-import { schemaStructuralSharing } from "@ueberbrot/effect-api-query/advanced";
-import { Equivalence, Schema } from "effect";
+import { Equal, Hash, Schema } from "effect";
 
-export class Reading extends Schema.Class<
-  Reading,
-  { readonly brand: unique symbol }
->("Reading")({
-  id: Schema.Int,
-  observedAt: Schema.DateFromString,
-  values: Schema.ReadonlyMap(Schema.String, Schema.Int),
-  labels: Schema.ReadonlySet(Schema.String),
-  note: Schema.OptionFromNullOr(Schema.String),
-  attachment: Schema.Unknown.pipe(
-    Schema.overrideToEquivalence(() => Equivalence.strictEqual())
-  ),
-}) {}
+export class Weight
+  extends Schema.Class<Weight, { readonly brand: unique symbol }>("Weight")({
+    grams: Schema.Finite,
+  })
+  implements Equal.Equal
+{
+  #unit = "g";
 
-export const Snapshot = Schema.Struct({
-  revision: Schema.Int,
-  readings: Schema.Array(Reading),
-});
+  shownIn(unit: string) {
+    const weight = new Weight(this);
+    weight.#unit = unit;
+    return weight;
+  }
+
+  [Hash.symbol]() {
+    return Hash.string(`${this.grams} ${this.#unit}`);
+  }
+
+  [Equal.symbol](that: unknown) {
+    return (
+      that instanceof Weight &&
+      that.grams === this.grams &&
+      that.#unit === this.#unit
+    );
+  }
+}
 ```
 
-`Schema.toEquivalence(Reading)` compares the fields that the Schema declares. Maps and sets are equal in any order. If an instance has state outside those fields, write an equivalence that includes it. `Schema.Unknown` does not compare by reference unless you override it as shown.
+This works at every depth, also inside an `Option` or a `Map`. Do not change cached values in place, because Effect remembers the result of a comparison.
 
-Do not change cached values in place. Effect can cache the result of a comparison.
+## Use your own comparison
 
-## Reuse equivalent records
-
-Pass the Schema of one record and its equivalence:
+TanStack Query also accepts a function. It replaces the default for the whole result. This one keeps the old response if a `Map` or `Set` only changed its order. `Snapshot` is the Schema of the response:
 
 ```ts
-export const shareSnapshot = schemaStructuralSharing(Reading, {
-  equivalence: Schema.toEquivalence(Reading),
-});
+const isSnapshot = Schema.is(Snapshot);
+const sameSnapshot = Schema.toEquivalence(Snapshot);
+
+export const shareSnapshot = (previous: unknown, incoming: unknown) =>
+  isSnapshot(previous) &&
+  isSnapshot(incoming) &&
+  sameSnapshot(previous, incoming)
+    ? previous
+    : incoming;
 ```
-
-`shareSnapshot` walks through plain objects and arrays. It uses your equivalence for each value that matches the Schema. An equal reading keeps the old instance. A changed reading is replaced as a whole.
-
-The Schema and the equivalence must run synchronously and without services. If one of them throws, the error propagates. Data that contains itself throws a `TypeError`. Sparse arrays and objects with getters or symbol keys are replaced without a comparison.
-
-Set the function on a leaf:
 
 ```ts
 const read = configureUtils(rpc.read, {
@@ -107,18 +112,4 @@ const read = configureUtils(rpc.read, {
 const options = read.queryOptions({ select: (data) => data.readings.length });
 ```
 
-You can also set it on one call or in the QueryClient defaults. To compare references in a test, read the data with `getQueryData`. `queryClient.query` returns the new value from before the comparison.
-
-## Include HTTP metadata
-
-A metadata view caches `{ data, status, headers }`. The same function works there, because it walks through the outer object:
-
-```ts
-export const shareMetadataSnapshot = shareSnapshot;
-```
-
-```ts
-const metadata = configureUtils(http.readings.read, {
-  metadata: { structuralSharing: shareMetadataSnapshot },
-});
-```
+The function gets the whole cached value of a view, such as `{ pages, pageParams }` for an infinite query. This one checks for a `Snapshot`, so set it on `query` only. If one reading changes, it replaces all of them. To compare references in a test, read the data with `getQueryData`. `queryClient.query` returns the new value from before the comparison.

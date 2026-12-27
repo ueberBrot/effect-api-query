@@ -1,6 +1,6 @@
 # Share decoded values by default
 
-Status: Accepted. Partially amends [ADR 0037](0037-own-stream-publication-through-query-core.md).
+Status: Accepted. Partially amends [ADR 0037](0037-own-stream-publication-through-query-core.md). Partially amended by [ADR 0075](0075-remove-schema-structural-sharing.md).
 
 ## Context
 
