@@ -7,6 +7,8 @@ import { expect, test as base } from "@playwright/test";
 import type { Page, Request } from "@playwright/test";
 import * as Schema from "effect/Schema";
 
+export const everyBrowser = "@every-browser";
+
 const decodeOrigin = Schema.decodeUnknownSync(Schema.String);
 
 const waitForHydration = async (page: Page) => {

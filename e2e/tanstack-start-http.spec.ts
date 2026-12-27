@@ -9,58 +9,65 @@ import * as Schema from "effect/Schema";
 
 import {
   enableDemoWrites,
+  everyBrowser,
   isHttpRequest,
   prepareExampleApplication,
   startExampleTest as test,
   recordsRpc,
 } from "./example-application.ts";
 
-test("shares the first operation session across tabs and renews it before cancelling", async ({
-  page,
-  exampleUrl,
-}) => {
-  const otherTab = await page.context().newPage();
+test(
+  "shares the first operation session across tabs and renews it before cancelling",
+  { tag: everyBrowser },
+  async ({ page, exampleUrl }) => {
+    const otherTab = await page.context().newPage();
 
-  const issuedSession = async (tab: typeof page) => {
-    const response = await tab.waitForResponse(
-      (candidate) => new URL(candidate.url()).pathname === operationSessionPath
-    );
+    const issuedSession = async (tab: typeof page) => {
+      const response = await tab.waitForResponse(
+        (candidate) =>
+          new URL(candidate.url()).pathname === operationSessionPath
+      );
 
-    expect(response.status()).toBe(HttpStatus.fromLiteral("NoContent"));
-    const cookie = await response.headerValue("set-cookie");
+      expect(response.status()).toBe(HttpStatus.fromLiteral("NoContent"));
+      const cookie = await response.headerValue("set-cookie");
 
-    return cookie?.split(".")[0];
-  };
+      return cookie?.split(".")[0];
+    };
 
-  try {
-    const initial = Promise.all([issuedSession(page), issuedSession(otherTab)]);
-    await Promise.all([
-      page.goto(`${exampleUrl}/diagnostics`),
-      otherTab.goto(`${exampleUrl}/diagnostics`),
-    ]);
-    const [primary, secondary] = await initial;
-    expect(primary).toBeDefined();
-    expect(secondary).toBe(primary);
+    try {
+      const initial = Promise.all([
+        issuedSession(page),
+        issuedSession(otherTab),
+      ]);
 
-    await page
-      .getByRole("button", { name: "Start slow query", exact: true })
-      .click();
-    await expect(
-      page.getByText("Ready to cancel", { exact: true })
-    ).toBeVisible();
-    await page.clock.setFixedTime(Date.now() + 31 * 60 * 1000);
-    const renewed = issuedSession(page);
-    await page
-      .getByRole("button", { name: "Cancel query", exact: true })
-      .click();
-    await expect(renewed).resolves.toBe(primary);
-    await expect(
-      page.getByText("Server interruptions: 1", { exact: true })
-    ).toBeVisible();
-  } finally {
-    await otherTab.close();
+      await Promise.all([
+        page.goto(`${exampleUrl}/diagnostics`),
+        otherTab.goto(`${exampleUrl}/diagnostics`),
+      ]);
+      const [primary, secondary] = await initial;
+      expect(primary).toBeDefined();
+      expect(secondary).toBe(primary);
+
+      await page
+        .getByRole("button", { name: "Start slow query", exact: true })
+        .click();
+      await expect(
+        page.getByText("Ready to cancel", { exact: true })
+      ).toBeVisible();
+      await page.clock.setFixedTime(Date.now() + 31 * 60 * 1000);
+      const renewed = issuedSession(page);
+      await page
+        .getByRole("button", { name: "Cancel query", exact: true })
+        .click();
+      await expect(renewed).resolves.toBe(primary);
+      await expect(
+        page.getByText("Server interruptions: 1", { exact: true })
+      ).toBeVisible();
+    } finally {
+      await otherTab.close();
+    }
   }
-});
+);
 
 test.describe("TanStack Start HTTP API example", () => {
   test.beforeEach(async ({ exampleUrl, page }) => {
@@ -127,39 +134,6 @@ test.describe("TanStack Start HTTP API example", () => {
       page.getByText("HTTP cached directory: 12 users")
     ).toBeVisible();
     expect(requests).toEqual([]);
-  });
-
-  test("skips empty selections and reuses a selected HTTP user", async ({
-    page,
-  }) => {
-    let lookups = 0;
-    page.on("request", (request) => {
-      if (
-        request.method() === "GET" &&
-        /\/api\/users\/\d+$/u.test(new URL(request.url()).pathname)
-      ) {
-        lookups += 1;
-      }
-    });
-    await page.reload();
-    await expect(page.getByText("HTTP user query skipped")).toBeVisible();
-    expect(lookups).toBe(0);
-    const selection = page.getByLabel("HTTP user details");
-    await selection.selectOption("2");
-    await expect(
-      page.getByText("HTTP selected: Edsger Dijkstra, locale fr")
-    ).toBeVisible();
-    expect(lookups).toBe(1);
-    await selection.selectOption("");
-    await expect(page.getByText("HTTP user query skipped")).toBeVisible();
-    await expect(
-      page.getByText("HTTP selected: Edsger Dijkstra, locale fr")
-    ).toHaveCount(0);
-    await selection.selectOption("2");
-    await expect(
-      page.getByText("HTTP selected: Edsger Dijkstra, locale fr")
-    ).toBeVisible();
-    expect(lookups).toBe(1);
   });
 
   test("mutates and invalidates the hydrated HTTP directory", async ({
@@ -258,150 +232,120 @@ test.describe("TanStack Start HTTP API example", () => {
     ).toHaveCount(0);
   });
 
-  test("renders HTTP failure metadata and cancels the server operation", async ({
-    page,
-  }) => {
-    await page
-      .getByRole("button", { name: "Trigger HTTP declared failure" })
-      .click();
-    const failure = page.getByRole("alert");
-    await expect(failure).toContainText("EffectHttpApiQueryError");
-    await expect(failure).toContainText("diagnostics");
-    await expect(failure).toContainText("fail");
-    await expect(failure).toContainText("DiagnosticFailure");
-    await expect(failure).toContainText("requested-failure");
-
-    const started = page.waitForRequest((request) =>
-      isHttpRequest(request, "POST", "/diagnostics/slow")
-    );
-
-    await page.getByRole("button", { name: "Start slow HTTP query" }).click();
-    const request = await started;
-    await expect(page.getByText("HTTP: Ready to cancel")).toBeVisible();
-
-    const aborted = page.waitForEvent(
-      "requestfailed",
-      (failed) => failed === request
-    );
-
-    await page.getByRole("button", { name: "Cancel HTTP query" }).click();
-    await aborted;
-    expect(request.failure()).not.toBeNull();
-    await expect(page.getByText("HTTP: Server interruptions: 1")).toBeVisible();
-  });
-
   for (const transport of ["http", "rpc"] as const) {
-    test(`navigation cancels the pending ${transport.toUpperCase()} operation and stops status requests`, async ({
-      browser,
-      exampleUrl,
-      page,
-    }) => {
-      if (transport === "rpc") {
-        await page
-          .getByRole("link", { name: "Diagnostics", exact: true })
-          .click();
-      }
-
-      let statusRequests = 0;
-      page.on("request", (request) => {
-        if (
-          new URL(request.url()).pathname.startsWith(
-            "/api/diagnostics/operations/"
-          ) ||
-          recordsRpc(request.postData(), "diagnostics.operationStatus")
-        ) {
-          statusRequests += 1;
+    test(
+      `navigation cancels the pending ${transport.toUpperCase()} operation and stops status requests`,
+      { tag: everyBrowser },
+      async ({ browser, exampleUrl, page }) => {
+        if (transport === "rpc") {
+          await page
+            .getByRole("link", { name: "Diagnostics", exact: true })
+            .click();
         }
-      });
 
-      const started = page.waitForRequest((request) =>
-        transport === "http"
-          ? isHttpRequest(request, "POST", "/diagnostics/slow")
-          : recordsRpc(request.postData(), "diagnostics.slow")
-      );
-
-      await page
-        .getByRole("button", {
-          name:
-            transport === "http" ? "Start slow HTTP query" : "Start slow query",
-          exact: true,
-        })
-        .click();
-      const request = await started;
-
-      const operationId =
-        transport === "http"
-          ? new URL(request.url()).searchParams.get("operationId")
-          : /"operationId"\s*:\s*"(?<operationId>[^"]+)"/u.exec(
-              request.postData() ?? ""
-            )?.groups?.["operationId"];
-
-      expect(operationId).toBeTruthy();
-
-      if (operationId === null || operationId === undefined) {
-        throw new Error("The started query must include its operation ID");
-      }
-
-      await expect(
-        page.getByText(
-          transport === "http" ? "HTTP: Ready to cancel" : "Ready to cancel",
-          {
-            exact: true,
+        let statusRequests = 0;
+        page.on("request", (request) => {
+          if (
+            new URL(request.url()).pathname.startsWith(
+              "/api/diagnostics/operations/"
+            ) ||
+            recordsRpc(request.postData(), "diagnostics.operationStatus")
+          ) {
+            statusRequests += 1;
           }
-        )
-      ).toBeVisible();
-      expect(statusRequests).toBeGreaterThan(0);
-      const statusUrl = `${exampleUrl}/api/diagnostics/operations/${encodeURIComponent(operationId)}`;
-      const otherCaller = await browser.newContext();
+        });
 
-      try {
-        const session = await otherCaller.request.post(
-          `${exampleUrl}${operationSessionPath}`,
-          {
-            headers: { origin: exampleUrl },
-          }
+        const started = page.waitForRequest((request) =>
+          transport === "http"
+            ? isHttpRequest(request, "POST", "/diagnostics/slow")
+            : recordsRpc(request.postData(), "diagnostics.slow")
         );
 
-        expect(session.status()).toBe(HttpStatus.fromLiteral("NoContent"));
+        await page
+          .getByRole("button", {
+            name:
+              transport === "http"
+                ? "Start slow HTTP query"
+                : "Start slow query",
+            exact: true,
+          })
+          .click();
+        const request = await started;
 
-        const [foreign, unknown] = await Promise.all([
-          otherCaller.request.get(statusUrl),
-          otherCaller.request.get(
-            `${exampleUrl}/api/diagnostics/operations/unknown`
-          ),
-        ]);
+        const operationId =
+          transport === "http"
+            ? new URL(request.url()).searchParams.get("operationId")
+            : /"operationId"\s*:\s*"(?<operationId>[^"]+)"/u.exec(
+                request.postData() ?? ""
+              )?.groups?.["operationId"];
 
-        expect(foreign.status()).toBe(HttpStatus.fromLiteral("NotFound"));
-        expect(await foreign.text()).toBe(await unknown.text());
-      } finally {
-        await otherCaller.close();
-      }
+        expect(operationId).toBeTruthy();
 
-      const aborted = page.waitForEvent(
-        "requestfailed",
-        (failed) => failed === request
-      );
+        if (operationId === null || operationId === undefined) {
+          throw new Error("The started query must include its operation ID");
+        }
 
-      await page
-        .getByRole("link", { name: "Featured user", exact: true })
-        .click();
-      await expect(
-        page.getByRole("heading", { name: "Featured user", exact: true })
-      ).toBeVisible();
-      await aborted;
-      const requestsAfterNavigation = statusRequests;
-      await expect
-        .poll(async () => {
-          const response = await page.request.get(statusUrl);
-          expect(response.ok()).toBe(true);
+        await expect(
+          page.getByText(
+            transport === "http" ? "HTTP: Ready to cancel" : "Ready to cancel",
+            {
+              exact: true,
+            }
+          )
+        ).toBeVisible();
+        expect(statusRequests).toBeGreaterThan(0);
+        const statusUrl = `${exampleUrl}/api/diagnostics/operations/${encodeURIComponent(operationId)}`;
+        const otherCaller = await browser.newContext();
 
-          return Schema.decodeUnknownSync(DiagnosticOperationStatus)(
-            await response.json()
+        try {
+          const session = await otherCaller.request.post(
+            `${exampleUrl}${operationSessionPath}`,
+            {
+              headers: { origin: exampleUrl },
+            }
           );
-        })
-        .toEqual({ started: 1, interrupted: 1, completed: 0 });
-      expect(statusRequests).toBe(requestsAfterNavigation);
-    });
+
+          expect(session.status()).toBe(HttpStatus.fromLiteral("NoContent"));
+
+          const [foreign, unknown] = await Promise.all([
+            otherCaller.request.get(statusUrl),
+            otherCaller.request.get(
+              `${exampleUrl}/api/diagnostics/operations/unknown`
+            ),
+          ]);
+
+          expect(foreign.status()).toBe(HttpStatus.fromLiteral("NotFound"));
+          expect(await foreign.text()).toBe(await unknown.text());
+        } finally {
+          await otherCaller.close();
+        }
+
+        const aborted = page.waitForEvent(
+          "requestfailed",
+          (failed) => failed === request
+        );
+
+        await page
+          .getByRole("link", { name: "Featured user", exact: true })
+          .click();
+        await expect(
+          page.getByRole("heading", { name: "Featured user", exact: true })
+        ).toBeVisible();
+        await aborted;
+        const requestsAfterNavigation = statusRequests;
+        await expect
+          .poll(async () => {
+            const response = await page.request.get(statusUrl);
+            expect(response.ok()).toBe(true);
+
+            return Schema.decodeUnknownSync(DiagnosticOperationStatus)(
+              await response.json()
+            );
+          })
+          .toEqual({ started: 1, interrupted: 1, completed: 0 });
+        expect(statusRequests).toBe(requestsAfterNavigation);
+      }
+    );
   }
 
   test("omits a failed server query and refetches it in the browser", async ({

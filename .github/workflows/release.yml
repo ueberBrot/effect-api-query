@@ -40,6 +40,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - &setup_pnpm
+        name: Set up pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+
       - &setup_repository
         name: Set up repository
         uses: ./.github/actions/setup-repository
@@ -72,6 +76,7 @@ jobs:
 
     steps:
       - *checkout
+      - *setup_pnpm
       - *setup_repository
 
       - name: Create or update version pull request
@@ -94,6 +99,7 @@ jobs:
 
     steps:
       - *checkout
+      - *setup_pnpm
       - *setup_repository
 
       - name: Construct package for release packing
@@ -125,6 +131,7 @@ jobs:
 
     steps:
       - *checkout
+      - *setup_pnpm
       - *setup_repository
 
       - name: Publish release artifact to npm

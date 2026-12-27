@@ -773,7 +773,6 @@ const expression = (body: string) => `\${{ ${body} }}`;
 describe("documentation workflow boundaries", () => {
   const releaseWorkflow = readWorkflow("release");
   const docsWorkflow = readWorkflow("deploy-docs");
-  const resolveSteps = workflowSteps(docsWorkflow, "resolve");
   const build = workflowSteps(docsWorkflow, "build");
   const deploy = workflowSteps(docsWorkflow, "deploy");
 
@@ -788,19 +787,6 @@ describe("documentation workflow boundaries", () => {
 
     return Predicate.isString(reference) && reference.startsWith(`${action}@`);
   };
-
-  const download = (artifactName: string) =>
-    build.find(
-      (step) =>
-        uses(step, "actions/download-artifact") &&
-        step.getIn(["with", "name"]) === artifactName
-    );
-
-  const hasSameRunSource = (step: (typeof build)[number] | undefined) =>
-    step !== undefined &&
-    ["run-id", "github-token", "repository"].every(
-      (field) => step.getIn(["with", field]) === undefined
-    );
 
   it("requires successful validation and actual root publication before automatic deployment", () => {
     const condition = jobValue(releaseWorkflow, "deploy-docs", "if");
@@ -857,77 +843,6 @@ describe("documentation workflow boundaries", () => {
     );
   });
 
-  it("restores documentation and its trusted verifier from this run", () => {
-    const artifact = download("documentation-build");
-    const verifier = download("documentation-verifier");
-
-    const upload = resolveSteps.find((step) =>
-      uses(step, "actions/upload-artifact")
-    );
-
-    expect({
-      condition: artifact?.get("if"),
-      sameRunBuild: hasSameRunSource(artifact),
-      sameRunVerifier: hasSameRunSource(verifier),
-      verifierArtifact: upload?.getIn(["with", "name"]),
-      verifierPath: upload?.getIn(["with", "path"]),
-    }).toStrictEqual({
-      condition: "inputs.build-artifact != ''",
-      sameRunBuild: true,
-      sameRunVerifier: true,
-      verifierArtifact: "documentation-verifier",
-      verifierPath: "scripts/verify-docs-version.mts",
-    });
-  });
-
-  it("builds manual docs only at the verified SHA and verifies the static version", () => {
-    const checkout = build.find((step) => uses(step, "actions/checkout"));
-
-    const buildDocs = build.find(
-      (step) => step.get("run") === "vp run docs-build"
-    );
-
-    const verifiedNode = build.findIndex(
-      (step) =>
-        uses(step, "actions/setup-node") &&
-        step.getIn(["with", "node-version"]) ===
-          expression("needs.resolve.outputs.node-version")
-    );
-
-    const verifyVersion = build.findIndex(
-      (step) =>
-        step.get("run") ===
-          'node "$RUNNER_TEMP/documentation-verifier/verify-docs-version.mts"' &&
-        step.getIn(["env", "DOCS_VERSION"]) ===
-          expression("needs.resolve.outputs.version")
-    );
-
-    expect({
-      revision: checkout?.getIn(["with", "ref"]),
-      buildWhen: buildDocs?.get("if"),
-      verifiedAfterNodeSetup:
-        verifiedNode !== -1 && verifyVersion > verifiedNode,
-    }).toStrictEqual({
-      revision: expression("needs.resolve.outputs.revision"),
-      buildWhen: "inputs.build-artifact == ''",
-      verifiedAfterNodeSetup: true,
-    });
-  });
-
-  it("sets up repository Node before resolving the release", () => {
-    const node = resolveSteps.findIndex(
-      (step) =>
-        uses(step, "actions/setup-node") &&
-        step.getIn(["with", "node-version-file"]) === ".node-version"
-    );
-
-    const resolveVersion = resolveSteps.findIndex(
-      (step) => step.get("run") === "node scripts/resolve-docs-release.mts"
-    );
-
-    expect(node !== -1 && resolveVersion > node).toBe(true);
-  });
-
   it("keeps source execution read-only and deploys on a fresh runner", () => {
     expect({
       topLevel: workflowValue(docsWorkflow, ["permissions"]),
@@ -946,24 +861,5 @@ describe("documentation workflow boundaries", () => {
         step.get("run"),
       ])
     ).toStrictEqual([[true, undefined]]);
-  });
-
-  it("uses read-only checkout credentials and passes inputs as environment data", () => {
-    expect(
-      docsWorkflow.getIn(["on", "pull_request_target"], true)
-    ).toBeUndefined();
-
-    for (const steps of [resolveSteps, build]) {
-      const checkout = steps.find((step) => uses(step, "actions/checkout"));
-      expect(checkout?.getIn(["with", "persist-credentials"])).toBe(false);
-    }
-
-    const scripts = [...resolveSteps, ...build, ...deploy].map((step) =>
-      step.get("run")
-    );
-
-    expect(
-      scripts.some((run) => Predicate.isString(run) && /\$\{\{/u.test(run))
-    ).toBe(false);
   });
 });

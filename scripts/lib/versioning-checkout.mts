@@ -4,12 +4,9 @@ import { createHash } from "node:crypto";
 import { once } from "node:events";
 import {
   lstatSync,
-  mkdirSync,
   mkdtempSync,
-  readdirSync,
   rmSync,
   statSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +14,7 @@ import nodePath from "node:path";
 import { pipeline } from "node:stream/promises";
 
 import { capture, run } from "./exec.mts";
+import { linkNodeModules } from "./link-node-modules.mts";
 
 const diff = [
   "diff",
@@ -46,21 +44,6 @@ const digestGeneratedPatch = async (
   );
 
   return hash.digest("hex");
-};
-
-const linkNodeModules = (sourceDir: string, targetDir: string) => {
-  mkdirSync(targetDir);
-
-  for (const entry of readdirSync(sourceDir)) {
-    const sourceEntry = nodePath.join(sourceDir, entry);
-
-    const type =
-      statSync(sourceEntry, { throwIfNoEntry: false })?.isDirectory() === true
-        ? "junction"
-        : "file";
-
-    symlinkSync(sourceEntry, nodePath.join(targetDir, entry), type);
-  }
 };
 
 export const withVersioningCheckout = async (

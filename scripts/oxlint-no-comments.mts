@@ -11,24 +11,14 @@ export interface SourceComment {
   readonly loc: SourceLocation;
 }
 
-export interface NoCommentsOptions {
-  readonly ratchet?: Readonly<Record<string, number>>;
-}
-
-export interface ProgramNode {
-  readonly type: "Program";
-}
-
 export interface RuleReport {
-  readonly loc?: SourceLocation;
-  readonly node?: { readonly type: "Program" };
+  readonly loc: SourceLocation;
   readonly message: string;
 }
 
 export interface RuleContext {
   readonly cwd: string;
   readonly filename: string;
-  readonly options: readonly (NoCommentsOptions | undefined)[];
   readonly sourceCode: {
     readonly getAllComments: () => readonly SourceComment[];
   };
@@ -64,65 +54,27 @@ const noCommentsRule = {
     type: "problem",
     docs: {
       description:
-        "Ban non-directive code comments with a per-file ratchet, keeping public API JSDoc/TSDoc.",
+        "Ban non-directive code comments, keeping public API JSDoc/TSDoc.",
     },
-    schema: [
-      {
-        type: "object",
-        properties: {
-          ratchet: {
-            type: "object",
-            additionalProperties: {
-              type: "integer",
-              minimum: 0,
-            },
-          },
-        },
-        additionalProperties: false,
-      },
-    ],
+    schema: [],
   },
   create(context: RuleContext) {
-    const ratchet = context.options[0]?.ratchet ?? {};
     const relativePath = normalizeRelativePath(context.cwd, context.filename);
     const allowJsDoc = relativePath.startsWith("src/");
 
-    const allowedCount = Object.hasOwn(ratchet, relativePath)
-      ? (ratchet[relativePath] ?? 0)
-      : 0;
-
     return {
-      Program(node: ProgramNode) {
-        const disallowed = context.sourceCode
-          .getAllComments()
-          .filter(
-            (comment) =>
-              !(allowJsDoc && isJsDocComment(comment)) &&
-              !isDirectiveComment(comment)
-          );
-
-        if (disallowed.length > allowedCount) {
-          for (const comment of disallowed.slice(allowedCount)) {
+      Program() {
+        for (const comment of context.sourceCode.getAllComments()) {
+          if (
+            !(allowJsDoc && isJsDocComment(comment)) &&
+            !isDirectiveComment(comment)
+          ) {
             context.report({
               loc: comment.loc,
               message:
-                allowedCount === 0
-                  ? "Code comments are banned. Delete tautologies/stale comments, file an issue for excuses, move decisions to docs/adr/, or keep public API JSDoc in src/. Run /delete-comment."
-                  : `Comment count (${String(disallowed.length)}) exceeds ratchet limit (${String(allowedCount)}) for ${relativePath}. Remove the extra comment or run /delete-comment.`,
+                "Code comments are banned. Delete tautologies/stale comments, file an issue for excuses, move decisions to docs/adr/, or keep public API JSDoc in src/. Run /delete-comment.",
             });
           }
-
-          return;
-        }
-
-        if (allowedCount > 0 && disallowed.length < allowedCount) {
-          context.report({
-            node,
-            message:
-              disallowed.length === 0
-                ? `Ratchet for ${relativePath} can be removed from vite.config.ts (0 disallowed comments remaining).`
-                : `Tighten ratchet for ${relativePath} in vite.config.ts from ${String(allowedCount)} to ${String(disallowed.length)}.`,
-          });
         }
       },
     };

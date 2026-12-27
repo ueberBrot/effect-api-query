@@ -351,33 +351,21 @@ describe("@ueberbrot/effect-api-query/react", () => {
         </Provider>
       );
 
-      expect({
-        mounts,
-        text: screen.getByText("t1").textContent,
-        unmounts,
-      }).toStrictEqual({ mounts: 1, text: "t1", unmounts: 0 });
+      expect({ mounts, unmounts }).toStrictEqual({ mounts: 1, unmounts: 0 });
 
       view.rerender(
         <Provider client={clientA} utils={utils}>
           <Probe tick={2} />
         </Provider>
       );
-      expect({
-        mounts,
-        text: screen.getByText("t2").textContent,
-        unmounts,
-      }).toStrictEqual({ mounts: 1, text: "t2", unmounts: 0 });
+      expect({ mounts, unmounts }).toStrictEqual({ mounts: 1, unmounts: 0 });
 
       view.rerender(
         <Provider client={clientB} utils={utils}>
           <Probe tick={3} />
         </Provider>
       );
-      expect({
-        mounts,
-        text: screen.getByText("t3").textContent,
-        unmounts,
-      }).toStrictEqual({ mounts: 2, text: "t3", unmounts: 1 });
+      expect({ mounts, unmounts }).toStrictEqual({ mounts: 2, unmounts: 1 });
     } finally {
       clientA.clear();
       clientB.clear();

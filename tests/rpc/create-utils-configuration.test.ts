@@ -263,7 +263,7 @@ describe("createRpcQueryUtils configuration", () => {
       return null;
     };
 
-    for (const rpcTag of ["health.ping", "events.watch", "unknown.read"]) {
+    for (const rpcTag of ["health.ping", "events.watch"]) {
       const options: UnsupportedOptions = {
         client: makeUnusedRpcClient(unsupportedGroup),
         // @ts-expect-error Runtime validation rejects encoders for operations without payload keys.

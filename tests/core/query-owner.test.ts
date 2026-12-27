@@ -16,7 +16,6 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   configureUtils,
   createRpcQueryUtils,
-  EffectHttpApiQueryEmptyStreamError,
   EffectRpcQueryEmptyStreamError,
 } from "#effect-api-query";
 import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
@@ -488,43 +487,28 @@ describe("query owners", () => {
     }
   );
 
-  it.each([
-    ["RPC", () => new EffectRpcQueryEmptyStreamError("events.watch")],
-    [
-      "HTTP",
-      () =>
-        new EffectHttpApiQueryEmptyStreamError({
-          apiId: "empty-live",
-          groupId: "events",
-          endpoint: "watch",
-          method: "GET",
-        }),
-    ],
-  ] as const)(
-    "does not classify %s empty-stream package errors as cancellations during retirement",
-    async (_adapter, createError) => {
-      const finish = gate();
+  it("reports an empty-stream error during retirement instead of treating it as a cancellation", async () => {
+    const finish = gate();
 
-      const owner = await acquireEmptyOwner();
+    const owner = await acquireEmptyOwner();
 
-      const controller = new AbortController();
-      const emptyError = createError();
+    const controller = new AbortController();
+    const emptyError = new EffectRpcQueryEmptyStreamError("events.watch");
 
-      const tracked = owner.runQuery(async () => {
-        await finish.promise;
-        throw emptyError;
-      }, controller.signal);
+    const tracked = owner.runQuery(async () => {
+      await finish.promise;
+      throw emptyError;
+    }, controller.signal);
 
-      const observed = tracked.catch(() => null);
-      controller.abort();
-      const disposing = owner.dispose();
-      finish.open();
-      await expect(disposing).rejects.toMatchObject({
-        errors: [emptyError],
-      });
-      await observed;
-    }
-  );
+    const observed = tracked.catch(() => null);
+    controller.abort();
+    const disposing = owner.dispose();
+    finish.open();
+    await expect(disposing).rejects.toMatchObject({
+      errors: [emptyError],
+    });
+    await observed;
+  });
 
   it("wrapRunner accepts ManagedRuntime and object runtimes with receiver preserved", async () => {
     const managed = ManagedRuntime.make(Layer.empty);

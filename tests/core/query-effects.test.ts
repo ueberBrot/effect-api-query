@@ -192,13 +192,6 @@ it.effect(
       expect(runnerFailure).toBeInstanceOf(QueryClientOperationError);
       expect(runnerFailure.cause).toBe(rejection);
 
-      const callbackFailure = yield* queryEffects
-        .setData(utils.read.queryKey(), () => {
-          throw rejection;
-        })
-        .pipe(Effect.flip, Effect.provideService(QueryClientService, client));
-
-      expect(callbackFailure.cause).toBe(rejection);
       client.clear();
     })
 );

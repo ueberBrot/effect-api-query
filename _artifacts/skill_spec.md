@@ -40,7 +40,7 @@ The usability batch reuses the existing executable consumer fixtures:
 | Configure tree, branch, and leaf policies with local inference | `tests/types/utility-configuration-contract.ts`, `tests/types/rpc-large-contract.ts`, `tests/core/configure-utils.test.ts`, `tests/core/configure-utils-composition.test.ts` |
 | Choose explicit or configured accumulated retention | `tests/types/stream-retention-contract.ts`, `tests/core/configure-utils.test.ts`, `tests/http/cached-views.test.ts` |
 | Consume public options through native reactive framework hooks | `tests/framework-consumers/`, `tests/types/generic-client-error-contract.tsx`, `scripts/check-framework-consumers.mts` |
-| Infer operation inputs, views, and failures with local policy inference | `tests/types/helper-contract.ts`, `tests/types/docs-policies.ts`, `tests/core/policy.test.ts` |
+| Infer operation inputs, views, and failures with local policy inference | `tests/types/helper-contract.ts`, `tests/types/docs-policies.ts`, `tests/core/configure-utils-composition.test.ts` |
 | Share decoded values between fetches by default | `tests/types/docs-default-sharing.ts`, `tests/core/decoded-sharing.test.ts` |
 | Restore a snapshot in React with `HydrateQueries` | `tests/react/hydrate-queries.test.tsx`, `tests/types/docs-nextjs-providers.tsx` |
 | Declare the queries that a mutation invalidates | `tests/core/mutation-invalidation.test.ts`, `tests/types/docs-policies.ts` |

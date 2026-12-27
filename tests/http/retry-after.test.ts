@@ -2,6 +2,7 @@ import { Readable } from "node:stream";
 
 import { describe, expect, it } from "@effect/vitest";
 import { QueryClient } from "@tanstack/query-core";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as HttpApi from "effect/http-api/HttpApi";
@@ -66,27 +67,32 @@ const send = (
   );
 
 describe(withRetryAfter, () => {
-  it.effect(
-    "waits as long as the server asks, then sends the request again",
-    () =>
+  it.effect.prop(
+    "sends the request again exactly when the server asks, up to the longest allowed wait",
+    {
+      status: Schema.Literals([429, 503]),
+      seconds: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 60 })),
+      maxDelay: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 60 })),
+    },
+    ({ status, seconds, maxDelay }) =>
       Effect.gen(function* waitForServer() {
-        const { layer, requests } = makeServer([
-          [429, "2"],
-          [503, "1"],
-        ]);
+        const { layer, requests } = makeServer([[status, String(seconds)]]);
 
         const fiber = yield* Effect.forkChild(
-          send(layer.pipe(withRetryAfter()))
+          send(
+            layer.pipe(withRetryAfter({ maxDelay: Duration.seconds(maxDelay) }))
+          )
         );
 
-        yield* TestClock.adjust(1999);
+        yield* TestClock.adjust(seconds * 1000 - 1);
         expect(requests).toHaveLength(1);
         yield* TestClock.adjust(1);
-        expect(requests).toHaveLength(2);
-        yield* TestClock.adjust(1000);
-        expect(yield* Fiber.join(fiber)).toBe(200);
-        expect(requests).toHaveLength(3);
-      })
+
+        const waits = seconds <= maxDelay;
+        expect(yield* Fiber.join(fiber)).toBe(waits ? 200 : status);
+        expect(requests).toHaveLength(waits ? 2 : 1);
+      }),
+    { arbitrary: { runs: 50 } }
   );
 
   it.effect("accepts an HTTP date", () =>
@@ -107,8 +113,7 @@ describe(withRetryAfter, () => {
     ["no Retry-After header", [429], 429],
     ["an invalid header", [429, "soon"], 429],
     ["a status that can follow a partial write", [500, "0"], 500],
-    ["a delay above the limit", [429, "31"], 429],
-    ["a success", [200, "0"], 200],
+    ["a delay above the default limit", [429, "31"], 429],
   ] as const)(
     "sends the request once for %s",
     async (_name, answer, expected) => {

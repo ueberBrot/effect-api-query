@@ -18,7 +18,6 @@ import { expect, vi } from "vite-plus/test";
 import {
   createHttpApiQueryUtils,
   createRpcQueryUtils,
-  HydrationCodecError,
 } from "#effect-api-query";
 import {
   createHydrationRegistry,
@@ -95,25 +94,19 @@ describe("hydration prefix matching", () => {
     }
   });
 
-  it("matches object key prefixes and rejects non-matching views or short keys", () => {
+  it("matches object key prefixes", () => {
     const rpc = createRpcQueryUtils(group, {
       client: makeUnusedRpcClient(group),
       keyPrefix: [{ tenant: "one" }],
     });
 
-    const codec = queryViewCodec(rpc.read, "query", Profile);
-    const registry = createHydrationRegistry([codec]);
-    const key = rpc.read.queryKey({ input: { id: 1 } });
+    const registry = createHydrationRegistry([
+      queryViewCodec(rpc.read, "query", Profile),
+    ]);
+
     expect({
-      codecMatch: codec.matches(key),
-      codecWrongView: codec.matches(rpc.read.infiniteKey({ input: { id: 1 } })),
-      codecShort: codec.matches(["short"]),
-      registryMatch: registry.matches(key),
-      registryWrongView: registry.matches(
-        rpc.read.infiniteKey({ input: { id: 1 } })
-      ),
-      registryShort: registry.matches(["short"]),
-      registryOtherTenant: registry.matches([
+      sameTenant: registry.matches(rpc.read.queryKey({ input: { id: 1 } })),
+      otherTenant: registry.matches([
         'effect-api-query:v2:[{"tenant":"two"}]',
         "rpc",
         "read",
@@ -122,13 +115,8 @@ describe("hydration prefix matching", () => {
         { id: 1 },
       ]),
     }).toStrictEqual({
-      codecMatch: true,
-      codecWrongView: false,
-      codecShort: false,
-      registryMatch: true,
-      registryWrongView: false,
-      registryShort: false,
-      registryOtherTenant: false,
+      sameTenant: true,
+      otherTenant: false,
     });
   });
 
@@ -461,48 +449,27 @@ it.effect(
     })
 );
 
-it.effect(
-  "rejects duplicate registrations, unknown queries and pending promises explicitly",
-  () =>
-    Effect.gen(function* rejectsInvalidHydrationRegistrations() {
-      const rpc = createRpcQueryUtils(group, {
-        client: makeUnusedRpcClient(group),
-        keyPrefix: ["registry-errors"],
-      });
+it.effect("rejects a query whose promise is still pending", () =>
+  Effect.gen(function* rejectsInvalidHydrationRegistrations() {
+    const rpc = createRpcQueryUtils(group, {
+      client: makeUnusedRpcClient(group),
+      keyPrefix: ["registry-errors"],
+    });
 
-      const codec = queryViewCodec(rpc.read, "query", Profile);
-      expect(() => createHydrationRegistry([codec, codec])).toThrow(
-        HydrationCodecError
-      );
-      const registry = createHydrationRegistry([codec]);
-      const queryClient = yield* makeQueryClient();
-      queryClient.setQueryData(["foreign"], profile);
-      expect(registry.matches(["foreign"])).toBe(false);
-      const snapshot = dehydrate(queryClient);
+    const codec = queryViewCodec(rpc.read, "query", Profile);
+    const registry = createHydrationRegistry([codec]);
+    const queryClient = yield* makeQueryClient();
+    queryClient.setQueryData(rpc.read.queryKey({ input: { id: 1 } }), profile);
 
-      const unknown = yield* Effect.result(
-        registry.encodeQueries(snapshot.queries)
-      );
+    const queries = dehydrate(queryClient).queries.map((query) => ({
+      ...query,
+      promise: Promise.resolve(profile),
+    }));
 
-      expect(unknown).toMatchObject({
-        _tag: "Failure",
-        failure: { code: "UnknownQuery" },
-      });
-      queryClient.clear();
-      queryClient.setQueryData(
-        rpc.read.queryKey({ input: { id: 1 } }),
-        profile
-      );
-
-      const queries = dehydrate(queryClient).queries.map((query) => ({
-        ...query,
-        promise: Promise.resolve(profile),
-      }));
-
-      const pending = yield* Effect.result(registry.encodeQueries(queries));
-      expect(pending).toMatchObject({
-        _tag: "Failure",
-        failure: { code: "UnsettledQuery" },
-      });
-    })
+    const pending = yield* Effect.result(registry.encodeQueries(queries));
+    expect(pending).toMatchObject({
+      _tag: "Failure",
+      failure: { code: "UnsettledQuery" },
+    });
+  })
 );

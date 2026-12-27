@@ -464,7 +464,7 @@ skills:
         mechanism: Call-site callbacks replace policy callbacks by default, and shared callbacks cannot assume the local optimistic context's shape.
         wrong_pattern: "configured.write.mutationOptions({ onSuccess: localSuccess })"
         correct_pattern: Opt into shared-before-local composition and keep onMutate at the call site.
-        source: tests/core/policy.test.ts
+        source: tests/core/configure-utils-composition.test.ts
         priority: HIGH
         status: active
       - mistake: Rely on Suspense cancellation for open streams

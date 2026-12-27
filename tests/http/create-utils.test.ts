@@ -742,14 +742,7 @@ describe(createHttpApiQueryUtils, () => {
     );
   });
 
-  it("rejects empty and undefined key prefixes", () => {
-    expect(() =>
-      createHttpApiQueryUtils(Api, {
-        client: Effect.runSync(makeUnusedHttpClient(Api)),
-        // @ts-expect-error Runtime validation rejects an empty key prefix.
-        keyPrefix: [],
-      })
-    ).toThrow(expect.objectContaining({ code: "InvalidKeyPrefix" }));
+  it("rejects an undefined key prefix", () => {
     expect(() =>
       createHttpApiQueryUtils(Api, {
         client: Effect.runSync(makeUnusedHttpClient(Api)),

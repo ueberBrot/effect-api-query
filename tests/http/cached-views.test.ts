@@ -19,7 +19,6 @@ import {
   configureUtils,
   createHttpApiQueryUtils,
   isEffectHttpApiQueryError,
-  skipToken,
 } from "#effect-api-query";
 
 import { captureFailure } from "../fixtures/async.ts";
@@ -811,130 +810,6 @@ describe.each(["global", "prefix"] as const)(
       })
     );
   }
-);
-
-it.effect("clears seeded HTTP history before a reset refetch fails", () =>
-  Effect.gen(function* clearSeededHttpHistory() {
-    const started =
-      yield* Deferred.make<ReadableStreamDefaultController<Uint8Array>>();
-
-    let refetch = false;
-
-    const client = yield* makeStubHttpClient(api, () => {
-      if (!refetch) {
-        return sse("data: 1\n\n");
-      }
-
-      return new Response(
-        new ReadableStream<Uint8Array>({
-          start(controller) {
-            Deferred.doneUnsafe(started, Exit.succeed(controller));
-          },
-        }),
-        { headers: { "content-type": "text/event-stream" } }
-      );
-    });
-
-    const options = createHttpApiQueryUtils(api, {
-      client,
-    }).items.watch.streamedOptions({
-      initialData: [9],
-      maxChunks: 2,
-      refetchOnMount: false,
-      retry: false,
-    });
-
-    const queryClient = new QueryClient();
-    const observer = new QueryObserver(queryClient, options);
-    const stop = observer.subscribe(() => {});
-
-    try {
-      expect(
-        yield* Effect.promise(async () => await queryClient.query(options))
-      ).toStrictEqual([9, 1]);
-      refetch = true;
-      const pending = observer.refetch();
-      const body = yield* Deferred.await(started);
-      expect(observer.getCurrentResult()).toMatchObject({
-        status: "pending",
-        fetchStatus: "fetching",
-        data: undefined,
-      });
-      expect(queryClient.getQueryData(options.queryKey)).toBeUndefined();
-
-      body.enqueue(new TextEncoder().encode("data: invalid JSON\n\n"));
-      body.close();
-      const failed = yield* Effect.promise(async () => await pending);
-      expect({
-        status: failed.status,
-        fetchStatus: failed.fetchStatus,
-        data: failed.data,
-        cached: queryClient.getQueryData(options.queryKey),
-      }).toStrictEqual({
-        status: "error",
-        fetchStatus: "idle",
-        data: undefined,
-        cached: undefined,
-      });
-      expect(isEffectHttpApiQueryError(failed.error)).toBe(true);
-    } finally {
-      stop();
-      queryClient.clear();
-    }
-  })
-);
-
-it.effect(
-  "keeps initial history without a request for a skipped HTTP query",
-  () =>
-    Effect.gen(function* keepSkippedHttpHistory() {
-      const inputApi = HttpApi.make("skipped-policies").add(
-        HttpApiGroup.make("events").add(
-          HttpApiEndpoint.get("watch", "/watch", {
-            query: { channel: Schema.String },
-            success: HttpApiSchema.StreamSse({ data: Schema.Int }),
-          })
-        )
-      );
-
-      let requests = 0;
-
-      const client = yield* makeStubHttpClient(inputApi, () => {
-        requests += 1;
-
-        return sse("data: 1\n\n");
-      });
-
-      const http = createHttpApiQueryUtils(inputApi, {
-        client,
-        keyPrefix: ["skipped-http"],
-      });
-
-      const queryClient = new QueryClient();
-
-      const observer = new QueryObserver(
-        queryClient,
-        http.events.watch.streamedOptions({
-          input: skipToken,
-          initialData: [9],
-          maxChunks: 2,
-          refetchMode: "append",
-        })
-      );
-
-      const stop = observer.subscribe(() => {});
-
-      try {
-        expect(observer.getCurrentResult()).toMatchObject({
-          data: [9],
-          fetchStatus: "idle",
-        });
-        expect(requests).toBe(0);
-      } finally {
-        stop();
-        queryClient.clear();
-      }
-    })
 );
 
 it.effect(

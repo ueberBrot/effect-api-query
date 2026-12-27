@@ -2,9 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { isAlias, isMap, isNode, isSeq, parseDocument } from "yaml";
 
-export const readWorkflow = (
-  name: "ci" | "deploy-docs" | "playwright" | "release"
-) => {
+export const readWorkflow = (name: "ci" | "deploy-docs" | "release") => {
   const workflow = parseDocument(
     readFileSync(
       new URL(`../../.github/workflows/${name}.yml`, import.meta.url),

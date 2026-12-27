@@ -4,7 +4,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import noCommentsPlugin from "../../scripts/oxlint-no-comments.mts";
 import type {
-  NoCommentsOptions,
   RuleReport,
   SourceComment,
 } from "../../scripts/oxlint-no-comments.mts";
@@ -24,8 +23,7 @@ const makeComment = (
 
 const runRule = (
   relativeFile: string,
-  comments: readonly SourceComment[],
-  options: NoCommentsOptions = {}
+  comments: readonly SourceComment[]
 ): readonly RuleReport[] => {
   const reports: RuleReport[] = [];
   const cwd = "/repo";
@@ -33,7 +31,6 @@ const runRule = (
   const visitor = noCommentsPlugin.rules["no-comments"].create({
     cwd,
     filename: path.join(cwd, ...relativeFile.split("/")),
-    options: [options],
     sourceCode: {
       getAllComments: () => comments,
     },
@@ -42,13 +39,13 @@ const runRule = (
     },
   });
 
-  visitor.Program({ type: "Program" });
+  visitor.Program();
 
   return reports;
 };
 
 describe("repo/no-comments", () => {
-  it("reports prose comments in unratcheted files", () => {
+  it("reports prose comments", () => {
     const reports = runRule("src/core/example.ts", [
       makeComment("Line", " explains something obvious"),
     ]);
@@ -86,50 +83,5 @@ describe("repo/no-comments", () => {
     ]);
 
     expect(reports).toStrictEqual([]);
-  });
-
-  it("enforces the ratchet upper bound", () => {
-    const ratchet = { "src/core/configure.ts": 2 };
-
-    const exact = runRule(
-      "src/core/configure.ts",
-      [
-        makeComment("Line", " SAFETY: first", 1),
-        makeComment("Line", " SAFETY: second", 2),
-      ],
-      { ratchet }
-    );
-
-    expect(exact).toStrictEqual([]);
-
-    const exceeded = runRule(
-      "src/core/configure.ts",
-      [
-        makeComment("Line", " SAFETY: first", 1),
-        makeComment("Line", " SAFETY: second", 2),
-        makeComment("Line", " extra comment", 3),
-      ],
-      { ratchet }
-    );
-
-    expect(exceeded).toHaveLength(1);
-    expect(exceeded[0]?.message).toContain("exceeds ratchet limit (2)");
-  });
-
-  it("requires tightening or removing the ratchet when comments drop", () => {
-    const ratchet = { "src/core/configure.ts": 2 };
-
-    const tightened = runRule(
-      "src/core/configure.ts",
-      [makeComment("Line", " SAFETY: first", 1)],
-      { ratchet }
-    );
-
-    expect(tightened).toHaveLength(1);
-    expect(tightened[0]?.message).toContain("Tighten ratchet");
-
-    const cleared = runRule("src/core/configure.ts", [], { ratchet });
-    expect(cleared).toHaveLength(1);
-    expect(cleared[0]?.message).toContain("can be removed");
   });
 });

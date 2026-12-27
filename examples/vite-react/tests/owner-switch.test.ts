@@ -3,7 +3,7 @@ import { MutationObserver, onlineManager } from "@tanstack/react-query";
 import { configureUtils } from "@ueberbrot/effect-api-query";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { startScoped } from "../../server/tests/fixtures/example-server.ts";
 import { startViteReactApplication } from "../src/lib/application.ts";
@@ -146,14 +146,14 @@ describe("existing Vite application owner handoff", () => {
         .query(streamOptions)
         .catch(() => null);
 
-      await vi.waitFor(() => {
-        expect({
+      await expect
+        .poll(() => ({
           snapshots: persisted.values.size,
           fetching: captured.queryClient.isFetching({
             queryKey: streamOptions.queryKey,
           }),
-        }).toStrictEqual({ snapshots: 1, fetching: 1 });
-      });
+        }))
+        .toStrictEqual({ snapshots: 1, fetching: 1 });
 
       const mutation = new MutationObserver(captured.queryClient, {
         ...captured.rpcQuery.users.create.mutationOptions(),
@@ -275,9 +275,7 @@ describe("existing Vite application owner handoff", () => {
         return disposed;
       });
 
-      await vi.waitFor(() => {
-        expect(application?.isActive()).toBe(false);
-      });
+      await expect.poll(() => application?.isActive()).toBe(false);
       await expect(
         application.queryClient.query(
           application.httpQuery.users.list.queryOptions()

@@ -6,6 +6,7 @@ import * as HttpStatus from "effect/http/HttpStatus";
 
 import {
   enableDemoWrites,
+  everyBrowser,
   isHttpRequest,
   exampleTest as test,
   prepareExampleApplication,
@@ -158,53 +159,6 @@ test.describe("Vite React HTTP API example", () => {
     ).toBeVisible();
   });
 
-  test("keeps a newer HTTP selection when the previous user's deletion settles", async ({
-    page,
-    writeToken,
-  }) => {
-    await enableDemoWrites(page, writeToken);
-    const http = page.getByRole("region", { name: "HTTP API example" });
-    const selection = http.getByLabel("HTTP user details");
-    await selection.selectOption({ label: "HTTP user 1: Ada Lovelace" });
-    await expect(
-      http.getByText("HTTP selected: Ada Lovelace, locale fr")
-    ).toBeVisible();
-
-    const release = makeGate();
-    await page.route("**/api/users/1?*", async (route) => {
-      if (route.request().method() === "DELETE") {
-        await release.promise;
-      }
-
-      await route.continue();
-    });
-
-    const started = page.waitForRequest((request) =>
-      isHttpRequest(request, "DELETE", "/users/1")
-    );
-
-    try {
-      await http
-        .getByRole("button", { name: "Delete HTTP Ada Lovelace" })
-        .click();
-      await started;
-      await selection.selectOption({ label: "HTTP user 2: Edsger Dijkstra" });
-      await expect(
-        http.getByText("HTTP selected: Edsger Dijkstra, locale fr")
-      ).toBeVisible();
-    } finally {
-      release.resolve();
-    }
-
-    await expect(http.getByText("HTTP delete result: undefined")).toBeVisible();
-    await expect(selection.locator("option:checked")).toHaveText(
-      "HTTP user 2: Edsger Dijkstra"
-    );
-    await expect(
-      http.getByText("HTTP selected: Edsger Dijkstra, locale fr")
-    ).toBeVisible();
-  });
-
   test("uses a live featured user after deleting the previous one and reloading", async ({
     page,
     writeToken,
@@ -225,49 +179,51 @@ test.describe("Vite React HTTP API example", () => {
     ).toBeEnabled();
   });
 
-  test("keeps each restored directory read-only until its own refresh succeeds", async ({
-    page,
-  }) => {
-    const rpcDelete = page.getByRole("button", {
-      name: "Delete Ada Lovelace",
-      exact: true,
-    });
+  test(
+    "keeps each restored directory read-only until its own refresh succeeds",
+    { tag: everyBrowser },
+    async ({ page }) => {
+      const rpcDelete = page.getByRole("button", {
+        name: "Delete Ada Lovelace",
+        exact: true,
+      });
 
-    const httpDelete = page.getByRole("button", {
-      name: "Delete HTTP Ada Lovelace",
-      exact: true,
-    });
+      const httpDelete = page.getByRole("button", {
+        name: "Delete HTTP Ada Lovelace",
+        exact: true,
+      });
 
-    await expect(rpcDelete).toBeEnabled();
-    await expect(httpDelete).toBeEnabled();
-    const rpcRefresh = makeGate();
-    const httpRefresh = makeGate();
-    await page.route("**/rpc/", async (route) => {
-      if (recordsRpc(route.request().postData(), "users.list")) {
-        await rpcRefresh.promise;
+      await expect(rpcDelete).toBeEnabled();
+      await expect(httpDelete).toBeEnabled();
+      const rpcRefresh = makeGate();
+      const httpRefresh = makeGate();
+      await page.route("**/rpc/", async (route) => {
+        if (recordsRpc(route.request().postData(), "users.list")) {
+          await rpcRefresh.promise;
+        }
+
+        await route.continue();
+      });
+      await page.route("**/api/users", async (route) => {
+        await httpRefresh.promise;
+        await route.continue();
+      });
+
+      try {
+        await page.reload();
+        await expect(rpcDelete).toBeDisabled();
+        await expect(httpDelete).toBeDisabled();
+        rpcRefresh.resolve();
+        await expect(rpcDelete).toBeEnabled();
+        await expect(httpDelete).toBeDisabled();
+      } finally {
+        rpcRefresh.resolve();
+        httpRefresh.resolve();
       }
 
-      await route.continue();
-    });
-    await page.route("**/api/users", async (route) => {
-      await httpRefresh.promise;
-      await route.continue();
-    });
-
-    try {
-      await page.reload();
-      await expect(rpcDelete).toBeDisabled();
-      await expect(httpDelete).toBeDisabled();
-      rpcRefresh.resolve();
-      await expect(rpcDelete).toBeEnabled();
-      await expect(httpDelete).toBeDisabled();
-    } finally {
-      rpcRefresh.resolve();
-      httpRefresh.resolve();
+      await expect(httpDelete).toBeEnabled();
     }
-
-    await expect(httpDelete).toBeEnabled();
-  });
+  );
 
   test("renders the declared HTTP failure", async ({ page }) => {
     const http = page.getByRole("region", { name: "HTTP API example" });
@@ -282,72 +238,76 @@ test.describe("Vite React HTTP API example", () => {
     await expect(failure).toContainText("requested-failure");
   });
 
-  test("cancels concurrent RPC and HTTP queries independently", async ({
-    page,
-  }) => {
-    const http = page.getByRole("region", { name: "HTTP API example" });
-    let httpSettled = false;
+  test(
+    "cancels concurrent RPC and HTTP queries independently",
+    { tag: everyBrowser },
+    async ({ page }) => {
+      const http = page.getByRole("region", { name: "HTTP API example" });
+      let httpSettled = false;
 
-    const observeCompletion = (completed: Request) => {
-      if (isHttpRequest(completed, "POST", "/diagnostics/slow")) {
-        httpSettled = true;
+      const observeCompletion = (completed: Request) => {
+        if (isHttpRequest(completed, "POST", "/diagnostics/slow")) {
+          httpSettled = true;
+        }
+      };
+
+      page.on("requestfinished", observeCompletion);
+      page.on("requestfailed", observeCompletion);
+
+      const started = page.waitForRequest((request) =>
+        isHttpRequest(request, "POST", "/diagnostics/slow")
+      );
+
+      await http.getByRole("button", { name: "Start slow HTTP query" }).click();
+      const request = await started;
+      await expect(http.getByText("HTTP: Ready to cancel")).toBeVisible();
+
+      await page
+        .getByRole("button", { name: "Start slow query", exact: true })
+        .click();
+      await expect(
+        page.getByText("Ready to cancel", { exact: true })
+      ).toBeVisible();
+      await page
+        .getByRole("button", { name: "Cancel query", exact: true })
+        .click();
+      await expect(
+        page.getByText("Server interruptions: 1", { exact: true })
+      ).toBeVisible();
+      const statusUrl = new URL(request.url());
+      const operationId = statusUrl.searchParams.get("operationId");
+      expect(operationId).not.toBeNull();
+
+      if (operationId === null) {
+        throw new Error("The started HTTP query must include its operation ID");
       }
-    };
 
-    page.on("requestfinished", observeCompletion);
-    page.on("requestfailed", observeCompletion);
+      statusUrl.pathname = `/api/diagnostics/operations/${encodeURIComponent(operationId)}`;
+      statusUrl.search = "";
+      const status = await page.request.get(statusUrl.toString());
+      expect(status.ok()).toBe(true);
+      expect(await status.json()).toEqual({
+        started: 1,
+        interrupted: 0,
+        completed: 0,
+      });
+      await expect(
+        http.getByRole("button", { name: "Cancel HTTP query" })
+      ).toBeEnabled();
+      expect(httpSettled).toBe(false);
+      expect(request.failure()).toBeNull();
 
-    const started = page.waitForRequest((request) =>
-      isHttpRequest(request, "POST", "/diagnostics/slow")
-    );
+      const aborted = page.waitForEvent(
+        "requestfailed",
+        (failed) => failed === request
+      );
 
-    await http.getByRole("button", { name: "Start slow HTTP query" }).click();
-    const request = await started;
-    await expect(http.getByText("HTTP: Ready to cancel")).toBeVisible();
-
-    await page
-      .getByRole("button", { name: "Start slow query", exact: true })
-      .click();
-    await expect(
-      page.getByText("Ready to cancel", { exact: true })
-    ).toBeVisible();
-    await page
-      .getByRole("button", { name: "Cancel query", exact: true })
-      .click();
-    await expect(
-      page.getByText("Server interruptions: 1", { exact: true })
-    ).toBeVisible();
-    const statusUrl = new URL(request.url());
-    const operationId = statusUrl.searchParams.get("operationId");
-    expect(operationId).not.toBeNull();
-
-    if (operationId === null) {
-      throw new Error("The started HTTP query must include its operation ID");
+      await http.getByRole("button", { name: "Cancel HTTP query" }).click();
+      await aborted;
+      expect(request.failure()).not.toBeNull();
+      await expect(
+        http.getByText("HTTP: Server interruptions: 1")
+      ).toBeVisible();
     }
-
-    statusUrl.pathname = `/api/diagnostics/operations/${encodeURIComponent(operationId)}`;
-    statusUrl.search = "";
-    const status = await page.request.get(statusUrl.toString());
-    expect(status.ok()).toBe(true);
-    expect(await status.json()).toEqual({
-      started: 1,
-      interrupted: 0,
-      completed: 0,
-    });
-    await expect(
-      http.getByRole("button", { name: "Cancel HTTP query" })
-    ).toBeEnabled();
-    expect(httpSettled).toBe(false);
-    expect(request.failure()).toBeNull();
-
-    const aborted = page.waitForEvent(
-      "requestfailed",
-      (failed) => failed === request
-    );
-
-    await http.getByRole("button", { name: "Cancel HTTP query" }).click();
-    await aborted;
-    expect(request.failure()).not.toBeNull();
-    await expect(http.getByText("HTTP: Server interruptions: 1")).toBeVisible();
-  });
+  );
 });

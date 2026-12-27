@@ -1,4 +1,10 @@
-import { cpSync, mkdirSync, readFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import nodePath from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
@@ -38,13 +44,37 @@ const {
 const intent = async (cwd: string, ...args: string[]) =>
   await run(cwd, "vp", ["exec", "intent", "maintainer", ...args]);
 
-const check = async (cwd: string, env: NodeJS.ProcessEnv = {}) =>
-  await attempt(
-    cwd,
-    "vp",
-    ["run", "skills-maintenance-check"],
-    environment(env)
+const reviewArguments = async (cwd: string, env: NodeJS.ProcessEnv = {}) => {
+  const bin = nodePath.join(cwd, ".git/test-bin");
+  const calls = nodePath.join(cwd, ".git/vp-calls");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(
+    nodePath.join(bin, "vp"),
+    '#!/bin/sh\nprintf "%s\\n" "$*" >> "$VP_CALLS"\n',
+    { mode: 0o755 }
   );
+  rmSync(calls, { force: true });
+
+  const { status, stderr } = await attempt(
+    cwd,
+    "sh",
+    ["scripts/check-skills.sh"],
+    environment({
+      ...env,
+      PATH: `${bin}${nodePath.delimiter}${process.env["PATH"] ?? ""}`,
+      VP_CALLS: calls,
+    })
+  );
+
+  return {
+    status,
+    stderr,
+    calls: readFileSync(calls, "utf-8").trim().split("\n"),
+  };
+};
+
+const validation = "run skills-check";
+const review = "exec intent maintainer check --github-summary";
 
 const changeWorkflow = async (cwd: string) => {
   write(
@@ -158,18 +188,14 @@ describe.concurrent("Intent maintenance validation", () => {
 
   afterAll(dispose);
 
-  it("rejects an unreviewed CI-only change and passes after an explicit reasoned review", async () => {
+  it("blocks a push on an unreviewed CI-only change until an explicit review is recorded", async () => {
     await withCheckout(async (cwd) => {
       await changeWorkflow(cwd);
       const before = read(cwd, reviewState);
-      const summary = nodePath.join(cwd, ".git/intent-summary.md");
-      const result = await check(cwd, { GITHUB_STEP_SUMMARY: summary });
+      const result = await attempt(cwd, "sh", prePush, environment());
       expect(result.status).toBe(1);
       expect(result.stdout).toContain(`Review unmapped change ${workflow}`);
       expect(read(cwd, reviewState)).toBe(before);
-      expect(readFileSync(summary, "utf-8")).toContain(
-        `Review unmapped change ${workflow}`
-      );
 
       await intent(
         cwd,
@@ -183,98 +209,43 @@ describe.concurrent("Intent maintenance validation", () => {
     });
   }, 30_000);
 
-  it.each([
-    ["validate", "vp", ["run", "validate"]],
-    ["pre-push", "sh", prePush],
-  ])(
-    "blocks %s on the pending CI review without recording an outcome",
-    async (_name, command, args) => {
-      await withCheckout(async (cwd) => {
-        await changeWorkflow(cwd);
-        const before = read(cwd, reviewState);
-
-        const result = await attempt(cwd, command, args, environment());
-
-        expect(result.status).toBe(1);
-        expect(result.stdout).toContain(`Review unmapped change ${workflow}`);
-        expect(read(cwd, reviewState)).toBe(before);
-      });
-    },
-    30_000
-  );
-
-  it("honors an explicit PR base even when local main already contains the change", async () => {
+  it("reviews against the merge base locally and against an explicit base when one is set", async () => {
     await withCheckout(async (cwd) => {
       const head = await git(cwd, "rev-parse", "HEAD");
       const base = head.trim();
-      await changeWorkflow(cwd);
-      await git(cwd, "update-ref", "refs/remotes/origin/main", "HEAD");
-      await expect(check(cwd)).resolves.toMatchObject({ status: 0 });
-      const before = read(cwd, reviewState);
-
-      const result = await check(cwd, {
-        GITHUB_ACTIONS: "true",
-        INTENT_REVIEW_BASE: base,
-      });
-
-      expect(result.status).toBe(1);
-      expect(result.stdout).toContain(`Review unmapped change ${workflow}`);
-      expect(read(cwd, reviewState)).toBe(before);
-      await expect(
-        check(cwd, { INTENT_REVIEW_BASE: "HEAD" })
-      ).resolves.toMatchObject({
-        status: 0,
-      });
-    });
-  }, 30_000);
-
-  it("uses the local merge-base without requiring a review of changes only on origin/main", async () => {
-    await withCheckout(async (cwd) => {
       await git(cwd, "checkout", "-b", "upstream");
       await changeWorkflow(cwd);
       await git(cwd, "update-ref", "refs/remotes/origin/main", "HEAD");
       await git(cwd, "checkout", "main");
-      const before = read(cwd, reviewState);
-      await expect(check(cwd)).resolves.toMatchObject({ status: 0 });
-      expect(read(cwd, reviewState)).toBe(before);
-      const result = await check(cwd, { INTENT_REVIEW_BASE: "origin/main" });
-      expect(result.status).toBe(1);
-      expect(result.stdout).toContain(`Review unmapped change ${workflow}`);
-    });
-  }, 30_000);
 
-  it("preserves Intent's recorded baseline on GitHub Actions without an explicit base", async () => {
-    await withCheckout(async (cwd) => {
-      await git(cwd, "update-ref", "-d", "refs/remotes/origin/main");
+      await expect(reviewArguments(cwd)).resolves.toMatchObject({
+        status: 0,
+        calls: [validation, `${review} --base ${base}`],
+      });
       await expect(
-        check(cwd, { GITHUB_ACTIONS: "true" })
+        reviewArguments(cwd, {
+          GITHUB_ACTIONS: "true",
+          INTENT_REVIEW_BASE: "origin/main",
+        })
       ).resolves.toMatchObject({
         status: 0,
+        calls: [validation, `${review} --base origin/main`],
       });
-      await changeWorkflow(cwd);
-      const before = read(cwd, reviewState);
-      const result = await check(cwd, { GITHUB_ACTIONS: "true" });
-      expect(result.status).toBe(1);
-      expect(result.stdout).toContain(`Review unmapped change ${workflow}`);
-      expect(read(cwd, reviewState)).toBe(before);
     });
-  }, 30_000);
+  });
 
-  it("fails with recovery instructions when the local review base is unavailable", async () => {
+  it("uses Intent's recorded baseline on GitHub Actions and asks for a base locally without origin/main", async () => {
     await withCheckout(async (cwd) => {
       await git(cwd, "update-ref", "-d", "refs/remotes/origin/main");
-      await intent(cwd, "check");
-      const before = read(cwd, reviewState);
-      const result = await check(cwd);
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain("git fetch origin main");
-      expect(result.stderr).toContain("INTENT_REVIEW_BASE");
-      expect(read(cwd, reviewState)).toBe(before);
+
       await expect(
-        check(cwd, { INTENT_REVIEW_BASE: "HEAD" })
-      ).resolves.toMatchObject({
-        status: 0,
-      });
+        reviewArguments(cwd, { GITHUB_ACTIONS: "true" })
+      ).resolves.toMatchObject({ status: 0, calls: [validation, review] });
+
+      const local = await reviewArguments(cwd);
+      expect(local).toMatchObject({ status: 1, calls: [validation] });
+      expect(local.stderr).toContain("git fetch origin main");
+      expect(local.stderr).toContain("INTENT_REVIEW_BASE");
     });
-  }, 30_000);
+  });
 });

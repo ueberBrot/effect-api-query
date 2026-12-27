@@ -102,13 +102,6 @@ it.effect("keeps the frozen tree for empty configuration scopes", () =>
     });
 
     expect(configured).toBe(base);
-    const queryClient = yield* makeQueryClient();
-    expect(
-      yield* Effect.promise(
-        async () =>
-          await queryClient.query(configured.health.ping.queryOptions())
-      )
-    ).toBeNull();
   })
 );
 

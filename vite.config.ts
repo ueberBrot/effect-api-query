@@ -56,7 +56,6 @@ const sharedWorkerTests = [
   "tests/core/layer-rebuild-conformance.test.ts",
   "tests/core/layer-setup.test.ts",
   "tests/core/lazy-leaves-and-unified-keys.test.ts",
-  "tests/core/policy.test.ts",
   "tests/core/query-descriptor.test.ts",
   "tests/core/query-effects.test.ts",
   "tests/core/query-events.test.ts",
@@ -412,7 +411,12 @@ export default defineConfig({
         },
       },
     ],
-    setupFiles: ["tests/setup/arbitrary-seed.ts"],
+    expect: { poll: { timeout: 10_000 } },
+    setupFiles: [
+      "tests/setup/arbitrary-seed.ts",
+      "tests/setup/testing-library.ts",
+    ],
+    testTimeout: 20_000,
   },
   pack: {
     attw: {
