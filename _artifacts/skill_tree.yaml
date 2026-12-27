@@ -18,83 +18,20 @@ skills:
       - references/frameworks-and-hosts.md
     description: "Effect RPC or HttpApi with TanStack Query through @ueberbrot/effect-api-query. Use when connecting a contract to TanStack Query; building reads, writes, pages, or streams; filtering, invalidating, or configuring the cache; hydrating server data in the browser; or diagnosing failures, cancellation, client lifetime, or reactive framework options."
     sources:
-      - "**/examples/contracts/src/*.ts"
-      - "**/examples/shared/http-workflows/*.ts*"
-      - e2e/directory-pages.spec.ts
-      - e2e/http-workflows.spec.ts
-      - e2e/example-application.ts
-      - e2e/example-host.ts
-      - e2e/tanstack-start-http.spec.ts
-      - e2e/vite-http.spec.ts
-      - e2e/vite-react.spec.ts
-      - src/**/*.ts
-      - src/react/index.tsx
-      - tsconfig.declarations.json
-      - tests/**/*.ts
-      - tests/**/*.tsx
-      - "**/examples/shared/*.ts"
-      - "**/examples/shared/demo-write-access.tsx"
-      - "**/examples/vite-react/src/lib/*.ts"
-      - "**/examples/vite-react/src/main.tsx"
-      - "**/examples/vite-react/src/app.tsx"
-      - "**/examples/vite-react/vite.config.ts"
-      - "**/examples/vite-react/src/components/sections/commands-section.tsx"
-      - "**/examples/vite-react/src/components/sections/http-section.tsx"
-      - "**/examples/vite-react/src/components/sections/queries-section.tsx"
-      - "**/examples/vite-react/src/components/users/user-list.tsx"
-      - "**/examples/vite-react/src/components/users/create-user-form.tsx"
-      - "**/examples/vite-react/src/components/sections/mutations-section.tsx"
-      - "**/examples/shared/ui/*.tsx"
-      - "**/examples/vite-react/tests/*.ts*"
-      - "**/examples/tanstack-start/src/lib/*.ts"
-      - "**/examples/tanstack-start/src/router.tsx"
-      - "**/examples/tanstack-start/src/routes/__root.tsx"
-      - "**/examples/tanstack-start/src/routes/http.tsx"
-      - "**/examples/tanstack-start/src/routes/index.tsx"
-      - "**/examples/tanstack-start/tests/*.ts*"
-      - "**/examples/server/src/*.ts"
-      - "**/examples/server/tests/**/*.ts"
+      - src/**/*.ts*
+      - tests/**/*.ts*
+      - tests/framework-consumers/package.json
+      - e2e/*.ts
+      - scripts/**/*.mts
+      - "**/examples/**/*.ts*"
+      - docs/adr/*.md
+      - "**/apps/docs/src/content/docs/**/*.md*"
+      - apps/docs/astro.config.mts
       - GLOSSARY.md
       - README.md
       - package.json
       - pnpm-workspace.yaml
-      - tests/framework-consumers/package.json
-      - scripts/*.mts
-      - scripts/performance/*.mts
-      - docs/adr/000*.md
-      - docs/adr/0010-*.md
-      - docs/adr/0012-*.md
-      - docs/adr/0014-*.md
-      - docs/adr/0015-*.md
-      - docs/adr/002*.md
-      - docs/adr/003*.md
-      - docs/adr/0040-*.md
-      - docs/adr/0042-*.md
-      - docs/adr/0043-*.md
-      - docs/adr/0044-*.md
-      - docs/adr/0045-*.md
-      - docs/adr/0046-*.md
-      - docs/adr/0047-*.md
-      - docs/adr/0048-*.md
-      - docs/adr/0049-*.md
-      - docs/adr/0050-*.md
-      - docs/adr/0051-*.md
-      - docs/adr/0052-*.md
-      - docs/adr/0053-*.md
-      - docs/adr/0054-*.md
-      - docs/adr/0059-version-and-isolate-generated-query-keys.md
-      - docs/adr/0060-*.md
-      - docs/adr/0061-*.md
-      - docs/adr/0062-*.md
-      - docs/adr/0064-*.md
-      - docs/adr/0065-*.md
-      - docs/adr/0067-*.md
-      - docs/adr/0068-*.md
-      - docs/adr/0069-*.md
-      - docs/adr/0070-*.md
-      - apps/docs/astro.config.mts
-      - "**/apps/docs/src/content/docs/**/*.md"
-      - "**/apps/docs/src/content/docs/**/*.mdx"
+      - tsconfig.declarations.json
     requires: []
     purpose: Derive typed TanStack Query keys and options from Effect RPC and HTTP contracts through a Layer-owned utility tree or a ready client, preserving cache identity, typed filters and execution policies, decoded query views, registered hydration codecs, stream recovery, native framework behavior, and explicit resource lifetime.
 distribution:

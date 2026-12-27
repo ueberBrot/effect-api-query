@@ -151,7 +151,7 @@ Derivation covers buffered queries, live values, and accumulated history by defa
 
 HTTP metadata hydration is opt-in so unfiltered server-only response headers never enter snapshots by default: pass `views: { metadata: { headers: ["etag"] } }` (or `headers: []` for status and data only), a per-path `paths[path].metadata: { headers: [...] }`, or a custom `metadata` codec. Hydration filters raw headers to the allowlist and rebuilds a frozen metadata envelope. For endpoints with several success statuses, HTTP metadata uses the cached status to select the corresponding schemas.
 
-Use matching package versions and contract declarations on both sides of the snapshot. For the upgrade from the original flat key format, see [SKILL.md](../SKILL.md#build-the-options). Restore application-owned DTOs with current generated keys only if the stored identity is explicit.
+Use matching package versions and contract declarations on both sides of the snapshot. Restore application-owned DTOs with current generated keys only if the stored identity is explicit.
 
 Add `paths["users.page"].infinite: { pageParam: Cursor }` for infinite data. A custom query codec supplies the default metadata data and infinite page codec. Set `views` or path settings directly on the configuration objects to opt out with `false`. Use `Schema.Json` for JSON values; its decoded type is `Schema.Json`. Encode a `Schema.Unknown` field explicitly as `Schema.Json.pipe(Schema.decodeTo(Schema.Unknown))`; its decoded type is `unknown`. An `HttpApiSchema.encodeToWithHeaders` success is derived from its decoded type, because Effect builds it with `Schema.toType`; such a success with a `Schema.Unknown` field needs a codec override. Supply a JSON codec or opt out for unrestricted `Schema.Any`, `Schema.Unknown`, `Schema.ObjectKeyword`, opaque schemas, or `Redacted` schemas (including nested `Redacted` inside `Option`, structs, unions, arrays, or `Schema.suspend`).
 
@@ -260,8 +260,6 @@ When the handler returns or throws, `await using` disposes of the tree, which dr
 ## Drain request work before disposal
 
 On request completion or abort, abort preparation and stream captures and await them. A Layer-owned request tree drains its own executions in `dispose()`. With a ready client, also cancel queries and await accepted mutations and local cleanup before you close the client. Then clear the private cache.
-
-When adding persistence to Start, compose the example's persister so it still tracks query and stream cleanup.
 
 See [stream snapshots](https://ueberbrot.github.io/effect-api-query/guides/stream-snapshots/) and [unary hydration](https://ueberbrot.github.io/effect-api-query/guides/hydrate-unary-data/) for complete examples.
 

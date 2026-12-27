@@ -253,10 +253,10 @@ skills:
         source: src/core/hydration-snapshot.ts
         priority: MEDIUM
         status: active
-      - mistake: Restore flat generated keys or filter with the raw caller prefix after upgrading
-        mechanism: V2 keys encode the complete caller tuple in one versioned namespace segment. A legacy flat tuple could identify more than one operation.
-        wrong_pattern: Restore an earlier TanStack snapshot or invalidate with the raw factory keyPrefix.
-        correct_pattern: Bump the persisted cache buster, rebuild keys with generated builders, and use each generated root filter for cross-adapter changes.
+      - mistake: Filter with the raw caller prefix
+        mechanism: V2 keys encode the complete caller tuple in one versioned namespace segment, so the raw tuple matches no generated key.
+        wrong_pattern: Invalidate with the raw factory keyPrefix.
+        correct_pattern: Build keys with generated builders, and use each generated root filter for cross-adapter changes.
         source: docs/adr/0059-version-and-isolate-generated-query-keys.md
         priority: HIGH
         status: active

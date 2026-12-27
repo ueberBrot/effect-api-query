@@ -29,7 +29,7 @@ A `null` segment marks the end of the leaf path. The next segment identifies the
 
 An accumulated stream key includes the retention and refetch settings. Use a finite `maxChunks` or `"unbounded"`, either at the call site or through a policy. Pass the same settings to `streamedKey` and `streamedOptions` for exact cache access. Use the endpoint prefix to match every view.
 
-When upgrading from the original flat prefix format, bump your persisted-cache version or buster and discard old TanStack snapshots before restoring. Deploy matching versions on both sides of SSR. The old tuples can be ambiguous and have no automatic migration. See [Switch Cache Owners](/effect-api-query/guides/switch-cache-owners/).
+A release that changes the key format says so in the [changelog](https://github.com/ueberBrot/effect-api-query/blob/main/CHANGELOG.md). When you upgrade to it, change your persisted-cache version or buster, discard old snapshots, and deploy the same version on both sides of SSR.
 
 RPC keys use the Schema-encoded payload. The library drops `undefined` object members and freezes the JSON, so `{}` and `{ id: undefined }` share a key. If your handler returns different results for them, add a custom key encoder. Unsupported values, failed construction, and failed encoding raise `EffectRpcQueryKeyError` before network execution. Payloads that need encoding services or contain redacted values require a [custom key encoder](/effect-api-query/guides/custom-key-encoders/).
 

@@ -11,80 +11,9 @@ The app defines the command IDs, progress, workers, and records. The library bui
 
 The client assigns an ID before starting each command. The server scopes IDs to a verified caller. The browser uses a same-origin operation session that grants access to its commands and diagnostics.
 
-In the React component, use the app's `rpcQuery` and QueryClient. Import `useState`, `useQuery`, and `useMutation` from their native packages.
+The [complete panel](https://github.com/ueberBrot/effect-api-query/blob/main/examples/vite-react/src/components/sections/commands-section.tsx) shows the React code. Its Start mutation reserves the ID in `onMutate` with `commands.reserve` and then sets `reserved`.
 
-```ts
-import { isOperationNotFound } from "@effect-api-query/shared/operation-errors.ts";
-
-const [operationId] = useState(() => crypto.randomUUID());
-const input = { operationId };
-const [reserved, setReserved] = useState(false);
-const statusKey = rpcQuery.commands.status.queryKey({ input });
-const reconcile = async () => {
-  const previous = queryClient.getQueryState(statusKey);
-  if (previous?.status === "error") {
-    return;
-  }
-  const filter = { queryKey: statusKey, exact: true };
-  await queryClient.invalidateQueries(filter, { cancelRefetch: false });
-  const latest = queryClient.getQueryState(statusKey);
-  if (
-    previous?.fetchStatus === "fetching" &&
-    latest?.fetchStatus === "idle" &&
-    latest.status === "success" &&
-    latest.data === null
-  ) {
-    await queryClient.refetchQueries(
-      { ...filter, type: "active" },
-      { cancelRefetch: false }
-    );
-  }
-};
-
-const start = useMutation(
-  rpcQuery.commands.start.mutationOptions({
-    onMutate: async () => {
-      await rpcQuery.commands.reserve.call({ input });
-      setReserved(true);
-      if (queryClient.getQueryState(statusKey)?.status === "error") {
-        void queryClient.resetQueries({ queryKey: statusKey, exact: true });
-      }
-    },
-    onSettled: reconcile,
-  })
-);
-const cancel = useMutation(
-  rpcQuery.commands.cancel.mutationOptions({ onSettled: reconcile })
-);
-const status = useQuery(
-  rpcQuery.commands.status.queryOptions({
-    input,
-    enabled: reserved,
-    retry: (failureCount, error) =>
-      failureCount < 3 && !isOperationNotFound(error),
-    retryDelay: (attempt) => 250 * 2 ** attempt,
-    refetchOnWindowFocus: (query) => query.state.status !== "error",
-    refetchOnReconnect: (query) => query.state.status !== "error",
-    refetchInterval: (query) =>
-      query.state.status !== "error" &&
-      query.state.fetchStatus === "idle" &&
-      (query.state.data?.state === "running" ||
-        query.state.data === undefined ||
-        (query.state.data === null && start.isPending))
-        ? 100
-        : false,
-  })
-);
-```
-
-Call the matching mutation from each button handler.
-
-```ts
-start.mutate(input);
-cancel.mutate(input);
-```
-
-Disable Start while it is pending or once the server accepts the command. If Start fails or the response is uncertain, reuse the same ID while the server still retains the record. A new reservation resets a failed status query, so polling starts again. Disable Cancel until `reserved` is true, during cancellation, and after terminal status. See the [complete panel](https://github.com/ueberBrot/effect-api-query/blob/main/examples/vite-react/src/components/sections/commands-section.tsx).
+Disable Start while it is pending or once the server accepts the command. If Start fails or the response is uncertain, reuse the same ID while the server still retains the record. A new reservation resets a failed status query, so polling starts again. Disable Cancel until `reserved` is true, during cancellation, and after terminal status.
 
 The cancel handler signals the worker and waits for it to stop. Both mutations reconcile the active status query in `onSettled` while automatic status recovery is available. If reconciliation joins an in-flight request and that request only reports the reservation, read status again after the mutation response. Poll while the command runs or status is unresolved. Stop at terminal status, a missing operation, or when Start has settled and only the reservation remains.
 

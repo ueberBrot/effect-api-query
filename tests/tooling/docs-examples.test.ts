@@ -128,10 +128,7 @@ const verifiedPages = [
       "tests/types/docs-stream-tracing",
     ],
   ],
-  [
-    "guides/query-defaults",
-    ["tests/types/docs-policies", "examples/shared/application-policy"],
-  ],
+  ["guides/query-defaults", ["tests/types/docs-policies"]],
   [
     "guides/share-decoded-values",
     [
@@ -196,19 +193,10 @@ const verifiedPages = [
   ],
   ["guides/stream-snapshots", ["tests/types/docs-stream-snapshot"]],
   ["guides/conditional-queries", ["tests/types/docs-conditional-queries"]],
-  [
-    "guides/vue-query",
-    ["tests/framework-consumers/api", "tests/framework-consumers/vue-docs"],
-  ],
-  ["guides/svelte-query", ["tests/framework-consumers/api"]],
-  [
-    "guides/solid-query",
-    ["tests/framework-consumers/api", "tests/framework-consumers/solid-docs"],
-  ],
-  [
-    "guides/angular-query",
-    ["tests/framework-consumers/api", "tests/framework-consumers/angular-docs"],
-  ],
+  ["integrations/index", ["tests/framework-consumers/api"]],
+  ["guides/vue-query", ["tests/framework-consumers/vue-docs"]],
+  ["guides/solid-query", ["tests/framework-consumers/solid-docs"]],
+  ["guides/angular-query", ["tests/framework-consumers/angular-docs"]],
   [
     "guides/hydrate-query-views",
     [
@@ -229,7 +217,6 @@ const verifiedPages = [
 
 const unverifiedPages = new Set([
   "concepts/semantic-keys",
-  "examples/cancellable-commands",
   "guides/cache-filters",
   "guides/cancellation",
   "guides/choose-stream-history",

@@ -7,7 +7,7 @@ Import `createHttpApiQueryUtils` from `@ueberbrot/effect-api-query`. Pass the wh
 
 Follow the [HTTP quick start](/effect-api-query/getting-started/http-quick-start/) for setup. See [HTTP builders](/effect-api-query/reference/http-builders/) for each key and option.
 
-Access an ordinary endpoint with `utils[groupIdentifier][endpointIdentifier]`. For a top-level group, use `utils[endpointIdentifier]`. Keep dots in names. Call `key()` on any retained branch or endpoint.
+Access an ordinary endpoint with `utils[groupIdentifier][endpointIdentifier]`. For a top-level group, use `utils[endpointIdentifier]`. Keep dots in names, as in `utils["user.accounts"]["get.user"]`. Call `key()` on any retained branch or endpoint.
 
 | Endpoint | Builders beside `key()` |
 | --- | --- |
@@ -65,6 +65,6 @@ The Effect Cause retains declared endpoint, middleware, Schema, transport, and a
 
 Supply services used by endpoint request encoders, decoders, and the ready client. Compatible custom clients preserve remaining services and errors from decoded-only and decoded-and-response modes. Response-only modes do not contribute. See [execution services](/effect-api-query/concepts/client-lifecycle/#http-clients-and-execution-services) and [HTTP cancellation](/effect-api-query/guides/cancellation/#cancel-an-http-query).
 
-An endpoint with a single SSE or NDJSON success supports accumulated and live views, including a declared `WithHeaders` wrapper. Effect decodes emissions. The factory skips raw byte response streams, upgrades, mixed buffered and streamed successes, and any streaming request payload. It also skips streamed successes with buffered multipart input. Groups with no supported endpoints disappear.
+An endpoint with a single SSE or NDJSON success supports accumulated and live views, including a declared `WithHeaders` wrapper. Effect decodes emissions. The factory skips raw byte response streams, upgrades, mixed buffered and streamed successes, and any streaming request payload. It also skips streamed successes with buffered multipart input. Groups with no supported endpoints disappear. For raw byte streams, use the ready client and manage byte sinks and reconnection in your app.
 
 The factory rejects unsafe names, collisions, and conflicting multipart metadata before building any leaf. It freezes branches immediately and builds frozen leaves on first access. Keep literal declaration types so TypeScript can infer supported paths.
