@@ -141,18 +141,6 @@ jobs:
       - name: Build TanStack Start application
         run: vp run tanstack-start-build
 
-      - name: Preserve application builds
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: application-builds
-          path: |
-            dist
-            examples/vite-react/dist
-            examples/tanstack-start/dist
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 7
-
   documentation:
     name: Documentation
     runs-on: ubuntu-latest
@@ -177,40 +165,44 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
-  browser-shards:
-    name: Build and test in Playwright
-    if: github.event_name == 'pull_request'
-    uses: ./.github/workflows/playwright.yml
-    with:
-      build-locally: true
-      dependency-cache: ${{ inputs.dependency-cache || 'fresh' }}
-
-  browser-shards-from-artifacts:
-    name: Test prepared builds in Playwright
-    if: github.event_name != 'pull_request'
-    needs: [example-builds, documentation]
-    uses: ./.github/workflows/playwright.yml
-    with:
-      build-locally: false
-      dependency-cache: ${{ inputs.dependency-cache || 'fresh' }}
-
   browser:
     name: Playwright (${{ matrix.browser }})
-    needs: [browser-shards, browser-shards-from-artifacts]
-    if: ${{ !cancelled() }}
-    permissions: {}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
 
     steps:
-      - name: Require all Playwright shards
-        env:
-          LOCAL_RESULT: ${{ needs.browser-shards.result }}
-          ARTIFACT_RESULT: ${{ needs.browser-shards-from-artifacts.result }}
+      - *checkout
+
+      - name: Set container home ownership
+        run: chown "$(id -u):$(id -g)" "$HOME"
+
+      - *setup_repository
+
+      - name: Build applications
         run: |
-          test "$LOCAL_RESULT:$ARTIFACT_RESULT" = success:skipped ||
-            test "$LOCAL_RESULT:$ARTIFACT_RESULT" = skipped:success
+          vp run vite-react-build
+          vp run tanstack-start-build
+
+      - name: Run ${{ matrix.browser }} acceptance tests
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: vp run --ignore-depends-on "e2e:$BROWSER"
+
+      - name: Preserve Playwright failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-${{ matrix.browser }}-${{ github.run_attempt }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7

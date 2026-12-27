@@ -135,11 +135,11 @@ const push = (
 
 describe("repository workflow guards", () => {
   it("pins the Playwright image to the package version and a digest", () => {
-    const workflow = readWorkflow("playwright");
+    const workflow = readWorkflow("ci");
 
     const image = workflowValue(workflow, [
       "jobs",
-      "shards",
+      "browser",
       "container",
       "image",
     ]);
@@ -152,38 +152,6 @@ describe("repository workflow guards", () => {
         ? reference.exec(image)?.groups?.["version"]
         : undefined
     ).toBe(manifest.devDependencies["@playwright/test"]);
-  });
-
-  it("starts PR browser jobs independently and tests the prepared artifacts for releases", () => {
-    const workflow = readWorkflow("ci");
-    const pullRequest = "browser-shards";
-    const artifacts = "browser-shards-from-artifacts";
-    expect({
-      runLocally: workflowValue(workflow, [
-        "jobs",
-        pullRequest,
-        "with",
-        "build-locally",
-      ]),
-      pullRequestWhen: workflowValue(workflow, ["jobs", pullRequest, "if"]),
-      pullRequestNeeds: workflowValue(workflow, ["jobs", pullRequest, "needs"]),
-      useArtifacts: workflowValue(workflow, [
-        "jobs",
-        artifacts,
-        "with",
-        "build-locally",
-      ]),
-      artifactsWhen: workflowValue(workflow, ["jobs", artifacts, "if"]),
-    }).toStrictEqual({
-      runLocally: true,
-      pullRequestWhen: "github.event_name == 'pull_request'",
-      pullRequestNeeds: undefined,
-      useArtifacts: false,
-      artifactsWhen: "github.event_name != 'pull_request'",
-    });
-    expect(workflowValue(workflow, ["jobs", artifacts, "needs"])).toStrictEqual(
-      expect.arrayContaining(["example-builds", "documentation"])
-    );
   });
 
   it("rejects every tracked session output", () => {
