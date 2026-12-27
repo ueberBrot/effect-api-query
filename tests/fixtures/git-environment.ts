@@ -1,15 +1,11 @@
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import {
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { text } from "node:stream/consumers";
+
+import { linkNodeModules } from "../../scripts/lib/link-node-modules.mts";
 
 const repositoryVariables = new Set(
   execFileSync("git", ["rev-parse", "--local-env-vars"], {
@@ -27,6 +23,7 @@ export const fixtureGitEnvironment = () =>
   );
 
 const repository = nodePath.resolve(import.meta.dirname, "../..");
+const nodeModules = nodePath.join(repository, "node_modules");
 
 export const attempt = async (
   cwd: string,
@@ -52,13 +49,6 @@ export const attempt = async (
 const configureIdentity = async (git: GitSandbox["git"], cwd: string) => {
   await git(cwd, "config", "user.name", "Fixture");
   await git(cwd, "config", "user.email", "fixture@example.invalid");
-};
-
-const linkNodeModules = (cwd: string) => {
-  symlinkSync(
-    nodePath.join(repository, "node_modules"),
-    nodePath.join(cwd, "node_modules")
-  );
 };
 
 const write = (cwd: string, file: string, content: string) => {
@@ -129,8 +119,8 @@ export const makeGitSandbox = (
     init: async () => {
       await git(fixture, "init", "--initial-branch=main");
       await configureIdentity(git, fixture);
-      linkNodeModules(fixture);
-      write(fixture, ".gitignore", "node_modules\n.vite\n");
+      linkNodeModules(nodeModules, nodePath.join(fixture, "node_modules"));
+      write(fixture, ".gitignore", "node_modules/\n.vite/\n");
     },
     withCheckout: async (test) => {
       const cwd = mkdtempSync(nodePath.join(tmpdir(), `${name}-case-`));
@@ -138,7 +128,7 @@ export const makeGitSandbox = (
       try {
         await git(cwd, "clone", "--shared", fixture, ".");
         await configureIdentity(git, cwd);
-        linkNodeModules(cwd);
+        linkNodeModules(nodeModules, nodePath.join(cwd, "node_modules"));
         await test(cwd);
       } finally {
         rmSync(cwd, { recursive: true, force: true });
