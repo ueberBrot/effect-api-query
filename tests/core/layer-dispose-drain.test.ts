@@ -1,3 +1,5 @@
+import { setImmediate } from "node:timers/promises";
+
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
@@ -5,6 +7,7 @@ import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+import * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -63,17 +66,23 @@ const makeServer = ({ entered, released }: Gates, events: string[]) =>
     { serialization: "ndjson" }
   );
 
+const recordClose = (events: string[]) =>
+  Layer.effectDiscard(
+    Effect.acquireRelease(Effect.void, () =>
+      Effect.sync(() => events.push("closed"))
+    )
+  );
+
 const makeUtils = (server: InProcessServer, events: string[]) =>
   createRpcQueryUtils(accountsRpc, {
-    layer: Layer.mergeAll(
-      server.rpc,
-      Layer.effectDiscard(
-        Effect.acquireRelease(Effect.void, () =>
-          Effect.sync(() => events.push("closed"))
-        )
-      )
-    ),
+    layer: Layer.merge(server.rpc, recordClose(events)),
   });
+
+const reportsApi = HttpApi.make("dispose-reports").add(
+  HttpApiGroup.make("reports").add(
+    HttpApiEndpoint.get("read", "/reports", { success: Schema.String })
+  )
+);
 
 const eventsApi = HttpApi.make("dispose-events").add(
   HttpApiGroup.make("accounts").add(
@@ -211,6 +220,47 @@ describe("draining dispose", () => {
     await entered.promise;
     await rpc.dispose();
     await expect(interrupted).resolves.toBe(true);
+  });
+
+  it("releases the Layer after the finalizers of an interrupted query", async () => {
+    const entered = gate();
+    const cleaned = gate();
+    const events: string[] = [];
+
+    const http = createHttpApiQueryUtils(reportsApi, {
+      baseUrl: "http://test.local",
+      transformClient: HttpClient.transform(() =>
+        Effect.sync(entered.open).pipe(
+          Effect.andThen(Effect.never),
+          Effect.onInterrupt(() =>
+            Effect.promise(async () => {
+              await cleaned.promise;
+              events.push("cleaned");
+            })
+          )
+        )
+      ),
+      layer: Layer.merge(
+        fetchLayer(async () => await Promise.resolve(new Response())),
+        recordClose(events)
+      ),
+    });
+
+    const interrupted = isInterrupted(
+      new QueryClient().query({
+        ...http.reports.read.queryOptions(),
+        retry: false,
+      })
+    );
+
+    await entered.promise;
+    const disposed = http.dispose();
+    await setImmediate();
+    expect(events).toStrictEqual([]);
+    cleaned.open();
+    await disposed;
+    await expect(interrupted).resolves.toBe(true);
+    expect(events).toStrictEqual(["cleaned", "closed"]);
   });
 
   it("interrupts a running stream", async () => {

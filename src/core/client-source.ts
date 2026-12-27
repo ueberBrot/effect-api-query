@@ -236,20 +236,21 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
 
   const run = resolveRunner(undefined);
 
-  const interruptOnDispose = linkRunner(run, closing.signal);
-  const interruptOnDeadline = linkRunner(run, forcing.signal);
+  const drainedRunner = (interrupt: AbortSignal): RunPromiseExit<unknown> => {
+    const runner = linkRunner(run, interrupt);
 
-  // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
-  const awaitOnDispose: RunPromiseExit<unknown> = async (effect, options) => {
     // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
-    const execution = interruptOnDeadline(effect, options);
-    draining.add(execution);
+    return async (effect, options) => {
+      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
+      const execution = runner(effect, options);
+      draining.add(execution);
 
-    try {
-      return await execution;
-    } finally {
-      draining.delete(execution);
-    }
+      try {
+        return await execution;
+      } finally {
+        draining.delete(execution);
+      }
+    };
   };
 
   const acquire = Effect.suspend(() => {
@@ -287,7 +288,10 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
           )
         ).pipe(Stream.interruptWhen(Deferred.await(streamsClosed)));
     },
-    leafRunners: classifyRunners(interruptOnDispose, awaitOnDispose),
+    leafRunners: classifyRunners(
+      drainedRunner(closing.signal),
+      drainedRunner(forcing.signal)
+    ),
     dispose: async (options) => {
       const deadlineMs = disposeDeadlineMs(options);
       disposed = true;
