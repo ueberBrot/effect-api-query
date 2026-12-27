@@ -14,7 +14,6 @@ import {
 } from "@ueberbrot/effect-api-query";
 import type { RunPromiseExit } from "@ueberbrot/effect-api-query";
 import { fetchStreamSnapshot } from "@ueberbrot/effect-api-query/advanced";
-import * as Effect from "effect/Effect";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 
@@ -46,7 +45,6 @@ const makeExampleHttpQueryUtils = (
 
 export interface TanStackStartApplication {
   readonly keyPrefix: StartKeyPrefix;
-  readonly runPreparation: <A, E>(effect: Effect.Effect<A, E>) => Promise<A>;
   readonly captureSnapshot: typeof fetchStreamSnapshot;
   readonly httpQuery: ReturnType<typeof makeExampleHttpQueryUtils>;
   readonly invalidateUsers: () => Promise<void>;
@@ -117,11 +115,6 @@ export const startTanStackStartApplication = async ({
     },
   });
 
-  const runPreparation: TanStackStartApplication["runPreparation"] = async (
-    effect
-  ) =>
-    trackWork(async () => Effect.runPromise(effect, { signal: abort.signal }));
-
   const captureSnapshot: typeof fetchStreamSnapshot = async (
     owner,
     options,
@@ -190,7 +183,6 @@ export const startTanStackStartApplication = async ({
     return {
       keyPrefix,
       captureSnapshot,
-      runPreparation,
       httpQuery,
       invalidateUsers: async () => {
         await Promise.all([

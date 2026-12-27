@@ -27,7 +27,7 @@ Prefetch finite queries, then await `snapshotQueries` before you publish the JSO
 
 In React, render [`HydrateQueries`](#hydrate-in-react) instead of calling `hydrateQueries`.
 
-A registry covers one utility tree. To combine RPC and HTTP registries, use `createHydrationRegistry` from `@ueberbrot/effect-api-query/advanced`. See the [Start snapshot module](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/lib/snapshot-preparation.ts).
+A registry covers one utility tree. To combine RPC and HTTP registries, use `createHydrationRegistry` from `@ueberbrot/effect-api-query/advanced`. See the [Start hydration registry](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/lib/hydration-registry.ts).
 
 Derivation covers buffered queries, live values, and accumulated history by default. HTTP metadata hydration is opt-in so unfiltered server-only response headers do not enter browser snapshots: configure `views: { metadata: { headers: ["etag"] } }` (or `headers: []`), a per-path `paths[path].metadata: { headers: [...] }`, or a custom `metadata` codec. Use `paths` to override a view or register infinite pages with `infinite: { pageParam }`. A custom `query` codec also supplies the decoded data codec for metadata and pages unless you override them.
 
@@ -200,10 +200,10 @@ queryViewCodec(rpc.watch, "streamed", Schema.Array(HistoryElement));
 
 An HTTP header wrapper with an undefined body stays a wrapper. The [wrapper example](https://github.com/ueberBrot/effect-api-query/blob/main/tests/types/docs-hydration-views.ts) uses `WrappedElement` and `HttpApiSchema.withHeaders`. Encode body and headers explicitly so decoded values, such as numeric headers, regain their types.
 
-The example's `BufferedProfile` codec covers both declared HTTP successes. Match that union to your endpoint's successes and statuses. For metadata, encode both the decoded data and the status and header envelope.
+The example's `BufferedProfile` codec is a union with one wrapped codec for each declared HTTP success. Do not wrap a union of bodies instead: `queryViewCodec` rejects it for an endpoint with more than one success. For metadata, encode both the decoded data and the status and header envelope.
 
 ```ts
-const ProfileMetadata = Schema.Struct({
+export const ProfileMetadata = Schema.Struct({
   data: BufferedProfile,
   status: Schema.Finite,
   headers: Schema.Record(Schema.String, Schema.String),

@@ -8,7 +8,7 @@ import { FetchHttpClient } from "effect/http";
 import { AppApi } from "./docs-readme-http-contract.ts";
 
 export const http = createHttpApiQueryUtils(AppApi, {
-  baseUrl: "http://localhost:3000",
+  baseUrl: "http://localhost:4000",
   layer: FetchHttpClient.layer,
 });
 

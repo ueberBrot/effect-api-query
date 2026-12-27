@@ -1,14 +1,12 @@
 import { User } from "@effect-api-query/contracts";
-import { dehydrate } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import * as Effect from "effect/Effect";
+import { attachRouterServerSsrUtils } from "@tanstack/react-start/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { makeExampleHost } from "../../server/src/web-handler.ts";
 import { startScoped } from "../../server/tests/fixtures/example-server.ts";
 import { featuredUserDescriptor } from "../src/lib/featured-user.ts";
 import { startServerApplication } from "../src/lib/server-application.ts";
-import { makeSnapshotPreparation } from "../src/lib/snapshot-preparation.ts";
 import { createTanStackStartRouter } from "../src/router.tsx";
 
 describe("featured user loader", () => {
@@ -29,6 +27,7 @@ describe("featured user loader", () => {
         history: createMemoryHistory({ initialEntries: ["/details"] }),
       });
 
+      attachRouterServerSsrUtils({ manifest: undefined, router });
       await router.load();
 
       // oxlint-disable-next-line unicorn/prefer-structured-clone
@@ -36,14 +35,13 @@ describe("featured user loader", () => {
         JSON.stringify(router.state.matches.at(-1)?.loaderData)
       );
 
-      const preparation = {
-        beforeEncode: Effect.void,
-        beforeDecode: Effect.void,
-      };
+      const dehydrated = await router.options.dehydrate?.();
 
-      const queries = await makeSnapshotPreparation(server, preparation).encode(
-        dehydrate(server.queryClient).queries
-      );
+      if (dehydrated === undefined) {
+        throw new Error("Router dehydration is not configured");
+      }
+
+      router.serverSsr?.setRenderFinished();
 
       vi.stubGlobal(
         "window",
@@ -57,16 +55,7 @@ describe("featured user loader", () => {
         history: createMemoryHistory({ initialEntries: ["/details"] }),
       });
 
-      await browserRouter.options.hydrate?.({
-        query: {
-          initial: queries,
-          stream: new ReadableStream({
-            start: (controller) => {
-              controller.close();
-            },
-          }),
-        },
-      });
+      await browserRouter.options.hydrate?.(dehydrated);
       const bound = featuredUserDescriptor(browser.rpcQuery).bind(selection);
       const options = bound.leaf.queryOptions({ input: bound.input });
       const hydrated = browser.queryClient.getQueryData(options.queryKey);
@@ -89,6 +78,7 @@ describe("featured user loader", () => {
         expect(JSON.stringify(selection)).not.toContain("authorization");
       } finally {
         unsubscribe();
+        router.serverSsr?.cleanup();
       }
     } finally {
       vi.unstubAllGlobals();

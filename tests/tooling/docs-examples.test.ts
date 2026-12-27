@@ -294,7 +294,8 @@ describe("documentation excerpts", () => {
             )
             .replaceAll("./docs-react-setup.tsx", "./users-app.tsx")
             .replaceAll("./docs-account-contract.ts", "./account-contract.ts")
-            .replaceAll("../fixtures/user-events.ts", "./user-events.ts"),
+            .replaceAll("../fixtures/user-events.ts", "./user-events.ts")
+            .replaceAll("../fixtures/next-navigation.ts", "next/navigation"),
           fixturePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS
         );
       });

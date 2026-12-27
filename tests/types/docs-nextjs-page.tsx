@@ -1,6 +1,6 @@
-// fallow-ignore-file unused-export
 import { dehydrateQueries } from "@ueberbrot/effect-api-query";
 
+import { notFound } from "../fixtures/next-navigation.ts";
 import { http, makeQueryClient, registry } from "./docs-nextjs-api.ts";
 import { Hydrate } from "./docs-nextjs-providers.tsx";
 import { UserCard } from "./docs-nextjs-user-card.tsx";
@@ -11,6 +11,9 @@ export default async function UserPage({
   readonly params: Promise<{ readonly id: string }>;
 }) {
   const id = Number((await params).id);
+  if (!Number.isInteger(id)) {
+    notFound();
+  }
   const queryClient = makeQueryClient();
   await queryClient.prefetchQuery(
     http.users.get.queryOptions({ input: { params: { id } } })

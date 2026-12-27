@@ -64,7 +64,7 @@ vp run tanstack-start-dev
 
 Open `http://127.0.0.1:3000`. Choose "HTTP users" to see server-rendered data and navigation after hydration. Choose "HTTP SSR failure" to see the browser refetch a failed read that the server omitted. Each request and the browser use separate clients and caches.
 
-See the [router](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/router.tsx), [hydration codecs](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/lib/query-ssr.ts), and [failure route](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/routes/http-failure.tsx). The [Start guide](/effect-api-query/guides/tanstack-start/) explains the integration.
+See the [router](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/router.tsx), [hydration registry](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/lib/hydration-registry.ts), and [failure route](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/routes/http-failure.tsx). The [Start guide](/effect-api-query/guides/tanstack-start/) explains the integration.
 
 ## Enable demo writes
 
