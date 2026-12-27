@@ -14,9 +14,11 @@ import { Option, Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
 
-class NotFound extends Schema.TaggedError<NotFound>()("NotFound", {
-  id: Schema.Int,
-}) {}
+class NotFound extends Schema.TaggedError<NotFound>()(
+  "NotFound",
+  { id: Schema.Int },
+  { httpApiStatus: 404 }
+) {}
 
 const usersRpc = RpcGroup.make(
   Rpc.make("users.get", {

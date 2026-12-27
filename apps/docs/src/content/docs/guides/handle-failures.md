@@ -9,7 +9,17 @@ A failed RPC or HTTP execution rejects with an execution error. The error wraps 
 
 Import `getDeclaredError` from `@ueberbrot/effect-api-query`. Pass it the error of a query or mutation. It accepts `null`, so you can pass `query.error` directly.
 
-This contract declares a `NotFound` error with an `id` field for `users.get`. `user` is the result of a query for that RPC.
+Declare the error in the contract. The quick starts declare none.
+
+```ts
+class NotFound extends Schema.TaggedError<NotFound>()(
+  "NotFound",
+  { id: Schema.Int },
+  { httpApiStatus: 404 }
+) {}
+```
+
+Set `error: NotFound` on the `users.get` RPC or endpoint. HTTP sends the error with `httpApiStatus`, and with status 500 if you omit it. RPC ignores the status. `user` is the result of a query for that RPC.
 
 ```ts
 const failure = getDeclaredError(user.error);
@@ -32,7 +42,7 @@ type UserFailure = InferDeclaredError<typeof rpc.users.get>;
 
 ## Decide whether a retry can help
 
-Import `isRetryableFailure` from `@ueberbrot/effect-api-query`. Pass it the failure from `getDeclaredError`. It returns `true` for transport failures and [transient HTTP statuses](/effect-api-query/guides/retry-queries/#retry-only-transient-failures), and `false` for declared errors, such as `NotFound`. Over HTTP, `getDeclaredError` returns a gateway error page as an `HttpClientError` with the status. Over RPC, such a page fails as a defect. See [retry gateway errors over RPC](/effect-api-query/guides/retry-queries/#retry-gateway-errors-over-rpc).
+Import `isRetryableFailure` from `@ueberbrot/effect-api-query`. Pass it the failure from `getDeclaredError`. It returns `true` for transport failures and [transient HTTP statuses](/effect-api-query/guides/retry-queries/#retry-only-transient-failures), and `false` for declared errors, such as `NotFound`. Over HTTP, `getDeclaredError` returns a gateway error page as an `HttpClientError` with the status. Over RPC without `filterStatusOk`, a gateway error page fails with an `RpcClientError` whose reason is `RpcClientDefect`. `getDeclaredError` returns that error, and `isRetryableFailure` returns `false` for it. See [retry gateway errors over RPC](/effect-api-query/guides/retry-queries/#retry-gateway-errors-over-rpc).
 
 ```ts
 const canRetry = failure !== undefined && isRetryableFailure(failure);

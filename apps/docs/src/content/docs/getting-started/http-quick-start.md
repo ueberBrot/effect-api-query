@@ -12,7 +12,7 @@ If you want to try the library with a server included, [run a complete example](
 Save the contract as `http-contract.ts`. Import it in both your server and client. Define one group for each domain and add them all to the HttpApi that the server serves.
 
 ```ts
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 
 const User = Schema.Struct({ id: Schema.Int, name: Schema.String });
@@ -21,11 +21,7 @@ const Order = Schema.Struct({ id: Schema.Int, total: Schema.Finite });
 const users = HttpApiGroup.make("users").add(
   HttpApiEndpoint.get("get", "/users/:id", {
     params: { id: Schema.Int },
-    query: {
-      locale: Schema.String.pipe(
-        Schema.withConstructorDefault(Effect.succeed("en"))
-      ),
-    },
+    query: { locale: Schema.String },
     success: User,
   }),
   HttpApiEndpoint.post("create", "/users", {
@@ -46,7 +42,7 @@ export const AppApi = HttpApi.make("app").add(users, orders);
 
 ## Create the utilities
 
-Install React, React DOM, and `@tanstack/react-query`. Save this code as `api.ts`. If your server uses another address, change the base URL.
+Install React, React DOM, and `@tanstack/react-query`. Save this code as `api.ts`. If your server uses another address, change the base URL. In a browser, omit `baseUrl` if the page and the API have the same origin.
 
 ```ts
 import { QueryClient } from "@tanstack/react-query";
@@ -103,7 +99,13 @@ const OrderCount = ({ userId }: { readonly userId: number }) => {
   const orders = useQuery(
     http.orders.list.queryOptions({ input: { params: { userId } } })
   );
-  return <p>{orders.data?.length ?? 0} orders</p>;
+  if (orders.isPending) {
+    return <p>Loading…</p>;
+  }
+  if (orders.isError) {
+    return <p role="alert">Could not load the orders.</p>;
+  }
+  return <p>{orders.data.length} orders</p>;
 };
 
 const element = document.getElementById("root");
@@ -121,7 +123,7 @@ createRoot(element).render(
 
 `QueryClientProvider` is the standard TanStack Query provider. effect-api-query needs no provider of its own.
 
-`queryOptions` returns native options for `useQuery`. Supply the declared `params` and `query` objects. Pass the locale explicitly because HTTP builders use decoded request input. The QueryClient caches the decoded user.
+`queryOptions` returns native options for `useQuery`. Supply the declared `params` and `query` objects. The QueryClient caches the decoded user.
 
 The tree lives as long as the page, so you do not close it. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose) for the cases that need cleanup.
 
@@ -129,7 +131,37 @@ Use a `keyPrefix` that includes a safe user or tenant identifier if the response
 
 ## Authenticate requests
 
-If your `HttpApi` declares security middleware, the client must send a credential. Add `HttpApiMiddleware.layerClientSecurity` to the same Layer. It reads the credential before each request and sends it where the security scheme says. In this example, the scheme is a bearer token. Each request therefore gets an `Authorization: Bearer <token>` header.
+These examples read the token from `sessionStorage`. Replace that with the place where your app keeps its token. Both ways read the token before each request, so a new token applies to the next request. If a different user signs in, [reset the queries](#change-the-signed-in-user). Keep tokens out of `keyPrefix` and out of the query input, because both become part of the cache key.
+
+### Add a token to each request
+
+If your contract requires no client middleware, set the header with `transformClient`.
+
+```ts
+import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+
+import { AppApi } from "./http-contract.ts";
+
+const withToken = HttpClient.mapRequest((request) => {
+  const token = sessionStorage.getItem("token");
+  return token === null
+    ? request
+    : HttpClientRequest.bearerToken(request, token);
+});
+
+export const http = createHttpApiQueryUtils(AppApi, {
+  baseUrl: "http://localhost:3000",
+  layer: FetchHttpClient.layer,
+  transformClient: withToken,
+});
+```
+
+Without a token, the client sends the request without the header.
+
+### Use a declared security scheme
+
+If your `HttpApi` declares security middleware with `requiredForClient: true`, the client must provide the credential. Add `HttpApiMiddleware.layerClientSecurity` to the same Layer. It reads the credential before each request and sends it where the security scheme says. In this example, the scheme is a bearer token. Each request therefore gets an `Authorization: Bearer <token>` header.
 
 ```ts
 import {
@@ -183,7 +215,7 @@ const http = createHttpApiQueryUtils(AccountApi, {
 });
 ```
 
-The example reads the token from `sessionStorage`. Replace that with the place where your app keeps its token. The credential Effect runs before each request, so a new token applies to the next request. If a different user signs in, [reset the queries](#change-the-signed-in-user). If the Layer does not include the client middleware, TypeScript reports an error. Keep tokens out of `keyPrefix` and out of the query input, because both become part of the cache key.
+If the Layer does not include the client middleware, TypeScript reports an error.
 
 ### Handle a signed-out user
 

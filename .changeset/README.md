@@ -10,4 +10,4 @@ Choose the pre-1.0 version bump and describe the change that consumers see. The 
 
 Documentation, examples, tests, internal tooling, and CI do not require a Changeset. Explain an intentional omission during review. Do not add an empty Changeset as a process marker.
 
-Only the root `effect-api-query` package is versioned and published. The private example workspace packages remain unversioned.
+Only the root `@ueberbrot/effect-api-query` package is versioned and published. The private example workspace packages remain unversioned.

@@ -3,11 +3,37 @@ title: Mutations
 description: Run a typed RPC or HTTP mutation and invalidate affected queries.
 ---
 
-Use the utilities from the [RPC quick start](/effect-api-query/getting-started/quick-start/) or [HTTP quick start](/effect-api-query/getting-started/http-quick-start/). Here `users.create` takes a name and returns a user. To call it outside a component, import `MutationObserver` from `@tanstack/query-core`.
+Use the utilities from the [RPC quick start](/effect-api-query/getting-started/quick-start/) or [HTTP quick start](/effect-api-query/getting-started/http-quick-start/). Here `users.create` takes a name and returns a user.
 
 ## Execute a write
 
-Build the options once. Pass variables to each `mutate` call.
+Pass the options to your framework's mutation hook, and pass the variables to each `mutate` call. In React, import `useMutation` from `@tanstack/react-query`.
+
+```tsx
+const CreateUser = () => {
+  const createUser = useMutation(
+    rpc.users.create.mutationOptions({
+      onSuccess: () =>
+        queryClient.invalidateQueries({ queryKey: rpc.users.key() }),
+    })
+  );
+  return (
+    <>
+      <button
+        disabled={createUser.isPending}
+        onClick={() => {
+          createUser.mutate({ name: "Ada" });
+        }}
+      >
+        Add Ada
+      </button>
+      {createUser.isError ? <p role="alert">Could not add the user.</p> : null}
+    </>
+  );
+};
+```
+
+Outside a component, import `MutationObserver` from `@tanstack/query-core`.
 
 ```ts
 const createUser = new MutationObserver(
@@ -20,7 +46,7 @@ const createUser = new MutationObserver(
 const created = await createUser.mutate({ name: "Ada" });
 ```
 
-For HTTP, pass the full decoded request as the mutation variables.
+For HTTP, pass the full decoded request as the mutation variables, in a hook or in an observer.
 
 ```ts
 const createHttpUser = new MutationObserver(
@@ -35,7 +61,7 @@ const createdHttpUser = await createHttpUser.mutate({
 });
 ```
 
-Pass the same options to native mutation hooks. Callbacks infer the result, variables, and execution error types. Mutation keys identify the operation. They exclude variables. A successful mutation can return `undefined`.
+Callbacks infer the result, variables, and execution error types. Mutation keys identify the operation. They exclude variables. A successful mutation can return `undefined`.
 
 ## Choose cache updates
 

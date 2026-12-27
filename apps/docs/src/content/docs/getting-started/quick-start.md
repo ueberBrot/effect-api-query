@@ -55,14 +55,17 @@ import {
   retryExecutionError,
 } from "@ueberbrot/effect-api-query";
 import { Layer } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import { RpcClient, RpcSerialization } from "effect/rpc";
 
 import { AppRpcs } from "./rpc-contract.ts";
 
 const protocol = RpcClient.layerProtocolHttp({
   url: "http://localhost:3000/rpc",
-}).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]));
+}).pipe(
+  Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk),
+  Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer])
+);
 
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: retryExecutionError() } },
@@ -73,9 +76,9 @@ export const rpc = createRpcQueryUtils(AppRpcs, { layer: protocol });
 
 Pass the whole contract that the server serves at that endpoint, not one domain group. Dotted RPC tags become the nesting, so `users.get` becomes `rpc.users.get` and `orders.list` becomes `rpc.orders.list`. The tree builds each leaf on first access, so a large contract costs little. Create a separate tree only for a separate endpoint or service.
 
-The Layer provides the RPC protocol over HTTP with JSON serialization. If the contract has streams, use [NDJSON on both sides](/effect-api-query/guides/streaming/#stream-rpcs-over-http). The factory does not connect yet, so `queryClient` and `rpc` can live at module level. The first query builds the Layer and the RPC client.
+The Layer provides the RPC protocol over HTTP with JSON serialization. If the contract has streams, use [NDJSON on both sides](/effect-api-query/guides/streaming/#stream-rpcs-over-http). `filterStatusOk` turns a response such as 404 or 502 into an error with the status. Without it, you only see `Error decoding HTTP response`. The factory does not connect yet, so `queryClient` and `rpc` can live at module level. The first query builds the Layer and the RPC client.
 
-`retryExecutionError()` tells TanStack Query which failed queries to retry. It retries a transport failure, such as a lost connection or a timeout, up to three times. A declared error, such as `NotFound`, shows at once, because another attempt gets the same answer. See [retry queries](/effect-api-query/guides/retry-queries/).
+`retryExecutionError()` tells TanStack Query which failed queries to retry. It retries a transport failure, such as a lost connection, a timeout, or a 502 from a gateway, up to three times. A declared error, such as `NotFound`, shows at once, because another attempt gets the same answer. See [retry queries](/effect-api-query/guides/retry-queries/).
 
 ## Show a user
 
@@ -100,7 +103,13 @@ const User = ({ id }: { readonly id: number }) => {
 
 const OrderCount = ({ userId }: { readonly userId: number }) => {
   const orders = useQuery(rpc.orders.list.queryOptions({ input: { userId } }));
-  return <p>{orders.data?.length ?? 0} orders</p>;
+  if (orders.isPending) {
+    return <p>Loading…</p>;
+  }
+  if (orders.isError) {
+    return <p role="alert">Could not load the orders.</p>;
+  }
+  return <p>{orders.data.length} orders</p>;
 };
 
 const element = document.getElementById("root");
@@ -125,6 +134,38 @@ The tree lives as long as the page, so you do not close it. See [when to call di
 Use a `keyPrefix` that includes a safe user or tenant identifier if the response depends on that identity. Keep credentials out of the key. [Cache keys and filters](/effect-api-query/guides/cache-filters/) shows how to target cached results.
 
 If your app already acquires an RPC client in its own Scope, pass that client instead of a Layer. See [use a ready client](/effect-api-query/concepts/client-lifecycle/#use-a-ready-client).
+
+## Authenticate requests
+
+For RPC over HTTP, set the header with `transformClient`. The function runs for each HTTP request, so a new token applies to the next request.
+
+```ts
+import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
+import { Layer } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { RpcClient, RpcSerialization } from "effect/rpc";
+
+import { AppRpcs } from "./rpc-contract.ts";
+
+const withToken = HttpClient.mapRequest((request) => {
+  const token = sessionStorage.getItem("token");
+  return token === null
+    ? request
+    : HttpClientRequest.bearerToken(request, token);
+});
+
+const protocol = RpcClient.layerProtocolHttp({
+  url: "http://localhost:3000/rpc",
+  transformClient: withToken,
+}).pipe(
+  Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk),
+  Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer])
+);
+
+export const rpc = createRpcQueryUtils(AppRpcs, { layer: protocol });
+```
+
+Without a token, the client sends the request without the header. Replace `sessionStorage` with the place where your app keeps its token. If a different user signs in, [reset the queries](/effect-api-query/getting-started/http-quick-start/#change-the-signed-in-user).
 
 Continue with the [React guide](/effect-api-query/guides/react-query/), [your framework](/effect-api-query/integrations/), or a [mutation](/effect-api-query/guides/mutations/). If you reuse inputs or define Schema defaults, see [input handling](/effect-api-query/concepts/data-normalization/).
 

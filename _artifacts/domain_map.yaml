@@ -1,6 +1,6 @@
 library:
   name: "@ueberbrot/effect-api-query"
-  version: 0.8.0
+  version: 0.12.0
   repository: https://github.com/ueberBrot/effect-api-query
   description: TanStack Query utilities derived from Effect RPC and HTTP contracts through Layer-owned or ready clients.
   primary_framework: framework-agnostic
@@ -45,7 +45,8 @@ skills:
       - Create one Layer-owned utility tree per backend contract at module level. Merge RPC domain groups or add every HTTP group to one HttpApi. Call dispose only in tests, at server shutdown or the end of a per-request tree, on tree replacement, and in HMR cleanup. Rely on dispose to drain the tree's queries, streams, mutations, and calls; pass timeoutMs at server shutdown; use await using for scripts, tests, and per-request trees.
       - Set retry to retryExecutionError() on the QueryClient so declared errors show at once and transient transport failures retry; extend the rule with isRetryableFailure inside shouldRetry.
       - Send HTTP credentials through layerClientSecurity and fail the credential Effect with the middleware's declared clientError when no user is signed in, so no request is sent and the query fails with a typed error.
-      - Replace a Layer-owned tree on a tenant switch or logout by creating the new tree first, switching consumers, waiting until the old tree has no pending mutations, disposing the old tree, then removing its cache entries.
+      - Reset the queries after the signed-in user changes when the client reads the token before each request, once pending writes finish.
+      - Replace a Layer-owned tree on a tenant switch, or on a logout when the Layer fixes the credential, by creating the new tree first, switching consumers, waiting until the old tree has no pending mutations, disposing the old tree, then removing its cache entries.
       - Show the latest stream value with recent history from one accumulated streamed query, and keep staleTime off live and streamed views.
       - Write one entity optimistically with its generated exact key and serialize overlapping writes to it with a mutation scope ID.
       - Pass a ready client instead of a Layer when the application already owns the client in a Scope, runtime, or query owner, and release it after cleanup.
@@ -170,7 +171,7 @@ skills:
         priority: HIGH
         status: active
       - mistake: Expect isRetryableFailure to retry an RPC gateway error page
-        mechanism: Effect's RPC HTTP protocol decodes the body without checking the status, so a 502 or 503 HTML or empty body fails as RpcClientDefect without the status, and defects are not retried.
+        mechanism: Effect's RPC HTTP protocol decodes the body without checking the status, so a 502 or 503 HTML or empty body fails with an RpcClientError whose reason is RpcClientDefect, without the status, and isRetryableFailure returns false for it.
         wrong_pattern: "RpcClient.layerProtocolHttp({ url }) behind a gateway, relying on retryExecutionError() for 502 and 503"
         correct_pattern: "RpcClient.layerProtocolHttp({ url }).pipe(Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk), Layer.provide([...]))"
         source: src/core/declared-error.ts
@@ -203,6 +204,34 @@ skills:
         correct_pattern: "configureUtils(leaf, { live: { staleTime: 0 }, streamed: { staleTime: 0 } })"
         source: tests/core/streamed-query-stale-time.test.ts
         priority: HIGH
+        status: active
+      - mistake: Stream RPCs over HTTP with JSON serialization
+        mechanism: layerJson has no framing, so the server holds the response until the stream ends. An open stream stays pending without an error.
+        wrong_pattern: "Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]) for a contract with stream: true"
+        correct_pattern: RpcSerialization.layerNdjson on the client and the server
+        source: tests/types/docs-rpc-stream.ts
+        priority: HIGH
+        status: active
+      - mistake: Clear the QueryClient when the signed-in user changes
+        mechanism: clear() does not notify mounted observers, so they keep showing the previous user.
+        wrong_pattern: queryClient.clear()
+        correct_pattern: Wait until queryClient.isMutating() is 0, change the token, then call queryClient.resetQueries().
+        source: tests/types/docs-http-auth.ts
+        priority: HIGH
+        status: active
+      - mistake: Restore or refetch between two overlapping optimistic writes
+        mechanism: The first settlement replaces the optimistic value of the write that is still pending.
+        wrong_pattern: "onSettled: () => queryClient.invalidateQueries({ queryKey })"
+        correct_pattern: Restore and invalidate only when queryClient.isMutating({ mutationKey }) is 1.
+        source: tests/types/docs-optimistic-writes.ts
+        priority: HIGH
+        status: active
+      - mistake: Dispose during hot reload without accepting the update
+        mechanism: Vite runs a dispose callback only for a module that accepts its own updates, so the old client stays open.
+        wrong_pattern: "import.meta.hot.dispose(() => rpc.dispose()) alone"
+        correct_pattern: Add import.meta.hot.accept(() => import.meta.hot?.invalidate()).
+        source: tests/types/docs-client-lifecycle.ts
+        priority: MEDIUM
         status: active
       - mistake: Write an optimistic value through a filter
         mechanism: setQueriesData with a filter can match entries of other shapes, so its updater receives unknown data and loses the generated type check.

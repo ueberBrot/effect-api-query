@@ -77,6 +77,7 @@ const verifiedPages = [
       "tests/types/docs-rpc-quick-start-contract",
       "tests/types/docs-rpc-quick-start-api",
       "tests/types/docs-rpc-quick-start-app.tsx",
+      "tests/types/docs-rpc-token",
       "tests/types/docs-rpc-quick-start",
     ],
   ],
@@ -86,6 +87,7 @@ const verifiedPages = [
       "tests/types/docs-http-quick-start-contract",
       "tests/types/docs-http-quick-start-api",
       "tests/types/docs-http-quick-start-app.tsx",
+      "tests/types/docs-http-token",
       "tests/types/docs-http-auth",
       "tests/types/docs-http-quick-start",
     ],
@@ -114,6 +116,7 @@ const verifiedPages = [
   [
     "guides/trace-streams",
     [
+      "tests/types/docs-request-tracing",
       "tests/types/docs-stream-tracing-contract",
       "tests/types/docs-stream-tracing",
     ],
@@ -132,8 +135,14 @@ const verifiedPages = [
   ],
   ["reference/type-inference", ["tests/types/docs-policies"]],
   ["guides/queries", ["tests/types/docs-functionality"]],
-  ["guides/mutations", ["tests/types/docs-functionality"]],
-  ["guides/pagination", ["tests/types/docs-functionality"]],
+  [
+    "guides/mutations",
+    ["tests/types/docs-functionality", "tests/types/docs-react-hooks.tsx"],
+  ],
+  [
+    "guides/pagination",
+    ["tests/types/docs-functionality", "tests/types/docs-react-hooks.tsx"],
+  ],
   [
     "guides/streaming",
     [
@@ -295,6 +304,7 @@ describe("documentation excerpts", () => {
               "./docs-stream-tracing-contract.ts",
               "./feed-contract.ts"
             )
+            .replaceAll("./docs-request-tracing.ts", "./api.ts")
             .replaceAll("./docs-react-setup.tsx", "./users-app.tsx")
             .replaceAll("./docs-account-contract.ts", "./account-contract.ts")
             .replaceAll("../fixtures/user-events.ts", "./user-events.ts")

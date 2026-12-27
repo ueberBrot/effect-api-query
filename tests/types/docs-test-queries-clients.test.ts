@@ -21,7 +21,7 @@ const rpcHandlers = AppRpcs.toLayer({
 
 it.effect("marks the user as stale after a create", () =>
   Effect.gen(function* () {
-    const client = yield* RpcTest.makeClient(AppRpcs, { flatten: true });
+    const client = yield* RpcTest.makeClient(AppRpcs);
     const rpc = createRpcQueryUtils(AppRpcs, { client });
     const createUser = configureUtils(rpc.users.create, {
       mutation: { invalidates: [rpc.users.get] },

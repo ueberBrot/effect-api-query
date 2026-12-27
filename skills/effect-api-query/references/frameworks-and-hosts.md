@@ -97,10 +97,11 @@ For working code, see the [HTTP workflows](https://ueberbrot.github.io/effect-ap
 
 ## Dispose during hot reload
 
-In a Vite app, dispose of the module-level tree when Vite replaces its module, so the old client closes before the new module loads.
+In a Vite app, dispose of the browser's module-level tree when Vite replaces its module. Vite runs `dispose` only for a module that accepts its own updates, and `invalidate` passes the update on to the importers.
 
 ```ts no-check
 if (import.meta.hot) {
+  import.meta.hot.accept(() => import.meta.hot?.invalidate());
   import.meta.hot.dispose(() => rpc.dispose());
 }
 ```
@@ -115,7 +116,7 @@ Choose the test seam by what must run. Give each test its own QueryClient with `
 | --- | --- |
 | What a component shows for known data | `queryClient.setQueryData(http.users.get.queryKey({ input }), value)` with the decoded value and `staleTime: Infinity` |
 | Loading, declared errors, and requests through the app's module-level tree | Replace `globalThis.fetch` with a web handler, because `FetchHttpClient` reads it for each request |
-| Mutations and cache rules without a component | Pass `RpcTest.makeClient(AppRpcs, { flatten: true })` or `HttpApiTest.groups(AppApi, ["users"])` as `client` |
+| Mutations and cache rules without a component | Pass `RpcTest.makeClient(AppRpcs)` or `HttpApiTest.groups(AppApi, ["users"])` as `client` |
 
 This module replaces `fetch`. In a project, import the contract, and use the handlers of the server or write them for the test.
 

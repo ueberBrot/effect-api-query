@@ -211,6 +211,8 @@ A refetch can start while the previous stream cleans up. Coordinate exclusive re
 
 ## Trace stream consumption and cleanup
 
+To trace every request, merge a telemetry Layer into the tree's `layer`: `Layer.merge(FetchHttpClient.layer, telemetry)`. For HTTP streams, pass the consumption span below through `transformResponse`.
+
 In `Stream.unwrap`, acquire an `Effect.makeSpanScoped` span. Provide it as `Tracer.ParentSpan` for pulls. Record events and finalization on the captured span. Keep telemetry services alive through local cleanup.
 
 A span or retry around iterable creation covers setup only. Attach consumption policy to the stream.

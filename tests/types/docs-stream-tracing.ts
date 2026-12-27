@@ -1,11 +1,10 @@
 import { QueryClient } from "@tanstack/query-core";
 import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";
 import { fetchStreamSnapshot } from "@ueberbrot/effect-api-query/advanced";
-import { Effect, Layer, ManagedRuntime, Stream, Tracer } from "effect";
+import { Effect, Layer, Stream, Tracer } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
-import { OtlpSerialization, OtlpTracer } from "effect/observability";
 
+import { telemetry } from "./docs-request-tracing.ts";
 import { feedApi } from "./docs-stream-tracing-contract.ts";
 
 export const traceFeed = <A, E, R>(source: Stream.Stream<A, E, R>) =>
@@ -33,48 +32,16 @@ const traceDecodedResponse = (
     Effect.map((value) => (Stream.isStream(value) ? traceFeed(value) : value))
   );
 
-const captureTracedFeed = async (
-  baseUrl: string,
-  collectorUrl: string,
-  signal: AbortSignal
-) => {
-  const telemetry = OtlpTracer.layer({
-    url: collectorUrl,
-    resource: { serviceName: "users-browser" },
-  }).pipe(
-    Layer.provide(OtlpSerialization.layerJson),
-    Layer.provide(FetchHttpClient.layer)
+const captureTracedFeed = async (baseUrl: string, signal: AbortSignal) => {
+  await using http = createHttpApiQueryUtils(feedApi, {
+    baseUrl,
+    keyPrefix: ["feed-app"],
+    layer: Layer.merge(FetchHttpClient.layer, telemetry),
+    transformResponse: traceDecodedResponse,
+  });
+  return await fetchStreamSnapshot(
+    new QueryClient(),
+    http.events.watch.liveOptions({ retry: false }),
+    { signal, timeoutMs: 5_000 }
   );
-  const runtime = ManagedRuntime.make(
-    Layer.merge(FetchHttpClient.layer, telemetry)
-  );
-  const queryClient = new QueryClient();
-  try {
-    const client = await runtime.runPromise(
-      HttpApiClient.make(feedApi, {
-        baseUrl,
-        transformResponse: traceDecodedResponse,
-      })
-    );
-    const http = createHttpApiQueryUtils(feedApi, {
-      client,
-      keyPrefix: ["feed-app"],
-      runtime,
-    });
-    return await fetchStreamSnapshot(
-      queryClient,
-      http.events.watch.liveOptions({ retry: false }),
-      {
-        signal,
-        timeoutMs: 5_000,
-      }
-    );
-  } finally {
-    try {
-      await queryClient.cancelQueries();
-    } finally {
-      queryClient.clear();
-      await runtime.dispose();
-    }
-  }
 };

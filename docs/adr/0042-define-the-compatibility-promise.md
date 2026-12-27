@@ -21,4 +21,4 @@ Before 1.0, breaking public contracts and dropping supported dependency or compi
 
 ## Consequences
 
-The [compatibility guide](../../apps/docs/src/content/docs/getting-started/compatibility-and-stability.md) defines builders/inference, identity, normalization, errors, hydration and local cancellation/cleanup guarantees. CI runs the same matrix as `vp run effect-compatibility`. No peer bound is widened and no runtime implementation changes. Future upstream failures require review and truthful reporting, not automatic range changes or weakened fixtures.
+The [compatibility guide](../../apps/docs/src/content/docs/reference/compatibility-and-limits.md) defines builders/inference, identity, normalization, errors, hydration and local cancellation/cleanup guarantees. CI runs the same matrix as `vp run effect-compatibility`. No peer bound is widened and no runtime implementation changes. Future upstream failures require review and truthful reporting, not automatic range changes or weakened fixtures.

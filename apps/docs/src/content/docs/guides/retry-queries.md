@@ -33,9 +33,9 @@ const retryLater = retryExecutionError({
 
 ### Retry gateway errors over RPC
 
-RPC over HTTP does not check the HTTP status. If a proxy answers with 502 and an HTML page, the RPC client fails with an `RpcClientDefect`. A defect is never retried.
+RPC over HTTP does not check the HTTP status by itself. If a proxy answers with 502 and an HTML page, the RPC client fails with an `RpcClientError` whose reason is `RpcClientDefect`. `isRetryableFailure` returns `false` for it, so it is not retried.
 
-To retry these errors, add `HttpClient.filterStatusOk` to the HTTP client of the RPC protocol. Import `HttpClient` from `effect/http`.
+To retry these errors, add `HttpClient.filterStatusOk` to the HTTP client of the RPC protocol, as in the [quick start](/effect-api-query/getting-started/quick-start/#create-the-utilities). Import `HttpClient` from `effect/http`.
 
 ```ts
 const protocol = RpcClient.layerProtocolHttp({
