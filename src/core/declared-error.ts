@@ -75,11 +75,26 @@ export function getExecutionCause<Error>(error: Error) {
   return isEffectApiQueryError(error) ? error.cause : undefined;
 }
 
-const singleExecutionFailure = <Error>(error: Error) => {
-  const cause = getExecutionCause(error);
-  const reason = cause?.reasons[0];
+const isUndecodedErrorResponse = <Failure>([
+  status,
+  decoding,
+  ...rest
+]: readonly Cause.Reason<Failure>[]) =>
+  rest.length === 0 &&
+  status?._tag === "Fail" &&
+  HttpClientError.isHttpClientError(status.error) &&
+  status.error.reason._tag === "StatusCodeError" &&
+  decoding?._tag === "Fail" &&
+  (Schema.isSchemaError(decoding.error) ||
+    (HttpClientError.isHttpClientError(decoding.error) &&
+      decoding.error.response === status.error.response));
 
-  return cause?.reasons.length === 1 && reason?._tag === "Fail"
+const singleExecutionFailure = <Error>(error: Error) => {
+  const reasons = getExecutionCause(error)?.reasons ?? [];
+  const [reason] = reasons;
+
+  return reason?._tag === "Fail" &&
+    (reasons.length === 1 || isUndecodedErrorResponse(reasons))
     ? Option.some(reason.error)
     : Option.none();
 };
@@ -87,6 +102,8 @@ const singleExecutionFailure = <Error>(error: Error) => {
 /**
  * Returns the single typed failure of an RPC or HTTP execution error.
  * Returns `undefined` for other errors, defects, interruptions, and composite Causes.
+ * An HTTP error response whose body does not match the contract, such as a
+ * gateway page, returns its `HttpClientError` with the status.
  */
 export function getDeclaredError<Error>(
   error: Error
@@ -161,11 +178,15 @@ const hasTransientResponse = (
   response: HttpClientResponse.HttpClientResponse | undefined
 ) => response !== undefined && HttpClient.isTransientResponse(response);
 
+const isLostBody = ({ cause }: HttpClientError.DecodeError) =>
+  cause !== undefined && !(cause instanceof SyntaxError);
+
 const isRetryableRpcHttpError = ({
   kind,
   cause,
 }: HttpClientError.HttpClientErrorSchema) =>
   kind === "TransportError" ||
+  (cause instanceof HttpClientError.DecodeError && isLostBody(cause)) ||
   ((cause instanceof HttpClientError.StatusCodeError ||
     cause instanceof HttpClientError.DecodeError ||
     cause instanceof HttpClientError.EmptyBodyError) &&
@@ -182,18 +203,20 @@ const isRetryableRpcReason = (
  * Returns `true` for a transient failure, as Effect's `HttpClient.isTransientError`
  * defines it: a `Cause.TimeoutError`, an HTTP client error from a failed
  * connection or a timeout, or a response with status 408, 429, 500, 502, 503,
- * or 504. Also returns `true` for an RPC client error other than a protocol
- * defect, and for an RPC HTTP error with one of those statuses. Returns
- * `false` for declared contract errors and every other value. RPC over HTTP
- * reports a non-RPC response body, such as a gateway error page, as a protocol
- * defect; add `HttpClient.filterStatusOk` to the protocol's client to make
- * those statuses retryable.
+ * or 504. Also returns `true` when the connection is lost while the response
+ * body arrives, for an RPC client error other than a protocol defect, and for
+ * an RPC HTTP error with one of those statuses. Returns `false` for declared
+ * contract errors and every other value. RPC over HTTP reports a non-RPC
+ * response body, such as a gateway error page, as a protocol defect; add
+ * `HttpClient.filterStatusOk` to the protocol's client to make those statuses
+ * retryable.
  */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- A retry predicate classifies every typed failure of every contract.
 export const isRetryableFailure = (failure: unknown): boolean =>
   HttpClient.isTransientError(failure) ||
   (HttpClientError.isHttpClientError(failure) &&
-    hasTransientResponse(failure.response)) ||
+    ((failure.reason._tag === "DecodeError" && isLostBody(failure.reason)) ||
+      hasTransientResponse(failure.response))) ||
   (Schema.is(RpcClientError.RpcClientError)(failure) &&
     isRetryableRpcReason(failure.reason));
 

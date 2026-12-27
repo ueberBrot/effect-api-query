@@ -44,6 +44,11 @@ const usersApi = HttpApi.make("retry-api").add(
     HttpApiEndpoint.get("plain", "/plain/:id", {
       params: { id: Schema.Int },
       success: Schema.Int,
+    }),
+    HttpApiEndpoint.get("failing", "/failing/:id", {
+      params: { id: Schema.Int },
+      success: Schema.Int,
+      error: Schema.TaggedStruct("ReadFailed", {}),
     })
   )
 );
@@ -135,6 +140,16 @@ const readPlain = async (
     retryDelay: 0,
   });
 
+const readFailing = async (
+  http: ReturnType<typeof makeHttp>,
+  queryClient: QueryClient
+) =>
+  await queryClient.query({
+    ...http.users.failing.queryOptions({ input: { params: { id: 1 } } }),
+    retry: retryExecutionError(),
+    retryDelay: 0,
+  });
+
 const rpcAttempts = async (reply: Reply, checkStatus = false) => {
   const { state, counted } = countedReplies(reply);
 
@@ -194,13 +209,36 @@ const rpcHttpFailure = (status: number) =>
     ),
   });
 
-const gatewayUnavailable: Reply = async () =>
-  await Promise.resolve(
-    new Response("<html><body>503 Service Unavailable</body></html>", {
-      status: HttpStatus.fromLiteral("ServiceUnavailable"),
-      headers: { "content-type": "text/html" },
-    })
-  );
+const gatewayPage =
+  (status: number, contentType = "text/html"): Reply =>
+  async () =>
+    await Promise.resolve(
+      new Response("<html><body>Gateway error</body></html>", {
+        status,
+        headers: { "content-type": contentType },
+      })
+    );
+
+const gatewayUnavailable = gatewayPage(
+  HttpStatus.fromLiteral("ServiceUnavailable")
+);
+
+const lostBody =
+  (status = 200): Reply =>
+  async () =>
+    await Promise.resolve(
+      new Response(
+        new ReadableStream({
+          start: (controller) => {
+            controller.enqueue(new TextEncoder().encode("["));
+          },
+          pull: (controller) => {
+            controller.error(new TypeError("terminated"));
+          },
+        }),
+        { status, headers: { "content-type": "application/json" } }
+      )
+    );
 
 const retriedStatuses = (failure: (status: number) => Error) =>
   Array.from({ length: 400 }, (_, index) => 200 + index).filter((status) =>
@@ -266,6 +304,82 @@ describe("retrying transient transport failures", () => {
         readPlain
       )
     ).resolves.toBe(4);
+  });
+
+  it("retries a connection lost while the HTTP body arrives", async () => {
+    await expect(httpAttempts(lostBody(), readPlain)).resolves.toBe(4);
+  });
+
+  it("does not retry an HTTP body that is not JSON", async () => {
+    await expect(
+      httpAttempts(gatewayPage(200, "application/json"), readPlain)
+    ).resolves.toBe(1);
+  });
+
+  it.each(["text/html", "application/json"])(
+    "retries a %s gateway page on a declared transient status",
+    async (contentType) => {
+      await expect(
+        httpAttempts(
+          gatewayPage(
+            HttpStatus.fromLiteral("InternalServerError"),
+            contentType
+          ),
+          readFailing
+        )
+      ).resolves.toBe(4);
+    }
+  );
+
+  it("does not retry a declared error on a transient status", async () => {
+    await expect(
+      httpAttempts(
+        json(
+          { _tag: "ReadFailed" },
+          HttpStatus.fromLiteral("InternalServerError")
+        ),
+        readFailing
+      )
+    ).resolves.toBe(1);
+  });
+
+  it("does not retry a gateway page on a declared permanent status", async () => {
+    await expect(
+      httpAttempts(gatewayPage(HttpStatus.fromLiteral("NotFound")), readUser)
+    ).resolves.toBe(1);
+  });
+
+  it("returns the status error of a gateway page on a declared status", async () => {
+    const http = makeHttp(gatewayUnavailable);
+
+    const declared = makeHttp(
+      gatewayPage(HttpStatus.fromLiteral("InternalServerError"))
+    );
+
+    const queryClient = new QueryClient();
+
+    try {
+      const failures = await Promise.all(
+        [readPlain(http, queryClient), readFailing(declared, queryClient)].map(
+          async (run) => getDeclaredError(await captureFailure(run))
+        )
+      );
+
+      expect(
+        failures.map(
+          (failure) =>
+            HttpClientError.isHttpClientError(failure) &&
+            failure.response?.status
+        )
+      ).toStrictEqual([503, 500]);
+    } finally {
+      queryClient.clear();
+      await Promise.all([http.dispose(), declared.dispose()]);
+    }
+  });
+
+  it("retries a connection lost while the RPC body arrives", async () => {
+    await expect(rpcAttempts(lostBody())).resolves.toBe(4);
   });
 
   it("does not retry a declared RPC error", async () => {
