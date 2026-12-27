@@ -36,7 +36,7 @@ The server uses `RpcServer.toHttpEffectWebsocket` with the same RPC group and se
 
 The protocol opens a new connection by itself. Requests that were open when the connection broke fail with an `RpcClientError`, and TanStack Query decides whether to start them again. `retryExecutionError()` retries this error up to three times.
 
-TanStack Query counts these retries over the whole life of a stream, also after new values arrive. With the default limit, the fourth lost connection stops the stream with an error. An outage that is longer than the three retries stops it too. For a stream that must stay open, remove the limit:
+TanStack Query counts these retries over the whole life of a stream, also after new values arrive. With the default limit, the fourth lost connection stops the stream with an error. An outage that is longer than the three retries stops it too. For a stream that must stay open, remove the limit. Here `values.watch` stands for a streaming RPC of your contract, and `input` for its payload:
 
 ```ts
 const live = rpc.values.watch.liveOptions({

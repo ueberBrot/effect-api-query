@@ -9,7 +9,7 @@ Create `queryUtils` with the [RPC](/effect-api-query/getting-started/quick-start
 
 ## Reuse options in a Router loader and component
 
-In the route module, load `users.list` with the context's QueryClient and utilities. Register the existing `UsersRoute` component.
+This example needs a `users.list` operation without input that returns an array of users. Add it to the contract of the quick start, or use one of your own operations. In the route module, load it with the context's QueryClient and utilities. Register the existing `UsersRoute` component.
 
 ```tsx
 export const Route = createFileRoute("/users")({

@@ -22,7 +22,7 @@ Pass generated keys to `getQueryData` and `setQueryData` to keep the types. Let 
 
 Write the optimistic value with the generated exact key, such as `rpc.users.get.queryKey({ input: { id } })`. `setQueryData` then checks the value against the cached data type. `setQueriesData` with a filter can match entries with different shapes, so its updater gets `unknown` data.
 
-Two edits of one user can overlap. Give the mutation TanStack's `scope` option with an ID for that user. Mutations with the same `scope.id` send their requests one after another, in the order they started. `onMutate` still runs at once, so each edit shows immediately. A mutation that waits in this queue has not started its request. If you dispose of a Layer-owned tree while edits wait, they fail with `UtilsDisposed`. Wait for them first, as in [switch a Layer-owned tree](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree).
+Two edits can overlap, and edits of different users change the same list. Give the mutation TanStack's `scope` option with one ID for all renames. Mutations with the same `scope.id` send their requests one after another, in the order they started. `onMutate` still runs at once, so each edit shows immediately. Do not use one ID per user: two renames could then settle at the same time, and neither would see itself as the last one. A mutation that waits in this queue has not started its request. If you dispose of a Layer-owned tree while edits wait, they fail with `UtilsDisposed`. Wait for them first, as in [switch a Layer-owned tree](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree).
 
 This recipe updates the detail entry and the list entry of one user. The `users.rename` RPC takes `{ id, name }` and returns the user. Build the options for one user, and pass `{ id, name }` to `mutate`.
 
@@ -33,7 +33,7 @@ const renameUser = (id: number) => {
   const mutationKey = rpc.users.rename.mutationKey();
   const isLastWrite = () => queryClient.isMutating({ mutationKey }) === 1;
   return rpc.users.rename.mutationOptions({
-    scope: { id: `users.rename:${id}` },
+    scope: { id: "users.rename" },
     onMutate: async ({ name }) => {
       await Promise.all([
         queryClient.cancelQueries({ queryKey: userKey }),

@@ -24,7 +24,7 @@ const renameUser = (id: number) => {
   const mutationKey = rpc.users.rename.mutationKey();
   const isLastWrite = () => queryClient.isMutating({ mutationKey }) === 1;
   return rpc.users.rename.mutationOptions({
-    scope: { id: `users.rename:${id}` },
+    scope: { id: "users.rename" },
     onMutate: async ({ name }) => {
       await Promise.all([
         queryClient.cancelQueries({ queryKey: userKey }),

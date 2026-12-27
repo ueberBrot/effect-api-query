@@ -163,7 +163,7 @@ export default async function UserPage({
   readonly params: Promise<{ readonly id: string }>;
 }) {
   const id = Number((await params).id);
-  if (!Number.isInteger(id)) {
+  if (!Number.isSafeInteger(id)) {
     notFound();
   }
   const queryClient = makeQueryClient();

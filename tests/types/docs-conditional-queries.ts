@@ -19,7 +19,8 @@ const user = useQuery(userOptions);
 const draftId = Number(draft);
 
 const draftUserOptions = rpcQuery.users.get.queryOptions({
-  input: Number.isInteger(draftId) && draftId > 0 ? { id: draftId } : skipToken,
+  input:
+    Number.isSafeInteger(draftId) && draftId > 0 ? { id: draftId } : skipToken,
 });
 
 const httpUserOptions = http.users.get.queryOptions({

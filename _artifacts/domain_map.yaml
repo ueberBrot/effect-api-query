@@ -222,7 +222,7 @@ skills:
       - mistake: Restore or refetch between two overlapping optimistic writes
         mechanism: The first settlement replaces the optimistic value of the write that is still pending.
         wrong_pattern: "onSettled: () => queryClient.invalidateQueries({ queryKey })"
-        correct_pattern: Restore and invalidate only when queryClient.isMutating({ mutationKey }) is 1.
+        correct_pattern: Give all writes to the list one scope.id, and restore and invalidate only when queryClient.isMutating({ mutationKey }) is 1.
         source: tests/types/docs-optimistic-writes.ts
         priority: HIGH
         status: active

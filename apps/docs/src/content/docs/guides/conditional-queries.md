@@ -28,7 +28,8 @@ Use the same pattern while the user is still typing. A builder throws when the i
 const draftId = Number(draft);
 
 const draftUserOptions = rpcQuery.users.get.queryOptions({
-  input: Number.isInteger(draftId) && draftId > 0 ? { id: draftId } : skipToken,
+  input:
+    Number.isSafeInteger(draftId) && draftId > 0 ? { id: draftId } : skipToken,
 });
 ```
 
