@@ -91,6 +91,7 @@ export const configureQuery = (
       return {
         ...built,
         queryFn: async (context: QueryFunctionContext) => {
+          void context.signal;
           const policy = resolvePolicy?.(context);
           let original: unknown;
 

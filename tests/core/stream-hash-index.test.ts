@@ -18,7 +18,6 @@ import { expect, vi } from "vite-plus/test";
 
 import { createHttpApiQueryUtils } from "#effect-api-query";
 
-import { captureFailure } from "../fixtures/async";
 import { makeWatchUtils } from "../fixtures/effect-rpc.ts";
 import { makeStubHttpClient } from "../fixtures/http-client";
 import { makeQueryClient } from "../fixtures/query-cache";
@@ -528,9 +527,9 @@ describe.each(defaultHashCases)(
 );
 
 it.effect(
-  "rejects a reentrant foreign-query replacement before executing or resetting its data",
+  "runs a new stream without changing a reentrant foreign-query replacement",
   () =>
-    Effect.gen(function* rejectReentrantReplacement() {
+    Effect.gen(function* keepReentrantReplacement() {
       let executions = 0;
 
       const rpc = yield* makeWatchUtils(() => {
@@ -569,13 +568,12 @@ it.effect(
         const replacement = cache.get("foreign-constant");
         const state = { ...replacement?.state };
 
-        const error = yield* Effect.promise(
-          async () =>
-            await captureFailure(queryClient.query(rpc.watch.liveOptions()))
-        );
-
-        expect(error).toMatchObject({ code: "UnsupportedQueryHash" });
-        expect(executions).toBe(1);
+        expect(
+          yield* Effect.promise(
+            async () => await queryClient.query(rpc.watch.liveOptions())
+          )
+        ).toBe(1);
+        expect(executions).toBe(2);
         expect(cache.get("foreign-constant")).toBe(replacement);
         expect(replacement?.state).toStrictEqual(state);
         expect(replacement?.state).toMatchObject({
@@ -591,64 +589,7 @@ it.effect(
 );
 
 it.effect(
-  "places a reentrant replacement after an already cached live query",
-  () =>
-    Effect.gen(function* preserveReplacementOrder() {
-      let executions = 0;
-
-      const rpc = yield* makeWatchUtils(() => {
-        executions += 1;
-
-        return Stream.succeed(1);
-      }, ["replacement-order"]);
-
-      const queryClient = new QueryClient({
-        defaultOptions: { queries: { retry: false } },
-      });
-
-      const cache = queryClient.getQueryCache();
-      queryClient.setQueryDefaults(["foreign"], {
-        queryKeyHashFn: () => "foreign-constant",
-      });
-
-      const unsubscribe = cache.subscribe((event) => {
-        if (
-          event.type === "removed" &&
-          event.query.queryHash === "foreign-constant"
-        ) {
-          queryClient.setQueryData(["foreign"], "replacement");
-        }
-      });
-
-      try {
-        yield* Effect.promise(
-          async () =>
-            await queryClient.query(
-              rpc.watch.streamedOptions({ maxChunks: "unbounded" })
-            )
-        );
-        queryClient.setQueryData(["foreign"], "original");
-        queryClient.setQueryData(rpc.watch.liveKey(), 0);
-        queryClient.removeQueries({ queryKey: ["foreign"] });
-        const replacement = cache.get("foreign-constant");
-        const state = { ...replacement?.state };
-        expect(
-          yield* Effect.promise(
-            async () => await queryClient.query(rpc.watch.liveOptions())
-          )
-        ).toBe(1);
-        expect(executions).toBe(2);
-        expect(replacement?.state).toStrictEqual(state);
-        expect(queryClient.getQueryData(rpc.watch.liveKey())).toBe(1);
-      } finally {
-        unsubscribe();
-        queryClient.clear();
-      }
-    })
-);
-
-it.effect(
-  "releases an empty cache index and rebuilds collision guards for the next execution",
+  "releases an empty cache index and rebuilds it for the next execution",
   () =>
     Effect.gen(function* rebuildCacheIndex() {
       let executions = 0;
@@ -685,26 +626,19 @@ it.effect(
         const foreign = cache.get("foreign-constant");
         const state = { ...foreign?.state };
 
-        const error = yield* Effect.promise(
-          async () =>
-            await captureFailure(queryClient.query(rpc.watch.liveOptions()))
-        );
-
-        expect(error).toMatchObject({ code: "UnsupportedQueryHash" });
-        expect({
-          executions,
-          foreign: foreign?.state,
-        }).toStrictEqual({
-          executions: 1,
-          foreign: state,
-        });
-        queryClient.removeQueries({ queryKey: ["foreign"] });
         expect({
           data: yield* Effect.promise(
             async () => await queryClient.query(rpc.watch.liveOptions())
           ),
           executions,
-        }).toStrictEqual({ data: 1, executions: 2 });
+          foreign: foreign?.state,
+          listening: cache.hasListeners(),
+        }).toStrictEqual({
+          data: 1,
+          executions: 2,
+          foreign: state,
+          listening: true,
+        });
       } finally {
         queryClient.clear();
         expect(cache.hasListeners()).toBe(false);
@@ -712,54 +646,43 @@ it.effect(
     })
 );
 
-it.effect(
-  "updates the hash index as unrelated constant-hash queries move before and after a stream",
-  () =>
-    Effect.gen(function* trackCollisionOrder() {
+describe.each([
+  { hasher: "constant", hash: () => "me" },
+  {
+    hasher: "throwing",
+    hash: ([, input]: QueryKey) => {
+      if (!Predicate.isObject(input)) {
+        throw new TypeError("Foreign keys require an input");
+      }
+
+      return "me";
+    },
+  },
+])("an unrelated query with a $hasher hasher", ({ hash }) => {
+  it.effect("does not stop a new stream", () =>
+    Effect.gen(function* ignoreForeignHashers() {
       const rpc = yield* makeWatchUtils(
         () => Stream.succeed(1),
-        ["indexed-collisions"]
+        ["foreign-first"]
       );
-
-      const options = rpc.watch.streamedOptions({ maxChunks: "unbounded" });
 
       const queryClient = yield* makeQueryClient({
         defaultOptions: { queries: { retry: false } },
       });
 
-      queryClient.setQueryDefaults(["foreign"], {
-        queryKeyHashFn: () => "unrelated-constant",
-      });
+      queryClient.setQueryDefaults(["account"], { queryKeyHashFn: hash });
+      queryClient.setQueryData(["account", { id: 1 }], "untouched");
       expect(
-        yield* Effect.promise(async () => await queryClient.query(options))
-      ).toStrictEqual([1]);
-      queryClient.setQueryData(["foreign"], "untouched");
-      expect(
-        yield* Effect.promise(async () => await queryClient.query(options))
-      ).toStrictEqual([1]);
-
-      const current = queryClient
-        .getQueryCache()
-        .get(hashKey(options.queryKey));
-
-      if (current !== undefined) {
-        queryClient.getQueryCache().remove(current);
-      }
-
-      const error = yield* Effect.promise(
-        async () => await captureFailure(queryClient.query(options))
+        yield* Effect.promise(
+          async () => await queryClient.query(rpc.watch.liveOptions())
+        )
+      ).toBe(1);
+      expect(queryClient.getQueryData(["account", { id: 1 }])).toBe(
+        "untouched"
       );
-
-      expect(error).toMatchObject({ code: "UnsupportedQueryHash" });
-      expect(
-        queryClient.getQueryCache().get("unrelated-constant")?.state.data
-      ).toBe("untouched");
-      queryClient.removeQueries({ queryKey: ["foreign"] });
-      expect(
-        yield* Effect.promise(async () => await queryClient.query(options))
-      ).toStrictEqual([1]);
     })
-);
+  );
+});
 
 it.effect(
   "does not enumerate the cache again after indexing stream hash conflicts",
