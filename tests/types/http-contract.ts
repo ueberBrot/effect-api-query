@@ -286,25 +286,31 @@ utils["user.accounts"]["get.user"].queryOptions({
   // @ts-expect-error Decoded request types do not materialize constructor defaults.
   input: { ...input, query: {} },
 });
-// @ts-expect-error Params use decoded numbers.
-utils["user.accounts"]["get.user"].queryKey({ ...input, params: { id: "1" } });
 utils["user.accounts"]["get.user"].queryKey({
-  ...input,
-  // @ts-expect-error Literal headers remain constrained.
-  headers: { "x-version": "v2" },
+  // @ts-expect-error Params use decoded numbers.
+  input: { ...input, params: { id: "1" } },
 });
 utils["user.accounts"]["get.user"].queryKey({
+  // @ts-expect-error Literal headers remain constrained.
+  input: { ...input, headers: { "x-version": "v2" } },
+});
+const requestWithResponseMode = {
   ...input,
-  // @ts-expect-error Response modes remain owned by the adapter, including predeclared objects.
   responseMode: "response-only" as const,
+};
+utils["user.accounts"]["get.user"].queryKey({
+  // @ts-expect-error Response modes remain owned by the adapter, including predeclared objects.
+  input: requestWithResponseMode,
 });
 declare const genericMode: HttpApiClient.Client.ResponseMode;
 const genericRequest = { ...input, responseMode: genericMode };
 // @ts-expect-error A generic response-mode union cannot enter generated query data.
 utils["user.accounts"]["get.user"].queryOptions({ input: genericRequest });
 const requestWithSseOptions = { ...input, sseOptions: {} };
-// @ts-expect-error SSE response controls are refused, including predeclared request objects.
-utils["user.accounts"]["get.user"].queryKey(requestWithSseOptions);
+utils["user.accounts"]["get.user"].queryKey({
+  // @ts-expect-error SSE response controls are refused, including predeclared request objects.
+  input: requestWithSseOptions,
+});
 utils["user.accounts"]["get.user"].queryOptions({
   // @ts-expect-error Buffered query inputs cannot configure SSE decoding.
   input: requestWithSseOptions,
@@ -1774,9 +1780,9 @@ true satisfies Assert<
 // @ts-expect-error A conditional request cannot guarantee suspense execution.
 useSuspenseQuery(conditional);
 // @ts-expect-error Key builders require concrete requests.
-getUser.queryKey(skipToken);
+getUser.queryKey({ input: skipToken });
 // @ts-expect-error Infinite key builders require concrete requests.
-getUser.infiniteKey(skipToken);
+getUser.infiniteKey({ input: skipToken });
 // @ts-expect-error Mutation builders reject the skip sentinel.
 getUser.mutationOptions(skipToken);
 // @ts-expect-error Mutation variables require concrete requests.
