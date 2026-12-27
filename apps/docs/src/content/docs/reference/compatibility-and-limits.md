@@ -36,6 +36,17 @@ This site documents the package version shown in the header. Before 1.0, breakin
 | Mutation cancellation | Explicit application command | Explicit application operation |
 | Keys and failures | `rpc` namespace, dotted paths, full Cause | `http` namespace, literal paths, full Cause and declaration identity |
 
+If your project emits declarations (`declaration` or `composite`), you can export trees, branches, leaves, and functions that return generated options. An exported tree with a configured `maxChunks` needs an annotation:
+
+```ts
+const policy = { streamed: { maxChunks: 100 } } as const;
+
+export const app: ConfiguredUtils<typeof rpc, typeof policy> = configureUtils(
+  rpc,
+  policy
+);
+```
+
 Your application owns the transport Layer or ready client, providers, middleware, serialization, cache updates, and disposal. Pass the generated options to a QueryClient or your framework Query wrapper.
 
 For direct unary or buffered execution outside the cache, use `call` or `effect` on the leaf.
