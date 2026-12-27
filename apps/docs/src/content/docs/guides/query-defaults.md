@@ -290,9 +290,10 @@ export const applicationQueries = (
           }),
           user
         );
-        await queryClient.invalidateQueries({
-          queryKey: base.users.list.key(),
-        });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: base.users.list.key() }),
+          queryClient.invalidateQueries({ queryKey: base.users.page.key() }),
+        ]);
       },
     },
   });
@@ -319,4 +320,4 @@ export const applicationQueries = (
 };
 ```
 
-Call `applicationQueries` once per owner. Pass `selectedUser(id)`, `pages`, and `createUser` to their native hooks. Rebuild options when input changes. The shared mutation callback seeds the exact read and marks the list stale before the local notification. The call site keeps its typed `onMutate` result.
+Call `applicationQueries` once per owner. Pass `selectedUser(id)`, `pages`, and `createUser` to their native hooks. Rebuild options when input changes. The shared mutation callback seeds the exact read and marks the list and pages stale before the local notification. The call site keeps its typed `onMutate` result.

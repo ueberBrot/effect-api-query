@@ -44,9 +44,10 @@ export const applicationQueries = (
           }),
           user
         );
-        await queryClient.invalidateQueries({
-          queryKey: base.users.list.key(),
-        });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: base.users.list.key() }),
+          queryClient.invalidateQueries({ queryKey: base.users.page.key() }),
+        ]);
       },
     },
   });
