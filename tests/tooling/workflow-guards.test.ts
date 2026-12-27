@@ -25,6 +25,11 @@ const script = path.resolve(
   "../../scripts/check-workflow.mts"
 );
 
+const stopHook = path.resolve(
+  import.meta.dirname,
+  "../../.agents/hooks/check-changes.sh"
+);
+
 const destination = "owner/repo";
 const topic = "feature/topic";
 
@@ -203,6 +208,37 @@ describe("repository workflow guards", () => {
       expect(existsSync(path.join(cwd, ".git/checks"))).toBe(false);
     });
   });
+
+  it.each([
+    { step: "check", content: "clean" },
+    { step: "fix", content: "unformatted" },
+  ])(
+    "checks an edit made during the $step of the previous turn",
+    ({ content }) => {
+      withRepository((cwd) => {
+        write(cwd, "app.ts", content);
+        write(
+          cwd,
+          ".git/bin/vp",
+          `#!/bin/sh
+case "$(cat app.ts) $*" in
+  "broken "* | "unformatted run check") exit 1 ;;
+esac
+printf broken > app.ts
+`
+        );
+
+        const stop = () =>
+          spawnSync("sh", [stopHook], {
+            cwd,
+            input: "{}",
+            env: fixtureCommandEnvironment(cwd),
+          }).status;
+
+        expect([stop(), stop()]).toStrictEqual([0, 2]);
+      });
+    }
+  );
 
   it("allows maintained docs and the three Intent records", () => {
     withRepository((cwd) => {
