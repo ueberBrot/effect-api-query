@@ -76,6 +76,7 @@ const getPartKeyEncoding = (
 interface EndpointRedactedNames {
   readonly query: readonly (string | RegExp)[];
   readonly headers: readonly (string | RegExp)[];
+  readonly params: readonly RegExp[];
 }
 
 interface RequestNormalizationOptions {
@@ -92,6 +93,7 @@ const collectRedactedNames = (
 ): EndpointRedactedNames => {
   const query: (string | RegExp)[] = [];
   const headers: (string | RegExp)[] = [];
+  const params: RegExp[] = [];
 
   for (const annotations of annotationContexts) {
     const options = Context.getOrUndefined(annotations, HttpApi.RedactedNames);
@@ -111,9 +113,13 @@ const collectRedactedNames = (
     if (options.headers !== undefined) {
       headers.push(...options.headers);
     }
+
+    for (const name of options.params ?? []) {
+      params.push(new RegExp(`^${EffectRegExp.escape(name)}$`, "u"));
+    }
   }
 
-  return { query, headers };
+  return { query, headers, params };
 };
 
 const mergeRedactionAnalysis = (
@@ -288,6 +294,7 @@ const requestKeyEncoding = (
   };
 
   const redactedAnalysis = mergeRedactionAnalysis(
+    inspectSchemaRedaction(fields.params, redactedNames.params, false),
     inspectSchemaRedaction(fields.headers, redactedNames.headers, false),
     inspectSchemaRedaction(fields.query, redactedNames.query, true),
     redactPayloadAsQuery

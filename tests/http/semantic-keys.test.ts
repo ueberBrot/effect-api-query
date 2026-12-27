@@ -922,6 +922,34 @@ describe("HTTP semantic keys", () => {
         )
       );
 
+    const paramsRedacted = HttpApi.make("params-redacted").add(
+      HttpApiGroup.make("g").add(
+        HttpApiEndpoint.get("read", "/invites/:token", {
+          params: { token: Schema.String },
+        }).annotate(HttpApi.RedactedNames, { params: ["token"] })
+      )
+    );
+
+    const otherParamsRedacted = HttpApi.make("other-params-redacted").add(
+      HttpApiGroup.make("g").add(
+        HttpApiEndpoint.get("read", "/invites/:tokenId", {
+          params: { tokenId: Schema.String },
+        }).annotate(HttpApi.RedactedNames, { params: ["token"] })
+      )
+    );
+
+    expectMissingEncoder(() => {
+      createHttpApiQueryUtils(paramsRedacted, {
+        client: Effect.runSync(makeUnusedHttpClient(paramsRedacted)),
+        keyPrefix: ["test"],
+      });
+    });
+    expect(() => {
+      createHttpApiQueryUtils(otherParamsRedacted, {
+        client: Effect.runSync(makeUnusedHttpClient(otherParamsRedacted)),
+        keyPrefix: ["test"],
+      });
+    }).not.toThrow();
     expectMissingEncoder(() => {
       createHttpApiQueryUtils(apiHeaderOnly, {
         client: Effect.runSync(makeUnusedHttpClient(apiHeaderOnly)),
