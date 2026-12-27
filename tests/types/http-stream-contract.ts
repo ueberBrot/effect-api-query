@@ -185,6 +185,7 @@ true satisfies Assert<
     | "streamedOptions"
     | "liveKey"
     | "liveOptions"
+    | "toStream"
   >
 >;
 const queryClient = new QueryClient();

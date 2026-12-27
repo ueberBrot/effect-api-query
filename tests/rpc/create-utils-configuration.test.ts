@@ -43,6 +43,7 @@ const invalidSegments = [
   "queryOptions",
   "streamedKey",
   "streamedOptions",
+  "toStream",
 ];
 
 const Segment = Schema.Literals(["users", "read", "Key", "toString"]);

@@ -1,11 +1,12 @@
+import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
 import { recoverStream } from "@ueberbrot/effect-api-query/advanced";
 import type {
   RecoverStreamOptions,
   StreamConnectionState,
 } from "@ueberbrot/effect-api-query/advanced";
-import { Context, Effect, Schema, Stream } from "effect";
+import { Context, Effect, type Layer, Schema, Stream } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
-import type { RpcClient } from "effect/rpc";
+import type { RpcClient, RpcClientError } from "effect/rpc";
 
 class RecoveryService extends Context.Service<
   RecoveryService,
@@ -62,14 +63,19 @@ const group = RpcGroup.make(
     stream: true,
   })
 );
-declare const client: RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>>;
+declare const protocol: Layer.Layer<RpcClient.Protocol>;
+const rpc = createRpcQueryUtils(group, { layer: protocol });
 const delivery = recoverStream({
-  connect: (after) => client("events.watch", { feed: "news", after }),
+  connect: (after) =>
+    rpc.events.watch.toStream({ input: { feed: "news", after } }),
   cursor: (event) => event.cursor,
   retryDelay: (_cause, attempt) =>
     attempt <= 3 ? Math.min(250 * 2 ** (attempt - 1), 5_000) : undefined,
 });
-const nativeDelivery = delivery satisfies Stream.Stream<Event>;
+const nativeDelivery = delivery satisfies Stream.Stream<
+  Event,
+  RpcClientError.RpcClientError
+>;
 
 class GapService extends Context.Service<GapService, {}>()("GapService") {}
 class RefreshService extends Context.Service<RefreshService, {}>()(

@@ -537,7 +537,16 @@ export type EndpointLeaf<
             HttpOperationTypes<Endpoint, Key, Parts[0], Parts[1]>,
             LeafEffect<Endpoint, Parts, Source>
           >
-      : StreamLeaf<HttpStreamOperationTypes<Endpoint, Key, Parts[0]>>
+      : StreamLeaf<
+          HttpStreamOperationTypes<Endpoint, Key, Parts[0]>,
+          Stream.Stream<
+            StreamChunk<Success<Endpoint>>,
+            Parts[0] | StreamFailure<Success<Endpoint>>,
+            Source extends "layer"
+              ? never
+              : Parts[2] | StreamServices<Success<Endpoint>>
+          >
+        >
     : never;
 
 export type HttpGroupPaths<Group extends HttpApiGroup.Constraint> = Supported<

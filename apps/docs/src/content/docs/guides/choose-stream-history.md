@@ -78,7 +78,7 @@ const consumption = Stream.runForEach(Stream.make(1, 2, 3), (event) =>
 ).pipe(Effect.onExit((exit) => Effect.log(exit._tag)));
 ```
 
-Pass a decoded stream from your ready client and run the returned Effect inside your app's Scope. It waits for each handler before the next event, and a failed handler stops it. `Effect.onExit` runs after stream cleanup. Interrupt the Effect before disposal. Use [recovery](/effect-api-query/guides/reconnect-streams/) for replay. In a query owner, use [`runQueryEvents`](/effect-api-query/guides/scoped-event-cache/).
+Pass the stream from an operation's `toStream()` and run the returned Effect inside your app's Scope. It waits for each handler before the next event, and a failed handler stops it. `Effect.onExit` runs after stream cleanup. Interrupt the Effect before disposal. Use [recovery](/effect-api-query/guides/reconnect-streams/) for replay. In a query owner, use [`runQueryEvents`](/effect-api-query/guides/scoped-event-cache/).
 
 ## Coalesce complete live snapshots
 

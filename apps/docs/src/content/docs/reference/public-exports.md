@@ -25,7 +25,7 @@ Import these values and types from `@ueberbrot/effect-api-query`.
 | `CreateHttpApiQueryUtilsLayerOptions`, `HttpApiLayerClientOptions` | Option types for the HTTP Layer form. |
 | `CreateRpcQueryUtilsOptions` | Option type for the RPC factory. |
 | `RpcQueryUtils` | Generated utility-tree type. |
-| `RpcServiceSource` | Tells `RpcQueryUtils` and `HttpApiQueryUtils` who provides the services of `effect()`: `"client"` (the caller) or `"layer"` (the tree). |
+| `RpcServiceSource` | Tells `RpcQueryUtils` and `HttpApiQueryUtils` who provides the services of `effect()` and `toStream()`: `"client"` (the caller) or `"layer"` (the tree). |
 | `ReadyRpcClient` | Tag-keyed or flat RPC client accepted by the ready-client form. |
 | `UnaryRpcOptions`, `StreamingRpcOptions` | Request-local RPC options for unary and streaming leaves. |
 | `HttpApiQueryUtils`, `CreateHttpApiQueryUtilsOptions`, `HttpApiKeyEncoder` | HTTP utility-tree type, ready-client option type, and HTTP key-encoder type. |

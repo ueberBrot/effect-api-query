@@ -328,6 +328,18 @@ const createInfiniteBuilders = (
   return { infiniteKey, infiniteOptions };
 };
 
+const directPreparer =
+  (description: OperationDescription, owner: InputOwner | undefined) =>
+  (argument: RuntimeOptions = {}) => {
+    const options = { ...argument };
+    const prepared = readPreparedInput(owner, options["input"]);
+
+    return {
+      input: prepared === undefined ? options["input"] : prepared.input,
+      requestOptions: description.takeOptions(options),
+    };
+  };
+
 const createBufferedBuilders = (
   description: UnaryOperation | MutationOperation,
   operationKey: readonly JsonValue[],
@@ -337,15 +349,7 @@ const createBufferedBuilders = (
 ) => {
   const mutationKey = viewKey(operationKey, "mutation");
 
-  const prepareDirect = (argument: RuntimeOptions = {}) => {
-    const options = { ...argument };
-    const prepared = readPreparedInput(owner, options["input"]);
-
-    return {
-      input: prepared === undefined ? options["input"] : prepared.input,
-      requestOptions: description.takeOptions(options),
-    };
-  };
+  const prepareDirect = directPreparer(description, owner);
 
   const call = async (
     argument?: RuntimeOptions & { readonly signal?: AbortSignal }
@@ -515,6 +519,7 @@ const createStreamingBuilders = (
 
   const live = createView("live");
   const streamed = createView("streamed");
+  const prepareDirect = directPreparer(description, owner);
 
   return {
     queryFilter: createLeafFilter(description, operationKey, owner, settings),
@@ -522,6 +527,13 @@ const createStreamingBuilders = (
     liveOptions: live.options,
     streamedKey: streamed.key,
     streamedOptions: streamed.options,
+    toStream: (argument?: RuntimeOptions) => {
+      const { input, requestOptions } = prepareDirect(argument);
+
+      return description
+        .stream(argument?.["sseOptions"])
+        .open(input, requestOptions);
+    },
   };
 };
 

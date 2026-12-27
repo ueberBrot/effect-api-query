@@ -7,6 +7,8 @@ import * as Result from "effect/Result";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
+import { hasConfigError } from "./declared-error";
+
 /** Local delivery state; it does not acknowledge server-side persistence or cleanup. */
 export type StreamConnectionState<E, C = number> =
   | {
@@ -43,7 +45,10 @@ export interface StreamCursorPolicy<C> {
 export interface RecoveryHooks<A, E, R, C, EG, RG, EF, RF, RS> {
   readonly connect: (cursor: C) => Stream.Stream<A, E, R>;
   readonly cursor: (value: A) => C;
-  /** One-based retry count since the last accepted event. Undefined preserves the Cause. */
+  /**
+   * One-based retry count since the last accepted event. Undefined preserves the Cause. An
+   * interruption or a configuration error, such as a disposed tree, always ends the stream.
+   */
   readonly retryDelay: (
     cause: Cause.Cause<E | EG | EF>,
     attempt: number
@@ -176,7 +181,7 @@ const recoverWithPolicy = <A, E, R, C, EG, RG, EF, RF, RS>(
 
               const { failure } = completion;
 
-              if (Cause.hasInterrupts(failure)) {
+              if (Cause.hasInterrupts(failure) || hasConfigError(failure)) {
                 return Effect.failCause(failure);
               }
 

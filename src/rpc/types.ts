@@ -169,6 +169,21 @@ export type RpcLeafEffect<
     : never
   : RpcClient.RpcClient.Result<R, ClientError, false, false>;
 
+export type RpcLeafStream<
+  R extends Rpc.Any,
+  ClientError,
+  Source extends ServiceSource,
+> = Source extends "layer"
+  ? RpcClient.RpcClient.Result<
+      R,
+      ClientError,
+      false,
+      false
+    > extends Stream.Stream<infer A, infer E, infer _Services>
+    ? Stream.Stream<A, E>
+    : never
+  : RpcClient.RpcClient.Result<R, ClientError, false, false>;
+
 export interface RpcOperationTypes<
   R extends Rpc.Any,
   Prefix extends readonly JsonValue[],
@@ -241,7 +256,10 @@ export type PathTree<
               RpcOperationTypes<R, Prefix, ClientError>,
               RpcLeafEffect<R, ClientError, Source>
             >
-          : StreamLeaf<RpcStreamOperationTypes<R, Prefix, ClientError>>
+          : StreamLeaf<
+              RpcStreamOperationTypes<R, Prefix, ClientError>,
+              RpcLeafStream<R, ClientError, Source>
+            >
         : never
       : {
           readonly [utilityPaths]?: PathsFromTags<Descendants["path"]>;
