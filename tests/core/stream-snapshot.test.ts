@@ -43,14 +43,21 @@ const changeHashing = (queryClient: QueryClient, prefix: QueryKey) => {
 const refetchAfterEmptySnapshot = (trigger: "callback" | "subscriber") =>
   Effect.gen(function* refetchesEmptyStream() {
     let runs = 0;
+    const settled = gate();
 
     const rpc = yield* makeWatchUtils(
       () =>
         Stream.unwrap(
-          Effect.sync(() => {
+          Effect.promise(async () => {
             runs += 1;
 
-            return runs === 1 ? Stream.empty : Stream.make(runs);
+            if (runs === 1) {
+              return Stream.empty;
+            }
+
+            await settled.promise;
+
+            return Stream.make(runs);
           })
         ),
       ["refetched-empty-snapshot", trigger]
@@ -79,6 +86,7 @@ const refetchAfterEmptySnapshot = (trigger: "callback" | "subscriber") =>
 
     return yield* Effect.promise(async () => {
       await fetchStreamSnapshot(queryClient, options);
+      settled.open();
       await refetched;
 
       return queryClient.getQueryState(options.queryKey);

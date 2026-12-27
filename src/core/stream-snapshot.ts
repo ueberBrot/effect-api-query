@@ -171,6 +171,15 @@ export const fetchStreamSnapshot = async <
   }, timeoutMs);
 
   const capture: typeof options.queryFn = async (context) => {
+    const startsAfterCapture =
+      executionSignal !== undefined &&
+      executionSignal !== context.signal &&
+      !executionSignal.aborted;
+
+    if (startsAfterCapture) {
+      return await options.queryFn(context);
+    }
+
     const execution = execute(context);
     executions.push(execution);
 
