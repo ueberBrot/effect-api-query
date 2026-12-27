@@ -28,10 +28,6 @@ catalog:
   vite-plus: 1.8.0
   vitest: 5.1.1
 
-catalogs:
-  docs:
-    typescript: 6.0.3
-
 minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false

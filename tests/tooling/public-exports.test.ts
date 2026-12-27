@@ -1,3 +1,4 @@
+import { ok } from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -13,55 +14,26 @@ const referenceDirectory = path.join(
 
 const entryPoints = ["src/index.ts", "src/advanced.ts", "src/react/index.tsx"];
 
-const isExported = (node: ts.Node) =>
-  ts.canHaveModifiers(node) &&
-  (ts.getModifiers(node) ?? []).some(
-    (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword
-  );
+const program = ts.createProgram(
+  entryPoints.map((entryPoint) => path.join(root, entryPoint)),
+  { noLib: true, types: [] }
+);
 
-const exportedNames = (entryPoint: string) => {
-  const source = ts.createSourceFile(
-    entryPoint,
-    readFileSync(path.join(root, entryPoint), "utf-8"),
-    ts.ScriptTarget.Latest,
-    false,
-    entryPoint.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-  );
+const checker = program.getTypeChecker();
 
-  return source.statements.flatMap((statement) => {
-    if (ts.isExportDeclaration(statement)) {
-      const clause = statement.exportClause;
+const readModule = (entryPoint: string) => {
+  const source = program.getSourceFile(path.join(root, entryPoint));
+  ok(source);
+  const module = checker.getSymbolAtLocation(source);
+  ok(module);
 
-      if (clause === undefined || !ts.isNamedExports(clause)) {
-        throw new TypeError(`${entryPoint} must name its re-exports`);
-      }
-
-      return clause.elements.map((element) => element.name.text);
-    }
-
-    if (!isExported(statement)) {
-      return [];
-    }
-
-    if (ts.isVariableStatement(statement)) {
-      return statement.declarationList.declarations.flatMap((declaration) =>
-        ts.isIdentifier(declaration.name) ? [declaration.name.text] : []
-      );
-    }
-
-    if (
-      (ts.isFunctionDeclaration(statement) ||
-        ts.isClassDeclaration(statement) ||
-        ts.isInterfaceDeclaration(statement) ||
-        ts.isTypeAliasDeclaration(statement)) &&
-      statement.name !== undefined
-    ) {
-      return [statement.name.text];
-    }
-
-    return [];
-  });
+  return module;
 };
+
+const exportedNames = (entryPoint: string) =>
+  checker
+    .getExportsOfModule(readModule(entryPoint))
+    .map((symbol) => symbol.name);
 
 const documentedNames = () =>
   new Set(
@@ -78,6 +50,12 @@ const documentedNames = () =>
   );
 
 describe("public export reference", () => {
+  it.each(entryPoints)("lists the re-exports of %s by name", (entryPoint) => {
+    expect(
+      readModule(entryPoint).exports?.has(ts.InternalSymbolName.ExportStar)
+    ).toBe(false);
+  });
+
   it("names every export of each entry point in the reference pages", () => {
     const documented = documentedNames();
 

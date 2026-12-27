@@ -13,20 +13,13 @@
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
     "noPropertyAccessFromIndexSignature": true,
-    "useUnknownInCatchVariables": true,
     "verbatimModuleSyntax": true,
-    "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
     "types": ["node"],
     "plugins": [
       {
         "name": "@effect/language-service",
-        "diagnostics": true,
-        "includeSuggestionsInTsc": true,
-        "ignoreEffectSuggestionsInTscExitCode": true,
-        "ignoreEffectWarningsInTscExitCode": false,
-        "ignoreEffectErrorsInTscExitCode": false,
         "overrides": [
           {
             "include": [

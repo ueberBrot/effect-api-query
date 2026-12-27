@@ -5,14 +5,11 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-
-import { parseAllDocuments } from "yaml";
 
 import sharedManifest from "../examples/shared/package.json" with { type: "json" };
 import manifest from "../package.json" with { type: "json" };
@@ -138,26 +135,6 @@ withArtifactDirectory(
         });
       }
 
-      installDependencies(consumer);
-      const lockfilePath = path.join(consumer, "pnpm-lock.yaml");
-      const lockfiles = parseAllDocuments(readFileSync(lockfilePath, "utf-8"));
-
-      for (const application of ["vite-react", "tanstack-start"]) {
-        for (const lockfile of lockfiles) {
-          lockfile.deleteIn(["importers", `examples/${application}`]);
-        }
-
-        rmSync(path.join(consumer, "examples", application, "package.json"));
-        rmSync(path.join(consumer, "examples", application, "node_modules"), {
-          recursive: true,
-          force: true,
-        });
-      }
-
-      writeFileSync(
-        lockfilePath,
-        lockfiles.map((lockfile) => lockfile.toString()).join("")
-      );
       writeFileSync(
         path.join(consumer, "package.json"),
         JSON.stringify({

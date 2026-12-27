@@ -421,7 +421,7 @@ printf broken > app.ts
           .split("\n")
           .filter(Boolean)
       ).toStrictEqual([
-        "test -- tests/tooling/skills-maintenance.test.ts tests/tooling/workflow-guards.test.ts",
+        "test -- tests/tooling/skills-maintenance.test.ts tests/tooling/version-packages.test.ts tests/tooling/workflow-guards.test.ts",
         "run effect-compatibility",
       ]);
     });

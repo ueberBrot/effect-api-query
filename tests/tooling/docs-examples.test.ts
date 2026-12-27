@@ -3,8 +3,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import ts from "typescript-5.9";
 import { describe, expect, it } from "vite-plus/test";
 
-import { decodeUtf8 } from "../fixtures/decode-utf8.ts";
-
 const syntaxNodes = (
   source: string,
   kind: ts.ScriptKind
@@ -238,7 +236,7 @@ describe("documentation excerpts", () => {
       .filter((file) => file.endsWith(".md"))
       .filter(
         (file) =>
-          typeScriptExcerpts(decodeUtf8(readFileSync(new URL(file, docsRoot))))
+          typeScriptExcerpts(readFileSync(new URL(file, docsRoot), "utf-8"))
             .length > 0
       )
       .map((file) => file.slice(0, -".md".length).replaceAll("\\", "/"));
@@ -257,12 +255,11 @@ describe("documentation excerpts", () => {
   it.each(verifiedPages)(
     "%s matches its compiler fixtures",
     (page, fixtures) => {
-      const markdown = decodeUtf8(
-        readFileSync(
-          page === "README.md"
-            ? new URL("../../README.md", import.meta.url)
-            : new URL(`${page}.md`, docsRoot)
-        )
+      const markdown = readFileSync(
+        page === "README.md"
+          ? new URL("../../README.md", import.meta.url)
+          : new URL(`${page}.md`, docsRoot),
+        "utf-8"
       );
 
       const samples = typeScriptExcerpts(markdown);
@@ -276,8 +273,9 @@ describe("documentation excerpts", () => {
           ? fixture
           : `${fixture}.ts`;
 
-        const source = decodeUtf8(
-          readFileSync(new URL(`../../${fixturePath}`, import.meta.url))
+        const source = readFileSync(
+          new URL(`../../${fixturePath}`, import.meta.url),
+          "utf-8"
         );
 
         return syntaxNodes(

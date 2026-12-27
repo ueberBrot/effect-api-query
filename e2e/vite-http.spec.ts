@@ -248,6 +248,7 @@ test.describe("Vite React HTTP API example", () => {
     { tag: everyBrowser },
     async ({ page }) => {
       const http = page.getByRole("region", { name: "HTTP API example" });
+      await expect(page.getByText("4 updates retained")).toBeVisible();
       let httpSettled = false;
 
       const observeCompletion = (completed: Request) => {

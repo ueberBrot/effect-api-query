@@ -8,16 +8,12 @@ import type {
   SourceComment,
 } from "../../scripts/oxlint-no-comments.mts";
 
-const makeComment = (
-  type: "Line" | "Block",
-  value: string,
-  line = 1
-): SourceComment => ({
+const makeComment = (type: "Line" | "Block", value: string): SourceComment => ({
   type,
   value,
   loc: {
-    start: { line, column: 0 },
-    end: { line, column: value.length + 2 },
+    start: { line: 1, column: 0 },
+    end: { line: 1, column: value.length + 2 },
   },
 });
 

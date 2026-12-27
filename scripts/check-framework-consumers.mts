@@ -1,13 +1,8 @@
 import { ok } from "node:assert/strict";
-import {
-  cpSync,
-  existsSync,
-  readdirSync,
-  realpathSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, existsSync, readdirSync, realpathSync } from "node:fs";
 import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 
 import manifest from "../package.json" with { type: "json" };
 import {
@@ -21,25 +16,16 @@ import {
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const fixtures = nodePath.join(root, "tests/framework-consumers");
-const frameworks = ["vue", "solid", "svelte", "angular"];
-const args = process.argv.slice(2).filter((arg) => arg !== "--");
-const keep = args.includes("--keep");
-const selected = args.filter((arg) => arg !== "--keep");
 
-ok(
-  selected.every((framework) => frameworks.includes(framework)),
-  `Expected framework names (${frameworks.join(", ")}) or --keep.`
-);
+const { values } = parseArgs({
+  args: process.argv.slice(2).filter((arg) => arg !== "--"),
+  options: { keep: { default: false, type: "boolean" } },
+});
 
 withArtifactDirectory(
   "framework-consumers",
-  { keep, label: "Framework consumer directory" },
+  { keep: values.keep, label: "Framework consumer directory" },
   (directory) => {
-    const project = nodePath.join(
-      directory,
-      selected.length > 0 ? "tsconfig.selected.json" : "tsconfig.json"
-    );
-
     for (const entry of readdirSync(fixtures)) {
       if (entry !== "node_modules") {
         cpSync(
@@ -48,25 +34,6 @@ withArtifactDirectory(
           { recursive: true }
         );
       }
-    }
-
-    if (selected.length > 0) {
-      writeFileSync(
-        project,
-        JSON.stringify(
-          {
-            extends: "./tsconfig.json",
-            include: [
-              "./contracts.ts",
-              "./contract.ts",
-              "./api.ts",
-              ...selected.map((framework) => `./${framework}*.ts`),
-            ],
-          },
-          null,
-          2
-        )
-      );
     }
 
     const tarball = packLibrary(directory);
@@ -84,6 +51,6 @@ withArtifactDirectory(
       "Consumers must resolve the packed library without repository sources."
     );
 
-    checkCompilers(directory, project, selected.join(", ") || "all frameworks");
+    checkCompilers(directory, "tsconfig.json", "all frameworks");
   }
 );

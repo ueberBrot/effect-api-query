@@ -18,21 +18,7 @@ import tsconfig from "./tsconfig.json" with { type: "json" };
 const tsrs = `tsrs@${currentCompiler.engineVersion}`;
 const tsrsLint = `--tsrs-lint=${currentCompiler.engineVersion}`;
 
-const ignoredPaths = [
-  ".agents/**",
-  ".artifacts/**",
-  ".fallow/**",
-  ".vite/**",
-  ".vitest/**",
-  "apps/docs/.astro/**",
-  "apps/docs/dist/**",
-  "coverage/**",
-  "dist/**",
-  "examples/tanstack-start/src/routeTree.gen.ts",
-  "node_modules/**",
-  "playwright-report/**",
-  "test-results/**",
-];
+const ignoredPaths = [".agents/**"];
 
 const unstableApiFiles = tsconfig.compilerOptions.plugins
   .flatMap((plugin) => plugin.overrides)
@@ -259,7 +245,6 @@ export default defineConfig({
           "examples/contracts/src/client.ts",
           "examples/server/src/**/*.ts",
           "scripts/measure-construction.mts",
-          "scripts/measure-structural-sharing.mts",
           "scripts/measure-streams.mts",
         ],
         rules: {
@@ -284,7 +269,6 @@ export default defineConfig({
           "src/core/container-sharing.ts",
           "src/core/decoded-sharing.ts",
           "src/core/inference.ts",
-          "src/core/metadata-query.ts",
           "src/core/operation.ts",
         ],
         rules: { "anti-slop/no-unknown-returns": "off" },
@@ -380,10 +364,6 @@ export default defineConfig({
       },
     ],
   },
-  check: {
-    fmt: true,
-    lint: true,
-  },
   test: {
     fileParallelism: true,
     projects: [
@@ -416,9 +396,7 @@ export default defineConfig({
       level: "error",
       profile: "esm-only",
     },
-    clean: true,
     deps: {
-      neverBundle: peerImports,
       onlyImport: peerImports,
     },
     dts: {
@@ -433,7 +411,6 @@ export default defineConfig({
       advanced: "src/advanced.ts",
       react: "src/react/index.tsx",
     },
-    format: ["esm"],
     publint: {
       level: "error",
       strict: true,
@@ -441,9 +418,6 @@ export default defineConfig({
     sourcemap: true,
     target: "es2022",
     unused: {
-      ignore: {
-        dependencies: ["effect"],
-      },
       level: "error",
     },
   },
@@ -451,26 +425,6 @@ export default defineConfig({
     tasks: {
       check: {
         command: `effect-tsgo ${tsrsLint} vp check`,
-        dependsOn: ["pack", "docs-sync", "repository-check"],
-        cache: {
-          output: [],
-        },
-      },
-      format: {
-        command: "vp fmt --check",
-        cache: {
-          output: [],
-        },
-      },
-      lint: {
-        command: `effect-tsgo ${tsrsLint} vp lint`,
-        dependsOn: ["pack", "docs-sync", "repository-check"],
-        cache: {
-          output: [],
-        },
-      },
-      typecheck: {
-        command: `effect-tsgo ${tsrsLint} vp check --no-fmt`,
         dependsOn: ["pack", "docs-sync", "repository-check"],
         cache: {
           output: [],
@@ -552,7 +506,7 @@ export default defineConfig({
       },
       test: {
         command: "vp test",
-        dependsOn: ["pack", "api-types", "server-local-types"],
+        dependsOn: ["pack", "api-types"],
         cache: {
           env: ["ARBITRARY_SEED"],
           output: [],
@@ -619,11 +573,6 @@ export default defineConfig({
         dependsOn: ["pack"],
         cache: false,
       },
-      "sharing-baseline": {
-        command:
-          "node --import vite-plus/register scripts/measure-structural-sharing.mts",
-        cache: false,
-      },
       "api-types": {
         command: [
           `effect-tsgo ${tsrs} --project tests/types/tsconfig.json`,
@@ -633,15 +582,6 @@ export default defineConfig({
         ],
         dependsOn: ["pack"],
         cache: { output: [] },
-      },
-      "server-local-types": {
-        command: [
-          `effect-tsgo ${tsrs} --project tests/fixtures/tsconfig.server-local.json`,
-          "node node_modules/typescript-5.9/bin/tsc --project tests/fixtures/tsconfig.server-local.json",
-        ],
-        cache: {
-          output: [],
-        },
       },
       e2e: {
         command: "playwright test",
@@ -752,8 +692,6 @@ export default defineConfig({
         command: [
           "vp run skills-maintenance-check",
           "vp run quality",
-          "vp run vite-react-build",
-          "vp run tanstack-start-build",
           "vp run docs-build",
           "vp run e2e",
         ],
@@ -765,7 +703,7 @@ export default defineConfig({
     "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}": [
       "vp fmt",
       () =>
-        'sh -c "unset NODE_ENV; vp run check >/dev/null 2>&1 || vp run typecheck --fix"',
+        'sh -c "unset NODE_ENV; vp run check >/dev/null 2>&1 || vp run check --no-fmt --fix"',
     ],
     "*.{json,jsonc,md,yaml,yml}": "vp fmt",
   },

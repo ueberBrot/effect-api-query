@@ -1,10 +1,4 @@
-import {
-  cpSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import nodePath from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
@@ -18,7 +12,6 @@ import {
 
 const workflow = ".github/workflows/ci.yml";
 const reviewState = ".intent/review-state.json";
-const skill = "skills/maintenance-fixture/SKILL.md";
 
 const environment = (overrides: NodeJS.ProcessEnv = {}) => ({
   ...fixtureGitEnvironment(),
@@ -29,20 +22,19 @@ const environment = (overrides: NodeJS.ProcessEnv = {}) => ({
 });
 
 const {
-  repository,
   fixture,
   run,
   git,
+  intent,
   read,
   write,
+  copy,
+  addSkill,
   commit,
   init,
   withCheckout,
   dispose,
 } = makeGitSandbox("skills-maintenance", environment());
-
-const intent = async (cwd: string, ...args: string[]) =>
-  await run(cwd, "vp", ["exec", "intent", "maintainer", ...args]);
 
 const reviewArguments = async (cwd: string, env: NodeJS.ProcessEnv = {}) => {
   const bin = nodePath.join(cwd, ".git/test-bin");
@@ -107,7 +99,7 @@ describe.concurrent("Intent maintenance validation", () => {
       })
     );
 
-    for (const file of [
+    copy([
       "vite.config.ts",
       "tsconfig.json",
       "scripts/compiler.mts",
@@ -115,60 +107,8 @@ describe.concurrent("Intent maintenance validation", () => {
       "scripts/lib/exec.mts",
       "scripts/check-skills.sh",
       ".vite-hooks/pre-push",
-    ]) {
-      mkdirSync(nodePath.dirname(nodePath.join(fixture, file)), {
-        recursive: true,
-      });
-      cpSync(nodePath.join(repository, file), nodePath.join(fixture, file));
-    }
-
-    await intent(
-      fixture,
-      "setup",
-      "--distribution",
-      "none",
-      "--artifacts",
-      "_artifacts"
-    );
-    await intent(
-      fixture,
-      "add",
-      "maintenance-fixture",
-      "--domain",
-      "fixture",
-      "--description",
-      "Use when reading the fixture value.",
-      "--source",
-      "src/index.ts",
-      "--task",
-      "Read the fixture value."
-    );
-    mkdirSync(nodePath.join(fixture, "src"));
-    write(fixture, "src/index.ts", "export const value = 1;\n");
-    write(
-      fixture,
-      skill,
-      read(fixture, skill).replace(
-        "<!-- intent:needs-authoring -->",
-        "Read src/index.ts and use its exported value."
-      )
-    );
-
-    for (const file of [
-      "_artifacts/domain_map.yaml",
-      "_artifacts/skill_spec.md",
-      "_artifacts/skill_tree.yaml",
-    ]) {
-      write(
-        fixture,
-        file,
-        read(fixture, file).replaceAll(
-          "<!-- intent:needs-authoring -->",
-          "The fixture task reads the one exported constant."
-        )
-      );
-    }
-
+    ]);
+    await addSkill("maintenance-fixture", "src/index.ts");
     write(
       fixture,
       workflow,
