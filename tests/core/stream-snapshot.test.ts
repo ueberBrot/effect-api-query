@@ -10,7 +10,11 @@ import {
   QueryClient,
   QueryObserver,
 } from "@tanstack/query-core";
-import type { QueryKey } from "@tanstack/query-core";
+import type {
+  QueryFunction,
+  QueryFunctionContext,
+  QueryKey,
+} from "@tanstack/query-core";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
@@ -23,7 +27,7 @@ import type { KeyPrefix } from "#effect-api-query";
 import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
 import { captureFailure, gate } from "../fixtures/async.ts";
-import { makeWatchUtils, watchGroup } from "../fixtures/effect-rpc.ts";
+import { group, makeWatchUtils, watchGroup } from "../fixtures/effect-rpc.ts";
 import { fakeFlatClient } from "../fixtures/fake-clients.ts";
 import {
   makeQueryClient,
@@ -47,6 +51,11 @@ const changeHashing = (queryClient: QueryClient, prefix: QueryKey) => {
     queryKeyHashFn: (key) => `new:${JSON.stringify(key)}`,
   });
 };
+
+const runDirectly = async (
+  run: QueryFunction<number, string[]>,
+  context: QueryFunctionContext<string[]>
+) => await run(context);
 
 const makeRuns = () => {
   const started = gate();
@@ -1128,6 +1137,118 @@ describe("stream snapshots", () => {
       });
     })
   );
+
+  it.effect("gives the query its own options back", () =>
+    Effect.gen(function* restoresOptions() {
+      const queryClient = yield* makeQueryClient();
+      const queryKey = ["restored-options"];
+      const queryFn = vi.fn<() => number>(() => 1);
+
+      yield* Effect.promise(async () => {
+        await fetchStreamSnapshot(queryClient, {
+          queryKey,
+          queryFn,
+          persister: runDirectly,
+        });
+      });
+
+      const query = queryClient.getQueryCache().find({ queryKey });
+      expect(query?.options.queryFn).toBe(queryFn);
+      expect(query?.options.persister).toBe(runDirectly);
+    })
+  );
+
+  it.effect("ignores the interruption of a generated query", () =>
+    Effect.gen(function* interruptsGeneratedQuery() {
+      const queryClient = yield* makeQueryClient();
+
+      const user = { id: 1, locale: "en", name: "Ada" };
+
+      const rpc = createRpcQueryUtils(group, {
+        client: fakeFlatClient(group, () => Effect.never),
+        keyPrefix: ["interrupted-snapshot"],
+      });
+
+      yield* Effect.promise(async () => {
+        await expect(
+          fetchStreamSnapshot(queryClient, {
+            ...rpc.users.get.queryOptions({ input: { id: 1 } }),
+            persister: async (run, context) =>
+              await Promise.race([run(context), Promise.resolve(user)]),
+          })
+        ).resolves.toBe(user);
+      });
+    })
+  );
+
+  it.effect("returns its value when the source rejects on the abort", () =>
+    Effect.gen(function* rejectsOnAbort() {
+      const queryClient = yield* makeQueryClient();
+      const queryKey = ["aborted-source"];
+
+      yield* Effect.promise(async () => {
+        await expect(
+          fetchStreamSnapshot(queryClient, {
+            queryKey,
+            queryFn: async ({ signal }) => {
+              queryClient.setQueryData(queryKey, 1);
+              await once(new EventTarget(), "never", { signal });
+
+              return 2;
+            },
+          })
+        ).resolves.toBe(1);
+      });
+    })
+  );
+
+  describe.each([
+    { name: "without a persister", persisted: {} },
+    { name: "through a persister", persisted: { persister: runDirectly } },
+  ])("a refetch during a synchronous value $name", ({ persisted }) => {
+    it.effect("keeps running", () =>
+      Effect.gen(function* refetchesDuringPublication() {
+        const queryClient = yield* makeQueryClient();
+        const queryKey = ["synchronous-value"];
+        const signals: AbortSignal[] = [];
+        const release = gate();
+        let refetched: Promise<void> | undefined;
+
+        const stop = queryClient.getQueryCache().subscribe((event) => {
+          if (event.type === "updated" && event.action.type === "success") {
+            refetched ??= queryClient.refetchQueries({ queryKey });
+          }
+        });
+
+        yield* Effect.promise(async () => {
+          await expect(
+            fetchStreamSnapshot(queryClient, {
+              ...persisted,
+              queryKey,
+              queryFn: async ({ signal }) => {
+                signals.push(signal);
+
+                if (signals.length === 1) {
+                  queryClient.setQueryData(queryKey, 1);
+                } else {
+                  await release.promise;
+                }
+
+                return signals.length;
+              },
+            })
+          ).resolves.toBe(1);
+          release.open();
+          await refetched;
+        });
+        stop();
+        expect({
+          aborted: signals.map((signal) => signal.aborted),
+          data: queryClient.getQueryData(queryKey),
+        }).toStrictEqual({ aborted: [true, false], data: 2 });
+      })
+    );
+  });
 
   it.effect("applies select once to a publication", () =>
     Effect.gen(function* selectsOnce() {

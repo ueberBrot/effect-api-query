@@ -216,7 +216,6 @@ export const fetchStreamSnapshot = async <
       const cause = getExecutionCause(error);
 
       const interrupted =
-        error === context.signal.reason ||
         (error instanceof Error && error.name === "AbortError") ||
         (cause !== undefined && Cause.hasInterruptsOnly(cause));
 
@@ -255,6 +254,17 @@ export const fetchStreamSnapshot = async <
         persisted
       );
     });
+
+  /** Lets the query drop everything that this capture keeps in memory. */
+  const restoreOptions = () => {
+    if (query.options.queryFn === capture) {
+      query.options = {
+        ...query.options,
+        queryFn: options.queryFn,
+        ...(persister !== undefined && { persister }),
+      };
+    }
+  };
 
   const stop = cache.subscribe((event) => {
     if (
@@ -322,6 +332,7 @@ export const fetchStreamSnapshot = async <
     clearTimeout(timer);
     signal?.removeEventListener("abort", onAbort);
     await cancel();
+    restoreOptions();
     abandoned.abort();
     ownSignal?.removeEventListener("abort", onCancelled);
     await Promise.allSettled(executions);
