@@ -33,11 +33,11 @@ import type {
 } from "./operation";
 import {
   isPreparedInput,
-  prepareQueryInput,
   readPreparedInput,
   registerInputOwner,
+  resolveInput,
 } from "./prepared-input";
-import type { PreparedInputOwner } from "./prepared-input";
+import type { InputOwner } from "./prepared-input";
 import type { QueryFilter, QueryFilterOptions } from "./query-filter";
 import { executeBuffered } from "./runtime";
 import { prepareStream, prepareStreamFilter } from "./streamed-query";
@@ -53,32 +53,6 @@ import {
   validateUtilityPaths,
 } from "./utility-path";
 import type { KeyPrefixInput } from "./utility-path";
-
-interface PreparedQuery {
-  readonly input: unknown;
-  readonly key: readonly JsonValue[];
-}
-
-const prepareQuery = (
-  owner: PreparedInputOwner,
-  input: unknown,
-  view: readonly JsonValue[],
-  identity: readonly JsonValue[] = []
-): PreparedQuery => {
-  const reused = readPreparedInput(owner, input);
-
-  if (owner.input._tag === "Inputless") {
-    return { input: undefined, key: entryKey(view, [], identity) };
-  }
-
-  const prepared =
-    reused ?? prepareQueryInput(owner.input, input, owner.encoder);
-
-  return {
-    input: prepared.input,
-    key: entryKey(view, [prepared.keyValue], identity),
-  };
-};
 
 type LeafFilterOptions = QueryFilterOptions &
   LivePolicyOptions &
@@ -133,7 +107,7 @@ const createLeafFilter =
   (
     description: UnaryOperation | StreamingOperation,
     operationKey: readonly JsonValue[],
-    owner: PreparedInputOwner,
+    owner: InputOwner | undefined,
     { queries }: LeafSettings
   ) =>
   (argument: LeafFilterOptions = {}): QueryFilter => {
@@ -148,7 +122,7 @@ const createLeafFilter =
     }
 
     const prefix = viewKey(operationKey, view);
-    const inputless = description.input._tag === "Inputless";
+    const inputless = owner === undefined;
     const hasInput = Object.hasOwn(argument, "input");
 
     if (inputless && input !== undefined) {
@@ -169,7 +143,8 @@ const createLeafFilter =
     let queryKey: readonly JsonValue[] = prefix;
 
     if (hasInput || (inputless && identity)) {
-      queryKey = prepareQuery(owner, input, prefix, identity).key;
+      const { slot } = resolveInput(owner, input);
+      queryKey = entryKey(prefix, slot, identity ?? []);
     }
 
     return matchLeafSegments(
@@ -210,35 +185,30 @@ const prepareQueryOptions = (
 
 const createKeyBuilder =
   (
-    owner: PreparedInputOwner,
+    owner: InputOwner | undefined,
     operationKey: readonly JsonValue[],
     prepareIdentity?: (options: RuntimeOptions) => readonly JsonValue[]
   ) =>
   (argument?: unknown) => {
-    const inputless = owner.input._tag === "Inputless";
-
     if (
       !Predicate.isObject(argument) &&
-      (argument !== undefined || !inputless)
+      (argument !== undefined || owner !== undefined)
     ) {
       throw new TypeError("Query key options must be an object");
     }
 
     const { input, ...options } = { ...argument };
 
-    return prepareQuery(
-      owner,
-      inputless ? undefined : input,
-      operationKey,
-      prepareIdentity?.(options)
-    ).key;
+    const { slot } = resolveInput(owner, owner && input);
+
+    return entryKey(operationKey, slot, prepareIdentity?.(options) ?? []);
   };
 
 const createQueryBuilders = (
   description: UnaryOperation | StreamingOperation,
   view: QueryView,
   leafKey: readonly JsonValue[],
-  owner: PreparedInputOwner,
+  owner: InputOwner | undefined,
   settings: LeafSettings,
   prepareOptions: (
     options: RuntimeOptions,
@@ -258,7 +228,7 @@ const createQueryBuilders = (
 
     const prepared = prepareOptions(options, requestOptions);
 
-    if (description.input._tag !== "Inputless" && input === skipToken) {
+    if (owner !== undefined && input === skipToken) {
       return {
         ...prepared.options,
         queryFn: skipToken,
@@ -266,12 +236,12 @@ const createQueryBuilders = (
       };
     }
 
-    const query = prepareQuery(owner, input, operationKey, prepared.identity);
+    const resolved = resolveInput(owner, input);
 
     return {
       ...prepared.options,
-      queryFn: queryAttempt(settings, view, prepared.makeQuery(query.input)),
-      queryKey: query.key,
+      queryFn: queryAttempt(settings, view, prepared.makeQuery(resolved.input)),
+      queryKey: entryKey(operationKey, resolved.slot, prepared.identity),
     };
   };
 
@@ -289,14 +259,14 @@ const createQueryBuilders = (
 const createInfiniteBuilders = (
   description: UnaryOperation,
   operationKey: readonly JsonValue[],
-  owner: PreparedInputOwner,
+  owner: InputOwner | undefined,
   runPromiseExit: RunPromiseExit<unknown>,
   settings: LeafSettings
 ) => {
   const infiniteOperationKey = viewKey(operationKey, "infinite");
 
   const infiniteKey =
-    owner.input._tag === "Inputless"
+    owner === undefined
       ? () => infiniteOperationKey
       : createKeyBuilder(owner, infiniteOperationKey);
 
@@ -307,7 +277,7 @@ const createInfiniteBuilders = (
       argument
     );
 
-    if (description.input._tag !== "Inputless" && input === skipToken) {
+    if (owner !== undefined && input === skipToken) {
       return {
         ...withDecodedSharing(options),
         queryFn: skipToken,
@@ -319,7 +289,7 @@ const createInfiniteBuilders = (
 
     const inputForPage =
       // oxlint-disable-next-line unicorn/no-useless-undefined
-      description.input._tag === "Inputless" ? () => undefined : input;
+      owner === undefined ? () => undefined : input;
 
     if (!isCallback(inputForPage)) {
       throw new TypeError("Infinite query input must be a page input function");
@@ -337,29 +307,21 @@ const createInfiniteBuilders = (
       return pageInput;
     };
 
-    const initialInput = pageInputFor(initialPageParam);
-    const prepared = prepareQuery(owner, initialInput, infiniteOperationKey);
+    const { slot } = resolveInput(owner, pageInputFor(initialPageParam));
 
     return {
       ...withDecodedSharing(options),
-      queryFn: queryAttempt(settings, "infinite", async (context) => {
-        const pageRequest = pageInputFor(context.pageParam);
-
-        const executionInput =
-          description.input._tag === "Input"
-            ? description.input.pageInput(pageRequest)
-            : undefined;
-
-        return executeBuffered(
+      queryFn: queryAttempt(settings, "infinite", async (context) =>
+        executeBuffered(
           description,
           "infinite",
-          executionInput,
+          owner?.codec.construct(pageInputFor(context.pageParam)),
           runPromiseExit,
           requestOptions,
           context.signal
-        );
-      }),
-      queryKey: prepared.key,
+        )
+      ),
+      queryKey: entryKey(infiniteOperationKey, slot, []),
     };
   };
 
@@ -371,7 +333,7 @@ const createBufferedBuilders = (
   operationKey: readonly JsonValue[],
   runners: LeafRunners,
   settings: LeafSettings,
-  owner?: PreparedInputOwner
+  owner?: InputOwner
 ) => {
   const mutationKey = viewKey(operationKey, "mutation");
 
@@ -442,7 +404,7 @@ const createBufferedBuilders = (
 const createUnaryBuilders = (
   description: UnaryOperation,
   operationKey: readonly JsonValue[],
-  owner: PreparedInputOwner,
+  owner: InputOwner | undefined,
   runners: LeafRunners,
   settings: LeafSettings
 ) => {
@@ -525,7 +487,7 @@ const createUnaryBuilders = (
 const createStreamingBuilders = (
   description: StreamingOperation,
   operationKey: readonly JsonValue[],
-  owner: PreparedInputOwner,
+  owner: InputOwner | undefined,
   runPromiseExit: RunPromiseExit<unknown>,
   settings: LeafSettings
 ) => {
@@ -575,7 +537,7 @@ const normalizeKeyEncoders = <Operation extends OperationDescription>(
   >();
 
   for (const operation of operations) {
-    if (operation.kind !== "Mutation" && operation.input._tag === "Input") {
+    if (operation.input !== undefined) {
       encodable.set(operation.id, {
         operation,
         required: operation.input.requiresEncoder,
@@ -691,7 +653,11 @@ const insertLeaf = (
   }
 
   const leafKey = () => operationKey;
-  let inputOwner: PreparedInputOwner | undefined;
+
+  const inputOwner = description.input && {
+    codec: description.input,
+    encoder: keyEncoder,
+  };
 
   const build = (settings: LeafSettings): RuntimeUtilityNode => {
     const runners = source.leafRunners(settings.owner?.wrapRunner);
@@ -703,8 +669,7 @@ const insertLeaf = (
       };
     }
 
-    if (inputOwner === undefined) {
-      inputOwner = { input: description.input, encoder: keyEncoder };
+    if (inputOwner !== undefined) {
       registerInputOwner(leafKey, inputOwner);
     }
 

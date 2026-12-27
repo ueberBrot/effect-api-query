@@ -126,9 +126,9 @@ Use a custom encoder for multiple effective query payload Schemas, including tho
 
 | Code | Trigger |
 | --- | --- |
-| `RequestEncodingFailed` | A default request-schema encoder fails. |
+| `RequestEncodingFailed` | A default request-schema encoder fails or header names conflict. |
 | `KeyEncoderFailed` | A custom encoder throws. |
-| `InvalidKeyValue` | Encoded identity violates canonical JSON or has conflicting header names. |
+| `InvalidKeyValue` | Encoded identity violates canonical JSON. |
 
 Key errors throw before the client runs. Mutations encode input within the ready client's Effect. Custom encoder output must be strict JSON. It skips the default HTTP omission and header rules.
 

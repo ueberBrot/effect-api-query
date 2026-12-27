@@ -24,30 +24,17 @@ export interface OperationErrors {
   readonly emptyStream: () => Error;
 }
 
-export type OperationInput =
-  | { readonly _tag: "Inputless" }
-  | {
-      readonly _tag: "Input";
-      readonly requiresEncoder: boolean;
-      readonly cacheable: boolean;
-
-      readonly pageInput: (input: unknown) => unknown;
-      readonly prepare: (
-        input: unknown,
-        encoder: RuntimeKeyEncoder | undefined
-      ) =>
-        | {
-            readonly input: unknown;
-            readonly keyValue: JsonValue;
-            readonly canonical: true;
-          }
-        | {
-            readonly input: unknown;
-            readonly keyValue: unknown;
-            readonly canonical?: false | undefined;
-          };
-      readonly invalidKey: (cause: unknown) => Error;
-    };
+/** Turns input into plain wire data. Core canonicalizes it and wraps failures. */
+export interface InputCodec {
+  readonly requiresEncoder: boolean;
+  readonly cacheable: boolean;
+  readonly construct: (input: unknown) => unknown;
+  readonly encode: (constructed: unknown) => unknown;
+  readonly failure: (
+    step: "KeyEncoderFailed" | "EncodingFailed" | "InvalidKeyValue",
+    cause: unknown
+  ) => Error;
+}
 
 export interface OperationIdentity {
   readonly id: string;
@@ -79,12 +66,13 @@ export type MetadataOperation = ExecutableOperation<"metadata">;
 
 export interface UnaryOperation extends BufferedOperation {
   readonly kind: "Unary";
-  readonly input: OperationInput;
+  readonly input: InputCodec | undefined;
   readonly metadata?: MetadataOperation;
 }
 
 export interface MutationOperation extends BufferedOperation {
   readonly kind: "Mutation";
+  readonly input?: undefined;
 }
 
 export interface QueryPreparation {
@@ -113,7 +101,7 @@ export interface StreamSource {
 
 export interface StreamingOperation extends OperationIdentity {
   readonly kind: "Streaming";
-  readonly input: OperationInput;
+  readonly input: InputCodec | undefined;
   readonly stream: (sseOptions: unknown) => StreamSource;
 }
 
