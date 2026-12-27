@@ -2,7 +2,8 @@
 
 Use your Effect API with TanStack Query. This package builds typed options and cache keys from your RPC or HttpApi contract. Pass those options to a QueryClient or your framework's Query hooks.
 
-This package is pre-1.0. Minor releases can include breaking changes.
+> [!WARNING]
+> This package is pre-1.0. Minor releases can include breaking changes, so read the [changelog](https://github.com/ueberBrot/effect-api-query/blob/main/CHANGELOG.md) before you upgrade.
 
 ## Install
 
