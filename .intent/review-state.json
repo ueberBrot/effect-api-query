@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "a34146b3b86f77a00c3b05c6194131ed01558af62a885f0430d198ef63be0b84",
+      "fingerprint": "8f920e5cff74bfc660adf003e00a487a108dcab036e63427ae107bd96714d85f",
       "snapshot": {
         "GLOSSARY.md": "eef729e16cb4653c732af0827fe3f8234e506304b3116ab820d125d8c1850f7b",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -310,7 +310,7 @@
         "src/core/stream-publication.ts": "8983e6b3bd35b6e35d8f52a46b8f77a9757c9fa4418edb15c633c6ed16cab9a7",
         "src/core/stream-pull.ts": "cb1757fc3e38936ecd69f459408dd1ae8bd459b55c14a9c02d9a0032456ce0b5",
         "src/core/stream-recovery.ts": "e6612ee32a2ca96d5ac95d4b6f969d655ae14f9d83afefa3764f64e2361c56ad",
-        "src/core/stream-snapshot.ts": "f690883581e6f983d5a458f91865cee2cae28c94686bc71a3cebca3a339effd9",
+        "src/core/stream-snapshot.ts": "890ac854136406756fc5284bc0d62f19befd83bd38ca78a3db79685ee0a45477",
         "src/core/streamed-query.ts": "4a657e8f086ad256e334245e295039292ab0baffd74a25e7dc359ba9bc403aa8",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "1aa67ee79184e0b4cb5c04fbec6debb8469aa40f2cd7298c721833624fa2b256",
@@ -379,7 +379,7 @@
         "tests/core/stream-recovery.test.ts": "69842b72f73d80d6b94edc8de66ecb883442ff186d3a92578a43f3252fa68252",
         "tests/core/stream-refetch-conformance.test.ts": "9d893a7245df282c57105f969f7ed5668451178125d6bba68af508f78463c207",
         "tests/core/stream-snapshot-conformance.test.ts": "c16693d5e6981735e04d9c47cc73cf4579d2e5ee8562e076c60ad39a29a832da",
-        "tests/core/stream-snapshot.test.ts": "dd2130efec3f82f1715689b31490e957fe53ce57935098448d4f17643295e012",
+        "tests/core/stream-snapshot.test.ts": "e458f4263c9a6e851e1849bc0d1a1b51ff36148b9caa802753a1243fb7b0a64d",
         "tests/core/streamed-query-stale-time.test.ts": "ebda6ea3759c25d9128f6dc8a3d41d34863d505028796afc8ca8d1e034f03711",
         "tests/create-http-api-query-utils.test.ts": null,
         "tests/create-rpc-query-utils-configuration.test.ts": null,
@@ -561,7 +561,7 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "c6abc09f749976a9c5c74f879443a90e1c897c74",
+      "head": "c10fe92042bc4a892027d2709f7448f8f50ce2c5",
       "outcome": "no-change",
       "reason": "The skill's snapshot guidance (idle query, first value, timeout) still holds; the fix only narrows which fetch a snapshot cancels.",
       "evidence": [
@@ -571,7 +571,7 @@
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "005d6cf0acef30177eca40d266f84642618a746c091824b4ef239b2b6f10b114",
+      "fingerprint": "175d96d5475b39418673b59c06f71b5faa96672a11a1b3a82d9d17c20d273918",
       "snapshot": {
         "GLOSSARY.md": "eef729e16cb4653c732af0827fe3f8234e506304b3116ab820d125d8c1850f7b",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -881,7 +881,7 @@
         "src/core/stream-publication.ts": "8983e6b3bd35b6e35d8f52a46b8f77a9757c9fa4418edb15c633c6ed16cab9a7",
         "src/core/stream-pull.ts": "cb1757fc3e38936ecd69f459408dd1ae8bd459b55c14a9c02d9a0032456ce0b5",
         "src/core/stream-recovery.ts": "e6612ee32a2ca96d5ac95d4b6f969d655ae14f9d83afefa3764f64e2361c56ad",
-        "src/core/stream-snapshot.ts": "f690883581e6f983d5a458f91865cee2cae28c94686bc71a3cebca3a339effd9",
+        "src/core/stream-snapshot.ts": "890ac854136406756fc5284bc0d62f19befd83bd38ca78a3db79685ee0a45477",
         "src/core/streamed-query.ts": "4a657e8f086ad256e334245e295039292ab0baffd74a25e7dc359ba9bc403aa8",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "1aa67ee79184e0b4cb5c04fbec6debb8469aa40f2cd7298c721833624fa2b256",
@@ -950,7 +950,7 @@
         "tests/core/stream-recovery.test.ts": "69842b72f73d80d6b94edc8de66ecb883442ff186d3a92578a43f3252fa68252",
         "tests/core/stream-refetch-conformance.test.ts": "9d893a7245df282c57105f969f7ed5668451178125d6bba68af508f78463c207",
         "tests/core/stream-snapshot-conformance.test.ts": "c16693d5e6981735e04d9c47cc73cf4579d2e5ee8562e076c60ad39a29a832da",
-        "tests/core/stream-snapshot.test.ts": "dd2130efec3f82f1715689b31490e957fe53ce57935098448d4f17643295e012",
+        "tests/core/stream-snapshot.test.ts": "e458f4263c9a6e851e1849bc0d1a1b51ff36148b9caa802753a1243fb7b0a64d",
         "tests/core/streamed-query-stale-time.test.ts": "ebda6ea3759c25d9128f6dc8a3d41d34863d505028796afc8ca8d1e034f03711",
         "tests/create-http-api-query-utils.test.ts": null,
         "tests/create-rpc-query-utils-configuration.test.ts": null,
@@ -1132,7 +1132,7 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "c6abc09f749976a9c5c74f879443a90e1c897c74",
+      "head": "c10fe92042bc4a892027d2709f7448f8f50ce2c5",
       "outcome": "no-change",
       "reason": "The skill's snapshot guidance (idle query, first value, timeout) still holds; the fix only narrows which fetch a snapshot cancels.",
       "evidence": [
