@@ -5,7 +5,7 @@ cd "$(git rev-parse --show-toplevel)" || exit 0
 
 checked=$(git rev-parse --git-path last-checked-tree)
 index=$(mktemp "$(git rev-parse --git-path check-changes-index).XXXXXX")
-trap 'rm -f "$index" "$index.lock"' EXIT
+[ -n "$index" ] && trap 'rm -f "$index" "$index.lock"' EXIT
 
 # Prints nothing if Git fails. The result then does not count as checked.
 tree() {

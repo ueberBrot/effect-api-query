@@ -267,6 +267,19 @@ printf broken > app.ts
     });
   });
 
+  it("checks every turn when Git cannot read a file", () => {
+    withRepository((cwd) => {
+      write(cwd, "app.ts", "clean");
+      write(cwd, "unreadable.txt");
+      chmodSync(path.join(cwd, "unreadable.txt"), 0o000);
+      write(cwd, ".git/bin/vp", '#!/bin/sh\n[ "$(cat app.ts)" = clean ]\n');
+
+      expect(runStopHook(cwd)).toBe(0);
+      write(cwd, "app.ts", "broken");
+      expect(runStopHook(cwd)).toBe(2);
+    });
+  });
+
   it("allows maintained docs and the three Intent records", () => {
     withRepository((cwd) => {
       for (const file of [
