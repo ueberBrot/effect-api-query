@@ -10,7 +10,6 @@ import * as Exit from "effect/Exit";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
-import * as Option from "effect/Option";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
@@ -22,11 +21,9 @@ import {
   createHttpApiQueryUtils,
   EffectHttpApiQueryError,
   EffectRpcQueryError,
-  findDeclaredError,
   getDeclaredError,
   getExecutionCause,
   isEffectApiQueryError,
-  matchDeclaredError,
   retryExecutionError,
 } from "#effect-api-query";
 import type { RetryExecutionErrorOptions } from "#effect-api-query";
@@ -432,13 +429,6 @@ describe("typed failures", () => {
         recognized: isEffectApiQueryError(error),
         cause: getExecutionCause(error),
         declared: getDeclaredError(error),
-        found: findDeclaredError(error, "NotFound"),
-        foundOther: findDeclaredError(error, "Busy"),
-        matched: matchDeclaredError(
-          error,
-          { NotFound: (matched) => matched },
-          (original) => original
-        ),
         retried: retriedCounts(error, {
           maxRetries,
           shouldRetry: (declared, count) =>
@@ -454,9 +444,6 @@ describe("typed failures", () => {
           recognized: true,
           cause,
           declared: failure,
-          found: Option.some(failure),
-          foundOther: Option.none(),
-          matched: failure,
           retried: [0, 1, 2, 3, 4].slice(
             0,
             Math.min(maxRetries, callbackLimit)
@@ -464,9 +451,7 @@ describe("typed failures", () => {
           retriedByDefault: [0, 1, 2],
         });
         expect(inspect(otherError)).toMatchObject({
-          found: Option.none(),
-          foundOther: Option.some(other),
-          matched: otherError,
+          declared: other,
           retried: [],
         });
 
@@ -477,9 +462,6 @@ describe("typed failures", () => {
             recognized: true,
             cause: composite,
             declared: undefined,
-            found: Option.none(),
-            foundOther: Option.none(),
-            matched: error,
             retried: [],
             retriedByDefault: [],
           });
@@ -496,13 +478,11 @@ describe("typed failures", () => {
         recognized: isEffectApiQueryError(other),
         cause: getExecutionCause(other),
         declared: getDeclaredError(other),
-        matched: matchDeclaredError(other, {}, (original) => original),
         retried: retriedCounts(other, { shouldRetry: () => true }),
       }).toStrictEqual({
         recognized: false,
         cause: undefined,
         declared: undefined,
-        matched: other,
         retried: [],
       });
     }

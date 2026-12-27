@@ -7,11 +7,10 @@ import type { HttpWorkflows } from "@effect-api-query/shared/http-workflows/appl
 import { recoveredEvents } from "@effect-api-query/shared/http-workflows/recovery.ts";
 import { shareReadings } from "@effect-api-query/shared/http-workflows/sharing.ts";
 import { MutationObserver } from "@tanstack/query-core";
-import { findDeclaredError } from "@ueberbrot/effect-api-query";
+import { getDeclaredError } from "@ueberbrot/effect-api-query";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as HttpStatus from "effect/http/HttpStatus";
-import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 
 import { startScoped } from "../../server/tests/fixtures/example-server.ts";
@@ -59,11 +58,9 @@ describe("runnable HTTP workflows", () => {
           payload: { title: "blocked" },
         })
       ).rejects.toMatchObject({ _tag: "EffectHttpApiQueryError" });
-      expect(
-        Option.isSome(
-          findDeclaredError(mutation.getCurrentResult().error, "TitleRejected")
-        )
-      ).toBe(true);
+      expect(getDeclaredError(mutation.getCurrentResult().error)?._tag).toBe(
+        "TitleRejected"
+      );
       await mutation.mutate({
         headers: { "if-match": '"document-1"' },
         payload: { title: "Reviewed" },
@@ -75,14 +72,9 @@ describe("runnable HTTP workflows", () => {
           payload: { title: "Stale" },
         })
       ).rejects.toMatchObject({ _tag: "EffectHttpApiQueryError" });
-      expect(
-        Option.isSome(
-          findDeclaredError(
-            mutation.getCurrentResult().error,
-            "RevisionConflict"
-          )
-        )
-      ).toBe(true);
+      expect(getDeclaredError(mutation.getCurrentResult().error)?._tag).toBe(
+        "RevisionConflict"
+      );
     });
   });
 

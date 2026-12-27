@@ -56,7 +56,6 @@ const sharedWorkerTests = [
   "tests/core/layer-rebuild-conformance.test.ts",
   "tests/core/layer-setup.test.ts",
   "tests/core/lazy-leaves-and-unified-keys.test.ts",
-  "tests/core/query-descriptor.test.ts",
   "tests/core/query-effects.test.ts",
   "tests/core/query-events.test.ts",
   "tests/core/query-owner-conformance.test.ts",

@@ -9,7 +9,7 @@ Choose `useQuery` or `useInfiniteQuery` when your screen needs cancellation. Tan
 
 ## Define a displayable failure
 
-Acquire a client for this RPC contract. Error boundaries receive `unknown`. Recognize the execution error and use Schema to validate the declared failure before showing its message. Use a generic message for transport failures, defects, and unexpected errors.
+Acquire a client for this RPC contract. Error boundaries receive `unknown`. Read the typed failure and use Schema to validate the declared failure before showing its message. Use a generic message for transport failures, defects, and unexpected errors.
 
 ```tsx
 import {
@@ -19,9 +19,9 @@ import {
 } from "@tanstack/react-query";
 import {
   createRpcQueryUtils,
-  isEffectRpcQueryError,
+  getDeclaredError,
 } from "@ueberbrot/effect-api-query";
-import { Cause, Result, Schema } from "effect";
+import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
 import { Component, Suspense } from "react";
@@ -56,17 +56,10 @@ export const makeSuspenseQueries = <E,>(
 export type Queries<E> = ReturnType<typeof makeSuspenseQueries<E>>;
 
 export const failureMessage = (error: unknown): string => {
-  if (isEffectRpcQueryError(error)) {
-    const failure = Cause.findError(error.cause);
-    if (
-      error.cause.reasons.length === 1 &&
-      Result.isSuccess(failure) &&
-      Schema.is(UserUnavailable)(failure.success)
-    ) {
-      return failure.success.message;
-    }
-  }
-  return "The request failed. Please try again.";
+  const failure = getDeclaredError(error);
+  return Schema.is(UserUnavailable)(failure)
+    ? failure.message
+    : "The request failed. Please try again.";
 };
 ```
 

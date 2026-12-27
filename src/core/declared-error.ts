@@ -23,34 +23,6 @@ export type ExecutionFailure<Error> =
       ? Failure
       : never;
 
-export type FailureOf<Error> = Error extends {
-  readonly cause: Cause.Cause<infer Failure>;
-}
-  ? Failure
-  : never;
-
-export type Tagged<Failure> = Extract<Failure, { readonly _tag: string }>;
-
-export type TaggedFailure<Error> = Tagged<ExecutionFailure<Error>>;
-
-export type DeclaredErrorHandler<Failure, Result> = (
-  failure: Failure
-) => Result;
-
-export type DeclaredErrorHandlers<Error> = {
-  readonly [Tag in TaggedFailure<Error>["_tag"]]?: DeclaredErrorHandler<
-    Extract<TaggedFailure<Error>, { readonly _tag: Tag }>,
-    unknown
-  >;
-};
-
-export type HandlerResult<Handlers> =
-  NonNullable<Handlers[keyof Handlers]> extends infer Handler
-    ? Handler extends (...args: never[]) => infer Result
-      ? Result
-      : never
-    : never;
-
 /** Options for building a TanStack Query retry predicate over execution errors. */
 export interface RetryExecutionErrorOptions<Failure = unknown> {
   /** Decides whether to retry a single typed failure. Defaults to `isRetryableFailure`. */
@@ -139,72 +111,6 @@ export function getDeclaredError<Error>(
 ): ExecutionFailure<Error> | undefined;
 export function getDeclaredError<Error>(error: Error) {
   return Option.getOrUndefined(singleExecutionFailure(error));
-}
-
-/**
- * Matches the failure that `getDeclaredError` returns; defects, interruptions
- * and composite Causes never match.
- */
-export function findDeclaredError<
-  Error,
-  Tag extends Tagged<FailureOf<Error>>["_tag"],
->(
-  error: Error,
-  tag: Tag
-): Option.Option<Extract<Tagged<FailureOf<Error>>, { readonly _tag: Tag }>>;
-export function findDeclaredError<Error>(error: Error, tag: string) {
-  const failure = singleExecutionFailure(error);
-
-  return Option.isSome(failure) &&
-    Predicate.hasProperty(failure.value, "_tag") &&
-    failure.value._tag === tag
-    ? failure
-    : Option.none();
-}
-
-const isHandler = <Value>(
-  value: Value
-): value is Value & DeclaredErrorHandler<unknown, unknown> =>
-  Predicate.isFunction(value);
-
-/**
- * Handles the tagged failure that `getDeclaredError` returns. Calls `orElse`
- * with the original error for an unmatched tag, a non-execution error, a
- * defect, an interruption, or a composite Cause.
- */
-export function matchDeclaredError<
-  Error,
-  const Handlers extends DeclaredErrorHandlers<Error>,
-  Fallback,
->(
-  error: Error,
-  handlers: DeclaredErrorHandlers<Error> &
-    Handlers &
-    Record<Exclude<keyof Handlers, keyof DeclaredErrorHandlers<Error>>, never>,
-  orElse: (error: Error) => Fallback
-): HandlerResult<Handlers> | Fallback;
-export function matchDeclaredError<Error, Handlers, Fallback>(
-  error: Error,
-  handlers: Handlers,
-  orElse: (error: Error) => Fallback
-) {
-  const failure = singleExecutionFailure(error);
-
-  if (
-    Option.isSome(failure) &&
-    Predicate.hasProperty(failure.value, "_tag") &&
-    Predicate.isString(failure.value._tag) &&
-    Predicate.hasProperty(handlers, failure.value._tag) &&
-    Object.hasOwn(handlers, failure.value._tag)
-  ) {
-    const handler = handlers[failure.value._tag];
-
-    if (isHandler(handler)) {
-      return handler(failure.value);
-    }
-  }
-
-  return orElse(error);
 }
 
 const hasTransientResponse = (

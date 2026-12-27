@@ -19,7 +19,6 @@ import {
 import {
   createHttpApiQueryUtils,
   configureUtils,
-  defineHttpApiPolicy,
   EffectHttpApiQueryError,
   type CreateHttpApiQueryUtilsOptions,
   type EffectHttpApiQueryConfigErrorCode,
@@ -29,6 +28,7 @@ import {
   type InferQueryError,
   type RunPromiseExit,
   type RuntimeInput,
+  type UtilsConfiguration,
 } from "@ueberbrot/effect-api-query";
 import { Context, Effect, Schema } from "effect";
 import type {
@@ -2162,60 +2162,52 @@ getUser.infiniteOptions({
   queryKeyHashFn: JSON.stringify,
 });
 
-const httpPolicy = defineHttpApiPolicy(
-  api,
-  {
-    paths: {
-      "user.accounts.get.user": {
-        query: {
-          enabled: (query) => query.queryKey[0] === utils.key()[0],
-          refetchInterval: (query) => {
-            query.queryKey[0] satisfies `effect-api-query:v2:${string}`;
-            return 500;
-          },
+const httpPolicy = {
+  paths: {
+    "user.accounts.get.user": {
+      query: {
+        enabled: (query) => query.queryKey[0] === utils.key()[0],
+        refetchInterval: (query) => {
+          query.queryKey[0] satisfies `effect-api-query:v2:${string}`;
+          return 500;
         },
-        metadata: {
-          interceptors: [
-            async ({ next }) => {
-              const result = await next();
-              result.data.id satisfies number;
-              result.status satisfies number;
-              // @ts-expect-error Metadata data retains its decoded shape.
-              result.data satisfies string;
-              return result;
-            },
-          ],
+      },
+      metadata: {
+        interceptors: [
+          async ({ next }) => {
+            const result = await next();
+            result.data.id satisfies number;
+            result.status satisfies number;
+            // @ts-expect-error Metadata data retains its decoded shape.
+            result.data satisfies string;
+            return result;
+          },
+        ],
+      },
+      mutation: {
+        invalidates: ({ data, input }) => {
+          data.id satisfies number;
+          input.params.id satisfies number;
+          // @ts-expect-error Input retains decoded request parts.
+          input.id;
+          return [{ queryKey: ["user"] }];
         },
-        mutation: {
-          invalidates: ({ data, input }) => {
-            data.id satisfies number;
-            input.params.id satisfies number;
-            // @ts-expect-error Input retains decoded request parts.
-            input.id;
-            return [{ queryKey: ["user"] }];
-          },
-          onSuccess: (data, variables) => {
-            data.id satisfies number;
-            variables.params.id satisfies number;
-            // @ts-expect-error Variables retain decoded request parts.
-            variables.id;
-          },
+        onSuccess: (data, variables) => {
+          data.id satisfies number;
+          variables.params.id satisfies number;
+          // @ts-expect-error Variables retain decoded request parts.
+          variables.id;
         },
       },
     },
   },
-  { keyPrefix: prefix }
-);
+} satisfies UtilsConfiguration<typeof utils>;
 configureUtils(utils, httpPolicy);
-defineHttpApiPolicy(
-  api,
-  {
-    paths: {
-      // @ts-expect-error HTTP policy scopes use literal group identifiers.
-      users: {},
-    },
+configureUtils(utils, {
+  paths: {
+    // @ts-expect-error HTTP policy scopes use literal group identifiers.
+    users: {},
   },
-  { keyPrefix: prefix }
-);
+});
 // @ts-expect-error A buffered HTTP leaf does not support a live view.
 configureUtils(utils["user.accounts"]["get.user"], { live: {} });

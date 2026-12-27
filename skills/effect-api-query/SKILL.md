@@ -124,7 +124,7 @@ Dispose a Layer-owned tree only when its owner ends, with the matching recipe:
 
 If the app already owns a client in a Scope, a ManagedRuntime, or a query owner, pass `client` instead of `layer`. Pass a ManagedRuntime with a `never` layer error as `runtime` if execution needs services. If you pass a runner function, forward its `signal`. That tree has no `dispose`; drain it, then the app releases the client. Passing `layer` with `client` or `runtime` is a type error and throws `TypeError`.
 
-Import specialist tools from `@ueberbrot/effect-api-query/advanced`: `acquireQueryOwner`, `prepareInput`, `recoverStream`, `consumeEvents`, `runQueryEvents`, `queryEffects`, `QueryClientService`, `QueryClientOperationError`, `createQueryDescriptor`, `QueryDescriptorError`, `bindReactivityInvalidation`, `schemaStructuralSharing`, `fetchStreamSnapshot`, `viewPrefix`, `createQueryFilter`, `createHydrationRegistry`, `queryViewCodec`, `infiniteQueryCodec`, `hydrationCallbacks`, and their option and result types. The root entry point does not export them.
+Import specialist tools from `@ueberbrot/effect-api-query/advanced`: `acquireQueryOwner`, `prepareInput`, `recoverStream`, `consumeEvents`, `runQueryEvents`, `queryEffects`, `QueryClientService`, `QueryClientOperationError`, `bindReactivityInvalidation`, `schemaStructuralSharing`, `fetchStreamSnapshot`, `viewPrefix`, `createQueryFilter`, `createHydrationRegistry`, `queryViewCodec`, `infiniteQueryCodec`, `hydrationCallbacks`, and their option and result types. The root entry point does not export them.
 
 ## Build the options
 
@@ -149,7 +149,7 @@ Unary RPC and buffered HTTP without multipart support reads, writes, and pages. 
 | --- | --- |
 | Infer types, wait for input, page, prepare input, batch or recover streams, or trace cleanup | [Query patterns](references/query-patterns.md) |
 | Run a leaf directly, classify execution errors, follow `Retry-After`, manage cache policies, compose cache operations in Effect, bind Reactivity to invalidation, or retire an owner | [Cache workflows](references/cache-workflows.md) |
-| Capture a stream for server rendering, register codecs, hydrate, or transfer a loader selection | [Hydration and SSR](references/hydration-and-ssr.md) |
+| Capture a stream for server rendering, register codecs, or hydrate | [Hydration and SSR](references/hydration-and-ssr.md) |
 | Send HTTP credentials or handle a signed-out user | [HTTP authentication](references/http.md#authenticate-requests) |
 | Rebuild reactive options, mount providers, use Suspense, test queries, or choose transport and versions | [Frameworks and hosts](references/frameworks-and-hosts.md) |
 

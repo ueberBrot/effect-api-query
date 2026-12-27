@@ -115,7 +115,7 @@ The policy below allows two retries for `RetryLater` or an approved transport fa
 
 ### Share the decision and delay
 
-Import `getExecutionCause` and `retryExecutionError` from `@ueberbrot/effect-api-query`. Import `Cause`, `Result`, and `Schema` from `effect`. Declare `RetryLater` with a finite `retryAfterMs` field and share the helper between RPC and HTTP.
+Import `getDeclaredError` and `retryExecutionError` from `@ueberbrot/effect-api-query`. Import `Schema` from `effect`. Declare `RetryLater` with a finite `retryAfterMs` field and share the helper between RPC and HTTP.
 
 ```ts
 const retryPolicy = (isTransient: (failure: unknown) => boolean) => ({
@@ -125,12 +125,9 @@ const retryPolicy = (isTransient: (failure: unknown) => boolean) => ({
       Schema.is(RetryLater)(failure) || isTransient(failure),
   }),
   retryDelay: (attemptIndex: number, error: unknown) => {
-    const cause = getExecutionCause(error);
-    if (cause) {
-      const failure = Cause.findError(cause);
-      if (Result.isSuccess(failure) && Schema.is(RetryLater)(failure.success)) {
-        return Math.min(30_000, Math.max(0, failure.success.retryAfterMs));
-      }
+    const failure = getDeclaredError(error);
+    if (Schema.is(RetryLater)(failure)) {
+      return Math.min(30_000, Math.max(0, failure.retryAfterMs));
     }
     return Math.min(1_000 * 2 ** attemptIndex, 30_000);
   },

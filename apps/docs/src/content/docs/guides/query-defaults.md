@@ -235,15 +235,15 @@ See the [compiled recipe](https://github.com/ueberBrot/effect-api-query/blob/mai
 
 ## Assemble policies in the application
 
-Use `defineRpcPolicy(group, configuration)` or `defineHttpApiPolicy(api, configuration)` to check a policy map before acquiring a client. If the utility tree has a prefix, pass `{ keyPrefix }` as the third argument so callbacks infer the complete key. RPC policies use `RpcClientError` by default. For a custom client error, use `defineRpcPolicy.withClientError<MyError>()(group, configuration)`. To configure one leaf, pass it directly to `configureUtils`.
+Pass the policy map to `configureUtils`, which checks it against the utility tree. To keep a map in its own module, add `satisfies UtilsConfiguration<typeof rpc>`. If a function creates the tree, use `satisfies UtilsConfiguration<ReturnType<typeof makeRpc>>`.
 
-Keep the Effect declaration in the shared contract package. Define callbacks, the cache, and the runtime in the app. Both constructors preserve literal types such as `maxChunks: "unbounded"`. Pass it to `configureUtils` to copy settings and interceptors onto the utilities. Keep retained values and callback dependencies unchanged.
+Keep the Effect declaration in the shared contract package. Define callbacks, the cache, and the runtime in the app. `configureUtils` copies settings and interceptors onto the utilities. Keep retained values and callback dependencies unchanged.
 
 HTTP paths use the literal group and endpoint identifiers joined by a dot. If two nodes produce the same path, configure the branch or leaf directly.
 
 For an HTTP SSE leaf, put decoder defaults in `streamed.sseOptions` or `live.sseOptions`. `configureUtils` copies those settings. Configured keys and options use that copy.
 
-This example uses `exampleRpcGroup` to define reusable defaults before it has a client. The app supplies its provider's QueryClient and a notification callback.
+This function builds one configured utility tree per client. The app supplies its provider's QueryClient and a notification callback.
 
 ```ts
 import { exampleRpcGroup } from "@effect-api-query/contracts";
@@ -251,24 +251,9 @@ import type { QueryClient } from "@tanstack/query-core";
 import {
   configureUtils,
   createRpcQueryUtils,
-  defineRpcPolicy,
 } from "@ueberbrot/effect-api-query";
 import type * as RpcClient from "effect/rpc/RpcClient";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
-
-export const applicationPolicy = defineRpcPolicy(
-  exampleRpcGroup,
-  {
-    query: { retry: false },
-    paths: {
-      users: {
-        query: { staleTime: 30_000 },
-      },
-      "users.get": { query: { staleTime: 60_000 } },
-    },
-  },
-  { keyPrefix: ["policy-app"] }
-);
 
 export const applicationQueries = (
   client: RpcClient.RpcClient<RpcGroup.Rpcs<typeof exampleRpcGroup>>,
@@ -279,7 +264,15 @@ export const applicationQueries = (
     client,
     keyPrefix: ["policy-app"],
   });
-  const configured = configureUtils(base, applicationPolicy);
+  const configured = configureUtils(base, {
+    query: { retry: false },
+    paths: {
+      users: {
+        query: { staleTime: 30_000 },
+      },
+      "users.get": { query: { staleTime: 60_000 } },
+    },
+  });
   const create = configureUtils(configured.users.create, {
     mutation: {
       callbacks: "compose",

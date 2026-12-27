@@ -9,7 +9,7 @@ Review source and Git history. Support each finding or verdict with code referen
 `@ueberbrot/effect-api-query` is a TypeScript library that derives TanStack Query utility trees from Effect RPC and HttpApi contracts. The published entry points are the root, `/advanced`, and the optional `/react`.
 
 - `createRpcQueryUtils` and `createHttpApiQueryUtils` take a ready client, or a Layer from which they build and own the client until `dispose()`. They generate semantic keys, query and mutation options, direct calls, and supported stream views.
-- `createContractHydrationRegistry` from the root, and `createHydrationRegistry` and `createQueryDescriptor` from `/advanced`, support transferring cache data and loader selections between runtimes. The host controls serialization, transport, and cache lifetime.
+- `createContractHydrationRegistry` from the root and `createHydrationRegistry` from `/advanced` support transferring cache data between runtimes. The host controls serialization, transport, and cache lifetime.
 - The private examples share Effect handlers across a standalone Node server and a TanStack Start host. The Vite React example proxies API traffic to the standalone server in development and preview.
 - The public Astro docs publish static package-version metadata. Local tooling and GitHub Actions handle checks, package releases, and docs deployment. The shipped agent skill is usage guidance.
 
@@ -32,7 +32,7 @@ Review source and Git history. Support each finding or verdict with code referen
 ## Project-specific patterns to flag
 
 - **Cache identity drift.** Trace custom key encoders, optional `keyPrefix`, and `prepareInput`. Look for omitted response-affecting inputs, credentials in keys, mutations of retained inputs, and old work writing into a replacement cache.
-- **Snapshot and descriptor trust.** Check `decodeQueries` and descriptor `bind` callers for trusted snapshot sources and intended operation and input selection. Hydration validates registered query data. Descriptor rebinding checks compatibility and canonical identity, which a caller can recompute.
+- **Snapshot trust.** Check `decodeQueries` callers for trusted snapshot sources. Hydration validates registered query data.
 - **Sensitive output retention.** The HTTP metadata view caches raw response headers. Contract-derived metadata hydration requires an explicit header allowlist or custom codec when enabled. Execution errors preserve the Effect `Cause`. Check which metadata and failures reach hydration, persistence, UI, or logs.
 - **Example host assumptions.** Follow the verified caller through network requests, SSR, and handler middleware. Check that write authority and operation ownership survive that handoff.
 - **Release provenance.** Follow `resolveDocsRelease`, `verifyDocumentationVersion`, and `version-packages.mts` across ref checks, the docs path allowlist, artifact handoff, and the jobs that receive npm or Pages write permissions.

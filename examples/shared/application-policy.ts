@@ -3,24 +3,9 @@ import type { QueryClient } from "@tanstack/query-core";
 import {
   configureUtils,
   createRpcQueryUtils,
-  defineRpcPolicy,
 } from "@ueberbrot/effect-api-query";
 import type * as RpcClient from "effect/rpc/RpcClient";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
-
-export const applicationPolicy = defineRpcPolicy(
-  exampleRpcGroup,
-  {
-    query: { retry: false },
-    paths: {
-      users: {
-        query: { staleTime: 30_000 },
-      },
-      "users.get": { query: { staleTime: 60_000 } },
-    },
-  },
-  { keyPrefix: ["policy-app"] }
-);
 
 export const applicationQueries = (
   client: RpcClient.RpcClient<RpcGroup.Rpcs<typeof exampleRpcGroup>>,
@@ -32,7 +17,15 @@ export const applicationQueries = (
     keyPrefix: ["policy-app"],
   });
 
-  const configured = configureUtils(base, applicationPolicy);
+  const configured = configureUtils(base, {
+    query: { retry: false },
+    paths: {
+      users: {
+        query: { staleTime: 30_000 },
+      },
+      "users.get": { query: { staleTime: 60_000 } },
+    },
+  });
 
   const create = configureUtils(configured.users.create, {
     mutation: {

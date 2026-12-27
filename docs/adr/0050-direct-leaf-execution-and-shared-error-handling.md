@@ -14,7 +14,7 @@ Expose `call` and `effect` on unary RPC and buffered HTTP leaves, including buff
 
 `effect` returns the ready client's Effect, leaving execution, errors, and service provision to the caller.
 
-Use `isEffectApiQueryError` and `getExecutionCause` across both wrappers. `findDeclaredError` and `matchDeclaredError` classify a Cause with exactly one tagged failure. `retryExecutionError` delegates a Cause with one typed failure to the app's retry decision, up to three retries by default.
+Use `isEffectApiQueryError` and `getExecutionCause` across both wrappers. `getDeclaredError` from [ADR 0062](0062-add-plain-error-and-snapshot-helpers.md) reads the failure of a Cause with exactly one typed failure. It replaced `findDeclaredError` and `matchDeclaredError`. `retryExecutionError` delegates a Cause with one typed failure to the app's retry decision, up to three retries by default.
 
 `HttpApiClient` reports an undecodable response on a declared error status, such as a gateway page, as two failures: the status, then the decoding failure. Both describe one response, so for an HTTP execution error the helpers treat the pair as one `HttpClientError`: the status, or the decoding failure when the body could not be read to its end. The two failures share the request. They do not always share the response, because Effect wraps it. Valid JSON that does not match the declared error counts as undecodable, because gateways also answer with JSON.
 

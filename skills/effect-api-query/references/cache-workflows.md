@@ -96,8 +96,6 @@ if (failure?._tag === "NotFound") {
 }
 ```
 
-In Effect code, use `findDeclaredError(error, tag)` to get an Effect Option for one tagged failure. Use `matchDeclaredError(error, handlers, orElse)` to handle selected tags. The fallback receives the original error for unmatched tags, defects, interruptions, composite Causes, and other errors.
-
 Pass `retryExecutionError({ shouldRetry, maxRetries })` as the TanStack `retry` predicate. `shouldRetry` receives the single typed failure and the zero-based failure count. Omit it to use `isRetryableFailure`, which accepts RPC and HTTP transport failures, connections lost while the response arrives, timeouts, and HTTP 408, 429, 500, 502, 503, and 504 responses (the set of `HttpClient.isTransientResponse`), and rejects declared errors and other statuses such as 501. The default limit is three retries. The predicate stops on defects, interrupts, composite Causes, and unwrapped errors. An HTTP error response that does not decode, such as a gateway page on a declared status, counts as one failure: its `HttpClientError`. A stream restarts from the beginning, so set `retry: false` with `refetchMode: "append"` when the server replays history.
 
 To retry a declared error of your own as well, keep the transient rule inside `shouldRetry`. In this fragment, `RetryLater` is a tagged error that the contract declares.
@@ -141,7 +139,7 @@ For RPC over HTTP, provide `FetchHttpClient.layer.pipe(withRetryAfter())` to `Rp
 
 ## Assemble contract-associated policies
 
-Use `defineRpcPolicy(group, configuration)` or `defineHttpApiPolicy(api, configuration)` before acquiring a client. Pass `{ keyPrefix }` as the third argument when the utility tree uses a prefix. For custom RPC client errors, use `defineRpcPolicy.withClientError<E>()(group, configuration)`. Apply the map to the utility tree with `configureUtils`. Literal retention values remain visible to builders.
+Pass the map to `configureUtils`. For a map in its own module, add `satisfies UtilsConfiguration<typeof rpc>`, or `satisfies UtilsConfiguration<ReturnType<typeof makeRpc>>` when a function creates the tree. Literal retention values remain visible to builders.
 
 Keep the declaration shared. Put policy values, callbacks, cache access, and runtime choices in the app. The policy map retains literals and checks paths, views, and fields. `configureUtils` copies policy values and interceptor arrays. Keep retained values and dependencies unchanged. Leaf callbacks keep concrete types. Optimistic context stays local.
 

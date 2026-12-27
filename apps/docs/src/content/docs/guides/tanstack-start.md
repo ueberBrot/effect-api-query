@@ -33,6 +33,8 @@ const users = useSuspenseQuery(queryUtils.users.list.queryOptions());
 
 Set `staleTime` long enough to keep loader data fresh during hydration and navigation. Use the same prefixes and inputs on the server and browser so the options address the same cache entry.
 
+Route params and search values already give both sides the same input. If the loader chooses the input, return it and pass `Route.useLoaderData()` to the same builder in the component. If your transport cannot carry a value, encode it with its Schema in the loader and decode it in the component.
+
 For pages, pass `infiniteOptions` to `queryClient.infiniteQuery` in the loader and `useInfiniteQuery` in the component. After a write, use the relevant group key to mark reads stale. See [cache filters](/effect-api-query/guides/cache-filters/) and [RPC builders](/effect-api-query/reference/generated-builders/).
 
 ## Add Start server rendering

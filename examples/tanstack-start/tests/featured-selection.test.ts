@@ -5,12 +5,12 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { makeExampleHost } from "../../server/src/web-handler.ts";
 import { startScoped } from "../../server/tests/fixtures/example-server.ts";
-import { featuredUserDescriptor } from "../src/lib/featured-user.ts";
+import { featuredUserOptions } from "../src/lib/featured-user.ts";
 import { startServerApplication } from "../src/lib/server-application.ts";
 import { createTanStackStartRouter } from "../src/router.tsx";
 
 describe("featured user loader", () => {
-  it("rebinds the featured loader selection to a hydrated browser cache without fetching", async () => {
+  it("reads the featured loader query from a hydrated browser cache without fetching", async () => {
     await using host = await startScoped(makeExampleHost());
 
     const server = await startServerApplication({
@@ -29,11 +29,6 @@ describe("featured user loader", () => {
 
       attachRouterServerSsrUtils({ manifest: undefined, router });
       await router.load();
-
-      // oxlint-disable-next-line unicorn/prefer-structured-clone
-      const selection: unknown = JSON.parse(
-        JSON.stringify(router.state.matches.at(-1)?.loaderData)
-      );
 
       const dehydrated = await router.options.dehydrate?.();
 
@@ -56,8 +51,7 @@ describe("featured user loader", () => {
       });
 
       await browserRouter.options.hydrate?.(dehydrated);
-      const bound = featuredUserDescriptor(browser.rpcQuery).bind(selection);
-      const options = bound.leaf.queryOptions({ input: bound.input });
+      const options = featuredUserOptions(browser.rpcQuery);
       const hydrated = browser.queryClient.getQueryData(options.queryKey);
       const fetched: string[] = [];
 
@@ -75,7 +69,6 @@ describe("featured user loader", () => {
         expect(user).toBe(hydrated);
         expect(user.name).toBe("Ada Lovelace");
         expect(fetched).toStrictEqual([]);
-        expect(JSON.stringify(selection)).not.toContain("authorization");
       } finally {
         unsubscribe();
         router.serverSsr?.cleanup();

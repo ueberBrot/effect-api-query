@@ -151,7 +151,7 @@ test("the page stays usable when the operation session request fails", async ({
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("the featured loader descriptor hydrates without a browser RPC", async ({
+test("the featured loader query hydrates without a browser RPC", async ({
   exampleUrl,
   page,
 }) => {

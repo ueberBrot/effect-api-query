@@ -34,7 +34,7 @@ if (failure?._tag === "NotFound") {
 - The Cause contains a defect or an interruption.
 - The Cause contains more than one failure. One case is different: Effect reports an HTTP error response that it cannot decode, such as a gateway page, as two failures. The helpers return one `HttpClientError` for it.
 
-The return type is the union of typed failures for that leaf. It includes declared errors, errors from the ready client or the Layer, and typed transport errors. To name that union, use `InferDeclaredError`.
+The return type is the union of typed failures for that leaf. It includes declared errors, errors from the ready client or the Layer, and typed transport errors. If the union also contains strings, the error type is generic, or the error is typed as a plain `Error` or `unknown`, check the failure with `Schema.is(NotFound)(failure)` instead of its `_tag`. To name that union, use `InferDeclaredError`.
 
 ```ts
 type UserFailure = InferDeclaredError<typeof rpc.users.get>;
@@ -102,28 +102,3 @@ See the [HTTP factory reference](/effect-api-query/reference/http-builders/#cach
 ## Handle RPC and HTTP together
 
 Use `isEffectApiQueryError` to narrow to either execution wrapper. `getDeclaredError` also works with both wrappers. Use `getExecutionCause(error)` to read the original Cause from either wrapper. It returns `undefined` for other errors.
-
-## Match a tagged typed failure
-
-`findDeclaredError` and `matchDeclaredError` are alternatives to `getDeclaredError`. Import them from `@ueberbrot/effect-api-query`. `error` is the execution error of `rpc.users.get`.
-
-Use `findDeclaredError` to find a single failure with one tag. It returns an Effect `Option` typed to the selected tag. Import `Option` from `effect`.
-
-```ts
-const missing = findDeclaredError(error, "NotFound");
-if (Option.isSome(missing)) {
-  console.log(missing.value.id);
-}
-```
-
-The helper accepts only tags in the failure union, including typed transport failures. It returns `Some` for a single match and `None` for other errors or a composite Cause. Keep the wrapper if you need the complete Cause. Validate untrusted input separately.
-
-Use `matchDeclaredError` to handle selected tags. Each handler receives the failure for its tag. The fallback receives the original error if no handler matches, or if the Cause does not contain exactly one typed failure.
-
-```ts
-const message = matchDeclaredError(
-  error,
-  { NotFound: ({ id }) => `Could not find ${id}` },
-  () => "The request failed"
-);
-```

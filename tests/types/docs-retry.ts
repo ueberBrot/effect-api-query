@@ -3,12 +3,12 @@ import {
   configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
-  getExecutionCause,
+  getDeclaredError,
   isRetryableFailure,
   retryExecutionError,
   withRetryAfter,
 } from "@ueberbrot/effect-api-query";
-import { Cause, Layer, Result, Schema } from "effect";
+import { Layer, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientError } from "effect/http";
 import {
   HttpApi,
@@ -107,12 +107,9 @@ const retryPolicy = (isTransient: (failure: unknown) => boolean) => ({
       Schema.is(RetryLater)(failure) || isTransient(failure),
   }),
   retryDelay: (attemptIndex: number, error: unknown) => {
-    const cause = getExecutionCause(error);
-    if (cause) {
-      const failure = Cause.findError(cause);
-      if (Result.isSuccess(failure) && Schema.is(RetryLater)(failure.success)) {
-        return Math.min(30000, Math.max(0, failure.success.retryAfterMs));
-      }
+    const failure = getDeclaredError(error);
+    if (Schema.is(RetryLater)(failure)) {
+      return Math.min(30000, Math.max(0, failure.retryAfterMs));
     }
     return Math.min(1000 * 2 ** attemptIndex, 30000);
   },

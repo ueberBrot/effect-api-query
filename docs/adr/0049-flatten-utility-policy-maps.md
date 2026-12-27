@@ -4,13 +4,13 @@ Status: Accepted. Partially amends [ADR 0032](0032-configure-utility-trees-and-r
 
 ## Context
 
-A policy for one descendant required a nested wrapper for each branch. View options also sat inside a separate object from interceptors and mutation callback controls. Reusable policy maps required callers to write out a utility type that the contract already described.
+A policy for one descendant required a nested wrapper for each branch. View options also sat inside a separate object from interceptors and mutation callback controls.
 
 ## Decision
 
 Put view options beside `interceptors` and mutation `callbacks`. Use a flat `paths` map on trees and branches. Resolve relative paths against the actual utility segments, including dots in literal HTTP identifiers. Reject unknown and ambiguous paths before accessing leaves. Apply configuration from broad to specific regardless of property order. A leaf accepts its view configuration directly.
 
-Infer reusable maps from a contract with `defineRpcPolicy` or `defineHttpApiPolicy`. Both accept the utility tree's `keyPrefix` through an optional third argument. RPC policies use `RpcClientError` by default and accept a custom error through `defineRpcPolicy.withClientError<E>()`.
+`configureUtils` checks a policy map against the utility tree. A map in its own module uses `satisfies UtilsConfiguration<typeof tree>`. `defineRpcPolicy` and `defineHttpApiPolicy` were removed: they returned their argument and repeated the `keyPrefix` and client error that the tree type already holds.
 
 Read path names from the phantom metadata in [ADR 0046](0046-lazy-memoized-frozen-leaves-and-unified-key-inputs.md). Preserve that metadata when a policy supplies required stream retention so later configuration calls still infer paths.
 

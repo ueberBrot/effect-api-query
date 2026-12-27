@@ -9,14 +9,10 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { expect } from "vite-plus/test";
 
-import {
-  configureUtils,
-  createRpcQueryUtils,
-  defineRpcPolicy,
-} from "#effect-api-query";
+import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
+import type { UtilsConfiguration } from "#effect-api-query";
 import {
   acquireQueryOwner,
-  createQueryDescriptor,
   queryEffects,
   QueryClientService,
   recoverStream,
@@ -59,13 +55,9 @@ it.effect(
             runtime: setup.wrapRunner(Effect.runPromiseExit),
           });
 
-          const policy = defineRpcPolicy.withClientError<never>()(
-            group,
-            {
-              query: { staleTime: Infinity, retry: false },
-            },
-            { keyPrefix: ["combined"] }
-          );
+          const policy = {
+            query: { staleTime: Infinity, retry: false },
+          } satisfies UtilsConfiguration<typeof raw>;
 
           return await Promise.resolve(configureUtils(raw, policy));
         });
@@ -75,22 +67,14 @@ it.effect(
         const browser = await acquire();
 
         try {
-          const descriptor = (leaf: typeof server.resources.read) =>
-            createQueryDescriptor(leaf, "query", {
-              contract: "combined-v1",
-              input: Schema.Struct({ id: Schema.Int }),
-            });
-
-          const selected = descriptor(server.resources.read).capture({ id: 7 });
-          const bound = descriptor(server.resources.read).bind(selected);
+          const input = { id: 7 };
 
           const loaded = await server.queryClient.query(
-            bound.leaf.queryOptions({ input: bound.input })
+            server.resources.read.queryOptions({ input })
           );
 
           hydrate(browser.queryClient, dehydrate(server.queryClient));
-          const received = descriptor(browser.resources.read).bind(selected);
-          const options = received.leaf.queryOptions({ input: received.input });
+          const options = browser.resources.read.queryOptions({ input });
 
           const cached = await run(
             queryEffects

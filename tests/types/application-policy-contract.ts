@@ -3,10 +3,7 @@ import type { exampleRpcGroup } from "@effect-api-query/contracts";
 import { QueryClient } from "@tanstack/query-core";
 import type { RpcClient, RpcGroup } from "effect/rpc";
 
-import {
-  applicationQueries,
-  applicationPolicy,
-} from "../../examples/shared/application-policy";
+import { applicationQueries } from "../../examples/shared/application-policy";
 
 declare const client: RpcClient.RpcClient<
   RpcGroup.Rpcs<typeof exampleRpcGroup>
@@ -19,7 +16,6 @@ const application = applicationQueries(
     requestedName satisfies string;
   }
 );
-applicationPolicy.query.retry satisfies false;
 application
   .selectedUser(1)
   .select?.(
