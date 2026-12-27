@@ -110,7 +110,7 @@ export const acquireScopedRpc = async () => {
 
 A Layer-owned tree builds a tag-keyed client. A ready client can be tag-keyed from `RpcClient.make(group)` or an existing flat client. Factories validate paths and object-client methods up front and build each frozen leaf on first access. Dotted tags become nested paths, so `users.get` becomes `rpc.users.get`. Use brackets for a segment with a hyphen. The factory rejects colliding paths and reserved names. In a Layer-owned tree, a top-level path named `dispose` collides with the root method.
 
-Pass payload constructor input. Preparation applies Schema defaults before it builds the key. If the locale defaults to `'en'`, omitted and explicit English values match the same query. The client constructs the normalized payload again during execution. Use a query-stable Schema so both constructions have the same encoded meaning. Supply time-dependent or random values explicitly.
+Pass payload constructor input. Preparation applies Schema defaults before it builds the key. The key omits encoded members with value `undefined`. If the locale defaults to `'en'`, omitted and explicit English values match the same query. The client constructs the normalized payload again during execution. Use a query-stable Schema so both constructions have the same encoded meaning. Supply time-dependent or random values explicitly.
 
 If a constructor increments `id`, input 1 can build a key for 2 and send a request for 3. Move the conversion to the handler of an RPC with a stable struct input. A key encoder or prepared input leaves client construction unchanged.
 

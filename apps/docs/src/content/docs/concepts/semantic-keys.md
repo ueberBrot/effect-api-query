@@ -16,7 +16,7 @@ The library builds the key in four steps.
 
 1. Construct the payload from the input.
 2. Encode the payload synchronously with its Schema.
-3. Sort object keys at every level to get a consistent JSON value.
+3. Drop object members with value `undefined` and sort object keys at every level.
 4. Store that value at the end of the query key.
 
 Configure key hashing on QueryClient before adding cache entries. Generated builders reject individual `queryKeyHashFn` and `queryHash` overrides. Fetches, stream publications, and native cache reads and writes then use the same entry. After a hashing change, a new stream fetch uses a new entry, and a refetch of the old entry fails with `UnsupportedQueryHash`. Stop open live streams first: while one runs, a new fetch with the same key object fails too.
@@ -33,6 +33,6 @@ When upgrading from the original flat prefix format, bump your persisted-cache v
 
 RPC keys use the Schema-encoded payload. The library drops `undefined` object members and freezes the JSON, so `{}` and `{ id: undefined }` share a key. If your handler returns different results for them, add a custom key encoder. Unsupported values, failed construction, and failed encoding raise `EffectRpcQueryKeyError` before network execution. Payloads that need encoding services or contain redacted values require a [custom key encoder](/effect-api-query/guides/custom-key-encoders/).
 
-HTTP keys use decoded request input. The library encodes each declared part, drops `undefined` object members, normalizes header names, and freezes the JSON. Labels keep the query and payload distinct even if both add URL parameters. The key reflects the declared request and its encoding rules.
+HTTP keys use decoded request input. The library encodes each declared part, normalizes header names, and follows the same rules for `undefined` members and key order. Labels keep the query and payload distinct even if both add URL parameters. The key reflects the declared request and its encoding rules.
 
 If middleware changes results by user, tenant, or another identity, include a safe identifier in the prefix. See [HTTP cache identity](/effect-api-query/reference/http-builders/#cache-identity-and-failures) and [HTTP key encoders](/effect-api-query/guides/custom-key-encoders/#http-requests).

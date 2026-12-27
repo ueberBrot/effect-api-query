@@ -13,7 +13,7 @@ export interface SchemaKeyEncoding {
 const safeAsts = new WeakSet();
 const encodings = new WeakMap<Schema.Top, SchemaKeyEncoding>();
 
-export type SchemaKeyAnalysis = "Safe" | "RequiresEncoder" | "Retry";
+type SchemaKeyAnalysis = "Safe" | "RequiresEncoder" | "Retry";
 
 const inspectKeyEncoding = (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters

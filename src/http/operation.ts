@@ -90,9 +90,7 @@ const describeHttpEndpoints = (
   if (
     descriptions.every(
       ({ request }) =>
-        request.kind === "Mutation" ||
-        request.input._tag === "Inputless" ||
-        request.input.cacheable
+        request.kind === "Mutation" || request.input?.cacheable !== false
     )
   ) {
     httpContracts.set(api, descriptions);
@@ -330,9 +328,7 @@ const flattenKeyEncoders = (
 
   const encoderGroups = new Set(
     operations.flatMap((operation) =>
-      operation.kind !== "Mutation" && operation.input._tag === "Input"
-        ? [operation.identity.groupId]
-        : []
+      operation.input === undefined ? [] : [operation.identity.groupId]
     )
   );
 
