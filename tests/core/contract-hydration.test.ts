@@ -17,6 +17,7 @@ import * as Redacted from "effect/Redacted";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
+import * as SchemaGetter from "effect/SchemaGetter";
 import * as SchemaParser from "effect/SchemaParser";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import * as Stream from "effect/Stream";
@@ -1681,6 +1682,46 @@ describe.each<{
     value: new LabeledAccount({ id: 1n }),
   },
   {
+    name: "a transformed index signature beside a fixed property",
+    success: Schema.StructWithRest(Schema.Struct({ id: Schema.String }), [
+      Schema.Record(
+        Schema.String.pipe(Schema.decode(SchemaTransformation.snakeToCamel())),
+        Member
+      ),
+    ]),
+    value: { id: "x", itemCount: 1n, itemText: "1" },
+  },
+  {
+    name: "a numeric index signature beside a fixed property",
+    success: Schema.StructWithRest(Schema.Struct({ id: Schema.String }), [
+      Schema.Record(Schema.Finite, Member),
+    ]),
+    value: { id: "x", 1: 1n, 2: "1" },
+  },
+  {
+    name: "a class after a union member that only decodes",
+    success: Schema.Union([
+      Schema.String.pipe(
+        Schema.decodeTo(LabeledAccount, {
+          decode: SchemaGetter.transform((id: string) => ({ id: BigInt(id) })),
+          encode: SchemaGetter.forbidden(() => "decode only"),
+        })
+      ),
+      LabeledAccount,
+    ]),
+    value: labeledAccount,
+  },
+  {
+    name: "a value that the first matching union member cannot encode",
+    success: Schema.Union([
+      Schema.String.check(Schema.isPattern(/^[0-9]$/u)).pipe(
+        Schema.decodeTo(Schema.FiniteFromString)
+      ),
+      Schema.Finite,
+    ]),
+    value: 42,
+  },
+  {
     name: "an opaque value encoded through Schema.Unknown",
     success: OpaqueFromUnknown,
     value: makeOpaqueBox("42"),
@@ -1698,6 +1739,75 @@ describe.each<{
     })
   );
 });
+
+describe.each([
+  {
+    name: "a struct",
+    success: Schema.Union([
+      Schema.Struct({ type: Schema.Literal("A"), id: Schema.String }),
+      Schema.Struct({ type: Schema.Literal("B"), count: Schema.BigInt }),
+    ]),
+    value: { type: "B", count: 2n, extra: true },
+    restored: { type: "B", count: 2n },
+  },
+  {
+    name: "a template-literal signature",
+    success: Schema.StructWithRest(Schema.Struct({ "x-id": Schema.String }), [
+      Schema.Record(Schema.TemplateLiteral(["x-", Schema.String]), Member),
+    ]),
+    value: { "x-id": "x", "x-count": 1n, extra: true },
+    restored: { "x-id": "x", "x-count": 1n },
+  },
+])("undeclared keys", ({ name, success, value, restored }) => {
+  it.effect(`drops a key that ${name} does not declare`, () =>
+    Effect.gen(function* dropsUndeclaredKey() {
+      const registry = createContractHydrationRegistry(
+        RpcGroup.make(Rpc.make("read", { success }))
+      );
+
+      expect(
+        yield* restoreQueries(registry, [[rpcKey("read"), value]])
+      ).toStrictEqual([restored]);
+    })
+  );
+});
+
+it.effect("chooses the HTTP success whose decoded type accepts the value", () =>
+  Effect.gen(function* choosesHttpSuccess() {
+    const registry = createContractHydrationRegistry(
+      HttpApi.make("successes").add(
+        HttpApiGroup.make("values").add(
+          HttpApiEndpoint.get("read", "/read", {
+            success: [
+              Schema.Struct({
+                value: Schema.Union([
+                  Schema.Struct({ id: Schema.String }),
+                  Schema.Struct({ name: Schema.String }),
+                ]),
+              }),
+              HttpApiSchema.status("Created")(
+                Schema.Struct({
+                  value: Schema.Struct({
+                    id: Schema.String,
+                    count: Schema.BigInt,
+                  }),
+                })
+              ),
+            ],
+          })
+        )
+      )
+    );
+
+    const value = { value: { id: "x", count: 1n } };
+
+    expect(
+      yield* restoreQueries(registry, [
+        [httpKey("successes", "values.read"), value],
+      ])
+    ).toStrictEqual([value]);
+  })
+);
 
 const observedString = (encode: (value: string) => string) =>
   Schema.String.pipe(
@@ -1788,23 +1898,30 @@ it.effect("drops an undeclared field of a recursive union in linear work", () =>
   Effect.gen(function* encodesUndeclaredField() {
     interface Thread {
       readonly id: string;
-      readonly replies: readonly (Thread | { readonly deleted: true })[];
+      readonly replies: readonly (Thread | DeletedThread)[];
+    }
+
+    interface DeletedThread extends Thread {
+      readonly deleted: true;
     }
 
     const encode = vi.fn<(value: string) => string>((value) => value);
     const Id = observedString(encode);
 
-    const ThreadSchema: Schema.Codec<Thread, unknown> = Schema.Struct({
-      id: Id,
-      replies: Schema.Array(
-        Schema.suspend(() =>
-          Schema.Union([
-            ThreadSchema,
-            Schema.Struct({ deleted: Schema.Literal(true) }),
-          ])
-        )
-      ),
-    });
+    const Replies: Schema.Codec<Thread["replies"], unknown> = Schema.Array(
+      Schema.suspend(() =>
+        Schema.Union([
+          Schema.Struct({
+            id: Id,
+            replies: Replies,
+            deleted: Schema.Literal(true),
+          }),
+          ThreadSchema,
+        ])
+      )
+    );
+
+    const ThreadSchema = Schema.Struct({ id: Id, replies: Replies });
 
     const depth = 8;
 

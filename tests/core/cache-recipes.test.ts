@@ -1,6 +1,6 @@
 import { User } from "@effect-api-query/contracts";
 import { it } from "@effect/vitest";
-import { MutationObserver } from "@tanstack/query-core";
+import { MutationObserver, noop, QueryObserver } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as HttpApi from "effect/http-api/HttpApi";
@@ -157,6 +157,56 @@ describe("cache recipes", () => {
       });
     } finally {
       await finish?.();
+      await Effect.runPromise(Scope.close(scope, Exit.void));
+      await application.dispose();
+    }
+  });
+
+  test("reads again when an event arrives during a first load", async () => {
+    const fixture = await Effect.runPromise(makeControlledUserWrites());
+    const scope = Scope.makeUnsafe();
+    const { application } = fixture;
+    const { queryClient, rpcQuery } = application;
+    const options = rpcQuery.users.list.queryOptions();
+
+    const grace = new User({
+      id: 1,
+      revision: "user-1",
+      name: "Grace",
+      locale: "en",
+    });
+
+    fixture.holdLists();
+    const observer = new QueryObserver(queryClient, options);
+    const unsubscribe = observer.subscribe(noop);
+
+    try {
+      const consumer = await Effect.runPromise(
+        makeUserEventConsumer(
+          application,
+          Effect.runSync(Reactivity.make)
+        ).pipe(Scope.provide(scope))
+      );
+
+      const before = await fixture.nextList();
+
+      await Effect.runPromise(
+        consumer.deliver({
+          schema: "users.v1",
+          ownerKey: consumer.ownerKey,
+          cursor: 1,
+          kind: "users.changed",
+        })
+      );
+
+      const after = await fixture.nextList();
+      await before.succeed([]);
+      await after.succeed([grace]);
+      await consumer.flush();
+
+      expect(queryClient.getQueryData(options.queryKey)).toStrictEqual([grace]);
+    } finally {
+      unsubscribe();
       await Effect.runPromise(Scope.close(scope, Exit.void));
       await application.dispose();
     }

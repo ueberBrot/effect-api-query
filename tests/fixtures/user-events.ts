@@ -149,7 +149,10 @@ export const makeUserEventConsumer = Effect.fnUntraced(
           async () =>
             await Promise.all(
               filters.map(async (filter) => {
-                await queryClient.invalidateQueries(filter);
+                await Promise.all([
+                  queryClient.cancelQueries(filter),
+                  queryClient.invalidateQueries(filter),
+                ]);
               })
             )
         );

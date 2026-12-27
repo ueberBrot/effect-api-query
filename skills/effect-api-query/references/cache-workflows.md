@@ -320,7 +320,7 @@ An options update can replace pending callbacks or a mutation function that has 
 
 ## Refresh from application events
 
-If an event only makes reads stale, consume the stream with `Stream.runForEach` and call `queryClient.invalidateQueries(rpc.users.queryFilter({ view: "query" }))` for each event. Do not await it, or one slow refetch delays every later event. Each event cancels the running refetch, so add `Stream.debounce` if events arrive faster than a read finishes. Invalidate once after a reconnect. Follow the rest of this section when events overlap optimistic writes, need replay, or belong to a query owner.
+If an event only makes reads stale, consume the stream with `Stream.runForEach`. For each event, await `queryClient.cancelQueries(filter)` and then call `queryClient.invalidateQueries(filter)`, with `rpc.users.queryFilter({ view: "query" })` as the filter. Without the cancel, an event during a first load is lost. Do not await the invalidation, or one slow refetch delays every later event. If events keep arriving faster than a read finishes, group them with `Stream.groupedWithin` and a window longer than a read. `Stream.debounce` never emits during a steady flow. Invalidate once after a reconnect. Follow the rest of this section when events overlap optimistic writes, need replay, or belong to a query owner.
 
 Map authenticated, decoded events to generated filters. Name both roots if RPC and HTTP share a domain. Capture one owner per consumer Scope. Unregister listeners on closure and check the owner again after awaits.
 
