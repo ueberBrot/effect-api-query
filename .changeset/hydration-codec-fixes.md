@@ -2,6 +2,4 @@
 "@ueberbrot/effect-api-query": patch
 ---
 
-Contract hydration now restores more values without loss: unions nested in `Schema.UndefinedOr`, structs with a union index signature, and class instances with their own fields inside a union. Recursive unions no longer take exponential time to dehydrate.
-
-`createContractHydrationRegistry` also accepts schemas whose intermediate steps are not JSON, and rejects Effect crypto keys at setup.
+Contract hydration now restores unions nested in `Schema.UndefinedOr`, structs with a union index signature, and classes with their own fields inside a union without loss. Recursive unions no longer take exponential time to dehydrate, and Effect crypto keys are rejected at setup.
