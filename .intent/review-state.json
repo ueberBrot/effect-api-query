@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "b5d3c2ca26ccf3695152292bceac9d75efe2ce5fce71690f237f9e853d5cbd00",
+      "fingerprint": "9ea7204192d6633ec726529600d6e8165bded804e390e36a1ede27fef602799c",
       "snapshot": {
         "GLOSSARY.md": "eef729e16cb4653c732af0827fe3f8234e506304b3116ab820d125d8c1850f7b",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -271,7 +271,7 @@
         "skills/effect-api-query/references/rpc.md": "a1a179ee0494e29b3cb84630b8fb14c4a3a79d2117f59778ba3f1d6c8399ef99",
         "src/advanced.ts": "f1dd737296584e3d5ea907908cb52623fd08d61cd7fa6ca13de11c956b69b49b",
         "src/core/branch-filter.ts": "94a71d61ebc51c0633003a86a607e0a16617e37694e9eefd526008ec4ad8717b",
-        "src/core/cached-data-codec.ts": "352ad15cdb8c3022e73ae3c443f54957c725fd8f75e9b3f76883848ef1dc82e7",
+        "src/core/cached-data-codec.ts": "51ce22f2cf76a2e7f15eccca33d7a1f61c61d220c2306da7f430429fb2c7905b",
         "src/core/canonical-key.ts": "3b9f9c3a4ad6c22d63cfbff097336d80e2f637338a897854f14c69b6a0a4388d",
         "src/core/client-source.ts": "3d5d0f5e0c0367c3a774fb1f44e511067ece1c46a3082ad24a9b8edab3809860",
         "src/core/configure-utils.ts": "61a30a149b2b54c0ec5c197928d2169afd664d8374a1d3ab934982c09299d385",
@@ -343,7 +343,7 @@
         "tests/core/cache-recipes.test.ts": "0cff65da7cc00fc3fcc62f5e9c3a015ef62c2756ffe1b6eab08576ad90050b4c",
         "tests/core/configure-utils-composition.test.ts": "ae4941a499f36827419eb3371173f0699167ab51831f7a3740437bf88343b774",
         "tests/core/configure-utils.test.ts": "88b64161d0499841219b2047067a2a4ea451206a21ac12452124677ee2cf78e8",
-        "tests/core/contract-hydration.test.ts": "c54b1ce71cd0f63c1b095701406e01b048021bed7303d2749d7760ef3f7aa11f",
+        "tests/core/contract-hydration.test.ts": "e425d827c5f52ef082416e20575be8b13d7b112aaaece47fe3ba296ca8e240a4",
         "tests/core/contract-reuse.test.ts": "bea295fa4bd22ecc5ad18916f18deeb8feba558875b910e2a66524dc54968aee",
         "tests/core/decoded-sharing.test.ts": "8e1dfcee7d8409f909d539784fa7f88b933e06eace549b017cae1405de8f4965",
         "tests/core/hydration-snapshot.test.ts": "587c5df1704b3e1a78a677865533a7e8fff428065abf465b36fe4c444f46b6ce",
@@ -562,7 +562,7 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "a8428f5df851b0e484d85bae29ca72f65f7acd85",
+      "head": "656223f9384454e66e618c95feb63b4dc3b240fe",
       "outcome": "no-change",
       "reason": "The skill states no rule that the fixed key members, configuration merges, hydration codecs, and types contradict.",
       "evidence": [
@@ -573,7 +573,7 @@
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "7c68062975af3a735576ff722ae1c0198a98051cf9f65641624cca1212f49b29",
+      "fingerprint": "105d7f9c6242288972fad40be9c12da902e91da6e6e0574a10ce4142f44154ca",
       "snapshot": {
         "GLOSSARY.md": "eef729e16cb4653c732af0827fe3f8234e506304b3116ab820d125d8c1850f7b",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -844,7 +844,7 @@
         "skills/effect-api-query/references/rpc.md": "a1a179ee0494e29b3cb84630b8fb14c4a3a79d2117f59778ba3f1d6c8399ef99",
         "src/advanced.ts": "f1dd737296584e3d5ea907908cb52623fd08d61cd7fa6ca13de11c956b69b49b",
         "src/core/branch-filter.ts": "94a71d61ebc51c0633003a86a607e0a16617e37694e9eefd526008ec4ad8717b",
-        "src/core/cached-data-codec.ts": "352ad15cdb8c3022e73ae3c443f54957c725fd8f75e9b3f76883848ef1dc82e7",
+        "src/core/cached-data-codec.ts": "51ce22f2cf76a2e7f15eccca33d7a1f61c61d220c2306da7f430429fb2c7905b",
         "src/core/canonical-key.ts": "3b9f9c3a4ad6c22d63cfbff097336d80e2f637338a897854f14c69b6a0a4388d",
         "src/core/client-source.ts": "3d5d0f5e0c0367c3a774fb1f44e511067ece1c46a3082ad24a9b8edab3809860",
         "src/core/configure-utils.ts": "61a30a149b2b54c0ec5c197928d2169afd664d8374a1d3ab934982c09299d385",
@@ -916,7 +916,7 @@
         "tests/core/cache-recipes.test.ts": "0cff65da7cc00fc3fcc62f5e9c3a015ef62c2756ffe1b6eab08576ad90050b4c",
         "tests/core/configure-utils-composition.test.ts": "ae4941a499f36827419eb3371173f0699167ab51831f7a3740437bf88343b774",
         "tests/core/configure-utils.test.ts": "88b64161d0499841219b2047067a2a4ea451206a21ac12452124677ee2cf78e8",
-        "tests/core/contract-hydration.test.ts": "c54b1ce71cd0f63c1b095701406e01b048021bed7303d2749d7760ef3f7aa11f",
+        "tests/core/contract-hydration.test.ts": "e425d827c5f52ef082416e20575be8b13d7b112aaaece47fe3ba296ca8e240a4",
         "tests/core/contract-reuse.test.ts": "bea295fa4bd22ecc5ad18916f18deeb8feba558875b910e2a66524dc54968aee",
         "tests/core/decoded-sharing.test.ts": "8e1dfcee7d8409f909d539784fa7f88b933e06eace549b017cae1405de8f4965",
         "tests/core/hydration-snapshot.test.ts": "587c5df1704b3e1a78a677865533a7e8fff428065abf465b36fe4c444f46b6ce",
@@ -1135,7 +1135,7 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "a8428f5df851b0e484d85bae29ca72f65f7acd85",
+      "head": "656223f9384454e66e618c95feb63b4dc3b240fe",
       "outcome": "no-change",
       "reason": "The skill states no rule that the fixed key members, configuration merges, hydration codecs, and types contradict.",
       "evidence": [
