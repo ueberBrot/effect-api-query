@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "8b021ef096b5efbe63d36017dba20be923e798341dc880f84feb25a19b60e0a7",
+      "fingerprint": "c0d3b6a71d23d9bdd14ef774e3f879f720387b066ca8fe901f612058305ea9b2",
       "snapshot": {
         "GLOSSARY.md": "dd5c75bb5124089c39833ae9bd6367518e30883f1ddc2ae14bdda51ae188b20e",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -106,7 +106,7 @@
         "docs/adr/0044-simplify-factory-setup-and-owner-tracking.md": "cd0d93782bfb14e10ca59a5aa117b8340b06a6adfab93090014411e836bb6ee2",
         "docs/adr/0045-raise-0-8-0-peer-floors.md": "8ccfce8d6c56bcec601cd2154530b47fb11b7515244d121542fe2c7531f2dcfb",
         "docs/adr/0046-lazy-memoized-frozen-leaves-and-unified-key-inputs.md": "c235cd1a134cb3d7c9bc983723394b22f573188e2f92d8150423aa1c65600653",
-        "docs/adr/0047-derive-hydration-codecs-from-contracts.md": "058367e743de968736adcfe91152c235181efce9016787077b09a53241b381ab",
+        "docs/adr/0047-derive-hydration-codecs-from-contracts.md": "11a1c5f3ed5eb665656c3c7aac6f32e114ed236e52eac67a39f6668b931c9be3",
         "docs/adr/0048-add-optional-react-subpath-wiring.md": "19cac5c0d65fcc08f8e1d7626a8c75834d2a2b2120fd32dcd9dbeeb7c0b2d514",
         "docs/adr/0049-flatten-utility-policy-maps.md": "9e67571a6679a99f983e7f6c120a320a531ac2f1db25449b2134cec2acb3c45a",
         "docs/adr/0050-direct-leaf-execution-and-shared-error-handling.md": "94904aea45084e9ad2dac10f35d7fd0d526e7e2b13ff9aacf3f3bb1a4b9936c9",
@@ -271,7 +271,7 @@
         "src/advanced.ts": "a4d790546f5ae3d21a127c69efe7e373049edb80549fd668989c582048bb4664",
         "src/core/attempt.ts": "4d6e60bf11024b6e4a6e5a356ced8bb12f2ad6f21f681ccb9be241a80a98e647",
         "src/core/branch-filter.ts": "94a71d61ebc51c0633003a86a607e0a16617e37694e9eefd526008ec4ad8717b",
-        "src/core/cached-data-codec.ts": "51ce22f2cf76a2e7f15eccca33d7a1f61c61d220c2306da7f430429fb2c7905b",
+        "src/core/cached-data-codec.ts": "f11e7aefeb9287723955e043daf99a63340696b6d45cc72d221bf7713d11b3dd",
         "src/core/canonical-key.ts": "c4ed73f0c513d76bd0bedda55ba17d38e4637948fceb731019cfb9742486e365",
         "src/core/client-source.ts": "53b21860b9dbcfa5b2fd528b2ab135491ac05c6fadf8b45457976003fa470bd2",
         "src/core/configure-utils.ts": "2d5618274480980e5d229308a3c23070c4e547cfcb0ca770a697525580696d32",
@@ -279,7 +279,7 @@
         "src/core/consume-events.ts": "bf7b6d0ff8c76f2bd3b2bc07ce3d3902e8e0ead40c3cd101755addfc55882caf",
         "src/core/container-sharing.ts": "dd6f8158322bed6a916963244fde9ff90ec898c60e9790f5db3d4c51fb435e23",
         "src/core/contract-hydration-types.ts": "ff4936b34502f2a425fffdab948d5d510a490b1c5178c0cef3b35a23872961e9",
-        "src/core/contract-hydration.ts": "890916085d9404fa1b084090e99d0694275bc780fda8b5560706e00506722e34",
+        "src/core/contract-hydration.ts": "5ca38232a85c387703a5ddddc8e190c3c1dd2d589353d8375b460cc695629294",
         "src/core/declared-error.ts": "b7c40d8efd97ec3dbfa39582e0cd1ddfbe21763669b7570e01dcc170780b3900",
         "src/core/decoded-sharing.ts": "fa37347af056b84db354d1396b84e34c80f094a9c7d34eb00eb8d0bb783a931b",
         "src/core/hydration-snapshot.ts": "e64a9de987584c3dfbb2f94a7a868d01d6197c2447dfefbb512f062ff9c22b0f",
@@ -302,7 +302,6 @@
         "src/core/query-prefix-index.ts": "1e9222bfcc9cf815050cfb320a66fd3570c350b1ceaeab1e0b06b93d8cc36dda",
         "src/core/reactivity-invalidation.ts": "fb40e2d6594bc5ccb00e27287cdf75dcac305ec15859e989322fb863e40c947c",
         "src/core/runtime.ts": "d66896519742605175f74845b00f6e6c3630084f790568d34bd5f794b267b849",
-        "src/core/schema-json-codec.ts": "d098a54f7dfa985ece619c281bbcc28037caeb08a33bab76e7a61ad6f25b0e9d",
         "src/core/schema-key.ts": "f54a59062167e8ff6aac53c8ed3733c9ca514957f2ade32d45d846d1800fded1",
         "src/core/schema-structural-sharing.ts": "5711b33c024f1fe25a45eb4609c0d42c49e8d1ca81fc80f0e78148469295431f",
         "src/core/stream-publication.ts": "0f9970982fb425918ed401fc5fab3a57f1e697fabc3e8eaed012966ec7d9a1fd",
@@ -340,7 +339,7 @@
         "tests/core/cache-recipes.test.ts": "b5f5f1e47fe68125739cd8be0c5465905d85e9e68ce85ad763838d83622c6e73",
         "tests/core/configure-utils-composition.test.ts": "898f9ad85f1ccd0e05a4de96bada6e8be37bc49e68a8336404a4000d15d9ea2c",
         "tests/core/configure-utils.test.ts": "2b2682470a859c46d9f79ed9cc78a45beaf7c3d4b6efa0f2e3b13c36d3e94e91",
-        "tests/core/contract-hydration.test.ts": "e425d827c5f52ef082416e20575be8b13d7b112aaaece47fe3ba296ca8e240a4",
+        "tests/core/contract-hydration.test.ts": "09b0db7a5edf98d9723058d7f7aad6cac049ee03649d25f2166e34e02022f3ef",
         "tests/core/contract-reuse.test.ts": "bea295fa4bd22ecc5ad18916f18deeb8feba558875b910e2a66524dc54968aee",
         "tests/core/decoded-sharing.test.ts": "8e1dfcee7d8409f909d539784fa7f88b933e06eace549b017cae1405de8f4965",
         "tests/core/hydration-snapshot.test.ts": "587c5df1704b3e1a78a677865533a7e8fff428065abf465b36fe4c444f46b6ce",
@@ -393,6 +392,7 @@
         "tests/fixtures/effect-rpc.ts": "f7027dc37d22c2e4a662d400e06bd6c7e984998009c0417095fcda9d41681c05",
         "tests/fixtures/fake-clients.ts": "2df8a29d065a471983a1682d95c0f3d3d7660adb74929d29522201a41e057dd1",
         "tests/fixtures/git-environment.ts": "55049b29940912a5739974e344ef754a8249f1d3b37f5c444458fa220699d6cf",
+        "tests/fixtures/holder.ts": "e556f9d943dc5222e601980598b194d2f446f9a038635e9eced5c4242484be23",
         "tests/fixtures/http-authorization.ts": "5a405972b231be8fcff4f0b1270b9d5151990fd754bcba4ae3aa798ddc389b86",
         "tests/fixtures/http-client.ts": "46d8289e392cf9a3eacfbbc562821654c8234108fb4018e72ab4b16ca8cb61c2",
         "tests/fixtures/http-credentials.ts": "cbea2845b2b60216e3112af7b976093846dd9ef2ba2242fda093b47879496016",
@@ -402,6 +402,7 @@
         "tests/fixtures/labeled-account.ts": "d61acdb1ffd2b97def72bca39108456646c13cc12b846d0d555cc1a71a1990d0",
         "tests/fixtures/next-navigation.ts": "947229a42e4c08539822fc0f4347bdf47623851ae9045b762d5250e4e37d3e5e",
         "tests/fixtures/optimistic-users.ts": "cd1bf40e97e3b15197b94613e85cd0742b13173cd7b270a012d1abc4d399693d",
+        "tests/fixtures/owned-holder.ts": "21e32e8f2a389d7d50d5347a3c1ff513e95d5ea686a5b8a2b968ea0c10b70d16",
         "tests/fixtures/query-cache.ts": "6728bc01ea7c3224888a60601c2ed23893c5f2da810cfab4d2dceb70e0915636",
         "tests/fixtures/sensor-report.ts": "36d0536be577de1a7674c4cd4a157786276a4556af9d45e5bc01608734e85d45",
         "tests/fixtures/server-local-authorization.ts": "c39fb60654c4cac581b75fc95e41ff1f8f639fe83793b32bff03277d04a5f0c9",
@@ -444,7 +445,7 @@
         "tests/http/semantic-keys.test.ts": "eebde92d1672c2fa6068a885cfd4255850a00306e25b4bd9ae5eb1908550c80c",
         "tests/http/structural-sharing.test.ts": "00fcbb8b700950dd458032e2d7aeeac453bd6dcc9d31ae96acf569161b976a6a",
         "tests/http/transport-cancellation.test.ts": "c2b8140faafae214bf881d338adc27176554d99f4d6d0130eb79a2d1beb44208",
-        "tests/react/hydrate-queries.test.tsx": "80d6a90d020859cf893b73e40b05c714fc941f8843d1c4993389b446e9e2aad5",
+        "tests/react/hydrate-queries.test.tsx": "27edb5ffd27746595f7c45e40fd6ec81839f8d9e6a98577abdc7fefc5b6cccce",
         "tests/react/index.test.tsx": "ce12c8d82271cbe3f10da7f5ed88da7001969a6ed22c0f8ca8cec16180457745",
         "tests/rpc/create-utils-configuration.test.ts": "539d0d45c5af71791e24fffba326015f22b156ffdd025e8beec07f014122f344",
         "tests/rpc/create-utils-execution.test.ts": "2402f28f16e979b3ec0316127e975837de4cdadc96f52ffde130b5d6d0e08bb5",
@@ -569,17 +570,18 @@
         "tests/types/utility-configuration-contract.ts": "c96223c48a43abacbfe297c05604b6804c58ed019e1a9920b74056fb5bee1728",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "4c3326fb80cd8de08f36b1d81b543221335435a6",
-      "outcome": "updated",
-      "reason": "The HTTP and RPC references follow the key rules that core now owns.",
+      "head": "f70dcd1535df945dac9ce8352edc7531ef9b0d2c",
+      "outcome": "no-change",
+      "reason": "The codec change keeps the hydration interface that the skill describes.",
       "evidence": [
+        "skills/effect-api-query/SKILL.md",
         "skills/effect-api-query/references",
-        "docs/adr/0073-canonicalize-keys-only-in-core.md",
-        "tests/core"
+        "docs/adr/0074-derive-hydration-codecs-from-cached-values.md",
+        "tests/core/contract-hydration.test.ts"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "41ad0096241179d73e8d906855df05f3e4381246ceb99a8a90a2c6dbefa5d5da",
+      "fingerprint": "577bf5e59596de5d92436170a8b19b38ed0eba808a70ed33f5e77d712162206e",
       "snapshot": {
         "GLOSSARY.md": "dd5c75bb5124089c39833ae9bd6367518e30883f1ddc2ae14bdda51ae188b20e",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -685,7 +687,7 @@
         "docs/adr/0044-simplify-factory-setup-and-owner-tracking.md": "cd0d93782bfb14e10ca59a5aa117b8340b06a6adfab93090014411e836bb6ee2",
         "docs/adr/0045-raise-0-8-0-peer-floors.md": "8ccfce8d6c56bcec601cd2154530b47fb11b7515244d121542fe2c7531f2dcfb",
         "docs/adr/0046-lazy-memoized-frozen-leaves-and-unified-key-inputs.md": "c235cd1a134cb3d7c9bc983723394b22f573188e2f92d8150423aa1c65600653",
-        "docs/adr/0047-derive-hydration-codecs-from-contracts.md": "058367e743de968736adcfe91152c235181efce9016787077b09a53241b381ab",
+        "docs/adr/0047-derive-hydration-codecs-from-contracts.md": "11a1c5f3ed5eb665656c3c7aac6f32e114ed236e52eac67a39f6668b931c9be3",
         "docs/adr/0048-add-optional-react-subpath-wiring.md": "19cac5c0d65fcc08f8e1d7626a8c75834d2a2b2120fd32dcd9dbeeb7c0b2d514",
         "docs/adr/0049-flatten-utility-policy-maps.md": "9e67571a6679a99f983e7f6c120a320a531ac2f1db25449b2134cec2acb3c45a",
         "docs/adr/0050-direct-leaf-execution-and-shared-error-handling.md": "94904aea45084e9ad2dac10f35d7fd0d526e7e2b13ff9aacf3f3bb1a4b9936c9",
@@ -850,7 +852,7 @@
         "src/advanced.ts": "a4d790546f5ae3d21a127c69efe7e373049edb80549fd668989c582048bb4664",
         "src/core/attempt.ts": "4d6e60bf11024b6e4a6e5a356ced8bb12f2ad6f21f681ccb9be241a80a98e647",
         "src/core/branch-filter.ts": "94a71d61ebc51c0633003a86a607e0a16617e37694e9eefd526008ec4ad8717b",
-        "src/core/cached-data-codec.ts": "51ce22f2cf76a2e7f15eccca33d7a1f61c61d220c2306da7f430429fb2c7905b",
+        "src/core/cached-data-codec.ts": "f11e7aefeb9287723955e043daf99a63340696b6d45cc72d221bf7713d11b3dd",
         "src/core/canonical-key.ts": "c4ed73f0c513d76bd0bedda55ba17d38e4637948fceb731019cfb9742486e365",
         "src/core/client-source.ts": "53b21860b9dbcfa5b2fd528b2ab135491ac05c6fadf8b45457976003fa470bd2",
         "src/core/configure-utils.ts": "2d5618274480980e5d229308a3c23070c4e547cfcb0ca770a697525580696d32",
@@ -858,7 +860,7 @@
         "src/core/consume-events.ts": "bf7b6d0ff8c76f2bd3b2bc07ce3d3902e8e0ead40c3cd101755addfc55882caf",
         "src/core/container-sharing.ts": "dd6f8158322bed6a916963244fde9ff90ec898c60e9790f5db3d4c51fb435e23",
         "src/core/contract-hydration-types.ts": "ff4936b34502f2a425fffdab948d5d510a490b1c5178c0cef3b35a23872961e9",
-        "src/core/contract-hydration.ts": "890916085d9404fa1b084090e99d0694275bc780fda8b5560706e00506722e34",
+        "src/core/contract-hydration.ts": "5ca38232a85c387703a5ddddc8e190c3c1dd2d589353d8375b460cc695629294",
         "src/core/declared-error.ts": "b7c40d8efd97ec3dbfa39582e0cd1ddfbe21763669b7570e01dcc170780b3900",
         "src/core/decoded-sharing.ts": "fa37347af056b84db354d1396b84e34c80f094a9c7d34eb00eb8d0bb783a931b",
         "src/core/hydration-snapshot.ts": "e64a9de987584c3dfbb2f94a7a868d01d6197c2447dfefbb512f062ff9c22b0f",
@@ -881,7 +883,6 @@
         "src/core/query-prefix-index.ts": "1e9222bfcc9cf815050cfb320a66fd3570c350b1ceaeab1e0b06b93d8cc36dda",
         "src/core/reactivity-invalidation.ts": "fb40e2d6594bc5ccb00e27287cdf75dcac305ec15859e989322fb863e40c947c",
         "src/core/runtime.ts": "d66896519742605175f74845b00f6e6c3630084f790568d34bd5f794b267b849",
-        "src/core/schema-json-codec.ts": "d098a54f7dfa985ece619c281bbcc28037caeb08a33bab76e7a61ad6f25b0e9d",
         "src/core/schema-key.ts": "f54a59062167e8ff6aac53c8ed3733c9ca514957f2ade32d45d846d1800fded1",
         "src/core/schema-structural-sharing.ts": "5711b33c024f1fe25a45eb4609c0d42c49e8d1ca81fc80f0e78148469295431f",
         "src/core/stream-publication.ts": "0f9970982fb425918ed401fc5fab3a57f1e697fabc3e8eaed012966ec7d9a1fd",
@@ -919,7 +920,7 @@
         "tests/core/cache-recipes.test.ts": "b5f5f1e47fe68125739cd8be0c5465905d85e9e68ce85ad763838d83622c6e73",
         "tests/core/configure-utils-composition.test.ts": "898f9ad85f1ccd0e05a4de96bada6e8be37bc49e68a8336404a4000d15d9ea2c",
         "tests/core/configure-utils.test.ts": "2b2682470a859c46d9f79ed9cc78a45beaf7c3d4b6efa0f2e3b13c36d3e94e91",
-        "tests/core/contract-hydration.test.ts": "e425d827c5f52ef082416e20575be8b13d7b112aaaece47fe3ba296ca8e240a4",
+        "tests/core/contract-hydration.test.ts": "09b0db7a5edf98d9723058d7f7aad6cac049ee03649d25f2166e34e02022f3ef",
         "tests/core/contract-reuse.test.ts": "bea295fa4bd22ecc5ad18916f18deeb8feba558875b910e2a66524dc54968aee",
         "tests/core/decoded-sharing.test.ts": "8e1dfcee7d8409f909d539784fa7f88b933e06eace549b017cae1405de8f4965",
         "tests/core/hydration-snapshot.test.ts": "587c5df1704b3e1a78a677865533a7e8fff428065abf465b36fe4c444f46b6ce",
@@ -972,6 +973,7 @@
         "tests/fixtures/effect-rpc.ts": "f7027dc37d22c2e4a662d400e06bd6c7e984998009c0417095fcda9d41681c05",
         "tests/fixtures/fake-clients.ts": "2df8a29d065a471983a1682d95c0f3d3d7660adb74929d29522201a41e057dd1",
         "tests/fixtures/git-environment.ts": "55049b29940912a5739974e344ef754a8249f1d3b37f5c444458fa220699d6cf",
+        "tests/fixtures/holder.ts": "e556f9d943dc5222e601980598b194d2f446f9a038635e9eced5c4242484be23",
         "tests/fixtures/http-authorization.ts": "5a405972b231be8fcff4f0b1270b9d5151990fd754bcba4ae3aa798ddc389b86",
         "tests/fixtures/http-client.ts": "46d8289e392cf9a3eacfbbc562821654c8234108fb4018e72ab4b16ca8cb61c2",
         "tests/fixtures/http-credentials.ts": "cbea2845b2b60216e3112af7b976093846dd9ef2ba2242fda093b47879496016",
@@ -981,6 +983,7 @@
         "tests/fixtures/labeled-account.ts": "d61acdb1ffd2b97def72bca39108456646c13cc12b846d0d555cc1a71a1990d0",
         "tests/fixtures/next-navigation.ts": "947229a42e4c08539822fc0f4347bdf47623851ae9045b762d5250e4e37d3e5e",
         "tests/fixtures/optimistic-users.ts": "cd1bf40e97e3b15197b94613e85cd0742b13173cd7b270a012d1abc4d399693d",
+        "tests/fixtures/owned-holder.ts": "21e32e8f2a389d7d50d5347a3c1ff513e95d5ea686a5b8a2b968ea0c10b70d16",
         "tests/fixtures/query-cache.ts": "6728bc01ea7c3224888a60601c2ed23893c5f2da810cfab4d2dceb70e0915636",
         "tests/fixtures/sensor-report.ts": "36d0536be577de1a7674c4cd4a157786276a4556af9d45e5bc01608734e85d45",
         "tests/fixtures/server-local-authorization.ts": "c39fb60654c4cac581b75fc95e41ff1f8f639fe83793b32bff03277d04a5f0c9",
@@ -1023,7 +1026,7 @@
         "tests/http/semantic-keys.test.ts": "eebde92d1672c2fa6068a885cfd4255850a00306e25b4bd9ae5eb1908550c80c",
         "tests/http/structural-sharing.test.ts": "00fcbb8b700950dd458032e2d7aeeac453bd6dcc9d31ae96acf569161b976a6a",
         "tests/http/transport-cancellation.test.ts": "c2b8140faafae214bf881d338adc27176554d99f4d6d0130eb79a2d1beb44208",
-        "tests/react/hydrate-queries.test.tsx": "80d6a90d020859cf893b73e40b05c714fc941f8843d1c4993389b446e9e2aad5",
+        "tests/react/hydrate-queries.test.tsx": "27edb5ffd27746595f7c45e40fd6ec81839f8d9e6a98577abdc7fefc5b6cccce",
         "tests/react/index.test.tsx": "ce12c8d82271cbe3f10da7f5ed88da7001969a6ed22c0f8ca8cec16180457745",
         "tests/rpc/create-utils-configuration.test.ts": "539d0d45c5af71791e24fffba326015f22b156ffdd025e8beec07f014122f344",
         "tests/rpc/create-utils-execution.test.ts": "2402f28f16e979b3ec0316127e975837de4cdadc96f52ffde130b5d6d0e08bb5",
@@ -1148,13 +1151,14 @@
         "tests/types/utility-configuration-contract.ts": "c96223c48a43abacbfe297c05604b6804c58ed019e1a9920b74056fb5bee1728",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "4c3326fb80cd8de08f36b1d81b543221335435a6",
+      "head": "f70dcd1535df945dac9ce8352edc7531ef9b0d2c",
       "outcome": "no-change",
-      "reason": "The HTTP and RPC references follow the key rules that core now owns.",
+      "reason": "The codec change keeps the hydration interface that the skill describes.",
       "evidence": [
+        "skills/effect-api-query/SKILL.md",
         "skills/effect-api-query/references",
-        "docs/adr/0073-canonicalize-keys-only-in-core.md",
-        "tests/core"
+        "docs/adr/0074-derive-hydration-codecs-from-cached-values.md",
+        "tests/core/contract-hydration.test.ts"
       ]
     },
     "source:vite.config.ts": {
@@ -1223,15 +1227,18 @@
       ]
     },
     "source:tsconfig.json": {
-      "fingerprint": "35a03774ac079cc4a1d7489b2d22164833c66db3ab09314ba725bdc4e4fb5e24",
+      "fingerprint": "0dcafa5e8274017153b343a6494c0ac8fb7d9abb5f15d481ae3055b3733bd0a4",
       "snapshot": {
-        "tsconfig.json": "f367ef6dce2e3aa7788244dfd1e5287b02d51641cbf7749ddf6744580de632ee"
+        "tsconfig.json": "500d9c8f218c4e07447ad31cc74d9908d76e0f9ca67a810a8089a7625efdd2b2"
       },
-      "head": "2b23b5f9a0f8bb6786c9428572c8752b099170c0",
-      "outcome": "out-of-scope",
-      "reason": "The file configures which repository files skip the unstable-API diagnostic or documents that configuration for contributors; it changes no library behavior or shipped guidance.",
+      "head": "f70dcd1535df945dac9ce8352edc7531ef9b0d2c",
+      "outcome": "no-change",
+      "reason": "The codec change keeps the hydration interface that the skill describes.",
       "evidence": [
-        "vp test --run: 92 files, 1212 tests passed (examples 231); vp run check, effect-check, api-types, framework-types, fallow, docs-check, effect-compatibility (29 files, 543 tests), skills-check passed. Temporary probes using HttpClient.isTransientResponse reported unstableApiUsage in src/core and src/react from effect-tsgo and oxlint, and none in tests/core, tests/react or scripts; the probes were removed."
+        "skills/effect-api-query/SKILL.md",
+        "skills/effect-api-query/references",
+        "docs/adr/0074-derive-hydration-codecs-from-cached-values.md",
+        "tests/core/contract-hydration.test.ts"
       ]
     },
     "source:.fallowrc.jsonc": {
@@ -4999,15 +5006,18 @@
       ]
     },
     "source:docs/adr/0058-require-explicit-header-allowlist-for-metadata-hydration.md": {
-      "fingerprint": "9d8733edc8e3b6234364c1f6d1f7600007903abfdbf94b98cacd9e4ae4e2904b",
+      "fingerprint": "f5cab059e4322eaf3f1315a5c4685e1207dbd1d2c03c00afe3ed748d9acd73d7",
       "snapshot": {
-        "docs/adr/0058-require-explicit-header-allowlist-for-metadata-hydration.md": "ac37974ef7edc08996517abbacdaee2f935ca1128ca7ec2c9092893fd5f10a07"
+        "docs/adr/0058-require-explicit-header-allowlist-for-metadata-hydration.md": "c94304bce04f4fe60c65b4c35a5c35866a48e56d86ce645b60d87d50c3d04826"
       },
-      "head": "54c9c3d50726ec53ffdad69cd57e90969fa77ea7",
-      "outcome": "updated",
-      "reason": "Recurse stripBodylessTransport through encoding links for transformed-union asNoContent, updated ADR 0058 wording and _artifacts/skill_spec.md base SHA; full test suite, typecheck, format, and fallow passed",
+      "head": "f70dcd1535df945dac9ce8352edc7531ef9b0d2c",
+      "outcome": "no-change",
+      "reason": "The codec change keeps the hydration interface that the skill describes.",
       "evidence": [
-        "Changed: docs/adr/0058-require-explicit-header-allowlist-for-metadata-hydration.md at 54c9c3d50726ec53ffdad69cd57e90969fa77ea7"
+        "skills/effect-api-query/SKILL.md",
+        "skills/effect-api-query/references",
+        "docs/adr/0074-derive-hydration-codecs-from-cached-values.md",
+        "tests/core/contract-hydration.test.ts"
       ]
     },
     "source:e2e/example-host.ts": {
@@ -5888,6 +5898,21 @@
         "skills/effect-api-query/references",
         "docs/adr/0073-canonicalize-keys-only-in-core.md",
         "tests/core"
+      ]
+    },
+    "source:docs/adr/0074-derive-hydration-codecs-from-cached-values.md": {
+      "fingerprint": "eb4693659e1627e2db43653d99667ac72c68adf27c2c138ad4099b7f28d625b2",
+      "snapshot": {
+        "docs/adr/0074-derive-hydration-codecs-from-cached-values.md": "da213c75c3827f91e237f52fe4060ce7d0aec84e6a29e50b0647cf9cb6f3df12"
+      },
+      "head": "f70dcd1535df945dac9ce8352edc7531ef9b0d2c",
+      "outcome": "no-change",
+      "reason": "The codec change keeps the hydration interface that the skill describes.",
+      "evidence": [
+        "skills/effect-api-query/SKILL.md",
+        "skills/effect-api-query/references",
+        "docs/adr/0074-derive-hydration-codecs-from-cached-values.md",
+        "tests/core/contract-hydration.test.ts"
       ]
     }
   }
