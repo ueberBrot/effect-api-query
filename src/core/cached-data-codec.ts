@@ -127,8 +127,8 @@ const acceptsExactly = (member: Schema.Top) => {
 };
 
 /**
- * Encodes with the first member whose type has every key of the value, because
- * the encoded output does not show what a member dropped.
+ * Encodes with the first member that can, among those whose type has every key
+ * of the value, because the encoded output does not show what a member dropped.
  */
 const preferExactMembers = (
   union: SchemaAST.Union,
@@ -160,15 +160,24 @@ const preferExactMembers = (
       SchemaTransformation.transformEffect({
         decode: SchemaParser.decodeUnknownEffect(codecOf(union.types)),
         encode: (value, options) => {
-          const exact = candidates.find(({ accepts }) =>
-            Option.isSome(accepts(value))
-          );
+          const encodeFrom = (
+            start: number
+          ): ReturnType<typeof encodeAny> | undefined => {
+            const index = candidates.findIndex(
+              ({ accepts }, position) =>
+                position >= start && Option.isSome(accepts(value))
+            );
 
-          return exact === undefined
-            ? encodeAny(value, options)
-            : exact
-                .encode(value, options)
-                .pipe(Effect.catch(() => encodeAny(value, options)));
+            return candidates[index]?.encode(value, options).pipe(
+              Effect.matchEffect({
+                onSuccess: Effect.succeed,
+                onFailure: (issue) =>
+                  encodeFrom(index + 1) ?? Effect.fail(issue),
+              })
+            );
+          };
+
+          return encodeFrom(0) ?? encodeAny(value, options);
         },
       })
     )
