@@ -667,21 +667,56 @@ const buildContractRegistry = (
 
   const rootPrefix = utilityRootKey(keyPrefix, contract.namespace);
 
-  return buildHydrationRegistry(
-    operations.flatMap(({ name, path, derive }) => {
+  const failures: HydrationCodecError[] = [];
+
+  const codecs = operations.flatMap(({ name, path, derive }) => {
+    try {
       const config = resolvePathConfigObject(name, readOwn(paths, name));
 
-      return config === false
-        ? []
-        : compileOperationCodecs(
-            utilityOperationKey(rootPrefix, path),
-            name,
-            config,
-            views,
-            derive
-          );
-    })
-  );
+      if (config === false) {
+        return [];
+      }
+
+      return compileOperationCodecs(
+        utilityOperationKey(rootPrefix, path),
+        name,
+        config,
+        views,
+        derive
+      );
+    } catch (error) {
+      if (error instanceof HydrationCodecError) {
+        failures.push(error);
+
+        return [];
+      }
+
+      throw error;
+    }
+  });
+
+  const [first] = failures;
+
+  if (first !== undefined && failures.length === 1) {
+    throw first;
+  }
+
+  if (first !== undefined) {
+    throw new HydrationCodecError(first.code, {
+      path: first.path,
+      view: first.view,
+      message: [
+        ...failures.map(({ message }) => message),
+        "Each line names the first view that fails. Other views of the same operation can fail too.",
+      ].join("\n"),
+      cause: new AggregateError(
+        failures,
+        "Several operations have no JSON codec"
+      ),
+    });
+  }
+
+  return buildHydrationRegistry(codecs);
 };
 
 const buildRpcContractRegistry = (
