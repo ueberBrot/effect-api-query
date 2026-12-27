@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "daffa59ac7e6fb6c902caed8a80a2cbc772d30d7e68f39dae77088febb176021",
+      "fingerprint": "bcbb74a8946529de64083606672ce84f76cd8a033026d8cd315ab4ad1f3938eb",
       "snapshot": {
         "GLOSSARY.md": "eef729e16cb4653c732af0827fe3f8234e506304b3116ab820d125d8c1850f7b",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -310,7 +310,7 @@
         "src/core/stream-publication.ts": "8983e6b3bd35b6e35d8f52a46b8f77a9757c9fa4418edb15c633c6ed16cab9a7",
         "src/core/stream-pull.ts": "cb1757fc3e38936ecd69f459408dd1ae8bd459b55c14a9c02d9a0032456ce0b5",
         "src/core/stream-recovery.ts": "e6612ee32a2ca96d5ac95d4b6f969d655ae14f9d83afefa3764f64e2361c56ad",
-        "src/core/stream-snapshot.ts": "88d01d3ec8340ffc679a31108a629e54f7109af3bd0ca9f3c8302e624162c456",
+        "src/core/stream-snapshot.ts": "f7b11c50f4d1b721e90e4bdaf4a056691bfc26964f05ca041f85d0565cf3d631",
         "src/core/streamed-query.ts": "4a657e8f086ad256e334245e295039292ab0baffd74a25e7dc359ba9bc403aa8",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "1aa67ee79184e0b4cb5c04fbec6debb8469aa40f2cd7298c721833624fa2b256",
@@ -379,7 +379,7 @@
         "tests/core/stream-recovery.test.ts": "69842b72f73d80d6b94edc8de66ecb883442ff186d3a92578a43f3252fa68252",
         "tests/core/stream-refetch-conformance.test.ts": "9d893a7245df282c57105f969f7ed5668451178125d6bba68af508f78463c207",
         "tests/core/stream-snapshot-conformance.test.ts": "c16693d5e6981735e04d9c47cc73cf4579d2e5ee8562e076c60ad39a29a832da",
-        "tests/core/stream-snapshot.test.ts": "733a3c78c4b5e2261e3824885478c18ca15a3b0257c7acaa99f55d6beaec0c5e",
+        "tests/core/stream-snapshot.test.ts": "43bdfd9dbf6584de49c51bc4515d36b67e1079f6d6091bdd5f41768f32d652d0",
         "tests/core/streamed-query-stale-time.test.ts": "ebda6ea3759c25d9128f6dc8a3d41d34863d505028796afc8ca8d1e034f03711",
         "tests/create-http-api-query-utils.test.ts": null,
         "tests/create-rpc-query-utils-configuration.test.ts": null,
@@ -561,7 +561,7 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "aae08ff8fa2129fcf4bf0514518e8ace9aecf26d",
+      "head": "0a4ee2bb7395d3237274d8f98a6797b046b3ca38",
       "outcome": "updated",
       "reason": "The skill now limits the timeoutMs advice to query and stream finalizers; the planning records need no change.",
       "evidence": [
@@ -573,7 +573,7 @@
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "101b3ac8278a21955ca0063d67d716e4f45e96c4e2925616b63b8bb66e18dd10",
+      "fingerprint": "4909b779688f2fc33cce747c464fbb7de36472b26e97bf8ce5a5513174ff1ac7",
       "snapshot": {
         "GLOSSARY.md": "eef729e16cb4653c732af0827fe3f8234e506304b3116ab820d125d8c1850f7b",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -883,7 +883,7 @@
         "src/core/stream-publication.ts": "8983e6b3bd35b6e35d8f52a46b8f77a9757c9fa4418edb15c633c6ed16cab9a7",
         "src/core/stream-pull.ts": "cb1757fc3e38936ecd69f459408dd1ae8bd459b55c14a9c02d9a0032456ce0b5",
         "src/core/stream-recovery.ts": "e6612ee32a2ca96d5ac95d4b6f969d655ae14f9d83afefa3764f64e2361c56ad",
-        "src/core/stream-snapshot.ts": "88d01d3ec8340ffc679a31108a629e54f7109af3bd0ca9f3c8302e624162c456",
+        "src/core/stream-snapshot.ts": "f7b11c50f4d1b721e90e4bdaf4a056691bfc26964f05ca041f85d0565cf3d631",
         "src/core/streamed-query.ts": "4a657e8f086ad256e334245e295039292ab0baffd74a25e7dc359ba9bc403aa8",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "1aa67ee79184e0b4cb5c04fbec6debb8469aa40f2cd7298c721833624fa2b256",
@@ -952,7 +952,7 @@
         "tests/core/stream-recovery.test.ts": "69842b72f73d80d6b94edc8de66ecb883442ff186d3a92578a43f3252fa68252",
         "tests/core/stream-refetch-conformance.test.ts": "9d893a7245df282c57105f969f7ed5668451178125d6bba68af508f78463c207",
         "tests/core/stream-snapshot-conformance.test.ts": "c16693d5e6981735e04d9c47cc73cf4579d2e5ee8562e076c60ad39a29a832da",
-        "tests/core/stream-snapshot.test.ts": "733a3c78c4b5e2261e3824885478c18ca15a3b0257c7acaa99f55d6beaec0c5e",
+        "tests/core/stream-snapshot.test.ts": "43bdfd9dbf6584de49c51bc4515d36b67e1079f6d6091bdd5f41768f32d652d0",
         "tests/core/streamed-query-stale-time.test.ts": "ebda6ea3759c25d9128f6dc8a3d41d34863d505028796afc8ca8d1e034f03711",
         "tests/create-http-api-query-utils.test.ts": null,
         "tests/create-rpc-query-utils-configuration.test.ts": null,
@@ -1134,7 +1134,7 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "aae08ff8fa2129fcf4bf0514518e8ace9aecf26d",
+      "head": "0a4ee2bb7395d3237274d8f98a6797b046b3ca38",
       "outcome": "no-change",
       "reason": "The skill now limits the timeoutMs advice to query and stream finalizers; the planning records need no change.",
       "evidence": [
