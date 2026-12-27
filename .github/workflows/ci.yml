@@ -78,8 +78,23 @@ jobs:
       - name: Check models of the lifecycle protocols
         run: vp run spec
 
+      - name: Check server-local compiler fixtures
+        run: vp run server-local-types
+
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - *checkout
+      - *setup_repository
+
+      - name: Build the package
+        run: vp run pack
+
       - name: Run Vitest
-        run: vp run test
+        run: vp run --ignore-depends-on test
 
   packed-compatibility:
     name: Packed compatibility
@@ -95,7 +110,7 @@ jobs:
 
   source-quality:
     name: Source quality
-    needs: [source-checks, packed-compatibility]
+    needs: [source-checks, unit-tests, packed-compatibility]
     if: ${{ !cancelled() }}
     permissions: {}
     runs-on: ubuntu-latest
@@ -104,8 +119,12 @@ jobs:
       - name: Require all source checks
         env:
           SOURCE_RESULT: ${{ needs.source-checks.result }}
+          UNIT_RESULT: ${{ needs.unit-tests.result }}
           COMPATIBILITY_RESULT: ${{ needs.packed-compatibility.result }}
-        run: test "$SOURCE_RESULT" = success && test "$COMPATIBILITY_RESULT" = success
+        run: |
+          test "$SOURCE_RESULT" = success &&
+            test "$UNIT_RESULT" = success &&
+            test "$COMPATIBILITY_RESULT" = success
 
   example-builds:
     name: Example builds
