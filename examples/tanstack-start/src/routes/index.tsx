@@ -7,6 +7,7 @@ import {
   noop,
   useInfiniteQuery,
   useMutation,
+  useQuery,
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -59,7 +60,7 @@ const UsersPage = () => {
   const users = useSuspenseQuery(rpcQuery.users.list.queryOptions());
   const [boundedHistory, setBoundedHistory] = useState(false);
 
-  const diagnostics = useSuspenseQuery(
+  const diagnostics = useQuery(
     streamedDiagnosticsOptions(rpcQuery, boundedHistory)
   );
 
@@ -71,7 +72,7 @@ const UsersPage = () => {
       .catch(noop);
   };
 
-  const liveDiagnostic = useSuspenseQuery(liveDiagnosticOptions(rpcQuery));
+  const liveDiagnostic = useQuery(liveDiagnosticOptions(rpcQuery));
   const userPages = useInfiniteQuery(userPagesOptions(rpcQuery));
   const [message, setMessage] = useState<string>();
 
@@ -121,7 +122,7 @@ const UsersPage = () => {
           <div className="mt-5 flex flex-wrap gap-3">
             <ActionButton
               onClick={() => {
-                void reuseCachedUsers();
+                void reuseCachedUsers().catch(noop);
               }}
               variant="secondary"
             >
@@ -176,6 +177,7 @@ const UsersPage = () => {
           <div className="mt-5 grid gap-4 md:grid-cols-2">
             <StreamHistory
               bounded={boundedHistory}
+              error={diagnostics.error}
               isFetching={diagnostics.isFetching}
               onReplay={(bounded) => {
                 void replayStream(bounded);
@@ -187,11 +189,19 @@ const UsersPage = () => {
                 Live query: latest only
               </p>
               <p className="display-heading text-foreground mt-6 text-3xl font-black">
-                Current state: {liveDiagnostic.data}
+                Current state:{" "}
+                {liveDiagnostic.data ??
+                  (liveDiagnostic.isError
+                    ? "Unavailable"
+                    : "Waiting for an update…")}
               </p>
               <p className="text-text-subtle mt-2 text-sm">
                 Earlier states are replaced.
               </p>
+              <EffectErrorDetails
+                className="mt-4"
+                error={liveDiagnostic.error}
+              />
             </div>
           </div>
         </section>
