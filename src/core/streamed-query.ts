@@ -9,7 +9,7 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import type { RuntimeOptions } from "./configure";
-import { keepClientPolicy } from "./decoded-sharing";
+import { markFetched } from "./decoded-sharing";
 import type {
   OperationErrors,
   StreamingOperation,
@@ -387,7 +387,7 @@ const makeStreamQuery = ({
             query.setState({ fetchFailureCount: 0, fetchFailureReason: null });
           }
 
-          return value === undefined ? null : keepClientPolicy(context, value);
+          return value === undefined ? null : markFetched(context, value);
         }
       );
     };

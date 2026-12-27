@@ -229,7 +229,7 @@ const interceptedCreateUser = configureUtils(rpc.users.create, {
 
 Query interceptors get `next` and native query context. Mutation interceptors also get input. A direct mutation function call without a native observer has undefined context. For an infinite query, `next` returns one page.
 
-Interceptors wrap every attempt, including retries, from tree to branch to leaf. The first entry runs outermost. Call `next` at most once and preserve the query's abort signal. If the last observer of a query unmounts while an interceptor waits, the query is cancelled and drops the value that the interceptor returns. Local callbacks cannot replace interceptors. Skipped queries remain disabled.
+Interceptors wrap every attempt, including retries, from tree to branch to leaf. The first entry runs outermost. Call `next` at most once and preserve the query's abort signal. If the query is cancelled while an interceptor waits, for example because its last observer unmounts, `next` rejects, no request starts, and the value that the interceptor returns is dropped. Local callbacks cannot replace interceptors. Skipped queries remain disabled.
 
 See the [compiled recipe](https://github.com/ueberBrot/effect-api-query/blob/main/tests/types/docs-policies.ts) for imports and contracts, or [retry queries](/effect-api-query/guides/retry-queries/) for a shared retry decision.
 

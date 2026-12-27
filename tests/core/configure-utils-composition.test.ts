@@ -177,6 +177,52 @@ it.effect(
 );
 
 it.effect(
+  "counts a leaf as one scope whether it is configured by path or directly",
+  () =>
+    Effect.gen(function* countsOneScope() {
+      const base = createRpcQueryUtils(rpcGroup, {
+        client: yield* makeRpcTestClient(rpcGroup, {
+          "users.get": () => Effect.succeed(42),
+        }),
+      });
+
+      const queryClient = yield* makeQueryClient();
+      const calls: string[] = [];
+
+      const record = (label: string) => () => {
+        calls.push(label);
+      };
+
+      const first = {
+        mutation: { callbacks: "compose", onSuccess: record("first") },
+      } as const;
+
+      const leaves = {
+        rootPath: configureUtils(base, { paths: { "users.get": first } }).users
+          .get,
+        branchPath: configureUtils(base.users, { paths: { get: first } }).get,
+        direct: configureUtils(base.users.get, first),
+      };
+
+      for (const leaf of Object.values(leaves)) {
+        const next = configureUtils(leaf, {
+          mutation: { onSuccess: record("second") },
+        });
+
+        yield* Effect.promise(
+          async () =>
+            await new MutationObserver(
+              queryClient,
+              next.mutationOptions()
+            ).mutate()
+        );
+      }
+
+      expect(calls).toStrictEqual(["second", "second", "second"]);
+    })
+);
+
+it.effect(
   "clears inherited optional stream controls with explicit undefined",
   () =>
     Effect.gen(function* clearsStreamControls() {

@@ -280,9 +280,10 @@ export const shareDecodedData: ShareNode = (previous, incoming) => {
   return share(previous, incoming);
 };
 
-const clientPolicies = new WeakMap<object, unknown>();
+const fetchedPolicies = new WeakMap<object, unknown>();
 
-export const keepClientPolicy = <Data>(
+/** The sharing function gets no QueryClient, so the attempt records the default for its result. */
+export const markFetched = <Data>(
   { client, queryKey }: QueryFunctionContext,
   data: Data
 ): Data => {
@@ -292,31 +293,25 @@ export const keepClientPolicy = <Data>(
       ...client.getQueryDefaults(queryKey),
     };
 
-    if (structuralSharing === undefined) {
-      clientPolicies.delete(data);
-    } else {
-      clientPolicies.set(data, structuralSharing);
-    }
+    fetchedPolicies.set(data, structuralSharing);
   }
 
   return data;
 };
 
-const readClientPolicy = (data: unknown): unknown => {
-  if (!Predicate.isObjectOrArray(data)) {
-    return undefined;
-  }
+export const isFetched = (data: RuntimeOptions) => fetchedPolicies.has(data);
 
+export const readClientPolicy = (data: unknown): unknown => {
   const pages: readonly unknown[] =
     Predicate.isObject(data) && Array.isArray(data["pages"])
       ? data["pages"]
       : [];
 
-  const fetched = [data, ...pages]
-    .filter(Predicate.isObjectOrArray)
-    .find((candidate) => clientPolicies.has(candidate));
-
-  return fetched && clientPolicies.get(fetched);
+  return [data, ...pages]
+    .flatMap((value) =>
+      Predicate.isObjectOrArray(value) ? [fetchedPolicies.get(value)] : []
+    )
+    .find((policy) => policy !== undefined);
 };
 
 const isShareNode = (policy: unknown): policy is ShareNode =>

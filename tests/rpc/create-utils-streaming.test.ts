@@ -921,10 +921,15 @@ describe("createRpcQueryUtils streaming execution", () => {
 
   it("detaches the abort listener when iterator closure fails", async () => {
     const closeError = new Error("iterator closure failed");
+    const controller = new AbortController();
 
     const source: AsyncIterable<unknown> = {
       [Symbol.asyncIterator]: () => ({
-        next: async () => await Promise.resolve({ done: false, value: 1 }),
+        next: async () => {
+          controller.abort();
+
+          return await Promise.resolve({ done: false, value: 1 });
+        },
         return: async () => await Promise.reject(closeError),
       }),
     };
@@ -949,14 +954,10 @@ describe("createRpcQueryUtils streaming execution", () => {
       throw new TypeError("Expected a callable stream query function");
     }
 
-    const controller = new AbortController();
-
     const removeEventListener = vi.spyOn(
       controller.signal,
       "removeEventListener"
     );
-
-    controller.abort();
 
     await expect(
       queryFn({

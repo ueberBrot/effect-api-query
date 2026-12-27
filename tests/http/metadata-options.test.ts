@@ -546,3 +546,46 @@ describe.each([
     );
   }
 );
+
+it.effect(
+  "applies the client sharing policy when a fetched result is written back",
+  () =>
+    Effect.gen(function* test() {
+      let sharingCalls = 0;
+
+      const queryClient = yield* makeQueryClient({
+        defaultOptions: {
+          queries: {
+            structuralSharing: (_previous, incoming) => {
+              sharingCalls += 1;
+
+              return incoming;
+            },
+          },
+        },
+      });
+
+      const client = yield* makeStubHttpClient(api, () =>
+        Response.json({ title: "fetched" })
+      );
+
+      const { read } = createHttpApiQueryUtils(api, { client }).documents;
+      const key = read.metadataKey();
+
+      const fetched = yield* Effect.promise(
+        async () => await queryClient.query(read.metadataOptions())
+      );
+
+      const callsAfterFetch = sharingCalls;
+      queryClient.setQueryData(key, { ...fetched, data: { title: "draft" } });
+      const callsAfterDraft = sharingCalls;
+      queryClient.setQueryData(key, fetched);
+
+      expect({ callsAfterFetch, callsAfterDraft, sharingCalls }).toStrictEqual({
+        callsAfterFetch: 1,
+        callsAfterDraft: 1,
+        sharingCalls: 2,
+      });
+      expect(queryClient.getQueryData(key)).toStrictEqual(fetched);
+    })
+);

@@ -3,10 +3,13 @@ import * as Predicate from "effect/Predicate";
 
 import type { RuntimeOptions } from "./configure";
 import type { ShareNode } from "./container-sharing";
-import { applySharingPolicy, shareDecodedData } from "./decoded-sharing";
-import type { MetadataOperation } from "./operation";
-import { executeBuffered } from "./runtime";
-import type { RunPromiseExit } from "./types";
+import {
+  applySharingPolicy,
+  isFetched,
+  markFetched,
+  readClientPolicy,
+  shareDecodedData,
+} from "./decoded-sharing";
 
 const isEnumerableDataProperty = (descriptor?: PropertyDescriptor) =>
   descriptor?.enumerable === true && Object.hasOwn(descriptor, "value");
@@ -82,107 +85,42 @@ const shareFetchedMetadata: ShareNode = (previous, data) => {
     : { ...shared, headers };
 };
 
-const fetchedPolicies = new WeakMap<object, { readonly policy: unknown }>();
+const ownEnvelope = (data: RuntimeOptions): RuntimeOptions => {
+  const inherited = ["data", "status", "headers"].filter(
+    (name) => !Object.hasOwn(data, name) && name in data
+  );
 
-export const resolveMetadataPolicy = (options?: RuntimeOptions) => {
-  const hasLocalPolicy =
-    options !== undefined && Object.hasOwn(options, "structuralSharing");
-
-  const localPolicy = options?.["structuralSharing"];
-
-  return ({ client, queryKey }: QueryFunctionContext) =>
-    hasLocalPolicy
-      ? localPolicy
-      : client.defaultQueryOptions({ queryKey }).structuralSharing;
+  return inherited.length === 0
+    ? data
+    : {
+        ...data,
+        ...Object.fromEntries(inherited.map((name) => [name, data[name]])),
+      };
 };
 
-export const preserveMetadataPolicy = <Data>(
-  previous: unknown,
-  data: Data,
-  fallback: unknown
-): Data => {
-  if (!Predicate.isObject(data)) {
-    return data;
-  }
+export const markFetchedMetadata = (
+  context: QueryFunctionContext,
+  data: unknown
+) =>
+  Predicate.isObject(data)
+    ? markFetched(context, freezeMetadata(ownEnvelope(data)))
+    : data;
 
-  const produced = Predicate.isObject(previous)
-    ? fetchedPolicies.get(previous)
-    : undefined;
-
-  if (previous === data && produced !== undefined) {
-    return data;
-  }
-
-  const replacement = { ...data };
-
-  for (const name of ["data", "status", "headers"] as const) {
-    if (!Object.hasOwn(replacement, name) && name in data) {
-      Object.defineProperty(replacement, name, {
-        enumerable: true,
-        value: data[name],
-      });
-    }
-  }
-
-  const snapshot = freezeMetadata(replacement);
-  fetchedPolicies.set(snapshot, produced ?? { policy: fallback });
-
-  return snapshot;
-};
-
+/** Freezes fetched results only. Data that the application writes stays its own. */
 export const shareMetadataOptions = (
   options: RuntimeOptions
 ): RuntimeOptions => {
-  const localPolicy = options["structuralSharing"];
-
   const structuralSharing: ShareNode = (previous, data) => {
-    if (Predicate.isObject(data)) {
-      const fetched = fetchedPolicies.get(data);
+    const policy = Object.hasOwn(options, "structuralSharing")
+      ? options["structuralSharing"]
+      : readClientPolicy(data);
 
-      if (fetched !== undefined) {
-        fetchedPolicies.delete(data);
-
-        return freezeMetadata(
-          applySharingPolicy(
-            fetched.policy,
-            previous,
-            data,
-            shareFetchedMetadata
-          )
-        );
-      }
-    }
-
-    return applySharingPolicy(localPolicy, previous, data);
+    return Predicate.isObject(data) && isFetched(data)
+      ? freezeMetadata(
+          applySharingPolicy(policy, previous, data, shareFetchedMetadata)
+        )
+      : applySharingPolicy(policy, previous, data);
   };
 
   return { ...options, structuralSharing };
-};
-
-export const prepareMetadataExecution = (
-  description: MetadataOperation,
-  options: RuntimeOptions,
-  runPromiseExit: RunPromiseExit<unknown>,
-  requestOptions: unknown
-) => {
-  const resolvePolicy = resolveMetadataPolicy(options);
-
-  return (input: unknown) => async (context: QueryFunctionContext) => {
-    const policy = resolvePolicy(context);
-
-    const data = await executeBuffered(
-      description,
-      "metadata",
-      input,
-      runPromiseExit,
-      requestOptions,
-      context.signal
-    );
-
-    if (Predicate.isObject(data)) {
-      fetchedPolicies.set(data, { policy });
-    }
-
-    return data;
-  };
 };

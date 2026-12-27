@@ -1,25 +1,8 @@
-import { configureMutation, configureQuery } from "./configure";
-import type {
-  RuntimeMutationBuilder,
-  RuntimeOptions,
-  RuntimeQueryBuilder,
-  RuntimeViewConfiguration,
-} from "./configure";
+import type { LeafOwner, LeafSettings } from "./attempt";
+import type { RuntimeViewConfiguration } from "./configure";
 import type { QueryView } from "./inference";
-import { configureInvalidation } from "./mutation-invalidation";
-import type { RuntimeInvalidation } from "./mutation-invalidation";
-import type { RunPromiseExit } from "./types";
+import { isUtilityNode } from "./utility-node";
 import type { RuntimeUtilityNode, UtilityNode } from "./utility-node";
-
-export type GeneratedLeaf = RuntimeUtilityNode & {
-  readonly [View in QueryView as `${View}Options`]?: RuntimeQueryBuilder;
-} & {
-  readonly mutationOptions?: RuntimeMutationBuilder;
-};
-
-export type RunnerWrapper = (
-  runner: RunPromiseExit<unknown>
-) => RunPromiseExit<unknown>;
 
 const queryViews: readonly QueryView[] = [
   "query",
@@ -36,189 +19,139 @@ export const configurationViews: readonly ConfigurationView[] = [
   "mutation",
 ];
 
-export const hasLeafViews = (node: RuntimeUtilityNode) =>
+const hasLeafViews = (node: RuntimeUtilityNode) =>
   configurationViews.some((view) => Object.hasOwn(node, `${view}Options`));
-
-export interface QueryBuilderEntry {
-  readonly view: QueryView;
-  readonly name: `${QueryView}Options`;
-  readonly builder: RuntimeQueryBuilder;
-}
-
-export const queryBuilders = (leaf: GeneratedLeaf): QueryBuilderEntry[] =>
-  queryViews.flatMap((view) => {
-    const name = `${view}Options` as const;
-    const builder = leaf[name];
-
-    return builder === undefined ? [] : [{ view, name, builder }];
-  });
 
 export type RuntimeConfiguration = Partial<
   Record<ConfigurationView, RuntimeViewConfiguration>
 >;
 
 export interface ConfigurationLayer {
-  readonly depth: number;
+  readonly height: number;
   readonly options: RuntimeConfiguration;
 }
 
-export interface LeafOwner {
-  readonly token: symbol;
-  readonly wrapRunner: RunnerWrapper;
-  readonly wrapExecution: (leaf: GeneratedLeaf) => GeneratedLeaf;
-}
-
-export type StreamDefaults = Partial<
-  Record<"live" | "streamed", RuntimeOptions | undefined>
->;
-
 export interface LeafRecipe {
-  readonly rebuild: (
-    wrapRunner?: RunnerWrapper,
-    streamDefaults?: StreamDefaults
-  ) => GeneratedLeaf;
+  readonly build: (settings: LeafSettings) => RuntimeUtilityNode;
+  /** Broadest scope first. */
   readonly layers: readonly ConfigurationLayer[];
   readonly owner?: LeafOwner | undefined;
 }
 
-const recipes = new WeakMap<UtilityNode, LeafRecipe>();
+const recipes = new WeakMap<object, LeafRecipe>();
 
-export const readLeafRecipe = (node: UtilityNode): LeafRecipe | undefined =>
-  recipes.get(node);
+const mergeView = (
+  previous: RuntimeViewConfiguration | undefined,
+  entry: RuntimeViewConfiguration
+): RuntimeViewConfiguration => ({
+  policy: { ...previous?.policy, ...entry.policy },
+  interceptors: [
+    ...(previous?.interceptors ?? []),
+    ...(entry.interceptors ?? []),
+  ],
+  callbacks: entry.callbacks ?? previous?.callbacks,
+  invalidates: entry.invalidates ?? previous?.invalidates,
+});
 
-const scopeConfigurations = (
-  layers: readonly ConfigurationLayer[]
-): readonly RuntimeConfiguration[] => {
-  const scopes = new Map<number, RuntimeConfiguration>();
+const materializeLeaf = (recipe: LeafRecipe): RuntimeUtilityNode => {
+  const queries: Partial<Record<QueryView, RuntimeViewConfiguration>> = {};
+  const mutations = new Map<number, RuntimeViewConfiguration>();
 
-  for (const { depth, options } of layers) {
-    const scope = scopes.get(depth) ?? {};
-
-    for (const view of configurationViews) {
+  for (const { height, options } of recipe.layers) {
+    for (const view of queryViews) {
       const entry = options[view];
 
-      if (entry === undefined) {
-        continue;
+      if (entry !== undefined) {
+        queries[view] = mergeView(queries[view], entry);
       }
-
-      const previous = scope[view];
-      scope[view] = {
-        policy: { ...previous?.policy, ...entry.policy },
-        interceptors: [
-          ...(previous?.interceptors ?? []),
-          ...(entry.interceptors ?? []),
-        ],
-        callbacks: entry.callbacks ?? previous?.callbacks,
-        invalidates: entry.invalidates ?? previous?.invalidates,
-      };
     }
 
-    scopes.set(depth, scope);
+    if (options.mutation !== undefined) {
+      mutations.set(height, mergeView(mutations.get(height), options.mutation));
+    }
   }
 
-  return [...scopes.values()];
-};
-
-const configurationsForView = (
-  configurations: readonly RuntimeConfiguration[],
-  view: ConfigurationView
-) =>
-  configurations.flatMap((entry) =>
-    entry[view] === undefined ? [] : [entry[view]]
+  const leaf = Object.freeze(
+    recipe.build({
+      queries,
+      mutations: [...mutations.values()],
+      owner: recipe.owner,
+    })
   );
 
-const inheritedPolicy = (
-  configurations: readonly RuntimeConfiguration[],
-  view: QueryView
-) => {
-  const inherited = configurationsForView(configurations, view);
-  const policy: RuntimeOptions = {};
-
-  for (const entry of inherited) {
-    Object.assign(policy, entry.policy);
-  }
-
-  return inherited.length === 0
-    ? undefined
-    : {
-        policy,
-        interceptors: inherited.flatMap((entry) => entry.interceptors ?? []),
-      };
-};
-
-const streamDefaultsOf = (
-  configurations: readonly RuntimeConfiguration[]
-): StreamDefaults | undefined => {
-  const live = inheritedPolicy(configurations, "live")?.policy;
-  const streamed = inheritedPolicy(configurations, "streamed")?.policy;
-
-  return live === undefined && streamed === undefined
-    ? undefined
-    : { live, streamed };
-};
-
-const configureLeaf = (
-  node: GeneratedLeaf,
-  configurations: readonly RuntimeConfiguration[]
-): GeneratedLeaf => {
-  const configured = { ...node };
-
-  for (const { view, name, builder } of queryBuilders(node)) {
-    const inherited = inheritedPolicy(configurations, view);
-
-    if (inherited !== undefined) {
-      configured[name] = configureQuery(builder, view, inherited);
-    }
-  }
-
-  const mutations = configurationsForView(configurations, "mutation");
-
-  let { mutationOptions } = node;
-
-  if (mutationOptions !== undefined && mutations.length > 0) {
-    let invalidates: RuntimeInvalidation | undefined;
-
-    for (const entry of mutations) {
-      invalidates = entry.invalidates ?? invalidates;
-      mutationOptions = configureMutation(mutationOptions, {
-        policy: entry.policy,
-        callbacks: entry.callbacks,
-      });
-    }
-
-    const interceptors = mutations.flatMap((entry) => entry.interceptors ?? []);
-
-    if (interceptors.length > 0) {
-      mutationOptions = configureMutation(mutationOptions, { interceptors });
-    }
-
-    if (invalidates !== undefined) {
-      mutationOptions = configureInvalidation(mutationOptions, invalidates);
-    }
-
-    configured.mutationOptions = mutationOptions;
-  }
-
-  return configured;
-};
-
-export const materializeLeaf = (recipe: LeafRecipe): RuntimeUtilityNode => {
-  const { layers, owner } = recipe;
-  const configurations = scopeConfigurations(layers);
-
-  const base = recipe.rebuild(
-    owner?.wrapRunner,
-    streamDefaultsOf(configurations)
-  );
-
-  const configured =
-    layers.length === 0 ? base : configureLeaf(base, configurations);
-
-  const derived =
-    owner === undefined ? configured : owner.wrapExecution(configured);
-
-  const leaf = derived === base ? base : Object.freeze(derived);
   recipes.set(leaf, recipe);
 
   return leaf;
+};
+
+export const defineLeaf = (recipe: LeafRecipe): PropertyDescriptor => {
+  let leaf: RuntimeUtilityNode | undefined;
+  const get = () => (leaf ??= materializeLeaf(recipe));
+
+  recipes.set(get, recipe);
+
+  return { enumerable: true, get };
+};
+
+export type LeafEdit = (
+  recipe: LeafRecipe,
+  path: readonly string[]
+) => LeafRecipe;
+
+const mapNode = (
+  node: RuntimeUtilityNode,
+  edit: LeafEdit,
+  path: readonly string[]
+): RuntimeUtilityNode => {
+  const recipe = recipes.get(node);
+
+  if (recipe !== undefined) {
+    const next = edit(recipe, path);
+
+    return next === recipe ? node : materializeLeaf(next);
+  }
+
+  if (hasLeafViews(node)) {
+    throw new TypeError("Expected a generated utility leaf");
+  }
+
+  const descriptors = Object.getOwnPropertyDescriptors(node);
+  let changed = false;
+
+  // oxlint-disable-next-line typescript/unbound-method
+  for (const [name, { get, value }] of Object.entries(descriptors)) {
+    const slot = get && recipes.get(get);
+
+    if (slot !== undefined) {
+      const next = edit(slot, [...path, name]);
+
+      if (next !== slot) {
+        descriptors[name] = defineLeaf(next);
+        changed = true;
+      }
+    } else if (isUtilityNode(value)) {
+      const next = mapNode(value, edit, [...path, name]);
+
+      if (next !== value) {
+        descriptors[name] = { value: next, enumerable: true };
+        changed = true;
+      }
+    }
+  }
+
+  return changed
+    ? Object.freeze(Object.defineProperties({ key: node.key }, descriptors))
+    : node;
+};
+
+/** Edits the recipe of every leaf at or below a node, and builds no leaf of a branch. */
+export const mapLeaves = (
+  node: UtilityNode,
+  edit: LeafEdit
+): RuntimeUtilityNode => {
+  if (!isUtilityNode(node)) {
+    throw new TypeError("Expected a generated utility tree, branch, or leaf");
+  }
+
+  return mapNode(node, edit, []);
 };

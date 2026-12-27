@@ -2,7 +2,7 @@ import type { InvalidateQueryFilters, QueryClient } from "@tanstack/query-core";
 import * as Predicate from "effect/Predicate";
 
 import { isCallback } from "./configure";
-import type { RuntimeMutationBuilder, RuntimeOptions } from "./configure";
+import type { RuntimeOptions } from "./configure";
 import { isUtilityNode } from "./utility-node";
 import type { UtilityNode } from "./utility-node";
 
@@ -62,7 +62,11 @@ export const snapshotInvalidation = (
   return Object.freeze(invalidates.map(toFilters));
 };
 
-const invalidateTargets = async (
+/**
+ * The mutation does not wait for the refetches, because a live query never ends. A failure becomes
+ * an unhandled rejection: rejecting the mutation would retry a write that succeeded.
+ */
+export const invalidateTargets = async (
   client: QueryClient,
   invalidates: RuntimeInvalidation,
   result: MutationSuccess<unknown, unknown>
@@ -77,30 +81,3 @@ const invalidateTargets = async (
     })
   );
 };
-
-/**
- * Starts the invalidation in the mutation function, so that callbacks at the call site cannot
- * replace it. The mutation does not wait for the refetches, because a live query never ends. A
- * failure becomes an unhandled rejection: rejecting here would retry a write that succeeded.
- */
-export const configureInvalidation =
-  (
-    builder: RuntimeMutationBuilder,
-    invalidates: RuntimeInvalidation
-  ): RuntimeMutationBuilder =>
-  (options) => {
-    const built = builder(options);
-
-    return {
-      ...built,
-      mutationFn: async (input, context) => {
-        const data = await built.mutationFn(input, context);
-
-        if (context !== undefined) {
-          void invalidateTargets(context.client, invalidates, { data, input });
-        }
-
-        return data;
-      },
-    };
-  };

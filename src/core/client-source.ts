@@ -11,8 +11,8 @@ import * as Predicate from "effect/Predicate";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
+import type { LeafOwner } from "./attempt";
 import type { RuntimeCallback } from "./configure";
-import type { RunnerWrapper } from "./leaf-recipe";
 import { linkRunner } from "./linked-abort";
 import { resolveRuntime } from "./runtime";
 import { maxTimerDelayMs } from "./timer";
@@ -27,7 +27,7 @@ export interface ClientSource<BuildError> {
     // oxlint-disable-next-line anti-slop/no-unknown-parameters
     prepare: (client: unknown) => (...args: Args) => Stream.Stream<A, E, R>
   ) => (...args: Args) => Stream.Stream<A, E | BuildError, R>;
-  readonly leafRunners: (wrap?: RunnerWrapper) => LeafRunners;
+  readonly leafRunners: (wrap?: LeafOwner["wrapRunner"]) => LeafRunners;
   readonly dispose: ((options?: DisposeOptions) => Promise<void>) | undefined;
 }
 
@@ -90,7 +90,7 @@ const classifyRunners =
     awaitOnDispose: RunPromiseExit<unknown>,
     trackStream: LeafRunners["trackStream"]
   ) =>
-  (wrap?: RunnerWrapper): LeafRunners => ({
+  (wrap?: LeafOwner["wrapRunner"]): LeafRunners => ({
     query: wrap?.(interruptOnDispose) ?? interruptOnDispose,
     call: wrap?.(awaitOnDispose) ?? awaitOnDispose,
     mutation: awaitOnDispose,
