@@ -1,6 +1,12 @@
-import { expect, it } from "@effect/vitest";
-import { MutationObserver, QueryClient } from "@tanstack/query-core";
+import { describe, expect, it } from "@effect/vitest";
+import {
+  MutationObserver,
+  QueryClient,
+  QueryObserver,
+} from "@tanstack/query-core";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
@@ -9,7 +15,8 @@ import * as Stream from "effect/Stream";
 import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
 import type { UtilsConfiguration } from "#effect-api-query";
 
-import { makeRpcTestClient } from "../fixtures/effect-rpc";
+import { gate } from "../fixtures/async";
+import { makeRpcTestClient, makeWatchUtils } from "../fixtures/effect-rpc";
 import { makeQueryClient } from "../fixtures/query-cache";
 
 const around =
@@ -174,6 +181,124 @@ it.effect(
       expect(calls).toStrictEqual(["original start", "original end"]);
       queryClient.clear();
     })
+);
+
+it.effect(
+  "counts a leaf as one scope whether it is configured by path or directly",
+  () =>
+    Effect.gen(function* countsOneScope() {
+      const base = createRpcQueryUtils(rpcGroup, {
+        client: yield* makeRpcTestClient(rpcGroup, {
+          "users.get": () => Effect.succeed(42),
+        }),
+      });
+
+      const queryClient = yield* makeQueryClient();
+      const calls: string[] = [];
+
+      const record = (label: string) => () => {
+        calls.push(label);
+      };
+
+      const first = {
+        mutation: { callbacks: "compose", onSuccess: record("first") },
+      } as const;
+
+      const leaves = {
+        rootPath: configureUtils(base, { paths: { "users.get": first } }).users
+          .get,
+        branchPath: configureUtils(base.users, { paths: { get: first } }).get,
+        direct: configureUtils(base.users.get, first),
+      };
+
+      for (const leaf of Object.values(leaves)) {
+        const next = configureUtils(leaf, {
+          mutation: { onSuccess: record("second") },
+        });
+
+        yield* Effect.promise(
+          async () =>
+            await new MutationObserver(
+              queryClient,
+              next.mutationOptions()
+            ).mutate()
+        );
+      }
+
+      expect(calls).toStrictEqual(["second", "second", "second"]);
+    })
+);
+
+describe.each(["query", "streamed", "live"] as const)(
+  "a %s cancelled while its outer interceptor waits",
+  (view) => {
+    it.effect("runs neither the inner interceptor nor the request", () =>
+      Effect.gen(function* cancelOuterInterceptor() {
+        const entered = yield* Deferred.make<boolean>();
+        const release = gate();
+        const rejected = yield* Deferred.make<unknown>();
+        const calls: string[] = [];
+
+        const { watch } = yield* makeWatchUtils(() => {
+          calls.push("request");
+
+          return Stream.succeed(1);
+        }, ["cancelled-interceptor"]);
+
+        const { get } = createRpcQueryUtils(rpcGroup, {
+          client: yield* makeRpcTestClient(rpcGroup, {
+            "users.get": () => {
+              calls.push("request");
+
+              return Effect.succeed(1);
+            },
+          }),
+        }).users;
+
+        const interceptors = [
+          async <Data>({ next }: { readonly next: () => Promise<Data> }) => {
+            Deferred.doneUnsafe(entered, Exit.succeed(true));
+            await release.promise;
+
+            try {
+              return await next();
+            } catch (error) {
+              Deferred.doneUnsafe(rejected, Exit.succeed(error));
+              throw error;
+            }
+          },
+          around(calls, "inner"),
+        ];
+
+        const queryClient = yield* makeQueryClient();
+
+        const options = {
+          query: () =>
+            configureUtils(get, { query: { interceptors } }).queryOptions(),
+          streamed: () =>
+            configureUtils(watch, {
+              streamed: { interceptors },
+            }).streamedOptions({ maxChunks: 1 }),
+          live: () =>
+            configureUtils(watch, { live: { interceptors } }).liveOptions(),
+        }[view]();
+
+        const stop = new QueryObserver<unknown>(queryClient, {
+          queryKey: options.queryKey,
+          queryFn: options.queryFn,
+          retry: false,
+        }).subscribe(() => {});
+
+        yield* Deferred.await(entered);
+        stop();
+        release.open();
+        expect(yield* Deferred.await(rejected)).toMatchObject({
+          name: "AbortError",
+        });
+        expect(calls).toStrictEqual([]);
+      })
+    );
+  }
 );
 
 it.effect(

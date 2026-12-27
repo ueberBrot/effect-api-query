@@ -9,6 +9,7 @@ import * as EffectArray from "effect/Array";
 import * as Order from "effect/Order";
 import * as Predicate from "effect/Predicate";
 
+import { isCallback } from "./configure";
 import type { RuntimeOptions, RuntimeViewConfiguration } from "./configure";
 import type {
   InferInput,
@@ -18,12 +19,7 @@ import type {
   SupportedQueryView,
 } from "./inference";
 import type { MutationInterceptor, QueryInterceptor } from "./interceptor";
-import {
-  configurationViews,
-  hasLeafViews,
-  materializeLeaf,
-  readLeafRecipe,
-} from "./leaf-recipe";
+import { configurationViews, mapLeaves } from "./leaf-recipe";
 import type {
   ConfigurationLayer,
   ConfigurationView,
@@ -50,11 +46,6 @@ import type {
   UnionProperty,
   utilityPaths,
 } from "./types";
-import {
-  isUtilityNode,
-  mapUtilityChildren,
-  readUtilityChild,
-} from "./utility-node";
 import type { RuntimeUtilityNode, UtilityNode } from "./utility-node";
 
 export type StreamViewPolicy<View extends "streamed" | "live"> =
@@ -389,26 +380,6 @@ export type RuntimePolicyMap = Partial<
   readonly paths?: Readonly<Record<string, RuntimePolicyMap | undefined>>;
 };
 
-const configureLeafNode = (
-  node: RuntimeUtilityNode,
-  configurations: readonly ConfigurationLayer[]
-): RuntimeUtilityNode => {
-  const recipe = readLeafRecipe(node);
-
-  if (recipe === undefined) {
-    throw new TypeError("Expected a generated utility leaf");
-  }
-
-  return materializeLeaf({
-    ...recipe,
-    layers: EffectArray.sortWith(
-      [...recipe.layers, ...configurations],
-      (layer) => layer.depth,
-      Order.Number
-    ),
-  });
-};
-
 const snapshotPolicy = (
   view: ConfigurationView,
   policy: RuntimeOptions
@@ -504,7 +475,7 @@ const snapshotView = (
 
   if (
     interceptors !== undefined &&
-    (!Array.isArray(interceptors) || !interceptors.every(Predicate.isFunction))
+    (!Array.isArray(interceptors) || !interceptors.every(isCallback))
   ) {
     throw new TypeError(`${view} interceptors must be functions`);
   }
@@ -576,143 +547,20 @@ const snapshotConfiguration = (
   return snapshot === undefined ? undefined : Object.freeze(snapshot);
 };
 
-interface ConfigurationPlan {
-  options?: RuntimeConfiguration | undefined;
-  readonly children: Map<string, ConfigurationPlan>;
-}
-
-const resolvePath = (
-  node: RuntimeUtilityNode,
-  path: string
-): readonly (readonly string[])[] => {
-  const matches: string[][] = [];
-
-  if (readUtilityChild(node, path) !== undefined) {
-    matches.push([path]);
-  }
-
-  for (
-    let dot = path.indexOf(".");
-    dot !== -1;
-    dot = path.indexOf(".", dot + 1)
-  ) {
-    const child = readUtilityChild(node, path.slice(0, dot));
-
-    if (child?.kind === "branch") {
-      for (const tail of resolvePath(child.node, path.slice(dot + 1))) {
-        matches.push([path.slice(0, dot), ...tail]);
-      }
-    }
-  }
-
-  return matches;
-};
-
-const planConfiguration = (
-  node: RuntimeUtilityNode,
-  configuration: RuntimePolicyMap
-): ConfigurationPlan => {
-  const plan: ConfigurationPlan = {
-    options: snapshotConfiguration(configuration, !hasLeafViews(node)),
-    children: new Map(),
-  };
-
-  const { paths } = configuration;
-
-  if (paths === undefined) {
-    return plan;
-  }
-
+const snapshotPaths = (
+  paths: RuntimePolicyMap["paths"] = {}
+): ReadonlyMap<string, RuntimeConfiguration | undefined> => {
   if (!Predicate.isObject(paths) || Array.isArray(paths)) {
     throw new TypeError("Utility paths must be an object");
   }
 
-  for (const [path, settings] of Object.entries(paths)) {
-    const [segments, ambiguous] = resolvePath(node, path);
-
-    if (segments === undefined || ambiguous !== undefined) {
-      throw new TypeError(
-        `${ambiguous === undefined ? "Unknown" : "Ambiguous"} utility path: ${path}`
-      );
-    }
-
-    const snapshot =
+  return new Map(
+    Object.entries(paths).map(([path, settings]) => [
+      path,
       settings === undefined
         ? undefined
-        : snapshotConfiguration(settings, false);
-
-    if (snapshot === undefined) {
-      continue;
-    }
-
-    let target = plan;
-
-    for (const segment of segments) {
-      let child = target.children.get(segment);
-
-      if (child === undefined) {
-        child = { children: new Map() };
-        target.children.set(segment, child);
-      }
-
-      target = child;
-    }
-
-    target.options = snapshot;
-  }
-
-  return plan;
-};
-
-const configureNode = (
-  node: RuntimeUtilityNode,
-  inherited: readonly ConfigurationLayer[],
-  plan: ConfigurationPlan | undefined
-): RuntimeUtilityNode => {
-  const configurations =
-    plan?.options === undefined
-      ? inherited
-      : [...inherited, { depth: node.key().length, options: plan.options }];
-
-  const names =
-    configurations.length === 0
-      ? [...(plan?.children.keys() ?? [])]
-      : Object.keys(node);
-
-  if (names.length === 0) {
-    return node;
-  }
-
-  if (hasLeafViews(node)) {
-    return configureLeafNode(node, configurations);
-  }
-
-  return (
-    mapUtilityChildren(
-      node,
-      (child, name) =>
-        configureNode(child, configurations, plan?.children.get(name)),
-      (slot, name) => {
-        const childOptions = plan?.children.get(name)?.options;
-
-        const leafConfigurations =
-          childOptions === undefined
-            ? configurations
-            : [
-                ...configurations,
-                { depth: node.key().length + 2, options: childOptions },
-              ];
-
-        return leafConfigurations.length === 0
-          ? slot
-          : {
-              materialize: () =>
-                configureLeafNode(slot.materialize(), leafConfigurations),
-              ownerToken: slot.ownerToken,
-            };
-      },
-      names
-    ) ?? node
+        : snapshotConfiguration(settings, false),
+    ])
   );
 };
 
@@ -728,11 +576,57 @@ export function configureUtils(
   tree: UtilityNode,
   configuration: RuntimePolicyMap
 ): RuntimeUtilityNode {
-  if (!isUtilityNode(tree)) {
-    throw new TypeError("Expected a generated utility tree, branch, or leaf");
+  const shared = snapshotConfiguration(configuration, true);
+  const scoped = snapshotPaths(configuration.paths);
+  const resolved = new Map<string, string>();
+
+  const configured = mapLeaves(tree, (recipe, path) => {
+    if (path.length === 0 && Object.hasOwn(configuration, "paths")) {
+      throw new TypeError("Unknown utility configuration option: paths");
+    }
+
+    const layers: ConfigurationLayer[] =
+      shared === undefined ? [] : [{ height: path.length, options: shared }];
+
+    for (let end = 1; scoped.size > 0 && end <= path.length; end += 1) {
+      const segments = path.slice(0, end);
+      const name = segments.join(".");
+
+      if (scoped.has(name)) {
+        const identity = JSON.stringify(segments);
+
+        if ((resolved.get(name) ?? identity) !== identity) {
+          throw new TypeError(`Ambiguous utility path: ${name}`);
+        }
+
+        resolved.set(name, identity);
+        const options = scoped.get(name);
+
+        if (options !== undefined) {
+          layers.push({ height: path.length - end, options });
+        }
+      }
+    }
+
+    return layers.length === 0
+      ? recipe
+      : {
+          ...recipe,
+          layers: EffectArray.sortWith(
+            [...recipe.layers, ...layers],
+            (layer) => -layer.height,
+            Order.Number
+          ),
+        };
+  });
+
+  for (const name of scoped.keys()) {
+    if (!resolved.has(name)) {
+      throw new TypeError(`Unknown utility path: ${name}`);
+    }
   }
 
-  return configureNode(tree, [], planConfiguration(tree, configuration));
+  return configured;
 }
 
 export type CheckedConfiguration<Node, Configuration> = Configuration &

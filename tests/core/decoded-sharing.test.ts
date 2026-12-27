@@ -1,5 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
-import { InfiniteQueryObserver, QueryClient } from "@tanstack/query-core";
+import {
+  InfiniteQueryObserver,
+  QueryClient,
+  QueryObserver,
+} from "@tanstack/query-core";
 import * as BigDecimal from "effect/BigDecimal";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -130,6 +134,12 @@ const cycle = () => {
 
 const keepIncoming = <Data>(_previous: Data | undefined, incoming: Data) =>
   incoming;
+
+const unreadable: PropertyDescriptor = {
+  get: () => {
+    throw new Error("The getter was read");
+  },
+};
 
 describe("sharing of decoded query data", () => {
   it.effect("replaces only the values that changed", () =>
@@ -354,6 +364,76 @@ describe("sharing of decoded query data", () => {
       expect(first).toBeDefined();
       expect(queryClient.getQueryData(options.queryKey)).toBe(first);
       queryClient.clear();
+    })
+  );
+
+  it.effect("never runs the sharing function of another QueryClient", () =>
+    Effect.gen(function* keepsClientsApart() {
+      const rpc = yield* makeReports(() => report(1));
+      const calls: string[] = [];
+
+      const makeClient = (name: string) =>
+        new QueryClient({
+          defaultOptions: {
+            queries: {
+              structuralSharing: (_previous, incoming) => {
+                calls.push(name);
+
+                return incoming;
+              },
+            },
+          },
+        });
+
+      const first = makeClient("first");
+      const second = makeClient("second");
+      const options = rpc.report.queryOptions();
+
+      const fetched = yield* Effect.promise(async () => [
+        await first.query(options),
+        await first.query(
+          rpc.report.queryOptions({ structuralSharing: false })
+        ),
+        await second.query(options),
+      ]);
+
+      for (const data of fetched) {
+        second.setQueryData(options.queryKey, data);
+      }
+
+      expect(calls).toStrictEqual(["first", "second"]);
+    })
+  );
+
+  it.effect("reads no getter of selected pages when sharing is off", () =>
+    Effect.gen(function* selectsViews() {
+      const rpc = yield* makeReports(() => report(1));
+
+      const views = [
+        Object.defineProperty({}, "pages", unreadable),
+        { pages: Object.defineProperty([], 0, unreadable) },
+        { pages: Object.defineProperty([], "keys", unreadable) },
+      ];
+
+      const refetchView = async (view: (typeof views)[number]) => {
+        const observer = new QueryObserver(
+          new QueryClient(),
+          rpc.report.queryOptions({
+            select: () => view,
+            structuralSharing: false,
+          })
+        );
+
+        const { error } = await observer.refetch();
+
+        return error;
+      };
+
+      const errors = yield* Effect.promise(
+        async () => await Promise.all(views.map(refetchView))
+      );
+
+      expect(errors).toStrictEqual([null, null, null]);
     })
   );
 
