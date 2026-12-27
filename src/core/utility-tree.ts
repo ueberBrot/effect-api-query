@@ -147,6 +147,10 @@ const createLeafFilter =
     const { view, input, ...filterOptions } = argument;
 
     if (view === undefined) {
+      if (input !== undefined) {
+        throw new TypeError("queryFilter input requires a view");
+      }
+
       return { ...filterOptions, queryKey: operationKey };
     }
 

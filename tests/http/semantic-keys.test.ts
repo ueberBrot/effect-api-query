@@ -693,7 +693,7 @@ describe("HTTP semantic keys", () => {
     }
   });
 
-  it("ignores an undefined key encoder for an unknown endpoint", () => {
+  it("ignores an undefined key encoder for a group or an unknown endpoint", () => {
     const contract = HttpApi.make("maps").add(
       HttpApiGroup.make("users").add(
         HttpApiEndpoint.get("get", "/users/:id", {
@@ -709,6 +709,14 @@ describe("HTTP semantic keys", () => {
         keyPrefix: ["test"],
         // @ts-expect-error Runtime validation treats undefined encoders as absent.
         keyEncoders: { users: { unknownEndpoint: undefined } },
+      })
+    ).not.toThrow();
+    expect(() =>
+      createHttpApiQueryUtils(contract, {
+        client,
+        keyPrefix: ["test"],
+        // @ts-expect-error Only code without exactOptionalPropertyTypes can pass undefined.
+        keyEncoders: { users: undefined },
       })
     ).not.toThrow();
     expect(() =>

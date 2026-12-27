@@ -11,6 +11,7 @@ import * as Predicate from "effect/Predicate";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
+import type { RuntimeCallback } from "./configure";
 import type { RunnerWrapper } from "./leaf-recipe";
 import { linkRunner } from "./linked-abort";
 import { resolveRuntime } from "./runtime";
@@ -29,6 +30,13 @@ export interface ClientSource<BuildError> {
   readonly leafRunners: (wrap?: RunnerWrapper) => LeafRunners;
   readonly dispose: ((options?: DisposeOptions) => Promise<void>) | undefined;
 }
+
+/** Tells whether a client only inherits this method from `Object.prototype`, such as `toString`. */
+export const isObjectPrototypeMethod = (
+  method: RuntimeCallback,
+  name: string
+): boolean =>
+  method === Object.getOwnPropertyDescriptor(Object.prototype, name)?.value;
 
 export interface LeafRunners {
   readonly query: RunPromiseExit<unknown>;

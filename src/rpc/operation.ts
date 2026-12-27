@@ -7,6 +7,7 @@ import * as SchemaAST from "effect/SchemaAST";
 import * as Stream from "effect/Stream";
 
 import { canonicalizeOmittingUndefined } from "../core/canonical-key";
+import { isObjectPrototypeMethod } from "../core/client-source";
 import type { ClientSource } from "../core/client-source";
 import { isCallback } from "../core/configure";
 import type { RuntimeOptions } from "../core/configure";
@@ -159,14 +160,9 @@ const createRpcInvoker = <Result>(
     );
   }
 
-  const candidate = client[rpcTag];
+  const method = client[rpcTag];
 
-  if (
-    !isCallback(candidate) ||
-    (!Object.hasOwn(client, rpcTag) &&
-      candidate ===
-        Object.getOwnPropertyDescriptor(Object.prototype, rpcTag)?.value)
-  ) {
+  if (!isCallback(method) || isObjectPrototypeMethod(method, rpcTag)) {
     throw new EffectRpcQueryConfigError(
       "InvalidRpcClient",
       `RPC client is missing a function for tag ${rpcTag}`,
@@ -174,7 +170,7 @@ const createRpcInvoker = <Result>(
     );
   }
 
-  return (input, options) => checked(candidate.call(client, input, options));
+  return (input, options) => checked(method.call(client, input, options));
 };
 
 const rpcOperationErrors = (rpcTag: string): OperationErrors => ({
@@ -225,7 +221,7 @@ export const checkRpcClient = (client: unknown) => {
   if (!Predicate.isFunction(client) && !Predicate.isObject(client)) {
     throw new EffectRpcQueryConfigError(
       "InvalidRpcClient",
-      "RPC client must be a ready tag-keyed or flat RpcClient"
+      "Pass a `layer`, or a ready tag-keyed or flat RpcClient as `client`"
     );
   }
 };

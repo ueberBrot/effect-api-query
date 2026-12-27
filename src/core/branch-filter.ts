@@ -1,4 +1,5 @@
 import type { QueryKey } from "@tanstack/query-core";
+import * as Predicate from "effect/Predicate";
 
 import type { QueryView } from "./inference";
 import { viewKey } from "./key-layout";
@@ -43,6 +44,10 @@ export const createBranchFilter = (
   };
 
   return ({ view, predicate, ...options }: BranchQueryFilterOptions = {}) => {
+    if (Predicate.hasProperty(options, "input")) {
+      throw new TypeError("queryFilter input requires a leaf");
+    }
+
     const matches =
       view === undefined
         ? (key: QueryKey) => hasFixedQueryPrefix(key, queryKey)

@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
+import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Stream from "effect/Stream";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -21,7 +22,7 @@ import {
 import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
 import { captureFailure, gate } from "../fixtures/async";
-import { group, makeClient } from "../fixtures/effect-rpc";
+import { group, makeClient, makeUnusedRpcClient } from "../fixtures/effect-rpc";
 import { fakeFlatClient } from "../fixtures/fake-clients";
 
 const acquireEmptyOwner = async () =>
@@ -751,6 +752,21 @@ describe("query owners", () => {
       );
     }
   );
+
+  it("trackUtils accepts a tree without operations", async () => {
+    const emptyGroup = RpcGroup.make();
+
+    const empty = createRpcQueryUtils(emptyGroup, {
+      client: makeUnusedRpcClient(emptyGroup),
+    });
+
+    const owner = await acquireQueryOwner(
+      async (setup) => await Promise.resolve(setup.trackUtils(empty))
+    );
+
+    expect(owner.resources).toBe(empty);
+    await owner.dispose();
+  });
 
   it("trackUtils composes with configureUtils in both orders, preserves PreparedInput, is idempotent, and rejects cross-owner rebinding", async () => {
     await Effect.runPromise(

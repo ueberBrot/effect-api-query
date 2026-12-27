@@ -407,6 +407,39 @@ for (const overrideScope of [false, true]) {
   );
 }
 
+it.effect("merges a path policy with a later policy on the same leaf", () =>
+  Effect.gen(function* mergesPathAndLeafScope() {
+    const client = yield* makeRpcTestClient(rpcGroup, {
+      "users.get": () => Effect.succeed(42),
+    });
+
+    const calls: string[] = [];
+
+    const record = (name: string) => ({
+      onSuccess: () => {
+        calls.push(name);
+      },
+    });
+
+    const tree = configureUtils(createRpcQueryUtils(rpcGroup, { client }), {
+      paths: {
+        "users.get": { mutation: { callbacks: "compose", ...record("path") } },
+      },
+    });
+
+    const leaf = configureUtils(tree.users.get, { mutation: record("leaf") });
+    const queryClient = yield* makeQueryClient();
+    yield* Effect.promise(
+      async () =>
+        await new MutationObserver(
+          queryClient,
+          leaf.mutationOptions(record("local"))
+        ).mutate()
+    );
+    expect(calls).toStrictEqual(["leaf", "local"]);
+  })
+);
+
 it.effect("retains callback-only scopes for later mutation policies", () =>
   Effect.gen(function* retainsCallbackMode() {
     const client = yield* makeRpcTestClient(rpcGroup, {
