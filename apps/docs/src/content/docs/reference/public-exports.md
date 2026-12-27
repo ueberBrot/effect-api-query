@@ -8,7 +8,7 @@ The package has three entry points. Most apps need only the root.
 | Entry point | Contents |
 | --- | --- |
 | `@ueberbrot/effect-api-query` | Factories, policies, configuration, errors and error helpers, inference types, and Promise hydration helpers |
-| `@ueberbrot/effect-api-query/advanced` | Helpers for owners, stream snapshots and recovery, filters, hand-written codecs, prepared input, Effect cache operations, and loader descriptors |
+| `@ueberbrot/effect-api-query/advanced` | Helpers for owners, stream snapshots and recovery, filters, hand-written codecs, prepared input, and Effect cache operations |
 | `@ueberbrot/effect-api-query/react` | Optional React components: snapshot hydration and context helpers for query owners |
 
 ## Root
@@ -30,7 +30,6 @@ Import these values and types from `@ueberbrot/effect-api-query`.
 | `UnaryRpcOptions`, `StreamingRpcOptions` | Request-local RPC options for unary and streaming leaves. |
 | `HttpApiQueryUtils`, `CreateHttpApiQueryUtilsOptions`, `HttpApiKeyEncoder` | HTTP utility-tree type, ready-client option type, and HTTP key-encoder type. |
 | `configureUtils` | Configure policies and ordered interceptors on a tree, branch, or leaf. |
-| `defineRpcPolicy`, `defineHttpApiPolicy` | Check reusable policy maps against contracts before acquiring clients. |
 | `UtilsConfiguration`, `ConfiguredUtils` | Type configuration and the configured utility tree. |
 | `QueryPolicy`, `MutationPolicy` | Types for reusable native policies specific to a leaf. |
 | `MutationPolicyOptions` | Selects callback replacement or shared-before-local composition. |
@@ -38,7 +37,6 @@ Import these values and types from `@ueberbrot/effect-api-query`.
 | `QueryInterceptor`, `MutationInterceptor` | Type native execution context, input, and continuation. |
 | `getDeclaredError` | Returns the single typed failure of an execution error, or `undefined`. An HTTP error response that cannot be decoded counts as one `HttpClientError`. |
 | `isEffectApiQueryError`, `getExecutionCause` | Recognize either execution wrapper and read its original Cause. |
-| `findDeclaredError`, `matchDeclaredError` | Select or handle one tagged failure in an execution error. |
 | `retryExecutionError`, `RetryExecutionErrorOptions` | Build a bounded Query retry predicate for single typed failures. Without arguments, it retries only transient failures, and for queries and streams also a lost response body. |
 | `withRetryAfter`, `RetryAfterOptions` | Make the HTTP client Layer follow the `Retry-After` header. |
 | `isRetryableFailure` | Return `true` for a transport failure, a timeout, or HTTP status 408, 429, 500, 502, 503, or 504. |
@@ -93,10 +91,9 @@ Import these values and types from `@ueberbrot/effect-api-query/advanced`.
 | `queryEffects`, `QueryClientService` | Compose native cache operations in Effect with the existing application QueryClient. |
 | `QueryClientOperationError` | Retains exact native rejections, including execution wrappers, as an unknown cause. |
 | `schemaStructuralSharing`, `SchemaStructuralSharingOptions` | Share decoded values between fetches with your own comparison. |
-| `createQueryDescriptor`, `QueryDescriptor`, `QueryDescriptorError` | Transfer a typed operation selection from a loader. |
 | `bindReactivityInvalidation`, `ReactivityInvalidationBinding`, `ReactivityInvalidationOptions` | Connect Effect Reactivity keys to native query invalidation within a Scope. |
 
-See [cache keys and filters](/effect-api-query/guides/cache-filters/), [query effects](/effect-api-query/guides/query-effects/), and [loader selections](/effect-api-query/guides/loader-descriptors/) for examples.
+See [cache keys and filters](/effect-api-query/guides/cache-filters/) and [query effects](/effect-api-query/guides/query-effects/) for examples.
 
 ## React subpath
 

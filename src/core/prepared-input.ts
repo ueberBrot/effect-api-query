@@ -104,29 +104,3 @@ export const prepareInput = <Leaf extends { readonly key: () => QueryKey }>(
     ...prepareQueryInput(owner.input, input, owner.encoder),
   });
 };
-
-/** Descriptor rebinding creates a fresh token owned only by the receiving leaf. */
-export const descriptorInput = <Input>(key: () => QueryKey, input: Input) => {
-  if (isPreparedInput(input)) {
-    throw new TypeError(
-      "Descriptors require input values, not prepared tokens"
-    );
-  }
-
-  const owner = owners.get(key);
-
-  if (owner === undefined) {
-    throw new TypeError("Descriptors require a generated query leaf");
-  }
-
-  if (owner.input._tag === "Inputless") {
-    return { token: undefined, identity: null };
-  }
-
-  const prepared = prepareQueryInput(owner.input, input, owner.encoder);
-
-  return {
-    token: () => registerPreparedInput<Input>({ owner, ...prepared }),
-    identity: prepared.keyValue,
-  };
-};

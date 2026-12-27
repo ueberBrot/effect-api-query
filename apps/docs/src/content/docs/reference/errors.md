@@ -88,16 +88,3 @@ This error means a live HTTP stream ended before its first value. It exposes the
 Import this class from `@ueberbrot/effect-api-query/advanced`. The Effect cache bridge wraps native rejections and synchronous callback failures in this class. Its `cause: unknown` contains the original value, including any adapter error and full Effect Cause. Shared query work can come from a different caller. Validate a recognized failure before reading its fields. See [query effects](/effect-api-query/guides/query-effects/).
 
 Interrupt an Effect waiter to stop its wait. To stop shared work, call `queryEffects.cancel`. Interrupting `queryEffects.streamSnapshot` cancels its exclusive capture.
-
-## `QueryDescriptorError`
-
-Import this class from `@ueberbrot/effect-api-query/advanced`. Capture or rebinding throws this error before execution.
-
-| Code           | Meaning                                                    |
-| -------------- | ---------------------------------------------------------- |
-| `Malformed`    | The envelope does not match the descriptor format.         |
-| `Incompatible` | The contract identifier, operation prefix or view differs. |
-| `Input`        | Input encoding, decoding or preparation failed.            |
-| `Identity`     | Input no longer has the same canonical meaning.            |
-
-See [loader descriptors](/effect-api-query/guides/loader-descriptors/) for capture, rebinding, and failure handling.

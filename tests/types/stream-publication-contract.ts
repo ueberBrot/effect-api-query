@@ -2,8 +2,7 @@ import {
   configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
-  defineHttpApiPolicy,
-  defineRpcPolicy,
+  type UtilsConfiguration,
 } from "@ueberbrot/effect-api-query";
 import { Schema } from "effect";
 import {
@@ -72,24 +71,20 @@ const configuredSse = configureUtils(http.events.watch, {
     sseOptions: { maxEventSize: 128, dispatchEmptyNamedEvents: true },
   },
 });
-const sseScopedPolicy = defineHttpApiPolicy(
-  api,
-  {
-    paths: {
-      "events.watch": {
-        streamed: {
-          maxChunks: 4,
-          sseOptions: { maxEventSize: 128, dispatchEmptyNamedEvents: true },
-        },
-        live: {
-          coalesceMs: 1000,
-          sseOptions: { maxEventSize: 128, dispatchEmptyNamedEvents: true },
-        },
+const sseScopedPolicy = {
+  paths: {
+    "events.watch": {
+      streamed: {
+        maxChunks: 4,
+        sseOptions: { maxEventSize: 128, dispatchEmptyNamedEvents: true },
+      },
+      live: {
+        coalesceMs: 1000,
+        sseOptions: { maxEventSize: 128, dispatchEmptyNamedEvents: true },
       },
     },
   },
-  { keyPrefix: ["publication-types"] }
-);
+} satisfies UtilsConfiguration<typeof http>;
 configuredSse.streamedOptions();
 configuredSse.streamedKey();
 configuredSse.liveOptions();
@@ -119,17 +114,13 @@ configureUtils(rpc.watch, {
     sseOptions: { maxEventSize: 128 },
   },
 });
-defineRpcPolicy.withClientError<never>()(
-  group,
-  {
-    paths: {
-      watch: {
-        live: {
-          // @ts-expect-error RPC policy assembly rejects SSE decoder policy inside scoped maps.
-          sseOptions: { maxEventSize: 128 },
-        },
+configureUtils(rpc, {
+  paths: {
+    watch: {
+      live: {
+        // @ts-expect-error RPC policy assembly rejects SSE decoder policy inside scoped maps.
+        sseOptions: { maxEventSize: 128 },
       },
     },
   },
-  { keyPrefix: ["publication-types"] }
-);
+});

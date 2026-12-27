@@ -4,7 +4,6 @@ import * as HttpClient from "effect/http/HttpClient";
 import type * as Layer from "effect/Layer";
 
 import { makeClientSource, provideLayerContext } from "../core/client-source";
-import type { CheckedConfiguration } from "../core/configure-utils";
 import { httpKeyNamespace } from "../core/key-layout";
 import type {
   KeyPrefix,
@@ -126,34 +125,4 @@ export function createHttpApiQueryUtils(
   }
 
   return tree;
-}
-
-/** Checks a reusable policy map against an HTTP API without acquiring a client. */
-export function defineHttpApiPolicy<
-  const Api extends HttpApi.Constraint,
-  const Configuration extends object,
->(
-  api: Api,
-  configuration: CheckedConfiguration<HttpApiQueryUtils<Api>, Configuration>
-): Configuration;
-
-export function defineHttpApiPolicy<
-  const Api extends HttpApi.Constraint,
-  const Prefix extends KeyPrefix,
-  const Configuration extends object,
->(
-  api: Api,
-  configuration: CheckedConfiguration<
-    HttpApiQueryUtils<Api, Prefix>,
-    Configuration
-  >,
-  options: { readonly keyPrefix: Prefix }
-): Configuration;
-
-export function defineHttpApiPolicy<const Configuration extends object>(
-  _api: HttpApi.Constraint,
-  configuration: Configuration,
-  _options?: { readonly keyPrefix: KeyPrefix }
-): Configuration {
-  return configuration;
 }

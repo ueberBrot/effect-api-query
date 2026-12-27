@@ -62,7 +62,6 @@ const consumers = [
   "object-client",
   "layer",
   "configured",
-  "policy",
   "retention-root",
   "retention-path",
   "hydration-bare",
@@ -89,8 +88,8 @@ const streamsSse = (workload: Workload) =>
   workload.adapter === "http" && workload.httpClient !== "buffered";
 
 const builderNames = {
-  rpc: { factory: "createRpcQueryUtils", policy: "defineRpcPolicy" },
-  http: { factory: "createHttpApiQueryUtils", policy: "defineHttpApiPolicy" },
+  rpc: { factory: "createRpcQueryUtils" },
+  http: { factory: "createHttpApiQueryUtils" },
 } as const;
 
 const sseEndpoint = `const events = HttpApiEndpoint.get("events", "/events/:id", {
@@ -251,14 +250,14 @@ const fixtureImports = (
     return `${effectImport}\n${contractImport}\nimport { createContractHydrationRegistry } from "${packageName}";`;
   }
 
-  const { factory, policy } = builderNames[adapter];
+  const { factory } = builderNames[adapter];
   const configured = isConfiguredConsumer(consumer);
 
-  return `${effectImport}\n${contractImport}\nimport { QueryClient } from "@tanstack/query-core";\nimport { ${factory}${configured ? ", configureUtils" : ""}${consumer === "policy" ? `, ${policy}` : ""}${overloaded ? ", type CreateHttpApiQueryUtilsOptions, type EffectHttpApiQueryError, type InferQueryError, type RunPromiseExit, type RuntimeInput" : ""} } from "${packageName}";`;
+  return `${effectImport}\n${contractImport}\nimport { QueryClient } from "@tanstack/query-core";\nimport { ${factory}${configured ? ", configureUtils" : ""}${overloaded ? ", type CreateHttpApiQueryUtilsOptions, type EffectHttpApiQueryError, type InferQueryError, type RunPromiseExit, type RuntimeInput" : ""} } from "${packageName}";`;
 };
 
 const isConfiguredConsumer = (consumer: Consumer) =>
-  consumer === "configured" || consumer === "policy" || usesRetention(consumer);
+  consumer === "configured" || usesRetention(consumer);
 
 const usesRetention = (consumer: Consumer) =>
   consumer === "retention-root" || consumer === "retention-path";
@@ -345,10 +344,6 @@ const configurationFixture = (
 ) => {
   const settings = `{ query: { retry: false }, paths: { "scale.read-${last}": { query: { staleTime: 1000, interceptors: [async ({ next }) => { const value = await next(); value.label satisfies string; return value; }] } } } }`;
 
-  if (consumer === "policy") {
-    return `const policy = ${builderNames[adapter].policy}(contract, ${settings}, { keyPrefix: ["type-baseline"] });\nconst utils = configureUtils(raw, policy);\n`;
-  }
-
   if (consumer === "retention-root") {
     return "const utils = configureUtils(raw, { streamed: { maxChunks: 3 } });\n";
   }
@@ -423,9 +418,7 @@ try {
 
           if (
             streamsSse(workload) &&
-            (consumer === "layer" ||
-              consumer === "policy" ||
-              usesRetention(consumer))
+            (consumer === "layer" || usesRetention(consumer))
           ) {
             continue;
           }

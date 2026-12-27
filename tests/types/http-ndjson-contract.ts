@@ -2,7 +2,6 @@ import { QueryClient, QueryObserver, skipToken } from "@tanstack/query-core";
 import {
   configureUtils,
   createHttpApiQueryUtils,
-  defineHttpApiPolicy,
   type CreateHttpApiQueryUtilsOptions,
   type EffectHttpApiQueryConfigError,
   type EffectHttpApiQueryEmptyStreamError,
@@ -260,20 +259,16 @@ configureUtils(http.records.watch, {
   // @ts-expect-error NDJSON live policy rejects SSE decoder controls.
   live: { sseOptions: { maxEventSize: 100 } },
 });
-defineHttpApiPolicy(
-  api,
-  {
-    paths: {
-      "records.watch": {
-        streamed: {
-          // @ts-expect-error NDJSON policy assembly rejects SSE decoder controls in scoped maps.
-          sseOptions: { maxEventSize: 100 },
-        },
+configureUtils(http, {
+  paths: {
+    "records.watch": {
+      streamed: {
+        // @ts-expect-error NDJSON policy assembly rejects SSE decoder controls in scoped maps.
+        sseOptions: { maxEventSize: 100 },
       },
     },
   },
-  { keyPrefix: ["ndjson"] }
-);
+});
 configureUtils(http.wrapped, {
   // @ts-expect-error Inputless NDJSON policy assembly rejects SSE decoder controls.
   live: { sseOptions: {} },

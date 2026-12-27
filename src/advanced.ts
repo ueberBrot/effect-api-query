@@ -64,14 +64,6 @@ export type {
   WrapRunnerOptions,
 } from "./core/query-owner";
 
-/** Transfers a typed operation selection from a loader. @api public */
-export {
-  createQueryDescriptor,
-  QueryDescriptorError,
-} from "./core/query-descriptor";
-
-export type { QueryDescriptor } from "./core/query-descriptor";
-
 /** Maps Effect Reactivity keys to scoped invalidation. @api public */
 export { bindReactivityInvalidation } from "./core/reactivity-invalidation";
 

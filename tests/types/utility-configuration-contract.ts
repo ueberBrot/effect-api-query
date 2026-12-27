@@ -1,9 +1,9 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   configureUtils,
-  defineRpcPolicy,
   createRpcQueryUtils,
   skipToken,
+  type RpcQueryUtils,
   type UtilsConfiguration,
 } from "@ueberbrot/effect-api-query";
 import { prepareInput } from "@ueberbrot/effect-api-query/advanced";
@@ -46,47 +46,43 @@ configureUtils(base, {
     toString: () => "configuration",
   },
 });
-const assembled = defineRpcPolicy.withClientError<never>()(
-  group,
-  {
-    query: { retry: false },
-    paths: {
-      "users.read": {
-        query: {
-          retry: (_count, error) => {
-            error.cause satisfies import("effect").Cause.Cause<"missing">;
-            return false;
-          },
-          interceptors: [
-            async ({ context, next }) => {
-              context.signal satisfies AbortSignal;
-              const data = await next();
-              data.name satisfies string;
-              return data;
-            },
-          ],
+const assembled = {
+  query: { retry: false },
+  paths: {
+    "users.read": {
+      query: {
+        retry: (_count, error) => {
+          error.cause satisfies import("effect").Cause.Cause<"missing">;
+          return false;
         },
-        mutation: {
-          callbacks: "compose",
-          onSuccess: (data, input, optimistic) => {
+        interceptors: [
+          async ({ context, next }) => {
+            context.signal satisfies AbortSignal;
+            const data = await next();
             data.name satisfies string;
-            input.id satisfies number;
-            optimistic satisfies unknown;
-            // @ts-expect-error Shared callbacks do not know a call-site optimistic result.
-            optimistic.previous;
+            return data;
           },
-          interceptors: [
-            async ({ input, next }) => {
-              input.id satisfies number;
-              return await next();
-            },
-          ],
+        ],
+      },
+      mutation: {
+        callbacks: "compose",
+        onSuccess: (data, input, optimistic) => {
+          data.name satisfies string;
+          input.id satisfies number;
+          optimistic satisfies unknown;
+          // @ts-expect-error Shared callbacks do not know a call-site optimistic result.
+          optimistic.previous;
         },
+        interceptors: [
+          async ({ input, next }) => {
+            input.id satisfies number;
+            return await next();
+          },
+        ],
       },
     },
   },
-  { keyPrefix: ["configuration"] }
-);
+} satisfies UtilsConfiguration<typeof base>;
 const rpc = configureUtils(base, assembled);
 const result = useQuery(
   rpc.users.read.queryOptions({
@@ -243,16 +239,12 @@ configureUtils(base.users.read, {
     },
   },
 });
-defineRpcPolicy.withClientError<never>()(
-  group,
-  {
-    paths: {
-      // @ts-expect-error Unknown scopes fail during assembly.
-      unknown: {},
-    },
+configureUtils(base, {
+  paths: {
+    // @ts-expect-error Unknown scopes fail during assembly.
+    unknown: {},
   },
-  { keyPrefix: ["configuration"] }
-);
+});
 // @ts-expect-error Assembly rejects invalid native options.
 configureUtils(base.users.read, { query: { staleTime: "forever" } });
 configureUtils(base.users.read, {
@@ -271,7 +263,7 @@ assembledBranch.watch.streamedOptions({ input: { id: "1" } });
 // @ts-expect-error Stream leaves do not have buffered query views.
 configureUtils(base.users.watch, { query: {} });
 
-const standardPolicy = defineRpcPolicy(group, {
+const standardPolicy = {
   paths: {
     "users.read": {
       query: {
@@ -284,33 +276,35 @@ const standardPolicy = defineRpcPolicy(group, {
       },
     },
   },
-});
+} satisfies UtilsConfiguration<
+  RpcQueryUtils<
+    typeof group,
+    readonly [],
+    import("effect/rpc").RpcClientError.RpcClientError
+  >
+>;
 standardPolicy.paths["users.read"].query.retry;
 
-const customPolicy = defineRpcPolicy.withClientError<"transport">()(
-  group,
-  {
-    paths: {
-      "users.read": {
-        query: {
-          enabled: (query) => query.queryKey[0] === rpc.key()[0],
-          refetchInterval: (query) => {
-            query.queryKey[0] satisfies `effect-api-query:v2:${string}`;
-            return 1000;
-          },
-          retry: (_count, error) => {
-            error.cause satisfies import("effect").Cause.Cause<
-              "missing" | "transport"
-            >;
-            return false;
-          },
+const customPolicy = {
+  paths: {
+    "users.read": {
+      query: {
+        enabled: (query) => query.queryKey[0] === rpc.key()[0],
+        refetchInterval: (query) => {
+          query.queryKey[0] satisfies `effect-api-query:v2:${string}`;
+          return 1000;
+        },
+        retry: (_count, error) => {
+          error.cause satisfies import("effect").Cause.Cause<
+            "missing" | "transport"
+          >;
+          return false;
         },
       },
-      "users.watch": { streamed: { maxChunks: 7 } },
     },
+    "users.watch": { streamed: { maxChunks: 7 } },
   },
-  { keyPrefix: [{ tenant: "test" }] }
-);
+} as const satisfies UtilsConfiguration<typeof customBase>;
 customPolicy.paths["users.watch"].streamed.maxChunks satisfies 7;
 declare const customClient: RpcClient.RpcClient.Flat<
   RpcGroup.Rpcs<typeof group>,

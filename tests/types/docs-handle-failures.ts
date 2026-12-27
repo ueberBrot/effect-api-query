@@ -1,16 +1,11 @@
 import { QueryClient, QueryObserver } from "@tanstack/query-core";
 import {
   createRpcQueryUtils,
-  findDeclaredError,
   getDeclaredError,
   isRetryableFailure,
-  matchDeclaredError,
 } from "@ueberbrot/effect-api-query";
-import type {
-  InferDeclaredError,
-  InferQueryError,
-} from "@ueberbrot/effect-api-query";
-import { Option, Schema } from "effect";
+import type { InferDeclaredError } from "@ueberbrot/effect-api-query";
+import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
 
@@ -48,19 +43,5 @@ const canRetry = failure !== undefined && isRetryableFailure(failure);
 const describeFailure = (failure: UserFailure) =>
   `No user has ID ${failure.id}`;
 
-declare const error: InferQueryError<typeof rpc.users.get>;
-
-const missing = findDeclaredError(error, "NotFound");
-if (Option.isSome(missing)) {
-  console.log(missing.value.id);
-}
-
-const message = matchDeclaredError(
-  error,
-  { NotFound: ({ id }) => `Could not find ${id}` },
-  () => "The request failed"
-);
-
 void describeFailure;
-void message;
 void canRetry;

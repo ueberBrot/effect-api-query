@@ -1,11 +1,6 @@
 import type { Document } from "@effect-api-query/contracts";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import {
-  configureUtils,
-  findDeclaredError,
-  isEffectHttpApiQueryError,
-} from "@ueberbrot/effect-api-query";
-import * as Option from "effect/Option";
+import { configureUtils, getDeclaredError } from "@ueberbrot/effect-api-query";
 import { useMemo, useState } from "react";
 import type { SubmitEvent } from "react";
 
@@ -41,13 +36,7 @@ const DocumentEditor = ({
 
   const mutation = useMutation(write.mutationOptions());
 
-  const rejected = isEffectHttpApiQueryError(mutation.error)
-    ? findDeclaredError(mutation.error, "TitleRejected")
-    : Option.none();
-
-  const conflict = isEffectHttpApiQueryError(mutation.error)
-    ? findDeclaredError(mutation.error, "RevisionConflict")
-    : Option.none();
+  const failure = getDeclaredError(mutation.error);
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -101,15 +90,16 @@ const DocumentEditor = ({
       </div>
       {mutation.isPending ? <output>Saving…</output> : null}
       {mutation.isSuccess ? <output>Saved {mutation.data.title}</output> : null}
-      {Option.isSome(rejected) ? (
-        <p role="alert">{rejected.value.message}</p>
+      {failure?._tag === "TitleRejected" ? (
+        <p role="alert">{failure.message}</p>
       ) : null}
-      {Option.isSome(conflict) ? (
+      {failure?._tag === "RevisionConflict" ? (
         <p role="alert">
           The document changed. Read the latest revision before saving again.
         </p>
       ) : null}
-      {Option.isNone(rejected) && Option.isNone(conflict) ? (
+      {failure?._tag !== "TitleRejected" &&
+      failure?._tag !== "RevisionConflict" ? (
         <EffectErrorDetails error={mutation.error} />
       ) : null}
     </div>
