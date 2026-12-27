@@ -18,5 +18,5 @@ export const browserTestDefaults = defineConfig({
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },
-  workers: ci === undefined ? "50%" : 1,
+  workers: ci === undefined ? "50%" : 2,
 });

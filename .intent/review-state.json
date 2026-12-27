@@ -1130,15 +1130,15 @@
       ]
     },
     "source:e2e/browser-test-config.ts": {
-      "fingerprint": "8a4497d7682fb5493714d14ec001909705f47a92ff23bea718a35c890e4ee425",
+      "fingerprint": "2a5389226c52910c675eb4b472a01ca6ea11bb74b45783865f0eabcb87f2412f",
       "snapshot": {
-        "e2e/browser-test-config.ts": "d288ce353066ef4452ef454057b66cbafffc0efafa41ebc67ca9f3523e58ac2e"
+        "e2e/browser-test-config.ts": "7040476c6543b3dbd2ee14742fb9e5d4278669965ca2b97340e664c6176a39b3"
       },
-      "head": "50aefc75315d301f6d387cc95dd91797f6799f3e",
+      "head": "c19829ae80714f70c2dafd10759f1c77d1d5b647",
       "outcome": "no-change",
       "reason": "Only the repository's own browser test runner settings changed. Shipped guidance does not describe them.",
       "evidence": [
-        "e2e/browser-test-config.ts sets fullyParallel and workers for the repository's Playwright suite."
+        "e2e/browser-test-config.ts sets workers to 2 in CI. playwright.yml no longer passes --workers."
       ]
     },
     "source:e2e/packed-hosts.spec.ts": {
