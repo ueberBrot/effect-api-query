@@ -1,10 +1,16 @@
+import { makeExampleRpcClient } from "@effect-api-query/contracts/client";
+import { startExampleRpcServer } from "@effect-api-query/server";
 import { makeExampleWebHandler } from "@effect-api-query/server/web-handler";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as HttpStatus from "effect/http/HttpStatus";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
 import { ExampleDomain } from "../src/domain.ts";
 
@@ -224,5 +230,66 @@ describe("example buffered RPC limits", () => {
           },
         ]);
       })
+  );
+
+  it.effect("delivers each stream value before the next one is due", () =>
+    Effect.gen(function* deliverFirstValue() {
+      const server = yield* startExampleRpcServer();
+      const client = yield* makeExampleRpcClient(server.rpcUrl);
+
+      const first = yield* client["diagnostics.stream"]().pipe(
+        Stream.runHead,
+        Effect.timeoutOption("5 seconds"),
+        TestClock.withLive
+      );
+
+      expect(first).toStrictEqual(
+        Option.some(Option.some("Connection opened"))
+      );
+    })
+  );
+
+  it.effect("limits the operations and response bytes of NDJSON requests", () =>
+    Effect.gen(function* limitStreamedRequests() {
+      const layer = Layer.effect(
+        ExampleDomain,
+        Effect.gen(function* provideLargeReply() {
+          const domain = yield* ExampleDomain;
+
+          return {
+            ...domain,
+            diagnostics: {
+              ...domain.diagnostics,
+              slow: () =>
+                Effect.succeed("a".repeat(maxBufferedRpcResponseBytes)),
+            },
+          };
+        })
+      ).pipe(Layer.provide(ExampleDomain.layer));
+
+      const server = yield* startExampleRpcServer({ domainLayer: layer });
+      const client = yield* makeExampleRpcClient(server.rpcUrl);
+
+      expect(
+        Exit.isFailure(yield* Effect.exit(client["diagnostics.slow"]({})))
+      ).toBe(true);
+      expect(yield* client["diagnostics.ping"]()).toBeUndefined();
+
+      const messages = Array.from(
+        { length: maxBufferedRpcOperations + 1 },
+        (_, index) => `${JSON.stringify(rpc(index, "diagnostics.ping"))}\n`
+      );
+
+      const refused = yield* Effect.promise(
+        async () =>
+          await fetch(server.rpcUrl, {
+            method: "POST",
+            headers: { "content-type": "application/x-ndjson" },
+            body: messages.join(""),
+          })
+      );
+
+      expect(refused.status).toBe(HttpStatus.fromLiteral("PayloadTooLarge"));
+    })
   );
 });

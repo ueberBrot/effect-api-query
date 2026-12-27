@@ -17,7 +17,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Scope from "effect/Scope";
 
-import { makeBufferedRpcHttpEffect } from "./buffered-rpc.ts";
+import { makeRpcHttpEffect } from "./buffered-rpc.ts";
 import type { Caller } from "./caller.ts";
 import {
   anonymousCaller,
@@ -134,7 +134,7 @@ const makeRpcWebHandler = Effect.fn("ExampleRpc.makeRpcWebHandler")(
       scope
     );
 
-    const rpcHttpEffect = yield* makeBufferedRpcHttpEffect.pipe(
+    const rpcHttpEffect = yield* makeRpcHttpEffect.pipe(
       Effect.provide(rpcContext),
       Scope.provide(scope)
     );

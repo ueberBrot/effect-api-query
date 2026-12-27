@@ -10,10 +10,10 @@ import * as RpcServer from "effect/rpc/RpcServer";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
-const maxBufferedRpcOperations = 16;
-const maxBufferedRpcResponseBytes = 1024 * 1024;
+const maxRpcOperations = 16;
+const maxRpcResponseBytes = 1024 * 1024;
 
-const { json } = RpcSerialization;
+const { json, ndjson } = RpcSerialization;
 const encoder = new TextEncoder();
 const overflowMarker = 0;
 const openArray = 0x5b;
@@ -24,7 +24,7 @@ const bufferedRpcSerialization = RpcSerialization.RpcSerialization.of({
   includesFraming: true,
   makeUnsafe() {
     const parser = json.makeUnsafe();
-    let remaining = maxBufferedRpcResponseBytes - 1;
+    let remaining = maxRpcResponseBytes - 1;
     let overflowed = false;
 
     return {
@@ -54,9 +54,12 @@ const bufferedRpcSerialization = RpcSerialization.RpcSerialization.of({
   },
 });
 
-const exceedsOperationLimit = (body: string): boolean => {
+const exceedsOperationLimit = (
+  serialization: typeof json,
+  body: string
+): boolean => {
   try {
-    return json.makeUnsafe().decode(body).length > maxBufferedRpcOperations;
+    return serialization.makeUnsafe().decode(body).length > maxRpcOperations;
   } catch {
     return false;
   }
@@ -78,7 +81,7 @@ const serveBufferedRpcBatch = Effect.fnUntraced(
     const request = yield* HttpServerRequest.HttpServerRequest;
     const body = yield* Effect.orDie(request.text);
 
-    if (exceedsOperationLimit(body)) {
+    if (exceedsOperationLimit(json, body)) {
       return rejected("Too many RPC operations");
     }
 
@@ -141,13 +144,72 @@ const serveBufferedRpcBatch = Effect.fnUntraced(
   Effect.interruptible
 );
 
-export const makeBufferedRpcHttpEffect = RpcServer.toHttpEffect(
-  exampleRpcGroup,
-  { streamBufferSize: 1 }
-).pipe(
+const serveStreamedRpcRequest = Effect.fnUntraced(function* (
+  handle: RpcHttpEffect
+) {
+  const request = yield* HttpServerRequest.HttpServerRequest;
+  const body = yield* Effect.orDie(request.text);
+
+  if (exceedsOperationLimit(ndjson, body)) {
+    return rejected("Too many RPC operations");
+  }
+
+  const response = yield* handle;
+  const frames = response.body;
+
+  if (frames._tag === "Uint8Array") {
+    return frames.body.byteLength > maxRpcResponseBytes
+      ? rejected("RPC response exceeds the byte limit")
+      : response;
+  }
+
+  if (frames._tag !== "Stream") {
+    return response;
+  }
+
+  let remaining = maxRpcResponseBytes;
+
+  return HttpServerResponse.stream(
+    Stream.mapEffect(frames.stream, (chunk) => {
+      remaining -= chunk.byteLength;
+
+      return remaining < 0
+        ? Effect.die(new Error("RPC response exceeds the byte limit"))
+        : Effect.succeed(chunk);
+    }),
+    { contentType: ndjson.contentType }
+  );
+});
+
+const makeStreamedRpcHttpEffect = RpcServer.toHttpEffect(exampleRpcGroup, {
+  streamBufferSize: 1,
+}).pipe(
+  Effect.provideService(RpcSerialization.RpcSerialization, ndjson),
+  Effect.map(serveStreamedRpcRequest)
+);
+
+const makeBufferedRpcHttpEffect = RpcServer.toHttpEffect(exampleRpcGroup, {
+  streamBufferSize: 1,
+}).pipe(
   Effect.provideService(
     RpcSerialization.RpcSerialization,
     bufferedRpcSerialization
   ),
   Effect.map(serveBufferedRpcBatch)
+);
+
+export const makeRpcHttpEffect = Effect.all([
+  makeBufferedRpcHttpEffect,
+  makeStreamedRpcHttpEffect,
+]).pipe(
+  Effect.map(([buffered, streamed]) =>
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const contentType = request.headers["content-type"] ?? "";
+
+      return yield* contentType.startsWith(ndjson.contentType)
+        ? streamed
+        : buffered;
+    })
+  )
 );
