@@ -42,7 +42,7 @@ export interface ListRequest {
   readonly succeed: (users: readonly User[]) => Promise<void>;
 }
 
-export interface ControlledUserWrites {
+export interface ControlledUserWrites extends AsyncDisposable {
   readonly application: ViteReactApplication;
   readonly nextCreate: () => Promise<CreateRequest>;
   readonly nextDelete: () => Promise<DeleteRequest>;
@@ -273,17 +273,17 @@ export const makeControlledUserWrites = Effect.fnUntraced(
       http: { client: httpClient, runtime: Effect.runPromiseExit },
     });
 
+    const dispose = async () => {
+      try {
+        await assembled.dispose();
+      } finally {
+        await run(Scope.close(scope, Exit.void));
+      }
+    };
+
     return {
-      application: {
-        ...assembled,
-        dispose: async () => {
-          try {
-            await assembled.dispose();
-          } finally {
-            await run(Scope.close(scope, Exit.void));
-          }
-        },
-      },
+      application: { ...assembled, dispose },
+      [Symbol.asyncDispose]: dispose,
       nextCreate: async () => await run(Queue.take(creates)),
       nextDelete: async () => await run(Queue.take(deletes)),
       nextList: async () => await run(Queue.take(lists)),

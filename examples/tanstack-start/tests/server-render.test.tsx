@@ -1,34 +1,14 @@
 import { startExampleRpcServer } from "@effect-api-query/server";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Scope from "effect/Scope";
 import { renderToString } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
+import { startScoped } from "../../server/tests/fixtures/example-server.ts";
 import { createTanStackStartRouter } from "../src/router.tsx";
 
 describe("TanStack Start server rendering", () => {
-  let serverScope: Scope.Closeable | undefined;
-
-  beforeEach(async () => {
-    serverScope = await Effect.runPromise(Scope.make());
-  });
-
-  afterEach(async () => {
-    if (serverScope !== undefined) {
-      await Effect.runPromise(Scope.close(serverScope, Exit.void));
-    }
-  });
-
   it("renders a cancelled server snapshot from generated query and stream options", async () => {
-    if (serverScope === undefined) {
-      throw new Error("Server scope was not initialized");
-    }
-
-    const server = await Effect.runPromise(
-      startExampleRpcServer().pipe(Scope.provide(serverScope))
-    );
+    await using server = await startScoped(startExampleRpcServer());
 
     const router = await createTanStackStartRouter({
       history: createMemoryHistory({ initialEntries: ["/"] }),
@@ -91,13 +71,7 @@ describe("TanStack Start server rendering", () => {
   });
 
   it("renders generated HTTP directory and page queries in the server snapshot", async () => {
-    if (serverScope === undefined) {
-      throw new Error("Server scope was not initialized");
-    }
-
-    const server = await Effect.runPromise(
-      startExampleRpcServer().pipe(Scope.provide(serverScope))
-    );
+    await using server = await startScoped(startExampleRpcServer());
 
     const router = await createTanStackStartRouter({
       history: createMemoryHistory({ initialEntries: ["/http"] }),

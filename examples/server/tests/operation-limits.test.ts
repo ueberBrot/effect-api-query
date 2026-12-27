@@ -41,18 +41,15 @@ describe("example operation limits", () => {
         const commands = yield* makeCommands();
         const request = { operationId: "operation-0", steps: 100 };
         const ownerCount = maxActiveOperations / maxActiveOperationsPerOwner;
-        const workers = [];
 
         for (let index = 0; index < ownerCount; index += 1) {
           for (const input of inputs(maxActiveOperationsPerOwner)) {
-            workers.push(
-              yield* commands
-                .start({ ...request, ...input })
-                .pipe(
-                  asOwner(String(index)),
-                  Effect.forkChild({ startImmediately: true })
-                )
-            );
+            yield* commands
+              .start({ ...request, ...input })
+              .pipe(
+                asOwner(String(index)),
+                Effect.forkChild({ startImmediately: true })
+              );
           }
         }
 
@@ -88,13 +85,7 @@ describe("example operation limits", () => {
           .pipe(asOwner("0"), Effect.forkChild({ startImmediately: true }));
 
         yield* TestClock.adjust("100 millis");
-        const finished = yield* Fiber.join(next);
-        yield* commands.reset;
-        const drained = yield* Fiber.joinAll(workers);
-        expect({ finished, drained: drained.length }).toMatchObject({
-          finished: { state: "completed" },
-          drained: maxActiveOperations,
-        });
+        expect(yield* Fiber.join(next)).toMatchObject({ state: "completed" });
       })
   );
 
@@ -236,9 +227,11 @@ describe("example operation limits", () => {
           ).toBe("operation-capacity-exceeded");
         }
 
-        for (const attempt of attempts.slice(0, maxActiveOperationsPerOwner)) {
+        for (const attempt of attempts.slice(1, maxActiveOperationsPerOwner)) {
           yield* Fiber.interrupt(attempt);
         }
+
+        yield* diagnostics.cancel("shared").pipe(asOwner("0"));
 
         const finish = { durationMs: 0, operationId: "oldest" };
         yield* diagnostics.slow(finish).pipe(asOwner("0"));
@@ -274,27 +267,6 @@ describe("example operation limits", () => {
         )) {
           expect(Exit.hasInterrupts(yield* Fiber.await(attempt))).toBe(true);
         }
-
-        yield* diagnostics.reset;
-
-        for (const attempt of attempts) {
-          expect(Exit.hasInterrupts(yield* Fiber.await(attempt))).toBe(true);
-        }
-
-        expect(yield* diagnostics.status.pipe(asOwner("1"))).toStrictEqual({
-          started: 0,
-          interrupted: 0,
-        });
-        yield* diagnostics
-          .slow({ ...shared, durationMs: 0 })
-          .pipe(asOwner("1"));
-        expect(
-          yield* diagnostics.operationStatus("shared").pipe(asOwner("1"))
-        ).toStrictEqual({
-          started: 1,
-          completed: 1,
-          interrupted: 0,
-        });
       })
   );
 

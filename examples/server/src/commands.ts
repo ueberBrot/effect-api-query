@@ -264,15 +264,5 @@ export const makeCommands = Effect.fn("ExampleRpc.makeCommands")(function* () {
       : reservation.cancelled;
   });
 
-  const reset = Effect.gen(function* () {
-    for (const command of running.values()) {
-      yield* Deferred.done(command.cancellation, Exit.void);
-      yield* Deferred.await(command.done);
-    }
-
-    reservations.clear();
-    history.clear();
-  });
-
-  return { start, reserve, cancel, status, reset };
+  return { start, reserve, cancel, status };
 });

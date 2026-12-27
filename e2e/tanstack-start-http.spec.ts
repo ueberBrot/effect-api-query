@@ -13,7 +13,6 @@ import {
   enableDemoWrites,
   everyBrowser,
   isHttpRequest,
-  prepareExampleApplication,
   startExampleTest as test,
   recordsRpc,
 } from "./example-application.ts";
@@ -84,7 +83,6 @@ test(
 
 test.describe("TanStack Start HTTP API example", () => {
   test.beforeEach(async ({ exampleUrl, page }) => {
-    await prepareExampleApplication(page, exampleUrl);
     await page.goto(`${exampleUrl}/http`);
     await expect(
       page.getByRole("heading", { name: "HTTP users", exact: true })
@@ -166,20 +164,18 @@ test.describe("TanStack Start HTTP API example", () => {
 
     const deleteRpcUser = async () => {
       const response = await page.request.post(`${origin}/rpc`, {
-        headers: { origin },
-        data: [
-          {
-            _tag: "Request",
-            id: "1",
-            tag: "users.delete",
-            payload: { id: second.id, revision: second.revision },
-            headers: [],
-          },
-        ],
+        headers: { origin, "content-type": "application/x-ndjson" },
+        data: `${JSON.stringify({
+          _tag: "Request",
+          id: "1",
+          tag: "users.delete",
+          payload: { id: second.id, revision: second.revision },
+          headers: [],
+        })}\n`,
       });
 
       expect(response.ok()).toBe(true);
-      const result: unknown = await response.json();
+      const result: unknown = JSON.parse(await response.text());
 
       return result;
     };
@@ -190,9 +186,7 @@ test.describe("TanStack Start HTTP API example", () => {
 
     expect(failedSignIn.status()).toBe(HttpStatus.fromLiteral("Unauthorized"));
     expect(failedSignIn.headers()["set-cookie"]).toBeUndefined();
-    expect(await deleteRpcUser()).toMatchObject([
-      { exit: { _tag: "Failure" } },
-    ]);
+    expect(await deleteRpcUser()).toMatchObject({ exit: { _tag: "Failure" } });
 
     const unauthorized = await page.request.delete(
       `${origin}/api/users/${String(first.id)}?revision=${first.revision}`
@@ -200,9 +194,7 @@ test.describe("TanStack Start HTTP API example", () => {
 
     expect(unauthorized.status()).toBe(HttpStatus.fromLiteral("Unauthorized"));
     await enableDemoWrites(page, writeToken);
-    expect(await deleteRpcUser()).toMatchObject([
-      { exit: { _tag: "Success" } },
-    ]);
+    expect(await deleteRpcUser()).toMatchObject({ exit: { _tag: "Success" } });
 
     const refreshed = page.waitForResponse(
       (response) =>
@@ -292,8 +284,6 @@ test.describe("TanStack Start HTTP API example", () => {
                 request.postData() ?? ""
               )?.groups?.["operationId"];
 
-        expect(operationId).toBeTruthy();
-
         if (operationId === null || operationId === undefined) {
           throw new Error("The started query must include its operation ID");
         }
@@ -361,12 +351,12 @@ test.describe("TanStack Start HTTP API example", () => {
     );
   }
 
-  test("omits a failed server query and refetches it in the browser", async ({
+  test("omits failed server queries and refetches them in the browser", async ({
     browser,
     exampleUrl,
     page,
   }) => {
-    const url = `${exampleUrl}/http-failure`;
+    const url = `${exampleUrl}/failure`;
     const context = await browser.newContext({ javaScriptEnabled: false });
 
     try {
@@ -374,30 +364,34 @@ test.describe("TanStack Start HTTP API example", () => {
       const response = await serverPage.goto(url);
       expect(response?.ok()).toBe(true);
       await expect(
-        serverPage.getByRole("heading", { name: "Refetch failed HTTP queries" })
+        serverPage.getByRole("heading", { name: "Refetch failed queries" })
       ).toBeVisible();
       await expect(
         serverPage.getByText("Refetching in the browser…")
-      ).toBeVisible();
+      ).toHaveCount(2);
       await expect(serverPage.getByRole("alert")).toHaveCount(0);
       expect(await serverPage.content()).not.toContain("requested-failure");
     } finally {
       await context.close();
     }
 
-    let failures = 0;
+    const failures = { http: 0, rpc: 0 };
     page.on("request", (request) => {
       if (isHttpRequest(request, "GET", "/diagnostics/fail")) {
-        failures += 1;
+        failures.http += 1;
+      }
+
+      if (recordsRpc(request.postData(), "diagnostics.fail")) {
+        failures.rpc += 1;
       }
     });
     await page.goto(url);
-    const failure = page.getByRole("alert");
-    await expect(failure).toContainText(
-      "EffectHttpApiQueryError from diagnostics.fail (query)"
-    );
-    await expect(failure).toContainText("DiagnosticFailure");
-    expect(failures).toBe(1);
+
+    await expect(page.getByRole("alert")).toContainText([
+      /EffectHttpApiQueryError from diagnostics\.fail \(query\).*DiagnosticFailure/su,
+      /EffectRpcQueryError from diagnostics\.fail \(query\).*DiagnosticFailure/su,
+    ]);
+    expect(failures).toStrictEqual({ http: 1, rpc: 1 });
   });
 });
 

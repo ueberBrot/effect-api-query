@@ -1,27 +1,26 @@
 import { exampleHttpApi, exampleRpcGroup } from "@effect-api-query/contracts";
 import {
-  makeExampleFetchLayer,
+  startExampleHttpClient,
   startExampleRpcClient,
 } from "@effect-api-query/contracts/client";
 import type {
   ExampleRpcClient,
   StartedExampleRpcClient,
 } from "@effect-api-query/contracts/client";
-import { QueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import {
   createHttpApiQueryUtils,
   createRpcQueryUtils,
 } from "@ueberbrot/effect-api-query";
-import type { RunPromiseExit } from "@ueberbrot/effect-api-query";
-import { fetchStreamSnapshot } from "@ueberbrot/effect-api-query/advanced";
+import type { RuntimeInput } from "@ueberbrot/effect-api-query";
+import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
-import * as ManagedRuntime from "effect/ManagedRuntime";
 
 export type StartKeyPrefix = readonly ["tanstack-start", string];
 
 const makeExampleRpcQueryUtils = (
   client: ExampleRpcClient,
-  runtime: RunPromiseExit,
+  runtime: RuntimeInput,
   keyPrefix: StartKeyPrefix
 ) =>
   createRpcQueryUtils(exampleRpcGroup, {
@@ -34,7 +33,7 @@ export type ExampleRpcQueryUtils = ReturnType<typeof makeExampleRpcQueryUtils>;
 
 const makeExampleHttpQueryUtils = (
   client: HttpApiClient.ForApi<typeof exampleHttpApi>,
-  runtime: RunPromiseExit,
+  runtime: RuntimeInput,
   keyPrefix: StartKeyPrefix
 ) =>
   createHttpApiQueryUtils(exampleHttpApi, {
@@ -45,7 +44,6 @@ const makeExampleHttpQueryUtils = (
 
 export interface TanStackStartApplication {
   readonly keyPrefix: StartKeyPrefix;
-  readonly captureSnapshot: typeof fetchStreamSnapshot;
   readonly httpQuery: ReturnType<typeof makeExampleHttpQueryUtils>;
   readonly invalidateUsers: () => Promise<void>;
   readonly dispose: () => Promise<void>;
@@ -57,7 +55,6 @@ export interface StartTanStackStartApplicationOptions {
   readonly rpcUrl: string;
   readonly rpcClient?: StartedExampleRpcClient;
   readonly fetch?: typeof globalThis.fetch;
-  readonly httpBaseUrl?: string;
   readonly identity?: string;
 }
 
@@ -66,149 +63,60 @@ export const startTanStackStartApplication = async ({
   rpcClient: readyRpcClient,
   fetch: applicationFetch,
   identity = "example",
-  httpBaseUrl = new URL(rpcUrl, globalThis.location?.href).origin,
 }: StartTanStackStartApplicationOptions): Promise<TanStackStartApplication> => {
-  const rpcClient =
-    readyRpcClient ?? (await startExampleRpcClient(rpcUrl, applicationFetch));
+  const keyPrefix: StartKeyPrefix = ["tanstack-start", identity];
 
-  const httpRuntime = ManagedRuntime.make(
-    makeExampleFetchLayer(applicationFetch)
+  const { queryClient, dispose, resources } = await acquireQueryOwner(
+    async (setup) => {
+      const rpc = await setup.acquire(
+        async () =>
+          readyRpcClient ?? startExampleRpcClient(rpcUrl, applicationFetch),
+        async (acquired) => acquired.dispose()
+      );
+
+      const http = await setup.acquire(
+        async () =>
+          startExampleHttpClient(
+            HttpApiClient.make(exampleHttpApi, {
+              baseUrl: new URL(rpcUrl, globalThis.location?.href).origin,
+            }),
+            applicationFetch
+          ),
+        async (acquired) => acquired.runtime.dispose()
+      );
+
+      return {
+        rpcQuery: setup.trackUtils(
+          makeExampleRpcQueryUtils(rpc.client, rpc.runtime, keyPrefix)
+        ),
+        httpQuery: setup.trackUtils(
+          makeExampleHttpQueryUtils(http.client, http.runtime, keyPrefix)
+        ),
+      };
+    },
+    {
+      defaultOptions: {
+        mutations: { retry: false },
+        queries: { retry: false, staleTime: 60_000 },
+      },
+    }
   );
 
-  const keyPrefix: StartKeyPrefix = ["tanstack-start", identity];
-  const abort = new AbortController();
-  const pendingWork = new Set<Promise<unknown>>();
+  const { rpcQuery, httpQuery } = resources;
 
-  const trackWork = async <A>(execute: () => A | Promise<A>): Promise<A> => {
-    abort.signal.throwIfAborted();
-    const execution = Promise.resolve(execute());
-    pendingWork.add(execution);
-
-    try {
-      return await execution;
-    } finally {
-      pendingWork.delete(execution);
-    }
-  };
-
-  const ownRunner =
-    (runner: RunPromiseExit): RunPromiseExit =>
-    async (effect, options) =>
-      trackWork(async () =>
-        runner(
-          effect,
-          options?.signal === undefined
-            ? options
-            : { signal: AbortSignal.any([abort.signal, options.signal]) }
-        )
-      );
-
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      mutations: { retry: false },
-      queries: {
-        retry: false,
-        staleTime: 60_000,
-        persister: async (queryFn, context) =>
-          trackWork(() => queryFn(context)),
-      },
+  return {
+    keyPrefix,
+    httpQuery,
+    invalidateUsers: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries(rpcQuery.users.queryFilter()),
+        queryClient.invalidateQueries(httpQuery.users.queryFilter()),
+      ]);
     },
-  });
-
-  const captureSnapshot: typeof fetchStreamSnapshot = async (
-    owner,
-    options,
-    controls = {}
-  ) => {
-    if (owner !== queryClient) {
-      throw new Error("Snapshot belongs to another request");
-    }
-
-    return trackWork(async () =>
-      fetchStreamSnapshot(owner, options, {
-        ...controls,
-        signal:
-          controls.signal === undefined
-            ? abort.signal
-            : AbortSignal.any([abort.signal, controls.signal]),
-      })
-    );
+    dispose,
+    queryClient,
+    rpcQuery,
   };
-
-  let disposal: Promise<void> | undefined;
-
-  const dispose = async () => {
-    disposal ??= (async () => {
-      try {
-        try {
-          abort.abort();
-          await queryClient.cancelQueries();
-        } finally {
-          await Promise.allSettled(pendingWork);
-        }
-      } finally {
-        try {
-          queryClient.clear();
-        } finally {
-          try {
-            await httpRuntime.dispose();
-          } finally {
-            await rpcClient.dispose();
-          }
-        }
-      }
-    })();
-    await disposal;
-  };
-
-  try {
-    const httpClient = await httpRuntime.runPromise(
-      HttpApiClient.make(exampleHttpApi, {
-        baseUrl: httpBaseUrl,
-      })
-    );
-
-    const httpQuery = makeExampleHttpQueryUtils(
-      httpClient,
-      ownRunner(httpRuntime.runPromiseExit),
-      keyPrefix
-    );
-
-    const rpcQuery = makeExampleRpcQueryUtils(
-      rpcClient.client,
-      ownRunner(rpcClient.runtime),
-      keyPrefix
-    );
-
-    return {
-      keyPrefix,
-      captureSnapshot,
-      httpQuery,
-      invalidateUsers: async () => {
-        await Promise.all([
-          queryClient.invalidateQueries(rpcQuery.users.queryFilter()),
-          queryClient.invalidateQueries(httpQuery.users.queryFilter()),
-        ]);
-      },
-      dispose,
-      queryClient,
-      rpcQuery,
-    };
-  } catch (error) {
-    try {
-      await dispose();
-    } catch (cleanupError) {
-      throw new AggregateError(
-        [error, cleanupError],
-        "Application startup and cleanup failed",
-        {
-          cause: cleanupError,
-        }
-      );
-    }
-
-    throw error;
-  }
 };
 
 export const reportCleanupFailure = async (

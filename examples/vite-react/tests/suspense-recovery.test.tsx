@@ -12,7 +12,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
 import { Suspense } from "react";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { makeRpcTestClient } from "../../../tests/fixtures/effect-rpc.ts";
 import {
@@ -69,8 +69,6 @@ const renderUser = (rpc: Queries<never>, queryClient: QueryClient) =>
   );
 
 describe("Suspense recovery recipe", () => {
-  afterEach(cleanup);
-
   it("retries an initial failure after the query and application boundaries reset", async () => {
     const state = { unavailable: true };
     await withUsers(controlledRead(state), async (rpc, queryClient) => {

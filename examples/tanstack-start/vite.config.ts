@@ -23,11 +23,7 @@ export default defineConfig({
     tailwindcss(),
     react(),
   ],
-  preview: {
-    host: "127.0.0.1",
-    port: 3000,
-    strictPort: true,
-  },
+  preview: { port: 3000 },
   server: {
     host: "127.0.0.1",
     port: 3000,

@@ -45,8 +45,8 @@ const specs = [
     noiseTier: "normal",
     filePatterns: [
       "examples/contracts/src/contracts.ts",
-      "examples/server/src/buffered-rpc.ts",
       "examples/server/src/rpc-handlers.ts",
+      "examples/server/src/rpc-http.ts",
       "examples/server/src/web-handler.ts",
       "examples/tanstack-start/src/routes/rpc.ts",
     ],
@@ -63,7 +63,7 @@ const specs = [
       },
       {
         source:
-          "^(?:const make(?:Buffered|Streamed)RpcHttpEffect = RpcServer\\.toHttpEffect\\(|\\s*const rpcHttpEffect = yield\\* makeRpcHttpEffect\\.pipe\\()",
+          "^(?:export const makeRpcHttpEffect = RpcServer\\.toHttpEffect\\(|\\s*const rpc = yield\\* makeRpcHttpEffect\\.pipe\\()",
         label: "Effect RPC HTTP transport binding",
       },
       {
@@ -75,8 +75,8 @@ const specs = [
     examples: [
       'const CommandsStart = Rpc.make("commands.start", {',
       "const handlersLayer = exampleRpcGroup.toLayer(",
-      "const makeBufferedRpcHttpEffect = RpcServer.toHttpEffect(",
-      "    const rpcHttpEffect = yield* makeRpcHttpEffect.pipe(",
+      "export const makeRpcHttpEffect = RpcServer.toHttpEffect(",
+      "    const rpc = yield* makeRpcHttpEffect.pipe(",
       "      POST: async ({ request }) => await handleApiRequest(request),",
     ],
     closesSurfaceIds: ["example-effect-rpc"],

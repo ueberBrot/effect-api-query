@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
 
 import { User } from "@effect-api-query/contracts";
-import { makeExampleWebHandler } from "@effect-api-query/server/web-handler";
+import { makeExampleHost } from "@effect-api-query/server/web-handler";
+import type { ExampleHost } from "@effect-api-query/server/web-handler";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as HttpStatus from "effect/http/HttpStatus";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
+
+const ndjson = { "content-type": "application/x-ndjson" };
 
 const streamingRequest = (
   url: string,
@@ -18,7 +21,7 @@ describe("example RPC request body limit", () => {
     "rejects failed and aborted uploads without waiting for more bytes",
     () =>
       Effect.gen(function* rejectFailedUploads() {
-        const handler = yield* makeExampleWebHandler();
+        const { handleRequest: handler } = yield* makeExampleHost();
 
         const failed = new ReadableStream<Uint8Array>({
           start(controller) {
@@ -70,7 +73,7 @@ describe("example RPC request body limit", () => {
 
   it.effect("accepts bodies up to one MiB and rejects the next byte", () =>
     Effect.gen(function* enforceBodyByteBoundary() {
-      const handler = yield* makeExampleWebHandler();
+      const { handleRequest: handler } = yield* makeExampleHost();
 
       for (const size of [1024 * 1024 - 1, 1024 * 1024, 1024 * 1024 + 1]) {
         const response = yield* Effect.promise(
@@ -78,7 +81,8 @@ describe("example RPC request body limit", () => {
             await handler(
               streamingRequest("http://localhost/rpc", {
                 method: "POST",
-                body: "[]".padEnd(size),
+                headers: ndjson,
+                body: "[]\n".padEnd(size),
               })
             )
         );
@@ -97,7 +101,7 @@ describe("example RPC request body limit", () => {
     "preserves earlier upload bytes when a producer reuses its chunk buffer",
     () =>
       Effect.gen(function* retainReusedChunkBytes() {
-        const handler = yield* makeExampleWebHandler();
+        const { handleRequest: handler } = yield* makeExampleHost();
         const bytes = new Uint8Array(1024);
         let chunks = 0;
 
@@ -113,7 +117,7 @@ describe("example RPC request body limit", () => {
               bytes.fill(32);
 
               if (chunks === 0) {
-                bytes.set(new TextEncoder().encode("[]"));
+                bytes.set(new TextEncoder().encode("[]\n"));
               }
 
               controller.enqueue(bytes);
@@ -128,6 +132,7 @@ describe("example RPC request body limit", () => {
             await handler(
               streamingRequest("http://localhost/rpc", {
                 method: "POST",
+                headers: ndjson,
                 body,
                 duplex: "half",
               })
@@ -143,7 +148,7 @@ describe("example RPC request body limit", () => {
     "counts streamed bytes despite missing or misleading lengths and cancels overflow",
     () =>
       Effect.gen(function* countStreamedUploadBytes() {
-        const handler = yield* makeExampleWebHandler();
+        const { handleRequest: handler } = yield* makeExampleHost();
 
         for (const headers of [{}, { "content-length": "2" }]) {
           let cancelled = false;
@@ -180,13 +185,13 @@ describe("example RPC request body limit", () => {
   );
 });
 
-type Handler = Effect.Success<ReturnType<typeof makeExampleWebHandler>>;
+type Handler = ExampleHost["handleRequest"];
 
 describe("verified demo write sessions", () => {
   it.effect("allows same-origin writes until the issued session expires", () =>
     Effect.gen(function* verifySession() {
       const writeToken = randomUUID();
-      const handle = yield* makeExampleWebHandler(undefined, writeToken);
+      const { handleRequest: handle } = yield* makeExampleHost({ writeToken });
       const origin = "https://example.test";
 
       const issued = yield* Effect.promise(
@@ -288,7 +293,10 @@ describe("verified demo write sessions", () => {
       const hosts = [];
 
       for (const origin of ["http://127.0.0.1:5173", "http://127.0.0.1:3000"]) {
-        const handle = yield* makeExampleWebHandler(undefined, writeToken);
+        const { handleRequest: handle } = yield* makeExampleHost({
+          writeToken,
+        });
+
         const host = { origin, handle };
         hosts.push(host);
 

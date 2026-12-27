@@ -26,23 +26,14 @@ const handlersLayer = exampleRpcGroup.toLayer(
       "commands.reserve": commands.reserve,
       "commands.status": commands.status,
       "commands.cancel": commands.cancel,
-      "diagnostics.cancel": Effect.fn("ExampleRpc.diagnostics.cancel")(
-        ({ operationId }: { readonly operationId: string }) =>
-          diagnostics.cancel(operationId)
-      ),
-      "diagnostics.fail": Effect.fn("ExampleRpc.diagnostics.fail")(
-        () => diagnostics.fail
-      ),
-      "diagnostics.operationStatus": Effect.fn(
-        "ExampleRpc.diagnostics.operationStatus"
-      )(({ operationId }: { readonly operationId: string }) =>
-        diagnostics.operationStatus(operationId)
-      ),
+      "diagnostics.cancel": ({ operationId }) =>
+        diagnostics.cancel(operationId),
+      "diagnostics.fail": () => diagnostics.fail,
+      "diagnostics.operationStatus": ({ operationId }) =>
+        diagnostics.operationStatus(operationId),
       "diagnostics.slow": diagnostics.slow,
       "diagnostics.ping": () => Effect.void,
-      "diagnostics.status": Effect.fn("ExampleRpc.diagnostics.status")(
-        () => diagnostics.status
-      ),
+      "diagnostics.status": () => diagnostics.status,
       "diagnostics.stream": () => diagnosticStream,
       "users.create": users.create,
       "users.delete": users.delete,

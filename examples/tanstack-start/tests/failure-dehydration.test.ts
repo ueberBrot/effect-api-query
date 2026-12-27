@@ -3,28 +3,14 @@ import { startExampleRpcServer } from "@effect-api-query/server";
 import type { QueryKey } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { attachRouterServerSsrUtils } from "@tanstack/react-start/server";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Scope from "effect/Scope";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { startScoped } from "../../server/tests/fixtures/example-server.ts";
 import type { TanStackStartApplication } from "../src/lib/application.ts";
 import { createTanStackStartRouter } from "../src/router.tsx";
 
 describe("TanStack Start router dehydration", () => {
   const applications: TanStackStartApplication[] = [];
-  let serverScope: Scope.Closeable | undefined;
-
-  beforeEach(async () => {
-    serverScope = await Effect.runPromise(Scope.make());
-  });
 
   afterEach(async () => {
     await Promise.all(
@@ -33,21 +19,11 @@ describe("TanStack Start router dehydration", () => {
       })
     );
 
-    if (serverScope !== undefined) {
-      await Effect.runPromise(Scope.close(serverScope, Exit.void));
-    }
-
     vi.unstubAllGlobals();
   });
 
   it("omits a successful cache entry that retains an earlier failure", async () => {
-    if (serverScope === undefined) {
-      throw new Error("Server scope was not initialized");
-    }
-
-    const server = await Effect.runPromise(
-      startExampleRpcServer().pipe(Scope.provide(serverScope))
-    );
+    await using server = await startScoped(startExampleRpcServer());
 
     const router = await createTanStackStartRouter({
       history: createMemoryHistory({ initialEntries: ["/"] }),
@@ -95,13 +71,7 @@ describe("TanStack Start router dehydration", () => {
   ] as const)(
     "round-trips $adapter query data through the router hooks without refetching",
     async ({ route, adapter }) => {
-      if (serverScope === undefined) {
-        throw new Error("Server scope was not initialized");
-      }
-
-      const server = await Effect.runPromise(
-        startExampleRpcServer().pipe(Scope.provide(serverScope))
-      );
+      await using server = await startScoped(startExampleRpcServer());
 
       const serverRouter = await createTanStackStartRouter({
         history: createMemoryHistory({ initialEntries: [route] }),
@@ -199,55 +169,34 @@ describe("TanStack Start router dehydration", () => {
     }
   );
 
-  it.each([
-    { route: "/failure", adapter: "rpc" },
-    { route: "/http-failure", adapter: "http" },
-  ] as const)(
-    "loads the $adapter failure route but omits its failed query from router dehydration",
-    async ({ route, adapter }) => {
-      if (serverScope === undefined) {
-        throw new Error("Server scope was not initialized");
-      }
+  it("loads the failure route but omits its failed queries from router dehydration", async () => {
+    await using server = await startScoped(startExampleRpcServer());
 
-      const server = await Effect.runPromise(
-        startExampleRpcServer().pipe(Scope.provide(serverScope))
-      );
+    const router = await createTanStackStartRouter({
+      history: createMemoryHistory({ initialEntries: ["/failure"] }),
+      rpcUrl: server.rpcUrl,
+      scrollRestoration: false,
+    });
 
-      const router = await createTanStackStartRouter({
-        history: createMemoryHistory({ initialEntries: [route] }),
-        rpcUrl: server.rpcUrl,
-        scrollRestoration: false,
-      });
+    const application = router.options.context;
+    applications.push(application);
+    attachRouterServerSsrUtils({ manifest: undefined, router });
 
-      const application = router.options.context;
-      applications.push(application);
-      attachRouterServerSsrUtils({ manifest: undefined, router });
+    await router.load();
+    const dehydrated = await router.options.dehydrate?.();
 
-      await router.load();
-
-      const failureKey =
-        adapter === "http"
-          ? application.httpQuery.diagnostics.fail.queryKey()
-          : application.rpcQuery.diagnostics.fail.queryKey();
-
-      const dehydrated = await router.options.dehydrate?.();
-
-      expect(application.queryClient.getQueryState(failureKey)?.status).toBe(
-        "error"
-      );
-      expect(
-        application.queryClient.getQueryState(failureKey)?.error
-      ).toMatchObject({
-        name:
-          adapter === "http"
-            ? "EffectHttpApiQueryError"
-            : "EffectRpcQueryError",
-      });
-      expect(dehydrated).not.toHaveProperty("query.initial");
-      expect(JSON.parse(dehydrated?.snapshot ?? "")).toMatchObject({
-        queries: [],
-      });
-      router.serverSsr?.cleanup();
-    }
-  );
+    expect(
+      [application.httpQuery, application.rpcQuery].map(({ diagnostics }) =>
+        application.queryClient.getQueryState(diagnostics.fail.queryKey())
+      )
+    ).toMatchObject([
+      { status: "error", error: { name: "EffectHttpApiQueryError" } },
+      { status: "error", error: { name: "EffectRpcQueryError" } },
+    ]);
+    expect(dehydrated).not.toHaveProperty("query.initial");
+    expect(JSON.parse(dehydrated?.snapshot ?? "")).toMatchObject({
+      queries: [],
+    });
+    router.serverSsr?.cleanup();
+  });
 });

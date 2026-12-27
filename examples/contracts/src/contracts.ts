@@ -94,7 +94,7 @@ const UsersGet = Rpc.make("users.get", {
     ),
   },
   success: User,
-  error: Schema.Union([Schema.Literal("user-not-found"), InvalidUserInput]),
+  error: Schema.Literal("user-not-found"),
 });
 
 const UsersList = Rpc.make("users.list", {

@@ -4,16 +4,16 @@ import { isIPv6 } from "node:net";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as Effect from "effect/Effect";
 import * as HttpEffect from "effect/http/HttpEffect";
+import * as HttpMiddleware from "effect/http/HttpMiddleware";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpStatus from "effect/http/HttpStatus";
-import type * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { TaggedError as taggedErrorClass } from "effect/Schema";
 
-import type { ExampleDomain } from "./domain.ts";
-import { makeExampleWebHandler, maxRequestBodyBytes } from "./web-handler.ts";
+import { makeExampleHost, maxRequestBodyBytes } from "./web-handler.ts";
+import type { ExampleHostOptions } from "./web-handler.ts";
 
 class ExampleRpcServerError extends taggedErrorClass<
   ExampleRpcServerError,
@@ -39,43 +39,10 @@ const isCorsOriginList = Schema.is(
   )
 );
 
-const corsHeaders = (
-  allowedOrigins: ReadonlySet<string>,
-  origin: string | undefined,
-  httpApi: boolean,
-  responseVary?: string
-) => {
-  if (allowedOrigins.size === 0) {
-    return null;
-  }
-
-  let vary = "Origin";
-
-  if (responseVary !== undefined) {
-    vary = responseVary === "*" ? responseVary : `${responseVary}, Origin`;
-  }
-
-  if (origin === undefined || !allowedOrigins.has(origin)) {
-    return { vary };
-  }
-
-  return {
-    "access-control-allow-headers": `authorization,b3,baggage,content-type,${httpApi ? "if-match," : ""}traceparent,tracestate`,
-    "access-control-allow-methods": httpApi
-      ? "GET,POST,DELETE,OPTIONS"
-      : "POST,OPTIONS",
-    "access-control-allow-origin": origin,
-    "access-control-expose-headers": "etag",
-    vary,
-  };
-};
-
-export interface StartExampleRpcServerOptions {
+export interface StartExampleRpcServerOptions extends ExampleHostOptions {
   readonly allowedOrigins?: readonly string[];
-  readonly domainLayer?: Layer.Layer<ExampleDomain>;
   readonly host?: string;
   readonly port?: number;
-  readonly writeToken?: string | undefined;
 }
 
 export const startExampleRpcServer = Effect.fn(
@@ -92,12 +59,7 @@ export const startExampleRpcServer = Effect.fn(
       });
     }
 
-    const allowedOrigins = new Set(origins);
-
-    const webHandler = yield* makeExampleWebHandler(
-      options.domainLayer,
-      options.writeToken
-    );
+    const { handleRequest } = yield* makeExampleHost(options);
 
     const nodeServer = createServer();
 
@@ -122,7 +84,7 @@ export const startExampleRpcServer = Effect.fn(
       });
     }
 
-    const api = HttpEffect.fromWebHandler(webHandler).pipe(
+    const api = HttpEffect.fromWebHandler(handleRequest).pipe(
       Effect.interruptible
     );
 
@@ -143,51 +105,25 @@ export const startExampleRpcServer = Effect.fn(
         });
       }
 
-      const path = url.value.pathname;
-      const isRpcPath = path === "/rpc" || path === "/rpc/";
-      const isHttpPath = path.startsWith("/api/");
-      const { origin } = request.headers;
-
-      if (request.method === "GET" && path === "/health") {
-        return HttpServerResponse.jsonUnsafe({ status: "ready" });
-      }
-
-      if (request.method === "OPTIONS" && (isRpcPath || isHttpPath)) {
-        return HttpServerResponse.empty({
-          headers: corsHeaders(allowedOrigins, origin, isHttpPath) ?? {},
-          status: HttpStatus.fromLiteral("NoContent"),
-        });
-      }
-
-      if (!(request.method === "POST" && isRpcPath) && !isHttpPath) {
-        return HttpServerResponse.empty({
-          status: HttpStatus.fromLiteral("NotFound"),
-        });
-      }
-
-      const response =
-        request.method !== "GET" &&
+      return request.method !== "GET" &&
         request.method !== "HEAD" &&
         Number(request.headers["content-length"]) > maxRequestBodyBytes
-          ? HttpServerResponse.empty({
-              headers: { "cache-control": "no-store" },
-              status: HttpStatus.fromLiteral("PayloadTooLarge"),
-            })
-          : yield* api;
-
-      const headers = corsHeaders(
-        allowedOrigins,
-        origin,
-        isHttpPath,
-        response.headers["vary"]
-      );
-
-      return headers === null
-        ? response
-        : HttpServerResponse.setHeaders(response, headers);
+        ? HttpServerResponse.empty({
+            headers: { "cache-control": "no-store" },
+            status: HttpStatus.fromLiteral("PayloadTooLarge"),
+          })
+        : yield* api;
     });
 
-    yield* server.serve(app);
+    yield* server.serve(
+      origins.length === 0
+        ? app
+        : HttpMiddleware.cors({
+            allowedOrigins: (origin) => origins.includes(origin),
+            allowedMethods: ["GET", "POST", "DELETE"],
+            exposedHeaders: ["etag"],
+          })(app)
+    );
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         nodeServer.closeAllConnections();

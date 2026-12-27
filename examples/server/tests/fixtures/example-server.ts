@@ -8,16 +8,14 @@ import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
 
 import { ExampleDomain } from "../../src/domain.ts";
+import type { ExampleHost } from "../../src/web-handler.ts";
 
 export const startExampleServerFixture = Effect.fn("startExampleServerFixture")(
   function* startFixture() {
     const scope = yield* Scope.Scope;
     const context = yield* Layer.buildWithScope(ExampleDomain.layer, scope);
 
-    const { users, diagnostics, commands } = Context.get(
-      context,
-      ExampleDomain
-    );
+    const { users } = Context.get(context, ExampleDomain);
 
     const writeToken = randomUUID();
 
@@ -30,14 +28,27 @@ export const startExampleServerFixture = Effect.fn("startExampleServerFixture")(
       server,
       writeToken,
       seed: users.seed,
-      reset: Effect.gen(function* resetFixture() {
-        yield* commands.reset;
-        yield* diagnostics.reset;
-        yield* users.reset;
-      }),
     };
   }
 );
+
+export const withRpcClientFinalizer = (
+  host: ExampleHost,
+  finalizer: Effect.Effect<void>
+): ExampleHost => ({
+  ...host,
+  forRequest: (request) => {
+    const local = host.forRequest(request);
+
+    return {
+      ...local,
+      makeRpcClient: () =>
+        Effect.addFinalizer(() => finalizer).pipe(
+          Effect.andThen(local.makeRpcClient())
+        ),
+    };
+  },
+});
 
 export const startScoped = async <A extends object, E>(
   start: Effect.Effect<A, E, Scope.Scope>

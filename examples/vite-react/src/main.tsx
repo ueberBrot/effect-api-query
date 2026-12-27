@@ -15,7 +15,6 @@ import { startViteReactApplication } from "./lib/application.ts";
 
 import "./styles/tailwind.css";
 
-const rpcUrl = import.meta.env.VITE_RPC_URL ?? "/rpc";
 const container = document.querySelector("#root");
 
 if (container === null) {
@@ -42,8 +41,8 @@ const startSelectedExample = async () => {
   }
 
   const application = await startViteReactApplication({
-    rpcUrl,
-    fetch: startOperationSession(rpcUrl),
+    rpcUrl: "/rpc",
+    fetch: startOperationSession(),
     httpBaseUrl,
     directoryStorage: globalThis.sessionStorage,
   });
@@ -59,14 +58,7 @@ const root = createRoot(container);
 
 root.render(<StrictMode>{application.content}</StrictMode>);
 
-let disposed = false;
-
-const dispose = () => {
-  if (disposed) {
-    return;
-  }
-
-  disposed = true;
+onPermanentPageHide(() => {
   root.unmount();
   void (async () => {
     try {
@@ -75,10 +67,4 @@ const dispose = () => {
       console.error("Vite resource cleanup failed", error);
     }
   })();
-};
-
-onPermanentPageHide(dispose);
-
-if (import.meta.hot !== undefined) {
-  import.meta.hot.dispose(dispose);
-}
+});

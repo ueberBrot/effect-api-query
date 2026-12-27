@@ -115,7 +115,7 @@ const startApplication = createIsomorphicFn()
     async () =>
       await startTanStackStartApplication({
         rpcUrl: "/rpc",
-        fetch: startOperationSession("/rpc"),
+        fetch: startOperationSession(),
       })
   );
 

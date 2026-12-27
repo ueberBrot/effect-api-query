@@ -68,16 +68,17 @@ export const makeOwnerCache = ({
   readonly identity: ApplicationOwnerIdentity;
   readonly directoryKeys: Readonly<Record<"rpc" | "http", QueryKey>>;
   readonly storage?: DirectoryStorage | undefined;
-  readonly lifecycle: Pick<QueryOwner<unknown>, "queryClient" | "dispose">;
+  readonly lifecycle: Pick<
+    QueryOwner<unknown>,
+    "queryClient" | "isActive" | "dispose"
+  >;
 }) => {
-  const { queryClient } = lifecycle;
+  const { queryClient, isActive } = lifecycle;
   const ownerKey = JSON.stringify(ownerKeyPrefix(identity));
   const storageKey = `effect-api-query:directory:${ownerKey}`;
-  let active = true;
-  let retirement: Promise<void> | undefined;
 
-  const saveDirectory = () => {
-    if (storage === undefined) {
+  const persistDirectory = () => {
+    if (!isActive() || storage === undefined) {
       return;
     }
 
@@ -106,14 +107,8 @@ export const makeOwnerCache = ({
     );
   };
 
-  const persistDirectory = () => {
-    if (active) {
-      saveDirectory();
-    }
-  };
-
   const restoreDirectory = () => {
-    if (!active || storage === undefined) {
+    if (!isActive() || storage === undefined) {
       return false;
     }
 
@@ -151,34 +146,19 @@ export const makeOwnerCache = ({
   const retire = async ({
     discardPersistence = true,
   }: { readonly discardPersistence?: boolean } = {}) => {
-    active = false;
-
-    if (retirement !== undefined) {
+    try {
       if (discardPersistence) {
         storage?.removeItem(storageKey);
+      } else {
+        persistDirectory();
       }
-
-      await retirement;
-
-      return;
+    } finally {
+      await lifecycle.dispose();
     }
-
-    retirement = (async () => {
-      try {
-        if (discardPersistence) {
-          storage?.removeItem(storageKey);
-        } else {
-          saveDirectory();
-        }
-      } finally {
-        await lifecycle.dispose();
-      }
-    })();
-    await retirement;
   };
 
   return {
-    isActive: () => active,
+    isActive,
     persistDirectory,
     restoreDirectory,
     retire,

@@ -50,6 +50,9 @@ test.describe("Vite React HTTP API example", () => {
       http.getByText("HTTP: Ada Lovelace", { exact: true })
     ).toBeVisible();
     await expect(http.getByText("HTTP user query skipped")).toBeVisible();
+    await expect(
+      http.getByRole("button", { name: "Delete HTTP Ada Lovelace" })
+    ).toBeEnabled();
     listRequests = 0;
     await http
       .getByRole("button", { name: "Read cached HTTP directory" })
@@ -116,8 +119,10 @@ test.describe("Vite React HTTP API example", () => {
       http.getByText("HTTP: HTTP pioneer", { exact: true })
     ).toHaveCount(0);
 
-    await page.getByLabel("Name", { exact: true }).fill("RPC pioneer");
-    await page.getByRole("button", { name: "Add user", exact: true }).click();
+    await page.getByLabel("RPC name", { exact: true }).fill("RPC pioneer");
+    await page
+      .getByRole("button", { name: "Add RPC user", exact: true })
+      .click();
     await expect(page.getByText("RPC pioneer", { exact: true })).toBeVisible();
     await expect(
       http.getByText("HTTP: RPC pioneer", { exact: true })
@@ -276,7 +281,6 @@ test.describe("Vite React HTTP API example", () => {
       ).toBeVisible();
       const statusUrl = new URL(request.url());
       const operationId = statusUrl.searchParams.get("operationId");
-      expect(operationId).not.toBeNull();
 
       if (operationId === null) {
         throw new Error("The started HTTP query must include its operation ID");
@@ -295,7 +299,6 @@ test.describe("Vite React HTTP API example", () => {
         http.getByRole("button", { name: "Cancel HTTP query" })
       ).toBeEnabled();
       expect(httpSettled).toBe(false);
-      expect(request.failure()).toBeNull();
 
       const aborted = page.waitForEvent(
         "requestfailed",
@@ -304,7 +307,6 @@ test.describe("Vite React HTTP API example", () => {
 
       await http.getByRole("button", { name: "Cancel HTTP query" }).click();
       await aborted;
-      expect(request.failure()).not.toBeNull();
       await expect(
         http.getByText("HTTP: Server interruptions: 1")
       ).toBeVisible();

@@ -87,18 +87,6 @@ export const makeDiagnosticOperations = Effect.sync(() => {
     return yield* Effect.void;
   });
 
-  const reset = Effect.suspend(() => {
-    const active = [...owners.values()].flatMap(({ operations }) =>
-      [...operations.values()].flatMap((operation) => [...operation.active])
-    );
-
-    owners.clear();
-    retainedOperations.clear();
-    retainedTotals.clear();
-
-    return signalCancellation(active);
-  }).pipe(Effect.uninterruptible);
-
   const slow = Effect.fn("ExampleRpc.diagnostics.slow")(function* ({
     durationMs = maxDiagnosticDurationMs,
     operationId = "anonymous",
@@ -158,10 +146,6 @@ export const makeDiagnosticOperations = Effect.sync(() => {
           operation.active.delete(cancellation);
           admission.release(owner);
 
-          if (owners.get(owner) !== state) {
-            return;
-          }
-
           if (Exit.isSuccess(exit)) {
             operation.status = {
               ...operation.status,
@@ -197,7 +181,6 @@ export const makeDiagnosticOperations = Effect.sync(() => {
     cancel,
     fail: Effect.fail(new DiagnosticFailure({ reason: "requested-failure" })),
     operationStatus,
-    reset,
     slow,
     status,
   } as const;

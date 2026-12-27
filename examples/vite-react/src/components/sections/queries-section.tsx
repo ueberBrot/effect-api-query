@@ -3,8 +3,8 @@ import { ActionButton } from "@effect-api-query/shared/ui/action-button.tsx";
 import { ConditionalUserQuery } from "@effect-api-query/shared/ui/conditional-user-query.tsx";
 import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
 import { PagedUserDeleteButton } from "@effect-api-query/shared/ui/paged-user-delete-button.tsx";
-import { RpcUserPages } from "@effect-api-query/shared/ui/rpc-user-pages.tsx";
 import { StreamHistory } from "@effect-api-query/shared/ui/stream-history.tsx";
+import { UserPages } from "@effect-api-query/shared/ui/user-pages.tsx";
 import {
   noop,
   useInfiniteQuery,
@@ -131,7 +131,7 @@ const InfiniteUserQueries = ({
 
   return (
     <div className="border-border border-l-brand-600 bg-brand-950/10 border border-l-2 p-5">
-      <RpcUserPages
+      <UserPages
         heading={
           <h3 className="display-heading text-text-primary text-xl font-bold">
             Infinite query

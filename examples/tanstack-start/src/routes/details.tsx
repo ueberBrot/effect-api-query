@@ -1,7 +1,9 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { isEffectRpcQueryError } from "@ueberbrot/effect-api-query";
-import * as Cause from "effect/Cause";
+import {
+  getDeclaredError,
+  isEffectRpcQueryError,
+} from "@ueberbrot/effect-api-query";
 import type { ReactNode } from "react";
 
 import { PageLayout, Panel } from "../components/page-layout.tsx";
@@ -11,10 +13,7 @@ import { featuredUserOptions } from "../lib/featured-user.ts";
 const isMissingUser = (error: unknown): boolean =>
   isEffectRpcQueryError(error) &&
   error.rpcTag === "users.get" &&
-  error.cause.reasons.length > 0 &&
-  error.cause.reasons.every(
-    (reason) => Cause.isFailReason(reason) && reason.error === "user-not-found"
-  );
+  getDeclaredError(error) === "user-not-found";
 
 const FeaturedUserLayout = ({ children }: { readonly children: ReactNode }) => (
   <PageLayout

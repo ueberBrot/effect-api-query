@@ -12,12 +12,12 @@ import * as HttpMiddleware from "effect/http/HttpMiddleware";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
+import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpStatus from "effect/http/HttpStatus";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Scope from "effect/Scope";
 
-import { makeRpcHttpEffect } from "./buffered-rpc.ts";
 import type { Caller } from "./caller.ts";
 import {
   anonymousCaller,
@@ -30,6 +30,7 @@ import {
   exampleHttpRoutes,
 } from "./http-handlers.ts";
 import { exampleRpcHandlersLayer } from "./rpc-handlers.ts";
+import { makeRpcHttpEffect } from "./rpc-http.ts";
 import { makeServerLocalRpcClient } from "./server-local-rpc.ts";
 import { workflowRoutes } from "./workflow-handlers.ts";
 
@@ -125,37 +126,46 @@ const withRequestBodyLimit =
     );
   };
 
-const makeRpcWebHandler = Effect.fn("ExampleRpc.makeRpcWebHandler")(
-  function* () {
-    const scope = yield* Scope.Scope;
+const makeWebHandler = Effect.fnUntraced(function* <E>(
+  httpEffect: Effect.Effect<
+    HttpServerResponse.HttpServerResponse,
+    E,
+    Scope.Scope | HttpServerRequest.HttpServerRequest
+  >
+) {
+  const runtimeContext = yield* Effect.context<Scope.Scope>();
 
-    const rpcContext = yield* Layer.buildWithScope(
-      exampleRpcHandlersLayer,
-      scope
-    );
-
-    const rpcHttpEffect = yield* makeRpcHttpEffect.pipe(
-      Effect.provide(rpcContext),
-      Scope.provide(scope)
-    );
-
-    const runtimeContext = yield* Effect.context<Scope.Scope>();
-
-    const handler = HttpEffect.toWebHandlerWith<
+  return withRequestBodyLimit(
+    HttpEffect.toWebHandlerWith<
       Scope.Scope,
       Scope.Scope | HttpServerRequest.HttpServerRequest
-    >(runtimeContext)(HttpMiddleware.logger(rpcHttpEffect));
+    >(runtimeContext)(HttpMiddleware.logger(httpEffect))
+  );
+});
 
-    return withRequestBodyLimit(handler);
-  }
-);
+export interface ExampleHostOptions {
+  readonly domainLayer?: Layer.Layer<ExampleDomain> | undefined;
+  readonly writeToken?: string | undefined;
+}
 
-const makeHostWebHandler = Effect.fn("ExampleServer.makeHostWebHandler")(
-  function* (writeToken: string | undefined) {
+export const makeExampleHost = Effect.fn("ExampleServer.makeExampleHost")(
+  function* ({
+    domainLayer = ExampleDomain.layer,
+    writeToken,
+  }: ExampleHostOptions = {}) {
     const callers = makeCallerVerifier(writeToken, yield* Clock.Clock);
-    const rpc = yield* makeRpcWebHandler();
+    const domainContext = yield* Layer.build(domainLayer);
 
-    const httpEffect = (yield* HttpRouter.toHttpEffect(
+    const handlersContext = yield* Layer.build(exampleRpcHandlersLayer).pipe(
+      Effect.provide(domainContext)
+    );
+
+    const rpc = yield* makeRpcHttpEffect.pipe(
+      Effect.provide(handlersContext),
+      Effect.flatMap(makeWebHandler)
+    );
+
+    const http = yield* HttpRouter.toHttpEffect(
       Layer.mergeAll(exampleHttpRoutes, workflowRoutes).pipe(
         Layer.provide(
           Layer.mergeAll(
@@ -165,15 +175,12 @@ const makeHostWebHandler = Effect.fn("ExampleServer.makeHostWebHandler")(
           )
         )
       )
-    )).pipe(Effect.provide(Layer.mergeAll(NodeFileSystem.layer, Path.layer)));
-
-    const runtimeContext = yield* Effect.context<Scope.Scope>();
-
-    const http = withRequestBodyLimit(
-      HttpEffect.toWebHandlerWith<
-        Scope.Scope,
-        Scope.Scope | HttpServerRequest.HttpServerRequest
-      >(runtimeContext)(HttpMiddleware.logger(httpEffect))
+    ).pipe(
+      Effect.map(
+        Effect.provide(Layer.mergeAll(NodeFileSystem.layer, Path.layer))
+      ),
+      Effect.flatMap(makeWebHandler),
+      Effect.provide(domainContext)
     );
 
     const handle = async (
@@ -222,30 +229,9 @@ const makeHostWebHandler = Effect.fn("ExampleServer.makeHostWebHandler")(
       return await handle(request, callers.verify(request));
     };
 
-    return { verify: callers.verify, handle, handleRequest };
-  }
-);
-
-export const makeExampleHost = Effect.fn("ExampleServer.makeExampleHost")(
-  function* (writeToken?: string) {
-    const scope = yield* Scope.Scope;
-
-    const domainContext = yield* Layer.buildWithScope(
-      ExampleDomain.layer,
-      scope
-    );
-
-    const handlersContext = yield* Layer.buildWithScope(
-      exampleRpcHandlersLayer,
-      scope
-    ).pipe(Effect.provide(domainContext));
-
-    const { verify, handle, handleRequest } = yield* makeHostWebHandler(
-      writeToken
-    ).pipe(Effect.provide(domainContext));
-
     const forRequest = (request?: Request) => {
-      const caller = request === undefined ? anonymousCaller : verify(request);
+      const caller =
+        request === undefined ? anonymousCaller : callers.verify(request);
 
       const makeRpcClient = Effect.fn("ExampleServer.makeRequestRpcClient")(
         function* () {
@@ -274,19 +260,3 @@ export const makeExampleHost = Effect.fn("ExampleServer.makeExampleHost")(
 );
 
 export type ExampleHost = Effect.Success<ReturnType<typeof makeExampleHost>>;
-
-export const makeExampleWebHandler = Effect.fn(
-  "ExampleServer.makeExampleWebHandler"
-)(function* (
-  domainLayer: Layer.Layer<ExampleDomain> = ExampleDomain.layer,
-  writeToken?: string
-) {
-  const scope = yield* Scope.Scope;
-  const domainContext = yield* Layer.buildWithScope(domainLayer, scope);
-
-  const { handleRequest } = yield* makeHostWebHandler(writeToken).pipe(
-    Effect.provide(domainContext)
-  );
-
-  return handleRequest;
-});

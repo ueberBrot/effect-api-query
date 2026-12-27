@@ -6,7 +6,6 @@ import {
   DirectoryWriteQuotaExceeded,
   InvalidUserInput,
   User,
-  UserLocale,
   UserPage,
   UserWriteInput,
 } from "@effect-api-query/contracts";
@@ -50,7 +49,6 @@ type CreateLimitError =
 
 const isUserInput = Schema.is(UserWriteInput);
 const isSeedInput = Schema.is(Schema.Array(UserWriteInput));
-const isUserLocale = Schema.is(UserLocale);
 
 const initialState = (): ServerState => ({
   createWindow: { accepted: 0, expiresAt: 0 },
@@ -65,7 +63,6 @@ export const makeUsers = Effect.fn("ExampleUsers.make")(function* () {
   const state = yield* Ref.make(initialState());
 
   return {
-    reset: Ref.update(state, initialState),
     seed: Effect.fn("ExampleUsers.seed")(function* ({
       users,
     }: {
@@ -162,10 +159,6 @@ export const makeUsers = Effect.fn("ExampleUsers.make")(function* () {
       readonly id: number;
       readonly locale?: string;
     }) {
-      if (locale !== undefined && !isUserLocale(locale)) {
-        return yield* Effect.fail(InvalidUserInput.literal);
-      }
-
       const current = yield* Ref.get(state);
       const user = current.users.find((candidate) => candidate.id === id);
 

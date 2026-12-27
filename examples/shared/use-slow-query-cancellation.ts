@@ -62,47 +62,22 @@ export type SlowQueryCancellationState =
   | { readonly _tag: "Cancelled"; readonly interruptions: number }
   | { readonly _tag: "Failed"; readonly error: unknown };
 
+const messages = {
+  Idle: undefined,
+  Starting: "Starting query…",
+  Ready: "Ready to cancel",
+  Cancelling: "Cancelling query…",
+  Completed: "Slow query completed",
+  OutcomeUnavailable: "Server outcome is no longer available",
+  Failed: "Slow query failed",
+};
+
 export const describeSlowQueryCancellation = (
   state: SlowQueryCancellationState
-): string | undefined => {
-  switch (state._tag) {
-    case "Idle": {
-      return undefined;
-    }
-
-    case "Starting": {
-      return "Starting query…";
-    }
-
-    case "Ready": {
-      return "Ready to cancel";
-    }
-
-    case "Cancelling": {
-      return "Cancelling query…";
-    }
-
-    case "Completed": {
-      return "Slow query completed";
-    }
-
-    case "OutcomeUnavailable": {
-      return "Server outcome is no longer available";
-    }
-
-    case "Cancelled": {
-      return `Server interruptions: ${String(state.interruptions)}`;
-    }
-
-    case "Failed": {
-      return "Slow query failed";
-    }
-
-    default: {
-      throw new Error("Unknown slow query cancellation state");
-    }
-  }
-};
+): string | undefined =>
+  state._tag === "Cancelled"
+    ? `Server interruptions: ${String(state.interruptions)}`
+    : messages[state._tag];
 
 const delay = async (milliseconds: number) => {
   // oxlint-disable-next-line promise/avoid-new
@@ -111,7 +86,7 @@ const delay = async (milliseconds: number) => {
   });
 };
 
-const readBaseline = async (
+const readUnregisteredStatus = async (
   readStatus: (signal: AbortSignal) => Promise<DiagnosticOperationStatus>,
   signal: AbortSignal
 ): Promise<DiagnosticOperationStatus> => {
@@ -157,10 +132,7 @@ const makeSlowQuery = (
 interface SlowQueryRun {
   readonly controller: AbortController;
   readonly queryKey: QueryKey;
-  phase:
-    | { readonly _tag: "Starting" }
-    | { readonly _tag: "Ready"; readonly before: DiagnosticOperationStatus }
-    | { readonly _tag: "Cancelling" };
+  phase: "Starting" | "Ready" | "Cancelling";
   readonly readStatus: (
     signal: AbortSignal
   ) => Promise<DiagnosticOperationStatus>;
@@ -212,12 +184,12 @@ export const useSlowQueryCancellation = (
     predicate: (status: DiagnosticOperationStatus) => boolean,
     allowMissing = false
   ): Promise<DiagnosticOperationStatus> => {
-    for (let attempt = 0; attempt < 100; attempt += 1) {
+    for (let attempt = 0; attempt < 160; attempt += 1) {
       assertActive(signal);
 
       // oxlint-disable-next-line eslint/no-await-in-loop
       const status = await (allowMissing
-        ? readBaseline(readStatus, signal)
+        ? readUnregisteredStatus(readStatus, signal)
         : readStatus(signal));
 
       assertActive(signal);
@@ -227,7 +199,7 @@ export const useSlowQueryCancellation = (
       }
 
       // oxlint-disable-next-line eslint/no-await-in-loop
-      await delay(10);
+      await delay(50);
     }
 
     throw new Error("Timed out waiting for diagnostic status");
@@ -259,7 +231,7 @@ export const useSlowQueryCancellation = (
     const run: SlowQueryRun = {
       controller: new AbortController(),
       queryKey: options.queryKey,
-      phase: { _tag: "Starting" },
+      phase: "Starting",
       readStatus,
     };
 
@@ -270,10 +242,7 @@ export const useSlowQueryCancellation = (
         await queryClient.query(options);
         finish(run, { _tag: "Completed" });
       } catch (error) {
-        if (
-          run.phase._tag !== "Cancelling" ||
-          !(error instanceof CancelledError)
-        ) {
+        if (run.phase !== "Cancelling" || !(error instanceof CancelledError)) {
           finish(run, { _tag: "Failed", error });
         }
       }
@@ -283,12 +252,10 @@ export const useSlowQueryCancellation = (
     setState({ _tag: "Starting" });
 
     try {
-      const before = await readBaseline(readStatus, signal);
-      assertActive(signal);
       void trackSettlement();
-      await waitForStatus(run, ({ started }) => started > before.started, true);
+      await waitForStatus(run, ({ started }) => started > 0, true);
       assertActive(signal);
-      run.phase = { _tag: "Ready", before };
+      run.phase = "Ready";
       setState({ _tag: "Ready" });
     } catch (error) {
       if (current.current === run) {
@@ -304,12 +271,11 @@ export const useSlowQueryCancellation = (
   const cancel = async () => {
     const run = current.current;
 
-    if (run?.phase._tag !== "Ready" || !isActive()) {
+    if (run?.phase !== "Ready" || !isActive()) {
       return;
     }
 
-    const { before } = run.phase;
-    run.phase = { _tag: "Cancelling" };
+    run.phase = "Cancelling";
     setState({ _tag: "Cancelling" });
 
     try {
@@ -317,13 +283,12 @@ export const useSlowQueryCancellation = (
 
       const status = await waitForStatus(
         run,
-        ({ completed, interrupted }) =>
-          completed > before.completed || interrupted > before.interrupted
+        ({ completed, interrupted }) => completed > 0 || interrupted > 0
       );
 
       finish(
         run,
-        status.interrupted > before.interrupted
+        status.interrupted > 0
           ? { _tag: "Cancelled", interruptions: status.interrupted }
           : { _tag: "Completed" }
       );

@@ -1,8 +1,9 @@
 import { ActionButton } from "@effect-api-query/shared/ui/action-button.tsx";
+import { CreateUserForm } from "@effect-api-query/shared/ui/create-user-form.tsx";
 import { DiagnosticControls } from "@effect-api-query/shared/ui/diagnostic-controls.tsx";
 import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
-import { HttpCreateUserForm } from "@effect-api-query/shared/ui/http-create-user-form.tsx";
-import { HttpUserPages } from "@effect-api-query/shared/ui/http-user-pages.tsx";
+import { PagedUserDeleteButton } from "@effect-api-query/shared/ui/paged-user-delete-button.tsx";
+import { UserPages } from "@effect-api-query/shared/ui/user-pages.tsx";
 import {
   noop,
   skipToken,
@@ -150,7 +151,11 @@ const HttpRequestInputs = ({
   return (
     <div className="border-border bg-background space-y-4 border p-5">
       <h2 className="text-xl font-bold">HTTP request inputs</h2>
-      <HttpCreateUserForm createUser={createUser} />
+      <CreateUserForm
+        adapter="HTTP"
+        createUser={createUser}
+        toVariables={(payload) => ({ payload })}
+      />
       <label className="grid gap-1">
         HTTP user details
         <select
@@ -202,19 +207,26 @@ const HttpPagination = ({
   );
 
   return (
-    <HttpUserPages
-      heading={<h2 className="text-xl font-bold">HTTP pagination</h2>}
-      pages={pages}
-      previewIds={previewIds}
-      deleting={deleteUser.isPending}
-      deleteError={deleteUser.error}
-      onDelete={({ id, revision }) => {
-        deleteUser.mutate({
-          params: { id },
-          query: { revision },
-        });
-      }}
-    />
+    <div className="border-border bg-background space-y-4 border p-5">
+      <UserPages
+        heading={<h2 className="text-xl font-bold">HTTP pagination</h2>}
+        pages={pages}
+        pageSize={4}
+        transport="http"
+        renderUserAction={(user) => (
+          <PagedUserDeleteButton
+            user={user}
+            previewIds={previewIds}
+            transport="http"
+            disabled={deleteUser.isPending}
+            onDelete={({ id, revision }) => {
+              deleteUser.mutate({ params: { id }, query: { revision } });
+            }}
+          />
+        )}
+      />
+      <EffectErrorDetails error={deleteUser.error} />
+    </div>
   );
 };
 
