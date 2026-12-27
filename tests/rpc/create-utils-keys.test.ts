@@ -430,6 +430,43 @@ describe("createRpcQueryUtils semantic keys", () => {
       })
   );
 
+  it("omits undefined object members from Schema-encoded payloads only", () => {
+    const listGroup = RpcGroup.make(
+      Rpc.make("list", {
+        payload: {
+          search: Schema.optional(Schema.String),
+          page: Schema.optional(
+            Schema.Struct({ size: Schema.UndefinedOr(Schema.Int) })
+          ),
+        },
+        success: Schema.String,
+      })
+    );
+
+    const client = makeUnusedRpcClient(listGroup);
+    const { list } = createRpcQueryUtils(listGroup, { client });
+    const input = { search: undefined };
+    expect(list.queryKey({ input })).toStrictEqual(
+      list.queryKey({ input: {} })
+    );
+    expect(list.queryOptions({ input }).queryKey).toStrictEqual(
+      list.queryKey({ input: {} })
+    );
+    expect(
+      list.queryKey({ input: { page: { size: undefined } } }).at(-1)
+    ).toStrictEqual({ page: {} });
+
+    const encoded = createRpcQueryUtils(listGroup, {
+      client,
+      // @ts-expect-error Runtime validation rejects undefined in custom encoder output.
+      keyEncoders: { list: ({ search }) => ({ search }) },
+    });
+
+    expect(() => encoded.list.queryKey({ input })).toThrow(
+      expect.objectContaining({ code: "InvalidKeyValue" })
+    );
+  });
+
   it.effect(
     "rejects every non-JSON key value synchronously without executing an RPC",
     () =>
@@ -465,7 +502,6 @@ describe("createRpcQueryUtils semantic keys", () => {
         Object.setPrototypeOf(inheritedSparse, inheritedArrayPrototype);
 
         const invalidValues: readonly unknown[] = [
-          undefined,
           Number.NaN,
           Number.POSITIVE_INFINITY,
           Number.NEGATIVE_INFINITY,
