@@ -35,14 +35,7 @@ import {
 } from "effect/rpc";
 
 import { app, exported } from "./declaration-contract.ts";
-
-type Equal<Left, Right> =
-  (<Value>() => Value extends Left ? 1 : 2) extends <
-    Value,
-  >() => Value extends Right ? 1 : 2
-    ? true
-    : false;
-type Assert<Value extends true> = Value;
+import type { Assert, Equal } from "./type-assertions.ts";
 
 class Missing extends Schema.TaggedError<Missing>()("Missing", {
   id: Schema.Int,

@@ -112,7 +112,7 @@ const hydrateRegisteredSnapshot = Effect.fnUntraced(function* (
 });
 ```
 
-Await decoding before mounting observers. The registry returns Effects with separate encoding and decoding service requirements. Supply both through your runtime. An unknown query or failed codec stops preparation before `hydrate`. Earlier codec side effects can still take place.
+Await decoding before mounting observers. The registry returns Effects with separate encoding and decoding service requirements. Supply both through your runtime, and keep it alive until the Effects complete. An unknown query or failed codec stops preparation before `hydrate`. Earlier codec side effects can still take place.
 
 Both paths reject the same entries. Prepare successful queries without pending promises. `UnknownQuery` means no codec matched the key. `UnsettledQuery` means the entry failed, is still pending, or carries a promise. Use native dehydration filters to omit mutations and failed queries. The browser can refetch omitted reads. Define your own safe representation if you transfer errors.
 

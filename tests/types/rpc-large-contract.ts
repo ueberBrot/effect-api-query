@@ -7,6 +7,8 @@ import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
 
+import type { Assert, Equal } from "./type-assertions.ts";
+
 const indexes = [
   0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
   22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
@@ -24,22 +26,18 @@ const operation = <const Tag extends string>(tag: Tag) =>
 type Operation<Tag extends string> = Tag extends string
   ? ReturnType<typeof operation<Tag>>
   : never;
-type OperationName =
-  `read-${(typeof indexes)[number]}-${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`;
-declare const operations: readonly Operation<`scale.${OperationName}`>[];
+type Index = (typeof indexes)[number];
+type ReadName = `read-${Index}-${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`;
+declare const operations: readonly Operation<
+  | `scale.${ReadName}`
+  | `scale.cluster-${Index}.organizations.accounts.users.get`
+>[];
 const group = RpcGroup.make(...operations);
 declare const client: RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>>;
 const utils = createRpcQueryUtils(group, {
   client,
   keyPrefix: ["large-contract"],
 });
-type Equal<Left, Right> =
-  (<Value>() => Value extends Left ? 1 : 2) extends <
-    Value,
-  >() => Value extends Right ? 1 : 2
-    ? true
-    : false;
-type Assert<Value extends true> = Value;
 true satisfies Assert<
   Equal<
     Extract<RpcGroup.Rpcs<typeof group>, { _tag: "scale.read-0-0" }>["_tag"],
@@ -49,7 +47,7 @@ true satisfies Assert<
 true satisfies Assert<
   Equal<
     Exclude<Extract<keyof typeof utils.scale, string>, "key" | "queryFilter">,
-    OperationName
+    ReadName | `cluster-${Index}`
   >
 >;
 utils.scale["read-99-9"].key() satisfies readonly [
@@ -67,6 +65,9 @@ const last = utils.scale["read-99-9"].queryOptions({
 const cached = new QueryClient().getQueryData(last.queryKey);
 const id: number | undefined = cached?.id;
 const selected: string | undefined = last.select?.({ id: 2, name: "Ada" });
+utils.scale["cluster-49"].organizations.accounts.users.get.queryOptions({
+  input: { id: 3 },
+});
 // @ts-expect-error Every generated operation retains its payload type.
 utils.scale["read-99-9"].queryOptions({ input: { id: "2" } });
 // @ts-expect-error The tree contains only declared operation names.
@@ -110,4 +111,3 @@ configureUtils(utils.scale, {
     "read-100-0": {},
   },
 });
-void [first, id, selected, configuredId, configuredSelected];

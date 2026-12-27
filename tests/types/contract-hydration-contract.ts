@@ -23,14 +23,7 @@ import type { RpcClient } from "effect/rpc";
 
 import { Profile } from "./docs-hydration-rich.ts";
 import { Cursor } from "./docs-hydration-views.ts";
-
-type Assert<Condition extends true> = Condition;
-type Equal<Left, Right> =
-  (<Value>() => Value extends Left ? 1 : 2) extends <
-    Value,
-  >() => Value extends Right ? 1 : 2
-    ? true
-    : false;
+import type { Assert, Equal } from "./type-assertions.ts";
 
 class DecA extends Context.Service<DecA, { readonly a: number }>()("DecA") {}
 class EncA extends Context.Service<EncA, { readonly a: number }>()("EncA") {}
@@ -440,22 +433,3 @@ const composed = createHydrationRegistry([
 type _ComposedServices = Assert<
   Equal<typeof composed, HydrationRegistry<DecA | DecB, EncA | EncB>>
 >;
-
-void [
-  rpcBare,
-  rpcDisabledPath,
-  rpcViewsDisabled,
-  rpcOverriddenWithInfinite,
-  rpcQueryDisabledInfinite,
-  httpBare,
-  httpQueryInheritMetadata,
-  httpConditionalPathMetadata,
-  httpQueryDisabledNoMetadata,
-  rpcConditionalPath,
-  httpConditionalPath,
-  httpConditionalMetadata,
-  httpHeadersQueryOverride,
-  httpHeadersPageOverride,
-  optionalSound,
-  composed,
-];

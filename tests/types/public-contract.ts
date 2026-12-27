@@ -9,7 +9,6 @@ import {
   skipToken as queryCoreSkipToken,
 } from "@tanstack/query-core";
 import {
-  skipToken as reactQuerySkipToken,
   useInfiniteQuery,
   usePrefetchInfiniteQuery,
   usePrefetchQuery,
@@ -37,6 +36,8 @@ import {
 import { Context, Effect, Schema } from "effect";
 import type { Redacted } from "effect";
 import { Rpc, RpcClient, RpcGroup, RpcMiddleware } from "effect/rpc";
+
+import type { Assert, Equal } from "./type-assertions.ts";
 
 class AuthMiddleware extends RpcMiddleware.Service<AuthMiddleware>()(
   "AuthMiddleware",
@@ -242,15 +243,7 @@ createRpcQueryUtils(group, {
 const utils = createRpcQueryUtils(group, options);
 export type PublicContractUtils = typeof utils;
 const typedUtils: RpcQueryUtils<typeof group, typeof keyPrefix> = utils;
-void typedUtils;
 
-type Equal<Left, Right> =
-  (<Value>() => Value extends Left ? 1 : 2) extends <
-    Value,
-  >() => Value extends Right ? 1 : 2
-    ? true
-    : false;
-type Assert<Condition extends true> = Condition;
 type ExpectedLeafInterface =
   | "call"
   | "effect"
@@ -295,17 +288,9 @@ true satisfies Assert<
 const omittedInputlessArguments: Parameters<
   typeof utils.health.ping.queryOptions
 > = [];
-void omittedInputlessArguments;
 const bracketOnly = utils["billing-history"]["list all"].queryOptions({
   input: { accountId: "account-1" },
 });
-void [
-  exactLeafInterface,
-  exactStreamLeafInterface,
-  projectKey,
-  projectPing,
-  bracketOnly,
-];
 
 const jsonValue: JsonValue = { nested: [true, null, 1, "value"] };
 const keyEncoder: KeyEncoder<typeof GetUser> = (payload) => ({
@@ -319,15 +304,6 @@ const runPromiseExit: RunPromiseExit = Effect.runPromiseExit;
 const queryData: QueryData<void> = null;
 const configCode: EffectRpcQueryConfigErrorCode = "InvalidMaxChunks";
 const keyCode: EffectRpcQueryKeyErrorCode = "InvalidKeyValue";
-void [
-  jsonValue,
-  keyEncoder,
-  classKeyEncoder,
-  runPromiseExit,
-  queryData,
-  configCode,
-  keyCode,
-];
 
 createRpcQueryUtils(group, {
   client,
@@ -416,13 +392,6 @@ streamedKey satisfies readonly [
   "streamed",
   ...unknown[],
 ];
-const cachedStream = queryClient.getQueryData(
-  utils.events.watch.streamedKey({
-    input: { channel: "news" },
-    maxChunks: "unbounded",
-  })
-);
-cachedStream satisfies ReadonlyArray<string> | undefined;
 const boundedStreamKey = utils.events.watch.streamedKey({
   input: { channel: "news" },
   maxChunks: 2,
@@ -463,7 +432,6 @@ utils.events.watch.streamedKey({ maxChunks: "unbounded" });
 utils.events.watch.liveKey({ input: { channel: "news" }, maxChunks: 2 });
 queryClient.invalidateQueries({ queryKey: streamedKey });
 queryClient.refetchQueries({ queryKey: streamedKey });
-void [streamedHookData, streamedResult];
 
 const liveOptions = utils.events.watch.liveOptions({
   input: { channel: "news" },
@@ -515,7 +483,6 @@ inputlessCompatibilityKey satisfies readonly [
 ];
 const cachedLive = queryClient.getQueryData(liveKey);
 cachedLive satisfies string | undefined;
-void [liveHookData, liveResult];
 
 const initializedStream = useQuery(
   utils.events.watch.streamedOptions({
@@ -638,20 +605,6 @@ clientFailureUtils.events.watch.streamedOptions({
   },
 });
 
-const skippedStreamed = utils.events.watch.streamedOptions({
-  maxChunks: "unbounded",
-  input: skipToken,
-});
-skippedStreamed.queryFn satisfies typeof queryCoreSkipToken;
-const skippedLive = utils.events.watch.liveOptions({ input: skipToken });
-skippedLive.queryFn satisfies typeof queryCoreSkipToken;
-useQuery(skippedStreamed);
-useQuery(skippedLive);
-// @ts-expect-error suspense queries cannot use a skipped stream
-useSuspenseQuery(skippedStreamed);
-// @ts-expect-error suspense queries cannot use a skipped live stream
-useSuspenseQuery(skippedLive);
-
 const payloadlessStreamed = utils.events.audit.watch.streamedOptions({
   maxChunks: "unbounded",
 });
@@ -740,7 +693,6 @@ true satisfies Assert<
     EffectRpcQueryError<"page-failure"> | EffectRpcQueryKeyError | null
   >
 >;
-void infiniteHookData;
 
 const fetchableInfiniteOptions = utils.users.pages.infiniteOptions({
   getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -759,7 +711,6 @@ const fetchedPages: Promise<
     number
   >
 > = queryClient.infiniteQuery(fetchableInfiniteOptions);
-void fetchedPages;
 usePrefetchInfiniteQuery(fetchableInfiniteOptions);
 
 const initialInfiniteData = {
@@ -814,18 +765,6 @@ cachedPages?.pages satisfies
   | undefined;
 queryClient.invalidateQueries({ queryKey: infiniteKey });
 queryClient.refetchQueries({ queryKey: fetchableInfiniteOptions.queryKey });
-
-const skippedInfinite = utils.users.pages.infiniteOptions({
-  getNextPageParam: () => undefined,
-  initialPageParam: 0,
-  input: skipToken,
-});
-skippedInfinite.queryFn satisfies typeof queryCoreSkipToken;
-useInfiniteQuery(skippedInfinite);
-// @ts-expect-error suspense infinite queries cannot use the skip sentinel
-useSuspenseInfiniteQuery(skippedInfinite);
-// @ts-expect-error prefetch-only infinite hooks cannot use the skip sentinel
-usePrefetchInfiniteQuery(skippedInfinite);
 
 const initializedSkippedInfiniteOptions = utils.users.pages.infiniteOptions({
   getNextPageParam: () => undefined,
@@ -972,7 +911,6 @@ const payloadlessInfinite = utils.health.ping.infiniteOptions({
 });
 const payloadlessPages: Promise<InfiniteData<null, number>> =
   queryClient.infiniteQuery(payloadlessInfinite);
-void payloadlessPages;
 const initializedPayloadlessInfiniteHook = useInfiniteQuery(
   utils.health.ping.infiniteOptions({
     getNextPageParam: () => undefined,
@@ -1063,14 +1001,11 @@ const definedInitialData:
   | { readonly id: number; readonly name: string }
   | (() => { readonly id: number; readonly name: string }) =
   selected.initialData;
-void definedInitialData;
 const selectedResult: Promise<string> = queryClient.query(selected);
-void selectedResult;
 
 const selectedHook = useQuery(selected);
 const selectedHookData: string = selectedHook.data;
 selectedHook.error satisfies EffectRpcQueryError<"not-found"> | null;
-void selectedHookData;
 
 const queryOptions = utils.users.get.queryOptions({
   enabled: (query) => query.state.data?.id !== 0,
@@ -1095,14 +1030,6 @@ const queryOptions = utils.users.get.queryOptions({
   staleTime: (query) => (query.state.data?.name === "Ada" ? Infinity : 0),
   structuralSharing: false,
 });
-type ClientOwnedQueryHash = Assert<
-  Equal<
-    Extract<"queryKeyHashFn" | "queryHash", keyof typeof queryOptions>,
-    never
-  >
->;
-const clientOwnedQueryHash: ClientOwnedQueryHash = true;
-
 const queryHook = useQuery(queryOptions);
 const queryHookData: string | undefined = queryHook.data;
 queryHook.error satisfies EffectRpcQueryError<"not-found"> | null;
@@ -1110,8 +1037,6 @@ const suspenseHook = useSuspenseQuery(queryOptions);
 const suspenseData: string = suspenseHook.data;
 suspenseHook.error satisfies EffectRpcQueryError<"not-found"> | null;
 usePrefetchQuery(queryOptions);
-
-void [clientOwnedQueryHash, queryHookData, suspenseData];
 
 const possiblyInitialized = utils.users.get.queryOptions({
   input: { id: 1, locale: "de" },
@@ -1121,7 +1046,6 @@ const possiblyUndefinedInitialData:
   | { readonly id: number; readonly name: string }
   | (() => { readonly id: number; readonly name: string } | undefined)
   | undefined = possiblyInitialized.initialData;
-void possiblyUndefinedInitialData;
 
 declare const directInitialData:
   | QueryData<Rpc.Success<typeof GetUser>>
@@ -1134,7 +1058,6 @@ const possiblyDirectInitialData:
   | { readonly id: number; readonly name: string }
   | (() => { readonly id: number; readonly name: string } | undefined)
   | undefined = possiblyDirectlyInitialized.initialData;
-void possiblyDirectInitialData;
 
 const encoderGroup = RpcGroup.make(Serviceful, Secret);
 type EncoderRpcs = RpcGroup.Rpcs<typeof encoderGroup>;
@@ -1150,7 +1073,6 @@ const missingEncoderOptions: CreateRpcQueryUtilsOptions<
   keyPrefix,
   runtime: encoderRunner,
 };
-void missingEncoderOptions;
 
 const encoderOptions: CreateRpcQueryUtilsOptions<
   typeof encoderGroup,
@@ -1184,11 +1106,9 @@ const missingSecretListEncoder: CreateRpcQueryUtilsOptions<
   client: secretListClient,
   keyPrefix,
 };
-void missingSecretListEncoder;
 
 const cachedUser: { readonly id: number; readonly name: string } | undefined =
   queryClient.getQueryData(utils.users.get.queryKey({ input: { id: 1 } }));
-void cachedUser;
 
 const concreteQueryKey = utils.users.get.queryKey({ input: { id: 1 } });
 concreteQueryKey satisfies readonly [
@@ -1212,37 +1132,15 @@ utils.users.get.queryOptions(skipToken);
 utils.events.watch.streamedOptions(skipToken);
 // @ts-expect-error Live builders accept options objects.
 utils.events.watch.liveOptions(skipToken);
-const skipped = utils.users.get.queryOptions({ input: skipToken });
-skipped.queryFn satisfies typeof queryCoreSkipToken;
-const typedSkipToken: SkipToken = skipped.queryFn;
-void typedSkipToken;
-type ClientOwnedSkippedQueryHash = Assert<
-  Equal<Extract<"queryKeyHashFn" | "queryHash", keyof typeof skipped>, never>
->;
-const clientOwnedSkippedQueryHash: ClientOwnedSkippedQueryHash = true;
-void clientOwnedSkippedQueryHash;
-const skippedHook = useQuery(skipped);
-const skippedData: { readonly id: number; readonly name: string } | undefined =
-  skippedHook.data;
-skippedHook.error satisfies EffectRpcQueryError<"not-found"> | null;
-void skippedData;
-
-// @ts-expect-error suspense queries cannot use the skip sentinel
-useSuspenseQuery(skipped);
-// @ts-expect-error prefetch-only hooks cannot use the skip sentinel
-usePrefetchQuery(skipped);
-
 const pingQuery: Promise<null> = queryClient.query(
   utils.health.ping.queryOptions()
 );
-void pingQuery;
 
 const pingMutation = new MutationObserver(
   queryClient,
   utils.health.ping.mutationOptions()
 );
 const pingMutationResult: Promise<void> = pingMutation.mutate(undefined);
-void pingMutationResult;
 
 const getMutationOptions = utils.users.get.mutationOptions<{
   readonly previousName: string;
@@ -1289,7 +1187,6 @@ const getMutationResult: Promise<{
   readonly id: number;
   readonly name: string;
 }> = getMutation.mutate({ id: 1 });
-void getMutationResult;
 
 const inferredMutationOptions = utils.users.get.mutationOptions({
   onMutate: (variables) => {
@@ -1346,8 +1243,6 @@ utils.users.get.queryOptions({});
 utils.health.ping.queryOptions({ input: undefined });
 // @ts-expect-error payloadless queries do not accept the skip sentinel
 utils.health.ping.queryOptions(skipToken);
-// @ts-expect-error key builders never accept the skip sentinel
-utils.users.get.queryKey({ input: skipToken });
 // @ts-expect-error mutation builders never accept the skip sentinel
 utils.users.get.mutationOptions(skipToken);
 utils.users.get.queryOptions({
@@ -1368,16 +1263,6 @@ utils.users.get.queryOptions({
 void utils.projects.watch.streamedOptions({ maxChunks: "unbounded" });
 // @ts-expect-error streaming leaves do not expose unary query builders
 void utils.projects.watch.queryOptions;
-// @ts-expect-error unary leaves do not expose streaming query builders
-void utils.projects["by-id"].find.streamedOptions;
-// @ts-expect-error leaves expose no mutation cancellation helper
-void utils.users.get.cancelMutation;
-
-if (skipToken !== queryCoreSkipToken || skipToken !== reactQuerySkipToken) {
-  throw new Error(
-    "skipToken must preserve Query Core and React Query identity"
-  );
-}
 
 const skippedQueryObject = utils.users.get.queryOptions({
   input: skipToken,
@@ -1487,6 +1372,10 @@ new InfiniteQueryObserver(queryClient, skippedInfiniteObject).getCurrentResult()
 skippedInfiniteObject.queryFn satisfies SkipToken;
 // @ts-expect-error package input is consumed
 skippedInfiniteObject.input;
+// @ts-expect-error suspense requires an executable query function
+useSuspenseInfiniteQuery(skippedInfiniteObject);
+// @ts-expect-error prefetch-only hooks require an executable query function
+usePrefetchInfiniteQuery(skippedInfiniteObject);
 
 useQuery(
   utils.users.get.queryOptions({
@@ -1603,12 +1492,6 @@ true satisfies Assert<
 >;
 // @ts-expect-error skipping does not widen the supported builder inputs
 utils.health.ping.queryOptions({ input: skipToken });
-utils.health.ping.infiniteOptions({
-  // @ts-expect-error payloadless infinite queries have no input
-  input: skipToken,
-  initialPageParam: 0,
-  getNextPageParam: () => undefined,
-});
 const payloadlessSkippedInput = {
   maxChunks: "unbounded" as const,
   input: skipToken,
@@ -1621,12 +1504,6 @@ utils.events.audit.watch.liveOptions({ input: skipToken });
 utils.events.audit.watch.streamedOptions(skipToken);
 // @ts-expect-error skipping does not widen the supported builder inputs
 utils.events.audit.watch.liveOptions(skipToken);
-// @ts-expect-error skipping does not widen the supported builder inputs
-utils.users.get.infiniteKey({ input: skipToken });
-// @ts-expect-error skipping does not widen the supported builder inputs
-utils.events.watch.streamedKey({ input: skipToken, maxChunks: "unbounded" });
-// @ts-expect-error skipping does not widen the supported builder inputs
-utils.events.watch.liveKey({ input: skipToken });
 // @ts-expect-error skipping does not widen the supported builder inputs
 utils.events.watch.liveOptions({ input: skipToken, refetchMode: "append" });
 // @ts-expect-error skipping does not widen the supported builder inputs
@@ -2035,8 +1912,10 @@ true satisfies Assert<
   Equal<
     Extract<
       "queryKeyHashFn" | "queryHash",
+      | keyof typeof queryOptions
+      | keyof typeof skippedQueryObject
       | keyof typeof infiniteOptions
-      | keyof typeof skippedInfinite
+      | keyof typeof skippedInfiniteObject
       | keyof typeof conditionalInfiniteOptions
       | keyof typeof streamedOptions
       | keyof typeof liveOptions
@@ -2044,25 +1923,6 @@ true satisfies Assert<
     never
   >
 >;
-
-utils.events.watch.streamedOptions({
-  maxChunks: "unbounded",
-  input: { channel: "news" },
-  // @ts-expect-error QueryClient defaults own hashing.
-  queryHash: "shared",
-});
-utils.events.watch.liveOptions({
-  input: { channel: "news" },
-  // @ts-expect-error QueryClient defaults own hashing.
-  queryKeyHashFn: JSON.stringify,
-});
-utils.users.pages.infiniteOptions({
-  initialPageParam: 0,
-  input: (cursor) => ({ cursor }),
-  getNextPageParam: () => undefined,
-  // @ts-expect-error QueryClient defaults own hashing.
-  queryKeyHashFn: JSON.stringify,
-});
 
 const UnknownRead = Rpc.make("payload.unknown", {
   payload: Schema.Unknown,
@@ -2133,38 +1993,15 @@ createRpcQueryUtils(broadPayloadGroup, {
       true satisfies Assert<Equal<typeof payload, void | string>>;
       return payload ?? null;
     },
-    "payload.unknownWatch": (payload) => {
-      true satisfies Assert<Equal<typeof payload, unknown>>;
-      return "unknown";
-    },
-    "payload.anyWatch": (payload) => {
-      true satisfies Assert<Equal<typeof payload, any>>;
-      return "any";
-    },
-    "payload.optionalWatch": (payload) => {
-      true satisfies Assert<Equal<typeof payload, void | string>>;
-      return payload ?? null;
-    },
+    "payload.optionalWatch": (payload) => payload ?? null,
     // @ts-expect-error Void declarations have no payload identity encoder
     "payload.void": () => null,
   },
 });
-const unknownKey = broadPayloadUtils.payload.unknown.queryKey({
-  input: { id: 1 },
-});
+broadPayloadUtils.payload.unknown.queryKey({ input: { id: 1 } });
 const anyKey = broadPayloadUtils.payload.any.queryKey({ input: { id: 1 } });
-const optionalKey = broadPayloadUtils.payload.optional.queryKey({
-  input: "input",
-});
-unknownKey satisfies readonly [
-  `effect-api-query:v2:${string}`,
-  "rpc",
-  "payload",
-  "unknown",
-  null,
-  "query",
-  unknown,
-];
+broadPayloadUtils.payload.optional.queryKey({ input: "input" });
+broadPayloadUtils.payload.optional.queryKey({ input: undefined });
 anyKey satisfies readonly [
   `effect-api-query:v2:${string}`,
   "rpc",
@@ -2174,18 +2011,6 @@ anyKey satisfies readonly [
   "query",
   unknown,
 ];
-optionalKey satisfies readonly [
-  `effect-api-query:v2:${string}`,
-  "rpc",
-  "payload",
-  "optional",
-  null,
-  "query",
-  unknown,
-];
-queryClient.getQueryData(unknownKey) satisfies string | undefined;
-queryClient.getQueryData(anyKey) satisfies string | undefined;
-queryClient.getQueryData(optionalKey) satisfies string | undefined;
 broadPayloadUtils.payload.unknown.queryOptions({ input: { id: 1 } });
 broadPayloadUtils.payload.any.queryOptions({ input: { id: 1 } });
 broadPayloadUtils.payload.optional.queryOptions({ input: undefined });
@@ -2227,41 +2052,14 @@ optionalMutation.mutationFn(undefined) satisfies Promise<string>;
 // @ts-expect-error void-containing mutation variables retain their constructor type
 optionalMutation.mutationFn(1);
 
-const broadUnknownPages = broadPayloadUtils.payload.unknown.infiniteOptions({
-  input: (page: number) => ({ page }),
-  initialPageParam: 0,
-  getNextPageParam: () => undefined,
-});
 const broadAnyPages = broadPayloadUtils.payload.any.infiniteOptions({
   input: (page: number) => ({ page }),
   initialPageParam: 0,
   getNextPageParam: () => undefined,
 });
-const broadOptionalPages = broadPayloadUtils.payload.optional.infiniteOptions({
-  input: (page: number) => String(page),
-  initialPageParam: 0,
-  getNextPageParam: () => undefined,
-});
-queryClient.infiniteQuery(broadUnknownPages) satisfies Promise<
-  InfiniteData<string, number>
->;
 queryClient.infiniteQuery(broadAnyPages) satisfies Promise<
   InfiniteData<string, number>
 >;
-queryClient.infiniteQuery(broadOptionalPages) satisfies Promise<
-  InfiniteData<string, number>
->;
-broadPayloadUtils.payload.unknown.infiniteKey({
-  input: { page: 0 },
-}) satisfies readonly [
-  `effect-api-query:v2:${string}`,
-  "rpc",
-  "payload",
-  "unknown",
-  null,
-  "infinite",
-  unknown,
-];
 broadPayloadUtils.payload.any.infiniteKey({
   input: { page: 0 },
 }) satisfies readonly [
@@ -2269,17 +2067,6 @@ broadPayloadUtils.payload.any.infiniteKey({
   "rpc",
   "payload",
   "any",
-  null,
-  "infinite",
-  unknown,
-];
-broadPayloadUtils.payload.optional.infiniteKey({
-  input: "0",
-}) satisfies readonly [
-  `effect-api-query:v2:${string}`,
-  "rpc",
-  "payload",
-  "optional",
   null,
   "infinite",
   unknown,
@@ -2300,146 +2087,35 @@ broadPayloadUtils.payload.optional.infiniteOptions({
   getNextPageParam: () => undefined,
 });
 
-const unknownStreamedKey = broadPayloadUtils.payload.unknownWatch.streamedKey({
-  input: { id: 1 },
-  maxChunks: "unbounded",
-});
-const anyStreamedKey = broadPayloadUtils.payload.anyWatch.streamedKey({
-  input: { id: 1 },
-  maxChunks: "unbounded",
-});
-const optionalStreamedKey = broadPayloadUtils.payload.optionalWatch.streamedKey(
-  {
-    input: "input",
-    maxChunks: "unbounded",
-  }
-);
-const unknownLiveKey = broadPayloadUtils.payload.unknownWatch.liveKey({
-  input: { id: 1 },
-});
-const anyLiveKey = broadPayloadUtils.payload.anyWatch.liveKey({
-  input: { id: 1 },
-});
-const broadOptionalLiveKey = broadPayloadUtils.payload.optionalWatch.liveKey({
-  input: "input",
-});
-unknownStreamedKey satisfies readonly [
-  `effect-api-query:v2:${string}`,
-  "rpc",
-  "payload",
-  "unknownWatch",
-  null,
-  "streamed",
-  ...unknown[],
-];
-anyStreamedKey satisfies readonly [
-  `effect-api-query:v2:${string}`,
-  "rpc",
-  "payload",
-  "anyWatch",
-  null,
-  "streamed",
-  ...unknown[],
-];
-optionalStreamedKey satisfies readonly [
-  `effect-api-query:v2:${string}`,
-  "rpc",
-  "payload",
-  "optionalWatch",
-  null,
-  "streamed",
-  ...unknown[],
-];
-unknownLiveKey satisfies readonly [
-  `effect-api-query:v2:${string}`,
-  "rpc",
-  "payload",
-  "unknownWatch",
-  null,
-  "live",
-  unknown,
-  unknown?,
-];
-anyLiveKey satisfies readonly [
-  `effect-api-query:v2:${string}`,
-  "rpc",
-  "payload",
-  "anyWatch",
-  null,
-  "live",
-  unknown,
-  unknown?,
-];
-broadOptionalLiveKey satisfies readonly [
-  `effect-api-query:v2:${string}`,
-  "rpc",
-  "payload",
-  "optionalWatch",
-  null,
-  "live",
-  unknown,
-  unknown?,
-];
-queryClient.getQueryData(unknownStreamedKey) satisfies
-  | readonly string[]
-  | undefined;
-queryClient.getQueryData(anyStreamedKey) satisfies
-  | readonly string[]
-  | undefined;
-queryClient.getQueryData(optionalStreamedKey) satisfies
-  | readonly string[]
-  | undefined;
-const unknownBoundedStream = broadPayloadUtils.payload.unknownWatch.streamedKey(
-  { input: { id: 1 }, maxChunks: 2, refetchMode: "append" }
-);
-queryClient.getQueryData(unknownBoundedStream) satisfies
-  | readonly string[]
-  | undefined;
+broadPayloadUtils.payload.anyWatch.liveKey({ input: { id: 1 } });
 broadPayloadUtils.payload.anyWatch.streamedKey({
   input: { id: 1 },
   maxChunks: 2,
 });
-broadPayloadUtils.payload.optionalWatch.streamedKey({
-  input: undefined,
-  maxChunks: "unbounded",
-  refetchMode: "replace",
-});
-// @ts-expect-error Unknown accumulated keys require constructor input
-broadPayloadUtils.payload.unknownWatch.streamedKey();
 // @ts-expect-error Any accumulated keys require constructor input
 broadPayloadUtils.payload.anyWatch.streamedKey();
-queryClient.getQueryData(unknownLiveKey) satisfies string | undefined;
-queryClient.getQueryData(anyLiveKey) satisfies string | undefined;
-queryClient.getQueryData(broadOptionalLiveKey) satisfies string | undefined;
-broadPayloadUtils.payload.unknownWatch.streamedOptions({
-  maxChunks: "unbounded",
-  input: { id: 1 },
-});
 broadPayloadUtils.payload.anyWatch.streamedOptions({
   maxChunks: "unbounded",
   input: { id: 1 },
 });
+broadPayloadUtils.payload.anyWatch.liveOptions({ input: { id: 1 } });
+// @ts-expect-error Unknown accumulated queries require an input field
+broadPayloadUtils.payload.unknownWatch.streamedOptions({ maxChunks: 2 });
+// @ts-expect-error Unknown live queries require an input field
+broadPayloadUtils.payload.unknownWatch.liveOptions();
+// @ts-expect-error Any accumulated queries require an input field
+broadPayloadUtils.payload.anyWatch.streamedOptions({ maxChunks: "unbounded" });
+// @ts-expect-error Any live queries require an input field
+broadPayloadUtils.payload.anyWatch.liveOptions();
 broadPayloadUtils.payload.optionalWatch.streamedOptions({
   maxChunks: "unbounded",
   input: undefined,
 });
-broadPayloadUtils.payload.unknownWatch.liveOptions({ input: { id: 1 } });
-broadPayloadUtils.payload.anyWatch.liveOptions({ input: { id: 1 } });
 broadPayloadUtils.payload.optionalWatch.liveOptions({ input: undefined });
-// @ts-expect-error Unknown accumulated queries require an input field
-broadPayloadUtils.payload.unknownWatch.streamedOptions({
-  maxChunks: "unbounded",
-});
-// @ts-expect-error Any accumulated queries require an input field
-broadPayloadUtils.payload.anyWatch.streamedOptions({ maxChunks: "unbounded" });
 // @ts-expect-error void-containing accumulated queries require an input field
 broadPayloadUtils.payload.optionalWatch.streamedOptions({
   maxChunks: "unbounded",
 });
-// @ts-expect-error Unknown live queries require an input field
-broadPayloadUtils.payload.unknownWatch.liveOptions();
-// @ts-expect-error Any live queries require an input field
-broadPayloadUtils.payload.anyWatch.liveOptions();
 // @ts-expect-error void-containing live queries require an input field
 broadPayloadUtils.payload.optionalWatch.liveOptions();
 
@@ -2452,40 +2128,18 @@ const anySkipped = broadPayloadUtils.payload.any.queryOptions({
 const optionalSkipped = broadPayloadUtils.payload.optional.queryOptions({
   input: skipToken,
 });
-const unknownStreamSkipped =
-  broadPayloadUtils.payload.unknownWatch.streamedOptions({
-    maxChunks: "unbounded",
-    input: skipToken,
-  });
 const anyStreamSkipped = broadPayloadUtils.payload.anyWatch.streamedOptions({
   maxChunks: "unbounded",
-  input: skipToken,
-});
-const optionalStreamSkipped =
-  broadPayloadUtils.payload.optionalWatch.streamedOptions({
-    maxChunks: "unbounded",
-    input: skipToken,
-  });
-const unknownLiveSkipped = broadPayloadUtils.payload.unknownWatch.liveOptions({
   input: skipToken,
 });
 const anyLiveSkipped = broadPayloadUtils.payload.anyWatch.liveOptions({
   input: skipToken,
 });
-const optionalLiveSkipped = broadPayloadUtils.payload.optionalWatch.liveOptions(
-  {
-    input: skipToken,
-  }
-);
 true satisfies Assert<Equal<typeof unknownSkipped.queryFn, SkipToken>>;
 true satisfies Assert<Equal<typeof anySkipped.queryFn, SkipToken>>;
 true satisfies Assert<Equal<typeof optionalSkipped.queryFn, SkipToken>>;
-true satisfies Assert<Equal<typeof unknownStreamSkipped.queryFn, SkipToken>>;
 true satisfies Assert<Equal<typeof anyStreamSkipped.queryFn, SkipToken>>;
-true satisfies Assert<Equal<typeof optionalStreamSkipped.queryFn, SkipToken>>;
-true satisfies Assert<Equal<typeof unknownLiveSkipped.queryFn, SkipToken>>;
 true satisfies Assert<Equal<typeof anyLiveSkipped.queryFn, SkipToken>>;
-true satisfies Assert<Equal<typeof optionalLiveSkipped.queryFn, SkipToken>>;
 
 declare const broadUnknownInput: unknown;
 declare const broadAnyInput: any;

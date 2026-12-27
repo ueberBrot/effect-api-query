@@ -41,6 +41,7 @@ import {
   HistoryElement,
   ProfileMetadata,
 } from "./docs-hydration-views.ts";
+import type { Assert, Equal } from "./type-assertions.ts";
 
 const group = RpcGroup.make(
   Rpc.make("read", { payload: { id: Schema.Int }, success: Profile }),
@@ -187,12 +188,6 @@ const serviceRegistry: HydrationRegistry<Decoding, Encoding> = registry;
 const exactServices: typeof registry = serviceRegistry;
 // @ts-expect-error Service-dependent codecs cannot provide synchronous native callbacks.
 hydrationCallbacks(effectful);
-type Assert<Value extends true> = Value;
-type Equal<Left, Right> = [Left] extends [Right]
-  ? [Right] extends [Left]
-    ? true
-    : false
-  : false;
 const encoding = registry.encodeQueries([]);
 const decoding = registry.decodeQueries([]);
 const wrongService = encoding.pipe(

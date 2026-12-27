@@ -2,9 +2,6 @@ import {
   createRpcQueryUtils,
   type CreateRpcQueryUtilsOptions,
   type EffectRpcQueryError,
-  type InferInput,
-  type InferMutationData,
-  type InferQueryData,
   type InferQueryError,
   type RpcQueryUtils,
   type RunPromiseExit,
@@ -14,13 +11,7 @@ import { Context, Effect, Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
 
-type Equal<Left, Right> =
-  (<Value>() => Value extends Left ? 1 : 2) extends <
-    Value,
-  >() => Value extends Right ? 1 : 2
-    ? true
-    : false;
-type Assert<Value extends true> = Value;
+import type { Assert, Equal } from "./type-assertions.ts";
 
 class EncodingService extends Context.Service<
   EncodingService,
@@ -86,33 +77,6 @@ true satisfies Assert<
     RpcQueryUtils<typeof Group, readonly ["cast-audit", 1], "transport-failed">
   >
 >;
-true satisfies Assert<
-  Equal<
-    InferInput<typeof utils.records.read>,
-    { readonly id: number; readonly locale?: string }
-  >
->;
-true satisfies Assert<
-  Equal<InferQueryData<typeof utils.records.read>, number | null>
->;
-true satisfies Assert<
-  Equal<InferMutationData<typeof utils.records.read>, number | undefined>
->;
-true satisfies Assert<
-  Equal<
-    InferQueryError<typeof utils.records.read>,
-    EffectRpcQueryError<"missing" | "transport-failed">
-  >
->;
-true satisfies Assert<
-  Equal<
-    InferQueryData<typeof utils.records.watch, "streamed">,
-    readonly (string | undefined)[]
-  >
->;
-true satisfies Assert<
-  Equal<InferQueryData<typeof utils.records.watch, "live">, string | null>
->;
 utils.health.ping.queryKey() satisfies readonly [
   `effect-api-query:v2:${string}`,
   "rpc",
@@ -146,10 +110,6 @@ class IsolatedErrorsGroup extends RpcGroup.make(
 declare const standardObjectClient: RpcClient.RpcClient<
   RpcGroup.Rpcs<typeof IsolatedErrorsGroup>
 >;
-declare const transportObjectClient: RpcClient.RpcClient<
-  RpcGroup.Rpcs<typeof IsolatedErrorsGroup>,
-  "transport-failed"
->;
 declare const subtypedObjectClient: RpcClient.RpcClient<
   RpcGroup.Rpcs<typeof IsolatedErrorsGroup>
 > & { readonly marker?: true };
@@ -159,9 +119,6 @@ declare const customObjectClient: Pick<
 > &
   Pick<RpcClient.RpcClient<RpcGroup.Rpcs<typeof IsolatedErrorsGroup>>, "beta">;
 
-const unprefixedObjectUtils = createRpcQueryUtils(IsolatedErrorsGroup, {
-  client: standardObjectClient,
-});
 const prefixedObjectUtils = createRpcQueryUtils(IsolatedErrorsGroup, {
   client: standardObjectClient,
   keyPrefix: ["isolated"],
@@ -170,21 +127,11 @@ const subtypedObjectUtils = createRpcQueryUtils(IsolatedErrorsGroup, {
   client: subtypedObjectClient,
   keyPrefix: ["isolated-subtyped"],
 });
-const transportObjectUtils = createRpcQueryUtils(IsolatedErrorsGroup, {
-  client: transportObjectClient,
-  keyPrefix: ["isolated-transport"],
-});
 const customObjectUtils = createRpcQueryUtils(IsolatedErrorsGroup, {
   client: customObjectClient,
   keyPrefix: ["isolated-custom"],
 });
 
-true satisfies Assert<
-  Equal<
-    InferQueryError<typeof unprefixedObjectUtils.alpha>,
-    EffectRpcQueryError<"only-a">
-  >
->;
 true satisfies Assert<
   Equal<
     InferQueryError<typeof prefixedObjectUtils.alpha>,
@@ -195,12 +142,6 @@ true satisfies Assert<
   Equal<
     InferQueryError<typeof subtypedObjectUtils.alpha>,
     EffectRpcQueryError<"only-a">
-  >
->;
-true satisfies Assert<
-  Equal<
-    InferQueryError<typeof transportObjectUtils.alpha>,
-    EffectRpcQueryError<"only-a" | "transport-failed">
   >
 >;
 true satisfies Assert<

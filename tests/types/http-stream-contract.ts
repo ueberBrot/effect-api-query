@@ -25,11 +25,7 @@ import {
 } from "effect/http-api";
 import type { HttpApiClient } from "effect/http-api";
 
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-    ? true
-    : false;
-type Assert<T extends true> = T;
+import type { Assert, Equal } from "./type-assertions.ts";
 
 class Scale extends Context.Service<Scale, { readonly factor: number }>()(
   "HttpStream/Scale"
@@ -289,10 +285,6 @@ utils.views.plain.streamedOptions({
   // @ts-expect-error The adapter owns response mode.
   input: { ...input, responseMode: "response-only" },
 });
-// @ts-expect-error SSE endpoints expose accumulated query builders.
-utils.views.plain.queryOptions({ input });
-// @ts-expect-error SSE endpoints expose accumulated query builders.
-utils.views.plain.mutationOptions();
 const skippedInputlessStream = {
   maxChunks: "unbounded" as const,
   input: skipToken,

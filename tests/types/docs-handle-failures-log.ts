@@ -7,5 +7,3 @@ const logRpcError = (error: unknown) => {
     console.error(Cause.pretty(error.cause));
   }
 };
-
-void logRpcError;

@@ -32,4 +32,3 @@ rpc.watch.liveOptions({ input: { id: "a" }, coalesceMs: "25" });
 rpc.watch.liveOptions({ input: { id: "a" }, publicationBatchSize: 2 });
 // @ts-expect-error Accumulated streams do not discard intermediate events.
 rpc.watch.streamedOptions({ input: { id: "a" }, maxChunks: 5, coalesceMs: 25 });
-void value;

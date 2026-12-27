@@ -79,6 +79,3 @@ const showOwner = () => {
   });
   return createUser;
 };
-
-void switchTenant;
-void showOwner;

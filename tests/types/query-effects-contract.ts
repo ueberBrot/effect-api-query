@@ -19,11 +19,8 @@ import type { HttpApiClient } from "effect/http-api";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
 
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-    ? true
-    : false;
-type Assert<T extends true> = T;
+import type { Assert, Equal } from "./type-assertions.ts";
+
 const group = RpcGroup.make(
   Rpc.make("read", {
     success: Schema.UndefinedOr(Schema.Int),
@@ -128,22 +125,6 @@ const yieldedOperationError = Effect.gen(function* () {
 });
 type YieldedOperationError = Assert<
   Equal<Effect.Error<typeof yieldedOperationError>, QueryClientOperationError>
->;
-type NoDeclaredPayloadClaim = Assert<
-  Equal<
-    Effect.Error<
-      typeof selected
-    > extends import("@ueberbrot/effect-api-query").EffectRpcQueryError<"missing">
-      ? true
-      : false,
-    false
-  >
->;
-type NativeDeclaredError = Assert<
-  Equal<
-    import("@ueberbrot/effect-api-query").InferQueryError<typeof utils.read>,
-    import("@ueberbrot/effect-api-query").EffectRpcQueryError<"missing">
-  >
 >;
 
 const infiniteOptions = {

@@ -42,6 +42,3 @@ const canRetry = failure !== undefined && isRetryableFailure(failure);
 
 const describeFailure = (failure: UserFailure) =>
   `No user has ID ${failure.id}`;
-
-void describeFailure;
-void canRetry;

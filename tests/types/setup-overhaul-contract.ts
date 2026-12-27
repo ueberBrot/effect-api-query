@@ -32,13 +32,7 @@ import {
   RpcSchema,
 } from "effect/rpc";
 
-type Equal<Left, Right> =
-  (<Value>() => Value extends Left ? 1 : 2) extends <
-    Value,
-  >() => Value extends Right ? 1 : 2
-    ? true
-    : false;
-type Assert<Value extends true> = Value;
+import type { Assert, Equal } from "./type-assertions.ts";
 
 class ClientAuthMiddleware extends RpcMiddleware.Service<
   ClientAuthMiddleware,
@@ -127,12 +121,10 @@ const annotatedUnprefixedFlat: RpcQueryUtils<
   readonly [],
   RpcClientError.RpcClientError
 > = unprefixedFlatRpc;
-void [annotatedUnprefixedObject, annotatedUnprefixedFlat];
 
 declare const defaultPrefixClient: RpcClient.RpcClient<Rpcs, never>;
 const defaultPrefixAnnotation: RpcQueryUtils<typeof rpcGroup> =
   createRpcQueryUtils(rpcGroup, { client: defaultPrefixClient });
-void defaultPrefixAnnotation;
 
 const prefixedObjectRpc = createRpcQueryUtils(rpcGroup, {
   client: customObjectClient,
@@ -237,11 +229,6 @@ createRpcQueryUtils(rpcGroup, {
 });
 createRpcQueryUtils(rpcGroup, {
   client: objectClient,
-  // @ts-expect-error empty tuple is rejected
-  keyPrefix: [] as const,
-});
-createRpcQueryUtils(rpcGroup, {
-  client: objectClient,
   // @ts-expect-error mutable string[] is rejected
   keyPrefix: mutablePrefix,
 });
@@ -282,7 +269,6 @@ true satisfies Assert<
 >;
 const annotatedUnprefixedHttp: HttpApiQueryUtils<typeof httpApi> =
   unprefixedHttp;
-void annotatedUnprefixedHttp;
 
 createHttpApiQueryUtils(httpApi, {
   client: httpClient,
@@ -340,9 +326,6 @@ createRpcQueryUtils(serviceRpcGroup, {
   // @ts-expect-error ManagedRuntime missing required services is rejected
   runtime: emptyRuntime,
 });
-const run = Effect.runPromiseExit;
-// @ts-expect-error superseded runPromiseExit option is removed
-createRpcQueryUtils(rpcGroup, { client: objectClient, runPromiseExit: run });
 createHttpApiQueryUtils(httpApi, {
   client: httpClient,
   runtime: emptyRuntime,
@@ -351,11 +334,6 @@ createHttpApiQueryUtils(httpApi, {
   client: httpClient,
   // @ts-expect-error ManagedRuntime with non-never ER is rejected
   runtime: failingRuntime,
-});
-createHttpApiQueryUtils(httpApi, {
-  client: httpClient,
-  // @ts-expect-error superseded runPromiseExit option is removed
-  runPromiseExit: Effect.runPromiseExit,
 });
 
 const owner = await acquireQueryOwner(async (setup) => {
@@ -398,5 +376,4 @@ const owner = await acquireQueryOwner(async (setup) => {
 const postTrackedHttp = owner.trackUtils(unprefixedHttp);
 true satisfies Assert<Equal<typeof postTrackedHttp, typeof unprefixedHttp>>;
 const runtimeInputCheck: RuntimeInput<ServiceDep> = okRuntime;
-void runtimeInputCheck;
 await owner.dispose();

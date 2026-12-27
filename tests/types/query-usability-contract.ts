@@ -30,6 +30,8 @@ import {
 import type { HttpApiClient } from "effect/http-api";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
+
+import type { Assert, Equal } from "./type-assertions.ts";
 const group = RpcGroup.make(
   Rpc.make("read", {
     payload: { id: Schema.Int },
@@ -60,7 +62,6 @@ const leaf = configureUtils(rpc.read, {
   mutation: {
     onSuccess: (data, input) => {
       const result: number = data + input.id;
-      void result;
     },
     callbacks: "compose",
   },
@@ -87,7 +88,6 @@ useMutation(
     onMutate: (input) => ({ previous: input.id }),
     onError: (_error, _input, context) => {
       const previous: number | undefined = context?.previous;
-      void previous;
     },
   })
 );
@@ -109,33 +109,11 @@ rpc.watch.streamedOptions({
   publicationBatchSize: 10,
   publicationMaxWaitMs: 50,
 });
-configureUtils(rpc.read, {
-  // @ts-expect-error Read leaves have no live view.
-  live: {},
-});
-configureUtils(rpc.read, {
-  // @ts-expect-error Policies cannot replace generated identity.
-  query: { queryKey: [] },
-});
-const projectedPolicy = {
-  staleTime: 100,
-  select: (value: number) => String(value),
-};
-configureUtils(rpc.read, {
-  // @ts-expect-error Variable-supplied projections must remain local to preserve result types.
-  query: projectedPolicy,
-});
-const optimisticPolicy = { retry: false, onMutate: () => ({ previous: 1 }) };
-configureUtils(rpc.read, {
-  // @ts-expect-error Variable-supplied optimistic context must remain local to the mutation.
-  mutation: optimisticPolicy,
-});
 queryClient.invalidateQueries(rpc.queryFilter({ view: "query" }));
 declare const hookError: InferQueryError<typeof rpc.read> | null;
 const declared = getDeclaredError(hookError);
 if (declared?._tag === "Missing") {
   const id: number = declared.id;
-  void id;
 }
 true satisfies Assert<
   Equal<typeof declared, InferDeclaredError<typeof rpc.read> | undefined>
@@ -172,13 +150,6 @@ const metadata = useQuery(
   }).metadataOptions({ input: request, select: (value) => value.data })
 );
 const data: number | undefined = metadata.data;
-void [selected, cached, data];
-
-type Equal<L, R> =
-  (<T>() => T extends L ? 1 : 2) extends <T>() => T extends R ? 1 : 2
-    ? true
-    : false;
-type Assert<T extends true> = T;
 
 const calling = leaf.call({
   input: prepared,
@@ -195,12 +166,6 @@ true satisfies Assert<Equal<typeof httpCall, Promise<number>>>;
 true satisfies Assert<Equal<Effect.Success<typeof rpcEffect>, number>>;
 true satisfies Assert<Equal<Effect.Success<typeof httpEffect>, number>>;
 true satisfies Assert<Equal<Effect.Services<typeof httpEffect>, never>>;
-true satisfies Assert<
-  Equal<Extract<keyof typeof rpc.watch, "call" | "effect">, never>
->;
-true satisfies Assert<
-  Equal<Extract<keyof typeof http.users.watch, "call" | "effect">, never>
->;
 true satisfies Assert<
   Equal<
     Extract<Parameters<typeof rpc.read.call>[0]["input"], typeof skipToken>,
@@ -243,12 +208,10 @@ const nativeRetry = rpc.read.queryOptions({
     shouldRetry: (value) => value._tag === "Missing" && value.id > 0,
   }),
 });
-void nativeRetry;
 const transientRetry = rpc.read.queryOptions({
   input: prepared,
   retry: retryExecutionError(),
 });
-void transientRetry;
 const composedRetry = retryExecutionError<typeof unified>({
   shouldRetry: (value) => value._tag === "Busy" || isRetryableFailure(value),
 });

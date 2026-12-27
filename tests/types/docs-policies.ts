@@ -166,5 +166,3 @@ const cachedUser = queryClient.getQueryData(selectedOptions.queryKey);
 type CreateUserInput = InferInput<typeof rpc.users.create>;
 type CreatedUser = InferMutationData<typeof rpc.users.create>;
 type CreateUserError = InferMutationError<typeof rpc.users.create>;
-void diagnostics;
-void [createAndRefresh, app];

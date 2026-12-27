@@ -29,5 +29,3 @@ function recordOptions(client: HttpApiClient.ForApi<typeof recordsApi>) {
     latest: http.records.watch.liveOptions(),
   };
 }
-
-void recordOptions;

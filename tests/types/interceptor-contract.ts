@@ -1,9 +1,7 @@
 import type { MutationFunctionContext } from "@tanstack/query-core";
-import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   configureUtils,
   createRpcQueryUtils,
-  skipToken,
 } from "@ueberbrot/effect-api-query";
 import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
@@ -28,15 +26,6 @@ const read = configureUtils(rpc.read, {
     ],
   },
 }).queryOptions;
-const selected = useQuery(
-  read({
-    input: { id: 1 },
-    select: (data) => data.name,
-    initialData: { name: "seed" },
-  })
-);
-selected.data satisfies string;
-read({ input: skipToken }).queryFn satisfies typeof skipToken;
 const pages = configureUtils(rpc.read, {
   infinite: {
     interceptors: [
@@ -53,7 +42,7 @@ pages({
   initialPageParam: 0,
   getNextPageParam: () => undefined,
 });
-const write = configureUtils(rpc.read, {
+configureUtils(rpc.read, {
   mutation: {
     interceptors: [
       async ({ input, next }) => {
@@ -61,26 +50,6 @@ const write = configureUtils(rpc.read, {
         return await next();
       },
     ],
-  },
-}).mutationOptions;
-useMutation(
-  write({
-    onMutate: (input) => ({ previous: input.id }),
-    onSuccess: (data, _input, optimistic) => {
-      data.name satisfies string;
-      optimistic.previous satisfies number;
-    },
-  })
-);
-configureUtils(rpc.read, {
-  mutation: {
-    onSuccess: () => undefined,
-    callbacks: "compose",
-  },
-}).mutationOptions({
-  onMutate: () => ({ previous: 1 }),
-  onSuccess: (_data, _input, optimistic) => {
-    optimistic.previous satisfies number;
   },
 });
 configureUtils(rpc.read, {

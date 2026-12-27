@@ -132,8 +132,3 @@ const httpReadOptions = (client: HttpApiClient.ForApi<typeof readApi>) => {
   });
   return read.queryOptions();
 };
-
-void queryClient;
-void retryLater;
-void protocol;
-void [http, rpcLayer];
