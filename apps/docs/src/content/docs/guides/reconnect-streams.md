@@ -44,7 +44,7 @@ Keep resume state in `connect`. Changing the cursor passed to a generated builde
 
 ## Resume a cached feed
 
-To cache the feed itself, keep one `streamedOptions` and choose its cursor on each connection. The query keeps the key of the first options. Its `queryFn` runs the generated function of the options for the last cached element.
+To cache the feed itself, keep one `streamedOptions` and choose its cursor on each connection. In this example, the streaming RPC `chat.watch` takes `{ room, after }` and sends messages with an increasing integer `id`. The query keeps the key of the first options. Its `queryFn` runs the generated function of the options for the last cached element.
 
 ```tsx
 function useChat(room: string) {

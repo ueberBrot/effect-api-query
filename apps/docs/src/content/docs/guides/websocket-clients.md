@@ -36,16 +36,17 @@ The server uses `RpcServer.toHttpEffectWebsocket` with the same RPC group and se
 
 The protocol opens a new connection by itself. Requests that were open when the connection broke fail with an `RpcClientError`, and TanStack Query decides whether to start them again. `retryExecutionError()` retries this error up to three times.
 
-TanStack Query counts these retries over the whole life of a stream, also after new values arrive. With the default limit, the fourth lost connection stops the stream with an error. An outage that is longer than the three retries stops it too. For a stream that must stay open, remove the limit. Here `values.watch` stands for a streaming RPC of your contract, and `input` for its payload:
+TanStack Query counts these retries over the whole life of a stream, also after new values arrive. With the default limit, the fourth lost connection stops the stream with an error. An outage that is longer than the three retries stops it too. For a stream that must stay open, remove the limit. Here `values.watch` stands for a streaming RPC of your contract, and `input` for its payload. Import `retryExecutionError` from `@ueberbrot/effect-api-query`.
 
 ```ts
 const live = rpc.values.watch.liveOptions({
   input,
   retry: retryExecutionError({ maxRetries: Number.POSITIVE_INFINITY }),
+  retryDelay: 1000,
 });
 ```
 
-A retry starts a new stream. Values that the server sent in between are lost. To resume after the last accepted event, see [reconnect streams](/effect-api-query/guides/reconnect-streams/).
+Without `retryDelay`, the delay doubles after each lost connection, up to 30 seconds, and new values do not reset it. A retry starts a new stream. Values that the server sent in between are lost. To resume after the last accepted event, see [reconnect streams](/effect-api-query/guides/reconnect-streams/).
 
 ## Read and capture stream data
 

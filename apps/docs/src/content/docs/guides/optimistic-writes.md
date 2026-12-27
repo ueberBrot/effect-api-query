@@ -65,7 +65,7 @@ const renameUser = (id: number) => {
 };
 ```
 
-If the request fails, `onError` restores the saved values. `onSettled` refetches the users branch. Both run only for the last pending rename, because a restore or refetch between two writes would show an old name again. If several overlapping renames fail, a failed name can stay until the refetch finishes.
+If the request fails, `onError` restores the saved values. `onSettled` refetches the users branch. Both run only for the last pending rename, because a restore or refetch between two writes would show an old name again. If one of several overlapping renames fails, its name can stay until the last one settles and the refetch finishes.
 
 A configured `invalidates` refetches after every success, so leave it off for this mutation. For infinite pages, or to create and delete users, use the workflow below.
 

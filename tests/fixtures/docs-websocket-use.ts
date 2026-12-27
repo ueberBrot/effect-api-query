@@ -35,6 +35,7 @@ export const readSocketSnapshot = async (url: string) => {
   const live = rpc.values.watch.liveOptions({
     input,
     retry: retryExecutionError({ maxRetries: Number.POSITIVE_INFINITY }),
+    retryDelay: 1000,
   });
 
   const latest = await fetchStreamSnapshot(queryClient, live, {
