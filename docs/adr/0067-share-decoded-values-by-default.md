@@ -8,7 +8,7 @@ Query Core shares only plain objects and arrays. Effect contracts decode to `Dat
 
 ## Decision
 
-Query Core still decides when to share. Generated query, infinite, live, and metadata options carry a `structuralSharing` function that also compares decoded values. Accumulated streams keep native sharing, because their elements are already kept. A live query that starts again clears its data first, so it compares only values of one run.
+Query Core still decides when to share. Generated query, infinite, live, and metadata options carry a `structuralSharing` function that also compares decoded values. Accumulated streams keep native sharing, because their elements are already kept. A live query keeps its last value when it starts again, so it also compares values across runs.
 
 The comparison keeps an old value only when it can see all of its state. It does not use `Equal.equals` as the general rule: Effect 4.2 reports two different `URLSearchParams`, `Headers`, or promises as equal, ignores `Map` order, the name of a time zone, and the scale of a `BigDecimal`, and treats `0` and `-0` as equal. Values that the comparison does not know are always replaced. This includes `Redacted`, which hides its content, `HashMap` and `HashSet`, which hold internal nodes, and subclasses of built-in classes, which can add state. A semguard rule keeps `Equal.equals` out of the other cache modules.
 
