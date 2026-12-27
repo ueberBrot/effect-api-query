@@ -11,8 +11,6 @@ import type { RuntimeInvalidation } from "./mutation-invalidation";
 /* oxlint-disable anti-slop/no-unsafe-dictionary-type, anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns */
 export type RuntimeOptions = Record<string, unknown>;
 
-export type RuntimeQueryFunction = QueryFunction;
-
 export type RuntimeMutationFunction = (
   input: unknown,
   context?: MutationFunctionContext
@@ -20,7 +18,7 @@ export type RuntimeMutationFunction = (
 
 export type RuntimeQueryBuilder = (
   options?: RuntimeOptions
-) => RuntimeOptions & { readonly queryFn: RuntimeQueryFunction | SkipToken };
+) => RuntimeOptions & { readonly queryFn: QueryFunction | SkipToken };
 
 export type RuntimeExecution = () => Promise<unknown>;
 

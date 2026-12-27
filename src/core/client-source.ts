@@ -130,26 +130,6 @@ const readySource = (
   };
 };
 
-const perBuild = <Invoker>(
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  prepare: (client: unknown) => Invoker
-) => {
-  const invokers = new WeakMap<BuiltClient, Invoker>();
-
-  return (built: BuiltClient): Invoker => {
-    const cached = invokers.get(built);
-
-    if (cached !== undefined) {
-      return cached;
-    }
-
-    const invoker = prepare(built.client);
-    invokers.set(built, invoker);
-
-    return invoker;
-  };
-};
-
 const disposeDeadlineMs = (options: DisposeOptions | undefined) => {
   const timeoutMs = options?.timeoutMs ?? Number.POSITIVE_INFINITY;
 
@@ -336,32 +316,24 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
   );
 
   return {
-    bindEffect: (prepare) => {
-      const invokerFor = perBuild(prepare);
-
-      return (...args) =>
+    bindEffect:
+      (prepare) =>
+      (...args) =>
         acquire.pipe(
-          Effect.flatMap((built) =>
-            invokerFor(built)(...args).pipe(
-              Effect.provideContext(built.context)
-            )
+          Effect.flatMap(({ client, context }) =>
+            prepare(client)(...args).pipe(Effect.provideContext(context))
           )
-        );
-    },
-    bindStream: (prepare) => {
-      const invokerFor = perBuild(prepare);
-
-      return (...args) =>
+        ),
+    bindStream:
+      (prepare) =>
+      (...args) =>
         Stream.unwrap(
           acquire.pipe(
-            Effect.map((built) =>
-              invokerFor(built)(...args).pipe(
-                Stream.provideContext(built.context)
-              )
+            Effect.map(({ client, context }) =>
+              prepare(client)(...args).pipe(Stream.provideContext(context))
             )
           )
-        );
-    },
+        ),
     leafRunners: classifyRunners(interruptOnDispose, awaitOnDispose, mutation),
     dispose: async (options) => {
       const deadlineMs = disposeDeadlineMs(options);

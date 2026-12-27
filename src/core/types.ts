@@ -741,11 +741,9 @@ export type ContainsRedacted<A, Seen = never> = 0 extends 1 & A
   : A extends object
     ? A extends Redacted.Redacted<unknown>
       ? true
-      : [Seen] extends [never]
-        ? HoldsRedacted<A, A>
-        : true extends HasSeenType<A, Seen>
-          ? false
-          : HoldsRedacted<A, Seen | A>
+      : true extends HasSeenType<A, Seen>
+        ? false
+        : HoldsRedacted<A, Seen | A>
     : false;
 
 export type HoldsRedacted<A, Seen> = A extends Collection &

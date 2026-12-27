@@ -2,18 +2,8 @@ import { hashKey } from "@tanstack/query-core";
 import type { QueryKey } from "@tanstack/query-core";
 import * as EffectArray from "effect/Array";
 import * as Order from "effect/Order";
-import * as Predicate from "effect/Predicate";
 
 import { generatedViewKeyLimit } from "./key-layout";
-
-type PrimitiveSegment = string | number | boolean;
-
-const isPrimitiveSegment = (
-  value: QueryKey[number]
-): value is PrimitiveSegment =>
-  Predicate.isString(value) ||
-  Predicate.isBoolean(value) ||
-  (Predicate.isNumber(value) && Number.isFinite(value));
 
 export const hasFixedQueryPrefix = (
   key: QueryKey,
@@ -32,6 +22,7 @@ export const hasFixedQueryPrefix = (
   return true;
 };
 
+/** Stops at the first segment that differs, so it never hashes the rest of an unrelated key. */
 export const compileQueryPrefix = (prefix: QueryKey) => {
   const maxLength = generatedViewKeyLimit(prefix);
 
@@ -40,133 +31,41 @@ export const compileQueryPrefix = (prefix: QueryKey) => {
       key.length <= maxLength && hasFixedQueryPrefix(key, prefix);
   }
 
-  const hash = hashKey(prefix);
-  const { length } = prefix;
-  const lastIndex = length - 1;
-  const last = prefix[lastIndex];
-  const first = length > 1 ? prefix[0] : undefined;
-  const checkLast = isPrimitiveSegment(last);
-  const checkFirst = isPrimitiveSegment(first);
+  const hashes = prefix.map((segment) => hashKey([segment]));
 
-  return (key: QueryKey): boolean => {
-    if (key.length < length) {
-      return false;
-    }
-
-    const keyLast = key[lastIndex];
-
-    if (checkLast && isPrimitiveSegment(keyLast) && keyLast !== last) {
-      return false;
-    }
-
-    const [keyFirst] = key;
-
-    return (
-      (!checkFirst || !isPrimitiveSegment(keyFirst) || keyFirst === first) &&
-      hashKey(key.slice(0, length)) === hash
-    );
-  };
+  return (key: QueryKey): boolean =>
+    key.length >= hashes.length &&
+    hashes.every((hash, index) => hashKey([key[index]]) === hash);
 };
-
-const collectSegment = (
-  segments: Set<PrimitiveSegment> | undefined,
-  segment: QueryKey[number]
-): Set<PrimitiveSegment> | undefined =>
-  segments !== undefined && isPrimitiveSegment(segment)
-    ? segments.add(segment)
-    : undefined;
-
-const canMatchSegment = (
-  segments: ReadonlySet<PrimitiveSegment> | undefined,
-  segment: QueryKey[number]
-): boolean =>
-  segments === undefined ||
-  !isPrimitiveSegment(segment) ||
-  segments.has(segment);
 
 export interface QueryPrefixIndexOptions {
   readonly duplicateError?: () => Error;
 }
 
-interface IndexedPrefix<Value> {
-  readonly prefix: QueryKey;
-  readonly value: Value;
-  readonly maxLength: number;
-}
-
 const indexHashedPrefixes = <Value>(
-  entries: readonly IndexedPrefix<Value>[],
+  entries: readonly (readonly [QueryKey, Value])[],
   options: QueryPrefixIndexOptions
 ) => {
-  interface Bucket {
-    readonly length: number;
-    readonly values: Map<string, IndexedPrefix<Value>>;
-    first: Set<PrimitiveSegment> | undefined;
-    last: Set<PrimitiveSegment> | undefined;
-  }
-
-  const byLength = new Map<number, Bucket>();
-  let minLength = Number.POSITIVE_INFINITY;
+  const byHash = new Map<string, readonly [QueryKey, Value]>();
 
   for (const entry of entries) {
-    const { prefix } = entry;
-    const { length } = prefix;
-    let bucket = byLength.get(length);
+    const hash = hashKey(entry[0]);
 
-    if (bucket === undefined) {
-      bucket = {
-        length,
-        values: new Map(),
-        first: length > 1 ? new Set() : undefined,
-        last: length > 0 ? new Set() : undefined,
-      };
-      byLength.set(length, bucket);
-      minLength = Math.min(minLength, length);
-    }
-
-    const hash = hashKey(prefix);
-
-    if (options.duplicateError !== undefined && bucket.values.has(hash)) {
+    if (options.duplicateError !== undefined && byHash.has(hash)) {
       throw options.duplicateError();
     }
 
-    bucket.values.set(hash, entry);
-    bucket.first = collectSegment(bucket.first, prefix[0]);
-    bucket.last = collectSegment(bucket.last, prefix[length - 1]);
+    byHash.set(hash, entry);
   }
 
   const longestFirst = EffectArray.sortWith(
-    byLength.values(),
-    (bucket) => bucket.length,
+    byHash.values(),
+    ([prefix]) => prefix.length,
     Order.flip(Order.Number)
-  );
+  ).map(([prefix, value]) => ({ value, matches: compileQueryPrefix(prefix) }));
 
-  return (key: QueryKey): Value | undefined => {
-    if (key.length < minLength) {
-      return undefined;
-    }
-
-    for (const { length, values, first, last } of longestFirst) {
-      if (
-        key.length >= length &&
-        canMatchSegment(last, key[length - 1]) &&
-        canMatchSegment(first, key[0])
-      ) {
-        const entry = values.get(hashKey(key.slice(0, length)));
-
-        if (
-          entry &&
-          (!Number.isFinite(entry.maxLength) ||
-            (key.length <= entry.maxLength &&
-              hasFixedQueryPrefix(key, entry.prefix)))
-        ) {
-          return entry.value;
-        }
-      }
-    }
-
-    return undefined;
-  };
+  return (key: QueryKey): Value | undefined =>
+    longestFirst.find(({ matches }) => matches(key))?.value;
 };
 
 interface PrefixNode<Value> {
@@ -185,7 +84,7 @@ export const indexQueryPrefixes = <Value>(
   }));
 
   if (prefixes.some(({ maxLength }) => !Number.isFinite(maxLength))) {
-    return indexHashedPrefixes(prefixes, options);
+    return indexHashedPrefixes(entries, options);
   }
 
   const root: PrefixNode<Value> = {};

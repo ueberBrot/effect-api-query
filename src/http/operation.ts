@@ -20,7 +20,7 @@ import { httpContractEndpoints } from "./contract";
 import { EffectHttpApiQueryEmptyStreamError } from "./empty-stream-error";
 import { EffectHttpApiQueryError } from "./errors";
 import type { HttpApiEndpointIdentity, HttpApiOperation } from "./errors";
-import { createHttpRequest } from "./request";
+import { createHttpRequest, requestParts } from "./request";
 import type { HttpRequestDescription } from "./request";
 import { createHttpStreamSource, endpointStream } from "./streamed-query";
 import type { HttpSseDecoderOptions } from "./types";
@@ -107,26 +107,16 @@ const httpOperationErrors = (identity: HttpApiEndpointIdentity) => ({
   emptyStream: () => new EffectHttpApiQueryEmptyStreamError(identity),
 });
 
-const endpointTarget = (
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  client: unknown,
-  topLevel: boolean,
-  groupId: string
-  // oxlint-disable-next-line anti-slop/no-unknown-returns
-): unknown => {
-  if (topLevel) {
-    return client;
-  }
-
-  return Predicate.hasProperty(client, groupId) ? client[groupId] : undefined;
-};
-
 const endpointMethod = (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
   client: unknown,
   { identity, topLevel }: HttpEndpointDescription
 ) => {
-  const target = endpointTarget(client, topLevel, identity.groupId);
+  const group = Predicate.hasProperty(client, identity.groupId)
+    ? client[identity.groupId]
+    : undefined;
+
+  const target = topLevel ? client : group;
 
   const method = Predicate.hasProperty(target, identity.endpoint)
     ? target[identity.endpoint]
@@ -151,7 +141,7 @@ const endpointCall = (
   client: unknown,
   description: HttpEndpointDescription
 ) => {
-  const { identity, request } = description;
+  const { identity } = description;
   let resolved: ReturnType<typeof endpointMethod> | undefined;
 
   return (
@@ -167,7 +157,7 @@ const endpointCall = (
       ...(sseOptions === undefined ? undefined : { sseOptions }),
       ...(Predicate.isObject(requestInput)
         ? Object.fromEntries(
-            request.parts.flatMap((part) =>
+            requestParts.flatMap((part) =>
               part in requestInput ? [[part, requestInput[part]]] : []
             )
           )

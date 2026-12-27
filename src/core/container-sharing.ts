@@ -111,13 +111,7 @@ const sharePlainObject = (
   let sameAsIncoming = true;
   let values: Record<string, unknown> | undefined;
 
-  for (let index = 0; index < keys.length; index += 1) {
-    const key = keys[index];
-
-    if (key === undefined) {
-      continue;
-    }
-
+  for (const key of keys) {
     const hasPrevious = Object.hasOwn(previous, key);
     const prev = hasPrevious ? previous[key] : undefined;
     const next = incoming[key];
@@ -139,7 +133,7 @@ const sharePlainObject = (
 
         const source = sameAsPrevious ? previous : incoming;
 
-        for (const priorKey of keys.slice(0, index)) {
+        for (const priorKey of keys.slice(0, keys.indexOf(key))) {
           setOwnDataProperty(values, priorKey, source[priorKey]);
         }
 

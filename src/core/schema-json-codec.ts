@@ -5,6 +5,7 @@ import * as SchemaAST from "effect/SchemaAST";
 
 import { HydrationCodecError } from "./hydration";
 import type { QueryView } from "./inference";
+import { isRedacted, representationId } from "./schema-key";
 
 export const unencodableSchema = (path: string, view: QueryView) =>
   new HydrationCodecError("UnencodableSchema", {
@@ -12,18 +13,6 @@ export const unencodableSchema = (path: string, view: QueryView) =>
     view,
     message: `Schema for "${path}" (${view}) is not JSON-encodable; provide a custom codec override or disable it with false`,
   });
-
-const representationId = (ast: SchemaAST.AST): string => {
-  const representation = ast.annotations?.["representation"];
-
-  return Predicate.hasProperty(representation, "id") &&
-    Predicate.isString(representation.id)
-    ? representation.id
-    : "";
-};
-
-const isRedacted = (ast: SchemaAST.AST): boolean =>
-  representationId(ast) === "effect/schema/Redacted";
 
 /** Effect links a crypto key to `Unknown` with a transformation that always fails. */
 const isUnencodedCryptoKey = (ast: SchemaAST.AST): boolean =>

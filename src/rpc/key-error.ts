@@ -25,7 +25,7 @@ export class EffectRpcQueryKeyError extends Error {
     message: string,
     cause?: unknown
   ) {
-    super(message, cause === undefined ? undefined : { cause });
+    super(message);
     this.name = "EffectRpcQueryKeyError";
     this.code = code;
     this.rpcTag = rpcTag;

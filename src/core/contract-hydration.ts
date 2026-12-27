@@ -1,4 +1,4 @@
-import type * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
 import * as Predicate from "effect/Predicate";
 import type * as Rpc from "effect/rpc/Rpc";
@@ -787,14 +787,6 @@ const buildHttpContractRegistry = (
       }),
   });
 
-const isHttpApi = (
-  value: RpcGroup.Any | HttpApi.Constraint
-): value is HttpApi.Top =>
-  Predicate.hasProperty(value, "groups") &&
-  Predicate.isObject(value.groups) &&
-  Predicate.hasProperty(value, "identifier") &&
-  Predicate.isString(value.identifier);
-
 /** Derives a hydration codec registry directly from an Effect `RpcGroup` contract. */
 export function createContractHydrationRegistry<Group extends RpcGroup.Any>(
   contract: Group,
@@ -857,7 +849,7 @@ export function createContractHydrationRegistry(
     return buildRpcContractRegistry(contract, options);
   }
 
-  if (isHttpApi(contract)) {
+  if (HttpApi.isHttpApi(contract)) {
     return buildHttpContractRegistry(contract, options);
   }
 

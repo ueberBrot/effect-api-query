@@ -307,71 +307,49 @@ export type RetentionPathKeys<Paths> = {
     : never;
 }[keyof Paths & string];
 
-export type ActiveRetentionPaths<Paths> =
-  RetentionPathKeys<Paths> extends infer Matching extends string
-    ? Matching | ParentPrefixes<Matching>
-    : never;
+export type RetainedTree<Node> = {
+  readonly [Key in keyof Node]: Key extends "streamedOptions"
+    ? WithDefaultRetention<Node[Key]>
+    : Key extends "streamedKey"
+      ? WithDefaultKeyRetention<Node[Key]>
+      : Key extends "queryFilter"
+        ? WithDefaultFilterRetention<Node[Key]>
+        : Node[Key] extends
+              | { readonly queryOptions: unknown }
+              | { readonly mutationOptions: unknown }
+          ? Node[Key]
+          : Node[Key] extends UtilityNode
+            ? RetainedTree<Node[Key]>
+            : Node[Key];
+};
 
-export type ApplyRetentionTree<
+export type RetainedPaths<
   Node,
-  Paths,
-  Inherited extends boolean,
+  Retained extends string,
   Prefix extends string = "",
-  ActivePaths extends string = ActiveRetentionPaths<Paths>,
+  Active extends string = Retained | ParentPrefixes<Retained>,
 > = {
   readonly [Key in keyof Node]: Key extends string
-    ? Key extends "streamedOptions"
-      ? Inherited extends true
-        ? WithDefaultRetention<Node[Key]>
+    ? JoinPath<Prefix, Key> extends Active
+      ? Node[Key] extends UtilityNode
+        ? JoinPath<Prefix, Key> extends Retained
+          ? RetainedTree<Node[Key]>
+          : RetainedPaths<Node[Key], Retained, JoinPath<Prefix, Key>, Active>
         : Node[Key]
-      : Key extends "streamedKey"
-        ? Inherited extends true
-          ? WithDefaultKeyRetention<Node[Key]>
-          : Node[Key]
-        : Key extends "queryFilter"
-          ? Inherited extends true
-            ? WithDefaultFilterRetention<Node[Key]>
-            : Node[Key]
-          : Inherited extends true
-            ? Node[Key] extends
-                | { readonly queryOptions: unknown }
-                | { readonly mutationOptions: unknown }
-              ? Node[Key]
-              : Node[Key] extends UtilityNode
-                ? ApplyRetentionTree<
-                    Node[Key],
-                    Paths,
-                    true,
-                    JoinPath<Prefix, Key>,
-                    ActivePaths
-                  >
-                : Node[Key]
-            : JoinPath<Prefix, Key> extends ActivePaths
-              ? Node[Key] extends UtilityNode
-                ? ApplyRetentionTree<
-                    Node[Key],
-                    Paths,
-                    JoinPath<Prefix, Key> extends keyof Paths
-                      ? HasRetention<Paths[JoinPath<Prefix, Key>]>
-                      : false,
-                    JoinPath<Prefix, Key>,
-                    ActivePaths
-                  >
-                : Node[Key]
-              : Node[Key]
+      : Node[Key]
     : Node[Key];
 };
 
 /** Preserves leaf builders and makes configured stream retention optional at call sites. */
 export type ConfiguredUtils<Node, Configuration> =
   HasRetention<Configuration> extends true
-    ? ApplyRetentionTree<Node, ConfigPaths<Configuration>, true, "", never>
-    : ConfigPaths<Configuration> extends infer Paths
-      ? ActiveRetentionPaths<Paths> extends infer Active extends string
-        ? [Active] extends [never]
-          ? Node
-          : ApplyRetentionTree<Node, Paths, false, "", Active>
-        : Node
+    ? RetainedTree<Node>
+    : RetentionPathKeys<
+          ConfigPaths<Configuration>
+        > extends infer Retained extends string
+      ? [Retained] extends [never]
+        ? Node
+        : RetainedPaths<Node, Retained>
       : Node;
 
 export type RuntimePolicyMap = Partial<
@@ -380,17 +358,11 @@ export type RuntimePolicyMap = Partial<
   readonly paths?: Readonly<Record<string, RuntimePolicyMap | undefined>>;
 };
 
-const snapshotPolicy = (
-  view: ConfigurationView,
-  policy: RuntimeOptions
-): RuntimeOptions => {
+const snapshotPolicy = (policy: RuntimeOptions): RuntimeOptions => {
   const snapshot = { ...policy };
   const { sseOptions } = snapshot;
 
-  if (
-    (view === "live" || view === "streamed") &&
-    Predicate.isObject(sseOptions)
-  ) {
+  if (Predicate.isObject(sseOptions)) {
     const { maxEventSize, dispatchEmptyNamedEvents } = sseOptions;
     snapshot["sseOptions"] = Object.freeze({
       maxEventSize,
@@ -463,7 +435,7 @@ const snapshotView = (
   view: ConfigurationView,
   entry: RuntimeOptions
 ): RuntimeViewConfiguration | undefined => {
-  if (!Predicate.isObject(entry) || Array.isArray(entry)) {
+  if (!Predicate.isObject(entry)) {
     throw new TypeError(`${view} configuration must be an object`);
   }
 
@@ -501,7 +473,7 @@ const snapshotView = (
   }
 
   return Object.freeze({
-    policy: hasPolicy ? snapshotPolicy(view, policy) : undefined,
+    policy: hasPolicy ? snapshotPolicy(policy) : undefined,
     interceptors: hasInterceptors
       ? Object.freeze([...interceptors])
       : undefined,
@@ -515,7 +487,7 @@ const snapshotConfiguration = (
   configuration: RuntimePolicyMap,
   allowPaths: boolean
 ): RuntimeConfiguration | undefined => {
-  if (!Predicate.isObject(configuration) || Array.isArray(configuration)) {
+  if (!Predicate.isObject(configuration)) {
     throw new TypeError("Utility configuration must be an object");
   }
 
@@ -550,7 +522,7 @@ const snapshotConfiguration = (
 const snapshotPaths = (
   paths: RuntimePolicyMap["paths"] = {}
 ): ReadonlyMap<string, RuntimeConfiguration | undefined> => {
-  if (!Predicate.isObject(paths) || Array.isArray(paths)) {
+  if (!Predicate.isObject(paths)) {
     throw new TypeError("Utility paths must be an object");
   }
 

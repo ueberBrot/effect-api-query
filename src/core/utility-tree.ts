@@ -265,10 +265,7 @@ const createInfiniteBuilders = (
 ) => {
   const infiniteOperationKey = viewKey(operationKey, "infinite");
 
-  const infiniteKey =
-    owner === undefined
-      ? () => infiniteOperationKey
-      : createKeyBuilder(owner, infiniteOperationKey);
+  const infiniteKey = createKeyBuilder(owner, infiniteOperationKey);
 
   const infiniteOptions: RuntimeQueryBuilder = (argument) => {
     const { input, options, requestOptions } = prepareQueryOptions(

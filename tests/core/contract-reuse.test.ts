@@ -162,14 +162,6 @@ it.effect("reuses completed encoder-required RPC analysis", () =>
       },
     });
     const declaration = Rpc.make("read", { payload, success: Schema.String });
-    let payloadReads = 0;
-    Object.defineProperty(declaration, "payloadSchema", {
-      get() {
-        payloadReads += 1;
-
-        return payload;
-      },
-    });
     const group = RpcGroup.make(declaration);
 
     const otherGroup = RpcGroup.make(
@@ -187,9 +179,7 @@ it.effect("reuses completed encoder-required RPC analysis", () =>
     });
 
     const firstInspections = inspections;
-    const firstPayloadReads = payloadReads;
     expect(firstInspections).toBeGreaterThan(0);
-    expect(firstPayloadReads).toBeGreaterThan(0);
 
     const second = createRpcQueryUtils(group, {
       client,
@@ -197,7 +187,6 @@ it.effect("reuses completed encoder-required RPC analysis", () =>
       keyEncoders: { read: () => "second-identity" },
     });
 
-    expect(payloadReads).toBe(firstPayloadReads);
     createRpcQueryUtils(otherGroup, {
       client,
       keyPrefix: ["other"],

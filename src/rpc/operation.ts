@@ -36,9 +36,7 @@ type RpcInvoker<Result> = (
   options: unknown
 ) => Result;
 
-const rpcInputs = new WeakMap<RpcRequest, InputCodec>();
-
-const compileRpcInput = ({
+const createRpcInput = ({
   payloadSchema,
   _tag: rpcTag,
 }: RpcRequest): InputCodec => ({
@@ -70,22 +68,6 @@ const compileRpcInput = ({
           cause
         ),
 });
-
-const createRpcInput = (definition: RpcRequest): InputCodec | undefined => {
-  const cached = rpcInputs.get(definition);
-
-  if (cached !== undefined || SchemaAST.isVoid(definition.payloadSchema.ast)) {
-    return cached;
-  }
-
-  const input = compileRpcInput(definition);
-
-  if (input.cacheable) {
-    rpcInputs.set(definition, input);
-  }
-
-  return input;
-};
 
 const takeRpcOptions = (options: RuntimeOptions) => {
   const { rpcOptions } = options;
@@ -151,7 +133,9 @@ const describeRpc = (
   const identity = {
     id: rpcTag,
     path,
-    input: createRpcInput(definition),
+    input: SchemaAST.isVoid(definition.payloadSchema.ast)
+      ? undefined
+      : createRpcInput(definition),
     errors: rpcOperationErrors(rpcTag),
     takeOptions: takeRpcOptions,
   };
