@@ -132,7 +132,7 @@ See [client lifecycle](/effect-api-query/concepts/client-lifecycle/) before addi
 
 ## Per-user caches and owner swaps
 
-A module-level QueryClient keeps data until you clear it. If the data depends on the signed-in user, clear the cache when the user changes, or include a safe user identifier in `keyPrefix`.
+A module-level QueryClient keeps its data when the user changes. If the client reads the token before each request, [reset the queries](/effect-api-query/getting-started/http-quick-start/#change-the-signed-in-user). Otherwise, [switch to a new tree](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree).
 
 If each user needs an independent QueryClient, client, and resources, use the optional `acquireQueryOwner` helper from `@ueberbrot/effect-api-query/advanced`. The React subpath provides a typed context for the owner.
 

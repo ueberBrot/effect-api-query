@@ -165,7 +165,10 @@ const verifiedPages = [
       "tests/types/docs-handle-failures-log",
     ],
   ],
-  ["guides/refresh-from-events", ["tests/types/docs-user-events"]],
+  [
+    "guides/refresh-from-events",
+    ["tests/types/docs-refresh-from-events", "tests/types/docs-user-events"],
+  ],
   [
     "guides/websocket-clients",
     [

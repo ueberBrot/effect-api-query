@@ -5,6 +5,35 @@ description: Map domain delivery and Effect Reactivity to scoped native Query in
 
 Map each delivered domain event to the reads it affects. If RPC and HTTP expose the same domain, map both because they use distinct cache roots.
 
+## Mark reads stale on each event
+
+This is enough when an event only means that some reads are out of date. It uses `queryClient` and `rpc` from the [RPC quick start](/effect-api-query/getting-started/quick-start/).
+
+```ts
+import { Effect, Stream } from "effect";
+
+import { queryClient, rpc } from "./api.ts";
+
+const refreshUsers = <A, E, R>(events: Stream.Stream<A, E, R>) =>
+  Stream.runForEach(events, () =>
+    Effect.sync(() => {
+      void queryClient.invalidateQueries(
+        rpc.users.queryFilter({ view: "query" })
+      );
+    })
+  );
+```
+
+Pass any Effect Stream of events and run the returned Effect in the app runtime. Interrupt it to stop listening. Each event refetches the ordinary user reads that are on screen and marks the others stale. The next event does not wait for those refetches.
+
+To refresh less, use a leaf filter such as `rpc.users.get.queryFilter({ view: "query", input: { id: event.id } })`. It matches one complete input, so this one refreshes only the default locale. See [cache filters](/effect-api-query/guides/cache-filters/) to match every locale of one user. The `query` view leaves out infinite queries. Add a filter for each infinite query that an event affects.
+
+Events sent while the connection is down are lost, so invalidate once after you reconnect. An event during an optimistic write can also refetch the old server value and briefly replace the optimistic one. Invalidate again when the write settles, or use the consumer below.
+
+## Hold back, order, or replay events
+
+Use a consumer when refreshes must wait for optimistic writes, when several events should share one refresh, or when the server can replay missed events. The rest of this page describes one.
+
 Adapt the [user-event consumer](https://github.com/ueberBrot/effect-api-query/blob/main/tests/fixtures/user-events.ts) beside your client and write modules. Supply the captured owner, an Effect Reactivity service, and a decoded network stream.
 
 ## Map events to reads
@@ -23,7 +52,7 @@ Put safe tenant, user, session, and permission-generation values into `ownerKey`
 
 ## Register one consumer for the owner
 
-Import `makeUserEventConsumer`, `decodeUserEvent`, and `flush` from the example module. Import `Effect` and `Stream` from `effect`. Use the captured owner and its Reactivity service.
+Import `makeUserEventConsumer` and `decodeUserEvent` from the example module. Import `Effect` and `Stream` from `effect`. Use the captured owner and its Reactivity service.
 
 Inside the owner's Scope, acquire `consumer` with `yield* makeUserEventConsumer(owner, reactivity, { observedUsers: [{ id: 1, locale: 'en' }] })`. The consumer registers those detail mappings locally.
 

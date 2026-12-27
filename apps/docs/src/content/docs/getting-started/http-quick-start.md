@@ -183,7 +183,7 @@ const http = createHttpApiQueryUtils(AccountApi, {
 });
 ```
 
-The example reads the token from `sessionStorage`. Replace that with the place where your app keeps its token. The credential Effect runs before each request, so a new token applies to the next request. If a different user signs in, the cache still holds the data of the previous user. Switch to a new tree as described in [switch cache owners](/effect-api-query/guides/switch-cache-owners/). If the Layer does not include the client middleware, TypeScript reports an error. Keep tokens out of `keyPrefix` and out of the query input, because both become part of the cache key.
+The example reads the token from `sessionStorage`. Replace that with the place where your app keeps its token. The credential Effect runs before each request, so a new token applies to the next request. If a different user signs in, [reset the queries](#change-the-signed-in-user). If the Layer does not include the client middleware, TypeScript reports an error. Keep tokens out of `keyPrefix` and out of the query input, because both become part of the cache key.
 
 ### Handle a signed-out user
 
@@ -198,6 +198,21 @@ if (getDeclaredError(me.error)?._tag === "SignedOut") {
 ```
 
 After the user signs in, the next request reads the new token. Refetch or invalidate the failed queries. To send no query while the user is signed out, pass `enabled: false`. If the operation takes input, you can pass `skipToken` as the input instead. See [conditional queries](/effect-api-query/guides/conditional-queries/).
+
+### Change the signed-in user
+
+The cache still holds the data of the previous user after the token changes. Wait until `queryClient.isMutating()` is 0. Then change the token and reset the queries.
+
+```ts
+sessionStorage.setItem("token", token);
+void queryClient.resetQueries();
+```
+
+`resetQueries()` removes the cached data and loads the mounted queries again with the new token. Do not use `clear()` here, because mounted components keep showing the previous user. Do not await the reset if an open stream is mounted, because the promise settles only when the stream ends.
+
+`resetQueries()` does not touch mutations. If you do not wait for them, a late callback can write the data of the previous user into the cache, and a write that is paused offline is sent with the new token.
+
+If the Layer or an open connection keeps the credential, [switch to a new tree](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree) instead.
 
 If your app already acquires an HttpApiClient and a runtime, pass them instead of a Layer. See [use a ready client](/effect-api-query/concepts/client-lifecycle/#use-a-ready-client).
 

@@ -187,7 +187,7 @@ You can skip the registry if every cached value consists only of plain objects, 
 
 ## Separate data for each user
 
-On the server, each request has its own QueryClient. In the browser, one QueryClient serves the page until it reloads. If the data depends on the signed-in user, clear the browser cache when the user signs out. You can also include a safe user identifier in `keyPrefix` on both the utility tree and the registry. Keep credentials out of keys. See [semantic keys](/effect-api-query/concepts/semantic-keys/) and [switch cache owners](/effect-api-query/guides/switch-cache-owners/).
+On the server, each request has its own QueryClient. In the browser, one QueryClient serves the page until it reloads. If the data depends on the signed-in user, reload the page when the user changes, for example with `window.location.assign("/")`. Clearing or resetting the QueryClient is not enough, because a remounted page can hydrate the snapshot of the previous user again. You can also include a safe user identifier in `keyPrefix` on both the utility tree and the registry. Keep credentials out of keys. See [semantic keys](/effect-api-query/concepts/semantic-keys/) and [switch cache owners](/effect-api-query/guides/switch-cache-owners/).
 
 A codec that needs services cannot run in `dehydrateQueries` or `HydrateQueries`. For that case, run `registry.encodeQueries` and `registry.decodeQueries` with your runtime. See [hydrate query views](/effect-api-query/guides/hydrate-query-views/#prepare-a-snapshot-with-services).
 

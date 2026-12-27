@@ -63,6 +63,7 @@ The usability batch reuses the existing executable consumer fixtures:
 | Fail a signed-out HTTP credential with the middleware's declared client error | `tests/types/docs-http-auth.ts`, `tests/types/docs-account-contract.ts` |
 | Keep stream views connected and read the latest value from accumulated history | `tests/core/streamed-query-stale-time.test.ts`, `tests/types/docs-policies.ts`, `tests/types/docs-functionality.ts` |
 | Write one entity optimistically with its exact key and a mutation scope | `tests/types/docs-optimistic-writes.ts` |
+| Mark reads stale on each application event | `tests/types/docs-refresh-from-events.ts` |
 
 These checks verify the recommended APIs and observable behavior. A fresh isolated consumer session supplies separate evidence. This authoring session does not establish skill discovery or consumer reliability.
 

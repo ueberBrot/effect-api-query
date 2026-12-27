@@ -59,3 +59,9 @@ if (getDeclaredError(me.error)?._tag === "SignedOut") {
 }
 
 declare function showSignIn(): void;
+
+declare const token: string;
+declare const queryClient: QueryClient;
+
+sessionStorage.setItem("token", token);
+void queryClient.resetQueries();

@@ -210,7 +210,7 @@ An `invalidates` target is a tree, a branch, a leaf, or a native query filter. P
 - The most specific scope wins, and `[]` turns a broader list off. On a tree or branch, a function gets `data` and `input` as `unknown`.
 - A branch target reconnects its streams. Use `rpc.users.queryFilter({ view: "query" })` to leave them open.
 - `leaf.call()` has no QueryClient, so it invalidates nothing.
-- For overlapping optimistic writes, invalidate in `onSettled` as [below](#write-one-entity-optimistically), because a refetch between two writes can restore an old value.
+- For overlapping optimistic writes, invalidate once after the last pending write as [below](#write-one-entity-optimistically), because a refetch between two writes can restore an old value.
 
 Use the same contract to run an authorization check before writing.
 
@@ -262,32 +262,48 @@ The same callback works inside a metadata envelope. Fetched envelopes and raw he
 
 Write the optimistic value with the generated exact key, such as `rpc.users.get.queryKey({ input: { id } })`, so `setQueryData` checks it against the cached data type. A filter in `setQueriesData` can match entries of other shapes, so its updater receives `unknown`. Give the mutation TanStack's `scope` with one ID per entity: mutations with the same `scope.id` send their requests one after another in start order, while each `onMutate` still runs at once. A queued edit has not started `mutationFn`, so a Layer-owned `dispose()` would fail it with `UtilsDisposed`; wait for queued edits as in [Switch a Layer-owned tree](#switch-a-layer-owned-tree) first.
 
-In this fragment, `users.rename` takes `{ id, name }` and returns the user, and `users.get` reads one user. Build the options for one user and pass `{ id, name }` to `mutate`.
+In this fragment, `users.rename` takes `{ id, name }` and returns the user, `users.get` reads one user, and `users.list` returns an array of users. Build the options for one user and pass `{ id, name }` to `mutate`.
 
 ```ts
 const renameUser = (id: number) => {
-  const queryKey = rpc.users.get.queryKey({ input: { id } });
+  const userKey = rpc.users.get.queryKey({ input: { id } });
+  const listKey = rpc.users.list.queryKey();
+  const mutationKey = rpc.users.rename.mutationKey();
+  const isLastWrite = () => queryClient.isMutating({ mutationKey }) === 1;
   return rpc.users.rename.mutationOptions({
     scope: { id: `users.rename:${id}` },
     onMutate: async ({ name }) => {
-      await queryClient.cancelQueries({ queryKey });
-      const previous = queryClient.getQueryData(queryKey);
-      if (previous !== undefined) {
-        queryClient.setQueryData(queryKey, { ...previous, name });
-      }
-      return { previous };
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: userKey }),
+        queryClient.cancelQueries({ queryKey: listKey }),
+      ]);
+      const user = queryClient.getQueryData(userKey);
+      const list = queryClient.getQueryData(listKey);
+      queryClient.setQueryData(
+        userKey,
+        (current) => current && { ...current, name }
+      );
+      queryClient.setQueryData(listKey, (users) =>
+        users?.map((entry) => (entry.id === id ? { ...entry, name } : entry))
+      );
+      return { user, list };
     },
-    onError: (_error, _variables, context) => {
-      if (context?.previous !== undefined) {
-        queryClient.setQueryData(queryKey, context.previous);
+    onError: (_error, _variables, saved) => {
+      if (isLastWrite()) {
+        queryClient.setQueryData(userKey, saved?.user);
+        queryClient.setQueryData(listKey, saved?.list);
       }
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+    onSettled: async () => {
+      if (isLastWrite()) {
+        await queryClient.invalidateQueries(rpc.users.queryFilter());
+      }
+    },
   });
 };
 ```
 
-`onError` restores the saved value, and `onSettled` refreshes the key so the cache shows the server state after the last write. For lists, infinite pages, and writes that outlive an owner, use the workflow below.
+`onError` restores the saved values and `onSettled` refetches the branch. Both act only for the last pending rename, because a restore or refetch between two writes shows an old value again. Leave `invalidates` off for this mutation, because it refetches after every success. For creations, deletions, infinite pages, and writes that outlive an owner, use the workflow below.
 
 ## Coordinate overlapping optimistic writes
 
@@ -303,6 +319,8 @@ Route each write through this app workflow.
 An options update can replace pending callbacks or a mutation function that has yet to start. Capture the original actions in mutation context and remount consumers when owners change. For server ordering or external cache writes, define an app conflict policy.
 
 ## Refresh from application events
+
+If an event only makes reads stale, consume the stream with `Stream.runForEach` and call `queryClient.invalidateQueries(rpc.users.queryFilter({ view: "query" }))` for each event. Do not await it, or one slow refetch delays every later event. Invalidate once after a reconnect. Follow the rest of this section when events overlap optimistic writes, need replay, or belong to a query owner.
 
 Map authenticated, decoded events to generated filters. Name both roots if RPC and HTTP share a domain. Capture one owner per consumer Scope. Unregister listeners on closure and check the owner again after awaits.
 
