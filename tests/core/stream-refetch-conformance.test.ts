@@ -126,11 +126,11 @@ const recordFetches = Effect.fnUntraced(function* recordFetches(
       queryClient.setQueryData(options.queryKey, [3]);
       seeding = false;
     }),
-    cancelInFlight: (delay: number) =>
+    cancelInFlight: (delay: number, step: "emit" | "end" = "emit") =>
       Effect.suspend(() => {
         cancelDelay = delay;
 
-        return send("emit");
+        return send(step);
       }).pipe(Effect.andThen(Queue.take(settled))),
     check: Effect.promise(
       async () => await checkTrace("stream_refetch", mode, trace)
@@ -141,7 +141,7 @@ const recordFetches = Effect.fnUntraced(function* recordFetches(
 const modes = ["reset", "append", "replace"] as const;
 
 describe.each(modes)("refetchMode %s", (mode) => {
-  describe.each([0, 1, 2, 3])(
+  describe.each([0, 1, 2, 3, 4])(
     "a value %i microtasks before the cancellation",
     (delay) => {
       it.effect("is ignored as the spec allows", () =>
@@ -167,6 +167,27 @@ describe.each(modes)("refetchMode %s", (mode) => {
     }
   );
 });
+
+describe.each([0, 1, 2, 3, 4, 5, 6, 7])(
+  "a replacement cancelled %i microtasks after its stream ends",
+  (delay) => {
+    it.effect("is written as the spec allows", () =>
+      Effect.gen(function* recordLateCancellation() {
+        const query = yield* recordFetches("replace");
+        yield* query.start;
+        yield* query.send("emit");
+        yield* query.send("end");
+        yield* query.settled;
+        yield* query.start;
+        yield* query.send("emit");
+        yield* query.cancelInFlight(delay, "end");
+        const outcome = yield* query.check;
+
+        expect(outcome).toStrictEqual({ kind: "matches" });
+      })
+    );
+  }
+);
 
 describe.each([
   { name: "the first value", steps: ["emit", "end"] as const },
