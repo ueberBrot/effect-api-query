@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "342a5267c3bf792699a34f8130e69e4a27c6388dc7a61de1c957248af3c93da4",
+      "fingerprint": "3463c1c4b6f7348aa3ba504960420750d8569e7df6333a444a9de06de9f078ff",
       "snapshot": {
         "GLOSSARY.md": "977cbf4cda37885a242bbb446d7365babe3a0bc2c5d6a96d1d6825030b99df71",
         "README.md": "084f6e05f1ba7e1a6df14267dd5ca2b0da309f34792c2e26080689520751a497",
@@ -17,12 +17,14 @@
         "apps/docs/src/content/docs/examples.md": "1f32ade3a27b9a35243eaf034b06e1c1c001e5345d6dc7fe1b16ebdae8deb93c",
         "apps/docs/src/content/docs/examples/cancellable-commands.md": "759e702c2cd34e13d27ef28879bea41488da6f6be8f95ef8ccb6c35adf26781a",
         "apps/docs/src/content/docs/examples/http-workflows.md": "0b259f91c3616f33691d85b94b83fd0c43329a8414ca0c672e9034f78032c40a",
+        "apps/docs/src/content/docs/getting-started/compatibility-and-stability.md": null,
         "apps/docs/src/content/docs/getting-started/feature-support.md": "67ebe3486251030028dcd9bf97ff666853827d5cb991fc9a0672363e41ee248b",
         "apps/docs/src/content/docs/getting-started/http-quick-start.md": "019ac6ef723c0a6541d06534e76e24c4575624087cda36e02d9dc76cbd80af2c",
         "apps/docs/src/content/docs/getting-started/installation.md": "a8bc13133e1f707cb4c42a62ac5a420f5e0b7eaf658538c04693ff1cfeb76f0f",
         "apps/docs/src/content/docs/getting-started/quick-start.md": "949c914e5ba8a86d6897123fa9a22c393d1bb6b90e4fcdfbb386ced9854b6457",
         "apps/docs/src/content/docs/guides/angular-query.md": "4f1544e85044fc7e2665df5ce34a7537fa9399256c5df0ab927add51c20f6ecd",
         "apps/docs/src/content/docs/guides/cache-filters.md": "db71679485f380c2d9829858a20e58c23dca7dd97240456bb695730ca778be2d",
+        "apps/docs/src/content/docs/guides/cache-management.md": null,
         "apps/docs/src/content/docs/guides/cancellation.md": "f0728f0e5497eff49134b2746248ba63829a0d3c36a5369f0abc964fccfeccac",
         "apps/docs/src/content/docs/guides/choose-stream-history.md": "0a60a74aa292f93bf8d18a8826a6343a7541d27435f1c80d263bda77046dc4f7",
         "apps/docs/src/content/docs/guides/conditional-queries.md": "10944f3122935d93c8447f8d0fd3d9805fabea2e9c13739a51feae71e473db73",
@@ -252,11 +254,13 @@
         "scripts/measure-streams.mts": "7389c1ce7ee56d714432aacf399eedc4230b5807f61015aef587718736c9ebc8",
         "scripts/measure-structural-sharing.mts": "95087a4becce3cca2a8445e5bdfe40ed3518051f4a19363e279f99d38f726bd5",
         "scripts/measure-types.mts": "5905b06251aca1591330e2be5539848e6a09ee2a1ac29721752a024017a4e639",
-        "scripts/oxlint-no-comments.mts": "e14f0519f62ff4b81f6de9220b981e0f9f9af2dde6095cee7ca460a676a08ff5",
+        "scripts/oxlint-no-comments.mts": "c422884d71a9063a260fd90e48fec9a6f1b68648657a4ecb7aef92e684b68e78",
         "scripts/performance/budgets.mts": "cb5dc2965cdb56a96111d2e1c85865188bdd5b6ecf76768bcdf641adb4da38be",
         "scripts/performance/common.mts": "cea3049153b4270ebeda543f3d5f6c0de3b73b63ec5e2243cc75a4e9ceb0e4f1",
         "scripts/resolve-docs-release.mts": "d56815e82d4a668b9b37fc3df719bbedf9b7b02b8403d19660356a8d31230cc8",
+        "scripts/verify-docs-examples.mts": null,
         "scripts/verify-docs-version.mts": "d194a9412a820810afb9477f8a2253d2f76c7274bb6e03fde6f2048c7b88f5ff",
+        "scripts/verify-packed-consumer.mts": null,
         "scripts/version-packages.mts": "d57691d14e410e882cbf39dba39e7fe1d00e8a36f51542da023b020156c21b45",
         "skills/effect-api-query/SKILL.md": "df1d729c308d51a98813e6a46d92810d71a75470629fd988d811ecb6ffc75703",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
@@ -335,6 +339,7 @@
         "src/rpc/errors.ts": "bd9291a350f5926cec68ec5832e7469f2d7d08b60ee77f700bba16a799ea2467",
         "src/rpc/key-error.ts": "2d912ec90f4b5194d1e1b893afe56fd12410642948ad4e4081a050eaa9e09f63",
         "src/rpc/operation.ts": "7f918a71a45bc05f1ef18f0e803dfb7d84130cc8b93c35ef5a314002fa4efcf2",
+        "src/rpc/streamed-query.ts": null,
         "src/rpc/types.ts": "cf0262e7996cbea9ec1a9f55e52830236ba823bea83219af62e2d892aa542134",
         "tests/core/cache-recipes.test.ts": "0cff65da7cc00fc3fcc62f5e9c3a015ef62c2756ffe1b6eab08576ad90050b4c",
         "tests/core/configure-utils-composition.test.ts": "c3c6c43c6bc8cc3b048226823898f87d428028585a3d276a748ec30a5f840486",
@@ -378,13 +383,20 @@
         "tests/core/stream-snapshot-conformance.test.ts": "6ddc2303d310f7f94d3eac823955bbea368ac3f8e1665652c6a06abefc583111",
         "tests/core/stream-snapshot.test.ts": "e186dfc56ad942ffd3018d1d7e699b8c67a861ca8d05f13d6ba0736a75110305",
         "tests/core/streamed-query-stale-time.test.ts": "ebda6ea3759c25d9128f6dc8a3d41d34863d505028796afc8ca8d1e034f03711",
+        "tests/create-http-api-query-utils.test.ts": null,
+        "tests/create-rpc-query-utils-configuration.test.ts": null,
+        "tests/create-rpc-query-utils-execution.test.ts": null,
+        "tests/create-rpc-query-utils-keys.test.ts": null,
+        "tests/create-rpc-query-utils-request-options.test.ts": null,
+        "tests/create-rpc-query-utils-streaming.test.ts": null,
+        "tests/create-rpc-query-utils.test.ts": null,
         "tests/fixtures/async.ts": "0f6e12dfc2b7bb98dbce06b3b45a4bb9f551152363d16179c04b37bc9a9198e9",
         "tests/fixtures/decode-utf8.ts": "f0441c8aa2553ce2c1dccff7cac1bbaec2cdc668916278c7a0efff90482ace61",
         "tests/fixtures/decoding-service.ts": "3b3be5e3b009692250c357bf2ac7c0fc7b448beabc069407236e01d9af3bc1de",
         "tests/fixtures/docs-websocket-use.ts": "3eae8450e80fece571f0cd331f8af89fc42d992013e3a44c6d52e5a635e06bdf",
         "tests/fixtures/effect-rpc.ts": "f7027dc37d22c2e4a662d400e06bd6c7e984998009c0417095fcda9d41681c05",
         "tests/fixtures/fake-clients.ts": "5915783cfbf58cbe8a69852fe1e7c708f571ff5851790b18751ec8c8e7141269",
-        "tests/fixtures/git-environment.ts": "d49ad90affdb1b500adcfe051955e4c69a98fd88d80f4e5968d5d1aa04b1a0d5",
+        "tests/fixtures/git-environment.ts": "55049b29940912a5739974e344ef754a8249f1d3b37f5c444458fa220699d6cf",
         "tests/fixtures/http-authorization.ts": "5a405972b231be8fcff4f0b1270b9d5151990fd754bcba4ae3aa798ddc389b86",
         "tests/fixtures/http-client.ts": "46d8289e392cf9a3eacfbbc562821654c8234108fb4018e72ab4b16ca8cb61c2",
         "tests/fixtures/http-credentials.ts": "cbea2845b2b60216e3112af7b976093846dd9ef2ba2242fda093b47879496016",
@@ -402,7 +414,7 @@
         "tests/fixtures/stream-publications.ts": "e451e4f02577549145b13b9ede130b41d176e507600a875a01873c101b27eaa6",
         "tests/fixtures/user-events.ts": "820f7582f5de630b5d3bb55ff76c5d3802b9492b0a7ca5722083212b65e41fe8",
         "tests/fixtures/websocket-server.ts": "fd9ec5e1bfd90be4ea89017cf5e334c0f97373cfc6c7e94cfbfad64cbdd79235",
-        "tests/fixtures/workflow.ts": "eaf328c3f1ee65328b403142b901cc7a2be7de3602acbf761866c2a0317d517b",
+        "tests/fixtures/workflow.ts": "8960609adc594b166d89b65f37fddd56ff019453c980bebb1cc2ae102dae7841",
         "tests/fixtures/zoned-date.ts": "b7cd176ae256caf37063bb6de29f61d78946903ee7bc41f328ed43afbea401d6",
         "tests/framework-consumers/angular-docs.ts": "d8e2e879ed515cd6b7717ebe3edd8124e18137d6b7afb7b12efc3fdf5c609002",
         "tests/framework-consumers/angular.ts": "b87e75c3361d7fea7561a2a804bd8d9ae0a00d9e46439a7e3d08f6bf072597d7",
@@ -415,6 +427,11 @@
         "tests/framework-consumers/svelte.ts": "652f8d97d781803239ca667497768077167fffaabec851d5a076f692c376223c",
         "tests/framework-consumers/vue-docs.ts": "0488f2481affda436f2988f51dcf038e99598e4035b4a1ea165c8e421009d324",
         "tests/framework-consumers/vue.ts": "e23859e5fe8f8e24a55d8e782dd2880d1a6d88859bdf40ff7b60e8b0c150ab50",
+        "tests/http-execution.test.ts": null,
+        "tests/http-multipart.test.ts": null,
+        "tests/http-query-options.test.ts": null,
+        "tests/http-semantic-keys.test.ts": null,
+        "tests/http-transport-cancellation.test.ts": null,
         "tests/http/cached-views.test.ts": "2fabf0043eff6faed9a4ed9b3bf959d7d08ed882069997f4ba5ec489fc76bf8e",
         "tests/http/create-utils.test.ts": "9b902a57cd53522cc1c852dc55607f70f8c488b84e4c7e0e5f227184c6becffc",
         "tests/http/execution.test.ts": "ec203ed5a88a0ba1cc04849c5ef7e253afea172c35b87fc1e57e4d15eb211d8a",
@@ -447,13 +464,13 @@
         "tests/skills/query-usability/solution.ts": "b9123bdb224743457b75328897565807a5bb2817368c9c0c53957b27da33ce99",
         "tests/tooling/docs-examples.test.ts": "ff6a7e34d9ec482a6fdb8a83e6c149f8a783fd521e9fc2cf59bd8213abee0b4f",
         "tests/tooling/docs-release.test.ts": "d754d914465fa16f176030ed11ae57bb5fee9d260ce4e9744bdbb6a14e9edff9",
-        "tests/tooling/no-comments-rule.test.ts": "2ccc902da592f772d4a98416b39e79fe5808994d9430bba95866dfcfc2c16897",
+        "tests/tooling/no-comments-rule.test.ts": "2258d398c3948b5d1044172b9340774d34cb15289e3ec9d08c693f4a8215084d",
         "tests/tooling/no-internal-apis.test.ts": "a6beb07bffb5c607cc88bc547853cae7a22875217a3b6b5f8823f2981868c2d8",
         "tests/tooling/public-exports.test.ts": "58f8bd5bf234dfb64ee1d3931ed93327039bb41f556f3b854e4db5d68bb25352",
         "tests/tooling/react-pack-isolation.test.ts": "6abcbf8cf27a50a6dccccf8d89f0abfa7b9467e975b78123ffedcf34bb3ef09d",
-        "tests/tooling/skills-maintenance.test.ts": "cc11ea9414a6faf071f72675c2974ac67e18553325f7bbe950408bc9bf85cf67",
-        "tests/tooling/version-packages.test.ts": "44da62f767ca6750642fc39cabae82f825fda6394ee14c84b6c5d52a8e85ca56",
-        "tests/tooling/workflow-guards.test.ts": "de63334f5e856a00f0e0d34fb148bf8917bcaf7bc367e5cff1c188407f655391",
+        "tests/tooling/skills-maintenance.test.ts": "6c65eb0dedd2b45e9d053dd57986d47d743e697a23493f6fdbabb24d0895ff98",
+        "tests/tooling/version-packages.test.ts": "97d1fc9177675f8da3530d75c5a7d98c59c43d62dbd21a499a99e00c170d819a",
+        "tests/tooling/workflow-guards.test.ts": "774abd034cadd39915140654e0885e47e7078f4e5ff6f5b6788fcaa0469122ca",
         "tests/types/application-policy-contract.ts": "fe5415c2545424c3ad88126cdb51a4219f04beb80ba69f15b905bed6ffb8b96b",
         "tests/types/contract-hydration-contract.ts": "405dd639938c114d964b6208095baea3107c5085ad9dac652a756f8be481f865",
         "tests/types/docs-account-contract.ts": "fd40f86d7466bc6336a18cb95ee9bf6e85b2a7e5934e01d40af689224353eec4",
@@ -544,15 +561,15 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "5bf242cdd024edcf3873f547aa76a785770d942a",
+      "head": "4ca3476ade1e83bdbf2393316f75cb370cdd8a05",
       "outcome": "no-change",
-      "reason": "Only repository tooling changed: tsx is removed in favour of Node's type stripping, the Git sandbox tests run asynchronously, and Vitest splits stateless files into a shared-worker project. The library source, public API, peer ranges, and shipped guidance are unchanged.",
+      "reason": "Only CI workflows, repository tooling and their tests changed. The library's public API, documented behavior, shipped skill, references and planning records are the same.",
       "evidence": [
-        "Changed: package.json, pnpm-workspace.yaml, tests/fixtures/git-environment.ts, tests/tooling/skills-maintenance.test.ts, tests/tooling/version-packages.test.ts, tests/tooling/workflow-guards.test.ts at 5bf242cdd024edcf3873f547aa76a785770d942a"
+        "Changed: scripts/oxlint-no-comments.mts, tests/fixtures/git-environment.ts, tests/fixtures/workflow.ts, tests/tooling/no-comments-rule.test.ts, tests/tooling/skills-maintenance.test.ts, tests/tooling/version-packages.test.ts, tests/tooling/workflow-guards.test.ts at 4ca3476ade1e83bdbf2393316f75cb370cdd8a05"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "993d1aaf20c3037a41f14f12c6b50dabc5a46cfce1e782b639248a3b6b22da53",
+      "fingerprint": "a13d9f716155e67ace606f0826c0dbd454e993b6a5481ef138bb54fa61816f29",
       "snapshot": {
         "GLOSSARY.md": "977cbf4cda37885a242bbb446d7365babe3a0bc2c5d6a96d1d6825030b99df71",
         "README.md": "084f6e05f1ba7e1a6df14267dd5ca2b0da309f34792c2e26080689520751a497",
@@ -569,12 +586,14 @@
         "apps/docs/src/content/docs/examples.md": "1f32ade3a27b9a35243eaf034b06e1c1c001e5345d6dc7fe1b16ebdae8deb93c",
         "apps/docs/src/content/docs/examples/cancellable-commands.md": "759e702c2cd34e13d27ef28879bea41488da6f6be8f95ef8ccb6c35adf26781a",
         "apps/docs/src/content/docs/examples/http-workflows.md": "0b259f91c3616f33691d85b94b83fd0c43329a8414ca0c672e9034f78032c40a",
+        "apps/docs/src/content/docs/getting-started/compatibility-and-stability.md": null,
         "apps/docs/src/content/docs/getting-started/feature-support.md": "67ebe3486251030028dcd9bf97ff666853827d5cb991fc9a0672363e41ee248b",
         "apps/docs/src/content/docs/getting-started/http-quick-start.md": "019ac6ef723c0a6541d06534e76e24c4575624087cda36e02d9dc76cbd80af2c",
         "apps/docs/src/content/docs/getting-started/installation.md": "a8bc13133e1f707cb4c42a62ac5a420f5e0b7eaf658538c04693ff1cfeb76f0f",
         "apps/docs/src/content/docs/getting-started/quick-start.md": "949c914e5ba8a86d6897123fa9a22c393d1bb6b90e4fcdfbb386ced9854b6457",
         "apps/docs/src/content/docs/guides/angular-query.md": "4f1544e85044fc7e2665df5ce34a7537fa9399256c5df0ab927add51c20f6ecd",
         "apps/docs/src/content/docs/guides/cache-filters.md": "db71679485f380c2d9829858a20e58c23dca7dd97240456bb695730ca778be2d",
+        "apps/docs/src/content/docs/guides/cache-management.md": null,
         "apps/docs/src/content/docs/guides/cancellation.md": "f0728f0e5497eff49134b2746248ba63829a0d3c36a5369f0abc964fccfeccac",
         "apps/docs/src/content/docs/guides/choose-stream-history.md": "0a60a74aa292f93bf8d18a8826a6343a7541d27435f1c80d263bda77046dc4f7",
         "apps/docs/src/content/docs/guides/conditional-queries.md": "10944f3122935d93c8447f8d0fd3d9805fabea2e9c13739a51feae71e473db73",
@@ -804,11 +823,13 @@
         "scripts/measure-streams.mts": "7389c1ce7ee56d714432aacf399eedc4230b5807f61015aef587718736c9ebc8",
         "scripts/measure-structural-sharing.mts": "95087a4becce3cca2a8445e5bdfe40ed3518051f4a19363e279f99d38f726bd5",
         "scripts/measure-types.mts": "5905b06251aca1591330e2be5539848e6a09ee2a1ac29721752a024017a4e639",
-        "scripts/oxlint-no-comments.mts": "e14f0519f62ff4b81f6de9220b981e0f9f9af2dde6095cee7ca460a676a08ff5",
+        "scripts/oxlint-no-comments.mts": "c422884d71a9063a260fd90e48fec9a6f1b68648657a4ecb7aef92e684b68e78",
         "scripts/performance/budgets.mts": "cb5dc2965cdb56a96111d2e1c85865188bdd5b6ecf76768bcdf641adb4da38be",
         "scripts/performance/common.mts": "cea3049153b4270ebeda543f3d5f6c0de3b73b63ec5e2243cc75a4e9ceb0e4f1",
         "scripts/resolve-docs-release.mts": "d56815e82d4a668b9b37fc3df719bbedf9b7b02b8403d19660356a8d31230cc8",
+        "scripts/verify-docs-examples.mts": null,
         "scripts/verify-docs-version.mts": "d194a9412a820810afb9477f8a2253d2f76c7274bb6e03fde6f2048c7b88f5ff",
+        "scripts/verify-packed-consumer.mts": null,
         "scripts/version-packages.mts": "d57691d14e410e882cbf39dba39e7fe1d00e8a36f51542da023b020156c21b45",
         "skills/effect-api-query/SKILL.md": "df1d729c308d51a98813e6a46d92810d71a75470629fd988d811ecb6ffc75703",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
@@ -887,6 +908,7 @@
         "src/rpc/errors.ts": "bd9291a350f5926cec68ec5832e7469f2d7d08b60ee77f700bba16a799ea2467",
         "src/rpc/key-error.ts": "2d912ec90f4b5194d1e1b893afe56fd12410642948ad4e4081a050eaa9e09f63",
         "src/rpc/operation.ts": "7f918a71a45bc05f1ef18f0e803dfb7d84130cc8b93c35ef5a314002fa4efcf2",
+        "src/rpc/streamed-query.ts": null,
         "src/rpc/types.ts": "cf0262e7996cbea9ec1a9f55e52830236ba823bea83219af62e2d892aa542134",
         "tests/core/cache-recipes.test.ts": "0cff65da7cc00fc3fcc62f5e9c3a015ef62c2756ffe1b6eab08576ad90050b4c",
         "tests/core/configure-utils-composition.test.ts": "c3c6c43c6bc8cc3b048226823898f87d428028585a3d276a748ec30a5f840486",
@@ -930,13 +952,20 @@
         "tests/core/stream-snapshot-conformance.test.ts": "6ddc2303d310f7f94d3eac823955bbea368ac3f8e1665652c6a06abefc583111",
         "tests/core/stream-snapshot.test.ts": "e186dfc56ad942ffd3018d1d7e699b8c67a861ca8d05f13d6ba0736a75110305",
         "tests/core/streamed-query-stale-time.test.ts": "ebda6ea3759c25d9128f6dc8a3d41d34863d505028796afc8ca8d1e034f03711",
+        "tests/create-http-api-query-utils.test.ts": null,
+        "tests/create-rpc-query-utils-configuration.test.ts": null,
+        "tests/create-rpc-query-utils-execution.test.ts": null,
+        "tests/create-rpc-query-utils-keys.test.ts": null,
+        "tests/create-rpc-query-utils-request-options.test.ts": null,
+        "tests/create-rpc-query-utils-streaming.test.ts": null,
+        "tests/create-rpc-query-utils.test.ts": null,
         "tests/fixtures/async.ts": "0f6e12dfc2b7bb98dbce06b3b45a4bb9f551152363d16179c04b37bc9a9198e9",
         "tests/fixtures/decode-utf8.ts": "f0441c8aa2553ce2c1dccff7cac1bbaec2cdc668916278c7a0efff90482ace61",
         "tests/fixtures/decoding-service.ts": "3b3be5e3b009692250c357bf2ac7c0fc7b448beabc069407236e01d9af3bc1de",
         "tests/fixtures/docs-websocket-use.ts": "3eae8450e80fece571f0cd331f8af89fc42d992013e3a44c6d52e5a635e06bdf",
         "tests/fixtures/effect-rpc.ts": "f7027dc37d22c2e4a662d400e06bd6c7e984998009c0417095fcda9d41681c05",
         "tests/fixtures/fake-clients.ts": "5915783cfbf58cbe8a69852fe1e7c708f571ff5851790b18751ec8c8e7141269",
-        "tests/fixtures/git-environment.ts": "d49ad90affdb1b500adcfe051955e4c69a98fd88d80f4e5968d5d1aa04b1a0d5",
+        "tests/fixtures/git-environment.ts": "55049b29940912a5739974e344ef754a8249f1d3b37f5c444458fa220699d6cf",
         "tests/fixtures/http-authorization.ts": "5a405972b231be8fcff4f0b1270b9d5151990fd754bcba4ae3aa798ddc389b86",
         "tests/fixtures/http-client.ts": "46d8289e392cf9a3eacfbbc562821654c8234108fb4018e72ab4b16ca8cb61c2",
         "tests/fixtures/http-credentials.ts": "cbea2845b2b60216e3112af7b976093846dd9ef2ba2242fda093b47879496016",
@@ -954,7 +983,7 @@
         "tests/fixtures/stream-publications.ts": "e451e4f02577549145b13b9ede130b41d176e507600a875a01873c101b27eaa6",
         "tests/fixtures/user-events.ts": "820f7582f5de630b5d3bb55ff76c5d3802b9492b0a7ca5722083212b65e41fe8",
         "tests/fixtures/websocket-server.ts": "fd9ec5e1bfd90be4ea89017cf5e334c0f97373cfc6c7e94cfbfad64cbdd79235",
-        "tests/fixtures/workflow.ts": "eaf328c3f1ee65328b403142b901cc7a2be7de3602acbf761866c2a0317d517b",
+        "tests/fixtures/workflow.ts": "8960609adc594b166d89b65f37fddd56ff019453c980bebb1cc2ae102dae7841",
         "tests/fixtures/zoned-date.ts": "b7cd176ae256caf37063bb6de29f61d78946903ee7bc41f328ed43afbea401d6",
         "tests/framework-consumers/angular-docs.ts": "d8e2e879ed515cd6b7717ebe3edd8124e18137d6b7afb7b12efc3fdf5c609002",
         "tests/framework-consumers/angular.ts": "b87e75c3361d7fea7561a2a804bd8d9ae0a00d9e46439a7e3d08f6bf072597d7",
@@ -967,6 +996,11 @@
         "tests/framework-consumers/svelte.ts": "652f8d97d781803239ca667497768077167fffaabec851d5a076f692c376223c",
         "tests/framework-consumers/vue-docs.ts": "0488f2481affda436f2988f51dcf038e99598e4035b4a1ea165c8e421009d324",
         "tests/framework-consumers/vue.ts": "e23859e5fe8f8e24a55d8e782dd2880d1a6d88859bdf40ff7b60e8b0c150ab50",
+        "tests/http-execution.test.ts": null,
+        "tests/http-multipart.test.ts": null,
+        "tests/http-query-options.test.ts": null,
+        "tests/http-semantic-keys.test.ts": null,
+        "tests/http-transport-cancellation.test.ts": null,
         "tests/http/cached-views.test.ts": "2fabf0043eff6faed9a4ed9b3bf959d7d08ed882069997f4ba5ec489fc76bf8e",
         "tests/http/create-utils.test.ts": "9b902a57cd53522cc1c852dc55607f70f8c488b84e4c7e0e5f227184c6becffc",
         "tests/http/execution.test.ts": "ec203ed5a88a0ba1cc04849c5ef7e253afea172c35b87fc1e57e4d15eb211d8a",
@@ -999,13 +1033,13 @@
         "tests/skills/query-usability/solution.ts": "b9123bdb224743457b75328897565807a5bb2817368c9c0c53957b27da33ce99",
         "tests/tooling/docs-examples.test.ts": "ff6a7e34d9ec482a6fdb8a83e6c149f8a783fd521e9fc2cf59bd8213abee0b4f",
         "tests/tooling/docs-release.test.ts": "d754d914465fa16f176030ed11ae57bb5fee9d260ce4e9744bdbb6a14e9edff9",
-        "tests/tooling/no-comments-rule.test.ts": "2ccc902da592f772d4a98416b39e79fe5808994d9430bba95866dfcfc2c16897",
+        "tests/tooling/no-comments-rule.test.ts": "2258d398c3948b5d1044172b9340774d34cb15289e3ec9d08c693f4a8215084d",
         "tests/tooling/no-internal-apis.test.ts": "a6beb07bffb5c607cc88bc547853cae7a22875217a3b6b5f8823f2981868c2d8",
         "tests/tooling/public-exports.test.ts": "58f8bd5bf234dfb64ee1d3931ed93327039bb41f556f3b854e4db5d68bb25352",
         "tests/tooling/react-pack-isolation.test.ts": "6abcbf8cf27a50a6dccccf8d89f0abfa7b9467e975b78123ffedcf34bb3ef09d",
-        "tests/tooling/skills-maintenance.test.ts": "cc11ea9414a6faf071f72675c2974ac67e18553325f7bbe950408bc9bf85cf67",
-        "tests/tooling/version-packages.test.ts": "44da62f767ca6750642fc39cabae82f825fda6394ee14c84b6c5d52a8e85ca56",
-        "tests/tooling/workflow-guards.test.ts": "de63334f5e856a00f0e0d34fb148bf8917bcaf7bc367e5cff1c188407f655391",
+        "tests/tooling/skills-maintenance.test.ts": "6c65eb0dedd2b45e9d053dd57986d47d743e697a23493f6fdbabb24d0895ff98",
+        "tests/tooling/version-packages.test.ts": "97d1fc9177675f8da3530d75c5a7d98c59c43d62dbd21a499a99e00c170d819a",
+        "tests/tooling/workflow-guards.test.ts": "774abd034cadd39915140654e0885e47e7078f4e5ff6f5b6788fcaa0469122ca",
         "tests/types/application-policy-contract.ts": "fe5415c2545424c3ad88126cdb51a4219f04beb80ba69f15b905bed6ffb8b96b",
         "tests/types/contract-hydration-contract.ts": "405dd639938c114d964b6208095baea3107c5085ad9dac652a756f8be481f865",
         "tests/types/docs-account-contract.ts": "fd40f86d7466bc6336a18cb95ee9bf6e85b2a7e5934e01d40af689224353eec4",
@@ -1096,11 +1130,11 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "5bf242cdd024edcf3873f547aa76a785770d942a",
+      "head": "4ca3476ade1e83bdbf2393316f75cb370cdd8a05",
       "outcome": "no-change",
-      "reason": "Only repository tooling changed: tsx is removed in favour of Node's type stripping, the Git sandbox tests run asynchronously, and Vitest splits stateless files into a shared-worker project. The library source, public API, peer ranges, and shipped guidance are unchanged.",
+      "reason": "Only CI workflows, repository tooling and their tests changed. The library's public API, documented behavior, shipped skill, references and planning records are the same.",
       "evidence": [
-        "Changed: package.json, pnpm-workspace.yaml, tests/fixtures/git-environment.ts, tests/tooling/skills-maintenance.test.ts, tests/tooling/version-packages.test.ts, tests/tooling/workflow-guards.test.ts at 5bf242cdd024edcf3873f547aa76a785770d942a"
+        "Changed: scripts/oxlint-no-comments.mts, tests/fixtures/git-environment.ts, tests/fixtures/workflow.ts, tests/tooling/no-comments-rule.test.ts, tests/tooling/skills-maintenance.test.ts, tests/tooling/version-packages.test.ts, tests/tooling/workflow-guards.test.ts at 4ca3476ade1e83bdbf2393316f75cb370cdd8a05"
       ]
     },
     "source:vite.config.ts": {
@@ -5013,15 +5047,15 @@
       ]
     },
     "source:scripts/lib/versioning-checkout.mts": {
-      "fingerprint": "6afb0ede8f94c31d5491212ae3081d63bd5ce217d7f71156063660f13cf3eae4",
+      "fingerprint": "a8699417b4d10e84b3b4964dcba78acfde0dba828e4cfcf5f08e4d3e9bacd26d",
       "snapshot": {
-        "scripts/lib/versioning-checkout.mts": "60ea075ca76597bf883c6171fb3bd3df2ac1cb30ff1d47b1f96c8fcb31f89aa4"
+        "scripts/lib/versioning-checkout.mts": "c4a322fa46775ccc457f58178713c11e2c8b926dba26dfe632944fb9fc495228"
       },
-      "head": "ac0d2e1095f8f4906d97e7b4abaa981100fad069",
+      "head": "4ca3476ade1e83bdbf2393316f75cb370cdd8a05",
       "outcome": "no-change",
-      "reason": "Only blank lines changed. The existing behavior and guidance remain accurate.",
+      "reason": "Only CI workflows, repository tooling and their tests changed. The library's public API, documented behavior, shipped skill, references and planning records are the same.",
       "evidence": [
-        "git diff --ignore-blank-lines HEAD showed no changes in scripts/lib/versioning-checkout.mts. The repository check and test suite passed."
+        "Changed: scripts/lib/versioning-checkout.mts at 4ca3476ade1e83bdbf2393316f75cb370cdd8a05"
       ]
     },
     "source:.changeset/avoid-stream-publication-pull-fibers.md": {
@@ -5767,6 +5801,18 @@
       "reason": "GitHub Actions security config only; no library API or skill impact.",
       "evidence": [
         "Changed: .github/workflows/zizmor.yml at 2ba4bfe7cac3c3e6f7b6fef86def367f86813f58"
+      ]
+    },
+    "source:scripts/lib/link-node-modules.mts": {
+      "fingerprint": "e900f2b76a94ff71fb3dced13c45d528a678c293ca320c35d9a94fb89f561d17",
+      "snapshot": {
+        "scripts/lib/link-node-modules.mts": "9e8e2991f2a0eb7c437d564b46d71b00cd15eb3943eb73d5edf529c5a25f5ce0"
+      },
+      "head": "4ca3476ade1e83bdbf2393316f75cb370cdd8a05",
+      "outcome": "no-change",
+      "reason": "Only CI workflows, repository tooling and their tests changed. The library's public API, documented behavior, shipped skill, references and planning records are the same.",
+      "evidence": [
+        "Changed: scripts/lib/link-node-modules.mts at 4ca3476ade1e83bdbf2393316f75cb370cdd8a05"
       ]
     }
   }
