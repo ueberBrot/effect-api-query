@@ -145,10 +145,13 @@ export const fetchStreamSnapshot = async <
     ) {
       captured = true;
       closed = true;
-      void cancel();
+      restoreQueryFn();
 
       if (event.action.manual === true) {
         ready();
+        void cancel();
+      } else {
+        cancellation = Promise.resolve();
       }
     }
   });
@@ -174,12 +177,16 @@ export const fetchStreamSnapshot = async <
     return await execution;
   };
 
-  const cancel = async () => {
+  const restoreQueryFn = () => {
     replaceQueryFn(
       cache.get<TQueryFnData, TError, TQueryFnData, TQueryKey>(queryHash),
       capture,
       options.queryFn
     );
+  };
+
+  const cancel = async () => {
+    restoreQueryFn();
 
     cancellation ??= queryClient.cancelQueries({
       predicate: (query) => query.queryHash === queryHash,

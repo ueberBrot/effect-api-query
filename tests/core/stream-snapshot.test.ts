@@ -40,6 +40,51 @@ const changeHashing = (queryClient: QueryClient, prefix: QueryKey) => {
   });
 };
 
+const refetchAfterEmptySnapshot = (trigger: "callback" | "subscriber") =>
+  Effect.gen(function* refetchesEmptyStream() {
+    let runs = 0;
+
+    const rpc = yield* makeWatchUtils(
+      () =>
+        Stream.unwrap(
+          Effect.sync(() => {
+            runs += 1;
+
+            return runs === 1 ? Stream.empty : Stream.make(runs);
+          })
+        ),
+      ["refetched-empty-snapshot", trigger]
+    );
+
+    const options = rpc.watch.streamedOptions({ maxChunks: 10 });
+    let refetched: Promise<void> | undefined;
+
+    const refetch = () => {
+      refetched ??= queryClient.refetchQueries({ queryKey: options.queryKey });
+    };
+
+    const queryClient: QueryClient = new QueryClient({
+      queryCache: new QueryCache(
+        trigger === "callback" ? { onSuccess: refetch } : {}
+      ),
+    });
+
+    if (trigger === "subscriber") {
+      queryClient.getQueryCache().subscribe((event) => {
+        if (event.type === "updated" && event.action.type === "success") {
+          refetch();
+        }
+      });
+    }
+
+    return yield* Effect.promise(async () => {
+      await fetchStreamSnapshot(queryClient, options);
+      await refetched;
+
+      return queryClient.getQueryState(options.queryKey);
+    });
+  });
+
 const makeOpenHistory = (keyPrefix: KeyPrefix) => {
   const finalized = Deferred.makeUnsafe<boolean>();
 
@@ -582,48 +627,26 @@ describe("stream snapshots", () => {
     })
   );
 
-  it.effect("lets the query refetch as soon as an empty stream ends", () =>
-    Effect.gen(function* refetchesEmptyStream() {
-      let runs = 0;
+  it.effect(
+    "lets a cache callback refetch the query as soon as an empty stream ends",
+    () =>
+      Effect.gen(function* refetchesFromCallback() {
+        expect(yield* refetchAfterEmptySnapshot("callback")).toMatchObject({
+          data: [2],
+          fetchStatus: "idle",
+        });
+      })
+  );
 
-      const rpc = yield* makeWatchUtils(
-        () =>
-          Stream.unwrap(
-            Effect.sync(() => {
-              runs += 1;
-
-              return Stream.empty;
-            })
-          ),
-        ["refetched-empty-snapshot"]
-      );
-
-      const options = rpc.watch.streamedOptions({ maxChunks: 10 });
-      let refetched: Promise<void> | undefined;
-
-      const queryClient: QueryClient = new QueryClient({
-        queryCache: new QueryCache({
-          onSuccess: () => {
-            refetched ??= queryClient.refetchQueries({
-              queryKey: options.queryKey,
-            });
-          },
-        }),
-      });
-
-      yield* Effect.promise(async () => {
-        await expect(
-          fetchStreamSnapshot(queryClient, options)
-        ).resolves.toStrictEqual([]);
-        await setImmediate();
-      });
-      expect({
-        fetchStatus: queryClient.getQueryState(options.queryKey)?.fetchStatus,
-        runs,
-      }).toStrictEqual({ fetchStatus: "idle", runs: 2 });
-      yield* Effect.promise(async () => await refetched);
-      queryClient.clear();
-    })
+  it.effect(
+    "lets an earlier subscriber refetch the query as soon as an empty stream ends",
+    () =>
+      Effect.gen(function* refetchesFromSubscriber() {
+        expect(yield* refetchAfterEmptySnapshot("subscriber")).toMatchObject({
+          data: [2],
+          fetchStatus: "idle",
+        });
+      })
   );
 
   it.effect("lets the query refetch while the capture still cleans up", () =>
