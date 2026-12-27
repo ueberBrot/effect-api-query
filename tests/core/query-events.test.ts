@@ -45,6 +45,9 @@ describe("owner event consumption", () => {
         )
       ),
       {
+        onStart: Effect.sync(() => {
+          order.push("start");
+        }),
         onEvent: () =>
           Effect.gen(function* onEvent() {
             entered.open();
@@ -63,10 +66,10 @@ describe("owner event consumption", () => {
     );
 
     await entered.promise;
-    expect(order).toStrictEqual(["pulled 1"]);
+    expect(order).toStrictEqual(["start", "pulled 1"]);
     resume.open();
     await expect(result).resolves.toStrictEqual(Exit.fail("handler failed"));
-    expect(order).toStrictEqual(["pulled 1", "cleanup", "exit"]);
+    expect(order).toStrictEqual(["start", "pulled 1", "cleanup", "exit"]);
     await owner.dispose();
   });
 

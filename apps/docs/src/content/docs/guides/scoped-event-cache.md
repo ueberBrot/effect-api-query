@@ -7,7 +7,7 @@ Use `runQueryEvents` to consume events in order inside a [query owner](/effect-a
 
 ## Acquire and consume
 
-This example uses the [directory contract](/effect-api-query/guides/query-effects/). Supply a connection that returns users with the matching replay cursor and can close itself. The example uses decimal string cursors, complete user events, and three reconnect attempts. Match those choices to your server.
+This example uses the [directory contract](/effect-api-query/guides/query-effects/). Supply a connection that returns users with the matching replay cursor and can close itself. The example uses decimal string cursors, complete user events, and three reconnect attempts in a row without a new event. Match those choices to your server.
 
 ```ts
 import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
@@ -126,7 +126,7 @@ On logout or replacement, await `owner.dispose()`. Retirement stops new work, in
 
 ## Choose recovery and cache policy
 
-The helper waits for each event handler before pulling the next event. A handler failure stops delivery and preserves its Cause. Recovery retries source failures, and handlers run once per delivery. `onExit` follows cleanup. Provide any additional Effect services through the runner.
+The helper waits for each event handler before pulling the next event. A handler failure stops delivery and preserves its Cause. Recovery retries source failures, and handlers run once per delivery. `onStart` runs before the first pull, and `onExit` follows cleanup. Provide any additional Effect services through the runner.
 
 The example replaces one user by exact key and marks related reads stale without refetching. It also cancels a running read of that user, because its older result would replace the event. A gap or a snapshot can miss changes of any user. The example then cancels all running reads, because an older result would mark its user as fresh again, and refetches the mounted ones without waiting for them. Code that awaits a cancelled first load, such as a route loader, gets a `CancelledError`. If replay expires, fetch authoritative data and return its matching cursor. For deletions or partial snapshots, decide which entries to remove or refresh.
 

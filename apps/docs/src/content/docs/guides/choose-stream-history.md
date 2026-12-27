@@ -68,20 +68,17 @@ After the first event, publish when ten events arrive or the oldest pending even
 
 ## Consume events without cached history
 
-Use `consumeEvents` to handle notifications or invalidation without storing a history.
+Use `Stream.runForEach` to handle notifications or invalidation without storing a history.
 
 ```ts
-import { consumeEvents } from "@ueberbrot/effect-api-query/advanced";
 import { Effect, Stream } from "effect";
 
-const consumption = consumeEvents(Stream.make(1, 2, 3), {
-  onStart: Effect.log("Starting event consumption"),
-  onEvent: (event) => Effect.log(event),
-  onExit: (exit) => Effect.log(exit._tag),
-});
+const consumption = Stream.runForEach(Stream.make(1, 2, 3), (event) =>
+  Effect.log(event)
+).pipe(Effect.onExit((exit) => Effect.log(exit._tag)));
 ```
 
-Pass a decoded stream from your ready client and run the returned Effect inside your app's Scope. The helper calls event handlers in order and waits for each one. A failed handler stops consumption and adds its failure to the Effect result. `onStart` signals local startup. `onExit` runs after cleanup and must finish before the Effect settles. Interrupt it before disposal. Use [recovery](/effect-api-query/guides/reconnect-streams/) for replay.
+Pass a decoded stream from your ready client and run the returned Effect inside your app's Scope. It waits for each handler before the next event, and a failed handler stops it. `Effect.onExit` runs after stream cleanup. Interrupt the Effect before disposal. Use [recovery](/effect-api-query/guides/reconnect-streams/) for replay. In a query owner, use [`runQueryEvents`](/effect-api-query/guides/scoped-event-cache/).
 
 ## Coalesce complete live snapshots
 
@@ -93,4 +90,4 @@ A refetch starts a new cycle. Cancellation drops pending values, clears the time
 
 Set a default with `configureUtils(leaf, { live: { coalesceMs: 50 } })`. Omit the local setting to inherit it. Pass `coalesceMs: undefined` to clear it. For exact access, reuse `queryKey` or pass the same policy to `liveKey({ input, coalesceMs: 50 })`. If the operation takes no input, use `liveKey({ coalesceMs: 50 })`. Explicit deadlines have distinct keys. For HTTP SSE, also pass the same local `sseOptions`.
 
-For events that represent changes, use accumulated history or `consumeEvents` to preserve order. Keep published values unchanged.
+For events that represent changes, use accumulated history or `Stream.runForEach` to preserve order. Keep published values unchanged.
