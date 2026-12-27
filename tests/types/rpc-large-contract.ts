@@ -21,20 +21,13 @@ const operation = <const Tag extends string>(tag: Tag) =>
     payload: { id: Schema.Int },
     success: Schema.Struct({ id: Schema.Int, name: Schema.String }),
   });
-const group = RpcGroup.make(
-  ...indexes.flatMap((index) => [
-    operation(`scale.read-${index}-0`),
-    operation(`scale.read-${index}-1`),
-    operation(`scale.read-${index}-2`),
-    operation(`scale.read-${index}-3`),
-    operation(`scale.read-${index}-4`),
-    operation(`scale.read-${index}-5`),
-    operation(`scale.read-${index}-6`),
-    operation(`scale.read-${index}-7`),
-    operation(`scale.read-${index}-8`),
-    operation(`scale.read-${index}-9`),
-  ])
-);
+type Operation<Tag extends string> = Tag extends string
+  ? ReturnType<typeof operation<Tag>>
+  : never;
+type OperationName =
+  `read-${(typeof indexes)[number]}-${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`;
+declare const operations: readonly Operation<`scale.${OperationName}`>[];
+const group = RpcGroup.make(...operations);
 declare const client: RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>>;
 const utils = createRpcQueryUtils(group, {
   client,
@@ -47,8 +40,12 @@ type Equal<Left, Right> =
     ? true
     : false;
 type Assert<Value extends true> = Value;
-type OperationName =
-  `read-${(typeof indexes)[number]}-${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`;
+true satisfies Assert<
+  Equal<
+    Extract<RpcGroup.Rpcs<typeof group>, { _tag: "scale.read-0-0" }>["_tag"],
+    "scale.read-0-0"
+  >
+>;
 true satisfies Assert<
   Equal<
     Exclude<Extract<keyof typeof utils.scale, string>, "key" | "queryFilter">,

@@ -12,32 +12,6 @@ const indexes = [
   41, 42, 43, 44, 45, 46, 47, 48, 49,
 ] as const;
 
-const generatedRpcs = indexes.flatMap((index) => [
-  Rpc.make(`scale.rpc-${index}` as const, {
-    payload: { id: Schema.String },
-    success: Schema.String,
-  }),
-  Rpc.make(`scale.group-${index}.get` as const, {
-    payload: { id: Schema.String },
-    success: Schema.String,
-  }),
-  Rpc.make(`scale.region-${index}.users.get` as const, {
-    payload: { id: Schema.String },
-    success: Schema.String,
-  }),
-  Rpc.make(`scale.zone-${index}.accounts.users.get` as const, {
-    payload: { id: Schema.String },
-    success: Schema.String,
-  }),
-  Rpc.make(`scale.cluster-${index}.organizations.accounts.users.get` as const, {
-    payload: { id: Schema.String },
-    success: Schema.String,
-  }),
-]);
-
-const group = RpcGroup.make(...generatedRpcs);
-type Rpcs = RpcGroup.Rpcs<typeof group>;
-
 type Index = (typeof indexes)[number];
 type ExpectedTag =
   | `scale.rpc-${Index}`
@@ -45,6 +19,18 @@ type ExpectedTag =
   | `scale.region-${Index}.users.get`
   | `scale.zone-${Index}.accounts.users.get`
   | `scale.cluster-${Index}.organizations.accounts.users.get`;
+const operation = <const Tag extends string>(tag: Tag) =>
+  Rpc.make(tag, {
+    payload: { id: Schema.String },
+    success: Schema.String,
+  });
+type Operation<Tag extends string> = Tag extends string
+  ? ReturnType<typeof operation<Tag>>
+  : never;
+declare const operations: readonly Operation<ExpectedTag>[];
+const group = RpcGroup.make(...operations);
+type Rpcs = RpcGroup.Rpcs<typeof group>;
+
 type Equal<Left, Right> =
   (<Value>() => Value extends Left ? 1 : 2) extends <
     Value,
@@ -53,6 +39,9 @@ type Equal<Left, Right> =
     : false;
 type Assert<Condition extends true> = Condition;
 
+true satisfies Assert<
+  Equal<Extract<Rpcs, { _tag: "scale.rpc-0" }>["_tag"], "scale.rpc-0">
+>;
 const allTagsPreserved: Assert<Equal<Rpcs["_tag"], ExpectedTag>> = true;
 
 declare const client: RpcClient.RpcClient.Flat<Rpcs>;
