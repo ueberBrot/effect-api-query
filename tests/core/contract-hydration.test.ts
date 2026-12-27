@@ -20,7 +20,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaParser from "effect/SchemaParser";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import * as Stream from "effect/Stream";
-import { expect } from "vite-plus/test";
+import { expect, vi } from "vite-plus/test";
 
 import {
   createContractHydrationRegistry,
@@ -1648,6 +1648,22 @@ describe.each<{
     value: { id: "1", owner: labeledAccount },
   },
   {
+    name: "a class before a struct that declares its instance field",
+    success: Schema.Union([
+      LabeledAccount,
+      Schema.Struct({ id: Schema.BigInt, label: Schema.String }),
+    ]),
+    value: labeledAccount,
+  },
+  {
+    name: "a class after a struct with fewer fields",
+    success: Schema.Union([
+      Schema.Struct({ id: Schema.BigInt }),
+      LabeledAccount,
+    ]),
+    value: labeledAccount,
+  },
+  {
     name: "a nested field that only the later union member declares",
     success: Schema.Union([
       Schema.Struct({ data: Schema.Struct({ id: Schema.String }) }),
@@ -1683,6 +1699,14 @@ describe.each<{
   );
 });
 
+const observedString = (encode: (value: string) => string) =>
+  Schema.String.pipe(
+    Schema.decodeTo(
+      Schema.String,
+      SchemaTransformation.transform({ decode: (value) => value, encode })
+    )
+  );
+
 it.effect("encodes each value of a recursive union once per level", () =>
   Effect.gen(function* encodesRecursiveUnion() {
     interface Branch {
@@ -1692,21 +1716,8 @@ it.effect("encodes each value of a recursive union once per level", () =>
 
     type Tree = Branch | string;
 
-    let encodes = 0;
-
-    const Leaf = Schema.String.pipe(
-      Schema.decodeTo(
-        Schema.String,
-        SchemaTransformation.transform({
-          decode: (value) => value,
-          encode: (value) => {
-            encodes += 1;
-
-            return value;
-          },
-        })
-      )
-    );
+    const encode = vi.fn<(value: string) => string>((value) => value);
+    const Leaf = observedString(encode);
 
     const Children = Schema.Array(Schema.suspend(() => TreeSchema));
 
@@ -1730,7 +1741,7 @@ it.effect("encodes each value of a recursive union once per level", () =>
     expect(
       yield* restoreQueries(registry, [[rpcKey("read"), tree]])
     ).toStrictEqual([tree]);
-    expect(encodes).toBe(1);
+    expect(encode).toHaveBeenCalledOnce();
   })
 );
 
@@ -1743,21 +1754,8 @@ it.effect("encodes a recursive union with a class once per level", () =>
 
     type Tree = Owned | string;
 
-    let encodes = 0;
-
-    const Leaf = Schema.String.pipe(
-      Schema.decodeTo(
-        Schema.String,
-        SchemaTransformation.transform({
-          decode: (value) => value,
-          encode: (value) => {
-            encodes += 1;
-
-            return value;
-          },
-        })
-      )
-    );
+    const encode = vi.fn<(value: string) => string>((value) => value);
+    const Leaf = observedString(encode);
 
     const TreeSchema: Schema.Codec<Tree, unknown> = Schema.Union([
       Leaf,
@@ -1782,7 +1780,59 @@ it.effect("encodes a recursive union with a class once per level", () =>
     expect(
       yield* restoreQueries(registry, [[rpcKey("read"), tree]])
     ).toStrictEqual([tree]);
-    expect(encodes).toBeLessThanOrEqual(depth + 1);
+    expect(encode).toHaveBeenCalledOnce();
+  })
+);
+
+it.effect("drops an undeclared field of a recursive union in linear work", () =>
+  Effect.gen(function* encodesUndeclaredField() {
+    interface Thread {
+      readonly id: string;
+      readonly replies: readonly (Thread | { readonly deleted: true })[];
+    }
+
+    const encode = vi.fn<(value: string) => string>((value) => value);
+    const Id = observedString(encode);
+
+    const ThreadSchema: Schema.Codec<Thread, unknown> = Schema.Struct({
+      id: Id,
+      replies: Schema.Array(
+        Schema.suspend(() =>
+          Schema.Union([
+            ThreadSchema,
+            Schema.Struct({ deleted: Schema.Literal(true) }),
+          ])
+        )
+      ),
+    });
+
+    const depth = 8;
+
+    const nest = (leaf: Thread) => {
+      let thread = leaf;
+
+      for (let level = 0; level < depth; level += 1) {
+        thread = { id: "parent", replies: [thread] };
+      }
+
+      return thread;
+    };
+
+    const leaf = { id: "leaf", replies: [] };
+
+    const edited: Thread & { readonly pending: boolean } = {
+      ...leaf,
+      pending: true,
+    };
+
+    const registry = createContractHydrationRegistry(
+      RpcGroup.make(Rpc.make("read", { success: ThreadSchema }))
+    );
+
+    expect(
+      yield* restoreQueries(registry, [[rpcKey("read"), nest(edited)]])
+    ).toStrictEqual([nest(leaf)]);
+    expect(encode).toHaveBeenCalledTimes(depth + 1);
   })
 );
 
@@ -1795,6 +1845,19 @@ describe("eager validation & HydrationCodecError", () => {
 
     expect(() => createContractHydrationRegistry(group)).toThrow(
       expect.objectContaining({ code: "UnencodableSchema", path: "read" })
+    );
+
+    const api = HttpApi.make("keys").add(
+      HttpApiGroup.make("vault").add(
+        HttpApiEndpoint.get("read", "/key", { success })
+      )
+    );
+
+    expect(() => createContractHydrationRegistry(api)).toThrow(
+      expect.objectContaining({
+        code: "UnencodableSchema",
+        path: "vault.read",
+      })
     );
   });
 

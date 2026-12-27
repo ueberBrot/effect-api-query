@@ -15,12 +15,12 @@ import {
 import type { QueryableHttpEndpoint } from "../http/endpoint";
 import { isRpcGroup, rpcContractOperations } from "../rpc/contract";
 import {
+  adaptMembers,
   adaptQueryData,
   adaptStreamedElement,
   adaptWrappedBody,
   protectUnion,
   stripBodylessTransport,
-  taggedUnion,
 } from "./cached-data-codec";
 import type {
   HttpContractDecodingServices,
@@ -275,14 +275,14 @@ const deriveHttpBufferedCodec = (
     successes.length > 0 ? successes : [HttpApiSchema.NoContent];
 
   const memberCodecs = effective.map((schema) =>
-    adaptQueryData(deriveBufferedMemberCodec(schema, path, view))
+    deriveBufferedMemberCodec(schema, path, view)
   );
 
   const [first] = memberCodecs;
 
   return memberCodecs.length === 1 && first !== undefined
-    ? first
-    : taggedUnion(memberCodecs);
+    ? adaptQueryData(first)
+    : adaptMembers(memberCodecs);
 };
 
 const deriveHttpMetadataCodec = (

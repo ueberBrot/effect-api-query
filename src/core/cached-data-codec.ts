@@ -1,6 +1,6 @@
 import * as EffectArray from "effect/Array";
-import * as Effect from "effect/Effect";
 import * as Function from "effect/Function";
+import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
@@ -117,72 +117,54 @@ const tagCodec = (tag: number | string, codec: Schema.Top): Schema.Top =>
     )
   );
 
-type EncodedValue =
-  | { readonly [key: string]: EncodedValue }
-  | readonly EncodedValue[]
-  | boolean
-  | number
-  | string
-  | null
-  | undefined;
+const acceptsExactly = (member: Schema.Top) => {
+  const type = SchemaAST.isVoid(member.ast)
+    ? Schema.Undefined
+    : Schema.make<Schema.Codec<unknown>>(SchemaAST.toType(member.ast));
 
-const countKeys = (encoded: EncodedValue): number => {
-  if (!Predicate.isObjectOrArray(encoded)) {
-    return 0;
-  }
-
-  const values = Object.values(encoded);
-
-  return values.reduce<number>(
-    (count, value) => count + countKeys(value),
-    Array.isArray(encoded) ? 0 : values.length
-  );
+  return Schema.decodeUnknownOption(type, { onExcessProperty: "error" });
 };
 
-const preferExactMembers = (union: Schema.Top): Schema.Top => {
-  const codecOf = (ast: SchemaAST.AST) =>
-    Schema.make<Schema.Codec<unknown, EncodedValue>>(ast);
+/**
+ * Encodes with the first member whose type has every key of the value, because
+ * the encoded output does not show what a member dropped.
+ */
+const preferExactMembers = (
+  union: SchemaAST.Union,
+  members: readonly Schema.Top[]
+): Schema.Top => {
+  const codecOf = (types: readonly SchemaAST.AST[]) =>
+    Schema.make<Schema.Codec<unknown>>(
+      new SchemaAST.Union(
+        types,
+        union.options,
+        union.annotations,
+        union.checks,
+        undefined,
+        undefined,
+        union.encodingChecks
+      )
+    );
 
-  const encode = SchemaParser.encodeUnknownEffect(codecOf(union.ast));
-  const decode = SchemaParser.decodeUnknownEffect(codecOf(union.ast));
+  const encodeAny = SchemaParser.encodeUnknownEffect(codecOf(union.types));
 
-  const memberEncoders = (
-    SchemaAST.isUnion(union.ast) ? union.ast.types : []
-  ).map((member) => SchemaParser.encodeUnknownEffect(codecOf(member)));
+  const candidates = union.types.map((type, index) => ({
+    accepts: acceptsExactly(members[index] ?? Schema.Never),
+    encode: SchemaParser.encodeUnknownEffect(codecOf([type])),
+  }));
 
-  return Schema.make<Schema.Codec<EncodedValue>>(Schema.Unknown.ast).pipe(
+  return Schema.Unknown.pipe(
     Schema.decodeTo(
       Schema.Unknown,
       SchemaTransformation.transformEffect({
-        decode,
-        encode: (value, options) =>
-          options.onExcessProperty === "error"
-            ? encode(value, options)
-            : encode(value, { ...options, onExcessProperty: "error" }).pipe(
-                Effect.catch(() =>
-                  Effect.flatMap(encode(value, options), (first) => {
-                    const index =
-                      Predicate.hasProperty(first, 0) &&
-                      Predicate.isNumber(first[0])
-                        ? first[0]
-                        : -1;
+        decode: SchemaParser.decodeUnknownEffect(codecOf(union.types)),
+        encode: (value, options) => {
+          const exact = candidates.find(({ accepts }) =>
+            Option.isSome(accepts(value))
+          );
 
-                    return Effect.reduce(
-                      memberEncoders.slice(index + 1),
-                      () => first,
-                      (largest, encodeMember) =>
-                        encodeMember(value, options).pipe(
-                          Effect.map((candidate) =>
-                            countKeys(candidate) > countKeys(largest)
-                              ? candidate
-                              : largest
-                          ),
-                          Effect.orElseSucceed(() => largest)
-                        )
-                    );
-                  })
-                )
-              ),
+          return (exact?.encode ?? encodeAny)(value, options);
+        },
       })
     )
   );
@@ -324,25 +306,30 @@ export const protectUnion = (codec: Schema.Top): Schema.Top => {
             );
       }
 
-      const members = ast.types.map(
-        (member, index) =>
-          tagCodec(index, Schema.make<Schema.Top>(preserveUnionMembers(member)))
-            .ast
+      const members = ast.types.map((member) =>
+        Schema.make<Schema.Top>(member)
       );
 
-      const union = Schema.make<Schema.Top>(
+      const tagged = members.map(
+        (member, index) =>
+          tagCodec(
+            index,
+            Schema.make<Schema.Top>(preserveUnionMembers(member.ast))
+          ).ast
+      );
+
+      const protectedAst = preferExactMembers(
         new SchemaAST.Union(
-          members,
+          tagged,
           ast.options,
           ast.annotations,
           ast.checks,
           undefined,
           undefined,
           ast.encodingChecks
-        )
-      );
-
-      const protectedAst = preferExactMembers(union).ast;
+        ),
+        members
+      ).ast;
 
       if (ast.context === undefined || protectedAst.encoding === undefined) {
         return protectedAst;
@@ -412,9 +399,12 @@ export const adaptWrappedBody = (codec: Schema.Top): Schema.Top =>
     ? adaptStreamedElement(codec)
     : protectUnion(codec);
 
-export const taggedUnion = (members: readonly Schema.Top[]): Schema.Top =>
+export const adaptMembers = (members: readonly Schema.Top[]): Schema.Top =>
   preferExactMembers(
-    Schema.Union(members.map((codec, index) => tagCodec(index, codec)))
+    Schema.Union(
+      members.map((member, index) => tagCodec(index, adaptQueryData(member)))
+    ).ast,
+    members
   );
 
 const isImplicitVoidJsonLink = (link: SchemaAST.Link): boolean => {

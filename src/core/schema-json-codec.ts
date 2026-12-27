@@ -25,12 +25,14 @@ const representationId = (ast: SchemaAST.AST): string => {
 const isRedacted = (ast: SchemaAST.AST): boolean =>
   representationId(ast) === "effect/schema/Redacted";
 
-const isCryptoKey = (ast: SchemaAST.AST): boolean =>
-  representationId(ast).startsWith("effect/crypto/");
+/** Effect links a crypto key to `Unknown` with a transformation that always fails. */
+const isUnencodedCryptoKey = (ast: SchemaAST.AST): boolean =>
+  representationId(ast).startsWith("effect/crypto/") &&
+  (ast.encoding?.some(({ to }) => SchemaAST.isUnknown(to)) ?? true);
 
 const isOpaqueDeclaration = (ast: SchemaAST.AST): boolean =>
   SchemaAST.isDeclaration(ast) &&
-  (isCryptoKey(ast) ||
+  (isUnencodedCryptoKey(ast) ||
     (!Predicate.isFunction(ast.annotations?.["toCodecJson"]) &&
       !Predicate.isFunction(ast.annotations?.["toCodec"])));
 
@@ -116,6 +118,10 @@ const isUnencodableAst = (
   }
 
   seen.add(ast);
+
+  if (isUnencodedCryptoKey(ast)) {
+    return true;
+  }
 
   if (ast.encoding !== undefined) {
     return isUnencodableAst(EffectArray.lastNonEmpty(ast.encoding).to, seen);
