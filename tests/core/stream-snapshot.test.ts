@@ -1,7 +1,12 @@
 import { setImmediate } from "node:timers/promises";
 
 import { it } from "@effect/vitest";
-import { QueryCache, QueryClient, QueryObserver } from "@tanstack/query-core";
+import {
+  noop,
+  QueryCache,
+  QueryClient,
+  QueryObserver,
+} from "@tanstack/query-core";
 import type { QueryKey } from "@tanstack/query-core";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -40,8 +45,11 @@ const changeHashing = (queryClient: QueryClient, prefix: QueryKey) => {
   });
 };
 
-const refetchAfterEmptySnapshot = (trigger: "callback" | "subscriber") =>
-  Effect.gen(function* refetchesEmptyStream() {
+const refetchAfterSnapshot = (
+  trigger: "callback" | "subscriber",
+  first: Stream.Stream<number>
+) =>
+  Effect.gen(function* refetchesSettledStream() {
     let runs = 0;
     const settled = gate();
 
@@ -52,7 +60,7 @@ const refetchAfterEmptySnapshot = (trigger: "callback" | "subscriber") =>
             runs += 1;
 
             if (runs === 1) {
-              return Stream.empty;
+              return first;
             }
 
             await settled.promise;
@@ -60,7 +68,7 @@ const refetchAfterEmptySnapshot = (trigger: "callback" | "subscriber") =>
             return Stream.make(runs);
           })
         ),
-      ["refetched-empty-snapshot", trigger]
+      ["refetched-snapshot", trigger]
     );
 
     const options = rpc.watch.streamedOptions({ maxChunks: 10 });
@@ -72,20 +80,23 @@ const refetchAfterEmptySnapshot = (trigger: "callback" | "subscriber") =>
 
     const queryClient: QueryClient = new QueryClient({
       queryCache: new QueryCache(
-        trigger === "callback" ? { onSuccess: refetch } : {}
+        trigger === "callback" ? { onSettled: refetch } : {}
       ),
     });
 
     if (trigger === "subscriber") {
       queryClient.getQueryCache().subscribe((event) => {
-        if (event.type === "updated" && event.action.type === "success") {
+        if (
+          event.type === "updated" &&
+          (event.action.type === "success" || event.action.type === "error")
+        ) {
           refetch();
         }
       });
     }
 
     return yield* Effect.promise(async () => {
-      await fetchStreamSnapshot(queryClient, options);
+      await fetchStreamSnapshot(queryClient, options).catch(noop);
       settled.open();
       await refetched;
 
@@ -635,27 +646,28 @@ describe("stream snapshots", () => {
     })
   );
 
-  it.effect(
-    "lets a cache callback refetch the query as soon as an empty stream ends",
-    () =>
+  describe.each([
+    { name: "ends empty", first: Stream.empty },
+    { name: "fails", first: Stream.die(new Error("stream failed")) },
+  ])("a refetch as soon as the stream $name", ({ first }) => {
+    it.effect("keeps running when a cache callback starts it", () =>
       Effect.gen(function* refetchesFromCallback() {
-        expect(yield* refetchAfterEmptySnapshot("callback")).toMatchObject({
+        expect(yield* refetchAfterSnapshot("callback", first)).toMatchObject({
           data: [2],
           fetchStatus: "idle",
         });
       })
-  );
+    );
 
-  it.effect(
-    "lets an earlier subscriber refetch the query as soon as an empty stream ends",
-    () =>
+    it.effect("keeps running when an earlier subscriber starts it", () =>
       Effect.gen(function* refetchesFromSubscriber() {
-        expect(yield* refetchAfterEmptySnapshot("subscriber")).toMatchObject({
+        expect(yield* refetchAfterSnapshot("subscriber", first)).toMatchObject({
           data: [2],
           fetchStatus: "idle",
         });
       })
-  );
+    );
+  });
 
   it.effect("lets the query refetch while the capture still cleans up", () =>
     Effect.gen(function* refetchesDuringCleanup() {

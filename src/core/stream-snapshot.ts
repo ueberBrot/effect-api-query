@@ -120,8 +120,11 @@ export const fetchStreamSnapshot = async <
     try {
       return await options.queryFn(context);
     } catch (error) {
-      failed = true;
-      failure = error;
+      if (executionSignal === context.signal) {
+        failed = true;
+        failure = error;
+      }
+
       throw error;
     }
   };
@@ -138,11 +141,16 @@ export const fetchStreamSnapshot = async <
   publication.catch(Function.constVoid);
 
   const stop = cache.subscribe((event) => {
-    if (
-      event.query.queryHash === queryHash &&
-      event.type === "updated" &&
-      event.action.type === "success"
-    ) {
+    if (event.query.queryHash !== queryHash || event.type !== "updated") {
+      return;
+    }
+
+    if (event.action.type === "error") {
+      restoreQueryFn();
+      cancellation ??= Promise.resolve();
+    }
+
+    if (event.action.type === "success") {
       captured = true;
       closed = true;
       restoreQueryFn();
@@ -151,7 +159,7 @@ export const fetchStreamSnapshot = async <
         ready();
         void cancel();
       } else {
-        cancellation = Promise.resolve();
+        cancellation ??= Promise.resolve();
       }
     }
   });
