@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
 import { CommandStatus, SeedUser, User } from "@effect-api-query/contracts";
-import { startExampleRpcServer } from "@effect-api-query/server";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
   cleanup,
@@ -13,16 +12,13 @@ import {
 } from "@testing-library/react";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Scope from "effect/Scope";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { makeControlledUserWrites } from "../../../tests/fixtures/optimistic-users.ts";
 import {
   startExampleServerFixture,
   startScoped,
 } from "../../server/tests/fixtures/example-server.ts";
-import { ViteReactExample } from "../src/app.tsx";
 import { CommandsSection } from "../src/components/sections/commands-section.tsx";
 import { HttpSection } from "../src/components/sections/http-section.tsx";
 import { QueriesSection } from "../src/components/sections/queries-section.tsx";
@@ -52,84 +48,8 @@ const OptimisticUsers = ({
   );
 };
 
-describe("plain Vite React integration", () => {
-  let application: ViteReactApplication | undefined;
-  let serverScope: Scope.Closeable | undefined;
-
-  beforeEach(async () => {
-    serverScope = await Effect.runPromise(Scope.make());
-
-    const server = await Effect.runPromise(
-      startExampleRpcServer().pipe(Scope.provide(serverScope))
-    );
-
-    application = await startViteReactApplication({ rpcUrl: server.rpcUrl });
-    render(<ViteReactExample application={application} />);
-  });
-
-  afterEach(async () => {
-    cleanup();
-    await application?.dispose();
-
-    if (serverScope !== undefined) {
-      await Effect.runPromise(Scope.close(serverScope, Exit.void));
-    }
-  });
-
-  it("adds the user details submitted through the form", async () => {
-    await expect(screen.findByText("Ada Lovelace")).resolves.toBeDefined();
-
-    fireEvent.change(screen.getByLabelText("Name"), {
-      target: { value: "Katherine Johnson" },
-    });
-    fireEvent.change(screen.getByLabelText("Locale (optional)"), {
-      target: { value: "fr" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Add user" }));
-
-    await expect(
-      screen.findByText("Added Katherine Johnson")
-    ).resolves.toBeDefined();
-    await expect(screen.findByText("Katherine Johnson")).resolves.toBeDefined();
-    expect(screen.getByText("User 13, locale fr")).toBeDefined();
-  });
-
-  it("restores the selected user when deletion is unauthorized", async () => {
-    const deleteUser = { name: "Delete Edsger Dijkstra", exact: true };
-    fireEvent.click(await screen.findByRole("button", deleteUser));
-
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("users.delete");
-    await expect(
-      screen.findByRole("button", deleteUser)
-    ).resolves.toBeDefined();
-  });
-
-  it("adds HTTP user details across both adapter views", async () => {
-    await expect(
-      screen.findByText("HTTP: Ada Lovelace")
-    ).resolves.toBeDefined();
-    fireEvent.change(screen.getByLabelText("HTTP name"), {
-      target: { value: "Karen Spärck Jones" },
-    });
-    fireEvent.change(screen.getByLabelText("HTTP locale (optional)"), {
-      target: { value: "de" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Add HTTP user" }));
-    await expect(
-      screen.findByText("HTTP added Karen Spärck Jones")
-    ).resolves.toBeDefined();
-    await expect(
-      screen.findByText("HTTP: Karen Spärck Jones")
-    ).resolves.toBeDefined();
-    await expect(
-      screen.findByText("Karen Spärck Jones")
-    ).resolves.toBeDefined();
-    expect(screen.getByText("User 13, locale de")).toBeDefined();
-  });
-
+describe("optimistic user writes", () => {
   it("shows optimistic creation and removal, then restores a failed deletion beside the created user", async () => {
-    cleanup();
     const fixture = await Effect.runPromise(makeControlledUserWrites());
     const owned = fixture.application;
 

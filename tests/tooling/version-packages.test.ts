@@ -9,7 +9,10 @@ import {
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Schema from "effect/Schema";
 
 import manifest from "../../package.json" with { type: "json" };
 import { checkChangesets } from "../../scripts/check-changesets.mts";
@@ -466,7 +469,23 @@ describe("Changeset commit directives", () => {
     );
   });
 
-  it("accepts hexadecimal commit SHAs and ignores the Changesets guidance file", async () => {
+  it.effect.prop(
+    "accepts a hexadecimal commit directive exactly when it has 4 to 40 digits",
+    { sha: Schema.String.check(Schema.isPattern(/^[0-9a-fA-F]{1,44}$/u)) },
+    ({ sha }) =>
+      Effect.gen(function* checkSha() {
+        const exit = yield* Effect.exit(
+          Effect.tryPromise(async () => {
+            await checkSummary("fixture.md", `Commit: ${sha}`);
+          })
+        );
+
+        expect(Exit.isSuccess(exit)).toBe(sha.length >= 4 && sha.length <= 40);
+      }),
+    { arbitrary: { runs: 50 } }
+  );
+
+  it("accepts summary text after a commit SHA and ignores the Changesets guidance file", async () => {
     await expect(
       checkSummary(
         "fixture.md",

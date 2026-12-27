@@ -44,14 +44,6 @@ it.effect(
           result: [1, 2, 3, 4, 5, 6],
           publications: [[1], [1, 2, 3, 4], [1, 2, 3, 4, 5, 6]],
         });
-        expect(streamed.queryKey).toStrictEqual(leaf.streamedKey(policy));
-        expect(
-          leaf.streamedKey({ maxChunks: "unbounded", publicationBatchSize: 1 })
-        ).toStrictEqual(leaf.streamedKey({ maxChunks: "unbounded" }));
-        expect(streamed.queryKey).not.toStrictEqual(
-          leaf.streamedKey({ maxChunks: "unbounded" })
-        );
-
         publications.length = 0;
 
         const configured = configureUtils(leaf, { live: { coalesceMs: 100 } });

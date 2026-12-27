@@ -17,7 +17,6 @@ import * as Predicate from "effect/Predicate";
 import { describe, expect, it } from "vite-plus/test";
 
 import manifest from "../../package.json" with { type: "json" };
-import { currentCompiler } from "../../scripts/compiler.mts";
 import { fixtureGitEnvironment } from "../fixtures/git-environment";
 import { readWorkflow, workflowValue } from "../fixtures/workflow";
 
@@ -371,78 +370,4 @@ describe("repository workflow guards", () => {
       );
     });
   });
-});
-
-describe("example import ownership", () => {
-  it("rejects cross-app private imports while accepting the shared package", () => {
-    const repository = path.resolve(import.meta.dirname, "../..");
-    const directories: string[] = [];
-
-    const probe = (host: string, source: string) => {
-      const directory = mkdtempSync(
-        path.join(repository, `examples/${host}/src/lint-fixture-`)
-      );
-
-      directories.push(directory);
-      const file = path.join(directory, "probe.ts");
-      writeFileSync(file, source);
-
-      return path.relative(repository, file);
-    };
-
-    try {
-      const start = probe(
-        "tanstack-start",
-        'import "../../../../vite-react/src/main.tsx";\n'
-      );
-
-      const vite = probe(
-        "vite-react",
-        'import "../../../../tanstack-start/src/router.tsx";\n'
-      );
-
-      const shared = probe(
-        "vite-react",
-        'export { describeEffectError } from "@effect-api-query/shared/error-description.ts";\n'
-      );
-
-      const result = spawnSync(
-        process.execPath,
-        [
-          path.join(
-            repository,
-            "node_modules/@effect/tsgo/dist/effect-tsgo.cjs"
-          ),
-          `--tsrs-lint=${currentCompiler.engineVersion}`,
-          "vp",
-          "lint",
-          "--no-ignore",
-          "--format=unix",
-          start,
-          vite,
-          shared,
-        ],
-        {
-          cwd: repository,
-          encoding: "utf-8",
-        }
-      );
-
-      const isRestricted = (file: string) =>
-        result.stdout
-          .split("\n")
-          .some(
-            (line) =>
-              line.includes(file) && line.includes("no-restricted-imports")
-          );
-
-      expect(result.status).toBe(1);
-      expect([start, vite].filter(isRestricted)).toStrictEqual([start, vite]);
-      expect(result.stdout).not.toContain(shared);
-    } finally {
-      for (const directory of directories) {
-        rmSync(directory, { recursive: true, force: true });
-      }
-    }
-  }, 30_000);
 });

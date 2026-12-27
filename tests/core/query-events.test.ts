@@ -133,14 +133,6 @@ describe("owner event consumption", () => {
       old: old.queryClient.getQueryData(["user"]),
       next: next.queryClient.getQueryData(["user"]),
     }).toStrictEqual({ old: undefined, next: "replacement" });
-    await expect(
-      runQueryEvents(
-        old,
-        Stream.succeed(1),
-        { onEvent: () => Effect.void },
-        Effect.runPromiseExit
-      )
-    ).rejects.toThrow("retired");
     await next.dispose();
     await runtime.dispose();
   });

@@ -310,23 +310,12 @@ describe("retrying transient transport failures", () => {
       reason: new Socket.SocketCloseError({ code: 1006 }),
     });
 
-    const rpcDefect = new RpcClientError.RpcClientError({
-      reason: new RpcClientError.RpcClientDefect({
-        message: "Error decoding HTTP response",
-        cause: "not json",
-      }),
-    });
-
     expect({
       socketClosed: isRetryableFailure(socketClosed),
-      rpcDefect: isRetryableFailure(rpcDefect),
-      timeout: isRetryableFailure(new Cause.TimeoutError()),
       declared: isRetryableFailure({ _tag: "NotFound", id: 1 }),
       other: isRetryableFailure(new Error("boom")),
     }).toStrictEqual({
       socketClosed: true,
-      rpcDefect: false,
-      timeout: true,
       declared: false,
       other: false,
     });

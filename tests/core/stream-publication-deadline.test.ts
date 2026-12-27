@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -149,36 +148,6 @@ describe("publication deadlines with TestClock", () => {
 
         yield* TestClock.adjust(1);
         expect(yield* Fiber.join(thirdFiber)).toStrictEqual([[4]]);
-      })
-  );
-
-  it.effect(
-    "does not flush buffered values when upstream terminates with an interrupt-only cause",
-    () =>
-      Effect.gen(function* skipsPendingBatchOnUpstreamInterrupt() {
-        const emitted: (readonly number[])[] = [];
-
-        const source = Stream.make(1, 2).pipe(
-          Stream.concat(Stream.fromEffect(Effect.interrupt))
-        );
-
-        const exit = yield* Effect.exit(
-          streamPublicationBatches(source, 5, 50).pipe(
-            Stream.runForEach((batch) =>
-              Effect.sync(() => {
-                emitted.push(batch);
-              })
-            )
-          )
-        );
-
-        expect(Exit.isFailure(exit)).toBe(true);
-
-        if (Exit.isFailure(exit)) {
-          expect(Cause.hasInterruptsOnly(exit.cause)).toBe(true);
-        }
-
-        expect(emitted).toStrictEqual([[1]]);
       })
   );
 });

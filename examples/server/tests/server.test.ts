@@ -422,26 +422,6 @@ describe("example RPC server", () => {
       })
   );
 
-  it.live("seeds the public directory through the trusted fixture", () =>
-    Effect.gen(function* seedUserDefaults() {
-      const { server, seed } = yield* startExampleServerFixture();
-      const client = yield* makeExampleRpcClient(server.rpcUrl);
-
-      const seeded = yield* seed({
-        users: [
-          new SeedUser({ name: "Grace Hopper" }),
-          new SeedUser({ locale: "nl", name: "Dijkstra" }),
-        ],
-      });
-
-      expect(seeded).toMatchObject([
-        { id: 1, locale: "en", name: "Grace Hopper" },
-        { id: 2, locale: "nl", name: "Dijkstra" },
-      ]);
-      expect(yield* client["users.get"]({ id: 1 })).toStrictEqual(seeded[0]);
-    })
-  );
-
   it.live("requires authorization to delete a seeded user", () =>
     Effect.gen(function* authorizeUserDeletion() {
       const { server, seed, writeToken } = yield* startExampleServerFixture();

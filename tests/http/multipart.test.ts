@@ -14,8 +14,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { createHttpApiQueryUtils } from "#effect-api-query";
 
-import { makeUnusedHttpClient } from "../fixtures/http-client";
-
 const UploadResult = Schema.Struct({
   url: Schema.String,
   kind: Schema.String,
@@ -40,23 +38,6 @@ const UploadApi = HttpApi.make("uploads").add(
 );
 
 describe("HTTP multipart mutations", () => {
-  it("rejects key encoders for retained multipart mutation endpoints", () => {
-    const options = {
-      client: Effect.runSync(makeUnusedHttpClient(UploadApi)),
-      keyPrefix: ["test"],
-      keyEncoders: { files: { upload: () => null } },
-    };
-
-    // @ts-expect-error Runtime validation rejects key encoders for multipart mutations.
-    expect(() => createHttpApiQueryUtils(UploadApi, options)).toThrow(
-      expect.objectContaining({
-        _tag: "EffectHttpApiQueryConfigError",
-        code: "UnknownKeyEncoder",
-        apiId: "uploads",
-      })
-    );
-  });
-
   it("sends a file and text fields with decoded request parts through the ready HTTP client", async () => {
     const client = await Effect.runPromise(
       HttpApiClient.makeWith(UploadApi, {

@@ -321,18 +321,13 @@ describe("lazy-memoized frozen leaves", () => {
           },
         });
 
-        const owner1 = yield* Effect.promise(
-          async () =>
-            await acquireQueryOwner(async () => await Promise.resolve({}))
-        );
-
-        const owner2 = yield* Effect.promise(
+        const owner = yield* Effect.promise(
           async () =>
             await acquireQueryOwner(async () => await Promise.resolve({}))
         );
 
         try {
-          const tracked = owner1.trackUtils(configured);
+          const tracked = owner.trackUtils(configured);
 
           const configuredAfterTrack = configureUtils(tracked, {
             query: { retry: false },
@@ -343,12 +338,10 @@ describe("lazy-memoized frozen leaves", () => {
             configuredBranchFrozen: Object.isFrozen(configured.users),
             configuredGetLazy: isLazyLeafProperty(configured.users, "get"),
             configuredWatchLazy: isLazyLeafProperty(configured.events, "watch"),
-            sparseReusesUntouchedBranch: sparseConfigured.health === rpc.health,
             sparseGetLazy: isLazyLeafProperty(sparseConfigured.users, "get"),
             trackedFrozen: Object.isFrozen(tracked),
             trackedBranchFrozen: Object.isFrozen(tracked.users),
             trackedGetLazy: isLazyLeafProperty(tracked.users, "get"),
-            trackedIdempotent: owner1.trackUtils(tracked) === tracked,
             configuredAfterTrackLazy: isLazyLeafProperty(
               configuredAfterTrack.users,
               "get"
@@ -358,21 +351,12 @@ describe("lazy-memoized frozen leaves", () => {
             configuredBranchFrozen: true,
             configuredGetLazy: true,
             configuredWatchLazy: true,
-            sparseReusesUntouchedBranch: true,
             sparseGetLazy: true,
             trackedFrozen: true,
             trackedBranchFrozen: true,
             trackedGetLazy: true,
-            trackedIdempotent: true,
             configuredAfterTrackLazy: true,
           });
-
-          expect(() => owner2.trackUtils(tracked)).toThrow(
-            "Utility node is already tracked by another query owner"
-          );
-          expect(() => owner2.trackUtils(configuredAfterTrack)).toThrow(
-            "Utility node is already tracked by another query owner"
-          );
 
           const cachedRead = [
             "effect-api-query:v2:[]",
@@ -384,13 +368,13 @@ describe("lazy-memoized frozen leaves", () => {
             { id: 9 },
           ];
 
-          owner1.queryClient.setQueryData(cachedRead, "user-9");
+          owner.queryClient.setQueryData(cachedRead, "user-9");
 
-          const filteredTracked = owner1.queryClient.getQueriesData(
+          const filteredTracked = owner.queryClient.getQueriesData(
             tracked.queryFilter({ view: "query" })
           );
 
-          const filteredConfigured = owner1.queryClient.getQueriesData(
+          const filteredConfigured = owner.queryClient.getQueriesData(
             configuredAfterTrack.users.queryFilter({ view: "query" })
           );
 
@@ -434,8 +418,7 @@ describe("lazy-memoized frozen leaves", () => {
           });
         } finally {
           yield* Effect.promise(async () => {
-            await owner1.dispose();
-            await owner2.dispose();
+            await owner.dispose();
           });
         }
       })

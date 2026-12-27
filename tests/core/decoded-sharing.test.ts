@@ -132,19 +132,6 @@ const keepIncoming = <Data>(_previous: Data | undefined, incoming: Data) =>
   incoming;
 
 describe("sharing of decoded query data", () => {
-  it.effect("keeps every reference when a refetch returns equal data", () =>
-    Effect.gen(function* refetchEqualData() {
-      const rpc = yield* makeReports(() => report(1));
-      const queryClient = new QueryClient();
-      const options = rpc.report.queryOptions();
-      yield* Effect.promise(async () => await queryClient.query(options));
-      const first = queryClient.getQueryData(options.queryKey);
-      yield* Effect.promise(async () => await queryClient.query(options));
-      expect(first).toBeDefined();
-      expect(queryClient.getQueryData(options.queryKey)).toBe(first);
-    })
-  );
-
   it.effect("replaces only the values that changed", () =>
     Effect.gen(function* refetchChangedData() {
       let next = report(1);
@@ -374,19 +361,11 @@ describe("sharing of decoded query data", () => {
   });
 
   it.prop(
-    "keeps the cached report when the same response is decoded again",
-    { value: Report },
-    ({ value }) => {
-      const previous = decodeAgain(value);
-      expect(cacheTwice(previous, decodeAgain(value)).data).toBe(previous);
-    },
-    { arbitrary: { runs: 50 } }
-  );
-
-  it.prop(
-    "always caches data that equals the response",
+    "keeps the cached report for an equal response and otherwise caches the response",
     { previous: Report, incoming: Report },
     ({ previous, incoming }) => {
+      const cached = decodeAgain(previous);
+      expect(cacheTwice(cached, decodeAgain(previous)).data).toBe(cached);
       expect(cacheTwice(previous, incoming).data).toStrictEqual(incoming);
     },
     { arbitrary: { runs: 50 } }
