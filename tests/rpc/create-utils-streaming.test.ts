@@ -201,9 +201,10 @@ describe("createRpcQueryUtils streaming execution", () => {
     })
   );
 
-  it.effect("restores live initial data while a live refetch waits", () =>
-    Effect.gen(function* restoreLiveInitialData() {
+  it.effect("keeps the last live value until a reconnected stream emits", () =>
+    Effect.gen(function* keepLastLiveValue() {
       const started = yield* Deferred.make<boolean>();
+      const finish = yield* Deferred.make<boolean>();
       const release = yield* Deferred.make<boolean>();
 
       const Watch = Rpc.make("events.watch", {
@@ -212,27 +213,36 @@ describe("createRpcQueryUtils streaming execution", () => {
       });
 
       const group = RpcGroup.make(Watch);
-      let refetch = false;
+      let run = 0;
 
       const client = yield* makeRpcTestClient(group, {
-        "events.watch": () =>
-          refetch
-            ? Stream.fromEffect(
+        "events.watch": () => {
+          run += 1;
+
+          if (run === 1) {
+            return Stream.make("first");
+          }
+
+          return run === 2
+            ? Stream.die("connection dropped")
+            : Stream.fromEffect(
                 Deferred.succeed(started, true).pipe(
                   Effect.andThen(Deferred.await(release)),
                   Effect.as("second")
                 )
-              )
-            : Stream.make("first"),
+              ).pipe(
+                Stream.concat(Stream.fromEffectDrain(Deferred.await(finish)))
+              );
+        },
       });
 
       const options = createRpcQueryUtils(group, {
         client,
       }).events.watch.liveOptions({
         initialData: () => "seed",
-        initialDataUpdatedAt: 5,
         refetchOnMount: false,
-        retry: false,
+        retry: 1,
+        retryDelay: 0,
       });
 
       const queryClient = new QueryClient();
@@ -242,21 +252,26 @@ describe("createRpcQueryUtils streaming execution", () => {
       try {
         yield* Effect.promise(async () => await observer.refetch());
         expect(queryClient.getQueryData(options.queryKey)).toBe("first");
-        refetch = true;
         const pending = observer.refetch();
         yield* Deferred.await(started);
-        const state = queryClient.getQueryState(options.queryKey);
-        expect(state).toMatchObject({
-          data: "seed",
-          dataUpdatedAt: 5,
-          dataUpdateCount: 0,
-          error: null,
-          fetchFailureCount: 0,
+        expect(queryClient.getQueryState(options.queryKey)).toMatchObject({
+          data: "first",
+          fetchFailureCount: 1,
           fetchStatus: "fetching",
-          isInvalidated: false,
           status: "success",
         });
         yield* Deferred.succeed(release, true);
+        yield* Effect.promise(async () => {
+          await vi.waitFor(() => {
+            expect(queryClient.getQueryState(options.queryKey)).toMatchObject({
+              data: "second",
+              fetchFailureCount: 0,
+              fetchFailureReason: null,
+              fetchStatus: "fetching",
+            });
+          });
+        });
+        yield* Deferred.succeed(finish, true);
         const settled = yield* Effect.promise(async () => await pending);
         expect(settled.data).toBe("second");
       } finally {
