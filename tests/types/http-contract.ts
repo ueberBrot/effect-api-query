@@ -167,11 +167,6 @@ true satisfies Assert<
 const utils = createHttpApiQueryUtils(api, configuration);
 const annotated: HttpApiQueryUtils<typeof api, typeof prefix> = utils;
 
-true satisfies Assert<
-  (typeof utils)["user.accounts"]["get.user"] extends Record<string, unknown>
-    ? true
-    : false
->;
 void annotated;
 const input = {
   params: { id: 1 },

@@ -630,6 +630,8 @@ export default defineConfig({
         command: [
           `effect-tsgo ${tsrs} --project tests/types/tsconfig.json`,
           "node node_modules/typescript-5.9/bin/tsc --project tests/types/tsconfig.json",
+          `effect-tsgo ${tsrs} --project tests/types/tsconfig.declaration.json`,
+          "node node_modules/typescript-5.9/bin/tsc --project tests/types/tsconfig.declaration.json",
         ],
         dependsOn: ["pack"],
         cache: { output: [] },

@@ -9,7 +9,6 @@ import type * as Schema from "effect/Schema";
 
 import type {
   Endpoints,
-  MetadataData,
   Queryable,
   StreamChunk,
   StreamingEndpoint,
@@ -19,7 +18,7 @@ import type {
   SupportedGroups,
 } from "../http/types";
 import type { RpcsOf, StreamingRpc } from "../rpc/types";
-import type { ExactKeys, KeyPrefix, QueryData } from "./types";
+import type { ExactKeys, KeyPrefix, MetadataData, QueryData } from "./types";
 
 export type ServiceChannel = "DecodingServices" | "EncodingServices";
 
@@ -446,7 +445,7 @@ export type HttpMetadataPathOverride<
     ? Actual
     : Actual extends { readonly headers: unknown }
       ? ValidateMetadataConfig<Actual>
-      : ExactCodec<MetadataData<Endpoint>, Actual>
+      : ExactCodec<MetadataData<HttpSuccess<Endpoint>>, Actual>
   : never;
 
 export type HttpBufferedPathConfig<

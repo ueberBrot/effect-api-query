@@ -71,6 +71,8 @@ export type {
   HttpApiLayerClientOptions,
   HttpApiKeyEncoder,
   HttpApiQueryUtils,
+  HttpOperationTypes,
+  HttpStreamOperationTypes,
 } from "./http/types";
 
 /** Errors raised by the public runtime API and guards for execution errors. @api public */
@@ -96,6 +98,7 @@ export type {
   QueryData,
   RunPromiseExit,
   RuntimeInput,
+  ServiceSource as RpcServiceSource,
 } from "./core/types";
 
 /** Types for annotating generated utilities and custom adapters. @api public */
@@ -106,7 +109,8 @@ export type {
   RpcLayerClientOptions,
   ReadyRpcClient,
   RpcQueryUtils,
-  RpcServiceSource,
+  RpcOperationTypes,
+  RpcStreamOperationTypes,
   StreamingRpcOptions,
   UnaryRpcOptions,
 } from "./rpc/types";
@@ -137,3 +141,10 @@ export {
 export type { RetryExecutionErrorOptions } from "./core/declared-error";
 
 export type { PreparedInput } from "./core/prepared-input";
+
+export type {
+  MetadataLeaf,
+  MutationLeaf,
+  QueryLeaf,
+  StreamLeaf,
+} from "./core/leaf-types";

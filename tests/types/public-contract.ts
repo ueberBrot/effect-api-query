@@ -21,6 +21,7 @@ import {
   createRpcQueryUtils,
   EffectRpcQueryEmptyStreamError,
   EffectRpcQueryError,
+  EffectRpcQueryKeyError,
   skipToken,
   type CreateRpcQueryUtilsOptions,
   type EffectRpcQueryConfigError,
@@ -715,12 +716,16 @@ const infiniteOptions = utils.users.pages.infiniteOptions({
   meta: { source: "fixture" },
   networkMode: "offlineFirst",
   retry: (_count, error) => {
-    error satisfies EffectRpcQueryError<"page-failure">;
+    error satisfies
+      | EffectRpcQueryError<"page-failure">
+      | EffectRpcQueryKeyError;
     return false;
   },
   retryDelay: (attemptIndex, error) => {
     attemptIndex satisfies number;
-    error satisfies EffectRpcQueryError<"page-failure">;
+    error satisfies
+      | EffectRpcQueryError<"page-failure">
+      | EffectRpcQueryKeyError;
     return 0;
   },
   select: (data) =>
@@ -728,7 +733,12 @@ const infiniteOptions = utils.users.pages.infiniteOptions({
 });
 const infiniteHook = useInfiniteQuery(infiniteOptions);
 const infiniteHookData: ReadonlyArray<string> | undefined = infiniteHook.data;
-infiniteHook.error satisfies EffectRpcQueryError<"page-failure"> | null;
+true satisfies Assert<
+  Equal<
+    typeof infiniteHook.error,
+    EffectRpcQueryError<"page-failure"> | EffectRpcQueryKeyError | null
+  >
+>;
 void infiniteHookData;
 
 const fetchableInfiniteOptions = utils.users.pages.infiniteOptions({
@@ -841,7 +851,9 @@ const conditionalInfiniteOptions = utils.users.pages.infiniteOptions({
   initialPageParam: 0,
   input: canLoadPages ? (cursor: number) => ({ cursor }) : skipToken,
   retry: (_count, error) => {
-    error satisfies EffectRpcQueryError<"page-failure">;
+    error satisfies
+      | EffectRpcQueryError<"page-failure">
+      | EffectRpcQueryKeyError;
     return false;
   },
   staleTime: (query) => {
