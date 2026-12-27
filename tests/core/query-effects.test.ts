@@ -346,6 +346,35 @@ it.effect(
     })
 );
 
+it.effect("keeps a renamed user when an older refetch is still in flight", () =>
+  Effect.gen(function* overlappingRefetch() {
+    const respond = yield* Deferred.make<boolean>();
+
+    const ready = yield* makeObjectRpcTestClient(directory, {
+      "users.read": ({ id }) =>
+        Effect.as(Deferred.await(respond), { id, name: "old" }),
+    });
+
+    const client = yield* makeQueryClient();
+    const application = directoryEffects(ready, client);
+
+    const options = application.rpc.users.read.queryOptions({
+      input: { id: 1 },
+    });
+
+    client.setQueryData(options.queryKey, { id: 1, name: "old" });
+    const refetch = client.query({ ...options, staleTime: 0 });
+    yield* application.renameFromEvent(1, "renamed");
+    yield* Deferred.succeed(respond, true);
+    yield* Effect.promise(async () => await refetch);
+
+    expect(client.getQueryState(options.queryKey)).toMatchObject({
+      data: { id: 1, name: "renamed" },
+      isInvalidated: true,
+    });
+  })
+);
+
 it.effect(
   "retires owner-tracked coalesced work after a bridge waiter leaves its native observer",
   () =>

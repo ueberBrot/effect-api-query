@@ -63,6 +63,16 @@ export const acquireDirectoryEvents = async (
   const invalidate = queryEffects.invalidate(
     rpc.users.read.queryFilter({ view: "query", refetchType: "none" })
   );
+  const publish = Effect.fnUntraced(function* publish(user: {
+    readonly id: number;
+    readonly name: string;
+  }) {
+    const input = { id: user.id };
+    yield* queryEffects.setData(rpc.users.read.queryKey({ input }), user);
+    yield* queryEffects.cancel(
+      rpc.users.read.queryFilter({ view: "query", input })
+    );
+  });
   const source = recoverStream({
     initialCursor: "0",
     // This application's protocol uses decimal positions, represented as strings.
@@ -80,10 +90,7 @@ export const acquireDirectoryEvents = async (
       Effect.gen(function* onReplayExpired() {
         const snapshot = yield* connection.refresh;
         for (const user of snapshot.users) {
-          yield* queryEffects.setData(
-            rpc.users.read.queryKey({ input: { id: user.id } }),
-            user
-          );
+          yield* publish(user);
         }
         yield* invalidate;
         return snapshot.cursor;
@@ -95,13 +102,7 @@ export const acquireDirectoryEvents = async (
     {
       onEvent: (event) =>
         Effect.gen(function* onEvent() {
-          yield* queryEffects.setData(
-            rpc.users.read.queryKey({ input: { id: event.id } }),
-            {
-              id: event.id,
-              name: event.name,
-            }
-          );
+          yield* publish({ id: event.id, name: event.name });
           yield* invalidate;
         }),
     },
@@ -119,7 +120,7 @@ On logout or replacement, await `owner.dispose()`. Retirement stops new work, in
 
 The helper waits for each event handler before pulling the next event. A handler failure stops delivery and preserves its Cause. Recovery retries source failures, and handlers run once per delivery. `onExit` follows cleanup. Provide any additional Effect services through the runner.
 
-The example replaces one user by exact key and marks related reads stale without refetching. A gap invalidates potentially missed users. If replay expires, fetch authoritative data and return its matching cursor. For deletions or partial snapshots, decide which entries to remove or refresh.
+The example replaces one user by exact key and marks related reads stale without refetching. It also cancels a running read of that user, because its older result would replace the event. A gap invalidates potentially missed users. If replay expires, fetch authoritative data and return its matching cursor. For deletions or partial snapshots, decide which entries to remove or refresh.
 
 `recoverStream` advances the cursor before downstream delivery. A failed update can leave earlier writes in place. Define transactions and durable processing checkpoints in the app. See [reconnect streams](/effect-api-query/guides/reconnect-streams/) for cursor behavior.
 

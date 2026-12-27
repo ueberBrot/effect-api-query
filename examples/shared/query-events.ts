@@ -55,6 +55,18 @@ export const acquireDirectoryEvents = async (
     rpc.users.read.queryFilter({ view: "query", refetchType: "none" })
   );
 
+  const publish = Effect.fnUntraced(function* publish(user: {
+    readonly id: number;
+    readonly name: string;
+  }) {
+    const input = { id: user.id };
+
+    yield* queryEffects.setData(rpc.users.read.queryKey({ input }), user);
+    yield* queryEffects.cancel(
+      rpc.users.read.queryFilter({ view: "query", input })
+    );
+  });
+
   const source = recoverStream({
     initialCursor: "0",
     cursorPolicy: {
@@ -72,10 +84,7 @@ export const acquireDirectoryEvents = async (
         const snapshot = yield* connection.refresh;
 
         for (const user of snapshot.users) {
-          yield* queryEffects.setData(
-            rpc.users.read.queryKey({ input: { id: user.id } }),
-            user
-          );
+          yield* publish(user);
         }
 
         yield* invalidate;
@@ -90,13 +99,7 @@ export const acquireDirectoryEvents = async (
     {
       onEvent: (event) =>
         Effect.gen(function* onEvent() {
-          yield* queryEffects.setData(
-            rpc.users.read.queryKey({ input: { id: event.id } }),
-            {
-              id: event.id,
-              name: event.name,
-            }
-          );
+          yield* publish({ id: event.id, name: event.name });
           yield* invalidate;
         }),
     },

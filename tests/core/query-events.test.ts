@@ -241,4 +241,82 @@ describe("owner event consumption", () => {
       )
     );
   });
+
+  it.each(["event", "snapshot"] as const)(
+    "keeps the %s when an older read of the same user is still in flight",
+    async (origin) => {
+      const reading = gate();
+      const respond = gate();
+
+      await Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* overlappingRead() {
+            const client = yield* makeObjectRpcTestClient(directory, {
+              "users.read": ({ id }) =>
+                Effect.promise(async () => {
+                  reading.open();
+                  await respond.promise;
+
+                  return { id, name: "old" };
+                }),
+            });
+
+            yield* Effect.promise(async () => {
+              const { owner, completion } = await acquireDirectoryEvents(
+                async () =>
+                  await Promise.resolve({
+                    client,
+                    connect: (cursor) =>
+                      Stream.fromEffect(
+                        Effect.promise(async () => {
+                          await reading.promise;
+                        })
+                      ).pipe(
+                        Stream.flatMap(() => {
+                          if (origin === "event") {
+                            return Stream.succeed({
+                              position: "1",
+                              id: 1,
+                              name: "renamed",
+                            });
+                          }
+
+                          return cursor === "0"
+                            ? Stream.fail("expired" as const)
+                            : Stream.empty;
+                        })
+                      ),
+                    refresh: Effect.succeed({
+                      cursor: "1",
+                      users: [{ id: 1, name: "renamed" }],
+                    }),
+                    close: async () => {
+                      await Promise.resolve();
+                    },
+                  })
+              );
+
+              const options = owner.resources.rpc.users.read.queryOptions({
+                input: { id: 1 },
+                staleTime: 60_000,
+              });
+
+              const read = owner.queryClient.query(options);
+              await completion;
+              respond.open();
+              await read;
+
+              expect(
+                owner.queryClient.getQueryState(options.queryKey)
+              ).toMatchObject({
+                data: { id: 1, name: "renamed" },
+                isInvalidated: true,
+              });
+              await owner.dispose();
+            });
+          })
+        )
+      );
+    }
+  );
 });

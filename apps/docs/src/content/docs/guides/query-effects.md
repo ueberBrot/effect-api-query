@@ -7,7 +7,7 @@ Use `queryEffects` to read and update your application's QueryClient from Effect
 
 ## Share the application cache
 
-This module takes a ready RPC client and the app's QueryClient. It loads a user if needed, updates the cached value, and marks directory reads stale. Run the Effect in your app's runtime. Keep the ready client alive until shared query work stops.
+This module takes a ready RPC client and the app's QueryClient. It loads a user if needed, updates the cached value, and marks directory reads stale. It cancels a running read of that user, because its older result would replace the update. Run the Effect in your app's runtime. Keep the ready client alive until shared query work stops.
 
 ```ts
 import type { QueryClient } from "@tanstack/query-core";
@@ -49,6 +49,9 @@ export const directoryEffects = (
         staleTime: "static",
       });
       yield* queryEffects.setData(options.queryKey, { ...user, name });
+      yield* queryEffects.cancel(
+        rpc.users.read.queryFilter({ view: "query", input: { id } })
+      );
       yield* queryEffects.invalidate(
         rpc.users.read.queryFilter({ view: "query", refetchType: "none" })
       );
