@@ -54,13 +54,14 @@ export type StreamSnapshotQueryOptions<
   readonly queryKeyHashFn?: never;
 };
 
-const replaceQueryFn = <A, E, K extends QueryKey>(
-  query: Query<A, E, A, K> | undefined,
-  current: QueryFunction<A, K>,
-  replacement: QueryFunction<A, K>
+const assertIdle = (
+  query: Pick<Query, "getObserversCount" | "state"> | undefined
 ): void => {
-  if (query?.options.queryFn === current) {
-    query.options = { ...query.options, queryFn: replacement };
+  if (
+    query !== undefined &&
+    (query.state.fetchStatus !== "idle" || query.getObserversCount() > 0)
+  ) {
+    throw new Error("Stream snapshots require an idle query without observers");
   }
 };
 
@@ -82,172 +83,210 @@ export const fetchStreamSnapshot = async <
   }
 
   const cache = queryClient.getQueryCache();
-  const { queryHash } = queryClient.defaultQueryOptions(options);
+  const { persister, queryHash } = queryClient.defaultQueryOptions(options);
   const existing = cache.get(queryHash);
 
+  const readCached = async () =>
+    await queryClient.query({ ...options, queryHash, staleTime: "static" });
+
   if (mode === "cached" && existing?.state.status === "success") {
-    return await queryClient.query({
-      ...options,
-      queryHash,
-      staleTime: "static",
-    });
+    return await readCached();
   }
 
-  if (
-    existing !== undefined &&
-    (existing.state.fetchStatus !== "idle" || existing.getObserversCount() > 0)
-  ) {
-    throw new Error("Stream snapshots require an idle query without observers");
-  }
+  assertIdle(existing);
+  existing?.invalidate();
+  signal?.throwIfAborted();
+  assertIdle(cache.get(queryHash));
 
-  let captured = false;
+  let query: Query<TQueryFnData, TError, TQueryFnData, TQueryKey> | undefined;
+  let ownPromise: Promise<TQueryFnData> | undefined;
+  let ownSignal: AbortSignal | undefined;
+  let updatesBefore = 0;
   let closed = false;
-  let executionSignal: AbortSignal | undefined;
-  let failed = false;
-  let failure: unknown;
-  const executions: Promise<TQueryFnData>[] = [];
+  let released = false;
+  let captured: Promise<TData> | undefined;
+  let failure: { readonly error: unknown } | undefined;
   let cancellation: Promise<void> | undefined;
+  const executions: Promise<TQueryFnData>[] = [];
+  let decide!: () => void;
+  let abandon!: (reason: AbortSignal["reason"]) => void;
+
+  // oxlint-disable-next-line promise/avoid-new
+  const decision = new Promise<void>((resolve, reject) => {
+    decide = resolve;
+    abandon = reject;
+  });
+
+  decision.catch(Function.constVoid);
+
+  /**
+   * The snapshot owns one fetch of one query, until that fetch ends or the application cancels,
+   * replaces, or removes it. A later fetch belongs to the application.
+   */
+  const owns = () =>
+    !released && (ownPromise === undefined || query?.promise === ownPromise);
+
+  const release = () => {
+    closed = true;
+    released = true;
+
+    if (query?.options.queryFn === capture) {
+      query.options = {
+        ...query.options,
+        queryFn: options.queryFn,
+        ...(persister !== undefined && { persister }),
+      };
+    }
+  };
+
+  const capturePublication = () => {
+    captured ??= readCached();
+    captured.catch(Function.constVoid);
+    decide();
+  };
+
+  /** An earlier cache listener can replace the fetch before this one hears of its publication. */
+  const onCancelled = () => {
+    if (!released && (query?.state.dataUpdateCount ?? 0) > updatesBefore) {
+      capturePublication();
+    }
+
+    release();
+    abandon(new CancelledError({ revert: true }));
+  };
+
+  const watchCancellation = async (fetch: typeof ownPromise) => {
+    try {
+      await fetch;
+    } catch (error) {
+      if (error instanceof CancelledError) {
+        onCancelled();
+      }
+    }
+  };
+
+  const adopt = (candidate: AbortSignal): boolean => {
+    if (ownSignal === undefined && owns()) {
+      ownSignal = candidate;
+      candidate.addEventListener("abort", onCancelled, { once: true });
+    }
+
+    return ownSignal === candidate;
+  };
 
   const execute = async (context: QueryFunctionContext<TQueryKey>) => {
     if (closed || context.signal.aborted) {
       throw new CancelledError({ revert: true });
     }
 
-    failed = false;
     failure = undefined;
-    executionSignal = context.signal;
 
     try {
       return await options.queryFn(context);
     } catch (error) {
-      if (executionSignal === context.signal) {
-        failed = true;
-        failure = error;
-      }
-
+      failure = { error };
       throw error;
     }
   };
 
-  let ready!: () => void;
-  let rejectPublication!: (reason: AbortSignal["reason"]) => void;
-
-  // oxlint-disable-next-line promise/avoid-new
-  const publication = new Promise<void>((resolve, reject) => {
-    ready = resolve;
-    rejectPublication = reject;
-  });
-
-  publication.catch(Function.constVoid);
-
-  const stop = cache.subscribe((event) => {
-    if (event.query.queryHash !== queryHash || event.type !== "updated") {
-      return;
-    }
-
-    if (event.action.type === "error") {
-      restoreQueryFn();
-      cancellation ??= Promise.resolve();
-    }
-
-    if (event.action.type === "success") {
-      captured = true;
-      closed = true;
-      restoreQueryFn();
-
-      if (event.action.manual === true) {
-        ready();
-        void cancel();
-      } else {
-        cancellation ??= Promise.resolve();
-      }
-    }
-  });
-
-  const onAbort = () => {
-    closed = true;
-    rejectPublication(signal?.reason);
-  };
-
-  signal?.addEventListener("abort", onAbort, { once: true });
-
-  const timer = setTimeout(() => {
-    closed = true;
-    rejectPublication(
-      new DOMException("Stream snapshot timed out", "TimeoutError")
-    );
-  }, timeoutMs);
-
-  const capture: typeof options.queryFn = async (context) => {
-    const startsAfterCapture =
-      executionSignal !== undefined &&
-      executionSignal !== context.signal &&
-      !executionSignal.aborted;
-
-    if (startsAfterCapture) {
-      return await options.queryFn(context);
-    }
-
+  const track: QueryFunction<TQueryFnData, TQueryKey> = async (context) => {
     const execution = execute(context);
     executions.push(execution);
 
     return await execution;
   };
 
-  const restoreQueryFn = () => {
-    replaceQueryFn(
-      cache.get<TQueryFnData, TError, TQueryFnData, TQueryKey>(queryHash),
-      capture,
-      options.queryFn
-    );
-  };
+  const capture: QueryFunction<TQueryFnData, TQueryKey> = async (context) =>
+    await (adopt(context.signal) ? track(context) : options.queryFn(context));
+
+  const persist: typeof persister =
+    persister &&
+    (async (_run, context, persisted) =>
+      await persister(
+        adopt(context.signal) ? track : options.queryFn,
+        context,
+        persisted
+      ));
+
+  const stop = cache.subscribe((event) => {
+    if (event.type !== "updated" || event.query.queryHash !== queryHash) {
+      return;
+    }
+
+    if (query === undefined) {
+      if (event.action.type === "fetch") {
+        query = cache.get<TQueryFnData, TError, TQueryFnData, TQueryKey>(
+          queryHash
+        );
+        updatesBefore = event.query.state.dataUpdateCount;
+      }
+
+      return;
+    }
+
+    if (event.query !== query || !owns()) {
+      return;
+    }
+
+    const { type } = event.action;
+
+    if (type === "success" && query.state.fetchStatus !== "idle") {
+      capturePublication();
+      void cancel();
+    } else if (type === "success" || type === "error" || type === "fetch") {
+      release();
+    }
+  });
 
   const cancel = async () => {
-    restoreQueryFn();
+    if (owns()) {
+      cancellation = query?.cancel({ revert: true });
+    }
 
-    cancellation ??= queryClient.cancelQueries({
-      predicate: (query) => query.queryHash === queryHash,
-    });
     await cancellation;
   };
+
+  const onAbort = () => {
+    closed = true;
+    abandon(signal?.reason);
+  };
+
+  signal?.addEventListener("abort", onAbort, { once: true });
+
+  const timer = setTimeout(() => {
+    closed = true;
+    abandon(new DOMException("Stream snapshot timed out", "TimeoutError"));
+  }, timeoutMs);
 
   let result: TData;
 
   try {
-    void queryClient.invalidateQueries({
-      predicate: (query) => query.queryHash === queryHash,
-      refetchType: "none",
-    });
-    signal?.throwIfAborted();
-
     const fetching = queryClient.query({
       ...options,
       queryHash,
       staleTime: 0,
       initialDataUpdatedAt: 0,
       queryFn: capture,
+      ...(persist !== undefined && { persister: persist }),
     });
 
-    await Promise.race([publication, fetching]);
-    result = await fetching;
-
-    if (
-      !captured &&
-      (executionSignal === undefined || executionSignal.aborted)
-    ) {
-      throw new CancelledError({ revert: true });
-    }
+    ownPromise = query?.promise;
+    void watchCancellation(ownPromise);
+    await Promise.race([decision, fetching]);
+    result = await (captured ?? fetching);
   } finally {
     closed = true;
     stop();
     clearTimeout(timer);
     signal?.removeEventListener("abort", onAbort);
     await cancel();
+    release();
+    ownSignal?.removeEventListener("abort", onCancelled);
     await Promise.allSettled(executions);
   }
 
-  if (failed) {
-    throw failure;
+  if (failure !== undefined) {
+    throw failure.error;
   }
 
   return result;

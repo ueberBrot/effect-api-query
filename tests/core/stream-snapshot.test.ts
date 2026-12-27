@@ -2,7 +2,9 @@ import { setImmediate } from "node:timers/promises";
 
 import { it } from "@effect/vitest";
 import {
+  CancelledError,
   noop,
+  onlineManager,
   QueryCache,
   QueryClient,
   QueryObserver,
@@ -43,6 +45,28 @@ const changeHashing = (queryClient: QueryClient, prefix: QueryKey) => {
     retry: false,
     queryKeyHashFn: (key) => `new:${JSON.stringify(key)}`,
   });
+};
+
+const makeRuns = () => {
+  const started = gate();
+  const release = gate();
+  const signals: AbortSignal[] = [];
+
+  const queryFn = async ({ signal }: { readonly signal: AbortSignal }) => {
+    signals.push(signal);
+    const run = signals.length;
+
+    if (run === 1) {
+      started.open();
+      await Effect.runPromise(Effect.never, { signal }).catch(noop);
+    } else {
+      await release.promise;
+    }
+
+    return run;
+  };
+
+  return { queryFn, release, signals, started };
 };
 
 const refetchAfterSnapshot = (
@@ -665,6 +689,191 @@ describe("stream snapshots", () => {
           data: [2],
           fetchStatus: "idle",
         });
+      })
+    );
+  });
+
+  it.effect(
+    "keeps a refetch that an earlier subscriber starts on the value",
+    () =>
+      Effect.gen(function* refetchesOnPublication() {
+        expect(
+          yield* refetchAfterSnapshot("subscriber", Stream.make(1))
+        ).toMatchObject({ data: [2], fetchStatus: "idle" });
+      })
+  );
+
+  describe("a fetch that the snapshot does not own", () => {
+    const queryKey = ["owned-snapshot"];
+
+    it.effect("keeps a refetch that follows a cancellation", () =>
+      Effect.gen(function* refetchesAfterCancellation() {
+        const { queryFn, release, signals, started } = makeRuns();
+        const queryClient = yield* makeQueryClient();
+        queryClient.setQueryData(queryKey, 0);
+
+        yield* Effect.promise(async () => {
+          const outcome = captureFailure(
+            fetchStreamSnapshot(queryClient, { queryKey, queryFn })
+          );
+
+          await started.promise;
+          void queryClient.cancelQueries({ queryKey });
+          const refetched = queryClient.refetchQueries({ queryKey });
+          await expect(outcome).resolves.toBeInstanceOf(CancelledError);
+          release.open();
+          await refetched;
+        });
+
+        expect({
+          aborted: signals.map((signal) => signal.aborted),
+          data: queryClient.getQueryData(queryKey),
+        }).toStrictEqual({ aborted: [true, false], data: 2 });
+      })
+    );
+
+    it.effect("keeps a new query after the captured one is removed", () =>
+      Effect.gen(function* fetchesAfterRemoval() {
+        const { queryFn, release, signals, started } = makeRuns();
+        const queryClient = yield* makeQueryClient();
+
+        yield* Effect.promise(async () => {
+          const outcome = captureFailure(
+            fetchStreamSnapshot(queryClient, { queryKey, queryFn })
+          );
+
+          await started.promise;
+          queryClient.removeQueries({ queryKey });
+          const fetched = queryClient.query({ queryKey, queryFn });
+          await expect(outcome).resolves.toBeInstanceOf(CancelledError);
+          release.open();
+          await expect(fetched).resolves.toBe(2);
+        });
+
+        expect(signals.map((signal) => signal.aborted)).toStrictEqual([
+          true,
+          false,
+        ]);
+      })
+    );
+
+    it.effect("refuses a query that its own invalidation refetches", () =>
+      Effect.gen(function* refetchesOnInvalidation() {
+        const queryClient = yield* makeQueryClient();
+        const { queryFn, release, signals } = makeRuns();
+        queryClient.setQueryData(queryKey, 0);
+        let fetched: Promise<number> | undefined;
+
+        const stop = queryClient.getQueryCache().subscribe((event) => {
+          if (event.type === "updated" && event.action.type === "invalidate") {
+            fetched = queryClient.query({
+              queryKey,
+              queryFn: async ({ signal }) => {
+                signals.push(signal);
+                await release.promise;
+
+                return 5;
+              },
+            });
+          }
+        });
+
+        yield* Effect.promise(async () => {
+          await expect(
+            fetchStreamSnapshot(queryClient, { queryKey, queryFn })
+          ).rejects.toThrow("idle query without observers");
+          release.open();
+          await expect(fetched).resolves.toBe(5);
+        });
+        stop();
+        expect(signals.map((signal) => signal.aborted)).toStrictEqual([false]);
+      })
+    );
+
+    it.effect("ignores data that a subscriber writes after a failure", () =>
+      Effect.gen(function* writesAfterFailure() {
+        const queryClient = yield* makeQueryClient();
+        const failed = new Error("stream failed");
+
+        const stop = queryClient.getQueryCache().subscribe((event) => {
+          if (event.type === "updated" && event.action.type === "error") {
+            queryClient.setQueryData(queryKey, 7);
+          }
+        });
+
+        yield* Effect.promise(async () => {
+          await expect(
+            fetchStreamSnapshot(queryClient, {
+              queryKey,
+              queryFn: () => {
+                throw failed;
+              },
+            })
+          ).rejects.toBe(failed);
+        });
+        stop();
+        expect(queryClient.getQueryData(queryKey)).toBe(7);
+      })
+    );
+
+    it.effect("ignores the failure of a refetch while it cleans up", () =>
+      Effect.gen(function* failsRefetchDuringCleanup() {
+        const queryClient = yield* makeQueryClient();
+        const cleaned = gate();
+        let runs = 0;
+
+        yield* Effect.promise(async () => {
+          const snapshot = fetchStreamSnapshot(queryClient, {
+            queryKey,
+            queryFn: async () => {
+              runs += 1;
+
+              if (runs === 2) {
+                throw new Error("refetch failed");
+              }
+
+              queryClient.setQueryData(queryKey, 1);
+              await cleaned.promise;
+
+              return 1;
+            },
+          });
+
+          await queryClient.refetchQueries({ queryKey });
+          expect(queryClient.getQueryState(queryKey)?.status).toBe("error");
+          cleaned.open();
+          await expect(snapshot).resolves.toBe(1);
+        });
+      })
+    );
+
+    it.effect("leaves a refetch that replaces its paused fetch alone", () =>
+      Effect.gen(function* replacesPausedFetch() {
+        const queryClient = yield* makeQueryClient();
+        queryClient.setQueryData(queryKey, 0);
+        onlineManager.setOnline(false);
+
+        yield* Effect.promise(async () => {
+          const outcome = captureFailure(
+            fetchStreamSnapshot(queryClient, { queryKey, queryFn: () => 1 })
+          );
+
+          const refetched = queryClient
+            .getQueryCache()
+            .find({ queryKey })
+            ?.fetch(undefined, { cancelRefetch: true });
+
+          await expect(outcome).resolves.toBeInstanceOf(CancelledError);
+          onlineManager.setOnline(true);
+          queryClient.getQueryCache().onOnline();
+          await expect(refetched).resolves.toBe(1);
+        }).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              onlineManager.setOnline(true);
+            })
+          )
+        );
       })
     );
   });
