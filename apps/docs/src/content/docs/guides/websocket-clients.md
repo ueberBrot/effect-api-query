@@ -1,40 +1,67 @@
 ---
-title: WebSocket ready clients
-description: Acquire a shared RPC connection and keep cancellation and replacement application-owned.
+title: WebSocket clients
+description: Run RPC queries and streams over one shared WebSocket connection.
 ---
 
-Acquire a flat RPC client in an application Scope and pass it to `createRpcQueryUtils`. One WebSocket can carry concurrent unary and streaming requests. Each request has its own key and can be cancelled independently.
+Pass a WebSocket protocol Layer to `createRpcQueryUtils`. The tree opens one connection on the first request and shares it between all its queries, streams, and mutations. Each request has its own key, and you can cancel it independently.
 
-## Acquire the connection
+## Connect
 
-Follow the [acquisition example](https://github.com/ueberBrot/effect-api-query/blob/main/tests/fixtures/socket-client.ts) to set up the socket, protocol, client, and QueryClient. Keep the parent Scope alive through cleanup.
+This code replaces the HTTP protocol in the [RPC quick start](/effect-api-query/getting-started/quick-start/#create-the-utilities). Change the URL to your server.
 
 ```ts
-const rpc = createRpcQueryUtils(socketGroup, {
-  client,
-  keyPrefix: ["socket", owner],
+import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
+import { Layer } from "effect";
+import { RpcClient, RpcSerialization } from "effect/rpc";
+import { Socket } from "effect/socket";
+
+import { AppRpcs } from "./rpc-contract.ts";
+
+const protocol = RpcClient.layerProtocolSocket().pipe(
+  Layer.provide([
+    RpcSerialization.layerJson,
+    Socket.layerWebSocket("ws://localhost:3000/rpc"),
+  ]),
+  Layer.provide(Socket.layerWebSocketConstructorGlobal)
+);
+
+export const rpc = createRpcQueryUtils(AppRpcs, { layer: protocol });
+```
+
+`Socket.layerWebSocketConstructorGlobal` uses the global `WebSocket` of the browser. To send handshake headers from Node, use `NodeSocket.layerWebSocketConstructor` from `@effect/platform-node` instead.
+
+The server uses `RpcServer.toHttpEffectWebsocket` with the same RPC group and serialization.
+
+## Recover from a lost connection
+
+The protocol opens a new connection by itself. Requests that were open when the connection broke fail with an `RpcClientError`, and TanStack Query decides whether to start them again. `retryExecutionError()` retries this error up to three times.
+
+TanStack Query counts these retries over the whole life of a stream, also after new values arrive. With the default limit, the fourth lost connection stops the stream with an error. An outage that is longer than the three retries stops it too. For a stream that must stay open, remove the limit:
+
+```ts
+const live = rpc.values.watch.liveOptions({
+  input,
+  retry: retryExecutionError({ maxRetries: Number.POSITIVE_INFINITY }),
 });
 ```
 
-Use `Socket.layerWebSocketConstructorGlobal` in browsers or `NodeSocket.layerWebSocketConstructorWS` in Node. The server uses `RpcServer.toHttpEffectWebsocket` with the same RPC group and serialization. This example uses JSON.
+A retry starts a new stream. Values that the server sent in between are lost. To resume after the last accepted event, see [reconnect streams](/effect-api-query/guides/reconnect-streams/).
 
 ## Read and capture stream data
 
 Use `queryOptions` for unary reads and ordinary observers for `streamedOptions` or `liveOptions`. The first value succeeds while `fetchStatus` remains `fetching`.
 
-In a server loader, await `fetchStreamSnapshot(queryClient, options, controls)` before disposal. For `input = { channel: 'clock' }`, use `rpc.values.watch.streamedOptions({ input, maxChunks: 20 })` for history. Use `rpc.values.watch.liveOptions({ input })` for the latest value. The example sets `timeoutMs: 5000`.
+In a server loader, await `fetchStreamSnapshot(queryClient, options, controls)` before disposal. The [snapshot example](https://github.com/ueberBrot/effect-api-query/blob/main/tests/fixtures/docs-websocket-use.ts) shows concurrent reads, both stream views, and disposal. See [stream snapshots](/effect-api-query/guides/stream-snapshots/) for exclusive capture. Set `maxChunks` for cached history and `rpcOptions.streamBufferSize` for the transport queue.
 
-The [snapshot example](https://github.com/ueberBrot/effect-api-query/blob/main/tests/fixtures/docs-websocket-use.ts) shows concurrent reads and disposal. See [stream snapshots](/effect-api-query/guides/stream-snapshots/) for exclusive capture. Set `maxChunks` for cached history and `rpcOptions.streamBufferSize` for the transport queue.
-
-## Cancel and replace an owner
+## Cancel and close
 
 Cancel one stream with `cancelQueries({ queryKey: options.queryKey, exact: true })`. Other requests keep using the connection. If the stream already published data, TanStack can settle the canceled query promise successfully with cached data.
 
-Call `application.dispose` before disposing of the server or enclosing runtime. The finalizer cancels queries and clears the cache before closing the client and socket. Wait for disposal before creating the replacement Scope, client, and QueryClient.
+`rpc.dispose()` stops the streams, waits for running mutations, and closes the connection. In a browser app, you rarely need it. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose). When the user or tenant changes, [replace the tree](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree). The new tree opens its own connection.
 
-Equivalent prefixes and inputs can produce the same keys across independent caches. See [cache owners](/effect-api-query/guides/switch-cache-owners/) when authentication changes.
+## Use a connection that your app owns
 
-A replacement uses a new connection. Configure backoff, credentials, replay, and retry in your app and transport. To resume from the last accepted event, pass a cursor supported by the server.
+If your app also calls the RPC client directly, or already manages the socket in a Scope, pass a ready `client` instead of a Layer. The [acquisition example](https://github.com/ueberBrot/effect-api-query/blob/main/tests/fixtures/socket-client.ts) acquires the socket, protocol, client, and QueryClient in one Scope. Its finalizer cancels queries and clears the cache before the client and socket close. Call `application.dispose` before you dispose of the server or enclosing runtime.
 
 ## Interpret cancellation and failures
 

@@ -155,7 +155,7 @@ const read = configureUtils(rpc.profile.read, {
 return read.queryOptions();
 ```
 
-This example retries only RPC failures from HTTP transport. Configure WebSocket or worker reconnects where you own the transport.
+This example retries only RPC failures from HTTP transport. For a WebSocket, see [recover from a lost connection](/effect-api-query/guides/websocket-clients/#recover-from-a-lost-connection).
 
 ### Bind the same decision to HTTP
 

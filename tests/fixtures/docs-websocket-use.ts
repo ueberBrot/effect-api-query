@@ -1,58 +1,45 @@
-import * as Effect from "effect/Effect";
+import { QueryClient } from "@tanstack/query-core";
+import * as Layer from "effect/Layer";
+import * as RpcClient from "effect/rpc/RpcClient";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as Socket from "effect/socket/Socket";
 
+import { createRpcQueryUtils, retryExecutionError } from "#effect-api-query";
 import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
-import { acquireSocketQueries } from "./socket-client.ts";
+import { socketGroup } from "./socket-client.ts";
 
-export const readSocketSnapshot = Effect.fn("readSocketSnapshot")(
-  function* readSocketSnapshot(url: string) {
-    const application = yield* acquireSocketQueries(url, "account-42").pipe(
-      Effect.provide(Socket.layerWebSocketConstructorGlobal)
-    );
+export const readSocketSnapshot = async (url: string) => {
+  await using rpc = createRpcQueryUtils(socketGroup, {
+    layer: RpcClient.layerProtocolSocket().pipe(
+      Layer.provide([RpcSerialization.layerJson, Socket.layerWebSocket(url)]),
+      Layer.provide(Socket.layerWebSocketConstructorGlobal)
+    ),
+  });
 
-    const { queryClient, rpc } = application;
+  const queryClient = new QueryClient();
 
-    try {
-      const reads = yield* Effect.promise(
-        async () =>
-          await Promise.all([
-            queryClient.query(
-              rpc.values.read.queryOptions({ input: { id: 1 } })
-            ),
-            queryClient.query(
-              rpc.values.read.queryOptions({ input: { id: 2 } })
-            ),
-          ])
-      );
+  const reads = await Promise.all([
+    queryClient.query(rpc.values.read.queryOptions({ input: { id: 1 } })),
+    queryClient.query(rpc.values.read.queryOptions({ input: { id: 2 } })),
+  ]);
 
-      const input = { channel: "clock" };
+  const input = { channel: "clock" };
 
-      const history = yield* Effect.promise(
-        async () =>
-          await fetchStreamSnapshot(
-            queryClient,
-            rpc.values.watch.streamedOptions({ input, maxChunks: 20 }),
-            {
-              timeoutMs: 5000,
-            }
-          )
-      );
+  const history = await fetchStreamSnapshot(
+    queryClient,
+    rpc.values.watch.streamedOptions({ input, maxChunks: 20 }),
+    { timeoutMs: 5000 }
+  );
 
-      const latest = yield* Effect.promise(
-        async () =>
-          await fetchStreamSnapshot(
-            queryClient,
-            rpc.values.watch.liveOptions({ input }),
-            {
-              timeoutMs: 5000,
-            }
-          )
-      );
+  const live = rpc.values.watch.liveOptions({
+    input,
+    retry: retryExecutionError({ maxRetries: Number.POSITIVE_INFINITY }),
+  });
 
-      return { reads, history, latest };
-    } finally {
-      yield* application.dispose;
-    }
-  }
-);
+  const latest = await fetchStreamSnapshot(queryClient, live, {
+    timeoutMs: 5000,
+  });
+
+  return { reads, history, latest };
+};

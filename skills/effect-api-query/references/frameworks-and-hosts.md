@@ -176,7 +176,7 @@ Match the site's version badge to the installed package before applying its exam
 Choose the transport your application already owns.
 
 - HTTP RPC needs a protocol Layer with matching serialization, or a ready client in a live Scope. Follow [RPC setup](rpc.md).
-- With a shared WebSocket, unary and stream requests keep distinct keys and cancellation. Retire the old owner before replacing connections. Set reconnect, backoff, authentication, and replay in the app. Wait for a server acknowledgement if you need proof of cleanup.
+- For RPC over WebSocket, pass `RpcClient.layerProtocolSocket()` as `layer`, with serialization, `Socket.layerWebSocket(url)`, and `Socket.layerWebSocketConstructorGlobal`. One tree shares one connection. The protocol reconnects, but calls that were open fail. A query `retry` policy starts them again and counts retries over the whole life of a stream. Set authentication and replay in the app. Wait for a server acknowledgement if you need proof of cleanup.
 - Server-local RPC can use public decoded messages inside the request Scope. Server-owned services define authority. Use a schema-aware protocol when wire validation or codec effects matter.
 - A module-level server tree can serve many requests if its Layer holds no per-user credentials. Give each request its own QueryClient. If a request sends the user's token, create a [tree for that request](hydration-and-ssr.md#create-a-tree-for-each-server-request). A browser window or dedicated worker owns its client, runtime, Scope, and cache. Configure cross-host transport, authentication, and synchronization separately. Wait for worker cleanup before termination.
 

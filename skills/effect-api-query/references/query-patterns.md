@@ -150,6 +150,8 @@ export function eventOptions(
 }
 ```
 
+For RPC streams over HTTP, provide `RpcSerialization.layerNdjson` on both the client and the server. `layerJson` holds the response until the stream ends, so an open stream stays pending without an error. Change both sides together: if they differ, even unary calls fail. WebSocket clients can keep `layerJson`.
+
 Set `maxChunks` directly for each key and options builder, or configure `streamed`. Different retention bounds and refetch modes use distinct entries. Unbounded retention with reset keeps the original unlimited-history key.
 
 Reuse the options' `queryKey` or call `streamedKey({ input, ...policy })`. For an inputless operation, use `streamedKey(policy)`. Include SSE decoder options for HTTP SSE. NDJSON uses its declaration's decoder limits.

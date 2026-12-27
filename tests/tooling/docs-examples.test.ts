@@ -136,7 +136,11 @@ const verifiedPages = [
   ["guides/pagination", ["tests/types/docs-functionality"]],
   [
     "guides/streaming",
-    ["tests/types/docs-functionality", "tests/types/docs-http-ndjson"],
+    [
+      "tests/types/docs-functionality",
+      "tests/types/docs-http-ndjson",
+      "tests/types/docs-rpc-stream",
+    ],
   ],
   ["guides/http-metadata", ["tests/types/docs-functionality"]],
   ["guides/http-queries-and-mutations", ["tests/types/docs-functionality"]],
@@ -162,7 +166,14 @@ const verifiedPages = [
     ],
   ],
   ["guides/refresh-from-events", ["tests/types/docs-user-events"]],
-  ["guides/websocket-clients", ["tests/fixtures/socket-client"]],
+  [
+    "guides/websocket-clients",
+    [
+      "tests/types/docs-websocket-client",
+      "tests/fixtures/docs-websocket-use",
+      "tests/fixtures/socket-client",
+    ],
+  ],
   ["guides/stream-snapshots", ["tests/types/docs-stream-snapshot"]],
   ["guides/conditional-queries", ["tests/types/docs-conditional-queries"]],
   [

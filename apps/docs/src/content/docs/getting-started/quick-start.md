@@ -73,7 +73,7 @@ export const rpc = createRpcQueryUtils(AppRpcs, { layer: protocol });
 
 Pass the whole contract that the server serves at that endpoint, not one domain group. Dotted RPC tags become the nesting, so `users.get` becomes `rpc.users.get` and `orders.list` becomes `rpc.orders.list`. The tree builds each leaf on first access, so a large contract costs little. Create a separate tree only for a separate endpoint or service.
 
-The Layer provides the RPC protocol over HTTP with JSON serialization. The factory does not connect yet, so `queryClient` and `rpc` can live at module level. The first query builds the Layer and the RPC client.
+The Layer provides the RPC protocol over HTTP with JSON serialization. If the contract has streams, use [NDJSON on both sides](/effect-api-query/guides/streaming/#stream-rpcs-over-http). The factory does not connect yet, so `queryClient` and `rpc` can live at module level. The first query builds the Layer and the RPC client.
 
 `retryExecutionError()` tells TanStack Query which failed queries to retry. It retries a transport failure, such as a lost connection or a timeout, up to three times. A declared error, such as `NotFound`, shows at once, because another attempt gets the same answer. See [retry queries](/effect-api-query/guides/retry-queries/).
 
