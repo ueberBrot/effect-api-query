@@ -306,6 +306,27 @@ exec "$FIXTURE_COMMAND" "$@"
     });
   }, 30_000);
 
+  it("rejects a failed Git diff even when it produced patch bytes", async () => {
+    await withCheckout(async (cwd) => {
+      const env = await withCommand(
+        cwd,
+        "git",
+        `
+if [ "$1" = diff ] && [ "$4" = --binary ]; then
+  "$FIXTURE_COMMAND" "$@" || exit "$?"
+  exit 23
+fi
+exec "$FIXTURE_COMMAND" "$@"
+`
+      );
+
+      const result = await version(cwd, env);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("git diff failed (exit 23)");
+      await expect(git(cwd, "status", "--porcelain")).resolves.toBe("");
+    });
+  }, 30_000);
+
   it("retries after validation fails following a recorded Intent review", async () => {
     await withCheckout(async (cwd) => {
       const worktrees = await git(cwd, "worktree", "list", "--porcelain");
@@ -388,9 +409,14 @@ exec "$FIXTURE_COMMAND" "$@"
     });
   }, 30_000);
 
-  it.each(["package.json", "src/index.ts"])(
+  it.each([
+    ["package.json", "Only the root package version may change"],
+    ["src/index.ts", "Unexpected versioning change: M src/index.ts"],
+    ["CHANGELOG.md", "must preserve existing changelog entries"],
+    ["unexpected.txt", "unexpected untracked files: unexpected.txt"],
+  ])(
     "refuses an unexpected generated edit to %s before recording outcomes",
-    async (file) => {
+    async (file, refusal) => {
       await withCheckout(async (cwd) => {
         write(
           cwd,
@@ -432,9 +458,7 @@ export default {
         expect(result.status).not.toBe(0);
         expect(read(cwd, ".intent/review-state.json")).toBe(before);
         await expect(git(cwd, "status", "--porcelain")).resolves.toBe("");
-        expect(result.stderr).toMatch(
-          /Only the root package version|Unexpected versioning change/u
-        );
+        expect(result.stderr).toContain(refusal);
       });
     },
     30_000

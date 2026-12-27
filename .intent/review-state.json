@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "f6ac486014c74aa2df671a2069f1f7e82ffee964f0013cb864b56f9bc6056c24",
+      "fingerprint": "937c5c8ebf0d38db8cc5309101225a9243475716398317c7c7203cdd98d006ac",
       "snapshot": {
         "GLOSSARY.md": "977cbf4cda37885a242bbb446d7365babe3a0bc2c5d6a96d1d6825030b99df71",
         "README.md": "084f6e05f1ba7e1a6df14267dd5ca2b0da309f34792c2e26080689520751a497",
@@ -468,7 +468,7 @@
         "tests/tooling/public-exports.test.ts": "58f8bd5bf234dfb64ee1d3931ed93327039bb41f556f3b854e4db5d68bb25352",
         "tests/tooling/react-pack-isolation.test.ts": "6abcbf8cf27a50a6dccccf8d89f0abfa7b9467e975b78123ffedcf34bb3ef09d",
         "tests/tooling/skills-maintenance.test.ts": "6c65eb0dedd2b45e9d053dd57986d47d743e697a23493f6fdbabb24d0895ff98",
-        "tests/tooling/version-packages.test.ts": "bc8af24a5aba3e7584df83bbed0e51b61a55e8944535770710a4e97de9c89143",
+        "tests/tooling/version-packages.test.ts": "403ff67a0e734eb95a622e2cb731af0bca8e69f131d399358160f42a8cb54752",
         "tests/tooling/workflow-guards.test.ts": "d148fab9048e58300ca9b3f8a62694c4a9571a23180e5630b699de6489d20374",
         "tests/types/application-policy-contract.ts": "fe5415c2545424c3ad88126cdb51a4219f04beb80ba69f15b905bed6ffb8b96b",
         "tests/types/contract-hydration-contract.ts": "405dd639938c114d964b6208095baea3107c5085ad9dac652a756f8be481f865",
@@ -560,15 +560,15 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "8327773d97c8f89b1dc2c3d1fd048ebf410b172f",
+      "head": "3bf2a172496d971efa072ddaacbbc2e59a4bab21",
       "outcome": "no-change",
-      "reason": "The compatibility check now runs configure-utils-composition.test.ts in place of the removed policy.test.ts. Consumer guidance is unchanged.",
+      "reason": "The release tests again cover untracked files, existing changelog entries and a failed Git diff. The release scripts and the consumer guidance are unchanged.",
       "evidence": [
-        "Changed: scripts/check-effect-compatibility.mts at 8327773d97c8f89b1dc2c3d1fd048ebf410b172f"
+        "Changed: tests/tooling/version-packages.test.ts at 3bf2a172496d971efa072ddaacbbc2e59a4bab21"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "552586a02f18def0f9f34e0396054db40384d8b0c27a3efae0584dc90aaa47d5",
+      "fingerprint": "3b6fb4833aca1b2e0bb0a04da5227e6598097b4b43d1912dccdc6a463a5a246f",
       "snapshot": {
         "GLOSSARY.md": "977cbf4cda37885a242bbb446d7365babe3a0bc2c5d6a96d1d6825030b99df71",
         "README.md": "084f6e05f1ba7e1a6df14267dd5ca2b0da309f34792c2e26080689520751a497",
@@ -1036,7 +1036,7 @@
         "tests/tooling/public-exports.test.ts": "58f8bd5bf234dfb64ee1d3931ed93327039bb41f556f3b854e4db5d68bb25352",
         "tests/tooling/react-pack-isolation.test.ts": "6abcbf8cf27a50a6dccccf8d89f0abfa7b9467e975b78123ffedcf34bb3ef09d",
         "tests/tooling/skills-maintenance.test.ts": "6c65eb0dedd2b45e9d053dd57986d47d743e697a23493f6fdbabb24d0895ff98",
-        "tests/tooling/version-packages.test.ts": "bc8af24a5aba3e7584df83bbed0e51b61a55e8944535770710a4e97de9c89143",
+        "tests/tooling/version-packages.test.ts": "403ff67a0e734eb95a622e2cb731af0bca8e69f131d399358160f42a8cb54752",
         "tests/tooling/workflow-guards.test.ts": "d148fab9048e58300ca9b3f8a62694c4a9571a23180e5630b699de6489d20374",
         "tests/types/application-policy-contract.ts": "fe5415c2545424c3ad88126cdb51a4219f04beb80ba69f15b905bed6ffb8b96b",
         "tests/types/contract-hydration-contract.ts": "405dd639938c114d964b6208095baea3107c5085ad9dac652a756f8be481f865",
@@ -1128,11 +1128,11 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "8327773d97c8f89b1dc2c3d1fd048ebf410b172f",
+      "head": "3bf2a172496d971efa072ddaacbbc2e59a4bab21",
       "outcome": "no-change",
-      "reason": "The compatibility check now runs configure-utils-composition.test.ts in place of the removed policy.test.ts. Consumer guidance is unchanged.",
+      "reason": "The release tests again cover untracked files, existing changelog entries and a failed Git diff. The release scripts and the consumer guidance are unchanged.",
       "evidence": [
-        "Changed: scripts/check-effect-compatibility.mts at 8327773d97c8f89b1dc2c3d1fd048ebf410b172f"
+        "Changed: tests/tooling/version-packages.test.ts at 3bf2a172496d971efa072ddaacbbc2e59a4bab21"
       ]
     },
     "source:vite.config.ts": {
