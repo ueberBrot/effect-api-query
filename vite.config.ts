@@ -392,7 +392,6 @@ export default defineConfig({
   },
   test: {
     fileParallelism: true,
-    passWithNoTests: true,
     projects: [
       {
         extends: true,
