@@ -187,7 +187,7 @@ See the [compiled example](https://github.com/ueberBrot/effect-api-query/blob/ma
 
 These defaults treat every error the same, including declared errors. QueryClient defaults still apply. Set `retry: retryExecutionError()` to retry only transient failures, `retry: 2` for up to three runs, or `retry: false` for one.
 
-TanStack Query does not count the retries of `withRetryAfter`. Choose one layer to retry other failures. Two retries in TanStack and two per run in Effect can make nine client attempts. If you need to retry a stream's pulls, attach recovery to consumption. Restart only operations that are safe to repeat. Stream policies still control cache writes. Retrying a mutation requires application idempotency.
+TanStack Query does not count the retries of `withRetryAfter`. Choose one layer to retry other failures. Two retries in TanStack and two per run in Effect can make nine client attempts. If you need to retry a stream's pulls, attach recovery to consumption. Restart only operations that are safe to repeat. Stream policies still control cache writes. Retrying a mutation requires application idempotency: the server can finish a write whose response is then lost.
 
 `retryDelay` takes a zero-based index and returns milliseconds. Keep it free of side effects because Query Core can evaluate it for the final failure. This recipe caps both server delays and exponential backoff at 30 seconds.
 

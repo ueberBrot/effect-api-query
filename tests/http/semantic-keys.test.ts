@@ -922,13 +922,15 @@ describe("HTTP semantic keys", () => {
         )
       );
 
-    const paramsRedacted = HttpApi.make("params-redacted").add(
-      HttpApiGroup.make("g").add(
-        HttpApiEndpoint.get("read", "/invites/:token", {
-          params: { token: Schema.String },
-        }).annotate(HttpApi.RedactedNames, { params: ["token"] })
-      )
-    );
+    const paramsRedacted = HttpApi.make("params-redacted")
+      .annotate(HttpApi.RedactedNames, { params: ["token"] })
+      .add(
+        HttpApiGroup.make("g").add(
+          HttpApiEndpoint.get("read", "/invites/:token", {
+            params: { token: Schema.String },
+          }).annotate(HttpApi.RedactedNames, { headers: ["x-other"] })
+        )
+      );
 
     const positionalParamsRedacted = HttpApi.make("tuple-params-redacted").add(
       HttpApiGroup.make("g").add(
@@ -940,8 +942,11 @@ describe("HTTP semantic keys", () => {
 
     const otherParamsRedacted = HttpApi.make("other-params-redacted").add(
       HttpApiGroup.make("g").add(
-        HttpApiEndpoint.get("read", "/invites::token/:tokenId/:Token", {
+        HttpApiEndpoint.get("read", "/invites::token/:tokenId/:Token:archive", {
           params: { tokenId: Schema.String, Token: Schema.String },
+        }).annotate(HttpApi.RedactedNames, { params: ["token", "archive"] }),
+        HttpApiEndpoint.get("open", "/open::token/:id", {
+          params: Schema.Record(Schema.String, Schema.String),
         }).annotate(HttpApi.RedactedNames, { params: ["token"] })
       )
     );

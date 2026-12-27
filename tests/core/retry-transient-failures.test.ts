@@ -262,7 +262,7 @@ const gatewayUnavailable = gatewayPage(
 );
 
 const lostBody =
-  (status = 200): Reply =>
+  (status = 200, cause: Error = new TypeError("terminated")): Reply =>
   async () =>
     await Promise.resolve(
       new Response(
@@ -271,7 +271,7 @@ const lostBody =
             controller.enqueue(new TextEncoder().encode("["));
           },
           pull: (controller) => {
-            controller.error(new TypeError("terminated"));
+            controller.error(cause);
           },
         }),
         { status, headers: { "content-type": "application/json" } }
@@ -358,6 +358,18 @@ describe("retrying transient transport failures", () => {
         httpAttempts(lostBody(HttpStatus.fromLiteral("NotFound")), readUser),
       ])
     ).resolves.toStrictEqual([4, 4]);
+  });
+
+  it("does not retry an aborted body on a declared transient status", async () => {
+    await expect(
+      httpAttempts(
+        lostBody(
+          HttpStatus.fromLiteral("InternalServerError"),
+          new DOMException("aborted", "AbortError")
+        ),
+        readFailing
+      )
+    ).resolves.toBe(1);
   });
 
   it("retries a gateway page when the error declares several content types", async () => {
@@ -487,9 +499,14 @@ describe("retrying transient transport failures", () => {
     const pair = Cause.combine(status, Cause.fail(lost));
 
     const otherResponse = new HttpClientError.HttpClientError({
-      reason: new HttpClientError.TransportError({
+      reason: new HttpClientError.DecodeError({
         request: HttpClientRequest.get("http://test.local/other"),
+        response: statusResponse(200),
       }),
+    });
+
+    const transport = new HttpClientError.HttpClientError({
+      reason: new HttpClientError.TransportError({ request }),
     });
 
     expect({
@@ -498,6 +515,10 @@ describe("retrying transient transport failures", () => {
       unrelated: httpFailureOf(
         Cause.combine(status, Cause.fail(otherResponse))
       ),
+      transport: httpFailureOf(Cause.combine(status, Cause.fail(transport))),
+      withoutStatus: httpFailureOf(
+        Cause.combine(Cause.fail(transport), Cause.fail(lost))
+      ),
       rpc: getDeclaredError(
         new EffectRpcQueryError("users.read", "query", pair)
       ),
@@ -505,6 +526,8 @@ describe("retrying transient transport failures", () => {
       pair: lost,
       three: undefined,
       unrelated: undefined,
+      transport: undefined,
+      withoutStatus: undefined,
       rpc: undefined,
     });
   });

@@ -75,19 +75,13 @@ export function getExecutionCause<Error>(error: Error) {
   return isEffectApiQueryError(error) ? error.cause : undefined;
 }
 
-const isPermanentBodyError = (
-  cause: HttpClientError.DecodeError["cause"]
-): boolean =>
-  Predicate.isTagged(cause, "MaxBytesError") ||
-  (Predicate.isError(cause) &&
-    (cause.name === "SyntaxError" || cause.name === "AbortError"));
+const isUnreadBody = ({ cause }: HttpClientError.DecodeError) =>
+  cause !== undefined &&
+  !(Predicate.isError(cause) && cause.name === "SyntaxError");
 
-const isUnreadBody = (
-  reason: HttpClientError.HttpClientErrorReason
-): reason is HttpClientError.DecodeError =>
-  reason._tag === "DecodeError" &&
-  reason.cause !== undefined &&
-  !isPermanentBodyError(reason.cause);
+const isAbortedOrTooLarge = ({ cause }: HttpClientError.DecodeError) =>
+  Predicate.isTagged(cause, "MaxBytesError") ||
+  (Predicate.isError(cause) && cause.name === "AbortError");
 
 const undecodedErrorResponse = <Failure>([
   status,
@@ -110,6 +104,7 @@ const undecodedErrorResponse = <Failure>([
 
   if (
     !HttpClientError.isHttpClientError(decoding.error) ||
+    decoding.error.reason._tag !== "DecodeError" ||
     decoding.error.request !== status.error.request
   ) {
     return Option.none();
@@ -216,14 +211,19 @@ const hasTransientResponse = (
   response: HttpClientResponse.HttpClientResponse | undefined
 ) => response !== undefined && HttpClient.isTransientResponse(response);
 
+const isRetryableDecodeError = (reason: HttpClientError.DecodeError) =>
+  isUnreadBody(reason)
+    ? !isAbortedOrTooLarge(reason)
+    : hasTransientResponse(reason.response);
+
 const isRetryableRpcHttpError = ({
   kind,
   cause,
 }: HttpClientError.HttpClientErrorSchema) =>
   kind === "TransportError" ||
-  (cause instanceof HttpClientError.DecodeError && isUnreadBody(cause)) ||
+  (cause instanceof HttpClientError.DecodeError &&
+    isRetryableDecodeError(cause)) ||
   ((cause instanceof HttpClientError.StatusCodeError ||
-    cause instanceof HttpClientError.DecodeError ||
     cause instanceof HttpClientError.EmptyBodyError) &&
     hasTransientResponse(cause.response));
 
@@ -250,7 +250,9 @@ const isRetryableRpcReason = (
 export const isRetryableFailure = (failure: unknown): boolean =>
   HttpClient.isTransientError(failure) ||
   (HttpClientError.isHttpClientError(failure) &&
-    (isUnreadBody(failure.reason) || hasTransientResponse(failure.response))) ||
+    (failure.reason._tag === "DecodeError"
+      ? isRetryableDecodeError(failure.reason)
+      : hasTransientResponse(failure.response))) ||
   (Schema.is(RpcClientError.RpcClientError)(failure) &&
     isRetryableRpcReason(failure.reason));
 

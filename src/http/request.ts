@@ -88,17 +88,30 @@ interface RequestNormalizationOptions {
 const formatWireName = ([first = "", ...rest]: readonly string[]): string =>
   first + rest.map((segment) => `[${segment}]`).join("");
 
-const isRedactedPath = (path: string, names: readonly string[]) =>
-  [...path.matchAll(/::|:(?<name>\w+)/gu)].some(({ groups }) =>
-    names.includes(groups?.["name"] ?? "")
-  );
+const pathParamNames = ({
+  path,
+  params,
+}: HttpApiEndpoint.Top): readonly string[] => {
+  if (params === undefined) {
+    return [];
+  }
+
+  const ast = SchemaAST.toEncoded(params.ast);
+
+  return SchemaAST.isObjects(ast) && ast.indexSignatures.length === 0
+    ? ast.propertySignatures.map(({ name }) => String(name))
+    : [...path.matchAll(/::|:(?<name>\w+)/gu)].map(
+        ({ groups }) => groups?.["name"] ?? ""
+      );
+};
 
 const collectRedactedNames = (
   annotationContexts: readonly Context.Context<never>[],
-  endpointPath: string
+  endpoint: HttpApiEndpoint.Top
 ): EndpointRedactedNames => {
   const query: (string | RegExp)[] = [];
   const headers: (string | RegExp)[] = [];
+  const paramNames = pathParamNames(endpoint);
   let path = false;
 
   for (const annotations of annotationContexts) {
@@ -120,7 +133,7 @@ const collectRedactedNames = (
       headers.push(...options.headers);
     }
 
-    path ||= isRedactedPath(endpointPath, options.params ?? []);
+    path ||= options.params?.some((name) => paramNames.includes(name)) ?? false;
   }
 
   return { query, headers, path };
@@ -619,7 +632,7 @@ export const createHttpRequest = (
     return { ...description, input: { _tag: "Inputless" } };
   }
 
-  const redactedNames = collectRedactedNames(annotationLayers, endpoint.path);
+  const redactedNames = collectRedactedNames(annotationLayers, endpoint);
 
   const redactPayloadAsQuery =
     fields.payload !== undefined && !HttpMethod.hasBody(endpoint.method);
