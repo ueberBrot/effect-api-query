@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "4182fae8070ea1f1723031ba935746dae3c00507507daf299b93559682164084",
+      "fingerprint": "f6ac486014c74aa2df671a2069f1f7e82ffee964f0013cb864b56f9bc6056c24",
       "snapshot": {
         "GLOSSARY.md": "977cbf4cda37885a242bbb446d7365babe3a0bc2c5d6a96d1d6825030b99df71",
         "README.md": "084f6e05f1ba7e1a6df14267dd5ca2b0da309f34792c2e26080689520751a497",
@@ -233,7 +233,6 @@
         "examples/vite-react/tests/commands.test.ts": "2d57e3d5d4ff66bc4e3f8ebd1cd6a7273525618157133ae89df74c1ecf7a44b9",
         "examples/vite-react/tests/http-workflows.test.ts": "bc223da4e8e44631fce88cc2fbc21a8ace8b3c4261d04e018d633d0b31687f3e",
         "examples/vite-react/tests/minimal-setup.test.tsx": "6fb7fce229b52fc0429966d1bcee4517e6231e5a7cadef7b2bf9cc7207408e0a",
-        "examples/vite-react/tests/owner-boundary.test.tsx": null,
         "examples/vite-react/tests/owner-cache.test.ts": "1c7070810f58f9fbe8225ec13d98a068f9229d81ca27475a83016119189a039d",
         "examples/vite-react/tests/owner-switch.test.ts": "8f0fdf2679d25ae75867ddfe22e5ac040576be681f7ca72a5bd854af9b35eb15",
         "examples/vite-react/tests/slow-query-cancellation.test.tsx": "b73f781ef98dddbcc7700408e67459a29d0a81e3acd67d49077015fe8e6d5255",
@@ -244,7 +243,7 @@
         "package.json": "69b982af2edb7c094b1727a542d113dc755adf6ccedef1d635ff4a7cf15d746b",
         "pnpm-workspace.yaml": "db20ba3049605c3884abdc9ed95dd4f6aa6d5a6944459ded4e8ca570864e0125",
         "scripts/check-changesets.mts": "4ccb8dcfad08e7866b23932392023ab3d6b7c496961fa871434132c051caee9b",
-        "scripts/check-effect-compatibility.mts": "ad4cbb2138fb8e9db601d3db18f2a24d96fdd955fd76ef99111990d870d00dce",
+        "scripts/check-effect-compatibility.mts": "40e93d1371e1f5aa84c373c7be6b8195f0d56d32d543db4c958adfec8ef8df5d",
         "scripts/check-framework-consumers.mts": "766b31c19bfaf3766ca238c0f4bf210392a3226e4844103d6401a7263eb873e8",
         "scripts/check-toolchain.mts": "0e550eab1a902dc02e3bd0a0b41330123b691c42c802cfabe89cdbb091cbdb7d",
         "scripts/check-workflow.mts": "525b7bc8bcd1b15f3e8f9a5be7f4a8ca4f1baeb0cbbbe49e2a52aa79917199cb",
@@ -356,7 +355,6 @@
         "tests/core/layer-setup.test.ts": "3f5550d839c8d1c2616620ff605e009f765d21900a4f66ec199cceba5973f897",
         "tests/core/lazy-leaves-and-unified-keys.test.ts": "e6e5daaae209d9eaaa8b6c425a3ffa76c85a41fb74a3c9265f26ad484e7b057c",
         "tests/core/mutation-invalidation.test.ts": "ae0a1457430f594f23588f0f161b302609baa892d9ed902e684b54a1fed34c01",
-        "tests/core/policy.test.ts": null,
         "tests/core/query-descriptor.test.ts": "f4cb5d104307f1f9b3ca605792c214e2a99605683fc770241bbe2c733823f0df",
         "tests/core/query-effects.test.ts": "42c40d891f4e2c872071e10745a8610689f0fde07774e4c1c65f1d5859215173",
         "tests/core/query-events.test.ts": "26a640329fa39a53581da149156cc33b83624c48b92eeded882dcf2ed4c063ce",
@@ -562,15 +560,15 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "2c1203016aa36c45dac7b5a6b59cac303f89f1f6",
+      "head": "8327773d97c8f89b1dc2c3d1fd048ebf410b172f",
       "outcome": "no-change",
-      "reason": "The changes remove, merge or generalise tests and change CI. The planning records already point to configure-utils-composition.test.ts for policies. The library, its public types and the consumer guidance are unchanged.",
+      "reason": "The compatibility check now runs configure-utils-composition.test.ts in place of the removed policy.test.ts. Consumer guidance is unchanged.",
       "evidence": [
-        "Changed: e2e/example-application.ts, e2e/http-workflows.spec.ts, e2e/tanstack-start-http.spec.ts, e2e/vite-http.spec.ts, e2e/vite-react.spec.ts, examples/server/tests/server.test.ts, examples/tanstack-start/tests/client-navigation.test.tsx, examples/vite-react/tests/app.test.tsx, examples/vite-react/tests/commands-ui.test.tsx, examples/vite-react/tests/owner-boundary.test.tsx, examples/vite-react/tests/owner-switch.test.ts, examples/vite-react/tests/user-writes.test.ts, tests/core/configure-utils.test.ts, tests/core/decoded-sharing.test.ts, tests/core/hydration.test.ts, tests/core/lazy-leaves-and-unified-keys.test.ts, tests/core/policy.test.ts, tests/core/query-effects.test.ts, tests/core/query-events.test.ts, tests/core/query-owner.test.ts, tests/core/retry-transient-failures.test.ts, tests/core/schema-structural-sharing.test.ts, tests/core/stream-publication-deadline.test.ts, tests/core/stream-publication.test.ts, tests/http/cached-views.test.ts, tests/http/create-utils.test.ts, tests/http/multipart.test.ts, tests/http/ndjson-query.test.ts, tests/http/retry-after.test.ts, tests/http/semantic-keys.test.ts, tests/react/index.test.tsx, tests/rpc/create-utils-configuration.test.ts, tests/setup/testing-library.ts, tests/tooling/docs-release.test.ts, tests/tooling/version-packages.test.ts, tests/tooling/workflow-guards.test.ts at 2c1203016aa36c45dac7b5a6b59cac303f89f1f6"
+        "Changed: scripts/check-effect-compatibility.mts at 8327773d97c8f89b1dc2c3d1fd048ebf410b172f"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "11d6e1775f55e081009bbe9fa123fa65c4140f5ee33d8c9de2b3e37ed03c2573",
+      "fingerprint": "552586a02f18def0f9f34e0396054db40384d8b0c27a3efae0584dc90aaa47d5",
       "snapshot": {
         "GLOSSARY.md": "977cbf4cda37885a242bbb446d7365babe3a0bc2c5d6a96d1d6825030b99df71",
         "README.md": "084f6e05f1ba7e1a6df14267dd5ca2b0da309f34792c2e26080689520751a497",
@@ -803,7 +801,6 @@
         "examples/vite-react/tests/commands.test.ts": "2d57e3d5d4ff66bc4e3f8ebd1cd6a7273525618157133ae89df74c1ecf7a44b9",
         "examples/vite-react/tests/http-workflows.test.ts": "bc223da4e8e44631fce88cc2fbc21a8ace8b3c4261d04e018d633d0b31687f3e",
         "examples/vite-react/tests/minimal-setup.test.tsx": "6fb7fce229b52fc0429966d1bcee4517e6231e5a7cadef7b2bf9cc7207408e0a",
-        "examples/vite-react/tests/owner-boundary.test.tsx": null,
         "examples/vite-react/tests/owner-cache.test.ts": "1c7070810f58f9fbe8225ec13d98a068f9229d81ca27475a83016119189a039d",
         "examples/vite-react/tests/owner-switch.test.ts": "8f0fdf2679d25ae75867ddfe22e5ac040576be681f7ca72a5bd854af9b35eb15",
         "examples/vite-react/tests/slow-query-cancellation.test.tsx": "b73f781ef98dddbcc7700408e67459a29d0a81e3acd67d49077015fe8e6d5255",
@@ -814,7 +811,7 @@
         "package.json": "69b982af2edb7c094b1727a542d113dc755adf6ccedef1d635ff4a7cf15d746b",
         "pnpm-workspace.yaml": "db20ba3049605c3884abdc9ed95dd4f6aa6d5a6944459ded4e8ca570864e0125",
         "scripts/check-changesets.mts": "4ccb8dcfad08e7866b23932392023ab3d6b7c496961fa871434132c051caee9b",
-        "scripts/check-effect-compatibility.mts": "ad4cbb2138fb8e9db601d3db18f2a24d96fdd955fd76ef99111990d870d00dce",
+        "scripts/check-effect-compatibility.mts": "40e93d1371e1f5aa84c373c7be6b8195f0d56d32d543db4c958adfec8ef8df5d",
         "scripts/check-framework-consumers.mts": "766b31c19bfaf3766ca238c0f4bf210392a3226e4844103d6401a7263eb873e8",
         "scripts/check-toolchain.mts": "0e550eab1a902dc02e3bd0a0b41330123b691c42c802cfabe89cdbb091cbdb7d",
         "scripts/check-workflow.mts": "525b7bc8bcd1b15f3e8f9a5be7f4a8ca4f1baeb0cbbbe49e2a52aa79917199cb",
@@ -926,7 +923,6 @@
         "tests/core/layer-setup.test.ts": "3f5550d839c8d1c2616620ff605e009f765d21900a4f66ec199cceba5973f897",
         "tests/core/lazy-leaves-and-unified-keys.test.ts": "e6e5daaae209d9eaaa8b6c425a3ffa76c85a41fb74a3c9265f26ad484e7b057c",
         "tests/core/mutation-invalidation.test.ts": "ae0a1457430f594f23588f0f161b302609baa892d9ed902e684b54a1fed34c01",
-        "tests/core/policy.test.ts": null,
         "tests/core/query-descriptor.test.ts": "f4cb5d104307f1f9b3ca605792c214e2a99605683fc770241bbe2c733823f0df",
         "tests/core/query-effects.test.ts": "42c40d891f4e2c872071e10745a8610689f0fde07774e4c1c65f1d5859215173",
         "tests/core/query-events.test.ts": "26a640329fa39a53581da149156cc33b83624c48b92eeded882dcf2ed4c063ce",
@@ -1132,11 +1128,11 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "2c1203016aa36c45dac7b5a6b59cac303f89f1f6",
+      "head": "8327773d97c8f89b1dc2c3d1fd048ebf410b172f",
       "outcome": "no-change",
-      "reason": "The changes remove, merge or generalise tests and change CI. The planning records already point to configure-utils-composition.test.ts for policies. The library, its public types and the consumer guidance are unchanged.",
+      "reason": "The compatibility check now runs configure-utils-composition.test.ts in place of the removed policy.test.ts. Consumer guidance is unchanged.",
       "evidence": [
-        "Changed: _artifacts/domain_map.yaml, _artifacts/skill_spec.md, e2e/example-application.ts, e2e/http-workflows.spec.ts, e2e/tanstack-start-http.spec.ts, e2e/vite-http.spec.ts, e2e/vite-react.spec.ts, examples/server/tests/server.test.ts, examples/tanstack-start/tests/client-navigation.test.tsx, examples/vite-react/tests/app.test.tsx, examples/vite-react/tests/commands-ui.test.tsx, examples/vite-react/tests/owner-boundary.test.tsx, examples/vite-react/tests/owner-switch.test.ts, examples/vite-react/tests/user-writes.test.ts, tests/core/configure-utils.test.ts, tests/core/decoded-sharing.test.ts, tests/core/hydration.test.ts, tests/core/lazy-leaves-and-unified-keys.test.ts, tests/core/policy.test.ts, tests/core/query-effects.test.ts, tests/core/query-events.test.ts, tests/core/query-owner.test.ts, tests/core/retry-transient-failures.test.ts, tests/core/schema-structural-sharing.test.ts, tests/core/stream-publication-deadline.test.ts, tests/core/stream-publication.test.ts, tests/http/cached-views.test.ts, tests/http/create-utils.test.ts, tests/http/multipart.test.ts, tests/http/ndjson-query.test.ts, tests/http/retry-after.test.ts, tests/http/semantic-keys.test.ts, tests/react/index.test.tsx, tests/rpc/create-utils-configuration.test.ts, tests/setup/testing-library.ts, tests/tooling/docs-release.test.ts, tests/tooling/version-packages.test.ts, tests/tooling/workflow-guards.test.ts at 2c1203016aa36c45dac7b5a6b59cac303f89f1f6"
+        "Changed: scripts/check-effect-compatibility.mts at 8327773d97c8f89b1dc2c3d1fd048ebf410b172f"
       ]
     },
     "source:vite.config.ts": {

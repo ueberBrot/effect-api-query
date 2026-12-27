@@ -104,7 +104,7 @@ const tests = [
   "core/integrated-workflows",
   "core/query-events",
   "core/query-descriptor",
-  "core/policy",
+  "core/configure-utils-composition",
   "core/stream-publication-live-coalescing",
 ].map((name) => `tests/${name}.test.ts`);
 
