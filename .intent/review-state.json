@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "198eb884d6b27badf03ad4f4093844eb876ed23f0b4eeef82a01699706e886a2",
+      "fingerprint": "2471d000d8e2ec35783288303f8e05642fc063c6048e4f4d740e5539014f776d",
       "snapshot": {
         "GLOSSARY.md": "eef729e16cb4653c732af0827fe3f8234e506304b3116ab820d125d8c1850f7b",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -243,7 +243,7 @@
         "package.json": "69b982af2edb7c094b1727a542d113dc755adf6ccedef1d635ff4a7cf15d746b",
         "pnpm-workspace.yaml": "db20ba3049605c3884abdc9ed95dd4f6aa6d5a6944459ded4e8ca570864e0125",
         "scripts/check-changesets.mts": "4ccb8dcfad08e7866b23932392023ab3d6b7c496961fa871434132c051caee9b",
-        "scripts/check-effect-compatibility.mts": "be358fddd461bf6add084159b8d96f434c386651eb26a880fd833e1a871106d6",
+        "scripts/check-effect-compatibility.mts": "40e93d1371e1f5aa84c373c7be6b8195f0d56d32d543db4c958adfec8ef8df5d",
         "scripts/check-framework-consumers.mts": "766b31c19bfaf3766ca238c0f4bf210392a3226e4844103d6401a7263eb873e8",
         "scripts/check-toolchain.mts": "0e550eab1a902dc02e3bd0a0b41330123b691c42c802cfabe89cdbb091cbdb7d",
         "scripts/check-workflow.mts": "525b7bc8bcd1b15f3e8f9a5be7f4a8ca4f1baeb0cbbbe49e2a52aa79917199cb",
@@ -251,8 +251,8 @@
         "scripts/measure-bundles.mts": "0a1ae67c4cd75f10fdeae6b9d889e541332066c34aed775689574d3b43c11743",
         "scripts/measure-construction.mts": "b5903aff4047c8b12e8d187c829408b7bd096cab8c989540794a9da1a183fe91",
         "scripts/measure-streams.mts": "7389c1ce7ee56d714432aacf399eedc4230b5807f61015aef587718736c9ebc8",
-        "scripts/measure-structural-sharing.mts": "d7869cd73e9f04b08836639a11df6119f36bb356c8f55d01c03395b479286ea4",
-        "scripts/measure-types.mts": "d46bbafa49864cd93d21af783e2222c0be930363b7eb3dfc12ed1633fce93259",
+        "scripts/measure-structural-sharing.mts": "95087a4becce3cca2a8445e5bdfe40ed3518051f4a19363e279f99d38f726bd5",
+        "scripts/measure-types.mts": "5905b06251aca1591330e2be5539848e6a09ee2a1ac29721752a024017a4e639",
         "scripts/oxlint-no-comments.mts": "c422884d71a9063a260fd90e48fec9a6f1b68648657a4ecb7aef92e684b68e78",
         "scripts/performance/budgets.mts": "cb5dc2965cdb56a96111d2e1c85865188bdd5b6ecf76768bcdf641adb4da38be",
         "scripts/performance/common.mts": "cea3049153b4270ebeda543f3d5f6c0de3b73b63ec5e2243cc75a4e9ceb0e4f1",
@@ -271,7 +271,7 @@
         "skills/effect-api-query/references/rpc.md": "2fff3e689096eb499a18b0e96710d4f5acc3c8338d2fb47dd608f2a2bba5d658",
         "src/advanced.ts": "f1dd737296584e3d5ea907908cb52623fd08d61cd7fa6ca13de11c956b69b49b",
         "src/core/branch-filter.ts": "94a71d61ebc51c0633003a86a607e0a16617e37694e9eefd526008ec4ad8717b",
-        "src/core/cached-data-codec.ts": "352ad15cdb8c3022e73ae3c443f54957c725fd8f75e9b3f76883848ef1dc82e7",
+        "src/core/cached-data-codec.ts": "51ce22f2cf76a2e7f15eccca33d7a1f61c61d220c2306da7f430429fb2c7905b",
         "src/core/canonical-key.ts": "3b9f9c3a4ad6c22d63cfbff097336d80e2f637338a897854f14c69b6a0a4388d",
         "src/core/client-source.ts": "3d5d0f5e0c0367c3a774fb1f44e511067ece1c46a3082ad24a9b8edab3809860",
         "src/core/configure-utils.ts": "61a30a149b2b54c0ec5c197928d2169afd664d8374a1d3ab934982c09299d385",
@@ -343,7 +343,7 @@
         "tests/core/cache-recipes.test.ts": "b5f5f1e47fe68125739cd8be0c5465905d85e9e68ce85ad763838d83622c6e73",
         "tests/core/configure-utils-composition.test.ts": "ae4941a499f36827419eb3371173f0699167ab51831f7a3740437bf88343b774",
         "tests/core/configure-utils.test.ts": "88b64161d0499841219b2047067a2a4ea451206a21ac12452124677ee2cf78e8",
-        "tests/core/contract-hydration.test.ts": "c54b1ce71cd0f63c1b095701406e01b048021bed7303d2749d7760ef3f7aa11f",
+        "tests/core/contract-hydration.test.ts": "e425d827c5f52ef082416e20575be8b13d7b112aaaece47fe3ba296ca8e240a4",
         "tests/core/contract-reuse.test.ts": "bea295fa4bd22ecc5ad18916f18deeb8feba558875b910e2a66524dc54968aee",
         "tests/core/decoded-sharing.test.ts": "8e1dfcee7d8409f909d539784fa7f88b933e06eace549b017cae1405de8f4965",
         "tests/core/hydration-snapshot.test.ts": "587c5df1704b3e1a78a677865533a7e8fff428065abf465b36fe4c444f46b6ce",
@@ -361,7 +361,7 @@
         "tests/core/query-events.test.ts": "48b6bec315f575ea6c30b6d9b23a64faeb4ab2413efe576f5df8ee4f0da78bb6",
         "tests/core/query-filter.test.ts": "57f65abe546f055a596172724c28b6e888122251b0060156e249f06552925ddf",
         "tests/core/query-owner-conformance.test.ts": "8dc1223f91ffaa3d9103838b5e4fb5f447235d5a707a96b008bc0659846b2b48",
-        "tests/core/query-owner.test.ts": "4f8e2ca99b137070a4f3e9b2cf9172f8793772c1f4c31bfb05fc5dff680ff0a5",
+        "tests/core/query-owner.test.ts": "b81927dab19eafbc126e644ef322a971f36bdbab392d989ffb111f701f8b20bd",
         "tests/core/query-prefix-index.test.ts": "a5befb71e10b16c62ce71b280d36dcd990f675442fb7f18ea2fb6cc3f1be2bf0",
         "tests/core/query-usability.test.ts": "74faf1c29518422f28c3c5456f63225bb8fc111389dd015a12e3c817a6d5b39f",
         "tests/core/reactivity-invalidation-conformance.test.ts": "ed237ab28ba55a36a75db57fce58632dc944d0cf3cf333a17c28a2e9c264ec46",
@@ -379,7 +379,7 @@
         "tests/core/stream-publication-scope.test.ts": "1c9319b2f105ddc6cbcba7d03e3c1bf9a441fdc4e92eb7c04ec2fdcd0ff93551",
         "tests/core/stream-publication.test.ts": "b75405341f5248ec00333bf1aab4f3884b94edefc190484eb8928e93446d5a5b",
         "tests/core/stream-recovery.test.ts": "69842b72f73d80d6b94edc8de66ecb883442ff186d3a92578a43f3252fa68252",
-        "tests/core/stream-refetch-conformance.test.ts": "5719e7ca3b2e8a64b06d43a09c334fa601f31db45f249126de3b162708bc5f98",
+        "tests/core/stream-refetch-conformance.test.ts": "9d893a7245df282c57105f969f7ed5668451178125d6bba68af508f78463c207",
         "tests/core/stream-snapshot-conformance.test.ts": "c16693d5e6981735e04d9c47cc73cf4579d2e5ee8562e076c60ad39a29a832da",
         "tests/core/stream-snapshot.test.ts": "e458f4263c9a6e851e1849bc0d1a1b51ff36148b9caa802753a1243fb7b0a64d",
         "tests/core/streamed-query-stale-time.test.ts": "ebda6ea3759c25d9128f6dc8a3d41d34863d505028796afc8ca8d1e034f03711",
@@ -449,7 +449,7 @@
         "tests/http/structural-sharing.test.ts": "00fcbb8b700950dd458032e2d7aeeac453bd6dcc9d31ae96acf569161b976a6a",
         "tests/http/transport-cancellation.test.ts": "c2b8140faafae214bf881d338adc27176554d99f4d6d0130eb79a2d1beb44208",
         "tests/react/hydrate-queries.test.tsx": "80d6a90d020859cf893b73e40b05c714fc941f8843d1c4993389b446e9e2aad5",
-        "tests/react/index.test.tsx": "ce12c8d82271cbe3f10da7f5ed88da7001969a6ed22c0f8ca8cec16180457745",
+        "tests/react/index.test.tsx": "55ca1fa269648a9117cf21cb626a882f0c838b78dafbc29c549d6fc9bb4c5fce",
         "tests/rpc/create-utils-configuration.test.ts": "539d0d45c5af71791e24fffba326015f22b156ffdd025e8beec07f014122f344",
         "tests/rpc/create-utils-execution.test.ts": "2402f28f16e979b3ec0316127e975837de4cdadc96f52ffde130b5d6d0e08bb5",
         "tests/rpc/create-utils-keys.test.ts": "c4e4838f091695b41d218e1c3c1a936ae7f8c83ee081e025d0c2e211e96fabdc",
@@ -466,7 +466,7 @@
         "tests/skills/query-usability/fixture.ts": "9eb222f9e56a5d0e811b1435efca5671f6a2d7aabdda7c9088781de443107ecb",
         "tests/skills/query-usability/grade.test.ts": "188f6981a1e816450932cd786ed0dbec6aee60a4a505724278dcb65c92d13860",
         "tests/skills/query-usability/solution.ts": "b9123bdb224743457b75328897565807a5bb2817368c9c0c53957b27da33ce99",
-        "tests/tooling/docs-examples.test.ts": "6e7fba7a10cd4113736cd618280f2229855368e5e0da34bd430620e48e7f19b6",
+        "tests/tooling/docs-examples.test.ts": "213e6340174a72b1f742b01cbfc4d6ffebd67dafcc92e7934c0090ca288520ba",
         "tests/tooling/docs-release.test.ts": "fd27c226ed1662f7865d28ed2871018019ae323fe81c557e58762496c7902221",
         "tests/tooling/no-comments-rule.test.ts": "2258d398c3948b5d1044172b9340774d34cb15289e3ec9d08c693f4a8215084d",
         "tests/tooling/no-internal-apis.test.ts": "a6beb07bffb5c607cc88bc547853cae7a22875217a3b6b5f8823f2981868c2d8",
@@ -474,7 +474,7 @@
         "tests/tooling/react-pack-isolation.test.ts": "6abcbf8cf27a50a6dccccf8d89f0abfa7b9467e975b78123ffedcf34bb3ef09d",
         "tests/tooling/skills-maintenance.test.ts": "6c65eb0dedd2b45e9d053dd57986d47d743e697a23493f6fdbabb24d0895ff98",
         "tests/tooling/version-packages.test.ts": "403ff67a0e734eb95a622e2cb731af0bca8e69f131d399358160f42a8cb54752",
-        "tests/tooling/workflow-guards.test.ts": "d987f4b26b47632695a2e60060cb5d4e184de2e3a6f1b85a048fdc65b364c4b0",
+        "tests/tooling/workflow-guards.test.ts": "d148fab9048e58300ca9b3f8a62694c4a9571a23180e5630b699de6489d20374",
         "tests/types/application-policy-contract.ts": "fe5415c2545424c3ad88126cdb51a4219f04beb80ba69f15b905bed6ffb8b96b",
         "tests/types/contract-hydration-contract.ts": "405dd639938c114d964b6208095baea3107c5085ad9dac652a756f8be481f865",
         "tests/types/docs-account-contract.ts": "fd40f86d7466bc6336a18cb95ee9bf6e85b2a7e5934e01d40af689224353eec4",
@@ -542,7 +542,7 @@
         "tests/types/example-rpc-contract.ts": "f5dab69b5cd496483c3a84ab7c8276537b111a9531fe0d844642232582d637c0",
         "tests/types/generic-client-error-contract.tsx": "178aba21f540ddc45fe56cd60ffef015dfc308abbf0e609296df1dc27c2a0043",
         "tests/types/helper-contract.ts": "5b07c0b621653b43a60a932742c7c06dc777774fd5681aab855755cc4b82fc68",
-        "tests/types/http-contract.ts": "adacf84fd4093b65e9ab31b4a5a0abcf60b90ad49533c34d36dfa65f29d0b434",
+        "tests/types/http-contract.ts": "483271ccead3567e1448cb54ccc38312410093618714ee84b022b14026fd83d0",
         "tests/types/http-empty-success-contract.ts": "54f7eaf62bb7df0e617e0efc8ef3fac6e5498b912457a0ba5cc0608ed693f3c0",
         "tests/types/http-ndjson-contract.ts": "9c9fc241f9f0a51bb1ab35b75cf92674b5d2e07ce0f0c67d5fc2359887c37408",
         "tests/types/http-stream-contract.ts": "cbdb7a25d4fbad6efffc40b553be7c9fae2871226ed5fe0296f96db4c5bdebd4",
@@ -564,7 +564,7 @@
         "tests/types/react-subpath-contract.tsx": "a929a4d86c74d488310ee8dc19ebdb57a5ee2f5cb7935c48c15628f84a072f72",
         "tests/types/reactivity-invalidation-contract.ts": "fba1ca5c95110a767bec6492d7b15677df578233ac04cb4b5cb1e5ae15acb6c7",
         "tests/types/rpc-cast-contract.ts": "2975129f3d1ad6bb5c7f0359b77f2482b0701c20fdb31573c8e5bbfda9741f6e",
-        "tests/types/rpc-large-contract.ts": "b4ffde31cf6f4da545dd4f40572f915a700b83b877570d4b24547804f7de2355",
+        "tests/types/rpc-large-contract.ts": "90a187196bddaa97474c4a18b36a126f24b698e420677c5bde816e37283b1c96",
         "tests/types/server-local-client-contract.ts": "582a121efab98c6c52d371b6f07c3e0c42c07cbb60f0d70f357f24262d677f99",
         "tests/types/setup-overhaul-contract.ts": "c77f78181c27d6087c1777e9550e93c5fb28d16c3e061b882b9d168efb8ebc21",
         "tests/types/snapshot-contract.ts": "029c4f74976fd7d48013064e165646817291ab31b5bce9464ac747b32637a2db",
@@ -572,17 +572,17 @@
         "tests/types/stream-recovery-contract.ts": "a7b360831cc8f2a47e67f010233e6f7966d4cf51ca0a0d22d32ca22a65540d64",
         "tests/types/stream-retention-contract.ts": "f9e780657769e8354d0ef7f357fe82df100fc3c11ecdd75d28680416e6ffb1a9",
         "tests/types/tanstack-start-contract.ts": "ff6f5ee617fdd6abd3eab86607978ea47085a7a82f82ffff7b35e41ef4345774",
-        "tests/types/type-scale.ts": "acec662e24ee20fa4902dd3751669c3df4969214e3baddf9ee765f5750dab423",
+        "tests/types/type-scale.ts": "0a6472b438c7ef14c3ee5b030b500ab6f66f13e7cd50250a3b0798bdec48c8a7",
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "14d1deacdd605322a2073a75985bbac514b8fe07",
+      "head": "3f125d79ce09c7edc92c1164bc93e7041aeaa96e",
       "outcome": "no-change",
-      "reason": "The branch adds tests and tooling checks; public behavior and guidance stay the same.",
-      "evidence": ["skills/effect-api-query/SKILL.md", "tests"]
+      "reason": "The example fixes change no public behavior and no guidance that the skill gives.",
+      "evidence": ["skills/effect-api-query/SKILL.md", "examples"]
     },
     "planning:_artifacts": {
-      "fingerprint": "7baf2d5bd0537ae13ada2dfe821f6979c96864c02faa34a6b5e0abd6b819f8e1",
+      "fingerprint": "b86a95bca79b93855c5c9cb164a7b2791e094392c59825f7ae242ad836ab2c55",
       "snapshot": {
         "GLOSSARY.md": "eef729e16cb4653c732af0827fe3f8234e506304b3116ab820d125d8c1850f7b",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -825,7 +825,7 @@
         "package.json": "69b982af2edb7c094b1727a542d113dc755adf6ccedef1d635ff4a7cf15d746b",
         "pnpm-workspace.yaml": "db20ba3049605c3884abdc9ed95dd4f6aa6d5a6944459ded4e8ca570864e0125",
         "scripts/check-changesets.mts": "4ccb8dcfad08e7866b23932392023ab3d6b7c496961fa871434132c051caee9b",
-        "scripts/check-effect-compatibility.mts": "be358fddd461bf6add084159b8d96f434c386651eb26a880fd833e1a871106d6",
+        "scripts/check-effect-compatibility.mts": "40e93d1371e1f5aa84c373c7be6b8195f0d56d32d543db4c958adfec8ef8df5d",
         "scripts/check-framework-consumers.mts": "766b31c19bfaf3766ca238c0f4bf210392a3226e4844103d6401a7263eb873e8",
         "scripts/check-toolchain.mts": "0e550eab1a902dc02e3bd0a0b41330123b691c42c802cfabe89cdbb091cbdb7d",
         "scripts/check-workflow.mts": "525b7bc8bcd1b15f3e8f9a5be7f4a8ca4f1baeb0cbbbe49e2a52aa79917199cb",
@@ -833,8 +833,8 @@
         "scripts/measure-bundles.mts": "0a1ae67c4cd75f10fdeae6b9d889e541332066c34aed775689574d3b43c11743",
         "scripts/measure-construction.mts": "b5903aff4047c8b12e8d187c829408b7bd096cab8c989540794a9da1a183fe91",
         "scripts/measure-streams.mts": "7389c1ce7ee56d714432aacf399eedc4230b5807f61015aef587718736c9ebc8",
-        "scripts/measure-structural-sharing.mts": "d7869cd73e9f04b08836639a11df6119f36bb356c8f55d01c03395b479286ea4",
-        "scripts/measure-types.mts": "d46bbafa49864cd93d21af783e2222c0be930363b7eb3dfc12ed1633fce93259",
+        "scripts/measure-structural-sharing.mts": "95087a4becce3cca2a8445e5bdfe40ed3518051f4a19363e279f99d38f726bd5",
+        "scripts/measure-types.mts": "5905b06251aca1591330e2be5539848e6a09ee2a1ac29721752a024017a4e639",
         "scripts/oxlint-no-comments.mts": "c422884d71a9063a260fd90e48fec9a6f1b68648657a4ecb7aef92e684b68e78",
         "scripts/performance/budgets.mts": "cb5dc2965cdb56a96111d2e1c85865188bdd5b6ecf76768bcdf641adb4da38be",
         "scripts/performance/common.mts": "cea3049153b4270ebeda543f3d5f6c0de3b73b63ec5e2243cc75a4e9ceb0e4f1",
@@ -853,7 +853,7 @@
         "skills/effect-api-query/references/rpc.md": "2fff3e689096eb499a18b0e96710d4f5acc3c8338d2fb47dd608f2a2bba5d658",
         "src/advanced.ts": "f1dd737296584e3d5ea907908cb52623fd08d61cd7fa6ca13de11c956b69b49b",
         "src/core/branch-filter.ts": "94a71d61ebc51c0633003a86a607e0a16617e37694e9eefd526008ec4ad8717b",
-        "src/core/cached-data-codec.ts": "352ad15cdb8c3022e73ae3c443f54957c725fd8f75e9b3f76883848ef1dc82e7",
+        "src/core/cached-data-codec.ts": "51ce22f2cf76a2e7f15eccca33d7a1f61c61d220c2306da7f430429fb2c7905b",
         "src/core/canonical-key.ts": "3b9f9c3a4ad6c22d63cfbff097336d80e2f637338a897854f14c69b6a0a4388d",
         "src/core/client-source.ts": "3d5d0f5e0c0367c3a774fb1f44e511067ece1c46a3082ad24a9b8edab3809860",
         "src/core/configure-utils.ts": "61a30a149b2b54c0ec5c197928d2169afd664d8374a1d3ab934982c09299d385",
@@ -925,7 +925,7 @@
         "tests/core/cache-recipes.test.ts": "b5f5f1e47fe68125739cd8be0c5465905d85e9e68ce85ad763838d83622c6e73",
         "tests/core/configure-utils-composition.test.ts": "ae4941a499f36827419eb3371173f0699167ab51831f7a3740437bf88343b774",
         "tests/core/configure-utils.test.ts": "88b64161d0499841219b2047067a2a4ea451206a21ac12452124677ee2cf78e8",
-        "tests/core/contract-hydration.test.ts": "c54b1ce71cd0f63c1b095701406e01b048021bed7303d2749d7760ef3f7aa11f",
+        "tests/core/contract-hydration.test.ts": "e425d827c5f52ef082416e20575be8b13d7b112aaaece47fe3ba296ca8e240a4",
         "tests/core/contract-reuse.test.ts": "bea295fa4bd22ecc5ad18916f18deeb8feba558875b910e2a66524dc54968aee",
         "tests/core/decoded-sharing.test.ts": "8e1dfcee7d8409f909d539784fa7f88b933e06eace549b017cae1405de8f4965",
         "tests/core/hydration-snapshot.test.ts": "587c5df1704b3e1a78a677865533a7e8fff428065abf465b36fe4c444f46b6ce",
@@ -943,7 +943,7 @@
         "tests/core/query-events.test.ts": "48b6bec315f575ea6c30b6d9b23a64faeb4ab2413efe576f5df8ee4f0da78bb6",
         "tests/core/query-filter.test.ts": "57f65abe546f055a596172724c28b6e888122251b0060156e249f06552925ddf",
         "tests/core/query-owner-conformance.test.ts": "8dc1223f91ffaa3d9103838b5e4fb5f447235d5a707a96b008bc0659846b2b48",
-        "tests/core/query-owner.test.ts": "4f8e2ca99b137070a4f3e9b2cf9172f8793772c1f4c31bfb05fc5dff680ff0a5",
+        "tests/core/query-owner.test.ts": "b81927dab19eafbc126e644ef322a971f36bdbab392d989ffb111f701f8b20bd",
         "tests/core/query-prefix-index.test.ts": "a5befb71e10b16c62ce71b280d36dcd990f675442fb7f18ea2fb6cc3f1be2bf0",
         "tests/core/query-usability.test.ts": "74faf1c29518422f28c3c5456f63225bb8fc111389dd015a12e3c817a6d5b39f",
         "tests/core/reactivity-invalidation-conformance.test.ts": "ed237ab28ba55a36a75db57fce58632dc944d0cf3cf333a17c28a2e9c264ec46",
@@ -961,7 +961,7 @@
         "tests/core/stream-publication-scope.test.ts": "1c9319b2f105ddc6cbcba7d03e3c1bf9a441fdc4e92eb7c04ec2fdcd0ff93551",
         "tests/core/stream-publication.test.ts": "b75405341f5248ec00333bf1aab4f3884b94edefc190484eb8928e93446d5a5b",
         "tests/core/stream-recovery.test.ts": "69842b72f73d80d6b94edc8de66ecb883442ff186d3a92578a43f3252fa68252",
-        "tests/core/stream-refetch-conformance.test.ts": "5719e7ca3b2e8a64b06d43a09c334fa601f31db45f249126de3b162708bc5f98",
+        "tests/core/stream-refetch-conformance.test.ts": "9d893a7245df282c57105f969f7ed5668451178125d6bba68af508f78463c207",
         "tests/core/stream-snapshot-conformance.test.ts": "c16693d5e6981735e04d9c47cc73cf4579d2e5ee8562e076c60ad39a29a832da",
         "tests/core/stream-snapshot.test.ts": "e458f4263c9a6e851e1849bc0d1a1b51ff36148b9caa802753a1243fb7b0a64d",
         "tests/core/streamed-query-stale-time.test.ts": "ebda6ea3759c25d9128f6dc8a3d41d34863d505028796afc8ca8d1e034f03711",
@@ -1031,7 +1031,7 @@
         "tests/http/structural-sharing.test.ts": "00fcbb8b700950dd458032e2d7aeeac453bd6dcc9d31ae96acf569161b976a6a",
         "tests/http/transport-cancellation.test.ts": "c2b8140faafae214bf881d338adc27176554d99f4d6d0130eb79a2d1beb44208",
         "tests/react/hydrate-queries.test.tsx": "80d6a90d020859cf893b73e40b05c714fc941f8843d1c4993389b446e9e2aad5",
-        "tests/react/index.test.tsx": "ce12c8d82271cbe3f10da7f5ed88da7001969a6ed22c0f8ca8cec16180457745",
+        "tests/react/index.test.tsx": "55ca1fa269648a9117cf21cb626a882f0c838b78dafbc29c549d6fc9bb4c5fce",
         "tests/rpc/create-utils-configuration.test.ts": "539d0d45c5af71791e24fffba326015f22b156ffdd025e8beec07f014122f344",
         "tests/rpc/create-utils-execution.test.ts": "2402f28f16e979b3ec0316127e975837de4cdadc96f52ffde130b5d6d0e08bb5",
         "tests/rpc/create-utils-keys.test.ts": "c4e4838f091695b41d218e1c3c1a936ae7f8c83ee081e025d0c2e211e96fabdc",
@@ -1048,7 +1048,7 @@
         "tests/skills/query-usability/fixture.ts": "9eb222f9e56a5d0e811b1435efca5671f6a2d7aabdda7c9088781de443107ecb",
         "tests/skills/query-usability/grade.test.ts": "188f6981a1e816450932cd786ed0dbec6aee60a4a505724278dcb65c92d13860",
         "tests/skills/query-usability/solution.ts": "b9123bdb224743457b75328897565807a5bb2817368c9c0c53957b27da33ce99",
-        "tests/tooling/docs-examples.test.ts": "6e7fba7a10cd4113736cd618280f2229855368e5e0da34bd430620e48e7f19b6",
+        "tests/tooling/docs-examples.test.ts": "213e6340174a72b1f742b01cbfc4d6ffebd67dafcc92e7934c0090ca288520ba",
         "tests/tooling/docs-release.test.ts": "fd27c226ed1662f7865d28ed2871018019ae323fe81c557e58762496c7902221",
         "tests/tooling/no-comments-rule.test.ts": "2258d398c3948b5d1044172b9340774d34cb15289e3ec9d08c693f4a8215084d",
         "tests/tooling/no-internal-apis.test.ts": "a6beb07bffb5c607cc88bc547853cae7a22875217a3b6b5f8823f2981868c2d8",
@@ -1056,7 +1056,7 @@
         "tests/tooling/react-pack-isolation.test.ts": "6abcbf8cf27a50a6dccccf8d89f0abfa7b9467e975b78123ffedcf34bb3ef09d",
         "tests/tooling/skills-maintenance.test.ts": "6c65eb0dedd2b45e9d053dd57986d47d743e697a23493f6fdbabb24d0895ff98",
         "tests/tooling/version-packages.test.ts": "403ff67a0e734eb95a622e2cb731af0bca8e69f131d399358160f42a8cb54752",
-        "tests/tooling/workflow-guards.test.ts": "d987f4b26b47632695a2e60060cb5d4e184de2e3a6f1b85a048fdc65b364c4b0",
+        "tests/tooling/workflow-guards.test.ts": "d148fab9048e58300ca9b3f8a62694c4a9571a23180e5630b699de6489d20374",
         "tests/types/application-policy-contract.ts": "fe5415c2545424c3ad88126cdb51a4219f04beb80ba69f15b905bed6ffb8b96b",
         "tests/types/contract-hydration-contract.ts": "405dd639938c114d964b6208095baea3107c5085ad9dac652a756f8be481f865",
         "tests/types/docs-account-contract.ts": "fd40f86d7466bc6336a18cb95ee9bf6e85b2a7e5934e01d40af689224353eec4",
@@ -1124,7 +1124,7 @@
         "tests/types/example-rpc-contract.ts": "f5dab69b5cd496483c3a84ab7c8276537b111a9531fe0d844642232582d637c0",
         "tests/types/generic-client-error-contract.tsx": "178aba21f540ddc45fe56cd60ffef015dfc308abbf0e609296df1dc27c2a0043",
         "tests/types/helper-contract.ts": "5b07c0b621653b43a60a932742c7c06dc777774fd5681aab855755cc4b82fc68",
-        "tests/types/http-contract.ts": "adacf84fd4093b65e9ab31b4a5a0abcf60b90ad49533c34d36dfa65f29d0b434",
+        "tests/types/http-contract.ts": "483271ccead3567e1448cb54ccc38312410093618714ee84b022b14026fd83d0",
         "tests/types/http-empty-success-contract.ts": "54f7eaf62bb7df0e617e0efc8ef3fac6e5498b912457a0ba5cc0608ed693f3c0",
         "tests/types/http-ndjson-contract.ts": "9c9fc241f9f0a51bb1ab35b75cf92674b5d2e07ce0f0c67d5fc2359887c37408",
         "tests/types/http-stream-contract.ts": "cbdb7a25d4fbad6efffc40b553be7c9fae2871226ed5fe0296f96db4c5bdebd4",
@@ -1146,7 +1146,7 @@
         "tests/types/react-subpath-contract.tsx": "a929a4d86c74d488310ee8dc19ebdb57a5ee2f5cb7935c48c15628f84a072f72",
         "tests/types/reactivity-invalidation-contract.ts": "fba1ca5c95110a767bec6492d7b15677df578233ac04cb4b5cb1e5ae15acb6c7",
         "tests/types/rpc-cast-contract.ts": "2975129f3d1ad6bb5c7f0359b77f2482b0701c20fdb31573c8e5bbfda9741f6e",
-        "tests/types/rpc-large-contract.ts": "b4ffde31cf6f4da545dd4f40572f915a700b83b877570d4b24547804f7de2355",
+        "tests/types/rpc-large-contract.ts": "90a187196bddaa97474c4a18b36a126f24b698e420677c5bde816e37283b1c96",
         "tests/types/server-local-client-contract.ts": "582a121efab98c6c52d371b6f07c3e0c42c07cbb60f0d70f357f24262d677f99",
         "tests/types/setup-overhaul-contract.ts": "c77f78181c27d6087c1777e9550e93c5fb28d16c3e061b882b9d168efb8ebc21",
         "tests/types/snapshot-contract.ts": "029c4f74976fd7d48013064e165646817291ab31b5bce9464ac747b32637a2db",
@@ -1154,24 +1154,26 @@
         "tests/types/stream-recovery-contract.ts": "a7b360831cc8f2a47e67f010233e6f7966d4cf51ca0a0d22d32ca22a65540d64",
         "tests/types/stream-retention-contract.ts": "f9e780657769e8354d0ef7f357fe82df100fc3c11ecdd75d28680416e6ffb1a9",
         "tests/types/tanstack-start-contract.ts": "ff6f5ee617fdd6abd3eab86607978ea47085a7a82f82ffff7b35e41ef4345774",
-        "tests/types/type-scale.ts": "acec662e24ee20fa4902dd3751669c3df4969214e3baddf9ee765f5750dab423",
+        "tests/types/type-scale.ts": "0a6472b438c7ef14c3ee5b030b500ab6f66f13e7cd50250a3b0798bdec48c8a7",
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "14d1deacdd605322a2073a75985bbac514b8fe07",
+      "head": "3f125d79ce09c7edc92c1164bc93e7041aeaa96e",
       "outcome": "no-change",
-      "reason": "The branch adds tests and tooling checks; public behavior and guidance stay the same.",
-      "evidence": ["skills/effect-api-query/SKILL.md", "tests"]
+      "reason": "The example fixes change no public behavior and no guidance that the skill gives.",
+      "evidence": ["skills/effect-api-query/SKILL.md", "examples"]
     },
     "source:vite.config.ts": {
-      "fingerprint": "0410b0c35fb845a2f0efc8d768ca328a40337508433bbeb3606c16cf21a70771",
+      "fingerprint": "d0f154cbc1982590754d972dc26dd7944b98e1cd9998d55f90b80a3d2743dd94",
       "snapshot": {
-        "vite.config.ts": "2d307e0dd204745c03dc5e9e29f6db14689b5d794fcd5cfcf67d7779adc3df51"
+        "vite.config.ts": "b6e190634992f3aaaad607c54ca1809d9bff1d2bd9c030f20b1f96b2e81a873a"
       },
-      "head": "14d1deacdd605322a2073a75985bbac514b8fe07",
+      "head": "2c1203016aa36c45dac7b5a6b59cac303f89f1f6",
       "outcome": "no-change",
-      "reason": "The branch adds tests and tooling checks; public behavior and guidance stay the same.",
-      "evidence": ["skills/effect-api-query/SKILL.md", "tests"]
+      "reason": "The changes remove, merge or generalise tests and change CI. The planning records already point to configure-utils-composition.test.ts for policies. The library, its public types and the consumer guidance are unchanged.",
+      "evidence": [
+        "Changed: vite.config.ts at 2c1203016aa36c45dac7b5a6b59cac303f89f1f6"
+      ]
     },
     "source:.github/workflows/release.yml": {
       "fingerprint": "2d2cc2281577425c83569afb430355c7da75a1eb2a92a5310f5326ab4b63421d",
@@ -1723,7 +1725,7 @@
       "snapshot": {
         "e2e/tanstack-start.spec.ts": "296af13dfe003b3a1cf6c53203f73fa5048f300d9cccca148ec46a2a578c61ee"
       },
-      "head": "563c2e7d129f165afc7d5b5010ea1438febc2a5f",
+      "head": "3f125d79ce09c7edc92c1164bc93e7041aeaa96e",
       "outcome": "no-change",
       "reason": "The example fixes change no public behavior and no guidance that the skill gives.",
       "evidence": ["skills/effect-api-query/SKILL.md", "examples"]
@@ -2481,7 +2483,7 @@
       "snapshot": {
         "docs/agents/triage-labels.md": "1a29ea739a68e28c308c9d8021ba2b2fa4175a7980508a56c60c4de51e849e17"
       },
-      "head": "be4d5ee081997f1cc0cfb174dc62687b276b87b7",
+      "head": "ba7a8f1e05cc1e8ca4a56514e0e8a00f62f1379a",
       "outcome": "updated",
       "reason": "The skill and planning records follow the corrected streaming, SSR, logout, rename and tracing guides.",
       "evidence": [
@@ -5234,7 +5236,7 @@
       "snapshot": {
         ".deepsec/data/effect-api-query/INFO.md": "8402f5694a71f7098f75aa52ab81ef98d1c8a326fd044bc65de4be9d628bd9a7"
       },
-      "head": "be4d5ee081997f1cc0cfb174dc62687b276b87b7",
+      "head": "ba7a8f1e05cc1e8ca4a56514e0e8a00f62f1379a",
       "outcome": "updated",
       "reason": "The skill and planning records follow the corrected streaming, SSR, logout, rename and tracing guides.",
       "evidence": [
@@ -5273,14 +5275,19 @@
       ]
     },
     "source:.deepsec/generated-matchers.ts": {
-      "fingerprint": "699d80b86a84e065cb4a9ebfa570b52387c68e607391232271890a0568a33633",
+      "fingerprint": "b6852e5c037a5cff8b97253e6996b256b6dc560d1d10f9eaa92d62dbc2169523",
       "snapshot": {
-        ".deepsec/generated-matchers.ts": "79da7cb11f2aa7e55e1c9ffe7a9d5698e67fcf24557b7b5d1d8382291e2b57ea"
+        ".deepsec/generated-matchers.ts": "eb82e742b4fbbcdf4781b3d159512ab4d4b91dfae7308b3bad5c666a49037113"
       },
-      "head": "14d1deacdd605322a2073a75985bbac514b8fe07",
-      "outcome": "no-change",
-      "reason": "The branch adds tests and tooling checks; public behavior and guidance stay the same.",
-      "evidence": ["skills/effect-api-query/SKILL.md", "tests"]
+      "head": "ba7a8f1e05cc1e8ca4a56514e0e8a00f62f1379a",
+      "outcome": "updated",
+      "reason": "The skill and planning records follow the corrected streaming, SSR, logout, rename and tracing guides.",
+      "evidence": [
+        "skills/effect-api-query/SKILL.md",
+        "skills/effect-api-query/references",
+        "tests/types/docs-transport.test.ts",
+        "tests/core/optimistic-writes-recipe.test.ts"
+      ]
     },
     "source:.deepsec/pnpm-lock.yaml": {
       "fingerprint": "2f23f101831d7947279f271f7a153f3d5dfe0820907451759b2dfd4753e757e0",
