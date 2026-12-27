@@ -268,8 +268,8 @@ describe("example HTTP API", () => {
           status: HttpStatus.fromLiteral("NoContent"),
           vary: "Origin",
         });
-        expect(http.headers.get("access-control-allow-headers")).toContain(
-          "if-match"
+        expect(http.headers.get("access-control-allow-headers")).toBe(
+          "authorization,b3,baggage,content-type,if-match,traceparent,tracestate"
         );
 
         const rpc = yield* Effect.promise(
@@ -289,7 +289,8 @@ describe("example HTTP API", () => {
           origin: rpc.headers.get("access-control-allow-origin"),
           status: rpc.status,
         }).toStrictEqual({
-          headers: "authorization,baggage,content-type,traceparent,tracestate",
+          headers:
+            "authorization,b3,baggage,content-type,traceparent,tracestate",
           methods: "POST,OPTIONS",
           origin: otherAllowedOrigin,
           status: HttpStatus.fromLiteral("NoContent"),
