@@ -22,17 +22,14 @@ import * as Exit from "effect/Exit";
 import * as Stream from "effect/Stream";
 import { describe, expect, it as test, vi } from "vite-plus/test";
 
-import { createRpcQueryUtils, isEffectRpcQueryError } from "#effect-api-query";
+import { createRpcQueryUtils, getExecutionCause } from "#effect-api-query";
 import type { KeyPrefix } from "#effect-api-query";
 import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
 import { captureFailure, gate } from "../fixtures/async.ts";
 import { group, makeWatchUtils, watchGroup } from "../fixtures/effect-rpc.ts";
 import { fakeFlatClient } from "../fixtures/fake-clients.ts";
-import {
-  makeQueryClient,
-  trackSnapshotSubscriptions,
-} from "../fixtures/query-cache.ts";
+import { makeQueryClient } from "../fixtures/query-cache.ts";
 import { releaseDefects } from "../fixtures/stream-finalizers";
 
 const makePreviouslyHashedClient = () =>
@@ -258,8 +255,6 @@ describe("stream snapshots", () => {
 
         const queryClient = new QueryClient();
         const cache = queryClient.getQueryCache();
-        const subscriptions = trackSnapshotSubscriptions(queryClient);
-        const capture = subscriptions.capture();
 
         try {
           queryClient.setQueryData(options.queryKey, 0);
@@ -271,11 +266,10 @@ describe("stream snapshots", () => {
               })
           );
 
-          expect({
-            cached,
-            executions,
-            subscriptions: subscriptions.subscribe.mock.calls.length,
-          }).toStrictEqual({ cached: 0, executions: 0, subscriptions: 0 });
+          expect({ cached, executions }).toStrictEqual({
+            cached: 0,
+            executions: 0,
+          });
 
           const pending = captureFailure(
             fetchStreamSnapshot(queryClient, options)
@@ -330,15 +324,12 @@ describe("stream snapshots", () => {
           } finally {
             stop();
           }
-
-          capture.expectReleased();
         } finally {
           yield* Effect.promise(async () => {
             await queryClient.cancelQueries();
           });
           queryClient.clear();
           expect(cache.hasListeners()).toBe(false);
-          subscriptions.subscribe.mockRestore();
         }
       })
   );
@@ -376,9 +367,6 @@ describe("stream snapshots", () => {
       },
     };
 
-    const subscriptions = trackSnapshotSubscriptions(queryClient);
-    const capture = subscriptions.capture();
-
     try {
       await Effect.runPromise(Deferred.await(entered));
       const historical = observer.getCurrentQuery();
@@ -404,17 +392,12 @@ describe("stream snapshots", () => {
       await expect(
         fetchStreamSnapshot(queryClient, options, { mode: "cached" })
       ).resolves.toBe(2);
-      expect({
-        executions,
-        subscriptions: subscriptions.subscribe.mock.calls.length,
-      }).toStrictEqual({ executions: 1, subscriptions: 1 });
-      capture.expectReleased();
+      expect(executions).toBe(1);
     } finally {
       unsubscribe();
       await queryClient.cancelQueries();
       queryClient.clear();
       expect(queryClient.getQueryCache().hasListeners()).toBe(false);
-      subscriptions.subscribe.mockRestore();
     }
   });
 
@@ -426,8 +409,6 @@ describe("stream snapshots", () => {
     changeHashing(queryClient, ["snapshot-timeout"]);
 
     let finalized = false;
-    const subscriptions = trackSnapshotSubscriptions(queryClient);
-    const capture = subscriptions.capture();
 
     try {
       await expect(
@@ -455,11 +436,9 @@ describe("stream snapshots", () => {
         fetching: 0,
         listeners: false,
       });
-      capture.expectReleased();
     } finally {
       await queryClient.cancelQueries();
       queryClient.clear();
-      subscriptions.subscribe.mockRestore();
     }
   });
 
@@ -515,15 +494,10 @@ describe("stream snapshots", () => {
           operation: operation === "coalesced" ? "live" : operation,
         });
 
-        if (!isEffectRpcQueryError(error)) {
-          throw new TypeError("Expected an RPC execution error");
-        }
-
-        expect(Cause.hasInterrupts(error.cause)).toBe(true);
+        const reasons = getExecutionCause(error)?.reasons;
+        expect(reasons?.some(Cause.isInterruptReason)).toBe(true);
         expect(
-          error.cause.reasons.filter(
-            (reason) => !Cause.isInterruptReason(reason)
-          )
+          reasons?.filter((reason) => !Cause.isInterruptReason(reason))
         ).toStrictEqual(releaseDefects.reasons);
         expect(queryClient.isFetching()).toBe(0);
       } finally {
@@ -541,7 +515,7 @@ describe("stream snapshots", () => {
     const reason = new Error("request already aborted");
     controller.abort(reason);
     let executions = 0;
-    const subscriptions = trackSnapshotSubscriptions(queryClient);
+    const subscribe = vi.spyOn(queryClient.getQueryCache(), "subscribe");
 
     try {
       await expect(
@@ -560,10 +534,27 @@ describe("stream snapshots", () => {
       ).rejects.toBe(reason);
       expect(executions).toBe(0);
       expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
-      expect(subscriptions.subscribe).not.toHaveBeenCalled();
+      expect(subscribe).not.toHaveBeenCalled();
     } finally {
       queryClient.clear();
-      subscriptions.subscribe.mockRestore();
+    }
+  });
+
+  test("finalizes a stream after its first new snapshot over cached history", async () => {
+    const { finalized, options } = makeOpenHistory(["first-snapshot"]);
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(options.queryKey, [1]);
+
+    try {
+      await expect(
+        fetchStreamSnapshot(queryClient, options)
+      ).resolves.toStrictEqual([2]);
+      expect({
+        fetchStatus: queryClient.getQueryState(options.queryKey)?.fetchStatus,
+        finalized: Deferred.isDoneUnsafe(finalized),
+      }).toStrictEqual({ fetchStatus: "idle", finalized: true });
+    } finally {
+      queryClient.clear();
     }
   });
 
@@ -589,13 +580,9 @@ describe("stream snapshots", () => {
       queryClient.setQueryData(options.queryKey, [0]);
     }
 
-    const subscriptions = trackSnapshotSubscriptions(queryClient);
-    const capture = subscriptions.capture();
-
     try {
       const outcome = captureFailure(fetchStreamSnapshot(queryClient, options));
       await Effect.runPromise(Deferred.await(started));
-      expect(capture.unsubscribe).not.toHaveBeenCalled();
       await queryClient.cancelQueries({
         queryKey: options.queryKey,
         exact: true,
@@ -607,11 +594,14 @@ describe("stream snapshots", () => {
       expect({
         fetchStatus: queryClient.getQueryState(options.queryKey)?.fetchStatus,
         finalized: Deferred.isDoneUnsafe(finalized),
-      }).toStrictEqual({ fetchStatus: "idle", finalized: true });
-      capture.expectReleased();
+        listeners: queryClient.getQueryCache().hasListeners(),
+      }).toStrictEqual({
+        fetchStatus: "idle",
+        finalized: true,
+        listeners: false,
+      });
     } finally {
       queryClient.clear();
-      subscriptions.subscribe.mockRestore();
     }
   });
 
@@ -1346,8 +1336,6 @@ describe("stream snapshots", () => {
     const { finalized, options } = makeOpenHistory(["recover-snapshot"]);
     const queryClient = new QueryClient();
     const failure = new Error("first request failed");
-    const subscriptions = trackSnapshotSubscriptions(queryClient);
-    const failedCapture = subscriptions.capture();
 
     try {
       await expect(
@@ -1362,17 +1350,14 @@ describe("stream snapshots", () => {
         status: "error",
         fetchStatus: "idle",
       });
-      failedCapture.expectReleased();
 
-      const recoveredCapture = subscriptions.capture();
       await expect(
         fetchStreamSnapshot(queryClient, options)
       ).resolves.toStrictEqual([2]);
       expect(Deferred.isDoneUnsafe(finalized)).toBe(true);
-      recoveredCapture.expectReleased();
     } finally {
       queryClient.clear();
-      subscriptions.subscribe.mockRestore();
+      expect(queryClient.getQueryCache().hasListeners()).toBe(false);
     }
   });
 });

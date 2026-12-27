@@ -1,5 +1,6 @@
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
 import type * as Cause from "effect/Cause";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as HttpApi from "effect/http-api/HttpApi";
@@ -20,6 +21,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   createHttpApiQueryUtils,
   EffectHttpApiQueryError,
+  isEffectHttpApiQueryError,
 } from "#effect-api-query";
 import type { RunPromiseExit } from "#effect-api-query";
 import { prepareInput } from "#effect-api-query/advanced";
@@ -27,8 +29,11 @@ import { prepareInput } from "#effect-api-query/advanced";
 import { captureFailure } from "../fixtures/async";
 import { Authorization } from "../fixtures/http-authorization";
 import { makeStubHttpClient } from "../fixtures/http-client";
-import { Credentials } from "../fixtures/http-credentials";
 import { runWithErrorTranslation } from "../fixtures/http-error-translation";
+
+const Credentials = Context.Service<{ readonly token: string }>(
+  "HttpExecution/Credentials"
+);
 
 const BufferedApi = HttpApi.make("buffered").add(
   HttpApiGroup.make("responses").add(
@@ -223,17 +228,20 @@ describe("HTTP execution", () => {
 
     const grouped = {
       delegate: readyClient.grouped.read,
-      read<Mode extends HttpApiEndpoint.ClientResponseMode>(
-        this: Receiver,
-        request: {
-          readonly params: { readonly id: string };
-          readonly responseMode?: Mode;
-        }
-      ) {
-        receivers.push(this);
+      read: Object.assign(
+        function read<Mode extends HttpApiEndpoint.ClientResponseMode>(
+          this: Receiver,
+          request: {
+            readonly params: { readonly id: string };
+            readonly responseMode?: Mode;
+          }
+        ) {
+          receivers.push(this);
 
-        return this.delegate<Mode>(request);
-      },
+          return this.delegate<Mode>(request);
+        },
+        { call: "wrapper metadata" }
+      ),
     };
 
     const client = {
@@ -480,7 +488,7 @@ describe("HTTP execution", () => {
           /* oxlint-enable eslint/no-await-in-loop */
           expect(error).toBeInstanceOf(EffectHttpApiQueryError);
 
-          if (!(error instanceof EffectHttpApiQueryError)) {
+          if (!isEffectHttpApiQueryError(error)) {
             throw error;
           }
 
@@ -539,59 +547,19 @@ describe("HTTP execution", () => {
           utils.actions.read.mutationOptions()
         ).mutate(input)
       ).resolves.toBe(42);
+      await expect(
+        queryClient.query(utils.actions.read.metadataOptions({ input }))
+      ).resolves.toMatchObject({ data: 42 });
       expect(
         requests.map((request) => request.headers["authorization"])
-      ).toStrictEqual([`Bearer ${privateToken}`, `Bearer ${privateToken}`]);
-      expect(runnerOptions[0]?.signal).toBeInstanceOf(AbortSignal);
-      expect(runnerOptions[1]).toBeUndefined();
-    } finally {
-      queryClient.clear();
-    }
-  });
-
-  it("calls endpoint methods that shadow Function.prototype.call on their receiver", async () => {
-    const api = HttpApi.make("receiver").add(
-      HttpApiGroup.make("items").add(
-        HttpApiEndpoint.get("read", "/items", {
-          success: Schema.String,
-        })
-      )
-    );
-
-    const baseClient = await Effect.runPromise(
-      makeStubHttpClient(api, () => Response.json("bound-receiver"))
-    );
-
-    let observedReceiver: unknown;
-
-    const items = {
-      read: Object.assign(
-        new Proxy(baseClient.items.read, {
-          apply(
-            target,
-            thisArg,
-            argArray: Parameters<typeof baseClient.items.read>
-          ) {
-            observedReceiver = thisArg;
-
-            return target(...argArray);
-          },
-        }),
-        { call: "wrapper metadata" }
-      ),
-    };
-
-    const utils = createHttpApiQueryUtils(api, {
-      client: { items },
-      keyPrefix: ["receiver"],
-    });
-
-    const queryClient = new QueryClient();
-
-    try {
-      const value = await queryClient.query(utils.items.read.queryOptions());
-      expect(value).toBe("bound-receiver");
-      expect(observedReceiver).toBe(items);
+      ).toStrictEqual(
+        Array.from({ length: 3 }, () => `Bearer ${privateToken}`)
+      );
+      expect(
+        runnerOptions.map(
+          (options) => options && options.signal instanceof AbortSignal
+        )
+      ).toStrictEqual([true, undefined, true]);
     } finally {
       queryClient.clear();
     }

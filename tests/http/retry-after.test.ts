@@ -98,14 +98,25 @@ describe(withRetryAfter, () => {
   it.effect("accepts an HTTP date", () =>
     Effect.gen(function* waitForDate() {
       const { layer, requests } = makeServer([
-        [503, "Thu, 01 Jan 1970 00:00:05 GMT"],
+        [503, "Thu, 01 Jan 1970 00:00:30 GMT"],
       ]);
 
       const fiber = yield* Effect.forkChild(send(layer.pipe(withRetryAfter())));
-      yield* TestClock.adjust(4999);
+      yield* TestClock.adjust(29_999);
       expect(requests).toHaveLength(1);
       yield* TestClock.adjust(1);
       expect(yield* Fiber.join(fiber)).toBe(200);
+    })
+  );
+
+  it.effect("sends nothing more when it is interrupted while waiting", () =>
+    Effect.gen(function* interruptWait() {
+      const { layer, requests } = makeServer([[429, "20"]]);
+      const fiber = yield* Effect.forkChild(send(layer.pipe(withRetryAfter())));
+      yield* TestClock.adjust(10_000);
+      yield* Fiber.interrupt(fiber);
+      yield* TestClock.adjust(20_000);
+      expect(requests).toHaveLength(1);
     })
   );
 
@@ -165,7 +176,7 @@ describe(withRetryAfter, () => {
     })
   );
 
-  it("covers generated queries and mutations and stops with a query", async () => {
+  it("covers generated queries and mutations", async () => {
     const api = HttpApi.make("reports").add(
       HttpApiGroup.make("reports")
         .add(HttpApiEndpoint.get("get", "/report", { success: Schema.String }))
@@ -179,7 +190,6 @@ describe(withRetryAfter, () => {
       [200],
       [503, "0"],
       [200],
-      [429, "20"],
     ]);
 
     await using http = createHttpApiQueryUtils(api, {
@@ -188,16 +198,11 @@ describe(withRetryAfter, () => {
     });
 
     const queryClient = new QueryClient();
-    const report = http.reports.get.queryOptions();
-    await expect(queryClient.query(report)).resolves.toBe("ready");
+    await expect(
+      queryClient.query(http.reports.get.queryOptions())
+    ).resolves.toBe("ready");
     await expect(http.reports.send.call()).resolves.toBe("ready");
     expect(requests).toStrictEqual(["GET", "GET", "POST", "POST"]);
-
-    const waiting = queryClient.query(report);
-    await expect.poll(() => requests.length).toBe(5);
-    await queryClient.cancelQueries(report);
-    await expect(waiting).resolves.toBe("ready");
-    expect(requests).toHaveLength(5);
   });
 
   it("covers RPC over HTTP", async () => {

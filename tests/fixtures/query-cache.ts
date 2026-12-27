@@ -7,7 +7,6 @@ import type {
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import { expect, vi } from "vite-plus/test";
 
 import { captureFailure } from "./async";
 
@@ -64,34 +63,3 @@ export const waitForQueryState = Effect.fnUntraced(function* waitForQueryState(
   observe();
   yield* Deferred.await(ready).pipe(Effect.timeout("5 seconds"));
 }, Effect.scoped);
-
-export const trackSnapshotSubscriptions = (queryClient: QueryClient) => {
-  const cache = queryClient.getQueryCache();
-  const originalSubscribe = cache.subscribe.bind(cache);
-  const subscribe = vi.spyOn(cache, "subscribe");
-
-  return {
-    subscribe,
-    capture: () => {
-      const callback = vi.fn<Parameters<typeof originalSubscribe>[0]>();
-      const unsubscribe = vi.fn<() => void>();
-      subscribe.mockImplementationOnce((listener) => {
-        callback.mockImplementation(listener);
-        unsubscribe.mockImplementation(originalSubscribe(callback));
-
-        return unsubscribe;
-      });
-
-      return {
-        callback,
-        unsubscribe,
-        expectReleased: () => {
-          expect(unsubscribe).toHaveBeenCalledOnce();
-          callback.mockClear();
-          queryClient.setQueryData(["snapshot-listener-probe"], true);
-          expect(callback).not.toHaveBeenCalled();
-        },
-      };
-    },
-  };
-};

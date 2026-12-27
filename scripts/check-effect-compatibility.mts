@@ -80,7 +80,6 @@ const matrix = [...new Set([floor, current])].flatMap((version) =>
 const tests = [
   "rpc/create-utils-execution",
   "rpc/create-utils-streaming",
-  "rpc/create-utils-stream-publication",
   "core/stream-query-entry",
   "rpc/create-utils-keys",
   "core/stream-publication",

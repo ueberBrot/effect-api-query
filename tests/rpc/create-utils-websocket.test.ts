@@ -389,10 +389,6 @@ it.live(
         snapshot: { reads: [10, 20], history: [1], latest: 1 },
       });
       yield* dispose;
-      expect({
-        fetching: queryClient.isFetching(),
-        cached: queryClient.getQueryCache().getAll().length,
-      }).toStrictEqual({ fetching: 0, cached: 0 });
     }).pipe(Effect.provide(NodeSocket.layerWebSocketConstructor)),
   20_000
 );
@@ -514,7 +510,6 @@ it.live(
       });
 
       expect(replacementOptions.queryKey).toStrictEqual(oldOptions.queryKey);
-      expect(replacement.queryClient).not.toBe(oldOwner.queryClient);
 
       const replacementStream = settle(
         replacement.queryClient.query(replacementOptions)

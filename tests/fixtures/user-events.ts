@@ -28,8 +28,6 @@ const UserEventSchema = Schema.Union([
 
 export const decodeUserEvent = Schema.decodeUnknownEffect(UserEventSchema);
 
-type UserEvent = typeof UserEventSchema.Type;
-
 class UserEventConsumerUnavailable extends Data.TaggedError(
   "UserEventConsumerUnavailable"
 )<{
@@ -246,36 +244,35 @@ export const makeUserEventConsumer = Effect.fnUntraced(
         })
     );
 
-    const deliver = Effect.fnUntraced(function* deliver(input: UserEvent) {
-      const event = yield* decodeUserEvent(input);
+    const deliver = (event: typeof UserEventSchema.Type) =>
+      Effect.sync(() => {
+        if (
+          !isActive() ||
+          event.ownerKey !== ownerKey ||
+          event.cursor <= cursor
+        ) {
+          return false;
+        }
 
-      if (
-        !isActive() ||
-        event.ownerKey !== ownerKey ||
-        event.cursor <= cursor
-      ) {
-        return false;
-      }
+        if (event.cursor !== cursor + 1) {
+          all = true;
+        }
 
-      if (event.cursor !== cursor + 1) {
-        all = true;
-      }
+        ({ cursor } = event);
 
-      ({ cursor } = event);
+        if (event.kind === "user.changed") {
+          markUser(event);
+          reactivity.invalidateUnsafe([reactivityKeys.directory]);
+        } else {
+          reactivity.invalidateUnsafe([
+            event.kind === "users.reset"
+              ? reactivityKeys.all
+              : reactivityKeys.directory,
+          ]);
+        }
 
-      if (event.kind === "user.changed") {
-        markUser(event);
-        reactivity.invalidateUnsafe([reactivityKeys.directory]);
-      } else {
-        reactivity.invalidateUnsafe([
-          event.kind === "users.reset"
-            ? reactivityKeys.all
-            : reactivityKeys.directory,
-        ]);
-      }
-
-      return true;
-    });
+        return true;
+      });
 
     const resume = (replayAvailable: boolean) =>
       Effect.sync(() => {

@@ -7,7 +7,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import { createRpcQueryUtils } from "#effect-api-query";
-import type { KeyPrefix } from "#effect-api-query";
+import type { KeyPrefix, RunPromiseExit } from "#effect-api-query";
 
 export const GetUser = Rpc.make("users.get", {
   payload: {
@@ -37,15 +37,12 @@ const Watch = Rpc.make("events.watch", {
   stream: true,
 });
 
-const ObjectNamed = Rpc.make("toString.child", { success: Schema.Void });
-
-export const group = RpcGroup.make(GetUser, Ping, Fail, Watch, ObjectNamed);
+export const group = RpcGroup.make(GetUser, Ping, Fail, Watch);
 
 const handlers = group.of({
   "diagnostics.fail": () => Effect.fail("declared-failure" as const),
   "events.watch": () => Stream.empty,
   "health.ping": () => Effect.void,
-  "toString.child": () => Effect.void,
   "users.get": (payload) =>
     Effect.succeed({
       id: payload.id,
@@ -94,11 +91,12 @@ export const watchGroup = RpcGroup.make(
 
 export const makeWatchUtils = Effect.fnUntraced(function* makeWatchUtils(
   watch: () => Stream.Stream<number>,
-  keyPrefix: KeyPrefix
+  keyPrefix: KeyPrefix,
+  runtime: RunPromiseExit = Effect.runPromiseExit
 ) {
   const client = yield* makeRpcTestClient(watchGroup, { watch });
 
-  return createRpcQueryUtils(watchGroup, { client, keyPrefix });
+  return createRpcQueryUtils(watchGroup, { client, keyPrefix, runtime });
 });
 
 export const makeUnusedRpcClient =

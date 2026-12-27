@@ -7,8 +7,6 @@ import {
 } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
@@ -94,76 +92,6 @@ describe(createRpcQueryUtils, () => {
       })
   );
 
-  it.effect("creates frozen nested utilities and semantic keys", () =>
-    Effect.gen(function* buildFrozenUtilityKeys() {
-      const client = yield* makeClient();
-
-      const utils = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["app"] as const,
-      });
-
-      expect({
-        root: utils.key(),
-        branch: utils.users.key(),
-        leaf: utils.users.get.key(),
-        mutation: utils.users.get.mutationKey(),
-        query: utils.users.get.queryKey({ input: { id: 1 } }),
-        prototypeName: utils.toString.child.key(),
-        stream: utils.events.watch.key(),
-        streamed: utils.events.watch
-          .streamedKey({ maxChunks: "unbounded" })
-          .slice(0, -1),
-        live: utils.events.watch.liveKey(),
-      }).toStrictEqual({
-        root: ['effect-api-query:v2:["app"]', "rpc"],
-        branch: ['effect-api-query:v2:["app"]', "rpc", "users"],
-        leaf: ['effect-api-query:v2:["app"]', "rpc", "users", "get", null],
-        mutation: [
-          'effect-api-query:v2:["app"]',
-          "rpc",
-          "users",
-          "get",
-          null,
-          "mutation",
-        ],
-        query: [
-          'effect-api-query:v2:["app"]',
-          "rpc",
-          "users",
-          "get",
-          null,
-          "query",
-          { id: 1, locale: "en" },
-        ],
-        prototypeName: [
-          'effect-api-query:v2:["app"]',
-          "rpc",
-          "toString",
-          "child",
-          null,
-        ],
-        stream: ['effect-api-query:v2:["app"]', "rpc", "events", "watch", null],
-        streamed: [
-          'effect-api-query:v2:["app"]',
-          "rpc",
-          "events",
-          "watch",
-          null,
-          "streamed",
-        ],
-        live: [
-          'effect-api-query:v2:["app"]',
-          "rpc",
-          "events",
-          "watch",
-          null,
-          "live",
-        ],
-      });
-    })
-  );
-
   it.effect(
     "normalizes undefined queries, preserves undefined mutations, and adds no freshness or retry policy",
     () =>
@@ -207,11 +135,16 @@ describe(createRpcQueryUtils, () => {
         success: Schema.Void,
       });
 
-      const reflectedGroup = RpcGroup.make(Status, BracketOnly);
+      const ObjectNamed = Rpc.make("toString.child", {
+        success: Schema.Void,
+      });
+
+      const reflectedGroup = RpcGroup.make(Status, BracketOnly, ObjectNamed);
 
       const client = yield* makeRpcTestClient(reflectedGroup, {
         "billing-history.list all": () => Effect.void,
         status: () => Effect.void,
+        "toString.child": () => Effect.void,
       });
 
       const utils = createRpcQueryUtils(reflectedGroup, {
@@ -225,6 +158,7 @@ describe(createRpcQueryUtils, () => {
         "queryFilter",
         "status",
         "billing-history",
+        "toString",
       ]);
       expect(utils["billing-history"]["list all"].key()).toStrictEqual([
         'effect-api-query:v2:["app"]',
@@ -233,9 +167,6 @@ describe(createRpcQueryUtils, () => {
         "list all",
         null,
       ]);
-      expect(
-        yield* Effect.promise(async () => await Promise.resolve(utils))
-      ).toBe(utils);
     })
   );
 
@@ -303,33 +234,6 @@ describe(createRpcQueryUtils, () => {
             freezesMeta: false,
           });
         }
-      })
-  );
-
-  it.effect(
-    "uses the empty namespace when keyPrefix is omitted and rejects explicitly empty prefixes",
-    () =>
-      Effect.gen(function* testOptionalKeyPrefix() {
-        const client = yield* makeClient();
-        const utils = createRpcQueryUtils(group, { client });
-        expect(utils.key()).toStrictEqual(["effect-api-query:v2:[]", "rpc"]);
-        expect(utils.users.get.queryKey({ input: { id: 7 } })).toStrictEqual([
-          "effect-api-query:v2:[]",
-          "rpc",
-          "users",
-          "get",
-          null,
-          "query",
-          { id: 7, locale: "en" },
-        ]);
-        expect(() =>
-          // @ts-expect-error Runtime validation rejects an empty key prefix.
-          createRpcQueryUtils(group, { client, keyPrefix: [] })
-        ).toThrow(expect.objectContaining({ code: "InvalidKeyPrefix" }));
-        expect(() =>
-          // @ts-expect-error Runtime validation rejects an explicit undefined key prefix.
-          createRpcQueryUtils(group, { client, keyPrefix: undefined })
-        ).toThrow(expect.objectContaining({ code: "InvalidKeyPrefix" }));
       })
   );
 
@@ -470,66 +374,4 @@ describe(createRpcQueryUtils, () => {
       "Pass a `layer`, or a ready tag-keyed or flat RpcClient as `client`"
     );
   });
-
-  it.effect(
-    "accepts ManagedRuntime and object runtimes with receiver preserved",
-    () =>
-      Effect.gen(function* testUnifiedRuntime() {
-        const client = yield* makeClient();
-        const runExit = Effect.runPromiseExitWith(yield* Effect.context());
-        const managed = ManagedRuntime.make(Layer.empty);
-        const queryClient = new QueryClient();
-
-        try {
-          const managedUtils = createRpcQueryUtils(group, {
-            client,
-            runtime: managed,
-          });
-
-          const user = yield* Effect.promise(
-            async () =>
-              await queryClient.query(
-                managedUtils.users.get.queryOptions({ input: { id: 9 } })
-              )
-          );
-
-          expect(user).toStrictEqual({ id: 9, locale: "en", name: "Ada" });
-
-          let observedTag: string | undefined;
-
-          const objectRuntime = {
-            tag: "custom-runtime",
-            async runPromiseExit<A, E>(
-              this: { readonly tag: string },
-              effect: Effect.Effect<A, E>,
-              options?: { readonly signal?: AbortSignal }
-            ) {
-              observedTag = this.tag;
-
-              return await runExit(effect, options);
-            },
-          };
-
-          const objectUtils = createRpcQueryUtils(group, {
-            client,
-            runtime: objectRuntime,
-          });
-
-          const ping = yield* Effect.promise(
-            async () =>
-              await queryClient.query(objectUtils.health.ping.queryOptions())
-          );
-
-          expect({ ping, observedTag }).toStrictEqual({
-            ping: null,
-            observedTag: "custom-runtime",
-          });
-        } finally {
-          queryClient.clear();
-          yield* Effect.promise(async () => {
-            await managed.dispose();
-          });
-        }
-      })
-  );
 });

@@ -24,32 +24,21 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import { prepareViteReactApplication } from "../../examples/vite-react/src/lib/application.ts";
-import type { ViteReactApplication } from "../../examples/vite-react/src/lib/application.ts";
 
-export interface CreateRequest {
+interface CreateRequest {
   readonly name: string;
   readonly succeed: (user: User) => Promise<void>;
   readonly fail: () => Promise<void>;
 }
 
-export interface DeleteRequest {
+interface DeleteRequest {
   readonly id: number;
   readonly succeed: () => Promise<void>;
   readonly fail: () => Promise<void>;
 }
 
-export interface ListRequest {
+interface ListRequest {
   readonly succeed: (users: readonly User[]) => Promise<void>;
-}
-
-export interface ControlledUserWrites extends AsyncDisposable {
-  readonly application: ViteReactApplication;
-  readonly nextCreate: () => Promise<CreateRequest>;
-  readonly nextDelete: () => Promise<DeleteRequest>;
-  readonly nextList: () => Promise<ListRequest>;
-  readonly holdLists: () => void;
-  readonly seed: (users: readonly User[]) => void;
-  readonly retire: () => void;
 }
 
 export const makeControlledUserWrites = Effect.fnUntraced(
@@ -62,7 +51,7 @@ export const makeControlledUserWrites = Effect.fnUntraced(
         readonly operationId: string;
       }) => Effect.Effect<CommandStatus | null, "operation-not-found">;
     }
-  ): Effect.fn.Return<ControlledUserWrites> {
+  ) {
     const lifecycle = yield* Effect.promise(
       async () =>
         await acquireQueryOwner(
