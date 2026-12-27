@@ -46,7 +46,7 @@ export type KeyPrefixOption<Prefix extends OptionalKeyPrefix> = [
   ? { readonly keyPrefix?: never }
   : {
       /** A non-empty JSON-safe tuple that namespaces every generated key. */
-      readonly keyPrefix: readonly [] extends Prefix ? KeyPrefix : Prefix;
+      readonly keyPrefix: Prefix;
     };
 
 export type QueryData<A> = undefined extends A
@@ -294,25 +294,6 @@ export interface UninferredBuilderOptions {
   readonly [uninferredBuilderOptions]?: never;
 }
 
-export type RetryError<Options> = Options extends {
-  readonly retry?: infer Retry;
-}
-  ? Retry extends (failureCount: number, error: infer Failure) => boolean
-    ? Failure
-    : never
-  : never;
-
-/** Spelled out, because Query Core does not export the types of these two options. */
-export type RetryOptions<Failure> = {
-  readonly retry?:
-    | boolean
-    | number
-    | ((failureCount: number, error: Failure) => boolean);
-  readonly retryDelay?:
-    | number
-    | ((failureCount: number, error: Failure) => number);
-};
-
 export type RetainedQueryOptions<Options> = Pick<
   Options,
   Extract<
@@ -320,12 +301,13 @@ export type RetainedQueryOptions<Options> = Pick<
     | "queryFn"
     | "queryKey"
     | "select"
+    | "retry"
+    | "retryDelay"
     | "throwOnError"
     | "initialPageParam"
     | "getNextPageParam"
   >
-> &
-  RetryOptions<RetryError<Options>>;
+>;
 
 export type SuppliedQueryOptions<Options, Supplied, AdapterOptions> =
   typeof uninferredBuilderOptions extends keyof Supplied

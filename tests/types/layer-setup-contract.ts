@@ -34,7 +34,7 @@ import {
   RpcMiddleware,
 } from "effect/rpc";
 
-import { app, exported } from "./declaration-contract.ts";
+import { exported } from "./declaration-contract.ts";
 
 type Equal<Left, Right> =
   (<Value>() => Value extends Left ? 1 : 2) extends <
@@ -177,7 +177,9 @@ createHttpApiQueryUtils(api, {
 createRpcQueryUtils(group, {
   // @ts-expect-error The Layer form owns its runtime.
   layer: protocol,
-  runtime: Effect.runPromiseExit,
+  runtime: async (effect) => {
+    throw new Error(String(effect));
+  },
 });
 
 class HttpAuth extends HttpApiMiddleware.Service<HttpAuth>()("HttpAuth", {
@@ -355,5 +357,3 @@ rpc satisfies RpcQueryUtils<
   RpcClientError.RpcClientError
 >;
 decodedHttp satisfies HttpApiQueryUtils<typeof decodedApi>;
-
-void app.users.watch.streamedOptions({ input: { id: 1 } });

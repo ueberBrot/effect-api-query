@@ -1,6 +1,6 @@
 # Follow Retry-After in the client Layer
 
-Status: Accepted. Extends [ADR 0060](0060-let-factories-own-a-layer-built-client.md). Partially amended by [ADR 0076](0076-stop-query-retries-after-retry-after-gives-up.md) for query retries.
+Status: Accepted. Extends [ADR 0060](0060-let-factories-own-a-layer-built-client.md).
 
 ## Context
 

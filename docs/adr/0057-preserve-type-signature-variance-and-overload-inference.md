@@ -1,6 +1,6 @@
 # Preserve type signature variance and overload inference
 
-Status: Accepted. Extended by [ADR 0078](0078-report-setup-mistakes-against-the-form-used.md) for the factory overloads.
+Status: Accepted.
 
 Three non-obvious TypeScript signatures in `src/core/` encode variance and inference trade-offs that simpler shapes break:
 

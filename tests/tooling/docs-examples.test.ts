@@ -140,7 +140,6 @@ const verifiedPages = [
       "tests/types/docs-structural-sharing-use",
     ],
   ],
-  ["reference/compatibility-and-limits", ["tests/types/declaration-contract"]],
   ["reference/type-inference", ["tests/types/docs-policies"]],
   ["guides/queries", ["tests/types/docs-functionality"]],
   [

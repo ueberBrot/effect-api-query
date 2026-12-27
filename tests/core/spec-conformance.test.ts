@@ -1,7 +1,7 @@
 import { setImmediate } from "node:timers/promises";
 
 import { describe, expect, it } from "@effect/vitest";
-import { MutationObserver, QueryClient } from "@tanstack/query-core";
+import { QueryClient } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -15,7 +15,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { createTrace } from "vitest-spock";
 
-import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
+import { createRpcQueryUtils } from "#effect-api-query";
 import { publishStream } from "#effect-api-query/core/stream-publication";
 
 import { captureFailure, dieDefect, gate } from "../fixtures/async";
@@ -212,77 +212,6 @@ describe("specs in spec/", () => {
       ).resolves.toStrictEqual({ kind: "matches" });
     }
   );
-
-  it("dispose waits for a mutation in an interceptor as its spec allows", async () => {
-    const intercepted = gate();
-    const resumed = gate();
-    const trace = createTrace({ runtime: "Unbuilt", disposed: false });
-    let running = "call";
-
-    const server = serveRpc(
-      accountsRpc,
-      accountsRpc.toLayer({
-        "accounts.read": () => Effect.succeed(1),
-        "accounts.rename": () =>
-          Effect.sync(() => {
-            trace.step("finish_drained", [running]);
-
-            return 1;
-          }),
-      })
-    );
-
-    const rpc = createRpcQueryUtils(accountsRpc, {
-      layer: Layer.merge(
-        server.rpc,
-        Layer.effectDiscard(
-          Effect.acquireRelease(
-            Effect.sync(() => trace.step("build", { runtime: "Open" })),
-            () => Effect.sync(() => trace.step("close", { runtime: "Closed" }))
-          )
-        )
-      ),
-    });
-
-    const accounts = configureUtils(rpc.accounts, {
-      mutation: {
-        interceptors: [
-          async ({ next }) => {
-            trace.step("hold", ["mutation"], { "drained[mutation]": "Held" });
-            intercepted.open();
-            await resumed.promise;
-            trace.step("resume", ["mutation"], {
-              "drained[mutation]": "Running",
-            });
-            running = "mutation";
-
-            return await next();
-          },
-        ],
-      },
-    });
-
-    trace.step("start_drained", ["call"]);
-    await rpc.accounts.rename.call();
-
-    const renamed = new MutationObserver(
-      new QueryClient(),
-      accounts.rename.mutationOptions()
-    ).mutate();
-
-    await intercepted.promise;
-    trace.step("dispose", [false], { disposed: true });
-    const disposed = rpc.dispose();
-    await setImmediate();
-    resumed.open();
-    await expect(renamed).resolves.toBe(1);
-    await disposed;
-    await server.dispose();
-
-    await expect(
-      checkTrace("layer_dispose", "lifecycle", trace)
-    ).resolves.toStrictEqual({ kind: "matches" });
-  });
 
   it.each(["query", "stream"] as const)(
     "dispose waits for the finalizers of a %s as its spec allows",

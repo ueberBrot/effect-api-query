@@ -3,7 +3,6 @@ import type * as Duration from "effect/Duration";
 import * as Headers from "effect/http/Headers";
 import type * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
-import type * as HttpClientRequest from "effect/http/HttpClientRequest";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";
@@ -24,12 +23,6 @@ export interface RetryAfterOptions {
    */
   readonly maxDelay?: Duration.Input;
 }
-
-const finalRequests = new WeakSet<HttpClientRequest.HttpClientRequest>();
-
-/** Recognizes a request that {@link withRetryAfter} gave up on. */
-export const isFinalRequest = (request: HttpClientRequest.HttpClientRequest) =>
-  finalRequests.has(request);
 
 const refusedStatuses = new Set([429, 503]);
 
@@ -59,9 +52,7 @@ const asksForRetry = ({
  * status 429 or 503 and this header, the client waits as long as the server asks and sends the
  * request again. Servers send both statuses when they refuse a request, so this also covers
  * mutations. A gateway can send 503 after it forwarded a request, so a write that must not run
- * twice has to be idempotent. A request with a streamed body is sent once. After the last retry,
- * or if the server asks for more than `maxDelay`, `retryExecutionError` does not retry the request
- * either.
+ * twice has to be idempotent. A request with a streamed body is sent once.
  * @example
  * ```ts
  * createHttpApiQueryUtils(Api, {
@@ -78,20 +69,12 @@ export const withRetryAfter = ({
 
   const schedule =
     Schedule.identity<HttpClientResponse.HttpClientResponse>().pipe(
-      Schedule.while((metadata) => {
-        if (!asksForRetry(metadata.input)) {
-          return false;
-        }
-
-        const retries =
-          metadata.attempt <= maxRetries && isShortEnough(metadata);
-
-        if (!retries) {
-          finalRequests.add(metadata.input.request);
-        }
-
-        return retries;
-      })
+      Schedule.while(
+        (metadata) =>
+          metadata.attempt <= maxRetries &&
+          asksForRetry(metadata.input) &&
+          isShortEnough(metadata)
+      )
     );
 
   return <Services, Error, Requirements>(

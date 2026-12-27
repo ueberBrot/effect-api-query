@@ -135,7 +135,7 @@ const http = createHttpApiQueryUtils(AppApi, {
 });
 ```
 
-For RPC over HTTP, provide `FetchHttpClient.layer.pipe(withRetryAfter())` to `RpcClient.layerProtocolHttp`. Defaults are `{ maxRetries: 3, maxDelay: "30 seconds" }`. After the last retry, or if the server asks for more than `maxDelay`, the query fails and `retryExecutionError` does not retry it, except a declared error that your own `shouldRetry` accepts. A response without a valid header or to a request with a streamed body returns at once, and the TanStack `retry` predicate applies. A gateway can send 503 after it forwarded a write, so make a write idempotent if it must not run twice. A browser reads the header across origins only if the server sends `Access-Control-Expose-Headers: Retry-After`.
+For RPC over HTTP, provide `FetchHttpClient.layer.pipe(withRetryAfter())` to `RpcClient.layerProtocolHttp`. Defaults are `{ maxRetries: 3, maxDelay: "30 seconds" }`. A response without a valid header, a longer delay than `maxDelay`, or a request with a streamed body returns at once, and the TanStack `retry` predicate applies. A gateway can send 503 after it forwarded a write, so make a write idempotent if it must not run twice. A browser reads the header across origins only if the server sends `Access-Control-Expose-Headers: Retry-After`.
 
 ## Assemble contract-associated policies
 

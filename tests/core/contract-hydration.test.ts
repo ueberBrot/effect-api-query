@@ -233,49 +233,6 @@ describe("createContractHydrationRegistry — RPC contracts", () => {
     { arbitrary: { runs: 50 } }
   );
 
-  it("names every operation that needs an override or opt-out at once", () => {
-    const group = RpcGroup.make(
-      Rpc.make("audit.get", { success: Schema.Unknown }),
-      Rpc.make("audit.name", { success: Schema.String }),
-      Rpc.make("audit.watch", { success: Schema.Any, stream: true }),
-      Rpc.make("audit.page", { success: Schema.String })
-    );
-
-    const { cause, code, message, path } = captureThrown(
-      HydrationCodecError,
-      () => {
-        // @ts-expect-error Runtime validation rejects a path config that is not a view map and an infinite view without a page parameter.
-        createContractHydrationRegistry(group, {
-          paths: {
-            "audit.name": 42,
-            "audit.page": { infinite: {} },
-          },
-        });
-      }
-    );
-
-    expect({
-      code,
-      path,
-      operations: Array.from(
-        message.matchAll(/"(?<name>[^"]+)"/gu),
-        ({ groups }) => groups?.["name"]
-      ),
-    }).toStrictEqual({
-      code: "UnencodableSchema",
-      path: "audit.get",
-      operations: ["audit.get", "audit.name", "audit.watch", "audit.page"],
-    });
-    expect(cause).toMatchObject({
-      errors: [
-        { path: "audit.get", code: "UnencodableSchema" },
-        { path: "audit.name", code: "InvalidContractPath" },
-        { path: "audit.watch", code: "UnencodableSchema" },
-        { path: "audit.page", code: "InvalidContractPath" },
-      ],
-    });
-  });
-
   it("rejects unrestricted Any before serializing a stream", () => {
     const group = RpcGroup.make(
       Rpc.make("watch", { success: Schema.Any, stream: true })

@@ -1,8 +1,7 @@
 // How a tree that owns its Layer builds a client, runs work with it, and disposes it.
 //
-// ADR 0065, ADR 0071, and ADR 0077 have the decisions. A `drained` execution is a mutation or a
-// `call`, which dispose waits for. A mutation is `Held` until its interceptors call `next`.
-// An `interrupted` execution is any query view, which dispose stops. Its finalizers run while it
+// ADR 0065 and ADR 0071 have the decisions. A `drained` execution is a mutation or a `call`, which dispose waits
+// for. An `interrupted` execution is any query view, which dispose stops. Its finalizers run while it
 // is `Stopping`, and dispose waits for them until the deadline.
 
 type Drained;
@@ -12,12 +11,10 @@ type Interrupted;
 // Only the bug models set these to false.
 const WAIT: Bool;
 const WAIT_FOR_FINALIZERS: Bool;
-const WAIT_FOR_HELD: Bool;
 const REFUSE: Bool;
 
 type Work =
     | Unstarted
-    | Held
     | Building
     | Running
     | Finished
@@ -78,47 +75,6 @@ impl Tree {
             ..self,
             runtime: self.acquiring(),
             drained: self.drained.update(d, self.accepted()),
-        }
-    }
-
-    action hold(self, d: Drained) -> Tree {
-        require self.drained[d] == Unstarted && !self.disposed;
-        Self {
-            ..self,
-            drained: self.drained.update(d, Held),
-        }
-    }
-
-    // After dispose, a held mutation can still use the client.
-    action resume(self, d: Drained) -> Tree {
-        require self.drained[d] == Held;
-        Self {
-            ..self,
-            runtime: if self.runtime == Unbuilt { Acquiring } else { self.runtime },
-            drained: self.drained.update(d, if self.runtime == Open { Running } else { Building }),
-        }
-    }
-
-    // Its interceptor failed before it called `next`.
-    action abandon(self, d: Drained) -> Tree {
-        require self.drained[d] == Held;
-        Self {
-            ..self,
-            drained: self.drained.update(d, Failed),
-        }
-    }
-
-    fn refuse_held(self) -> Tree {
-        Self {
-            ..self,
-            drained:
-                {
-                    d -> if self.drained[d] == Held {
-                        Refused
-                    } else {
-                        self.drained[d]
-                    } for d: Drained
-                },
         }
     }
 
@@ -195,11 +151,7 @@ impl Tree {
     // A later call can add the `timeoutMs` that the first one left out.
     action dispose(self, deadline: Bool) -> Tree {
         require !self.disposed || (deadline && !self.deadline);
-        let tree = if self.runtime == Open {
-            self
-        } else {
-            self.refuse_held().settle_build(Closed, Stopped)
-        };
+        let tree = if self.runtime == Open { self } else { self.settle_build(Closed, Stopped) };
         Self {
             ..tree,
             disposed: true,
@@ -218,16 +170,15 @@ impl Tree {
     // `timeoutMs` ran out.
     action force(self) -> Tree {
         require self.deadline && !self.forced && self.runtime == Open;
-        let tree = self.refuse_held();
         Self {
-            ..tree,
+            ..self,
             forced: true,
             drained:
                 {
-                    d -> if tree.drained[d] == Running {
+                    d -> if self.drained[d] == Running {
                         Stopped
                     } else {
-                        tree.drained[d]
+                        self.drained[d]
                     } for d: Drained
                 },
         }
@@ -238,10 +189,6 @@ impl Tree {
         require !WAIT
         || all d: Drained {
             self.drained[d] != Running
-        };
-        require !WAIT_FOR_HELD
-        || all d: Drained {
-            self.drained[d] != Held
         };
         require !WAIT_FOR_FINALIZERS
         || self.forced
@@ -256,13 +203,7 @@ impl Tree {
 
     action next(self) -> Tree {
         any {
-            any d: Drained {
-                self.start_drained(d),
-                self.hold(d),
-                self.resume(d),
-                self.abandon(d),
-                self.finish_drained(d),
-            },
+            any d: Drained { self.start_drained(d), self.finish_drained(d) },
             any i: Interrupted {
                 self.start_interrupted(i),
                 self.finish_interrupted(i),
@@ -297,7 +238,7 @@ impl Tree {
         || (
             (
                 all d: Drained {
-                    !(self.drained[d] in {Held, Building, Running})
+                    !(self.drained[d] in {Building, Running})
                 }
             )
             && all i: Interrupted {
@@ -325,11 +266,7 @@ impl Tree {
     fn only_the_deadline_stops_running_mutations(self, next: Tree) -> Bool {
         self.deadline
         || all d: Drained {
-            (self.drained[d] == Running ==> next.drained[d] in {Running, Finished})
-            && (
-                self.runtime == Open && self.drained[d] == Held
-                ==> next.drained[d] in {Held, Running, Failed}
-            )
+            self.drained[d] == Running ==> next.drained[d] in {Running, Finished}
         }
     }
 
@@ -351,7 +288,6 @@ model lifecycle {
     type Interrupted = {query, stream};
     const WAIT = true;
     const WAIT_FOR_FINALIZERS = true;
-    const WAIT_FOR_HELD = true;
     const REFUSE = true;
     init = Tree::init;
     next = Tree::next;
@@ -373,9 +309,6 @@ model mutations_that_settle {
     properties = [Tree::dispose_closes_the_runtime];
     fairness = [
         weakly_fair(fn(s: Tree) { s.close() }),
-        all d: Drained {
-            weakly_fair(fn(s: Tree) { s.resume(d) })
-        },
         all d: Drained {
             weakly_fair(fn(s: Tree) { s.finish_drained(d) })
         },
@@ -413,12 +346,6 @@ model bug_close_during_finalizers {
     ..lifecycle;
     const WAIT_FOR_FINALIZERS = false;
     expect = invariant(Tree::finalizers_have_an_open_runtime);
-}
-
-model bug_close_before_a_held_mutation {
-    ..lifecycle;
-    const WAIT_FOR_HELD = false;
-    expect = invariant(Tree::a_closed_tree_has_no_unfinished_work);
 }
 
 model bug_accept_after_dispose {

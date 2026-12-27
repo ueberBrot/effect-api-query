@@ -89,7 +89,27 @@ A gateway can send 503 after it forwarded the request, and the retry then runs a
 
 If the browser calls another origin, the server must send `Access-Control-Expose-Headers: Retry-After`. Without it, the browser hides the header and the client does not wait.
 
-After the last retry, or if the server asks for more than `maxDelay`, the query fails. `retryExecutionError()` does not retry this request again, even if your own `shouldRetry` accepts the failure. This does not cover an error that your contract declares for the status: your `shouldRetry` decides on it. `retryExecutionError()` still retries other failures, such as a lost connection or a 503 without the header. A number or function that you write for `retry` does not know about this limit and multiplies the requests.
+After the last retry, the query fails, and the `retry` option of TanStack Query applies. `retryExecutionError()` also retries status 429 and 503, but after a much shorter delay. To prevent these extra retries, exclude responses with the header. An RPC failure keeps the HTTP error in `reason.cause`:
+
+```ts
+const refusedResponse = (failure: unknown) => {
+  const error =
+    Schema.is(RpcClientError.RpcClientError)(failure) &&
+    failure.reason._tag === "HttpError"
+      ? failure.reason.cause
+      : failure;
+  return HttpClientError.isHttpClientError(error) ||
+    error instanceof HttpClientError.StatusCodeError
+    ? error.response
+    : undefined;
+};
+
+const retryOtherFailures = retryExecutionError({
+  shouldRetry: (failure) =>
+    isRetryableFailure(failure) &&
+    refusedResponse(failure)?.headers["retry-after"] === undefined,
+});
+```
 
 ## Bind a policy to one leaf
 
