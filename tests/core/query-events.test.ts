@@ -1,3 +1,4 @@
+import { noop, QueryObserver } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -312,6 +313,86 @@ describe("owner event consumption", () => {
                 data: { id: 1, name: "renamed" },
                 isInvalidated: true,
               });
+              await owner.dispose();
+            });
+          })
+        )
+      );
+    }
+  );
+
+  it.each([true, false])(
+    "drops a read that started before a gap (mounted: %s)",
+    async (mounted) => {
+      const reading = gate();
+      const respond = gate();
+      let reads = 0;
+
+      await Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* gapDuringRead() {
+            const client = yield* makeObjectRpcTestClient(directory, {
+              "users.read": ({ id }) =>
+                Effect.promise(async () => {
+                  reads += 1;
+
+                  if (reads > 1) {
+                    return { id, name: "new" };
+                  }
+
+                  reading.open();
+                  await respond.promise;
+
+                  return { id, name: "old" };
+                }),
+            });
+
+            yield* Effect.promise(async () => {
+              const { owner, completion } = await acquireDirectoryEvents(
+                async () =>
+                  await Promise.resolve({
+                    client,
+                    connect: () =>
+                      Stream.fromEffect(
+                        Effect.promise(async () => {
+                          await reading.promise;
+                        })
+                      ).pipe(
+                        Stream.as({ position: "2", id: 2, name: "Grace" })
+                      ),
+                    refresh: Effect.succeed({ cursor: "2", users: [] }),
+                    close: async () => {
+                      await Promise.resolve();
+                    },
+                  })
+              );
+
+              const { queryClient } = owner;
+
+              const options = owner.resources.rpc.users.read.queryOptions({
+                input: { id: 1 },
+                staleTime: 60_000,
+              });
+
+              const observer = new QueryObserver(queryClient, options);
+              const unsubscribe = mounted ? observer.subscribe(noop) : noop;
+
+              const read = mounted
+                ? undefined
+                : queryClient.query(options).catch(noop);
+
+              await completion;
+              respond.open();
+              await read;
+
+              await expect
+                .poll(() => queryClient.getQueryState(options.queryKey))
+                .toMatchObject(
+                  mounted
+                    ? { data: { id: 1, name: "new" }, fetchStatus: "idle" }
+                    : { data: undefined, isInvalidated: true }
+                );
+              unsubscribe();
               await owner.dispose();
             });
           })

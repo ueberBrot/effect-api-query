@@ -55,6 +55,15 @@ export const acquireDirectoryEvents = async (
     rpc.users.read.queryFilter({ view: "query", refetchType: "none" })
   );
 
+  const refreshReads = Effect.andThen(
+    queryEffects.cancel(rpc.users.read.queryFilter({ view: "query" })),
+    Effect.sync(() => {
+      void owner.queryClient.invalidateQueries(
+        rpc.users.read.queryFilter({ view: "query" })
+      );
+    })
+  );
+
   const publish = Effect.fnUntraced(function* publish(user: {
     readonly id: number;
     readonly name: string;
@@ -78,7 +87,7 @@ export const acquireDirectoryEvents = async (
     retryDelay: (_cause, attempt) => (attempt <= 3 ? "100 millis" : undefined),
     isReplayExpired: (cause) =>
       Cause.hasFails(cause) && Cause.squash(cause) === "expired",
-    onGap: () => invalidate,
+    onGap: () => refreshReads,
     onReplayExpired: () =>
       Effect.gen(function* onReplayExpired() {
         const snapshot = yield* connection.refresh;
@@ -87,7 +96,7 @@ export const acquireDirectoryEvents = async (
           yield* publish(user);
         }
 
-        yield* invalidate;
+        yield* refreshReads;
 
         return snapshot.cursor;
       }),
