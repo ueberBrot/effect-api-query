@@ -228,6 +228,17 @@ true satisfies Assert<
   >
 >;
 declare const decodedHttpClient: HttpApiClient.ForApi<typeof decodedApi>;
+const prefixedHttp = createHttpApiQueryUtils(decodedApi, {
+  layer: Layer.merge(httpClient, decodingLayer),
+  keyPrefix: ["app"],
+});
+true satisfies Assert<
+  Equal<
+    Effect.Services<ReturnType<typeof prefixedHttp.users.profile.effect>>,
+    never
+  >
+>;
+
 const decodedHttpReady = createHttpApiQueryUtils(decodedApi, {
   client: decodedHttpClient,
   runtime: decodingRuntime,
@@ -309,6 +320,19 @@ const secretMap = RpcGroup.make(
 );
 // @ts-expect-error A Redacted value in a Map requires a key encoder.
 createRpcQueryUtils(secretMap, { layer: protocol });
+
+const secretMapKey = RpcGroup.make(
+  Rpc.make("login", {
+    payload: {
+      secrets: Schema.ReadonlyMap(
+        Schema.RedactedFromValue(Schema.String),
+        Schema.String
+      ),
+    },
+  })
+);
+// @ts-expect-error A Redacted key in a Map requires a key encoder.
+createRpcQueryUtils(secretMapKey, { layer: protocol });
 
 const secretSet = RpcGroup.make(
   Rpc.make("login", {

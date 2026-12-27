@@ -16,15 +16,18 @@ import { queryClient, rpc } from "./api.ts";
 
 const refreshUsers = <A, E, R>(events: Stream.Stream<A, E, R>) =>
   Stream.runForEach(events, () =>
-    Effect.sync(() => {
-      void queryClient.invalidateQueries(
-        rpc.users.queryFilter({ view: "query" })
-      );
+    Effect.promise(async () => {
+      const userReads = rpc.users.queryFilter({ view: "query" });
+
+      await queryClient.cancelQueries(userReads);
+      void queryClient.invalidateQueries(userReads);
     })
   );
 ```
 
-Pass any Effect Stream of events and run the returned Effect in the app runtime. Interrupt it to stop listening. Each event refetches the ordinary user reads that are on screen and marks the others stale. The next event does not wait for those refetches. It cancels them and starts new ones, so if events arrive faster than a read finishes, the screen never updates. In that case, pass the events through `Stream.debounce` first, or use the consumer below.
+Pass any Effect Stream of events and run the returned Effect in the app runtime. Interrupt it to stop listening. Each event refetches the ordinary user reads that are on screen and marks the others stale. The next event does not wait for those refetches. It cancels them and starts new ones. TanStack Query does not restart a first load on its own, so the recipe cancels running reads first. Code that awaits a cancelled first load, such as a route loader, gets a `CancelledError`.
+
+If events keep arriving faster than a read finishes, the screen never updates. Group the events with a window that is longer than a read, for example `events.pipe(Stream.groupedWithin(1000, "1 second"))`, and pass the grouped stream. `Stream.debounce` only helps with short bursts, because it waits for a pause between events.
 
 To refresh less, use a leaf filter such as `rpc.users.get.queryFilter({ view: "query", input: { id: event.id } })`. It matches one complete input, so this one refreshes only the default locale. See [cache filters](/effect-api-query/guides/cache-filters/) to match every locale of one user. The `query` view leaves out infinite queries. Add a filter for each infinite query that an event affects.
 

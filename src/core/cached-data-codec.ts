@@ -1,4 +1,5 @@
 import * as EffectArray from "effect/Array";
+import * as Effect from "effect/Effect";
 import * as Function from "effect/Function";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
@@ -163,7 +164,11 @@ const preferExactMembers = (
             Option.isSome(accepts(value))
           );
 
-          return (exact?.encode ?? encodeAny)(value, options);
+          return exact === undefined
+            ? encodeAny(value, options)
+            : exact
+                .encode(value, options)
+                .pipe(Effect.catch(() => encodeAny(value, options)));
         },
       })
     )
@@ -175,10 +180,7 @@ const excludeKeys = (
   declared: ReadonlySet<PropertyKey>
 ): SchemaAST.AST => {
   if (
-    !(
-      SchemaAST.isString(parameter) || SchemaAST.isTemplateLiteral(parameter)
-    ) ||
-    parameter.encoding !== undefined
+    !(SchemaAST.isString(parameter) || SchemaAST.isTemplateLiteral(parameter))
   ) {
     return parameter;
   }

@@ -324,4 +324,4 @@ export const applicationQueries = (
 };
 ```
 
-Call `applicationQueries` once per owner. Pass `selectedUser(id)`, `pages`, and `createUser` to their native hooks. Rebuild options when input changes. The shared mutation callback seeds the exact read and marks the list and pages stale before the local notification. The call site keeps its typed `onMutate` result.
+Call `applicationQueries` once per owner. Pass `selectedUser(id)`, `pages`, and `createUser` to their native hooks. Rebuild options when input changes. The shared mutation callback seeds the exact read and marks the list and pages stale before the local notification. It cancels running list and page reads first, so code that awaits their first load gets a `CancelledError`. The call site keeps its typed `onMutate` result.

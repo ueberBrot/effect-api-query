@@ -65,6 +65,13 @@ describe("query filters", () => {
       new TypeError("queryFilter input requires a leaf")
     );
 
+    for (const node of [branch, localizedKeys]) {
+      // @ts-expect-error The types leave no room for an input here.
+      expect(node.queryFilter({ input: undefined }).queryKey).toStrictEqual(
+        node.key()
+      );
+    }
+
     const inputless = createRpcQueryUtils(
       RpcGroup.make(Rpc.make("list", { success: Schema.String })),
       { client: makeUnusedRpcClient(localizedGroup) }

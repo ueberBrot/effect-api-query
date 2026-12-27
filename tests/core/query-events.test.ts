@@ -321,9 +321,14 @@ describe("owner event consumption", () => {
     }
   );
 
-  it.each([true, false])(
-    "drops a read that started before a gap (mounted: %s)",
-    async (mounted) => {
+  it.each([
+    { origin: "a gap", mounted: true },
+    { origin: "a gap", mounted: false },
+    { origin: "an expired replay", mounted: true },
+    { origin: "an expired replay", mounted: false },
+  ])(
+    "drops a read that started before $origin (mounted: $mounted)",
+    async ({ origin, mounted }) => {
       const reading = gate();
       const respond = gate();
       let reads = 0;
@@ -352,13 +357,25 @@ describe("owner event consumption", () => {
                 async () =>
                   await Promise.resolve({
                     client,
-                    connect: () =>
+                    connect: (cursor) =>
                       Stream.fromEffect(
                         Effect.promise(async () => {
                           await reading.promise;
                         })
                       ).pipe(
-                        Stream.as({ position: "2", id: 2, name: "Grace" })
+                        Stream.flatMap(() => {
+                          if (origin === "a gap") {
+                            return Stream.succeed({
+                              position: "2",
+                              id: 2,
+                              name: "Grace",
+                            });
+                          }
+
+                          return cursor === "0"
+                            ? Stream.fail("expired" as const)
+                            : Stream.empty;
+                        })
                       ),
                     refresh: Effect.succeed({ cursor: "2", users: [] }),
                     close: async () => {
@@ -400,4 +417,85 @@ describe("owner event consumption", () => {
       );
     }
   );
+
+  it("delivers the next event while a refetch after a gap is still running", async () => {
+    const loaded = gate();
+    const refetching = gate();
+    let reads = 0;
+
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* hangingRefetch() {
+          const client = yield* makeObjectRpcTestClient(directory, {
+            "users.read": ({ id }) =>
+              Effect.suspend(() => {
+                reads += 1;
+
+                if (reads === 1) {
+                  return Effect.succeed({ id, name: "Ada" });
+                }
+
+                refetching.open();
+
+                return Effect.never;
+              }),
+          });
+
+          yield* Effect.promise(async () => {
+            const { owner, completion } = await acquireDirectoryEvents(
+              async () =>
+                await Promise.resolve({
+                  client,
+                  connect: () =>
+                    Stream.make(
+                      { position: "2", id: 2, name: "Grace" },
+                      { position: "3", id: 2, name: "Hopper" }
+                    ).pipe(
+                      Stream.rechunk(1),
+                      Stream.tap(({ position }) =>
+                        Effect.promise(async () => {
+                          await (position === "2" ? loaded : refetching)
+                            .promise;
+                        })
+                      )
+                    ),
+                  refresh: Effect.succeed({ cursor: "3", users: [] }),
+                  close: async () => {
+                    await Promise.resolve();
+                  },
+                })
+            );
+
+            const { queryClient } = owner;
+            const { read } = owner.resources.rpc.users;
+
+            const options = read.queryOptions({
+              input: { id: 1 },
+              staleTime: 60_000,
+            });
+
+            await queryClient.query(options);
+
+            const unsubscribe = new QueryObserver(
+              queryClient,
+              options
+            ).subscribe(noop);
+
+            loaded.open();
+            await completion;
+
+            expect(queryClient.getQueryState(options.queryKey)).toMatchObject({
+              data: { id: 1, name: "Ada" },
+              fetchStatus: "fetching",
+            });
+            expect(
+              queryClient.getQueryData(read.queryKey({ input: { id: 2 } }))
+            ).toStrictEqual({ id: 2, name: "Hopper" });
+            unsubscribe();
+            await owner.dispose();
+          });
+        })
+      )
+    );
+  });
 });
