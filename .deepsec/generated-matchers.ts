@@ -45,6 +45,7 @@ const specs = [
     noiseTier: "normal",
     filePatterns: [
       "examples/contracts/src/contracts.ts",
+      "examples/server/src/buffered-rpc.ts",
       "examples/server/src/rpc-handlers.ts",
       "examples/server/src/web-handler.ts",
       "examples/tanstack-start/src/routes/rpc.ts",
@@ -62,7 +63,7 @@ const specs = [
       },
       {
         source:
-          "^\\s*const rpcHttpEffect = yield\\* RpcServer\\.toHttpEffect\\(exampleRpcGroup\\)",
+          "^(?:export const makeBufferedRpcHttpEffect = RpcServer\\.toHttpEffect\\(|\\s*const rpcHttpEffect = yield\\* makeBufferedRpcHttpEffect\\.pipe\\()",
         label: "Effect RPC HTTP transport binding",
       },
       {
@@ -74,7 +75,8 @@ const specs = [
     examples: [
       'const CommandsStart = Rpc.make("commands.start", {',
       "const handlersLayer = exampleRpcGroup.toLayer(",
-      "    const rpcHttpEffect = yield* RpcServer.toHttpEffect(exampleRpcGroup).pipe(",
+      "export const makeBufferedRpcHttpEffect = RpcServer.toHttpEffect(",
+      "    const rpcHttpEffect = yield* makeBufferedRpcHttpEffect.pipe(",
       "      POST: async ({ request }) => await handleApiRequest(request),",
     ],
     closesSurfaceIds: ["example-effect-rpc"],
@@ -103,7 +105,7 @@ const specs = [
       },
       {
         source:
-          "^\\s*host\\.makeRpcClient\\(authorization\\)\\.pipe\\(Scope\\.provide\\(scope\\)\\)",
+          "^\\s*local\\.makeRpcClient\\(\\)\\.pipe\\(Scope\\.provide\\(scope\\)\\)",
         label: "RPC client acquisition in the SSR request scope",
       },
     ],
@@ -111,7 +113,7 @@ const specs = [
       "  const server = yield* RpcServer.makeNoSerialization(group, {",
       "  const { client, write } = yield* RpcClient.makeNoSerialization(group, {",
       "        return yield* makeServerLocalRpcClient(exampleRpcGroup).pipe(",
-      "      host.makeRpcClient(authorization).pipe(Scope.provide(scope))",
+      "      local.makeRpcClient().pipe(Scope.provide(scope))",
     ],
     closesSurfaceIds: ["example-server-local-rpc"],
   },
@@ -133,8 +135,7 @@ const specs = [
         label: "TanStack Start page route registration",
       },
       {
-        source:
-          "^export const Route\\s*=\\s*createRootRouteWithContext<TanStackStartApplication>\\(\\)\\(\\{",
+        source: "^export const Route\\s*=\\s*createRootRouteWithContext<",
         label: "TanStack Router root registration with application context",
       },
       {
@@ -157,7 +158,7 @@ const specs = [
     ],
     examples: [
       'export const Route = createFileRoute("/details")({',
-      "export const Route = createRootRouteWithContext<TanStackStartApplication>()({",
+      "export const Route = createRootRouteWithContext<",
       "  const router = createRouter({",
       "  .server(async () => await startRequestApplication(getRequest()))",
       'import "@tanstack/react-start/server-only";',
@@ -203,12 +204,12 @@ const specs = [
     patterns: [
       {
         source:
-          '^\\s*command:\\s*"node --import tsx scripts/check-(?:workflow|toolchain|framework-consumers|effect-compatibility)\\.mts",\\s*$',
+          '^\\s*command:\\s*"node scripts/check-(?:workflow|toolchain|framework-consumers|effect-compatibility)\\.mts",\\s*$',
         label: "Vite+ validation task command",
       },
       {
         source:
-          '^node --import tsx scripts/check-workflow\\.mts (?:--staged|--push "\\$@")\\s*$',
+          '^node scripts/check-workflow\\.mts (?:--staged|--push "\\$@")\\s*$',
         label: "Git hook command for repository validation",
       },
       {
@@ -238,20 +239,21 @@ const specs = [
         label: "Node direct-execution guard for documentation release tooling",
       },
       {
-        source: '^run\\(\\["exec",\\s*"changeset",\\s*"version"\\]\\);\\s*$',
+        source:
+          '^\\s*runCommand\\("vp",\\s*\\["exec",\\s*"changeset",\\s*"version"\\],',
         label: "Changesets version command dispatch",
       },
     ],
     examples: [
-      '        command: "node --import tsx scripts/check-effect-compatibility.mts",',
-      'node --import tsx scripts/check-workflow.mts --push "$@"',
+      '        command: "node scripts/check-effect-compatibility.mts",',
+      'node scripts/check-workflow.mts --push "$@"',
       "NodeRuntime.runMain(",
       "const [mode, , remote] = process.argv.slice(2);",
       'const args = process.argv.slice(2).filter((arg) => arg !== "--");',
       "const { values } = parseArgs({",
       "vp run skills-check",
       "if (import.meta.main) {",
-      'run(["exec", "changeset", "version"]);',
+      '  runCommand("vp", ["exec", "changeset", "version"], {',
     ],
     closesSurfaceIds: ["repository-cli"],
   },
