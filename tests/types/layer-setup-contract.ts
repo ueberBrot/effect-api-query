@@ -103,15 +103,12 @@ class Decoding extends Context.Service<
   Decoding,
   { readonly ready: Effect.Effect<void> }
 >()("Decoding") {}
-const decoded = RpcGroup.make(
-  Rpc.make("profile", {
-    success: Schema.String.pipe(
-      Schema.middlewareDecoding((decoding) =>
-        Effect.flatMap(Decoding, ({ ready }) => Effect.andThen(ready, decoding))
-      )
-    ),
-  })
+const DecodedProfile = Schema.String.pipe(
+  Schema.middlewareDecoding((decoding) =>
+    Effect.flatMap(Decoding, ({ ready }) => Effect.andThen(ready, decoding))
+  )
 );
+const decoded = RpcGroup.make(Rpc.make("profile", { success: DecodedProfile }));
 declare const decodingLayer: Layer.Layer<Decoding>;
 const decodedRpc = createRpcQueryUtils(decoded, {
   layer: Layer.merge(protocol, decodingLayer),
@@ -207,6 +204,41 @@ createHttpApiQueryUtils(api, {
 });
 
 declare const failingHttpClient: Layer.Layer<HttpClient.HttpClient, "offline">;
+const decodedApi = HttpApi.make("decoded-api")
+  .add(
+    HttpApiGroup.make("users").add(
+      HttpApiEndpoint.get("profile", "/profile", { success: DecodedProfile })
+    )
+  )
+  .add(
+    HttpApiGroup.make("root", { topLevel: true }).add(
+      HttpApiEndpoint.get("me", "/me", { success: DecodedProfile })
+    )
+  );
+const decodedHttp = createHttpApiQueryUtils(decodedApi, {
+  layer: Layer.merge(httpClient, decodingLayer),
+});
+true satisfies Assert<
+  Equal<
+    Effect.Services<
+      | ReturnType<typeof decodedHttp.users.profile.effect>
+      | ReturnType<typeof decodedHttp.me.effect>
+    >,
+    never
+  >
+>;
+declare const decodedHttpClient: HttpApiClient.ForApi<typeof decodedApi>;
+const decodedHttpReady = createHttpApiQueryUtils(decodedApi, {
+  client: decodedHttpClient,
+  runtime: decodingRuntime,
+});
+true satisfies Assert<
+  Equal<
+    Effect.Services<ReturnType<typeof decodedHttpReady.users.profile.effect>>,
+    Decoding
+  >
+>;
+
 const failingHttp = createHttpApiQueryUtils(api, { layer: failingHttpClient });
 type HttpLayerFailure =
   InferQueryError<typeof failingHttp.users.get> extends {
@@ -245,3 +277,45 @@ void acquireQueryOwner(async (setup) => {
   >;
   return tracked;
 });
+
+const nestedAny = RpcGroup.make(
+  Rpc.make("search", {
+    payload: {
+      filter: Schema.Any,
+      facets: Schema.Record(Schema.String, Schema.Any),
+    },
+  })
+);
+createRpcQueryUtils(nestedAny, { layer: protocol });
+
+const nestedAnyApi = HttpApi.make("nested-any").add(
+  HttpApiGroup.make("search").add(
+    HttpApiEndpoint.post("run", "/search", {
+      payload: Schema.Struct({ filter: Schema.Any }),
+    })
+  )
+);
+createHttpApiQueryUtils(nestedAnyApi, { layer: httpClient });
+
+const secretMap = RpcGroup.make(
+  Rpc.make("login", {
+    payload: {
+      secrets: Schema.ReadonlyMap(
+        Schema.String,
+        Schema.RedactedFromValue(Schema.String)
+      ),
+    },
+  })
+);
+// @ts-expect-error A Redacted value in a Map requires a key encoder.
+createRpcQueryUtils(secretMap, { layer: protocol });
+
+const secretSet = RpcGroup.make(
+  Rpc.make("login", {
+    payload: {
+      secrets: Schema.ReadonlySet(Schema.RedactedFromValue(Schema.String)),
+    },
+  })
+);
+// @ts-expect-error A Redacted value in a Set requires a key encoder.
+createRpcQueryUtils(secretSet, { layer: protocol });

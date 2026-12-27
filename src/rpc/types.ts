@@ -39,6 +39,7 @@ import type {
   QueryData,
   RunnerRequirement,
   MutationBuilder,
+  ClientServiceSource,
   StreamedPolicyOptions,
   LivePolicyOptions,
   utilityPaths,
@@ -351,7 +352,7 @@ export type DirectPayload<R extends Rpc.Any> =
   | PreparedInput<Rpc.PayloadConstructor<R>>;
 
 /** Where the services of a leaf's client Effect come from: the caller, or the tree's Layer. */
-export type RpcServiceSource = "client" | "layer";
+export type RpcServiceSource = ClientServiceSource;
 
 export type RpcLeafEffect<
   R extends Rpc.Any,
