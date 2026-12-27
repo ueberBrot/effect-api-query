@@ -28,13 +28,12 @@ const isRedacted = (ast: SchemaAST.AST): boolean =>
 /** Effect links a crypto key to `Unknown` with a transformation that always fails. */
 const isUnencodedCryptoKey = (ast: SchemaAST.AST): boolean =>
   representationId(ast).startsWith("effect/crypto/") &&
-  (ast.encoding?.some(({ to }) => SchemaAST.isUnknown(to)) ?? true);
+  ast.encoding?.some(({ to }) => SchemaAST.isUnknown(to)) === true;
 
 const isOpaqueDeclaration = (ast: SchemaAST.AST): boolean =>
   SchemaAST.isDeclaration(ast) &&
-  (isUnencodedCryptoKey(ast) ||
-    (!Predicate.isFunction(ast.annotations?.["toCodecJson"]) &&
-      !Predicate.isFunction(ast.annotations?.["toCodec"])));
+  !Predicate.isFunction(ast.annotations?.["toCodecJson"]) &&
+  !Predicate.isFunction(ast.annotations?.["toCodec"]);
 
 const someNestedAst = (
   ast: SchemaAST.AST,
