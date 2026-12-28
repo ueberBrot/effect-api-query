@@ -40,7 +40,35 @@ const consume = delivery.pipe(Stream.runForEach(consumer.deliver));
 
 Run `consume` in the owner's runtime. Interrupt it when the owner retires. For HTTP SSE or NDJSON, unwrap the ready client's stream in `connect` and pass resume headers or query fields on each attempt. Calls and hooks retain their Effect error and service requirements. See the [compiler fixture](https://github.com/ueberBrot/effect-api-query/blob/main/tests/types/stream-recovery-contract.ts).
 
-Keep resume state in `connect`. Changing the cursor passed to a generated builder changes its key. This recipe updates existing reads from delivered events. See [streaming](/effect-api-query/guides/streaming/) to cache the feed itself.
+Keep resume state in `connect`. Changing the cursor passed to a generated builder changes its key. This recipe updates existing reads from delivered events. To cache the feed itself, [resume a cached feed](#resume-a-cached-feed).
+
+## Resume a cached feed
+
+To cache the feed itself, keep one `streamedOptions` and choose its cursor on each connection. In this example, the streaming RPC `chat.watch` takes `{ room, after }` and sends messages with an increasing integer `id`. The query keeps the key of the first options. Its `queryFn` runs the generated function of the options for the last cached element.
+
+```tsx
+function useChat(room: string) {
+  const from = (after: number) =>
+    rpc.chat.watch.streamedOptions({
+      input: { room, after },
+      maxChunks: 100,
+      refetchMode: "append",
+      retry: true,
+      retryDelay: 1000,
+    });
+  const feed = from(0);
+
+  return useQuery({
+    ...feed,
+    queryFn: (context) => {
+      const last = context.client.getQueryData(feed.queryKey)?.at(-1);
+      return from(last?.id ?? 0).queryFn(context);
+    },
+  });
+}
+```
+
+The history survives a dropped connection and a remount. The server must send only the events after the cursor. This recipe does not remove duplicates or detect gaps and expired replay. `retry: true` also retries permanent failures, so use a [retry predicate](/effect-api-query/guides/retry-queries/) if the feed can fail for good. TanStack counts retries over one whole fetch, so a numeric `retry` limits all drops together.
 
 ## Use opaque replay IDs or another order
 

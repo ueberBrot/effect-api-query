@@ -19,6 +19,7 @@ export const printUser = async (id: number) => {
 };
 
 if (import.meta.hot) {
+  import.meta.hot.accept(() => import.meta.hot?.invalidate());
   import.meta.hot.dispose(() => rpc.dispose());
 }
 

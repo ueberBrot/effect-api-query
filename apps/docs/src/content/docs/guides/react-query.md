@@ -132,7 +132,7 @@ See [client lifecycle](/effect-api-query/concepts/client-lifecycle/) before addi
 
 ## Per-user caches and owner swaps
 
-A module-level QueryClient keeps data until you clear it. If the data depends on the signed-in user, clear the cache when the user changes, or include a safe user identifier in `keyPrefix`.
+A module-level QueryClient keeps its data when the user changes. If the client reads the token before each request, [reset the queries](/effect-api-query/getting-started/http-quick-start/#change-the-signed-in-user). Otherwise, [switch to a new tree](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree).
 
 If each user needs an independent QueryClient, client, and resources, use the optional `acquireQueryOwner` helper from `@ueberbrot/effect-api-query/advanced`. The React subpath provides a typed context for the owner.
 
@@ -140,24 +140,21 @@ If each user needs an independent QueryClient, client, and resources, use the op
 import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";
 import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced";
 import { createQueryUtilsContext } from "@ueberbrot/effect-api-query/react";
-import { ManagedRuntime } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
 
 import { AppApi } from "./http-contract.ts";
 
 export const startUserOwner = (baseUrl: string) =>
   acquireQueryOwner(async (setup) => {
-    const runtime = await setup.acquire(
-      () => ManagedRuntime.make(FetchHttpClient.layer),
+    const http = await setup.acquire(
+      () =>
+        createHttpApiQueryUtils(AppApi, {
+          baseUrl,
+          layer: FetchHttpClient.layer,
+        }),
       async (acquired) => acquired.dispose()
     );
-    const client = await runtime.runPromise(
-      HttpApiClient.make(AppApi, { baseUrl })
-    );
-    return setup.trackUtils(
-      createHttpApiQueryUtils(AppApi, { client, runtime })
-    );
+    return setup.trackUtils(http);
   });
 
 export type UserOwner = Awaited<ReturnType<typeof startUserOwner>>;
@@ -168,7 +165,7 @@ export const { Provider: UserOwnerProvider, useQueryUtils: useUserUtils } =
 
 Render `<UserOwnerProvider owner={owner}>` and read the tree with `useUserUtils()`. The provider also supplies the QueryClient of the owner. It remounts its subtree when the QueryClient changes, so observers attach to the new cache. If you only need the owner and its cache, use `QueryOwnerProvider` with `useQueryOwner`. When a host such as TanStack Start provides the cache, set `provideQueryClient={false}`.
 
-When the user changes, await `owner.dispose()` and start a new owner. Disposal cancels queries, waits for local work, clears the cache, and releases the runtime. React Strict Mode and Activity can clean up effects without retiring the owner. See [switch cache owners](/effect-api-query/guides/switch-cache-owners/#opt-in-owner-helper) for writes and retirement order.
+When the user changes, await `owner.dispose()` and start a new owner. Disposal cancels queries, waits for local work, clears the cache, and disposes of the tree. React Strict Mode and Activity can clean up effects without retiring the owner. See [switch cache owners](/effect-api-query/guides/switch-cache-owners/#opt-in-owner-helper) for writes and retirement order.
 
 ## Choose the native hook
 

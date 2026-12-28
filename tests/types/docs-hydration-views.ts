@@ -65,33 +65,25 @@ export class ArchivedProfile extends Schema.Class<
   }
 }
 
-const DecodedHeaders = Schema.Struct({ "x-version": Schema.FiniteFromString });
-const WrappedElement = Schema.Struct({
-  body: HistoryElement,
-  headers: DecodedHeaders,
-}).pipe(
-  Schema.decodeTo(
-    Schema.toType(HttpApiSchema.WithHeaders(HistoryElement, DecodedHeaders)),
-    SchemaTransformation.transform({
-      decode: HttpApiSchema.withHeaders,
-      encode: ({ body, headers }) => ({ body, headers }),
-    })
-  )
-);
-const BufferedBody = Schema.Union([Profile, ArchivedProfile]);
-const BufferedProfile = Schema.Struct({
-  body: BufferedBody,
-  headers: DecodedHeaders,
-}).pipe(
-  Schema.decodeTo(
-    Schema.toType(HttpApiSchema.WithHeaders(BufferedBody, DecodedHeaders)),
-    SchemaTransformation.transform({
-      decode: HttpApiSchema.withHeaders,
-      encode: ({ body, headers }) => ({ body, headers }),
-    })
-  )
-);
-const ProfileMetadata = Schema.Struct({
+export const DecodedHeaders = Schema.Struct({
+  "x-version": Schema.FiniteFromString,
+});
+const wrapBody = <A, I>(body: Schema.Codec<A, I>) =>
+  Schema.Struct({ body, headers: DecodedHeaders }).pipe(
+    Schema.decodeTo(
+      Schema.toType(HttpApiSchema.WithHeaders(body, DecodedHeaders)),
+      SchemaTransformation.transform({
+        decode: HttpApiSchema.withHeaders,
+        encode: ({ body, headers }) => ({ body, headers }),
+      })
+    )
+  );
+const WrappedElement = wrapBody(HistoryElement);
+export const BufferedProfile = Schema.Union([
+  wrapBody(Profile),
+  wrapBody(ArchivedProfile),
+]);
+export const ProfileMetadata = Schema.Struct({
   data: BufferedProfile,
   status: Schema.Finite,
   headers: Schema.Record(Schema.String, Schema.String),

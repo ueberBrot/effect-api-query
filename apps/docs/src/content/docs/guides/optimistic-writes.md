@@ -22,34 +22,52 @@ Pass generated keys to `getQueryData` and `setQueryData` to keep the types. Let 
 
 Write the optimistic value with the generated exact key, such as `rpc.users.get.queryKey({ input: { id } })`. `setQueryData` then checks the value against the cached data type. `setQueriesData` with a filter can match entries with different shapes, so its updater gets `unknown` data.
 
-Two edits of one user can overlap. Give the mutation TanStack's `scope` option with an ID for that user. Mutations with the same `scope.id` send their requests one after another, in the order they started. `onMutate` still runs at once, so each edit shows immediately. A mutation that waits in this queue has not started its request. If you dispose of a Layer-owned tree while edits wait, they fail with `UtilsDisposed`. Wait for them first, as in [switch a Layer-owned tree](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree).
+Two edits can overlap, and edits of different users change the same list. Give the mutation TanStack's `scope` option with one ID for all renames. Mutations with the same `scope.id` send their requests one after another, in the order they started. `onMutate` still runs at once, so each edit shows immediately. Do not use one ID per user: two renames could then settle at the same time, and neither would see itself as the last one. A mutation that waits in this queue has not started its request. If you dispose of a Layer-owned tree while edits wait, they fail with `UtilsDisposed`. Wait for them first, as in [switch a Layer-owned tree](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree).
 
-This `users.rename` RPC takes `{ id, name }` and returns the user. Build the options for one user, and pass `{ id, name }` to `mutate`.
+This recipe updates the detail entry and the list entry of one user. The `users.rename` RPC takes `{ id, name }` and returns the user. Build the options for one user, and pass `{ id, name }` to `mutate`.
 
 ```ts
 const renameUser = (id: number) => {
-  const queryKey = rpc.users.get.queryKey({ input: { id } });
+  const userKey = rpc.users.get.queryKey({ input: { id } });
+  const listKey = rpc.users.list.queryKey();
+  const mutationKey = rpc.users.rename.mutationKey();
+  const isLastWrite = () => queryClient.isMutating({ mutationKey }) === 1;
   return rpc.users.rename.mutationOptions({
-    scope: { id: `users.rename:${id}` },
+    scope: { id: "users.rename" },
     onMutate: async ({ name }) => {
-      await queryClient.cancelQueries({ queryKey });
-      const previous = queryClient.getQueryData(queryKey);
-      if (previous !== undefined) {
-        queryClient.setQueryData(queryKey, { ...previous, name });
-      }
-      return { previous };
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: userKey }),
+        queryClient.cancelQueries({ queryKey: listKey }),
+      ]);
+      const user = queryClient.getQueryData(userKey);
+      const list = queryClient.getQueryData(listKey);
+      queryClient.setQueryData(
+        userKey,
+        (current) => current && { ...current, name }
+      );
+      queryClient.setQueryData(listKey, (users) =>
+        users?.map((entry) => (entry.id === id ? { ...entry, name } : entry))
+      );
+      return { user, list };
     },
-    onError: (_error, _variables, context) => {
-      if (context?.previous !== undefined) {
-        queryClient.setQueryData(queryKey, context.previous);
+    onError: (_error, _variables, saved) => {
+      if (isLastWrite()) {
+        queryClient.setQueryData(userKey, saved?.user);
+        queryClient.setQueryData(listKey, saved?.list);
       }
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+    onSettled: async () => {
+      if (isLastWrite()) {
+        await queryClient.invalidateQueries(rpc.users.queryFilter());
+      }
+    },
   });
 };
 ```
 
-If the request fails, `onError` restores the saved value. `onSettled` marks the key stale, so the cache shows the server state after the last write. For lists and infinite pages, use the workflow below.
+If the request fails, `onError` restores the saved values. `onSettled` refetches the users branch. Both run only for the last pending rename, because a restore or refetch between two writes would show an old name again. If one of several overlapping renames fails, its name can stay until the last one settles and the refetch finishes. This also happens if they all fail, because the last one saved its copy after the earlier renames changed the cache. The refetch covers the queries on screen. An entry without an observer only becomes stale and keeps the name until its next read. Use these options for every rename: `isMutating` counts each pending one.
+
+A configured `invalidates` refetches after every success, so leave it off for this mutation. For infinite pages, or to create and delete users, use the workflow below.
 
 ## Apply and reconcile an optimistic write
 

@@ -1,3 +1,4 @@
+import { User } from "@effect-api-query/contracts";
 import { startExampleRpcServer } from "@effect-api-query/server";
 import type { QueryKey } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
@@ -78,9 +79,11 @@ describe("TanStack Start router dehydration", () => {
         fetchStatus: "idle",
         fetchFailureReason: failure,
       });
-      await expect(router.options.dehydrate?.()).resolves.not.toHaveProperty(
-        "query.initial"
-      );
+      const dehydrated = await router.options.dehydrate?.();
+      expect(dehydrated).not.toHaveProperty("query.initial");
+      expect(JSON.parse(dehydrated?.snapshot ?? "")).toMatchObject({
+        queries: [],
+      });
     } finally {
       router.serverSsr?.cleanup();
     }
@@ -175,13 +178,13 @@ describe("TanStack Start router dehydration", () => {
       await browserRouter.options.hydrate?.(dehydrated);
       await browserRouter.load();
 
-      expect(
-        browserApplication.queryClient.getQueryData(usersKey)
-      ).toStrictEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ name: "Ada Lovelace" }),
-        ])
-      );
+      const [user] =
+        browserApplication.queryClient.getQueryData<readonly User[]>(
+          usersKey
+        ) ?? [];
+
+      expect(user).toBeInstanceOf(User);
+      expect(user?.name).toBe("Ada Lovelace");
       expect(
         browserApplication.queryClient.getQueryData(pagesKey)
       ).toMatchObject({
@@ -241,6 +244,9 @@ describe("TanStack Start router dehydration", () => {
             : "EffectRpcQueryError",
       });
       expect(dehydrated).not.toHaveProperty("query.initial");
+      expect(JSON.parse(dehydrated?.snapshot ?? "")).toMatchObject({
+        queries: [],
+      });
       router.serverSsr?.cleanup();
     }
   );

@@ -16,14 +16,16 @@ To cancel one RPC request from a loader or event handler, pass its exact generat
 ```ts
 const input = { durationMs: 60_000, operationId: "slow-query" };
 
-void queryClient.query(rpcQuery.diagnostics.slow.queryOptions({ input }));
+queryClient
+  .query(rpcQuery.diagnostics.slow.queryOptions({ input }))
+  .catch(() => {});
 
 await queryClient.cancelQueries(
   rpcQuery.diagnostics.slow.queryFilter({ view: "query", input, exact: true })
 );
 ```
 
-Remote interruption depends on your RPC transport.
+A cancelled `query` rejects with TanStack's `CancelledError`. Handle the rejection, because an unhandled one can end a Node process. Remote interruption depends on your RPC transport.
 
 Infinite pages and both stream views use the same signal. On cancellation, the adapter calls the stream iterator's `return()` to run finalizers. TanStack can also cancel a stream when its last ordinary observer leaves or a refetch replaces it.
 

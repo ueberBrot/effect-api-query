@@ -9,15 +9,20 @@ Create `queryUtils` with the [RPC](/effect-api-query/getting-started/quick-start
 
 ## Reuse options in a Router loader and component
 
-In the route module, load `users.list` with the context's QueryClient and utilities. Register the existing `UsersRoute` component.
+This example needs a `users.list` operation without input that returns an array of users. Add it to the contract of the quick start, or use one of your own operations. In the route module, load it with the context's QueryClient and utilities. Register the existing `UsersRoute` component.
 
 ```tsx
 export const Route = createFileRoute("/users")({
-  loader: ({ context }) =>
-    context.queryClient.query(context.queryUtils.users.list.queryOptions()),
+  loader: async ({ context }) => {
+    await context.queryClient.query(
+      context.queryUtils.users.list.queryOptions()
+    );
+  },
   component: UsersRoute,
 });
 ```
+
+The loader returns nothing. The component reads the data from the query cache. In Start, the router also serializes the return value of a loader, and that fails for Schema classes.
 
 Inside `UsersRoute`, pass the same options to the hook.
 
@@ -60,7 +65,42 @@ Dehydrate the server QueryClient and hydrate a separate browser QueryClient. Reg
 
 Keep browser resources alive while the browser app uses them.
 
-Use `createContractHydrationRegistry` to transfer decoded classes and other rich values. The [example snapshot module](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/lib/snapshot-preparation.ts) combines the RPC and HTTP registries before the router publishes or hydrates a snapshot. For a single DTO or custom codec, see [hydrate unary data](/effect-api-query/guides/hydrate-unary-data/) to preserve the same shape across hydration and later browser fetches.
+### Send Schema classes to the browser
+
+Plain objects, arrays, `Date`, and `bigint` values need no extra code. The router serializes them. It cannot serialize a class instance, so a Schema class in the cache makes the server respond with HTTP 500.
+
+Create a registry from the contract, with the `keyPrefix` of your utilities. Let the router's own hooks send those queries, and exclude them from the integration.
+
+```ts
+const registry = createContractHydrationRegistry(httpApi, {
+  keyPrefix: ["start"],
+});
+const router = createRouter({
+  routeTree,
+  context,
+  dehydrate: async () => ({
+    snapshot: JSON.stringify(await dehydrateQueries(queryClient, registry)),
+  }),
+  hydrate: ({ snapshot }) =>
+    hydrateQueries(queryClient, registry, JSON.parse(snapshot)),
+});
+
+setupRouterSsrQueryIntegration({
+  router,
+  queryClient,
+  dehydrateOptions: {
+    shouldDehydrateQuery: (query) =>
+      defaultShouldDehydrateQuery(query) &&
+      query.state.error === null &&
+      query.state.fetchFailureReason === null &&
+      !registry.matches(query.queryKey),
+  },
+});
+```
+
+Await these queries in a loader. The router takes the snapshot after the loaders finish, so if a query starts during rendering, or is refetching at that moment, the browser fetches it again. To stream such a query, keep the shorter setup above and pass one `createSerializationAdapter` from `@tanstack/react-router` per class to `createStart`. The adapter can call `Schema.encodeSync` and `Schema.decodeSync`.
+
+A registry covers an infinite query only if you give it a `pageParam` Schema. See [derive a registry from the contract](/effect-api-query/guides/hydrate-query-views/#derive-a-registry-from-the-contract).
 
 ## Let the browser refetch failed queries
 
@@ -81,7 +121,7 @@ See [stream snapshots](/effect-api-query/guides/stream-snapshots/) for capture m
 | Task | Complete source |
 | --- | --- |
 | Router context and Query integration | [router.tsx](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/router.tsx) |
-| Paired codecs and snapshot preparation | [query-ssr.ts](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/lib/query-ssr.ts), [snapshot-preparation.ts](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/lib/snapshot-preparation.ts) |
+| RPC and HTTP hydration registry | [hydration-registry.ts](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/lib/hydration-registry.ts) |
 | Request-owned clients and cleanup | [server-application.ts](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/lib/server-application.ts) |
 | HTTP failure followed by browser refetch | [http-failure.tsx](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/routes/http-failure.tsx) |
 

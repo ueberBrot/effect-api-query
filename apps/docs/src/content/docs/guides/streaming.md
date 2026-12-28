@@ -5,6 +5,29 @@ description: Cache accumulated or latest values from RPC streams and HTTP SSE or
 
 Use an accumulated streamed query to cache events in order. Use a live query to cache only the latest value. Pass either to an ordinary query hook or a `QueryObserver`. Start with the utilities from the [RPC](/effect-api-query/getting-started/quick-start/) or [HTTP](/effect-api-query/getting-started/http-quick-start/) quick start.
 
+## Stream RPCs over HTTP
+
+RPC streams over HTTP need `RpcSerialization.layerNdjson` on the client and the server. The quick start uses `layerJson`, which sends a stream only after it ends, so an open stream leaves the query pending without an error.
+
+```ts
+import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
+import { Layer, Schema } from "effect";
+import { FetchHttpClient } from "effect/http";
+import { Rpc, RpcClient, RpcGroup, RpcSerialization } from "effect/rpc";
+
+const FeedRpcs = RpcGroup.make(
+  Rpc.make("diagnostics.stream", { success: Schema.String, stream: true })
+);
+
+const protocol = RpcClient.layerProtocolHttp({
+  url: "http://localhost:3000/rpc",
+}).pipe(Layer.provide([RpcSerialization.layerNdjson, FetchHttpClient.layer]));
+
+const rpc = createRpcQueryUtils(FeedRpcs, { layer: protocol });
+```
+
+Change both sides together. If they differ, even unary calls to that endpoint fail. WebSocket clients can keep `layerJson`, because each message arrives on its own.
+
 ## Accumulate values
 
 This inputless RPC emits strings. Use a finite history for a long-running feed.
@@ -117,7 +140,7 @@ Use the options' `queryKey` for exact cache access. Accumulated and live views h
 
 Native reads, writes, observers, and structural-sharing overrides use the same Query Core cache.
 
-Cancellation closes the iterator. Your app controls reconnection, resume, and disposal. If the server supports replay, see [reconnect streams](/effect-api-query/guides/reconnect-streams/). If old and new streams share a resource, see [local cleanup](/effect-api-query/guides/cancellation/#release-resources-after-local-cleanup) before replacing it.
+Cancellation closes the iterator. Your app controls reconnection, resume, and disposal. TanStack Query's retry limit covers the whole life of a stream: received values do not reset it. If the server supports replay, see [reconnect streams](/effect-api-query/guides/reconnect-streams/). If old and new streams share a resource, see [local cleanup](/effect-api-query/guides/cancellation/#release-resources-after-local-cleanup) before replacing it.
 
 `sseOptions.maxEventSize` limits pending parser text in JavaScript string code units. It defaults to 10 × 1024 × 1024. Put declared resume headers in `input.headers`.
 

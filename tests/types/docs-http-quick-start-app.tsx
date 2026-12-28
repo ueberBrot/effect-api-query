@@ -22,7 +22,13 @@ const OrderCount = ({ userId }: { readonly userId: number }) => {
   const orders = useQuery(
     http.orders.list.queryOptions({ input: { params: { userId } } })
   );
-  return <p>{orders.data?.length ?? 0} orders</p>;
+  if (orders.isPending) {
+    return <p>Loading…</p>;
+  }
+  if (orders.isError) {
+    return <p role="alert">Could not load the orders.</p>;
+  }
+  return <p>{orders.data.length} orders</p>;
 };
 
 const element = document.getElementById("root");

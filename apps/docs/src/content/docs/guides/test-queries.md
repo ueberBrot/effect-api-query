@@ -137,7 +137,7 @@ The mutation in this test [invalidates](/effect-api-query/guides/query-defaults/
 ```ts
 it.effect("marks the user as stale after a create", () =>
   Effect.gen(function* () {
-    const client = yield* RpcTest.makeClient(AppRpcs, { flatten: true });
+    const client = yield* RpcTest.makeClient(AppRpcs);
     const rpc = createRpcQueryUtils(AppRpcs, { client });
     const createUser = configureUtils(rpc.users.create, {
       mutation: { invalidates: [rpc.users.get] },
@@ -161,7 +161,7 @@ it.effect("marks the user as stale after a create", () =>
 );
 ```
 
-Set `flatten: true`, because `createRpcQueryUtils` takes a flat client. `RpcTest` does not encode the messages. To test the encoding, [answer fetch with your handlers](#answer-fetch-with-your-handlers).
+`RpcTest` does not encode the messages. To test the encoding, [answer fetch with your handlers](#answer-fetch-with-your-handlers).
 
 ### Test HttpApi
 
