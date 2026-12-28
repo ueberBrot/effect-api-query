@@ -940,6 +940,23 @@ describe("HTTP semantic keys", () => {
       )
     );
 
+    const openParamsRedacted = (
+      [
+        ["/x/:café", "café"],
+        ["/x/:a:b", "a:b"],
+        ["/x/:id?", "id"],
+        ["/x/*", "*"],
+      ] as const
+    ).map(([path, name]) =>
+      HttpApi.make("open-params-redacted").add(
+        HttpApiGroup.make("g").add(
+          HttpApiEndpoint.get("read", path, {
+            params: Schema.Record(Schema.String, Schema.String),
+          }).annotate(HttpApi.RedactedNames, { params: [name] })
+        )
+      )
+    );
+
     const otherParamsRedacted = HttpApi.make("other-params-redacted").add(
       HttpApiGroup.make("g").add(
         HttpApiEndpoint.get("read", "/invites::token/:tokenId/:Token:archive", {
@@ -963,6 +980,16 @@ describe("HTTP semantic keys", () => {
         keyPrefix: ["test"],
       });
     });
+
+    for (const openApi of openParamsRedacted) {
+      expectMissingEncoder(() => {
+        createHttpApiQueryUtils(openApi, {
+          client: Effect.runSync(makeUnusedHttpClient(openApi)),
+          keyPrefix: ["test"],
+        });
+      });
+    }
+
     expect(() => {
       createHttpApiQueryUtils(otherParamsRedacted, {
         client: Effect.runSync(makeUnusedHttpClient(otherParamsRedacted)),

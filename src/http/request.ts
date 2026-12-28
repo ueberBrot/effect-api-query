@@ -88,6 +88,9 @@ interface RequestNormalizationOptions {
 const formatWireName = ([first = "", ...rest]: readonly string[]): string =>
   first + rest.map((segment) => `[${segment}]`).join("");
 
+/** The names that Effect's router reads from a path: `::` is a literal colon and `*` is a wildcard. */
+const pathParam = /::|\*|:(?<name>[^(\-./]+?)(?=[(\-./]|\?(?:\/|$)|$)/gu;
+
 const pathParamNames = ({
   path,
   params,
@@ -100,8 +103,8 @@ const pathParamNames = ({
 
   return SchemaAST.isObjects(ast) && ast.indexSignatures.length === 0
     ? ast.propertySignatures.map(({ name }) => String(name))
-    : [...path.matchAll(/::|:(?<name>\w+)/gu)].map(
-        ({ groups }) => groups?.["name"] ?? ""
+    : [...path.matchAll(pathParam)].map(
+        ({ 0: match, groups }) => groups?.["name"] ?? match
       );
 };
 
