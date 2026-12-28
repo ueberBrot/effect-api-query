@@ -168,6 +168,72 @@ const utils = createHttpApiQueryUtils(api, configuration);
 const annotated: HttpApiQueryUtils<typeof api, typeof prefix> = utils;
 
 void annotated;
+
+const openBody = HttpApi.make("open-body").add(
+  HttpApiGroup.make("notes").add(
+    HttpApiEndpoint.post("save", "/notes", {
+      headers: { token: Schema.Redacted(Schema.String) },
+      payload: Schema.Any,
+      success: Schema.String,
+    }),
+    HttpApiEndpoint.post("tag", "/tags", {
+      payload: Schema.Any.pipe(Schema.brand("Tag")),
+      success: Schema.String,
+    }),
+    HttpApiEndpoint.post("upload", "/uploads", {
+      payload: Schema.Any.pipe(HttpApiSchema.asMultipart()),
+      success: Schema.String,
+    }),
+    HttpApiEndpoint.post("namedUpload", "/named-uploads", {
+      payload: Schema.Any.pipe(
+        Schema.brand("Tag"),
+        HttpApiSchema.asMultipart(),
+        Schema.brand("Upload")
+      ),
+      success: Schema.String,
+    }),
+    HttpApiEndpoint.post("uploadStream", "/upload-streams", {
+      payload: Schema.Any.pipe(
+        HttpApiSchema.asMultipartStream(),
+        Schema.brand("Upload")
+      ),
+      success: Schema.String,
+    })
+  )
+);
+
+type OpenBodyNotes = HttpApiQueryUtils<typeof openBody>["notes"];
+
+type OpenBodyName = Exclude<
+  Extract<keyof OpenBodyNotes, string>,
+  "key" | "queryFilter"
+>;
+
+true satisfies Assert<
+  Equal<
+    {
+      readonly [
+        Name in OpenBodyName
+      ]: "queryOptions" extends keyof OpenBodyNotes[Name]
+        ? "query"
+        : "mutation";
+    },
+    {
+      readonly save: "query";
+      readonly tag: "query";
+      readonly upload: "mutation";
+      readonly namedUpload: "mutation";
+    }
+  >
+>;
+true satisfies Assert<
+  CreateHttpApiQueryUtilsOptions<typeof openBody> extends {
+    readonly keyEncoders: object;
+  }
+    ? true
+    : false
+>;
+
 const input = {
   params: { id: 1 },
   query: { locale: "en" },

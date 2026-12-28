@@ -10,8 +10,11 @@ import type {
   QueryObserverOptions,
   SkipToken,
 } from "@tanstack/query-core";
+import type * as Chunk from "effect/Chunk";
 import type * as Effect from "effect/Effect";
 import type * as Exit from "effect/Exit";
+import type * as HashMap from "effect/HashMap";
+import type * as HashSet from "effect/HashSet";
 import type * as Redacted from "effect/Redacted";
 import type * as Types from "effect/Types";
 
@@ -707,41 +710,33 @@ export type HasSeenType<A, Seen> = Seen extends unknown
   : never;
 
 export type Collection =
+  | Chunk.Chunk<unknown>
+  | HashMap.HashMap<unknown, unknown>
+  | HashSet.HashSet<unknown>
   | readonly unknown[]
   | ReadonlyMap<unknown, unknown>
   | ReadonlySet<unknown>;
 
-export type CollectionValue<A> =
-  A extends ReadonlyMap<infer Key, infer Value>
-    ? Key | Value
-    : A extends readonly (infer Element)[]
-      ? Element
-      : A extends ReadonlySet<infer Element>
-        ? Element
-        : never;
-
+/** `any` and `unknown` elements hide a `Redacted` beside them. Then only the factory asks for an encoder. */
 export type ContainsRedacted<A, Seen = never> = 0 extends 1 & A
   ? false
   : A extends object
     ? A extends Redacted.Redacted<unknown>
       ? true
       : [Seen] extends [never]
-        ? A extends Collection
-          ? ContainsRedacted<CollectionValue<A>, A>
-          : true extends {
-                readonly [Key in keyof A]: ContainsRedacted<A[Key], A>;
-              }[keyof A]
-            ? true
-            : false
+        ? HoldsRedacted<A, A>
         : true extends HasSeenType<A, Seen>
           ? false
-          : A extends Collection
-            ? ContainsRedacted<CollectionValue<A>, Seen | A>
-            : true extends {
-                  readonly [Key in keyof A]: ContainsRedacted<A[Key], Seen | A>;
-                }[keyof A]
-              ? true
-              : false
+          : HoldsRedacted<A, Seen | A>
+    : false;
+
+export type HoldsRedacted<A, Seen> = A extends Collection &
+  Iterable<infer Value>
+  ? ContainsRedacted<Value, Seen>
+  : true extends {
+        readonly [Key in keyof A]: ContainsRedacted<A[Key], Seen>;
+      }[keyof A]
+    ? true
     : false;
 
 /** Where the services of a leaf's client Effect come from: the caller, or the tree's Layer. */

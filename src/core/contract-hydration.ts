@@ -23,11 +23,9 @@ import {
   stripBodylessTransport,
 } from "./cached-data-codec";
 import type {
-  HttpContractDecodingServices,
-  HttpContractEncodingServices,
+  ContractDecodingServices,
+  ContractEncodingServices,
   HttpContractHydrationOptions,
-  RpcContractDecodingServices,
-  RpcContractEncodingServices,
   RpcContractHydrationOptions,
 } from "./contract-hydration-types";
 import {
@@ -767,8 +765,8 @@ export function createContractHydrationRegistry<Group extends RpcGroup.Any>(
   contract: Group,
   options?: undefined
 ): HydrationRegistry<
-  RpcContractDecodingServices<Group, undefined>,
-  RpcContractEncodingServices<Group, undefined>
+  ContractDecodingServices<Group, undefined>,
+  ContractEncodingServices<Group, undefined>
 >;
 
 export function createContractHydrationRegistry<
@@ -783,8 +781,8 @@ export function createContractHydrationRegistry<
         : RpcContractHydrationOptions<Group, Options>
     >
 ): HydrationRegistry<
-  RpcContractDecodingServices<Group, Options>,
-  RpcContractEncodingServices<Group, Options>
+  ContractDecodingServices<Group, Options>,
+  ContractEncodingServices<Group, Options>
 >;
 
 /** Derives a hydration codec registry directly from an Effect `HttpApi` contract. */
@@ -792,8 +790,8 @@ export function createContractHydrationRegistry<Api extends HttpApi.Constraint>(
   contract: Api,
   options?: undefined
 ): HydrationRegistry<
-  HttpContractDecodingServices<Api, undefined>,
-  HttpContractEncodingServices<Api, undefined>
+  ContractDecodingServices<Api, undefined>,
+  ContractEncodingServices<Api, undefined>
 >;
 
 export function createContractHydrationRegistry<
@@ -808,8 +806,8 @@ export function createContractHydrationRegistry<
         : HttpContractHydrationOptions<Api, Options>
     >
 ): HydrationRegistry<
-  HttpContractDecodingServices<Api, Options>,
-  HttpContractEncodingServices<Api, Options>
+  ContractDecodingServices<Api, Options>,
+  ContractEncodingServices<Api, Options>
 >;
 
 export function createContractHydrationRegistry(
