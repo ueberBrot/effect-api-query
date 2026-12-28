@@ -35,7 +35,7 @@ If the screen cannot keep up, set a rate or sampling policy in the producer or a
 
 ## Batch accumulated publications
 
-Set `publicationBatchSize` to group events in an accumulated RPC, SSE, or NDJSON query.
+Set `publicationBatchSize` to group events in an accumulated RPC, SSE, or NDJSON query. Query compares the whole history on each publication, so use batches for a stream that delivers thousands of events at once.
 
 ```ts
 const history = rpc.diagnostics.stream.streamedOptions({
