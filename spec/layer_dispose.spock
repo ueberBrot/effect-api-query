@@ -1,6 +1,6 @@
 // How a tree that owns its Layer builds a client, runs work with it, and disposes it.
 //
-// ADR 0065, ADR 0071, and ADR 0077 have the decisions. A `drained` execution is a mutation or a
+// ADR 0065 and ADR 0071 have the decisions. A `drained` execution is a mutation or a
 // `call`, which dispose waits for. A mutation is `Held` until its interceptors call `next`.
 // An `interrupted` execution is any query view, which dispose stops. Its finalizers run while it
 // is `Stopping`, and dispose waits for them until the deadline, or for 5 seconds without one.

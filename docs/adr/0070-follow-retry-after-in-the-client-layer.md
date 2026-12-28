@@ -1,6 +1,6 @@
 # Follow Retry-After in the client Layer
 
-Status: Accepted. Extends [ADR 0060](0060-let-factories-own-a-layer-built-client.md). Partially amended by [ADR 0076](0076-stop-query-retries-after-retry-after-gives-up.md) for query retries.
+Status: Accepted. Extends [ADR 0060](0060-let-factories-own-a-layer-built-client.md). Later amended for query retries: `withRetryAfter` remembers each request that it gives up on, and `retryExecutionError` does not retry a failure with a response to it. It remembers the request, because Effect's client wraps the response. An error that the contract declares carries no request, so a `shouldRetry` that accepts it still multiplies the requests.
 
 ## Context
 

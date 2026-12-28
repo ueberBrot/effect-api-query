@@ -2,4 +2,4 @@
 "@ueberbrot/effect-api-query": minor
 ---
 
-Path parameters listed in `HttpApi.RedactedNames` no longer enter query keys and dehydrated state in plain text. For an endpoint with such a parameter, the factory now throws `MissingKeyEncoder` until you add its encoder to `keyEncoders`, even if you only use its mutation. It already does this for redacted headers and query parameters.
+**Breaking:** path parameters listed in `HttpApi.RedactedNames` no longer enter query keys and dehydrated state in plain text. For an endpoint with such a parameter, the factory throws `MissingKeyEncoder` until you add an encoder, even if you only use its mutation: `keyEncoders: { orders: { read: ({ params }) => hash(params.token) } }`.

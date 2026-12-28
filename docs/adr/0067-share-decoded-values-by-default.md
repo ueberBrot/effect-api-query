@@ -1,6 +1,6 @@
 # Share decoded values by default
 
-Status: Accepted. Partially amends [ADR 0037](0037-own-stream-publication-through-query-core.md). Partially amended by [ADR 0075](0075-remove-schema-structural-sharing.md).
+Status: Accepted. Partially amends [ADR 0037](0037-own-stream-publication-through-query-core.md). Later amended: `schemaStructuralSharing` is gone, because its own walk turned the default rules off for the values beside a record. It could also keep a stale parent, because `Schema.is` ignores excess properties. A class with private state implements Effect's `Equal`, and a looser rule is a native `structuralSharing` function.
 
 ## Context
 
