@@ -1,5 +1,67 @@
 # effect-api-query
 
+## 0.13.0
+
+### Minor Changes
+
+- [#330](https://github.com/ueberBrot/effect-api-query/pull/330) [`281da5c`](https://github.com/ueberBrot/effect-api-query/commit/281da5c908d8bf8992b76e5979c446ac33a40824) - Setup errors name the real cause: a factory call with an incomplete Layer reports the missing service, and `createContractHydrationRegistry` lists every operation that needs an override or opt-out at once. **Breaking:** a factory call with explicit type arguments now takes them in another order, so let TypeScript infer them.
+
+- [#319](https://github.com/ueberBrot/effect-api-query/pull/319) [`c4e4460`](https://github.com/ueberBrot/effect-api-query/commit/c4e4460bfe3e559a38f0637546cf5c88cca2e464) - **Breaking:** an HTTP request part with a name in `HttpApi.RedactedNames` now also needs a key encoder if it is or contains an empty struct or a recursive Schema, even if you send no secret. Conflicting header names fail with `RequestEncodingFailed`, and a class instance in a header can have `undefined` members.
+
+- [#316](https://github.com/ueberBrot/effect-api-query/pull/316) [`d14b7d2`](https://github.com/ueberBrot/effect-api-query/commit/d14b7d23c680603f4af56c9e9c2bf44a81fc1606) - **Breaking:** a live query keeps its last value during a retry, refetch, or remount until the stream emits again. Show a reconnect with `failureCount > 0`, or call `queryClient.resetQueries` to clear the value first.
+
+- [#315](https://github.com/ueberBrot/effect-api-query/pull/315) [`d119af6`](https://github.com/ueberBrot/effect-api-query/commit/d119af6452913c82836d50a3339f9694c09505c5) - **Breaking:** `findDeclaredError` and `matchDeclaredError` are gone. Read the failure with `getDeclaredError(error)` and check its `_tag`.
+
+- [#322](https://github.com/ueberBrot/effect-api-query/pull/322) [`9b30dd8`](https://github.com/ueberBrot/effect-api-query/commit/9b30dd8ab4fb65696d944bdfe48f54bcc1d10ead) - A project that emits declarations can export leaves and `mutationOptions()`. **Breaking:** an RPC infinite query can now fail with `EffectRpcQueryKeyError`, so handle it, and an HTTP leaf no longer fits `Record<string, unknown>`, so pass `{ ...leaf }` there.
+
+- [#318](https://github.com/ueberBrot/effect-api-query/pull/318) [`bb6d63a`](https://github.com/ueberBrot/effect-api-query/commit/bb6d63a68bbfc16da1b5f223186908f0b566dd20) - **Breaking:** a custom runner now runs a whole stream fetch, so it must forward `signal`, and its timeouts, retries and limits cover the whole stream. Do not call a stream `queryFn` yourself; use `toStream()`.
+
+- [#308](https://github.com/ueberBrot/effect-api-query/pull/308) [`6d79832`](https://github.com/ueberBrot/effect-api-query/commit/6d79832bb6c3cfa3c95d781b10c3995f7a6ac06c) - **Breaking:** path parameters listed in `HttpApi.RedactedNames` no longer enter query keys and dehydrated state in plain text. For an endpoint with such a parameter, the factory throws `MissingKeyEncoder` until you add an encoder, even if you only use its mutation: `keyEncoders: { orders: { read: ({ params }) => hash(params.token) } }`.
+
+- [#324](https://github.com/ueberBrot/effect-api-query/pull/324) [`0947359`](https://github.com/ueberBrot/effect-api-query/commit/0947359ef2e1a94806610c12a783c92ba20c1dbb) - **Breaking:** `consumeEvents` is gone; use `Stream.runForEach(source, onEvent)`, with `Stream.onStart` and `Effect.onExit` for the old hooks. `ConsumeEventsOptions` is now `QueryEventsOptions`.
+
+- [#315](https://github.com/ueberBrot/effect-api-query/pull/315) [`d119af6`](https://github.com/ueberBrot/effect-api-query/commit/d119af6452913c82836d50a3339f9694c09505c5) - **Breaking:** `defineRpcPolicy` and `defineHttpApiPolicy` are gone. Pass the policy map to `configureUtils`, or check it with `satisfies UtilsConfiguration<typeof rpc>`.
+
+- [#315](https://github.com/ueberBrot/effect-api-query/pull/315) [`d119af6`](https://github.com/ueberBrot/effect-api-query/commit/d119af6452913c82836d50a3339f9694c09505c5) - **Breaking:** `createQueryDescriptor`, `QueryDescriptorError`, and their types are gone. Return the input from the loader and pass it to the builder: `rpc.read.queryOptions({ input: Route.useLoaderData() })`. A descriptor also rejected input from another contract version, so check a stored input yourself.
+
+- [#321](https://github.com/ueberBrot/effect-api-query/pull/321) [`71ed68d`](https://github.com/ueberBrot/effect-api-query/commit/71ed68d38c600a6691e2578e1ea88fef53379b4e) - **Breaking:** `schemaStructuralSharing` and `SchemaStructuralSharingOptions` are gone. Remove the `structuralSharing` setting that used it, because the default already keeps equal decoded values; for private fields or looser rules, see [Share Decoded Values](https://ueberbrot.github.io/effect-api-query/guides/share-decoded-values/).
+
+- [#324](https://github.com/ueberBrot/effect-api-query/pull/324) [`0947359`](https://github.com/ueberBrot/effect-api-query/commit/0947359ef2e1a94806610c12a783c92ba20c1dbb) - **Breaking:** `recoverStream` now counts retries since the last accepted event, so keep your own count to cap all reconnects of a feed. It also ends at once on a configuration error, such as `UtilsDisposed`.
+
+- [#328](https://github.com/ueberBrot/effect-api-query/pull/328) [`0ff3f46`](https://github.com/ueberBrot/effect-api-query/commit/0ff3f46a9c350ac60e9aa9f63c6ac2b2f9ed7186) - `retryExecutionError()` no longer retries a request after `withRetryAfter()` gave up on it. If the server keeps answering with `Retry-After`, a query now sends four requests instead of 16.
+
+- [#327](https://github.com/ueberBrot/effect-api-query/pull/327) [`d0b3a95`](https://github.com/ueberBrot/effect-api-query/commit/d0b3a95573b07e11cf56e2b4da178383052ef8b8) - Streaming operations have `toStream()`, which returns the client's decoded Effect Stream for programs that do not cache it. **Breaking:** a path segment named `toStream` is now reserved, so rename an operation or group that uses it.
+
+### Patch Changes
+
+- [#317](https://github.com/ueberBrot/effect-api-query/pull/317) [`7789d7f`](https://github.com/ueberBrot/effect-api-query/commit/7789d7f59e7e5630760a38fa8d6aff392b0dffbe) - If a query is cancelled while an interceptor waits, `next` now rejects with the abort reason of the query and runs no further interceptor. Before, it rejected with an execution error or, for a stream, resolved.
+
+- [#309](https://github.com/ueberBrot/effect-api-query/pull/309) [`fc16b47`](https://github.com/ueberBrot/effect-api-query/commit/fc16b47aeded811bba0239fc0a0f514584a5c372) - An interceptor that waits before it calls `next` no longer keeps a cancelled query running, and a cancelled streamed run no longer clears data. A foreign query with a constant or throwing key hash no longer breaks stream publication.
+
+- [#341](https://github.com/ueberBrot/effect-api-query/pull/341) [`4732a6a`](https://github.com/ueberBrot/effect-api-query/commit/4732a6a0f31155ad3919ce9863fe7ab3d641581b) - A `streamedOptions` query sets `failureCount` back to zero when a retry delivers its first batch. Before, the count stayed until the stream ended, and `refetchMode: "reset"` cleared it before the retry delivered anything.
+
+- [#311](https://github.com/ueberBrot/effect-api-query/pull/311) [`e554ee3`](https://github.com/ueberBrot/effect-api-query/commit/e554ee3bf8bb3c30ad50b93ba207336c401be617) - `configureUtils` now merges a `paths` entry with a later policy for the same leaf, and `queryFilter` throws when its `input` cannot narrow the filter, instead of matching every input. Setup now also accepts an `undefined` policy path or encoder group and a tree without operations in `trackUtils`.
+
+- [#311](https://github.com/ueberBrot/effect-api-query/pull/311) [`e554ee3`](https://github.com/ueberBrot/effect-api-query/commit/e554ee3bf8bb3c30ad50b93ba207336c401be617) - `retry: retryExecutionError()` now type-checks on a tree or branch, `getDeclaredError` infers the errors of a stream leaf, and `effect()` on a Layer-owned HTTP tree no longer asks for services that the Layer provides. TypeScript also asks for the key encoder that the factory already needs for a `Redacted` value in a `ReadonlyMap` or `ReadonlySet`.
+
+- [#309](https://github.com/ueberBrot/effect-api-query/pull/309) [`fc16b47`](https://github.com/ueberBrot/effect-api-query/commit/fc16b47aeded811bba0239fc0a0f514584a5c372) - `dispose` now waits up to 5 seconds, or your `timeoutMs`, for the finalizers of interrupted queries and streams before it releases the Layer. A call with an already aborted signal no longer starts the request.
+
+- [#329](https://github.com/ueberBrot/effect-api-query/pull/329) [`37595d8`](https://github.com/ueberBrot/effect-api-query/commit/37595d829d6e939e97e7293dc16d4fc5d4571239) - `dispose()` on a Layer-owned tree waits for a mutation that is still in an async interceptor, if the client was already built and the interceptor does not use the same tree. Before, the mutation failed with `UtilsDisposed` and the write was lost.
+
+- [#330](https://github.com/ueberBrot/effect-api-query/pull/330) [`281da5c`](https://github.com/ueberBrot/effect-api-query/commit/281da5c908d8bf8992b76e5979c446ac33a40824) - A project that emits declarations can export functions that return generated query options. Before, TypeScript reported TS2742.
+
+- [#311](https://github.com/ueberBrot/effect-api-query/pull/311) [`e554ee3`](https://github.com/ueberBrot/effect-api-query/commit/e554ee3bf8bb3c30ad50b93ba207336c401be617) - Contract hydration now restores unions nested in `Schema.UndefinedOr`, structs with a union index signature, and classes with their own fields inside a union without loss. Recursive unions no longer take exponential time to dehydrate if their members differ early, such as in a tag.
+
+- [#317](https://github.com/ueberBrot/effect-api-query/pull/317) [`7789d7f`](https://github.com/ueberBrot/effect-api-query/commit/7789d7f59e7e5630760a38fa8d6aff392b0dffbe) - If you copy a fetched value into another `QueryClient` with `setQueryData`, the `structuralSharing` function of the first client no longer runs.
+
+- [#323](https://github.com/ueberBrot/effect-api-query/pull/323) [`dea90b3`](https://github.com/ueberBrot/effect-api-query/commit/dea90b306744232730cf7e6b1714a777de942b10) - TypeScript now asks for a key encoder for a `Redacted` value in a `HashMap`, `HashSet`, or `Chunk`, which the factory already rejects without one. HTTP endpoints with `payload: Schema.Any` no longer disappear from the tree type.
+
+- [#308](https://github.com/ueberBrot/effect-api-query/pull/308) [`6d79832`](https://github.com/ueberBrot/effect-api-query/commit/6d79832bb6c3cfa3c95d781b10c3995f7a6ac06c) - `retryExecutionError()` now also retries queries and streams that lose the connection while the response arrives, and gateway pages on a status with a declared error. Set `retry: false` on a stream with `refetchMode: "append"` if the server replays its history.
+
+- [#311](https://github.com/ueberBrot/effect-api-query/pull/311) [`e554ee3`](https://github.com/ueberBrot/effect-api-query/commit/e554ee3bf8bb3c30ad50b93ba207336c401be617) - RPC keys now leave out object members that the payload Schema encodes as `undefined`. Before, such a payload was rejected with `InvalidKeyValue`.
+
+- [#309](https://github.com/ueberBrot/effect-api-query/pull/309) [`fc16b47`](https://github.com/ueberBrot/effect-api-query/commit/fc16b47aeded811bba0239fc0a0f514584a5c372) - `fetchStreamSnapshot` now only cancels the fetch it started, so a refetch that follows it runs normally. It no longer starts the query function after an abort or a timeout, and no longer causes an unhandled rejection.
+
 ## 0.12.0
 
 ### Minor Changes
