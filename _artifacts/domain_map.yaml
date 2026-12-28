@@ -37,7 +37,7 @@ skills:
       - Stream snapshots and request cleanup
       - Optimistic overlap, event refresh, and owner replacement
       - DTO and rich-value hydration with contract derivation and typed view overrides
-      - Loader selections with explicit input codecs and owner validation
+      - Loader inputs that the component passes to the same builder
       - Native QueryClientProvider setup without a library provider, optional React owner context for per-user caches and owner swaps, Next.js App Router transfer, Suspense recovery, reactive accessors, and host boundaries
       - Plain declared-error reads and Promise snapshot helpers for service-free registries
       - HTTP client security middleware with a declared client error for signed-out users, and per-request server trees that carry a user's token
@@ -50,10 +50,10 @@ skills:
       - Show the latest stream value with recent history from one accumulated streamed query, and keep staleTime off live and streamed views.
       - Write one entity optimistically with its generated exact key and serialize overlapping writes to it with a mutation scope ID.
       - Pass a ready client instead of a Layer when the application already owns the client in a Scope, runtime, or query owner, and release it after cleanup.
-      - Import query owners, prepared input, stream recovery and snapshots, event consumers, descriptors, Reactivity invalidation, Schema sharing, view prefixes, partial filters, queryEffects, and hand-written hydration codecs from the advanced subpath.
+      - Import query owners, prepared input, stream recovery and snapshots, event consumers, Reactivity invalidation, Schema sharing, view prefixes, partial filters, queryEffects, and hand-written hydration codecs from the advanced subpath.
       - Read a single declared failure with getDeclaredError and name its union with InferDeclaredError.
       - Send and restore service-free contract-derived snapshots with dehydrateQueries and hydrateQueries, including Next.js App Router Server and Client Components. In React, render HydrateQueries around the consumers.
-      - Check application-owned policy maps against their RPC or HTTP contracts before client acquisition. Type-check SSE settings at the SSE leaf, including flat path entries. Apply policies through configureUtils, which copies decoder settings for keys and options.
+      - Check application-owned policy maps against the utility tree with satisfies UtilsConfiguration. Type-check SSE settings at the SSE leaf, including flat path entries. Apply policies through configureUtils, which copies decoder settings for keys and options.
       - Use QueryClientService to run queries, warm the cache, and apply cache operations in Effect. Use an exclusive stream snapshot to capture a stream that can stay open.
       - Bind application Reactivity keys to explicit cache filters within a Scope. Retain key prefix isolation and stop invalidation at query owner retirement.
       - Derive buffered, paginated, accumulated, live, and metadata options from a Layer-owned tree or a ready client. Use its HTTP request parse options when encoding default keys.
@@ -115,7 +115,7 @@ skills:
         priority: MEDIUM
         status: active
       - mistake: Import a specialist tool from the root entry point
-        mechanism: ADR 0061 moved query owners, recovery, descriptors, codecs, filters, and cache Effects to the advanced subpath. The root no longer exports them.
+        mechanism: ADR 0061 moved query owners, recovery, codecs, filters, and cache Effects to the advanced subpath. The root no longer exports them.
         wrong_pattern: import { acquireQueryOwner } from "@ueberbrot/effect-api-query"
         correct_pattern: import { acquireQueryOwner } from "@ueberbrot/effect-api-query/advanced"
         source: src/advanced.ts
@@ -537,8 +537,8 @@ tensions:
       Explain package behavior in library guidance, native consumers in
       integrations, and concrete protocols such as cancellable commands in
       runnable examples. Both apps run browser-owned HTTP recovery, sharing
-      and stream workflows; Start also transfers loader descriptors into its
-      hydrated request/browser boundary.
+      and stream workflows; Start also hydrates loader queries across its
+      request/browser boundary.
   - name: Exact identity and broad refresh
     skills:
       - effect-api-query

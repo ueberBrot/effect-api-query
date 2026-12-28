@@ -6,11 +6,8 @@ import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import {
-  configureUtils,
-  defineRpcPolicy,
-  createRpcQueryUtils,
-} from "#effect-api-query";
+import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
+import type { UtilsConfiguration } from "#effect-api-query";
 
 import { makeRpcTestClient } from "../fixtures/effect-rpc";
 import { makeQueryClient } from "../fixtures/query-cache";
@@ -246,28 +243,24 @@ for (const composeRoot of [false, true]) {
           keyPrefix: ["scope-callbacks"],
         });
 
-        const policy = defineRpcPolicy.withClientError<never>()(
-          rpcGroup,
-          {
-            mutation: {
-              callbacks: composeRoot ? "compose" : "replace",
-              onSuccess: () => {
-                calls.push("root");
-              },
+        const policy = {
+          mutation: {
+            callbacks: composeRoot ? "compose" : "replace",
+            onSuccess: () => {
+              calls.push("root");
             },
-            paths: {
-              "users.get": {
-                mutation: {
-                  callbacks: composeRoot ? "replace" : "compose",
-                  onSuccess: () => {
-                    calls.push("leaf");
-                  },
+          },
+          paths: {
+            "users.get": {
+              mutation: {
+                callbacks: composeRoot ? "replace" : "compose",
+                onSuccess: () => {
+                  calls.push("leaf");
                 },
               },
             },
           },
-          { keyPrefix: ["scope-callbacks"] }
-        );
+        } satisfies UtilsConfiguration<typeof base>;
 
         const configured = configureUtils(base, policy);
         const queryClient = yield* makeQueryClient();
@@ -565,31 +558,27 @@ it.effect("applies assembled tree, branch, leaf and call-site defaults", () =>
 
     const calls: string[] = [];
 
-    const policy = defineRpcPolicy.withClientError<never>()(
-      rpcGroup,
-      {
-        query: {
-          staleTime: 100,
-          interceptors: [around(calls, "tree")],
-        },
-        paths: {
-          users: {
-            query: {
-              staleTime: 200,
-              gcTime: 600,
-              interceptors: [around(calls, "branch")],
-            },
+    const policy = {
+      query: {
+        staleTime: 100,
+        interceptors: [around(calls, "tree")],
+      },
+      paths: {
+        users: {
+          query: {
+            staleTime: 200,
+            gcTime: 600,
+            interceptors: [around(calls, "branch")],
           },
-          "users.get": {
-            query: {
-              staleTime: 300,
-              interceptors: [around(calls, "leaf")],
-            },
+        },
+        "users.get": {
+          query: {
+            staleTime: 300,
+            interceptors: [around(calls, "leaf")],
           },
         },
       },
-      { keyPrefix: ["assembled-options"] }
-    );
+    } satisfies UtilsConfiguration<typeof base>;
 
     const configured = configureUtils(base, policy);
 

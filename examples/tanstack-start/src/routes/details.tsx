@@ -5,7 +5,7 @@ import * as Cause from "effect/Cause";
 import type { ReactNode } from "react";
 
 import { PageLayout, Panel } from "../components/page-layout.tsx";
-import { featuredUserDescriptor } from "../lib/featured-user.ts";
+import { featuredUserOptions } from "../lib/featured-user.ts";
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters
 const isMissingUser = (error: unknown): boolean =>
@@ -33,12 +33,7 @@ const MissingFeaturedUser = () => (
 
 const FeaturedUserPage = () => {
   const { rpcQuery } = Route.useRouteContext();
-  const selection = Route.useLoaderData();
-  const bound = featuredUserDescriptor(rpcQuery).bind(selection);
-
-  const featured = useSuspenseQuery(
-    bound.leaf.queryOptions({ input: bound.input })
-  );
+  const featured = useSuspenseQuery(featuredUserOptions(rpcQuery));
 
   if (isMissingUser(featured.error)) {
     return <MissingFeaturedUser />;
@@ -59,13 +54,9 @@ export const Route = createFileRoute("/details")({
   component: FeaturedUserPage,
   loader: {
     handler: async ({ context }) => {
-      const descriptor = featuredUserDescriptor(context.rpcQuery);
-      const selection = descriptor.capture({ id: 1 });
-      const bound = descriptor.bind(selection);
-
       try {
         await context.queryClient.query({
-          ...bound.leaf.queryOptions({ input: bound.input }),
+          ...featuredUserOptions(context.rpcQuery),
           staleTime: 0,
         });
       } catch (error) {
@@ -76,8 +67,6 @@ export const Route = createFileRoute("/details")({
 
         throw error;
       }
-
-      return selection;
     },
     staleReloadMode: "blocking",
   },

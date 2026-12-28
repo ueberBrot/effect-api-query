@@ -4,12 +4,8 @@ export { skipToken } from "@tanstack/query-core";
 /** Creates the public RPC utility tree. @api public */
 export { createRpcQueryUtils } from "./rpc/create-utils";
 
-export { defineRpcPolicy } from "./rpc/create-utils";
-
 /** Creates the public HTTP utility tree. @api public */
 export { createHttpApiQueryUtils } from "./http/create-utils";
-
-export { defineHttpApiPolicy } from "./http/create-utils";
 
 /** Makes the HTTP client of a Layer follow `Retry-After`. @api public */
 export { withRetryAfter } from "./http/retry-after";
@@ -131,12 +127,10 @@ export type {
 } from "./core/configure-utils";
 
 export {
-  findDeclaredError,
   getDeclaredError,
   getExecutionCause,
   isEffectApiQueryError,
   isRetryableFailure,
-  matchDeclaredError,
   retryExecutionError,
 } from "./core/declared-error";
 

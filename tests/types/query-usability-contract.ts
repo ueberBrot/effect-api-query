@@ -4,14 +4,10 @@ import {
   configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
-  defineHttpApiPolicy,
-  defineRpcPolicy,
-  findDeclaredError,
   getDeclaredError,
   getExecutionCause,
   isEffectApiQueryError,
   isRetryableFailure,
-  matchDeclaredError,
   retryExecutionError,
   skipToken,
 } from "@ueberbrot/effect-api-query";
@@ -26,7 +22,7 @@ import {
   consumeEvents,
   prepareInput,
 } from "@ueberbrot/effect-api-query/advanced";
-import { Effect, Option, Schema, Stream } from "effect";
+import { Effect, Schema, Stream } from "effect";
 import type { Cause } from "effect";
 import {
   HttpApi,
@@ -138,14 +134,6 @@ configureUtils(rpc.read, {
   mutation: optimisticPolicy,
 });
 queryClient.invalidateQueries(rpc.queryFilter({ view: "query" }));
-declare const failure: InferQueryError<typeof rpc.read>;
-const found = findDeclaredError(failure, "Missing");
-if (Option.isSome(found)) {
-  const id: number = found.value.id;
-  void id;
-}
-// @ts-expect-error Only tags in the typed failure union are accepted.
-findDeclaredError(failure, "Other");
 declare const hookError: InferQueryError<typeof rpc.read> | null;
 const declared = getDeclaredError(hookError);
 if (declared?._tag === "Missing") {
@@ -252,24 +240,8 @@ const cause = getExecutionCause(unified);
 true satisfies Assert<
   Equal<typeof cause, Cause.Cause<Missing | Busy> | undefined>
 >;
-const match = matchDeclaredError(
-  unified,
-  {
-    Missing: (value) => {
-      true satisfies Assert<Equal<typeof value, Missing>>;
-      return value.id;
-    },
-    Busy: (value) => {
-      true satisfies Assert<Equal<typeof value, Busy>>;
-      return value.seconds > 0;
-    },
-  },
-  (original) => {
-    true satisfies Assert<Equal<typeof original, typeof unified>>;
-    return "fallback" as const;
-  }
-);
-true satisfies Assert<Equal<typeof match, number | boolean | "fallback">>;
+const unifiedFailure = getDeclaredError(unified);
+true satisfies Assert<Equal<typeof unifiedFailure, Missing | Busy | undefined>>;
 
 const retry = retryExecutionError<typeof unified>({
   shouldRetry: (value) => value._tag === "Busy" && value.seconds > 0,
@@ -315,12 +287,4 @@ configureUtils(rpc, {
     // @ts-expect-error A retry predicate returns a boolean.
     retry: () => "yes",
   },
-});
-defineRpcPolicy(group, {
-  query: { retry: retryExecutionError() },
-  mutation: { retry: retryExecutionError() },
-});
-defineHttpApiPolicy(api, {
-  query: { retry: retryExecutionError() },
-  mutation: { retry: retryExecutionError() },
 });

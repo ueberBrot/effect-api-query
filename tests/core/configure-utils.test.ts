@@ -11,8 +11,8 @@ import {
   configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
-  defineHttpApiPolicy,
 } from "#effect-api-query";
+import type { UtilsConfiguration } from "#effect-api-query";
 import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
 import { captureFailure } from "../fixtures/async";
@@ -159,22 +159,18 @@ it.effect(
         dispatchEmptyNamedEvents: false,
       };
 
-      const policy = defineHttpApiPolicy(
-        api,
-        {
-          paths: {
-            "events.watch": {
-              streamed: { maxChunks: 3, sseOptions: callerSse },
-              live: { sseOptions: callerSse },
-            },
-            "events.channel": {
-              streamed: { maxChunks: 3, sseOptions: callerSse },
-              live: { sseOptions: callerSse },
-            },
+      const policy = {
+        paths: {
+          "events.watch": {
+            streamed: { maxChunks: 3, sseOptions: callerSse },
+            live: { sseOptions: callerSse },
+          },
+          "events.channel": {
+            streamed: { maxChunks: 3, sseOptions: callerSse },
+            live: { sseOptions: callerSse },
           },
         },
-        { keyPrefix: ["configured-sse"] }
-      );
+      } satisfies UtilsConfiguration<typeof base>;
 
       const configured = configureUtils(base, policy);
       callerSse.maxEventSize = 256;
@@ -360,14 +356,14 @@ it.effect(
       const client = yield* makeUnusedHttpClient(api);
       const base = createHttpApiQueryUtils(api, { client });
 
-      const policy = defineHttpApiPolicy(api, {
+      const policy = {
         paths: {
           "user.accounts.get.team": { query: { staleTime: 200 } },
           "user.accounts": { query: { staleTime: 100 } },
           "admin.toString": { query: { staleTime: 300 } },
           toString: { query: { staleTime: 400 } },
         },
-      });
+      } satisfies UtilsConfiguration<typeof base>;
 
       const configured = configureUtils(base, policy);
       expect(configured.user).toBe(base.user);

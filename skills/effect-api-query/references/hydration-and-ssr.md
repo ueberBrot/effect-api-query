@@ -265,10 +265,6 @@ When adding persistence to Start, compose the example's persister so it still tr
 
 See [stream snapshots](https://ueberbrot.github.io/effect-api-query/guides/stream-snapshots/) and [unary hydration](https://ueberbrot.github.io/effect-api-query/guides/hydrate-unary-data/) for complete examples.
 
-## Transfer loader selections across owners
+## Reuse the loader input in the component
 
-Use `createQueryDescriptor(leaf, view, { contract, input: codec })` from `@ueberbrot/effect-api-query/advanced` to transfer a loader selection across owners. `capture(input)` copies encoded JSON. `bind(unknown)` checks it and supplies the receiving leaf, view, and fresh prepared input. Pass that input to the native builder. Follow the [loader example](https://ueberbrot.github.io/effect-api-query/guides/loader-descriptors/).
-
-Use a synchronous, service-free codec and encode rich values explicitly. Preserve every value that affects execution, even if it stays outside the key. Change the compatibility ID when the contract, codec, or key meaning changes. Handle synchronous `QueryDescriptorError` by loading a fresh selection. Use public input and validate authorization at execution.
-
-Match stream policy on both sides and reserve the exact key for capture. Encode cached data separately. For inputless operations, use a codec from void to JSON. For infinite queries, use native options with a local page mapper. Validate the snapshot envelope and escape it for the application transport.
+Build the options from the same input on both sides. If the loader chooses the input, return it as loader data and pass it to the same builder in the component. If the transport cannot carry a value, encode it with its Schema in the loader and decode it in the component. Match stream policy on both sides.

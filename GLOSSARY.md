@@ -16,7 +16,7 @@ These terms describe how the package builds TanStack Query utilities from Effect
 
 **HTTP metadata view**: A buffered HTTP query view with decoded query data and an immutable snapshot of the response status and raw string headers. Declared decoded header wrappers remain part of the data. _Avoid_: Raw response, header-wrapped success
 
-**Policy map**: Application-owned defaults, interceptors, mutation callbacks, and declared invalidation for generated utilities. A tree or branch can name descendants with a flat `paths` map. `defineRpcPolicy` and `defineHttpApiPolicy` check reusable maps against contracts before client acquisition. `configureUtils` applies the map. _Avoid_: Plugin registry, contract annotation
+**Policy map**: Application-owned defaults, interceptors, mutation callbacks, and declared invalidation for generated utilities. A tree or branch can name descendants with a flat `paths` map. `configureUtils` checks and applies the map. _Avoid_: Plugin registry, contract annotation
 
 **Invalidation target**: A utility tree, branch, or leaf, or a native query filter, that a mutation configuration lists in `invalidates`. A successful mutation marks the matching queries as stale. _Avoid_: Cache tag, cache policy on the contract
 
@@ -67,5 +67,3 @@ These terms describe how the package builds TanStack Query utilities from Effect
 **Query owner**: An opt-in application lifetime with an independent native QueryClient, explicitly acquired resources, and registered work. Retirement stops admission, aborts queries, drains registered local work, and releases acquired resources. Borrowed resources remain caller-owned. _Avoid_: Generated client, mutation cancellation
 
 **Recovery cursor**: The last locally accepted event position in one stream consumption. Numeric convenience uses increasing nonnegative safe integers; an application cursor policy defines acceptance and optional gap detection for other protocols. It is attempt-local resume state outside semantic query identity, not a durable acknowledgement or downstream processing checkpoint.
-
-**Loader descriptor**: A transferable strict-JSON selection of one generated operation, query view, compatibility identifier and explicitly encoded input, with canonical input identity. Rebinding validates it and prepares the input for the receiving ready-client owner. It contains no query data or prepared-input token. _Avoid_: Hydration snapshot, authorization token

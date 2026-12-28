@@ -15,3 +15,5 @@ The root keeps the factories, policies, `configureUtils`, errors and error helpe
 ## Consequences
 
 The root completions describe the common path. Moving a name is a breaking change and needs a minor release before 1.0. A 1.0 release can promise the root and keep the advanced subpath under a separate stability statement.
+
+The policy constructors `defineRpcPolicy` and `defineHttpApiPolicy` were removed later, because `configureUtils` checks a policy itself. `createQueryDescriptor` and its error were removed too. A loader returns its input, and the component passes that input to the same builder.

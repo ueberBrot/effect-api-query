@@ -1,7 +1,6 @@
 import { workflowsApi } from "@effect-api-query/contracts";
 import { startExampleHttpClient } from "@effect-api-query/contracts/client";
 import {
-  defineHttpApiPolicy,
   configureUtils,
   createHttpApiQueryUtils,
 } from "@ueberbrot/effect-api-query";
@@ -31,28 +30,28 @@ export const startHttpWorkflows = async (
         runtime,
       });
 
-      const policy = defineHttpApiPolicy(workflowsApi, {
-        query: { retry: false },
-        metadata: { retry: false },
-        infinite: { retry: false },
-        live: {
-          retry: false,
-          coalesceMs: 250,
-        },
-        streamed: {
-          retry: false,
-          maxChunks: 4,
-          publicationBatchSize: 3,
-          publicationMaxWaitMs: 180,
-        },
-        mutation: { retry: false },
-      });
-
       return {
         runtime,
         client,
         run: setup.wrapRunner(runtime),
-        http: setup.trackUtils(configureUtils(base, policy)),
+        http: setup.trackUtils(
+          configureUtils(base, {
+            query: { retry: false },
+            metadata: { retry: false },
+            infinite: { retry: false },
+            live: {
+              retry: false,
+              coalesceMs: 250,
+            },
+            streamed: {
+              retry: false,
+              maxChunks: 4,
+              publicationBatchSize: 3,
+              publicationMaxWaitMs: 180,
+            },
+            mutation: { retry: false },
+          })
+        ),
       };
     },
     {
