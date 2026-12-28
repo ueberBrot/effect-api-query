@@ -3,7 +3,7 @@
 // ADR 0065, ADR 0071, and ADR 0077 have the decisions. A `drained` execution is a mutation or a
 // `call`, which dispose waits for. A mutation is `Held` until its interceptors call `next`.
 // An `interrupted` execution is any query view, which dispose stops. Its finalizers run while it
-// is `Stopping`, and dispose waits for them until the deadline.
+// is `Stopping`, and dispose waits for them until the deadline, or for 5 seconds without one.
 
 type Drained;
 
@@ -12,6 +12,7 @@ type Interrupted;
 // Only the bug models set these to false.
 const WAIT: Bool;
 const WAIT_FOR_FINALIZERS: Bool;
+const LIMIT_FINALIZERS: Bool;
 const WAIT_FOR_HELD: Bool;
 const REFUSE: Bool;
 const REFUSE_HELD_AT_DEADLINE: Bool;
@@ -37,7 +38,9 @@ struct Tree {
     runtime: Runtime,
     disposed: Bool,
     deadline: Bool,
+    unlimited: Bool,
     forced: Bool,
+    overdue: Bool,
     drained: Map<Drained, Work>,
     interrupted: Map<Interrupted, Work>,
 }
@@ -48,7 +51,9 @@ impl Tree {
             runtime: Unbuilt,
             disposed: false,
             deadline: false,
+            unlimited: false,
             forced: false,
+            overdue: false,
             drained: {d -> Unstarted for d: Drained},
             interrupted: {i -> Unstarted for i: Interrupted},
         }
@@ -193,9 +198,9 @@ impl Tree {
     }
 
     // Nothing has a client before the first build ends, so there is nothing to wait for.
-    // A later call can add the `timeoutMs` that the first one left out.
+    // A later call can add the `timeoutMs` that the first one left out, or leave it out itself.
     action dispose(self, deadline: Bool) -> Tree {
-        require !self.disposed || (deadline && !self.deadline);
+        require !self.disposed || if deadline { !self.deadline } else { !self.unlimited };
         let tree = if self.runtime == Open {
             self
         } else {
@@ -205,6 +210,7 @@ impl Tree {
             ..tree,
             disposed: true,
             deadline: self.deadline || deadline,
+            unlimited: self.unlimited || !deadline,
             interrupted:
                 {
                     i -> if tree.interrupted[i] == Running {
@@ -234,6 +240,15 @@ impl Tree {
         }
     }
 
+    // A call without `timeoutMs` gives the finalizers 5 seconds. Mutations and calls have no limit.
+    action give_up_finalizers(self) -> Tree {
+        require LIMIT_FINALIZERS && self.unlimited && !self.overdue && self.runtime == Open;
+        Self {
+            ..self,
+            overdue: true,
+        }
+    }
+
     action close(self) -> Tree {
         require self.disposed && self.runtime == Open;
         require !WAIT
@@ -246,6 +261,7 @@ impl Tree {
         };
         require !WAIT_FOR_FINALIZERS
         || self.forced
+        || self.overdue
         || all i: Interrupted {
             self.interrupted[i] != Stopping
         };
@@ -275,6 +291,7 @@ impl Tree {
                 self.dispose(deadline)
             },
             self.force(),
+            self.give_up_finalizers(),
             self.close(),
         }
     }
@@ -310,9 +327,14 @@ impl Tree {
     fn finalizers_have_an_open_runtime(self) -> Bool {
         self.runtime == Open
         || self.forced
+        || self.overdue
         || all i: Interrupted {
             self.interrupted[i] != Stopping
         }
+    }
+
+    fn an_explicit_deadline_replaces_the_limit(self) -> Bool {
+        !self.overdue || self.unlimited
     }
 
     // Work that starts after `timeoutMs` would lose its client in the middle of a write.
@@ -360,6 +382,7 @@ model lifecycle {
     type Interrupted = {query, stream};
     const WAIT = true;
     const WAIT_FOR_FINALIZERS = true;
+    const LIMIT_FINALIZERS = true;
     const WAIT_FOR_HELD = true;
     const REFUSE = true;
     const REFUSE_HELD_AT_DEADLINE = true;
@@ -369,6 +392,7 @@ model lifecycle {
         Tree::running_work_has_an_open_runtime,
         Tree::a_closed_tree_has_no_unfinished_work,
         Tree::finalizers_have_an_open_runtime,
+        Tree::an_explicit_deadline_replaces_the_limit,
         Tree::dispose_stops_every_query,
         Tree::no_mutation_can_start_after_the_deadline,
     ];
@@ -394,6 +418,29 @@ model mutations_that_settle {
             weakly_fair(fn(s: Tree) { s.stop_interrupted(i) })
         },
     ];
+}
+
+// No finalizer has to end.
+model a_stalled_finalizer {
+    ..lifecycle;
+    properties = [Tree::dispose_closes_the_runtime];
+    fairness = [
+        weakly_fair(fn(s: Tree) { s.close() }),
+        weakly_fair(fn(s: Tree) { s.give_up_finalizers() }),
+        weakly_fair(fn(s: Tree) { s.force() }),
+        all d: Drained {
+            weakly_fair(fn(s: Tree) { s.resume(d) })
+        },
+        all d: Drained {
+            weakly_fair(fn(s: Tree) { s.finish_drained(d) })
+        },
+    ];
+}
+
+model bug_wait_for_a_stalled_finalizer {
+    ..a_stalled_finalizer;
+    const LIMIT_FINALIZERS = false;
+    expect = property(Tree::dispose_closes_the_runtime);
 }
 
 // Neither the mutation nor a finalizer has to end.
