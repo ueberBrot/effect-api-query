@@ -75,13 +75,15 @@ export function getExecutionCause<Error>(error: Error) {
   return isEffectApiQueryError(error) ? error.cause : undefined;
 }
 
-const isUnreadBody = ({ cause }: HttpClientError.DecodeError) =>
-  cause !== undefined &&
-  !(Predicate.isError(cause) && cause.name === "SyntaxError");
+const causeName = ({ cause }: HttpClientError.DecodeError) =>
+  Predicate.hasProperty(cause, "name") ? cause.name : undefined;
 
-const isAbortedOrTooLarge = ({ cause }: HttpClientError.DecodeError) =>
-  Predicate.isTagged(cause, "MaxBytesError") ||
-  (Predicate.isError(cause) && cause.name === "AbortError");
+const isUnreadBody = (reason: HttpClientError.DecodeError) =>
+  reason.cause !== undefined && causeName(reason) !== "SyntaxError";
+
+const isAbortedOrTooLarge = (reason: HttpClientError.DecodeError) =>
+  Predicate.isTagged(reason.cause, "MaxBytesError") ||
+  causeName(reason) === "AbortError";
 
 const undecodedErrorResponse = <Failure>([
   status,
@@ -238,13 +240,17 @@ const isRetryableRpcReason = (
  * Returns `true` for a transient failure, as Effect's `HttpClient.isTransientError`
  * defines it: a `Cause.TimeoutError`, an HTTP client error from a failed
  * connection or a timeout, or a response with status 408, 429, 500, 502, 503,
- * or 504. Also returns `true` when the response body cannot be read to its end,
- * for example because the connection is lost, for an RPC client error other than a protocol defect, and for
- * an RPC HTTP error with one of those statuses. Returns `false` for declared
- * contract errors and every other value. RPC over HTTP reports a non-RPC
- * response body, such as a gateway error page, as a protocol defect; add
- * `HttpClient.filterStatusOk` to the protocol's client to make those statuses
- * retryable.
+ * or 504. It also returns `true` for:
+ *
+ * - a response body that cannot be read to its end, for example because the
+ *   connection is lost, unless the read was aborted or passed the size limit
+ * - an RPC client error other than a protocol defect
+ * - an RPC HTTP error with one of those statuses
+ *
+ * Returns `false` for declared contract errors and every other value. RPC over
+ * HTTP reports a non-RPC response body, such as a gateway error page, as a
+ * protocol defect; add `HttpClient.filterStatusOk` to the protocol's client to
+ * make those statuses retryable.
  */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- A retry predicate classifies every typed failure of every contract.
 export const isRetryableFailure = (failure: unknown): boolean =>
@@ -257,9 +263,10 @@ export const isRetryableFailure = (failure: unknown): boolean =>
     isRetryableRpcReason(failure.reason));
 
 /**
- * Builds a TanStack Query retry predicate. Only single typed failures reach
- * `shouldRetry`, and only while the zero-based failure count is below `maxRetries`.
- * Without `shouldRetry`, only transient transport failures are retried.
+ * Builds a TanStack Query retry predicate. Only the failure that
+ * `getDeclaredError` returns reaches `shouldRetry`, and only while the
+ * zero-based failure count is below `maxRetries`. Without `shouldRetry`, it
+ * retries the failures that `isRetryableFailure` accepts.
  */
 export const retryExecutionError =
   <Error = unknown>({

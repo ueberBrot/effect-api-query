@@ -106,9 +106,9 @@ if (Option.isSome(missing)) {
 }
 ```
 
-The helper accepts only tags in the failure union, including typed transport failures. It returns `Some` for a single match and `None` for other errors or a composite Cause. Keep the wrapper if you need the complete Cause. Validate untrusted input separately.
+The helper accepts only tags in the failure union, including typed transport failures. It returns `Some` if the failure from `getDeclaredError` has that tag, and `None` otherwise. Keep the wrapper if you need the complete Cause. Validate untrusted input separately.
 
-Use `matchDeclaredError` to handle selected tags. Each handler receives the failure for its tag. The fallback receives the original error if no handler matches, or if the Cause does not contain exactly one typed failure.
+Use `matchDeclaredError` to handle selected tags. Each handler receives the failure for its tag. The fallback receives the original error if no handler matches, or if `getDeclaredError` returns `undefined` for it.
 
 ```ts
 const message = matchDeclaredError(

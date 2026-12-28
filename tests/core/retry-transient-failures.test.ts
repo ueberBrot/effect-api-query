@@ -543,11 +543,19 @@ describe("retrying transient transport failures", () => {
       aborted: isRetryableFailure(
         decodeFailure(new DOMException("aborted", "AbortError"))
       ),
+      foreignAbort: isRetryableFailure(
+        decodeFailure({ name: "AbortError", message: "aborted" })
+      ),
+      foreignMalformed: isRetryableFailure(
+        decodeFailure({ name: "SyntaxError", message: "bad JSON" })
+      ),
       tooLarge: isRetryableFailure(decodeFailure(tooLarge)),
     }).toStrictEqual({
       lost: true,
       malformed: false,
       aborted: false,
+      foreignAbort: false,
+      foreignMalformed: false,
       tooLarge: false,
     });
   });

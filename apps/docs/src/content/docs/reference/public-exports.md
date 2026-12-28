@@ -36,12 +36,12 @@ Import these values and types from `@ueberbrot/effect-api-query`.
 | `MutationPolicyOptions` | Selects callback replacement or shared-before-local composition. |
 | `MutationInvalidation`, `InvalidationTarget` | Types for the `invalidates` configuration of a mutation. |
 | `QueryInterceptor`, `MutationInterceptor` | Type native execution context, input, and continuation. |
-| `getDeclaredError` | Returns the single typed failure of an execution error, or `undefined`. |
+| `getDeclaredError` | Returns the single typed failure of an execution error, or `undefined`. An HTTP error response that cannot be decoded counts as one `HttpClientError`. |
 | `isEffectApiQueryError`, `getExecutionCause` | Recognize either execution wrapper and read its original Cause. |
 | `findDeclaredError`, `matchDeclaredError` | Select or handle one tagged failure in an execution error. |
 | `retryExecutionError`, `RetryExecutionErrorOptions` | Build a bounded Query retry predicate for single typed failures. Without arguments, it retries only transient failures. |
 | `withRetryAfter`, `RetryAfterOptions` | Make the HTTP client Layer follow the `Retry-After` header. |
-| `isRetryableFailure` | Return `true` for a transport failure, a timeout, or HTTP status 408, 429, 500, 502, 503, or 504. |
+| `isRetryableFailure` | Return `true` for a transport failure, a timeout, a lost response body, or HTTP status 408, 429, 500, 502, 503, or 504. |
 | `createContractHydrationRegistry` | Derive hydration codecs from an RPC group or HttpApi without a client. |
 | `dehydrateQueries`, `hydrateQueries` | Encode and decode a snapshot with a registry whose codecs need no services. |
 | `HydrationCodec`, `HydrationRegistry`, `HydrationRegistryEntry`, `HydrationCodecError`, `HydrationCodecErrorCode` | Type codec registration, snapshot preparation, and registration failures. |
