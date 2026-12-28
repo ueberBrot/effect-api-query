@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { setImmediate } from "node:timers/promises";
+
 import { CommandStatus, SeedUser, User } from "@effect-api-query/contracts";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
@@ -21,6 +23,7 @@ import {
 } from "../../server/tests/fixtures/example-server.ts";
 import { CommandsSection } from "../src/components/sections/commands-section.tsx";
 import { HttpSection } from "../src/components/sections/http-section.tsx";
+import { MutationsSection } from "../src/components/sections/mutations-section.tsx";
 import { QueriesSection } from "../src/components/sections/queries-section.tsx";
 import { CreateUserForm } from "../src/components/users/create-user-form.tsx";
 import { UserList } from "../src/components/users/user-list.tsx";
@@ -137,6 +140,149 @@ describe("featured user", () => {
         screen.getByRole("button", { name: "Invalidate user queries" })
       ).toBeDefined();
     } finally {
+      cleanup();
+      await application.dispose();
+    }
+  });
+});
+
+describe("RPC user selection", () => {
+  it("offers only saved users and clears a selection that leaves the directory", async () => {
+    const fixture = await Effect.runPromise(makeControlledUserWrites());
+    const { application } = fixture;
+
+    const [ada, alan] = ["Ada", "Alan"].map(
+      (name, index) =>
+        new User({
+          id: index + 1,
+          revision: `user-${String(index + 1)}`,
+          name,
+          locale: "en",
+        })
+    );
+
+    if (ada === undefined || alan === undefined) {
+      throw new Error("Expected two users");
+    }
+
+    fixture.seed([ada, alan]);
+    render(
+      <QueryClientProvider client={application.queryClient}>
+        <MutationsSection application={application} />
+        <QueriesSection application={application} />
+      </QueryClientProvider>
+    );
+
+    try {
+      const lookup = within(
+        screen.getByRole("region", { name: "Conditional user lookup" })
+      );
+
+      await lookup.findByRole("option", { name: "User 2: Alan" });
+      fireEvent.change(lookup.getByLabelText("User to inspect"), {
+        target: { value: "2" },
+      });
+      await lookup.findByText("Selected user: Alan (en)");
+
+      const [deleteAlan] = screen.getAllByRole("button", {
+        name: "Delete Alan",
+      });
+
+      if (deleteAlan === undefined) {
+        throw new Error("Expected a delete button");
+      }
+
+      fireEvent.click(deleteAlan);
+      const deletion = await fixture.nextDelete();
+      await deletion.succeed();
+      await waitFor(() => {
+        expect(
+          lookup.queryByRole("option", { name: "User 2: Alan" })
+        ).toBeNull();
+      });
+      expect(
+        lookup.getByText("Choose a user to start the query.")
+      ).toBeDefined();
+      expect(lookup.queryByText("Selected user: Alan (en)")).toBeNull();
+
+      fireEvent.change(screen.getByLabelText("Name"), {
+        target: { value: "Grace" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Add user" }));
+      const creation = await fixture.nextCreate();
+      const pending = await lookup.findByRole("option", { name: /Grace$/u });
+      expect(pending.hasAttribute("disabled")).toBe(true);
+      await creation.succeed(
+        new User({ id: 3, revision: "user-3", name: "Grace", locale: "en" })
+      );
+
+      const saved = await lookup.findByRole("option", {
+        name: "User 3: Grace",
+      });
+
+      expect(saved.hasAttribute("disabled")).toBe(false);
+    } finally {
+      cleanup();
+      await application.dispose();
+    }
+  });
+});
+
+describe("unreachable server", () => {
+  it("reports every failed read next to its panel", async () => {
+    const application = await startViteReactApplication({
+      rpcUrl: "http://127.0.0.1/rpc",
+      fetch: async () => {
+        await Promise.resolve();
+        throw new TypeError("Failed to fetch");
+      },
+    });
+
+    let rejections = 0;
+
+    const recordRejection = () => {
+      rejections += 1;
+    };
+
+    process.on("unhandledRejection", recordRejection);
+    render(
+      <QueryClientProvider client={application.queryClient}>
+        <HttpSection application={application} />
+        <MutationsSection application={application} />
+        <QueriesSection application={application} />
+      </QueryClientProvider>
+    );
+
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Run void query" }));
+      await waitFor(() => {
+        const alerts = screen
+          .getAllByRole("alert")
+          .map((alert) => alert.textContent)
+          .join("\n");
+
+        expect(alerts).toContain("EffectRpcQueryError from users.page");
+        expect(alerts).toContain("from diagnostics.stream (streamed)");
+        expect(alerts).toContain("from diagnostics.stream (live)");
+        expect(alerts).toContain("from diagnostics.ping");
+      });
+      expect(screen.queryByText("All users loaded")).toBeNull();
+      expect(screen.queryByText(/Waiting for/u)).toBeNull();
+
+      for (const name of [
+        "Read cached directory",
+        "Read cached HTTP directory",
+      ]) {
+        fireEvent.click(screen.getByRole("button", { name }));
+      }
+
+      await waitFor(() => {
+        expect(application.queryClient.isFetching()).toBe(0);
+      });
+      await setImmediate();
+      expect(rejections).toBe(0);
+    } finally {
+      process.off("unhandledRejection", recordRejection);
       cleanup();
       await application.dispose();
     }

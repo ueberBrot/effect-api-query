@@ -60,7 +60,7 @@ const corsHeaders = (
   }
 
   return {
-    "access-control-allow-headers": `authorization,baggage,content-type,${httpApi ? "if-match," : ""}traceparent,tracestate`,
+    "access-control-allow-headers": `authorization,b3,baggage,content-type,${httpApi ? "if-match," : ""}traceparent,tracestate`,
     "access-control-allow-methods": httpApi
       ? "GET,POST,DELETE,OPTIONS"
       : "POST,OPTIONS",

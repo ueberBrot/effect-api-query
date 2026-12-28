@@ -40,6 +40,9 @@ export const directoryEffects = (
       });
 
       yield* queryEffects.setData(options.queryKey, { ...user, name });
+      yield* queryEffects.cancel(
+        rpc.users.read.queryFilter({ view: "query", input: { id } })
+      );
       yield* queryEffects.invalidate(
         rpc.users.read.queryFilter({ view: "query", refetchType: "none" })
       );

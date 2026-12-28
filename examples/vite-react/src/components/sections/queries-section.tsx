@@ -247,7 +247,7 @@ export const QueriesSection = ({
             />
             <ActionButton
               onClick={() => {
-                void reuseCachedUsers();
+                void reuseCachedUsers().catch(noop);
               }}
               variant="secondary"
             >
@@ -286,6 +286,7 @@ export const QueriesSection = ({
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <StreamHistory
             bounded={boundedHistory}
+            error={diagnostics.error}
             isFetching={diagnostics.isFetching}
             onReplay={(bounded) => {
               void replayStream(bounded);
@@ -297,11 +298,16 @@ export const QueriesSection = ({
               Live query: latest only
             </p>
             <p className="display-heading text-foreground mt-5 text-2xl font-black">
-              Current state: {liveDiagnostic.data ?? "Waiting for an update…"}
+              Current state:{" "}
+              {liveDiagnostic.data ??
+                (liveDiagnostic.isError
+                  ? "Unavailable"
+                  : "Waiting for an update…")}
             </p>
             <p className="text-text-subtle mt-2 text-sm">
               Earlier states are replaced.
             </p>
+            <EffectErrorDetails className="mt-4" error={liveDiagnostic.error} />
           </div>
         </div>
       </div>

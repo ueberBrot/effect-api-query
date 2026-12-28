@@ -180,6 +180,8 @@ describe("example RPC request body limit", () => {
   );
 });
 
+type Handler = Effect.Success<ReturnType<typeof makeExampleWebHandler>>;
+
 describe("verified demo write sessions", () => {
   it.effect("allows same-origin writes until the issued session expires", () =>
     Effect.gen(function* verifySession() {
@@ -249,6 +251,68 @@ describe("verified demo write sessions", () => {
       yield* TestClock.adjust("1 hour");
       const expired = yield* remove(second, origin);
       expect(expired.status).toBe(HttpStatus.fromLiteral("Unauthorized"));
+    })
+  );
+
+  it.effect("keeps the sessions of two hosts on one hostname apart", () =>
+    Effect.gen(function* verifyBothHosts() {
+      const writeToken = randomUUID();
+      const jar = new Map<string, string>();
+
+      const send = async (
+        host: { readonly origin: string; readonly handle: Handler },
+        path: string,
+        init: RequestInit
+      ) => {
+        const headers = new Headers(init.headers);
+        headers.set("origin", host.origin);
+        headers.set(
+          "cookie",
+          [...jar].map(([name, value]) => `${name}=${value}`).join("; ")
+        );
+
+        const response = await host.handle(
+          new Request(`${host.origin}${path}`, { ...init, headers })
+        );
+
+        const [name, value] =
+          response.headers.get("set-cookie")?.split(";")[0]?.split("=") ?? [];
+
+        if (name !== undefined && value !== undefined) {
+          jar.set(name, value);
+        }
+
+        return response;
+      };
+
+      const hosts = [];
+
+      for (const origin of ["http://127.0.0.1:5173", "http://127.0.0.1:3000"]) {
+        const handle = yield* makeExampleWebHandler(undefined, writeToken);
+        const host = { origin, handle };
+        hosts.push(host);
+
+        const issued = yield* Effect.promise(
+          async () =>
+            await send(host, "/api/demo-access", {
+              method: "POST",
+              headers: { authorization: `Bearer ${writeToken}` },
+            })
+        );
+
+        expect(issued.status).toBe(HttpStatus.fromLiteral("NoContent"));
+      }
+
+      for (const host of hosts) {
+        const missing = yield* Effect.promise(
+          async () =>
+            await send(host, "/api/users/1?revision=stale", {
+              method: "DELETE",
+            })
+        );
+
+        expect(missing.status).toBe(HttpStatus.fromLiteral("NotFound"));
+      }
     })
   );
 });

@@ -4,6 +4,7 @@ import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-det
 import { HttpCreateUserForm } from "@effect-api-query/shared/ui/http-create-user-form.tsx";
 import { HttpUserPages } from "@effect-api-query/shared/ui/http-user-pages.tsx";
 import {
+  noop,
   skipToken,
   useInfiniteQuery,
   useMutation,
@@ -94,7 +95,7 @@ const HttpDirectory = ({
       <div className="flex flex-wrap gap-3">
         <ActionButton
           onClick={() => {
-            void readCache();
+            void readCache().catch(noop);
           }}
           variant="secondary"
         >

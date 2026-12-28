@@ -1,16 +1,24 @@
 import "@tanstack/react-start/server-only";
-import { getRouterInstance } from "@tanstack/react-start";
+import { createMiddleware, getRouterInstance } from "@tanstack/react-start";
 
 import { getExampleHost } from "./server-host.ts";
 
 export const handleApiRequest = async (request: Request): Promise<Response> => {
-  const router = await getRouterInstance();
+  const host = await getExampleHost();
 
-  try {
-    const host = await getExampleHost();
-
-    return await host.handleRequest(request);
-  } finally {
-    await router.options.context.dispose();
-  }
+  return await host.handleRequest(request);
 };
+
+export const disposeWithoutRender = createMiddleware().server(
+  async ({ next }) => {
+    const router = await getRouterInstance();
+
+    try {
+      return await next();
+    } finally {
+      if (router.serverSsr === undefined) {
+        await router.options.context.dispose();
+      }
+    }
+  }
+);
