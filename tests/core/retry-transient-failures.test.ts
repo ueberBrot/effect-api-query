@@ -60,7 +60,10 @@ const usersApi = HttpApi.make("retry-api").add(
         Schema.String.pipe(HttpApiSchema.asText()),
       ],
     }),
-    HttpApiEndpoint.post("create", "/users", { success: Schema.Int })
+    HttpApiEndpoint.post("create", "/users", {
+      success: Schema.Int,
+      error: Schema.TaggedStruct("CreateFailed", {}),
+    })
   )
 );
 
@@ -181,6 +184,16 @@ const createUser =
       retry: retryExecutionError(policy),
       retryDelay: 0,
     }).mutate();
+
+const callCreateUser = async (
+  http: ReturnType<typeof makeHttp>,
+  queryClient: QueryClient
+) =>
+  await new MutationObserver(queryClient, {
+    mutationFn: async () => await http.users.create.call(),
+    retry: retryExecutionError(),
+    retryDelay: 0,
+  }).mutate();
 
 const makeRpc = (reply: Reply, checkStatus: boolean) => {
   const protocol = RpcClient.layerProtocolHttp({
@@ -381,20 +394,49 @@ describe("retrying transient transport failures", () => {
     await expect(httpAttempts(lostBody(), readPlain)).resolves.toBe(4);
   });
 
-  it("does not repeat a mutation whose response body is lost", async () => {
+  describe("mutations", () => {
+    const declared = HttpStatus.fromLiteral("InternalServerError");
     const unavailable = HttpStatus.fromLiteral("ServiceUnavailable");
 
+    it.each([
+      ["a lost success body", lostBody()],
+      ["a lost body on a declared status", lostBody(declared)],
+      ["a gateway page on a declared status", gatewayPage(declared)],
+    ])("does not repeat a write after %s", async (_name, reply) => {
+      await expect(
+        Promise.all([
+          httpAttempts(reply, createUser()),
+          httpAttempts(reply, createUser({ shouldRetry: () => true })),
+          httpAttempts(reply, callCreateUser),
+        ])
+      ).resolves.toStrictEqual([1, 1, 1]);
+    });
+
+    it("does not repeat a write over RPC after a lost body", async () => {
+      await expect(
+        Promise.all([
+          rpcAttempts(lostBody(), false, createRpc),
+          rpcAttempts(lostBody(unavailable), false, createRpc),
+        ])
+      ).resolves.toStrictEqual([1, 1]);
+    });
+
+    it("repeats a write that has no answer or an undeclared transient status", async () => {
+      await expect(
+        Promise.all([
+          httpAttempts(unreachable, createUser()),
+          httpAttempts(json({}, unavailable), createUser()),
+          httpAttempts(lostBody(unavailable), createUser()),
+          rpcAttempts(unreachable, false, createRpc),
+        ])
+      ).resolves.toStrictEqual([4, 4, 4, 4]);
+    });
+  });
+
+  it("stops at an invalid retry limit", async () => {
     await expect(
-      Promise.all([
-        httpAttempts(lostBody(), createUser()),
-        httpAttempts(lostBody(), createUser({ shouldRetry: () => true })),
-        httpAttempts(lostBody(unavailable), createUser()),
-        httpAttempts(json({}, unavailable), createUser()),
-        httpAttempts(unreachable, createUser()),
-        rpcAttempts(lostBody(), false, createRpc),
-        rpcAttempts(unreachable, false, createRpc),
-      ])
-    ).resolves.toStrictEqual([1, 4, 4, 4, 4, 1, 4]);
+      httpAttempts(unreachable, createUser({ maxRetries: Number.NaN }))
+    ).resolves.toBe(1);
   });
 
   it("retries a connection lost while the body of a declared error arrives", async () => {

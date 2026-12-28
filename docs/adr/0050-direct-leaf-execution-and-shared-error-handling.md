@@ -20,7 +20,7 @@ Use `isEffectApiQueryError` and `getExecutionCause` across both wrappers. `findD
 
 Effect wraps a response body that stops arriving in a `DecodeError`, as it does for a body that is not JSON. `isRetryableFailure` treats a `DecodeError` as a lost connection when it has a cause other than a `SyntaxError`, an `AbortError`, or the `MaxBytesError` of a size limit. A response that breaks the contract carries no cause. Clients report a lost connection with different errors, and some read errors that never go away, such as corrupt compression, look the same. They cost up to three extra requests. An aborted or oversized body stays permanent on a transient status too.
 
-By default, `retryExecutionError` does not repeat a mutation for a lost body, unless its status is transient. The server has already answered, so it may have finished the write, and a repeat could run it twice. A `shouldRetry` of the app decides alone.
+`retryExecutionError` does not repeat a mutation or a direct `call` whose response body is lost or undecodable, on any status. The server has already answered, so it may have finished the write, and a repeat could run it twice. A `shouldRetry` cannot change this, because it does not see the operation, and the documented way to extend the default calls `isRetryableFailure` inside it.
 
 Reserve `call`, `effect`, and `queryFilter` as utility path segments.
 

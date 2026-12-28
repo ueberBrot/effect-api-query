@@ -1,4 +1,4 @@
-import type * as Cause from "effect/Cause";
+import * as Cause from "effect/Cause";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -53,10 +53,7 @@ export type HandlerResult<Handlers> =
 
 /** Options for building a TanStack Query retry predicate over execution errors. */
 export interface RetryExecutionErrorOptions<Failure = unknown> {
-  /**
-   * Decides whether to retry a single typed failure. By default, `isRetryableFailure`
-   * decides, and a mutation whose response body is lost is not retried.
-   */
+  /** Decides whether to retry a single typed failure. Defaults to `isRetryableFailure`. */
   readonly shouldRetry?:
     | ((failure: Failure, failureCount: number) => boolean)
     | undefined;
@@ -265,35 +262,46 @@ export const isRetryableFailure = (failure: unknown): boolean =>
   (Schema.is(RpcClientError.RpcClientError)(failure) &&
     isRetryableRpcReason(failure.reason));
 
-/** The server has answered, but its body is lost or unreadable and its status is not transient. */
-const isUnreadableAnswer = <Failure>(
+/** An undeclared status also fails with a `DecodeError`, but without a cause. */
+const isUndecodedAnswer = <Failure>(
   failure: Failure
 ): failure is Failure &
   (HttpClientError.HttpClientError | RpcClientError.RpcClientError) => {
-  const isRpcHttpError =
-    Schema.is(RpcClientError.RpcClientError)(failure) &&
-    failure.reason._tag === "HttpError";
-
-  const reason = isRpcHttpError
-    ? failure.reason.cause
-    : HttpClientError.isHttpClientError(failure) && failure.reason;
+  if (HttpClientError.isHttpClientError(failure)) {
+    return (
+      failure.reason._tag === "DecodeError" &&
+      failure.reason.cause !== undefined
+    );
+  }
 
   return (
-    reason instanceof HttpClientError.DecodeError &&
-    !hasTransientResponse(reason.response)
+    Schema.is(RpcClientError.RpcClientError)(failure) &&
+    failure.reason._tag === "HttpError" &&
+    failure.reason.cause instanceof HttpClientError.DecodeError &&
+    failure.reason.cause.cause !== undefined
   );
 };
+
+/**
+ * Both operations can write, and the server may have finished the write before its answer was lost.
+ * An undecodable response on a declared error status has two reasons.
+ */
+const isAnsweredWrite = ({ operation, cause }: ExecutionError<unknown>) =>
+  (operation === "mutation" || operation === "call") &&
+  (cause.reasons.length > 1 ||
+    Option.exists(Cause.findErrorOption(cause), isUndecodedAnswer));
 
 /**
  * Builds a TanStack Query retry predicate. Only the failure that
  * `getDeclaredError` returns reaches `shouldRetry`, and only while the
  * zero-based failure count is below `maxRetries`. Without `shouldRetry`, it
- * retries the failures that `isRetryableFailure` accepts, except a mutation
- * whose response body is lost, because the server may have finished the write.
+ * retries the failures that `isRetryableFailure` accepts. It never repeats a
+ * mutation or a direct `call` whose response body is lost or undecodable,
+ * because the server may have finished the write.
  */
 export const retryExecutionError =
   <Error = unknown>({
-    shouldRetry,
+    shouldRetry = isRetryableFailure,
     maxRetries = 3,
   }: RetryExecutionErrorOptions<ExecutionFailure<Error>> = {}): ((
     failureCount: number,
@@ -302,19 +310,10 @@ export const retryExecutionError =
   (failureCount, error) => {
     const failure = singleExecutionFailure(error);
 
-    if (failureCount >= maxRetries || Option.isNone(failure)) {
-      return false;
-    }
-
-    if (shouldRetry !== undefined) {
-      return shouldRetry(failure.value, failureCount);
-    }
-
-    const isMutation =
-      isEffectApiQueryError(error) && error.operation === "mutation";
-
     return (
-      isRetryableFailure(failure.value) &&
-      !(isMutation && isUnreadableAnswer(failure.value))
+      failureCount < maxRetries &&
+      Option.isSome(failure) &&
+      !(isEffectApiQueryError(error) && isAnsweredWrite(error)) &&
+      shouldRetry(failure.value, failureCount)
     );
   };
