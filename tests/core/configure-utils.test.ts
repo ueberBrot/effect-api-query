@@ -423,6 +423,14 @@ it.effect(
       expect(() =>
         configureUtils<typeof base.users.get, object>(base.users.get, leafPaths)
       ).toThrow("Unknown utility configuration option: paths");
+
+      const undefinedPath = Object.fromEntries([
+        ["paths", { "users.get": undefined }],
+      ]);
+
+      expect(configureUtils<typeof base, object>(base, undefinedPath)).toBe(
+        base
+      );
     })
 );
 

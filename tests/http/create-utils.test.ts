@@ -159,6 +159,28 @@ describe(createHttpApiQueryUtils, () => {
         endpoint: "get",
       })
     );
+
+    const inherited = HttpApi.make("inherited").add(
+      HttpApiGroup.make("names").add(
+        HttpApiEndpoint.get("toString", "/name", { success: Schema.String })
+      )
+    );
+
+    expect(() =>
+      createHttpApiQueryUtils(inherited, {
+        // @ts-expect-error Runtime validation rejects inherited Object.prototype methods.
+        client: { names: {} },
+      })
+    ).toThrow(
+      expect.objectContaining({
+        code: "InvalidHttpClient",
+        endpoint: "toString",
+      })
+    );
+    expect(() =>
+      // @ts-expect-error Runtime validation rejects options without a layer or client.
+      createHttpApiQueryUtils(Api, { baseUrl: "https://example.test" })
+    ).toThrow("Pass a `layer`, or a ready HttpApiClient as `client`");
     const users = { ...client.users };
     Reflect.set(users, "remove", "not-a-function");
     expect(() => createHttpApiQueryUtils(Api, { client: { users } })).toThrow(

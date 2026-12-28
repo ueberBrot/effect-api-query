@@ -37,7 +37,12 @@ export function createHttpApiQueryUtils<
   api: Api,
   options: CreateHttpApiQueryUtilsLayerOptions<Api, readonly [], LayerError>
 ): LayerOwnedUtils<
-  HttpApiQueryUtils<Api, readonly [], HttpApiClient.ForApi<Api, LayerError>>
+  HttpApiQueryUtils<
+    Api,
+    readonly [],
+    HttpApiClient.ForApi<Api, LayerError>,
+    "layer"
+  >
 >;
 export function createHttpApiQueryUtils<
   const Api extends HttpApi.Constraint,
@@ -47,7 +52,7 @@ export function createHttpApiQueryUtils<
   api: Api,
   options: CreateHttpApiQueryUtilsLayerOptions<Api, Prefix, LayerError>
 ): LayerOwnedUtils<
-  HttpApiQueryUtils<Api, Prefix, HttpApiClient.ForApi<Api, LayerError>>
+  HttpApiQueryUtils<Api, Prefix, HttpApiClient.ForApi<Api, LayerError>, "layer">
 >;
 export function createHttpApiQueryUtils<
   const Api extends HttpApi.Constraint,

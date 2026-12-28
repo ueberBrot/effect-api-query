@@ -873,27 +873,46 @@ export type HasSeenType<A, Seen> = Seen extends unknown
   ? Types.Equals<A, Seen>
   : never;
 
-export type ContainsRedacted<A, Seen = never> = A extends object
-  ? A extends Redacted.Redacted<unknown>
-    ? true
-    : [Seen] extends [never]
-      ? A extends readonly (infer Value)[]
-        ? ContainsRedacted<Value, A>
-        : true extends {
-              readonly [Key in keyof A]: ContainsRedacted<A[Key], A>;
-            }[keyof A]
-          ? true
-          : false
-      : true extends HasSeenType<A, Seen>
-        ? false
-        : A extends readonly (infer Value)[]
-          ? ContainsRedacted<Value, Seen | A>
+export type Collection =
+  | readonly unknown[]
+  | ReadonlyMap<unknown, unknown>
+  | ReadonlySet<unknown>;
+
+export type CollectionValue<A> =
+  A extends ReadonlyMap<infer Key, infer Value>
+    ? Key | Value
+    : A extends readonly (infer Element)[]
+      ? Element
+      : A extends ReadonlySet<infer Element>
+        ? Element
+        : never;
+
+export type ContainsRedacted<A, Seen = never> = 0 extends 1 & A
+  ? false
+  : A extends object
+    ? A extends Redacted.Redacted<unknown>
+      ? true
+      : [Seen] extends [never]
+        ? A extends Collection
+          ? ContainsRedacted<CollectionValue<A>, A>
           : true extends {
-                readonly [Key in keyof A]: ContainsRedacted<A[Key], Seen | A>;
+                readonly [Key in keyof A]: ContainsRedacted<A[Key], A>;
               }[keyof A]
             ? true
             : false
-  : false;
+        : true extends HasSeenType<A, Seen>
+          ? false
+          : A extends Collection
+            ? ContainsRedacted<CollectionValue<A>, Seen | A>
+            : true extends {
+                  readonly [Key in keyof A]: ContainsRedacted<A[Key], Seen | A>;
+                }[keyof A]
+              ? true
+              : false
+    : false;
+
+/** Where the services of a leaf's client Effect come from: the caller, or the tree's Layer. */
+export type ClientServiceSource = "client" | "layer";
 
 /** Options for disposing a Layer-owned utility tree. */
 export interface DisposeOptions {

@@ -6,6 +6,8 @@ import * as RpcSchema from "effect/rpc/RpcSchema";
 import * as SchemaAST from "effect/SchemaAST";
 import * as Stream from "effect/Stream";
 
+import { canonicalizeOmittingUndefined } from "../core/canonical-key";
+import { isObjectPrototypeMethod } from "../core/client-source";
 import type { ClientSource } from "../core/client-source";
 import { isCallback } from "../core/configure";
 import type { RuntimeOptions } from "../core/configure";
@@ -60,24 +62,26 @@ const compileRpcInput = (definition: RpcRequest): OperationInput => {
     }
   };
 
+  const invalidKey = (cause: unknown) =>
+    new EffectRpcQueryKeyError(
+      "InvalidKeyValue",
+      rpcTag,
+      `The key payload for RPC ${rpcTag} is not JSON-safe`,
+      cause
+    );
+
   return {
     _tag: "Input",
     requiresEncoder: keyEncoding.requiresEncoder,
     cacheable: keyEncoding.cacheable,
     pageInput: construct,
-    invalidKey: (cause) =>
-      new EffectRpcQueryKeyError(
-        "InvalidKeyValue",
-        rpcTag,
-        `The key payload for RPC ${rpcTag} is not JSON-safe`,
-        cause
-      ),
+    invalidKey,
     prepare: (input, encoder) => {
       const normalized = construct(input);
-      let keyValue: unknown;
+      let encoded: unknown;
 
       try {
-        keyValue = encoder
+        encoded = encoder
           ? encoder(normalized)
           : keyEncoding.encode(normalized);
       } catch (error) {
@@ -89,7 +93,19 @@ const compileRpcInput = (definition: RpcRequest): OperationInput => {
         );
       }
 
-      return { input: normalized, keyValue };
+      if (encoder) {
+        return { input: normalized, keyValue: encoded };
+      }
+
+      try {
+        return {
+          input: normalized,
+          keyValue: canonicalizeOmittingUndefined(encoded),
+          canonical: true,
+        };
+      } catch (error) {
+        throw invalidKey(error);
+      }
     },
   };
 };
@@ -144,14 +160,9 @@ const createRpcInvoker = <Result>(
     );
   }
 
-  const candidate = client[rpcTag];
+  const method = client[rpcTag];
 
-  if (
-    !isCallback(candidate) ||
-    (!Object.hasOwn(client, rpcTag) &&
-      candidate ===
-        Object.getOwnPropertyDescriptor(Object.prototype, rpcTag)?.value)
-  ) {
+  if (!isCallback(method) || isObjectPrototypeMethod(method, rpcTag)) {
     throw new EffectRpcQueryConfigError(
       "InvalidRpcClient",
       `RPC client is missing a function for tag ${rpcTag}`,
@@ -159,7 +170,7 @@ const createRpcInvoker = <Result>(
     );
   }
 
-  return (input, options) => checked(candidate.call(client, input, options));
+  return (input, options) => checked(method.call(client, input, options));
 };
 
 const rpcOperationErrors = (rpcTag: string): OperationErrors => ({
@@ -210,7 +221,7 @@ export const checkRpcClient = (client: unknown) => {
   if (!Predicate.isFunction(client) && !Predicate.isObject(client)) {
     throw new EffectRpcQueryConfigError(
       "InvalidRpcClient",
-      "RPC client must be a ready tag-keyed or flat RpcClient"
+      "Pass a `layer`, or a ready tag-keyed or flat RpcClient as `client`"
     );
   }
 };

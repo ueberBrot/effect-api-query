@@ -49,6 +49,40 @@ const localizedUserFilter = createQueryFilter(
 );
 
 describe("query filters", () => {
+  it("rejects an input that cannot narrow the filter", () => {
+    const input = { id: 1 };
+    // @ts-expect-error Runtime validation rejects an input without a view.
+    expect(() => localizedKeys.queryFilter({ input })).toThrow(
+      new TypeError("queryFilter input requires a view")
+    );
+
+    const branch = createRpcQueryUtils(localizedGroup, {
+      client: makeUnusedRpcClient(localizedGroup),
+    });
+
+    // @ts-expect-error Runtime validation rejects an input on a branch.
+    expect(() => branch.queryFilter({ input })).toThrow(
+      new TypeError("queryFilter input requires a leaf")
+    );
+
+    for (const node of [branch, localizedKeys]) {
+      // @ts-expect-error The types leave no room for an input here.
+      expect(node.queryFilter({ input: undefined }).queryKey).toStrictEqual(
+        node.key()
+      );
+    }
+
+    const inputless = createRpcQueryUtils(
+      RpcGroup.make(Rpc.make("list", { success: Schema.String })),
+      { client: makeUnusedRpcClient(localizedGroup) }
+    ).list;
+
+    // @ts-expect-error Runtime validation rejects an input that the leaf does not take.
+    expect(() => inputless.queryFilter({ view: "query", input })).toThrow(
+      new TypeError("queryFilter input requires an operation with input")
+    );
+  });
+
   it.prop(
     "matches a partial user filter against every locale of that user and no other user",
     {

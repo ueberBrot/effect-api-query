@@ -138,6 +138,8 @@ export type InferMutationError<Leaf> = [MutationResult<Leaf>] extends [never]
     : never;
 
 /** The typed failures of a leaf's execution error, without the wrapper. */
-export type InferDeclaredError<Leaf> = [InferQueryError<Leaf>] extends [never]
+export type InferDeclaredError<Leaf> = [
+  InferQueryError<Leaf, SupportedQueryView<Leaf>>,
+] extends [never]
   ? ExecutionFailure<InferMutationError<Leaf>>
-  : ExecutionFailure<InferQueryError<Leaf>>;
+  : ExecutionFailure<InferQueryError<Leaf, SupportedQueryView<Leaf>>>;

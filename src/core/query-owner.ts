@@ -14,7 +14,12 @@ import * as Exit from "effect/Exit";
 import { configureMutation, configureQuery, isCallback } from "./configure";
 import type { RuntimeOptions } from "./configure";
 import { getExecutionCause } from "./declared-error";
-import { materializeLeaf, queryBuilders, readLeafRecipe } from "./leaf-recipe";
+import {
+  hasLeafViews,
+  materializeLeaf,
+  queryBuilders,
+  readLeafRecipe,
+} from "./leaf-recipe";
 import type { GeneratedLeaf, LeafOwner } from "./leaf-recipe";
 import { linkRunner } from "./linked-abort";
 import { resolveRuntime } from "./runtime";
@@ -303,6 +308,10 @@ export const acquireQueryOwner = async <A>(
     );
 
     if (tracked === undefined) {
+      if (!hasLeafViews(node)) {
+        return node;
+      }
+
       throw new TypeError("Expected a generated utility leaf");
     }
 
