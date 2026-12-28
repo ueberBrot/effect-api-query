@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "e62848e0381f066e09defdf1070813b2f4b22da642a5d7158e9abb349d94694d",
+      "fingerprint": "972e6aefedb3d7b9518f6710ae28da80238ad731a85f253ce1523cb96dcf761b",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -209,6 +209,7 @@
         "examples/shared/ui/create-user-form.tsx": "e235c712d78b3216f68fe4b5d3526fa2eef2599947c463f0314e0095f7f47a95",
         "examples/shared/ui/diagnostic-controls.tsx": "b6acd41a5e6f29d5db8aa4bf5a85c6b785be7007c547252e6d9e687f306127f3",
         "examples/shared/ui/effect-error-details.tsx": "3ccc58f39f3478b6234a1c8de9c81e28c8079fd713a9782bc0f472d380e4f2a8",
+        "examples/shared/ui/live-state.tsx": "16fb1cb4f5faf4f1837ce7468119b545cebd1136ccca60ecdd6cfad639b4491c",
         "examples/shared/ui/paged-user-delete-button.tsx": "6a8bf60f6749febb2c9591f86214ec1a8c873e52c22ff5d8f6dc4817e5a1c8c1",
         "examples/shared/ui/stream-history.tsx": "2f8be90d8c7299e5d25b98816c163302aaaa7fce9781cb98747074d7d405677f",
         "examples/shared/ui/user-pages.tsx": "8f8323fcd6016041c818ab2e29f46147f02140e080925b4149d315e20f78dee8",
@@ -230,7 +231,7 @@
         "examples/tanstack-start/src/routes/diagnostics.tsx": "91eebaf10255ec14700dda44de35822edf42c6d6a3ce52912f37b0219efd8def",
         "examples/tanstack-start/src/routes/failure.tsx": "862a29000a5b7b09db942f9a9cf05545d6cc9aa0aa26a8e404510277a24f9948",
         "examples/tanstack-start/src/routes/http.tsx": "86cfc639c6082cece43709a18b364e00c2afccb08c7d28209d6f48f9701522b7",
-        "examples/tanstack-start/src/routes/index.tsx": "70bfc4f05bc6f1fd0beadee04a5921cbec510903e679da5bf34d71068c6704b6",
+        "examples/tanstack-start/src/routes/index.tsx": "fdc0f961eed02c573c12162a1d5c87f1c9716de0277feab2040dcf463de38c3d",
         "examples/tanstack-start/src/routes/rpc.ts": "8ab6854c6e9c7300f6b6d96dfd39d3fe2c1f2fa0bbd8a47a379252f880d5da9e",
         "examples/tanstack-start/src/routes/workflows.tsx": "ac866ebfb4acda902625600beef9b329919628af8ee99f2662e55078d32432f3",
         "examples/tanstack-start/src/vite-env.d.ts": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5",
@@ -247,7 +248,7 @@
         "examples/vite-react/src/components/sections/diagnostics-section.tsx": "777187bde3813cb6479dff31223221b34508c5bb267871b2231dd0f9be0511ed",
         "examples/vite-react/src/components/sections/http-section.tsx": "364501fb8090d6dc8f4679917f2cd16c83dfb8bed022d2be3ec7550397fce2af",
         "examples/vite-react/src/components/sections/mutations-section.tsx": "fad76c2409bbaf910e5c7770590dbf99739d8d42283e527fe31abbf36b4a2b1a",
-        "examples/vite-react/src/components/sections/queries-section.tsx": "e750133976c8fc3bd5cbe0f567f9b9e014f2ff305b9ddb72ded01e0c11d18164",
+        "examples/vite-react/src/components/sections/queries-section.tsx": "fe2cb8b9bf51fed7018833d21cb9d45aae1c924faa39bc960752235df83039ff",
         "examples/vite-react/src/components/users/user-list.tsx": "760ba61cca5b6878027d2735560a182a0a82856da9fcd9d6bed4b8f837283c5e",
         "examples/vite-react/src/lib/application.ts": "d543767765a0645d4504dbab3efe84651c36271ab8aed0be7bdcd8fc330e8f1f",
         "examples/vite-react/src/lib/owner-cache.ts": "f39177b1a93d719ede9311063301aaed7d8c4a6d426772dae545ea2b591ff65d",
@@ -302,7 +303,7 @@
         "src/advanced.ts": "8519b03dbfce386e6a595420a483971f6ab844db5f7d6dfdbd9b9d4d95c9393a",
         "src/core/attempt.ts": "a4cd6edd27f192644d26b7325b68b7b3a538d8dee13d2dc2b38f1668f2e1a3a8",
         "src/core/branch-filter.ts": "94a71d61ebc51c0633003a86a607e0a16617e37694e9eefd526008ec4ad8717b",
-        "src/core/cached-data-codec.ts": "3dec657e13bc4b2a3ffe9dc3fa31f6ba8f7dc59a202010adde8b6438c7004bcb",
+        "src/core/cached-data-codec.ts": "760ad6c4222a4e5e555da0e4e19c3bfed1c745b37ed0ad7fa2efb8348266aeae",
         "src/core/canonical-key.ts": "c4ed73f0c513d76bd0bedda55ba17d38e4637948fceb731019cfb9742486e365",
         "src/core/client-source.ts": "7fb6e496a1d22cddde143f6fe772ba20b545e4aec0aa71f0e75ce4f807ae6317",
         "src/core/configure-utils.ts": "949282eb94a1dc93cd56bb9e214b039b902c68cb644c4a7c2ae42fa6f4f1a805",
@@ -343,7 +344,7 @@
         "src/core/types.ts": "2958aa053b72263d31204dcdf37d7ccf02d2d81cb48d7bb16aedfdac08d2dd66",
         "src/core/utility-node.ts": "54dbf9050fc125aab59a1b44cea9d910edcd7c8d2d1c32fa5abdaa1a50b9b9fb",
         "src/core/utility-path.ts": "ff78ab43c878d7d6801a27fa424d826fbe34c67f8e7197e6f6de3a321eafedbf",
-        "src/core/utility-tree.ts": "a1b0317053acdfb519b285ccaa776744e86448ce6091e7a43c3127b0c3043b7b",
+        "src/core/utility-tree.ts": "04dd8e6da7c432dabe832af0b4986b65775baee2b4ff0155951df846aa76cc0a",
         "src/http/config-error.ts": "4c1c031ff5e6149126eff1d3047b1338d6d3db7ab5fc2fdce55dd66d5865eb87",
         "src/http/contract.ts": "7711e992935681154e4190c7171a711061091dc413cb5ef27d4feb9004160723",
         "src/http/create-utils.ts": "8051c5dacc25dd80b720ab4722e32ac19a97532aff52f43ebc61ebd2701970b2",
@@ -580,17 +581,13 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "f65f8d65e8641df5b2d4adb8e3e02c639f51aae4",
+      "head": "c6f58299ffe7ef08b64ad387a75048613112c5cf",
       "outcome": "no-change",
-      "reason": "Only repository tooling changed.",
-      "evidence": [
-        "skills/effect-api-query/SKILL.md",
-        "scripts",
-        "tests/tooling"
-      ]
+      "reason": "The merged code behaves the same; the skill gives no advice about it.",
+      "evidence": ["skills/effect-api-query/SKILL.md", "src", "examples"]
     },
     "planning:_artifacts": {
-      "fingerprint": "d3a59a2f72178c5e2f3ba8f0936bd75cd86f9a69a7f19742fcc42f5170788283",
+      "fingerprint": "7cd4dbd4962a9b5804c993cd0a0a0ce726d27a1967ee06025ec9f299083479b2",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -799,6 +796,7 @@
         "examples/shared/ui/create-user-form.tsx": "e235c712d78b3216f68fe4b5d3526fa2eef2599947c463f0314e0095f7f47a95",
         "examples/shared/ui/diagnostic-controls.tsx": "b6acd41a5e6f29d5db8aa4bf5a85c6b785be7007c547252e6d9e687f306127f3",
         "examples/shared/ui/effect-error-details.tsx": "3ccc58f39f3478b6234a1c8de9c81e28c8079fd713a9782bc0f472d380e4f2a8",
+        "examples/shared/ui/live-state.tsx": "16fb1cb4f5faf4f1837ce7468119b545cebd1136ccca60ecdd6cfad639b4491c",
         "examples/shared/ui/paged-user-delete-button.tsx": "6a8bf60f6749febb2c9591f86214ec1a8c873e52c22ff5d8f6dc4817e5a1c8c1",
         "examples/shared/ui/stream-history.tsx": "2f8be90d8c7299e5d25b98816c163302aaaa7fce9781cb98747074d7d405677f",
         "examples/shared/ui/user-pages.tsx": "8f8323fcd6016041c818ab2e29f46147f02140e080925b4149d315e20f78dee8",
@@ -820,7 +818,7 @@
         "examples/tanstack-start/src/routes/diagnostics.tsx": "91eebaf10255ec14700dda44de35822edf42c6d6a3ce52912f37b0219efd8def",
         "examples/tanstack-start/src/routes/failure.tsx": "862a29000a5b7b09db942f9a9cf05545d6cc9aa0aa26a8e404510277a24f9948",
         "examples/tanstack-start/src/routes/http.tsx": "86cfc639c6082cece43709a18b364e00c2afccb08c7d28209d6f48f9701522b7",
-        "examples/tanstack-start/src/routes/index.tsx": "70bfc4f05bc6f1fd0beadee04a5921cbec510903e679da5bf34d71068c6704b6",
+        "examples/tanstack-start/src/routes/index.tsx": "fdc0f961eed02c573c12162a1d5c87f1c9716de0277feab2040dcf463de38c3d",
         "examples/tanstack-start/src/routes/rpc.ts": "8ab6854c6e9c7300f6b6d96dfd39d3fe2c1f2fa0bbd8a47a379252f880d5da9e",
         "examples/tanstack-start/src/routes/workflows.tsx": "ac866ebfb4acda902625600beef9b329919628af8ee99f2662e55078d32432f3",
         "examples/tanstack-start/src/vite-env.d.ts": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5",
@@ -837,7 +835,7 @@
         "examples/vite-react/src/components/sections/diagnostics-section.tsx": "777187bde3813cb6479dff31223221b34508c5bb267871b2231dd0f9be0511ed",
         "examples/vite-react/src/components/sections/http-section.tsx": "364501fb8090d6dc8f4679917f2cd16c83dfb8bed022d2be3ec7550397fce2af",
         "examples/vite-react/src/components/sections/mutations-section.tsx": "fad76c2409bbaf910e5c7770590dbf99739d8d42283e527fe31abbf36b4a2b1a",
-        "examples/vite-react/src/components/sections/queries-section.tsx": "e750133976c8fc3bd5cbe0f567f9b9e014f2ff305b9ddb72ded01e0c11d18164",
+        "examples/vite-react/src/components/sections/queries-section.tsx": "fe2cb8b9bf51fed7018833d21cb9d45aae1c924faa39bc960752235df83039ff",
         "examples/vite-react/src/components/users/user-list.tsx": "760ba61cca5b6878027d2735560a182a0a82856da9fcd9d6bed4b8f837283c5e",
         "examples/vite-react/src/lib/application.ts": "d543767765a0645d4504dbab3efe84651c36271ab8aed0be7bdcd8fc330e8f1f",
         "examples/vite-react/src/lib/owner-cache.ts": "f39177b1a93d719ede9311063301aaed7d8c4a6d426772dae545ea2b591ff65d",
@@ -892,7 +890,7 @@
         "src/advanced.ts": "8519b03dbfce386e6a595420a483971f6ab844db5f7d6dfdbd9b9d4d95c9393a",
         "src/core/attempt.ts": "a4cd6edd27f192644d26b7325b68b7b3a538d8dee13d2dc2b38f1668f2e1a3a8",
         "src/core/branch-filter.ts": "94a71d61ebc51c0633003a86a607e0a16617e37694e9eefd526008ec4ad8717b",
-        "src/core/cached-data-codec.ts": "3dec657e13bc4b2a3ffe9dc3fa31f6ba8f7dc59a202010adde8b6438c7004bcb",
+        "src/core/cached-data-codec.ts": "760ad6c4222a4e5e555da0e4e19c3bfed1c745b37ed0ad7fa2efb8348266aeae",
         "src/core/canonical-key.ts": "c4ed73f0c513d76bd0bedda55ba17d38e4637948fceb731019cfb9742486e365",
         "src/core/client-source.ts": "7fb6e496a1d22cddde143f6fe772ba20b545e4aec0aa71f0e75ce4f807ae6317",
         "src/core/configure-utils.ts": "949282eb94a1dc93cd56bb9e214b039b902c68cb644c4a7c2ae42fa6f4f1a805",
@@ -933,7 +931,7 @@
         "src/core/types.ts": "2958aa053b72263d31204dcdf37d7ccf02d2d81cb48d7bb16aedfdac08d2dd66",
         "src/core/utility-node.ts": "54dbf9050fc125aab59a1b44cea9d910edcd7c8d2d1c32fa5abdaa1a50b9b9fb",
         "src/core/utility-path.ts": "ff78ab43c878d7d6801a27fa424d826fbe34c67f8e7197e6f6de3a321eafedbf",
-        "src/core/utility-tree.ts": "a1b0317053acdfb519b285ccaa776744e86448ce6091e7a43c3127b0c3043b7b",
+        "src/core/utility-tree.ts": "04dd8e6da7c432dabe832af0b4986b65775baee2b4ff0155951df846aa76cc0a",
         "src/http/config-error.ts": "4c1c031ff5e6149126eff1d3047b1338d6d3db7ab5fc2fdce55dd66d5865eb87",
         "src/http/contract.ts": "7711e992935681154e4190c7171a711061091dc413cb5ef27d4feb9004160723",
         "src/http/create-utils.ts": "8051c5dacc25dd80b720ab4722e32ac19a97532aff52f43ebc61ebd2701970b2",
@@ -1170,14 +1168,10 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "f65f8d65e8641df5b2d4adb8e3e02c639f51aae4",
+      "head": "c6f58299ffe7ef08b64ad387a75048613112c5cf",
       "outcome": "no-change",
-      "reason": "Only repository tooling changed.",
-      "evidence": [
-        "skills/effect-api-query/SKILL.md",
-        "scripts",
-        "tests/tooling"
-      ]
+      "reason": "The merged code behaves the same; the skill gives no advice about it.",
+      "evidence": ["skills/effect-api-query/SKILL.md", "src", "examples"]
     },
     "source:vite.config.ts": {
       "fingerprint": "fa8a1f23f00d9bee5445e86740a0a8df8dded7da09463906910a97921bac8992",
