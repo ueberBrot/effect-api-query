@@ -10,11 +10,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
-import { parseEnv } from "node:util";
 
 import { checkChangesets } from "./check-changesets.mts";
 import { capture, run as runCommand } from "./lib/exec.mts";
-import { withVersioningCheckout } from "./lib/versioning-checkout.mts";
+import { openVersioningCheckout } from "./lib/versioning-checkout.mts";
 
 const hasVersion = (value: unknown): value is { readonly version: string } =>
   value !== null &&
@@ -60,203 +59,180 @@ const isReviewItem = (item: unknown): item is ReviewItem =>
   "problems" in item &&
   Array.isArray(item.problems);
 
-const changelogEnvironment = (source: string, env: NodeJS.ProcessEnv) => {
-  let content: string;
+const { base, options, digestGeneratedPatch } = openVersioningCheckout();
+const git = (...args: string[]) => capture("git", args, options);
 
-  try {
-    content = readFileSync(nodePath.join(source, ".env"), "utf-8");
-  } catch {
-    return env;
-  }
-
-  const file = parseEnv(content);
-  const merged = { ...env };
-
-  for (const name of [
-    "GITHUB_GRAPHQL_URL",
-    "GITHUB_REPOSITORY",
-    "GITHUB_SERVER_URL",
-    "GITHUB_TOKEN",
-  ]) {
-    if (merged[name] === undefined || merged[name] === "") {
-      merged[name] = file[name];
-    }
-  }
-
-  return merged;
+const run = (args: readonly string[]) => {
+  runCommand("vp", args, options);
 };
 
-await withVersioningCheckout(async (checkout) => {
-  const { base, options, source, digestGeneratedPatch } = checkout;
-  const git = (...args: string[]) => capture("git", args, options);
+const read = (path: string) =>
+  readFileSync(nodePath.resolve(options.cwd, path), "utf-8");
 
-  const run = (args: readonly string[]) => {
-    runCommand("vp", args, options);
-  };
+await checkChangesets(options.cwd);
 
-  const read = (path: string) =>
-    readFileSync(nodePath.resolve(options.cwd, path), "utf-8");
+run(["exec", "intent", "maintainer", "check"]);
 
-  await checkChangesets(options.cwd);
-  run(["exec", "intent", "maintainer", "check"]);
-  const { version: previousVersion, ...previousMetadata } = manifest(read);
-  const previousChangelog = read("CHANGELOG.md");
+const { version: previousVersion, ...previousMetadata } = manifest(read);
+const previousChangelog = read("CHANGELOG.md");
 
-  const checkGitState = () => {
-    ok(git("rev-parse", "HEAD").trim() === base, "Versioning changed HEAD.");
-    ok(
-      !git("diff", "--cached", "--name-only").trim(),
-      "Versioning changed the Git index."
-    );
-    ok(
-      !/^ mode change /mu.test(git("diff", "--summary", base)),
-      "Versioning changed file modes."
-    );
+const checkGitState = () => {
+  ok(git("rev-parse", "HEAD").trim() === base, "Versioning changed HEAD.");
+  ok(
+    !git("diff", "--cached", "--name-only").trim(),
+    "Versioning changed the Git index."
+  );
+  ok(
+    !/^ mode change /mu.test(git("diff", "--summary", base)),
+    "Versioning changed file modes."
+  );
 
-    const untracked = git("ls-files", "--others", "--exclude-standard", "-z")
-      .split("\0")
-      .filter(Boolean);
-
-    ok(
-      untracked.length === 0,
-      `Versioning created unexpected untracked files: ${untracked.join(", ")}.`
-    );
-  };
-
-  runCommand("vp", ["exec", "changeset", "version"], {
-    ...options,
-    env: changelogEnvironment(source, options.env),
-  });
-  run(["fmt"]);
-  checkGitState();
-  const patchDigest = await digestGeneratedPatch();
-
-  const changes = git("diff", "--no-renames", "--name-status", "-z", base)
+  const untracked = git("ls-files", "--others", "--exclude-standard", "-z")
     .split("\0")
     .filter(Boolean);
 
-  const generated = new Set<string>();
+  ok(
+    untracked.length === 0,
+    `Versioning created unexpected untracked files: ${untracked.join(", ")}.`
+  );
+};
 
-  for (let index = 0; index < changes.length; index += 2) {
-    const status = changes[index];
-    const path = changes[index + 1] ?? "";
-    ok(
-      (status === "M" && ["package.json", "CHANGELOG.md"].includes(path)) ||
-        (status === "D" &&
-          /^\.changeset\/[^/]+\.md$/u.test(path) &&
-          path !== ".changeset/README.md"),
-      `Unexpected versioning change: ${status} ${path}`
-    );
-    generated.add(path);
-  }
+run(["exec", "changeset", "version"]);
 
-  if (generated.size > 0) {
-    const { version, ...metadata } = manifest(read);
-    deepStrictEqual(
-      metadata,
-      previousMetadata,
-      "Only the root package version may change during release generation."
-    );
-    ok(
-      version !== previousVersion &&
-        /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/u.test(version),
-      "Expected a generated package version."
-    );
-    ok(
-      generated.has("package.json") && generated.has("CHANGELOG.md"),
-      "Expected both a version bump and a generated changelog."
-    );
-    const changelog = read("CHANGELOG.md");
-    const titleEnd = previousChangelog.indexOf("\n");
-    ok(
-      titleEnd !== -1 &&
-        changelog.startsWith(previousChangelog.slice(0, titleEnd)) &&
-        changelog.endsWith(previousChangelog.slice(titleEnd)) &&
-        changelog.includes(`\n## ${version}\n`),
-      "Release generation must preserve existing changelog entries."
-    );
+run(["fmt"]);
 
-    const directory = mkdtempSync(
-      nodePath.join(tmpdir(), "release-intent-review-")
-    );
+checkGitState();
+
+const patchDigest = await digestGeneratedPatch();
+
+const changes = git("diff", "--no-renames", "--name-status", "-z", base)
+  .split("\0")
+  .filter(Boolean);
+
+const generated = new Set<string>();
+
+for (let index = 0; index < changes.length; index += 2) {
+  const status = changes[index];
+  const path = changes[index + 1] ?? "";
+  ok(
+    (status === "M" && ["package.json", "CHANGELOG.md"].includes(path)) ||
+      (status === "D" &&
+        /^\.changeset\/[^/]+\.md$/u.test(path) &&
+        path !== ".changeset/README.md"),
+    `Unexpected versioning change: ${status} ${path}`
+  );
+  generated.add(path);
+}
+
+if (generated.size > 0) {
+  const { version, ...metadata } = manifest(read);
+  deepStrictEqual(
+    metadata,
+    previousMetadata,
+    "Only the root package version may change during release generation."
+  );
+  ok(
+    version !== previousVersion &&
+      /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/u.test(version),
+    "Expected a generated package version."
+  );
+  ok(
+    generated.has("package.json") && generated.has("CHANGELOG.md"),
+    "Expected both a version bump and a generated changelog."
+  );
+  const changelog = read("CHANGELOG.md");
+  const titleEnd = previousChangelog.indexOf("\n");
+  ok(
+    titleEnd !== -1 &&
+      changelog.startsWith(previousChangelog.slice(0, titleEnd)) &&
+      changelog.endsWith(previousChangelog.slice(titleEnd)) &&
+      changelog.includes(`\n## ${version}\n`),
+    "Release generation must preserve existing changelog entries."
+  );
+
+  const directory = mkdtempSync(
+    nodePath.join(tmpdir(), "release-intent-review-")
+  );
+
+  try {
+    const reportPath = nodePath.join(directory, "review.json");
+    const output = openSync(reportPath, "wx");
 
     try {
-      const reportPath = nodePath.join(directory, "review.json");
-      const output = openSync(reportPath, "wx");
+      execFileSync(
+        "vp",
+        ["exec", "intent", "maintainer", "review", "--base", base, "--json"],
+        {
+          ...options,
+          stdio: ["ignore", output, "inherit"],
+        }
+      );
+    } finally {
+      closeSync(output);
+    }
 
-      try {
-        execFileSync(
-          "vp",
-          ["exec", "intent", "maintainer", "review", "--base", base, "--json"],
-          {
-            ...options,
-            stdio: ["ignore", output, "inherit"],
-          }
-        );
-      } finally {
-        closeSync(output);
-      }
+    const input: unknown = JSON.parse(read(reportPath));
 
-      const input: unknown = JSON.parse(read(reportPath));
+    ok(isReviewReport(input), "Expected an Intent review report.");
 
-      ok(isReviewReport(input), "Expected an Intent review report.");
-
-      const report = {
-        ...input,
-        items: input.items.map((item) => {
-          ok(isReviewItem(item), "Expected a native Intent review item.");
-
-          return {
-            ...item,
-            changedFiles: item.changedFiles.map(String),
-            problemCount: item.problems.length,
-          };
-        }),
-      };
-
-      const reviewed = report.items.map((item) => {
-        ok(
-          item.problemCount === 0 &&
-            item.changedFiles.length > 0 &&
-            item.changedFiles.every((path) => generated.has(path)),
-          `Release generation cannot review unrelated work: ${item.id}`
-        );
-        ok(
-          (item.kind === "source" && generated.has(item.path)) ||
-            (["skill", "planning"].includes(item.kind) &&
-              item.changedFiles.every((path) => path === "package.json")),
-          `Unexpected release review item: ${item.id}`
-        );
+    const report = {
+      ...input,
+      items: input.items.map((item) => {
+        ok(isReviewItem(item), "Expected a native Intent review item.");
 
         return {
           ...item,
-          outcome: "no-change",
-          reason:
-            item.kind === "source"
-              ? "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged."
-              : "Only the package version changed. Shipped guidance and all three planning records retain their reviewed tasks, source mappings, and behavior.",
-          evidence: [
-            `Before versioning: intent maintainer check passed at ${base}.`,
-            `changeset version and vp fmt generated ${previousVersion} -> ${version}.`,
-            "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
-            `Scoped generated changes: ${item.changedFiles.join(", ")}.`,
-          ],
+          changedFiles: item.changedFiles.map(String),
+          problemCount: item.problems.length,
         };
-      });
+      }),
+    };
 
-      writeFileSync(reportPath, JSON.stringify({ ...report, items: reviewed }));
-      run(["exec", "intent", "maintainer", "review", "--record", reportPath]);
-      run(["fmt", ".intent/review-state.json"]);
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
+    const reviewed = report.items.map((item) => {
+      ok(
+        item.problemCount === 0 &&
+          item.changedFiles.length > 0 &&
+          item.changedFiles.every((path) => generated.has(path)),
+        `Release generation cannot review unrelated work: ${item.id}`
+      );
+      ok(
+        (item.kind === "source" && generated.has(item.path)) ||
+          (["skill", "planning"].includes(item.kind) &&
+            item.changedFiles.every((path) => path === "package.json")),
+        `Unexpected release review item: ${item.id}`
+      );
+
+      return {
+        ...item,
+        outcome: "no-change",
+        reason:
+          item.kind === "source"
+            ? "Changesets generated this release changelog or consumed its release notes; the reviewed implementation and consumer guidance are unchanged."
+            : "Only the package version changed. Shipped guidance and all three planning records retain their reviewed tasks, source mappings, and behavior.",
+        evidence: [
+          `Before versioning: intent maintainer check passed at ${base}.`,
+          `changeset version and vp fmt generated ${previousVersion} -> ${version}.`,
+          "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+          `Scoped generated changes: ${item.changedFiles.join(", ")}.`,
+        ],
+      };
+    });
+
+    writeFileSync(reportPath, JSON.stringify({ ...report, items: reviewed }));
+    run(["exec", "intent", "maintainer", "review", "--record", reportPath]);
+    run(["fmt", ".intent/review-state.json"]);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
+}
 
-  run(["exec", "intent", "maintainer", "check", "--base", base]);
-  run(["exec", "intent", "maintainer", "check"]);
-  checkGitState();
-  ok(
-    (await digestGeneratedPatch()) === patchDigest,
-    "The generated release changed during Intent review."
-  );
-});
+run(["exec", "intent", "maintainer", "check", "--base", base]);
+
+run(["exec", "intent", "maintainer", "check"]);
+
+checkGitState();
+
+ok(
+  (await digestGeneratedPatch()) === patchDigest,
+  "The generated release changed during Intent review."
+);

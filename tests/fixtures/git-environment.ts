@@ -4,15 +4,16 @@ import {
   cpSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { text } from "node:stream/consumers";
-
-import { linkNodeModules } from "../../scripts/lib/link-node-modules.mts";
 
 const repositoryVariables = new Set(
   execFileSync("git", ["rev-parse", "--local-env-vars"], {
@@ -51,6 +52,21 @@ export const attempt = async (
   ]);
 
   return { status: child.exitCode, stdout, stderr };
+};
+
+const linkNodeModules = (sourceDir: string, targetDir: string) => {
+  mkdirSync(targetDir);
+
+  for (const entry of readdirSync(sourceDir)) {
+    const sourceEntry = nodePath.join(sourceDir, entry);
+
+    const type =
+      statSync(sourceEntry, { throwIfNoEntry: false })?.isDirectory() === true
+        ? "junction"
+        : "file";
+
+    symlinkSync(sourceEntry, nodePath.join(targetDir, entry), type);
+  }
 };
 
 const write = (cwd: string, file: string, content: string) => {

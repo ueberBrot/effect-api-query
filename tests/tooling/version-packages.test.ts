@@ -1,10 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 
@@ -21,7 +15,7 @@ import {
   makeGitSandbox,
 } from "../fixtures/git-environment";
 
-const fixtureEnv = fixtureGitEnvironment();
+const fixtureEnv = { ...fixtureGitEnvironment(), GITHUB_ACTIONS: "true" };
 
 const {
   fixture,
@@ -67,7 +61,7 @@ const withCommand = async (
 
   return {
     ...fixtureEnv,
-    PATH: `${bin}${nodePath.delimiter}${fixtureEnv["PATH"] ?? ""}`,
+    PATH: `${bin}${nodePath.delimiter}${process.env["PATH"] ?? ""}`,
     FIXTURE_COMMAND: executable.trim(),
   };
 };
@@ -103,7 +97,6 @@ describe.concurrent("Changesets Intent review integration", () => {
       "scripts/version-packages.mts",
       "scripts/check-changesets.mts",
       "scripts/lib/exec.mts",
-      "scripts/lib/link-node-modules.mts",
       "scripts/lib/versioning-checkout.mts",
     ]);
     await addSkill("release-fixture", "package.json", "src/*.ts");
@@ -185,39 +178,14 @@ describe.concurrent("Changesets Intent review integration", () => {
     30_000
   );
 
-  it("ignores inherited Git variables and checkout hooks but passes the .env settings to the changelog generator", async () => {
+  it("ignores inherited Git variables", async () => {
     await withCheckout(async (cwd) => {
-      const marker = nodePath.join(cwd, ".git", "checkout-hook-ran");
-      const hooks = nodePath.join(cwd, ".git", "hooks");
-      mkdirSync(hooks, { recursive: true });
-      writeFileSync(
-        nodePath.join(hooks, "post-checkout"),
-        '#!/bin/sh\nprintf "%s\\n" ran > "$FIXTURE_HOOK_MARKER"\n',
-        { mode: 0o755 }
-      );
-      await git(cwd, "config", "core.hooksPath", hooks);
-      write(cwd, ".git/info/exclude", ".env\n");
-      write(cwd, ".env", "GITHUB_SERVER_URL=https://fixture.invalid\n");
-
-      const env = await withCommand(
-        cwd,
-        "vp",
-        `
-if [ "$1 $2 $3" = "exec changeset version" ]; then
-  test "$GITHUB_SERVER_URL" = https://fixture.invalid || exit 23
-fi
-exec "$FIXTURE_COMMAND" "$@"
-`
-      );
-
       const result = await version(cwd, {
-        ...env,
+        ...fixtureEnv,
         GIT_DIR: nodePath.join(fixture, ".git"),
         GIT_WORK_TREE: fixture,
         GIT_INDEX_FILE: nodePath.join(fixture, ".git/index"),
         GIT_LITERAL_PATHSPECS: "1",
-        FIXTURE_HOOK_MARKER: marker,
-        GITHUB_SERVER_URL: "",
       });
 
       expect(result.status).toBe(0);
@@ -225,7 +193,6 @@ exec "$FIXTURE_COMMAND" "$@"
         version: "0.2.0",
       });
       await expect(git(fixture, "status", "--porcelain")).resolves.toBe("");
-      expect(existsSync(marker)).toBe(false);
     });
   }, 30_000);
 
@@ -270,89 +237,20 @@ exec "$FIXTURE_COMMAND" "$@"
       const result = await version(cwd, env);
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("git diff failed (exit 23)");
-      await expect(git(cwd, "status", "--porcelain")).resolves.toBe("");
     });
   }, 30_000);
 
-  it("retries after validation fails following a recorded Intent review", async () => {
+  it("refuses to run outside GitHub Actions and keeps an ignored draft", async () => {
     await withCheckout(async (cwd) => {
-      const worktrees = await git(cwd, "worktree", "list", "--porcelain");
+      const draft = '---\n"release-fixture": major\n---\n\nA draft.\n';
+      write(cwd, ".git/info/exclude", ".changeset/draft.md\n");
+      write(cwd, ".changeset/draft.md", draft);
 
-      const env = await withCommand(
-        cwd,
-        "vp",
-        `
-if [ "$1 $2 $3 $4 $5" = "exec intent maintainer check --base" ]; then
-  printf '%s\\n' 'Fixture validation failed after review.' >&2
-  exit 23
-fi
-exec "$FIXTURE_COMMAND" "$@"
-`
-      );
-
-      const result = await version(cwd, env);
+      const result = await version(cwd, { ...fixtureEnv, GITHUB_ACTIONS: "" });
       expect(result.status).toBe(1);
-      expect(result.stderr).toContain(
-        "Fixture validation failed after review."
-      );
+      expect(result.stderr).toContain("only in the release workflow");
+      expect(read(cwd, ".changeset/draft.md")).toBe(draft);
       await expect(git(cwd, "status", "--porcelain")).resolves.toBe("");
-      await expect(git(cwd, "worktree", "list", "--porcelain")).resolves.toBe(
-        worktrees
-      );
-
-      await run(cwd, "vp", ["run", "version-packages"]);
-      await expect(intent(cwd, "check")).resolves.toContain(
-        "0 pending review item(s)"
-      );
-    });
-  }, 30_000);
-
-  it("restores generated paths after patch transfer fails", async () => {
-    await withCheckout(async (cwd) => {
-      const env = await withCommand(
-        cwd,
-        "git",
-        `
-if [ "$1" = apply ] && [ "$2" = --whitespace=nowarn ]; then
-  "$FIXTURE_COMMAND" "$@" || exit "$?"
-  exit 23
-fi
-exec "$FIXTURE_COMMAND" "$@"
-`
-      );
-
-      const result = await version(cwd, env);
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain("git apply --whitespace=nowarn");
-      await expect(git(cwd, "status", "--porcelain")).resolves.toBe("");
-    });
-  }, 30_000);
-
-  it("preserves a caller edit during failed patch transfer", async () => {
-    await withCheckout(async (cwd) => {
-      const env = await withCommand(
-        cwd,
-        "git",
-        `
-if [ "$1" = apply ] && [ "$2" = --whitespace=nowarn ]; then
-  "$FIXTURE_COMMAND" "$@" || exit "$?"
-  printf '%s\\n' 'Caller edited the changelog.' >> CHANGELOG.md
-  printf '%s\\n' 'Caller restored the release note.' > .changeset/release-fixture.md
-  exit 23
-fi
-exec "$FIXTURE_COMMAND" "$@"
-`
-      );
-
-      const result = await version(cwd, env);
-      expect(result.status).toBe(1);
-      expect(result.stderr).toContain("Git could not restore the checkout");
-      await expect(git(cwd, "status", "--porcelain")).resolves.toBe(
-        " M .changeset/release-fixture.md\n M CHANGELOG.md\n"
-      );
-      expect(read(cwd, "CHANGELOG.md")).toContain(
-        "Caller edited the changelog."
-      );
     });
   }, 30_000);
 
@@ -404,7 +302,6 @@ export default {
         const result = await version(cwd);
         expect(result.status).not.toBe(0);
         expect(read(cwd, ".intent/review-state.json")).toBe(before);
-        await expect(git(cwd, "status", "--porcelain")).resolves.toBe("");
         expect(result.stderr).toContain(refusal);
       });
     },

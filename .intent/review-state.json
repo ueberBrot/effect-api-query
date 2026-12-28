@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "48826d631e926b8a314ae7106337fec4216ff4fb992e0369b45c2e5c61413774",
+      "fingerprint": "a792f5e4caf96b9a6fc6f4dfc73edfa251fd593c02e12abfa33e35dd49838283",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -273,9 +273,9 @@
         "scripts/check-workflow.mts": "0ba1231b23e6d040fa3908da3ac5638506dbf12dfc758ba71d9e04cf6eae82ba",
         "scripts/compiler.mts": "a2606c51899965ba573f9ee1efeb07d1a4bb09dbf81d8565c3a4dd1df6329190",
         "scripts/lib/exec.mts": "04f58623f94fdc1dbd01279a908261e25eb3e51b763523eeef04dc38ef5facb0",
-        "scripts/lib/link-node-modules.mts": "9e8e2991f2a0eb7c437d564b46d71b00cd15eb3943eb73d5edf529c5a25f5ce0",
+        "scripts/lib/link-node-modules.mts": null,
         "scripts/lib/packed-consumer.mts": "b580c8fdf440bf9f5db65a2fc352725e261f79dc015f59dd023ab3e3bf0c0962",
-        "scripts/lib/versioning-checkout.mts": "c4a322fa46775ccc457f58178713c11e2c8b926dba26dfe632944fb9fc495228",
+        "scripts/lib/versioning-checkout.mts": "0bc3e4e4e5ed839cfde32785a18811fc66d98dc4d1ca59f306beb7667f6a16e7",
         "scripts/measure-bundles.mts": "0a1ae67c4cd75f10fdeae6b9d889e541332066c34aed775689574d3b43c11743",
         "scripts/measure-construction.mts": "b5903aff4047c8b12e8d187c829408b7bd096cab8c989540794a9da1a183fe91",
         "scripts/measure-streams.mts": "7389c1ce7ee56d714432aacf399eedc4230b5807f61015aef587718736c9ebc8",
@@ -285,7 +285,7 @@
         "scripts/performance/common.mts": "cea3049153b4270ebeda543f3d5f6c0de3b73b63ec5e2243cc75a4e9ceb0e4f1",
         "scripts/resolve-docs-release.mts": "1679adbcc6a754456991a4e8e1a36917847417e0943f5609a39c0654bc2a5abe",
         "scripts/verify-docs-version.mts": "6a0823f8116cb25da2e0044f8149421f2ca80bbc3ed539d8eba1d3bb8cbad75a",
-        "scripts/version-packages.mts": "d57691d14e410e882cbf39dba39e7fe1d00e8a36f51542da023b020156c21b45",
+        "scripts/version-packages.mts": "0303aa0fc40664ca0ceb42c7b617373f2ad5b1c11f137a0ff4a3d64240aca359",
         "skills/effect-api-query/SKILL.md": "3ddecdaaec4d4c6c8a23f86db9ce74ec0c95cc9c47d290cee7e5dd1fbf66f684",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
         "skills/effect-api-query/references/cache-workflows.md": "a78bcf751c53ef8794f9f2559809f66f9bca34ce37baff906d476e0b21e76144",
@@ -407,7 +407,7 @@
         "tests/fixtures/docs-websocket-use.ts": "1c0778c113eeaf4a451c14814533f4e00077287ba76befb535ccd05b39b0fc2c",
         "tests/fixtures/effect-rpc.ts": "cbf586259ec4b0f7fe66800f780b020735605012a982d39ef24e8c80d3dac7e9",
         "tests/fixtures/fake-clients.ts": "2df8a29d065a471983a1682d95c0f3d3d7660adb74929d29522201a41e057dd1",
-        "tests/fixtures/git-environment.ts": "822b3ce93104c2f2f367fb691264161968e0377c7690b7f246945984d471e670",
+        "tests/fixtures/git-environment.ts": "7c46e0aeb0f95e3a4442bf48d24fb4c84266a22c093f1772b5733ee520d95dd0",
         "tests/fixtures/http-authorization.ts": "5a405972b231be8fcff4f0b1270b9d5151990fd754bcba4ae3aa798ddc389b86",
         "tests/fixtures/http-client.ts": "d0b42a04470e1211a2c233d002c8fef0da26cbb69db4cba8f8e8d53216b41941",
         "tests/fixtures/http-error-translation.ts": "a947e3b9de7f9e41360b6596f370feb4f7eea8da91184ccc479bdc1471796658",
@@ -475,7 +475,7 @@
         "tests/tooling/public-exports.test.ts": "c8b5ee4ab56114ae533c7c7ea16738848a8cf83eedcf63fdaefc605ce4a5bd67",
         "tests/tooling/react-pack-isolation.test.ts": "6abcbf8cf27a50a6dccccf8d89f0abfa7b9467e975b78123ffedcf34bb3ef09d",
         "tests/tooling/skills-maintenance.test.ts": "b77d5478067c05b2cd581a24f1e88e7b144faddeb4ec64e5ff38ca74ad62e1ea",
-        "tests/tooling/version-packages.test.ts": "656afaa0cd808bd588514f7b80bb8457544c497f45a94ac7dc5ad359450e2087",
+        "tests/tooling/version-packages.test.ts": "7e4119558ea94a6a9539364165a303945182f4193122926dd3ec4aa8f5dd646a",
         "tests/tooling/workflow-guards.test.ts": "b9069062d072580bfe2efce5baf732be652286e2460e759a22c70b82e4d46d86",
         "tests/types/application-policy-contract.ts": "0a8ac999b4c97cfe03c08795e4e628ecb5d0bc5c346fbb504a7907c5f6419fc5",
         "tests/types/contract-hydration-contract.ts": "ea6773955a47f1a9446c151d98a5947938db66485fe9355482672a5a77ba452d",
@@ -576,15 +576,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "c2fabdac8e4b1a69803dc55f8cea8d4f1639af3f",
+      "head": "c65cef12bdcd43bf6a3fcbb2dda37636dcc47b84",
       "outcome": "no-change",
-      "reason": "The documentation deployment only rebuilds published releases now. Consumers see the same published site and the same version metadata, so the shipped guidance stays correct.",
+      "reason": "Only the repository's release tooling changed. The generated version, changelog and package are identical.",
       "evidence": [
-        "Reviewed scripts/resolve-docs-release.mts, scripts/verify-docs-version.mts, .github/workflows/deploy-docs.yml and ADR 0030 against the skill and the planning records; none of them mentions the removed docs-ref input."
+        "Reviewed scripts/version-packages.mts and scripts/lib/versioning-checkout.mts against the skill and the planning records; none of them describes how a release is prepared. The old and the new script gave identical files for the current changesets."
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "13c07d641f134da020a2998410e2cb789310fc22fb9f3b92be5b3bdd02498a35",
+      "fingerprint": "5caa04581786060d324833af3cc68779b13288551ef36695a84d89b7aa9cfe00",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -857,9 +857,9 @@
         "scripts/check-workflow.mts": "0ba1231b23e6d040fa3908da3ac5638506dbf12dfc758ba71d9e04cf6eae82ba",
         "scripts/compiler.mts": "a2606c51899965ba573f9ee1efeb07d1a4bb09dbf81d8565c3a4dd1df6329190",
         "scripts/lib/exec.mts": "04f58623f94fdc1dbd01279a908261e25eb3e51b763523eeef04dc38ef5facb0",
-        "scripts/lib/link-node-modules.mts": "9e8e2991f2a0eb7c437d564b46d71b00cd15eb3943eb73d5edf529c5a25f5ce0",
+        "scripts/lib/link-node-modules.mts": null,
         "scripts/lib/packed-consumer.mts": "b580c8fdf440bf9f5db65a2fc352725e261f79dc015f59dd023ab3e3bf0c0962",
-        "scripts/lib/versioning-checkout.mts": "c4a322fa46775ccc457f58178713c11e2c8b926dba26dfe632944fb9fc495228",
+        "scripts/lib/versioning-checkout.mts": "0bc3e4e4e5ed839cfde32785a18811fc66d98dc4d1ca59f306beb7667f6a16e7",
         "scripts/measure-bundles.mts": "0a1ae67c4cd75f10fdeae6b9d889e541332066c34aed775689574d3b43c11743",
         "scripts/measure-construction.mts": "b5903aff4047c8b12e8d187c829408b7bd096cab8c989540794a9da1a183fe91",
         "scripts/measure-streams.mts": "7389c1ce7ee56d714432aacf399eedc4230b5807f61015aef587718736c9ebc8",
@@ -869,7 +869,7 @@
         "scripts/performance/common.mts": "cea3049153b4270ebeda543f3d5f6c0de3b73b63ec5e2243cc75a4e9ceb0e4f1",
         "scripts/resolve-docs-release.mts": "1679adbcc6a754456991a4e8e1a36917847417e0943f5609a39c0654bc2a5abe",
         "scripts/verify-docs-version.mts": "6a0823f8116cb25da2e0044f8149421f2ca80bbc3ed539d8eba1d3bb8cbad75a",
-        "scripts/version-packages.mts": "d57691d14e410e882cbf39dba39e7fe1d00e8a36f51542da023b020156c21b45",
+        "scripts/version-packages.mts": "0303aa0fc40664ca0ceb42c7b617373f2ad5b1c11f137a0ff4a3d64240aca359",
         "skills/effect-api-query/SKILL.md": "3ddecdaaec4d4c6c8a23f86db9ce74ec0c95cc9c47d290cee7e5dd1fbf66f684",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
         "skills/effect-api-query/references/cache-workflows.md": "a78bcf751c53ef8794f9f2559809f66f9bca34ce37baff906d476e0b21e76144",
@@ -991,7 +991,7 @@
         "tests/fixtures/docs-websocket-use.ts": "1c0778c113eeaf4a451c14814533f4e00077287ba76befb535ccd05b39b0fc2c",
         "tests/fixtures/effect-rpc.ts": "cbf586259ec4b0f7fe66800f780b020735605012a982d39ef24e8c80d3dac7e9",
         "tests/fixtures/fake-clients.ts": "2df8a29d065a471983a1682d95c0f3d3d7660adb74929d29522201a41e057dd1",
-        "tests/fixtures/git-environment.ts": "822b3ce93104c2f2f367fb691264161968e0377c7690b7f246945984d471e670",
+        "tests/fixtures/git-environment.ts": "7c46e0aeb0f95e3a4442bf48d24fb4c84266a22c093f1772b5733ee520d95dd0",
         "tests/fixtures/http-authorization.ts": "5a405972b231be8fcff4f0b1270b9d5151990fd754bcba4ae3aa798ddc389b86",
         "tests/fixtures/http-client.ts": "d0b42a04470e1211a2c233d002c8fef0da26cbb69db4cba8f8e8d53216b41941",
         "tests/fixtures/http-error-translation.ts": "a947e3b9de7f9e41360b6596f370feb4f7eea8da91184ccc479bdc1471796658",
@@ -1059,7 +1059,7 @@
         "tests/tooling/public-exports.test.ts": "c8b5ee4ab56114ae533c7c7ea16738848a8cf83eedcf63fdaefc605ce4a5bd67",
         "tests/tooling/react-pack-isolation.test.ts": "6abcbf8cf27a50a6dccccf8d89f0abfa7b9467e975b78123ffedcf34bb3ef09d",
         "tests/tooling/skills-maintenance.test.ts": "b77d5478067c05b2cd581a24f1e88e7b144faddeb4ec64e5ff38ca74ad62e1ea",
-        "tests/tooling/version-packages.test.ts": "656afaa0cd808bd588514f7b80bb8457544c497f45a94ac7dc5ad359450e2087",
+        "tests/tooling/version-packages.test.ts": "7e4119558ea94a6a9539364165a303945182f4193122926dd3ec4aa8f5dd646a",
         "tests/tooling/workflow-guards.test.ts": "b9069062d072580bfe2efce5baf732be652286e2460e759a22c70b82e4d46d86",
         "tests/types/application-policy-contract.ts": "0a8ac999b4c97cfe03c08795e4e628ecb5d0bc5c346fbb504a7907c5f6419fc5",
         "tests/types/contract-hydration-contract.ts": "ea6773955a47f1a9446c151d98a5947938db66485fe9355482672a5a77ba452d",
@@ -1160,11 +1160,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "c2fabdac8e4b1a69803dc55f8cea8d4f1639af3f",
+      "head": "c65cef12bdcd43bf6a3fcbb2dda37636dcc47b84",
       "outcome": "no-change",
-      "reason": "The documentation deployment only rebuilds published releases now. Consumers see the same published site and the same version metadata, so the shipped guidance stays correct.",
+      "reason": "Only the repository's release tooling changed. The generated version, changelog and package are identical.",
       "evidence": [
-        "Reviewed scripts/resolve-docs-release.mts, scripts/verify-docs-version.mts, .github/workflows/deploy-docs.yml and ADR 0030 against the skill and the planning records; none of them mentions the removed docs-ref input."
+        "Reviewed scripts/version-packages.mts and scripts/lib/versioning-checkout.mts against the skill and the planning records; none of them describes how a release is prepared. The old and the new script gave identical files for the current changesets."
       ]
     },
     "source:vite.config.ts": {
