@@ -71,7 +71,7 @@ These checks verify the recommended APIs and observable behavior. A fresh isolat
 
 ## Coverage and batch history
 
-The guidance covers the public API of package `0.12.0`. ADRs own decisions, `CHANGELOG.md` lists what each release changed, and Git, pull requests, and `.intent/review-state.json` hold the evidence for each batch. Add an entry here only for a decision that none of them records. Keep it to one line without test counts, CI links, or handoff notes.
+The guidance covers the public API of package `0.13.0`. ADRs own decisions, `CHANGELOG.md` lists what each release changed, and Git, pull requests, and `.intent/review-state.json` hold the evidence for each batch. Add an entry here only for a decision that none of them records. Keep it to one line without test counts, CI links, or handoff notes.
 
 - **No upgrade guidance:** The skill and the docs describe the current version. Migration steps belong in the changelog.
 - **Canonical pages:** Type Inference, Defaults and Policies, and Cache Keys and Filters own their topics. Other pages link to them.

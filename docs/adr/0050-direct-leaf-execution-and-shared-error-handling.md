@@ -1,6 +1,6 @@
 # Add direct leaf execution and shared error handling
 
-Status: Accepted. Partially amends [ADR 0002](0002-let-call-sites-choose-query-or-mutation.md) and extends [ADR 0005](0005-preserve-the-cause-in-one-error-wrapper.md). Extended by [ADR 0060](0060-let-factories-own-a-layer-built-client.md), [ADR 0062](0062-add-plain-error-and-snapshot-helpers.md), and [ADR 0079](0079-return-the-client-stream-from-streaming-leaves.md).
+Status: Accepted. Partially amends [ADR 0002](0002-let-call-sites-choose-query-or-mutation.md) and extends [ADR 0005](0005-preserve-the-cause-in-one-error-wrapper.md). Extended by [ADR 0060](0060-let-factories-own-a-layer-built-client.md) and [ADR 0062](0062-add-plain-error-and-snapshot-helpers.md). Later extended by `toStream` on streaming leaves, which returns the client's decoded Stream without a cache key; the caller runs it, so `dispose` neither waits for it nor stops it. The name is reserved in utility paths.
 
 ## Context
 

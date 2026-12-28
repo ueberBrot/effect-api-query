@@ -1,6 +1,6 @@
 # Preserve type signature variance and overload inference
 
-Status: Accepted. Extended by [ADR 0078](0078-report-setup-mistakes-against-the-form-used.md) for the factory overloads.
+Status: Accepted. Later extended for the factories: their last overload takes the union of both option types, so TypeScript names the real cause of a mistake. Nothing selects that overload, so it looks redundant, but do not remove it. Each factory keeps at least four overloads, because TypeScript 5.9 lists all of them when there are fewer.
 
 Three non-obvious TypeScript signatures in `src/core/` encode variance and inference trade-offs that simpler shapes break:
 
