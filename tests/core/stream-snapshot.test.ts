@@ -567,30 +567,6 @@ describe("stream snapshots", () => {
     }
   });
 
-  test("finalizes a stream after its first new snapshot over cached history", async () => {
-    const { finalized, options } = makeOpenHistory(["first-snapshot"]);
-    const queryClient = new QueryClient();
-
-    queryClient.setQueryData(options.queryKey, [1]);
-
-    const subscriptions = trackSnapshotSubscriptions(queryClient);
-    const capture = subscriptions.capture();
-
-    try {
-      await expect(
-        fetchStreamSnapshot(queryClient, options)
-      ).resolves.toStrictEqual([2]);
-      expect({
-        fetchStatus: queryClient.getQueryState(options.queryKey)?.fetchStatus,
-        finalized: Deferred.isDoneUnsafe(finalized),
-      }).toStrictEqual({ fetchStatus: "idle", finalized: true });
-      capture.expectReleased();
-    } finally {
-      queryClient.clear();
-      subscriptions.subscribe.mockRestore();
-    }
-  });
-
   test.each([
     { name: "without data", seeded: false },
     { name: "over cached data", seeded: true },

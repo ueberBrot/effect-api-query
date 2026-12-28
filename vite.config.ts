@@ -51,7 +51,6 @@ const sharedWorkerTests = [
   "tests/core/contract-reuse.test.ts",
   "tests/core/decoded-sharing.test.ts",
   "tests/core/hydration-snapshot.test.ts",
-  "tests/core/integrated-workflows.test.ts",
   "tests/core/interceptor.test.ts",
   "tests/core/layer-rebuild-conformance.test.ts",
   "tests/core/layer-setup.test.ts",

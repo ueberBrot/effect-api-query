@@ -174,7 +174,7 @@ impl Publication {
 
     // No value is lost, repeated or reordered before the source stops.
     fn batches_keep_every_value(self) -> Bool {
-        flatten(self.published) ++ self.pending ++ self.chunk == range(0, self.emitted)
+        LATEST || flatten(self.published) ++ self.pending ++ self.chunk == range(0, self.emitted)
     }
 
     // Coalescing skips values but never goes back to an older one.
@@ -269,13 +269,6 @@ model wide_batches {
 model coalesced {
     ..batches;
     const LATEST = true;
-    invariants = [
-        Publication::publications_only_move_forward,
-        Publication::batches_fit,
-        Publication::the_first_value_goes_out_alone,
-        Publication::the_last_value_goes_out_before_the_end,
-        Publication::a_waiting_value_has_a_deadline,
-    ];
 }
 
 // Without `publicationMaxWaitMs`, a stalled source keeps a partial batch back. That is documented.

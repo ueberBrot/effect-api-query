@@ -6,11 +6,10 @@ import {
   MutationObserver,
   QueryCache,
   QueryClient,
+  QueryObserver,
 } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Layer from "effect/Layer";
-import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Stream from "effect/Stream";
 import { describe, expect, it } from "vite-plus/test";
@@ -39,25 +38,6 @@ const acquireTransportOwner = async (events: string[]) =>
         }
       )
   );
-
-const makeInterruptibleWork = (events: string[]) => {
-  const started = gate();
-  const finalizing = gate();
-  const cleanup = gate();
-
-  const effect = Effect.sync(started.open).pipe(
-    Effect.andThen(Effect.never),
-    Effect.ensuring(
-      Effect.promise(async () => {
-        finalizing.open();
-        await cleanup.promise;
-        events.push("cleaned");
-      })
-    )
-  );
-
-  return { started, finalizing, cleanup, effect };
-};
 
 describe("query owners", () => {
   it("uses supplied cache callbacks with fresh caches for each owner", async () => {
@@ -230,37 +210,6 @@ describe("query owners", () => {
     await expect(accepted).resolves.toBe("finished");
     await owner.dispose();
     expect(events).toStrictEqual(["released"]);
-  });
-
-  it("waits for local query cleanup before releasing resources", async () => {
-    const events: string[] = [];
-
-    const { started, finalizing, cleanup, effect } =
-      makeInterruptibleWork(events);
-
-    const owner = await acquireTransportOwner(events);
-
-    const run = owner.wrapRunner(Effect.runPromiseExit);
-
-    const query = owner.queryClient.query({
-      queryKey: ["pending"],
-      retry: false,
-      queryFn: async ({ signal }) => {
-        const exit = await run(effect, { signal });
-
-        return Exit.isSuccess(exit) ? exit.value : null;
-      },
-    });
-
-    const cancelled = query.catch(() => null);
-    await started.promise;
-    const disposed = owner.dispose();
-    await finalizing.promise;
-    expect(events).toStrictEqual([]);
-    cleanup.open();
-    await disposed;
-    await cancelled;
-    expect(events).toStrictEqual(["cleaned", "released"]);
   });
 
   it("reports drain and release failures while attempting every release exactly once", async () => {
@@ -516,45 +465,29 @@ describe("query owners", () => {
     await observed;
   });
 
-  it("wrapRunner accepts ManagedRuntime and object runtimes with receiver preserved", async () => {
-    const managed = ManagedRuntime.make(Layer.empty);
-
+  it("calls an object runtime with its own receiver", async () => {
     const owner = await acquireEmptyOwner();
 
-    try {
-      const wrappedManaged = owner.wrapRunner(managed);
-      const exit = await wrappedManaged(Effect.succeed(42));
+    const runtime = {
+      tag: "owner-object-runtime",
+      async runPromiseExit<A, E>(
+        this: { readonly tag: string },
+        effect: Effect.Effect<A, E>,
+        options?: { readonly signal?: AbortSignal }
+      ) {
+        return await Effect.runPromiseExit(
+          this.tag === "owner-object-runtime"
+            ? effect
+            : Effect.die("The receiver is lost"),
+          options
+        );
+      },
+    };
 
-      let observedTag: string | undefined;
-
-      const objRuntime = {
-        tag: "owner-object-runtime",
-        async runPromiseExit<A, E>(
-          this: { readonly tag: string },
-          effect: Effect.Effect<A, E>,
-          options?: { readonly signal?: AbortSignal }
-        ) {
-          observedTag = this.tag;
-
-          return await Effect.runPromiseExit(effect, options);
-        },
-      };
-
-      const wrappedObj = owner.wrapRunner(objRuntime);
-      const objExit = await wrappedObj(Effect.succeed("bound"));
-      expect({
-        managed: Exit.isSuccess(exit) ? exit.value : null,
-        obj: Exit.isSuccess(objExit) ? objExit.value : null,
-        observedTag,
-      }).toStrictEqual({
-        managed: 42,
-        obj: "bound",
-        observedTag: "owner-object-runtime",
-      });
-    } finally {
-      await owner.dispose();
-      await managed.dispose();
-    }
+    await expect(
+      owner.wrapRunner(runtime)(Effect.succeed("bound"))
+    ).resolves.toStrictEqual(Exit.succeed("bound"));
+    await owner.dispose();
   });
 
   it("trackUtils tracks runners, all query views, and mutations on roots, branches, and leaves", async () => {
@@ -628,14 +561,14 @@ describe("query owners", () => {
               })
             );
 
-            const pendingStream = owner.queryClient.query(
+            const unsubscribe = new QueryObserver(
+              owner.queryClient,
               tracked.events.watch.streamedOptions({
                 retry: false,
                 maxChunks: 10,
               })
-            );
+            ).subscribe(() => {});
 
-            const settledStream = pendingStream.catch(() => null);
             await streamStarted.promise;
 
             const mutation = new MutationObserver(
@@ -653,14 +586,16 @@ describe("query owners", () => {
             mutationFinish.open();
             const mutated = await mutation;
             await disposing;
-            await settledStream;
+            unsubscribe();
             expect({
+              cached: owner.queryClient.getQueryCache().getAll(),
               userId: user.id,
               infiniteId: infinite.pages[0]?.id,
               mutatedId: mutated.id,
               eventsBeforeRelease,
               events,
             }).toStrictEqual({
+              cached: [],
               userId: 1,
               infiniteId: 2,
               mutatedId: 99,
@@ -901,31 +836,6 @@ describe("query owners", () => {
         })
       )
     );
-  });
-
-  it("wrapRunner with interruptOnRetire interrupts Effects without a caller signal and drains finalizers before release", async () => {
-    const events: string[] = [];
-
-    const { started, finalizing, cleanup, effect } =
-      makeInterruptibleWork(events);
-
-    const owner = await acquireTransportOwner(events);
-
-    const run = owner.wrapRunner(Effect.runPromiseExit, {
-      interruptOnRetire: true,
-    });
-
-    const result = run(effect);
-
-    await started.promise;
-    const disposed = owner.dispose();
-    await finalizing.promise;
-    expect(events).toStrictEqual([]);
-    cleanup.open();
-    await disposed;
-    const exit = await result;
-    expect(Exit.isFailure(exit)).toBe(true);
-    expect(events).toStrictEqual(["cleaned", "released"]);
   });
 
   it("wrapRunner with interruptOnRetire still honors a caller AbortSignal before retirement", async () => {

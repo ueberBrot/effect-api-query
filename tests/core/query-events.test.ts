@@ -1,3 +1,5 @@
+import { setImmediate } from "node:timers/promises";
+
 import { noop, QueryObserver } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -73,13 +75,13 @@ describe("owner event consumption", () => {
     await owner.dispose();
   });
 
-  it("retirement interrupts consumption and drains cleanup before release without contaminating replacement", async () => {
+  it("retirement interrupts consumption and drains cleanup before release", async () => {
     const entered = gate();
     const finalizing = gate();
     const cleanup = gate();
     const order: string[] = [];
 
-    const old = await acquireQueryOwner(
+    const owner = await acquireQueryOwner(
       async (setup) =>
         await setup.acquire(
           () => null,
@@ -88,10 +90,6 @@ describe("owner event consumption", () => {
           }
         )
     );
-
-    const next = await acquireEmptyOwner();
-
-    next.queryClient.setQueryData(["user"], "replacement");
 
     const source = Stream.fromEffect(
       Effect.sync(() => {
@@ -111,11 +109,10 @@ describe("owner event consumption", () => {
     const runtime = ManagedRuntime.make(Layer.empty);
 
     const result = runQueryEvents(
-      old,
+      owner,
       source,
       {
-        onEvent: () =>
-          queryEffects.setData(["user"], "old").pipe(Effect.asVoid),
+        onEvent: () => Effect.void,
         onExit: () =>
           Effect.sync(() => {
             order.push("exit");
@@ -125,19 +122,15 @@ describe("owner event consumption", () => {
     );
 
     await entered.promise;
-    const disposed = old.dispose();
+    const disposed = owner.dispose();
     await finalizing.promise;
+    await setImmediate();
     expect(order).toStrictEqual([]);
     cleanup.open();
     await disposed;
     const exit = await result;
     expect(Exit.isFailure(exit)).toBe(true);
     expect(order).toStrictEqual(["cleanup", "exit", "release"]);
-    expect({
-      old: old.queryClient.getQueryData(["user"]),
-      next: next.queryClient.getQueryData(["user"]),
-    }).toStrictEqual({ old: undefined, next: "replacement" });
-    await next.dispose();
     await runtime.dispose();
   });
 
@@ -148,13 +141,18 @@ describe("owner event consumption", () => {
 
     const exit = await runQueryEvents(
       owner,
-      Stream.make(1, 2),
+      Stream.make(1, 2, 3),
       {
-        onEvent: () =>
+        onEvent: (event) =>
           queryEffects
             .setData(["user"], () => {
               updates += 1;
-              throw thrown;
+
+              if (event === 2) {
+                throw thrown;
+              }
+
+              return event;
             })
             .pipe(Effect.asVoid),
       },
@@ -164,8 +162,8 @@ describe("owner event consumption", () => {
     expect(exit).toStrictEqual(
       Exit.fail(new QueryClientOperationError(thrown))
     );
-    expect(updates).toBe(1);
-    expect(owner.queryClient.getQueryData(["user"])).toBeUndefined();
+    expect(updates).toBe(2);
+    expect(owner.queryClient.getQueryData(["user"])).toBe(1);
     await owner.dispose();
   });
 

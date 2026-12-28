@@ -285,51 +285,6 @@ describe.each(
 );
 
 it.effect(
-  "interrupts retry backoff without starting another connection or refresh",
-  () =>
-    Effect.gen(function* interruptsRecoveryBackoff() {
-      const backingOff = yield* Deferred.make<boolean>();
-      const states: string[] = [];
-      let connections = 0;
-      let refreshes = 0;
-
-      const fiber = yield* Stream.runDrain(
-        recoverStream({
-          connect: () => {
-            connections += 1;
-
-            return Stream.fail("expired");
-          },
-          cursor: (value: number) => value,
-          retryDelay: () => "1 hour",
-          isReplayExpired: () => true,
-          onReplayExpired: () =>
-            Effect.sync(() => {
-              refreshes += 1;
-
-              return 100;
-            }),
-          onState: (state) =>
-            Effect.gen(function* onState() {
-              states.push(state.status);
-
-              if (state.status === "backing-off") {
-                yield* Deferred.succeed(backingOff, true);
-              }
-            }),
-        })
-      ).pipe(Effect.forkChild);
-
-      yield* Deferred.await(backingOff);
-      yield* Fiber.interrupt(fiber);
-      yield* TestClock.adjust("2 hours");
-      expect(connections).toBe(1);
-      expect(refreshes).toBe(0);
-      expect(states.at(-1)).toBe("stopped");
-    })
-);
-
-it.effect(
   "keeps cursor state separate for repeated consumptions and stops expired replay without a refresh hook",
   () =>
     Effect.gen(function* isolatesConsumptionCursors() {
@@ -526,11 +481,11 @@ it.effect("counts retries while the gap refresh keeps failing", () =>
   })
 );
 
-it.effect("waits for the retry delay before it connects again", () =>
+it.effect("waits for the retry delay and stops waiting when interrupted", () =>
   Effect.gen(function* waitsForRetryDelay() {
     let connections = 0;
 
-    const fiber = yield* recoverStream({
+    const collect = recoverStream({
       connect: () => {
         connections += 1;
 
@@ -544,9 +499,17 @@ it.effect("waits for the retry delay before it connects again", () =>
       Effect.forkChild({ startImmediately: true })
     );
 
+    const fiber = yield* collect;
     yield* TestClock.adjust("59 seconds");
     expect(connections).toBe(1);
     yield* TestClock.adjust("1 second");
     expect(yield* Fiber.join(fiber)).toStrictEqual([1]);
+
+    connections = 0;
+    const interrupted = yield* collect;
+    yield* TestClock.adjust("59 seconds");
+    yield* Fiber.interrupt(interrupted);
+    yield* TestClock.adjust("1 second");
+    expect(connections).toBe(1);
   })
 );

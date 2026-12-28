@@ -34,7 +34,6 @@ const recordBridge = Effect.fnUntraced(function* recordBridge() {
     started: 0,
     running: [],
     closed: false,
-    listening: true,
   });
 
   const running = new Set<number>();
@@ -129,7 +128,7 @@ const recordBridge = Effect.fnUntraced(function* recordBridge() {
 
       trace.step("rest", {
         started,
-        listening: listeners > 0,
+        closed: listeners === 0,
         flushes: ["first", "second"].map((name) => [
           name,
           returned.has(name) ? "Returned" : "Waiting",

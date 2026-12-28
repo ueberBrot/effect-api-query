@@ -2,6 +2,7 @@ import { setImmediate } from "node:timers/promises";
 
 import { describe, expect, it } from "@effect/vitest";
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
+import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -47,7 +48,7 @@ const publicationRuns: readonly PublicationRun[] = [
   { model: "batches", steps: [2, "wait", 3, "end"] },
   { model: "wide_batches", steps: [3, 1, "wait", 1, "fail"] },
   { model: "wide_batches", steps: [1, 2, "interrupt"] },
-  { model: "coalesced", steps: [3, "wait", 1, 1, "end"] },
+  { model: "coalesced", steps: [2, "wait", 1, 2, "end"] },
 ];
 
 describe("specs in spec/", () => {
@@ -74,13 +75,7 @@ describe("specs in spec/", () => {
               emitted += step;
               trace.step("emit", [step], { emitted });
 
-              return [
-                first,
-                ...Array.from(
-                  { length: step - 1 },
-                  (_, index) => first + index + 1
-                ),
-              ] as const;
+              return Arr.makeBy(step, (index) => first + index);
             })
           )
         );

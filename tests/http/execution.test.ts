@@ -156,6 +156,9 @@ describe("HTTP execution", () => {
     const input = prepareInput(leaf, { params: { scenario: "ok" } });
     await expect(leaf.call({ input })).resolves.toBe(42);
     await expect(Effect.runPromise(leaf.effect({ input }))).resolves.toBe(42);
+    await expect(
+      new QueryClient().query(leaf.metadataOptions({ input }))
+    ).resolves.toMatchObject({ data: 42 });
     const denied = { params: { scenario: "declared" } };
     await expect(leaf.call({ input: denied })).rejects.toMatchObject({
       _tag: "EffectHttpApiQueryError",
@@ -168,6 +171,28 @@ describe("HTTP execution", () => {
       _tag: "Denied",
       message: "access denied",
     });
+  });
+
+  it("encodes a prepared input once for the buffered and metadata views", async () => {
+    let encoded = 0;
+
+    const { read } = createHttpApiQueryUtils(FailureApi, {
+      client: await makeFailureClient(),
+      keyEncoders: {
+        actions: {
+          read: (request) => {
+            encoded += 1;
+
+            return request;
+          },
+        },
+      },
+    }).actions;
+
+    const input = prepareInput(read, { params: { scenario: "ok" } });
+    read.queryOptions({ input });
+    read.metadataOptions({ input });
+    expect(encoded).toBe(1);
   });
 
   it("preserves group and top-level receivers of caller-provided ready client methods", async () => {

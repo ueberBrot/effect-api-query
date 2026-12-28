@@ -31,6 +31,12 @@ const around =
 
 const rpcGroup = RpcGroup.make(Rpc.make("users.get", { success: Schema.Int }));
 
+const makeUtils = Effect.map(
+  makeRpcTestClient(rpcGroup, { "users.get": () => Effect.succeed(42) }),
+  (client) =>
+    createRpcQueryUtils(rpcGroup, { client, keyPrefix: ["composition"] })
+);
+
 const ScopeOptions = Schema.Struct({
   staleTime: Schema.optionalKey(Schema.Literals([0, 100, 200])),
   retry: Schema.optionalKey(Schema.Literals([1, 2])),
@@ -50,18 +56,18 @@ it.effect.prop(
   },
   ({ scopes, order }) =>
     Effect.gen(function* composition() {
-      const base = createRpcQueryUtils(rpcGroup, {
-        client: yield* makeRpcTestClient(rpcGroup, {
-          "users.get": () => Effect.succeed(42),
-        }),
-      });
+      const base = yield* makeUtils;
 
       const calls: string[] = [];
       let configured = base;
 
       for (const scope of order) {
         const { staleTime, retry } = scopes[scope];
-        const interceptors = [around(calls, scope)];
+
+        const interceptors = [
+          around(calls, `${scope} outer`),
+          around(calls, `${scope} inner`),
+        ];
 
         const options = {
           query: {
@@ -110,12 +116,18 @@ it.effect.prop(
         calls.length = 0;
         yield* Effect.promise(run);
         expect(calls).toStrictEqual([
-          "tree start",
-          "branch start",
-          "leaf start",
-          "leaf end",
-          "branch end",
-          "tree end",
+          "tree outer start",
+          "tree inner start",
+          "branch outer start",
+          "branch inner start",
+          "leaf outer start",
+          "leaf inner start",
+          "leaf inner end",
+          "leaf outer end",
+          "branch inner end",
+          "branch outer end",
+          "tree inner end",
+          "tree outer end",
         ]);
       }
     }),
@@ -126,14 +138,7 @@ it.effect(
   "snapshots configuration and lets later same-scope policies replace defaults",
   () =>
     Effect.gen(function* snapshots() {
-      const client = yield* makeRpcTestClient(rpcGroup, {
-        "users.get": () => Effect.succeed(42),
-      });
-
-      const base = createRpcQueryUtils(rpcGroup, {
-        client,
-        keyPrefix: ["snapshot"],
-      });
+      const base = yield* makeUtils;
 
       const calls: string[] = [];
 
@@ -187,11 +192,7 @@ it.effect(
   "counts a leaf as one scope whether it is configured by path or directly",
   () =>
     Effect.gen(function* countsOneScope() {
-      const base = createRpcQueryUtils(rpcGroup, {
-        client: yield* makeRpcTestClient(rpcGroup, {
-          "users.get": () => Effect.succeed(42),
-        }),
-      });
+      const base = yield* makeUtils;
 
       const queryClient = yield* makeQueryClient();
       const calls: string[] = [];
@@ -357,16 +358,9 @@ for (const composeRoot of [false, true]) {
     `applies each mutation scope's callback policy (root compose: ${composeRoot})`,
     () =>
       Effect.gen(function* composesOwnedCallbacks() {
-        const client = yield* makeRpcTestClient(rpcGroup, {
-          "users.get": () => Effect.succeed(42),
-        });
-
         const calls: string[] = [];
 
-        const base = createRpcQueryUtils(rpcGroup, {
-          client,
-          keyPrefix: ["scope-callbacks"],
-        });
+        const base = yield* makeUtils;
 
         const policy = {
           mutation: {
@@ -416,14 +410,7 @@ for (const replaceCallback of [false, true]) {
     `merges repeated mutation settings at one scope (replace callback: ${replaceCallback})`,
     () =>
       Effect.gen(function* mergesScopeCallbacks() {
-        const client = yield* makeRpcTestClient(rpcGroup, {
-          "users.get": () => Effect.succeed(42),
-        });
-
-        const base = createRpcQueryUtils(rpcGroup, {
-          client,
-          keyPrefix: ["same-scope-callbacks"],
-        });
+        const base = yield* makeUtils;
 
         const calls: string[] = [];
 
@@ -482,26 +469,16 @@ for (const overrideScope of [false, true]) {
     `clears composed callbacks through explicit JavaScript overrides (scope: ${overrideScope})`,
     () =>
       Effect.gen(function* clearsComposedCallbacks() {
-        const client = yield* makeRpcTestClient(rpcGroup, {
-          "users.get": () => Effect.succeed(42),
-        });
-
         const calls: string[] = [];
 
-        const first = configureUtils(
-          createRpcQueryUtils(rpcGroup, {
-            client,
-            keyPrefix: ["clear-callbacks"],
-          }),
-          {
-            mutation: {
-              callbacks: "compose",
-              onSuccess: () => {
-                calls.push("root");
-              },
+        const first = configureUtils(yield* makeUtils, {
+          mutation: {
+            callbacks: "compose",
+            onSuccess: () => {
+              calls.push("root");
             },
-          }
-        );
+          },
+        });
 
         const override = {
           onSuccess: () => {
@@ -560,21 +537,11 @@ it.effect("merges a path policy with a later policy on the same leaf", () =>
 
 it.effect("retains callback-only scopes for later mutation policies", () =>
   Effect.gen(function* retainsCallbackMode() {
-    const client = yield* makeRpcTestClient(rpcGroup, {
-      "users.get": () => Effect.succeed(42),
+    const first = configureUtils(yield* makeUtils, {
+      paths: {
+        "users.get": { mutation: { callbacks: "compose" } },
+      },
     });
-
-    const first = configureUtils(
-      createRpcQueryUtils(rpcGroup, {
-        client,
-        keyPrefix: ["callback-only-scope"],
-      }),
-      {
-        paths: {
-          "users.get": { mutation: { callbacks: "compose" } },
-        },
-      }
-    );
 
     const calls: string[] = [];
 
@@ -608,14 +575,7 @@ it.effect("retains callback-only scopes for later mutation policies", () =>
 
 it.effect("preserves native failures from assembled mutation callbacks", () =>
   Effect.gen(function* callbackFailures() {
-    const client = yield* makeRpcTestClient(rpcGroup, {
-      "users.get": () => Effect.succeed(42),
-    });
-
-    const base = createRpcQueryUtils(rpcGroup, {
-      client,
-      keyPrefix: ["failure-policy"],
-    });
+    const base = yield* makeUtils;
 
     const calls: string[] = [];
     const failure = new Error("application callback failed");
@@ -672,14 +632,7 @@ it.effect("preserves native failures from assembled mutation callbacks", () =>
 
 it.effect("applies assembled tree, branch, leaf and call-site defaults", () =>
   Effect.gen(function* assembledOptions() {
-    const client = yield* makeRpcTestClient(rpcGroup, {
-      "users.get": () => Effect.succeed(42),
-    });
-
-    const base = createRpcQueryUtils(rpcGroup, {
-      client,
-      keyPrefix: ["assembled-options"],
-    });
+    const base = yield* makeUtils;
 
     const calls: string[] = [];
 
