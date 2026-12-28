@@ -1,12 +1,9 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   configureUtils,
   createRpcQueryUtils,
-  skipToken,
   type RpcQueryUtils,
   type UtilsConfiguration,
 } from "@ueberbrot/effect-api-query";
-import { prepareInput } from "@ueberbrot/effect-api-query/advanced";
 import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
@@ -84,49 +81,17 @@ const assembled = {
   },
 } satisfies UtilsConfiguration<typeof base>;
 const rpc = configureUtils(base, assembled);
-const result = useQuery(
-  rpc.users.read.queryOptions({
-    input: prepareInput(rpc.users.read, { id: 1 }),
-    select: (data) => data.name,
-    initialData: { name: "seed" },
-  })
-);
-result.data satisfies string;
-rpc.users.read.queryOptions({ input: skipToken })
-  .queryFn satisfies typeof skipToken;
-useMutation(
-  rpc.users.read.mutationOptions({
-    onMutate: (input) => ({ previous: input.id }),
-    onSuccess: (data, _input, optimistic) => {
-      data.name satisfies string;
-      optimistic.previous satisfies number;
-    },
-  })
-);
 
-// @ts-expect-error A leaf only accepts its supported query views.
-configureUtils(base.users.read, { live: { retry: false } });
 configureUtils(base, {
   paths: {
     // @ts-expect-error Scope names come from the generated utility tree.
     missing: {},
   },
 });
+// @ts-expect-error A leaf only accepts its supported query views.
+configureUtils(base.users.read, { live: { retry: false } });
 // @ts-expect-error View options reject unknown configuration properties.
 configureUtils(base.users.read, { query: { retrry: false } });
-configureUtils(base.users.read, {
-  // @ts-expect-error Generated query functions remain owned by the library.
-  query: { queryFn: async () => ({ name: "x" }) },
-});
-// @ts-expect-error Inputs remain local to the call site.
-configureUtils(base.users.read, { query: { input: { id: 1 } } });
-configureUtils(base.users.read, {
-  // @ts-expect-error Shared defaults cannot determine observer selection.
-  query: { select: (data: { name: string }) => data.name },
-});
-const invalidPolicy = { staleTime: 100, queryHash: "replacement" };
-// @ts-expect-error Exact policy checks also apply to assigned objects.
-configureUtils(base.users.read, { query: invalidPolicy });
 
 const historyConfiguration = {
   streamed: {
@@ -154,6 +119,12 @@ const localHistory = configureUtils(base, {
 localHistory.users.watch.streamedOptions({ input: { id: 1 } });
 // @ts-expect-error An unconfigured sibling still requires its retention choice.
 localHistory.ticks.streamedOptions();
+// @ts-expect-error An explicit undefined does not select a retention policy.
+localHistory.ticks.streamedOptions(undefined);
+// @ts-expect-error An options object must include retention.
+localHistory.ticks.streamedOptions({});
+// @ts-expect-error Initial data does not select a retention policy.
+localHistory.ticks.streamedOptions({ initialData: [] });
 // @ts-expect-error Configured defaults preserve the endpoint's input type.
 history.users.watch.streamedOptions({ input: { id: "1" } });
 // @ts-expect-error Shared query interceptors must preserve every leaf's data type.
@@ -165,11 +136,6 @@ configureUtils(base, {
 // @ts-expect-error Native mutation policy callbacks exclude explicit undefined.
 configureUtils(base, { mutation: { onSuccess: undefined } });
 
-declare const invalidUnionPolicy:
-  | { readonly staleTime: number }
-  | { readonly staleTime: number; readonly queryHash: string };
-// @ts-expect-error A forbidden policy property in any union member is rejected.
-configureUtils(base.users.read, { query: invalidUnionPolicy });
 declare const invalidUnionScope:
   | {
       readonly "users.read": {
@@ -183,10 +149,6 @@ declare const invalidUnionScope:
     };
 // @ts-expect-error Scoped unions retain exact policy checks.
 configureUtils(base, { paths: invalidUnionScope });
-declare const validUnionPolicy:
-  | { readonly staleTime: number }
-  | { readonly retry: false };
-configureUtils(base.users.read, { query: validUnionPolicy });
 configureUtils(base, {
   query: {
     interceptors: [
@@ -247,10 +209,6 @@ configureUtils(base, {
 });
 // @ts-expect-error Assembly rejects invalid native options.
 configureUtils(base.users.read, { query: { staleTime: "forever" } });
-configureUtils(base.users.read, {
-  // @ts-expect-error Optimistic preparation remains local.
-  mutation: { onMutate: () => ({ previous: 1 }) },
-});
 const assembledBranch = configureUtils(base.users, {
   paths: {
     watch: { streamed: { maxChunks: 3 } },

@@ -31,5 +31,3 @@ const App = () => (
     <UserName id={1} />
   </QueryClientProvider>
 );
-
-void App;

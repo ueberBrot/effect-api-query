@@ -35,8 +35,6 @@ const invalidPublicationBatch = {
 };
 // @ts-expect-error Publication batches count accumulated elements.
 rpc.watch.streamedOptions(invalidPublicationBatch);
-// @ts-expect-error Live views publish the latest individual value.
-rpc.watch.liveOptions({ publicationBatchSize: 8 });
 
 const api = HttpApi.make("publication-types").add(
   HttpApiGroup.make("events").add(

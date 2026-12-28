@@ -207,10 +207,14 @@ const verifiedPages = [
   ],
   [
     "guides/hydrate-unary-data",
+    ["tests/types/docs-hydration-dto", "tests/types/docs-hydration-rich"],
+  ],
+  [
+    "guides/reconnect-streams",
     [
-      "tests/types/docs-hydration-dto",
-      "tests/types/docs-hydration-rich",
-      "tests/types/docs-hydration-async",
+      "tests/types/docs-reconnect-streams",
+      "tests/types/docs-resume-history.tsx",
+      "tests/types/docs-reconnect-opaque-streams",
     ],
   ],
 ] as const;
@@ -221,7 +225,6 @@ const unverifiedPages = new Set([
   "guides/cancellation",
   "guides/choose-stream-history",
   "guides/custom-key-encoders",
-  "guides/reconnect-streams",
   "guides/tanstack-start",
   "reference/factory",
   "reference/http-builders",

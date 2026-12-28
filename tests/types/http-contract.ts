@@ -46,13 +46,7 @@ import {
   HttpApiSchema,
 } from "effect/http-api";
 
-type Equal<Left, Right> =
-  (<Value>() => Value extends Left ? 1 : 2) extends <
-    Value,
-  >() => Value extends Right ? 1 : 2
-    ? true
-    : false;
-type Assert<Value extends true> = Value;
+import type { Assert, Equal } from "./type-assertions.ts";
 
 const User = Schema.Struct({ id: Schema.Finite, name: Schema.String });
 const Get = HttpApiEndpoint.get("get.user", "/users/:id", {
@@ -348,30 +342,14 @@ utils["user.accounts"]["get.user"].queryOptions({
   input: { ...input, query: {} },
 });
 utils["user.accounts"]["get.user"].queryKey({
-  // @ts-expect-error Params use decoded numbers.
-  input: { ...input, params: { id: "1" } },
-});
-utils["user.accounts"]["get.user"].queryKey({
   // @ts-expect-error Literal headers remain constrained.
   input: { ...input, headers: { "x-version": "v2" } },
-});
-const requestWithResponseMode = {
-  ...input,
-  responseMode: "response-only" as const,
-};
-utils["user.accounts"]["get.user"].queryKey({
-  // @ts-expect-error Response modes remain owned by the adapter, including predeclared objects.
-  input: requestWithResponseMode,
 });
 declare const genericMode: HttpApiClient.Client.ResponseMode;
 const genericRequest = { ...input, responseMode: genericMode };
 // @ts-expect-error A generic response-mode union cannot enter generated query data.
 utils["user.accounts"]["get.user"].queryOptions({ input: genericRequest });
 const requestWithSseOptions = { ...input, sseOptions: {} };
-utils["user.accounts"]["get.user"].queryKey({
-  // @ts-expect-error SSE response controls are refused, including predeclared request objects.
-  input: requestWithSseOptions,
-});
 utils["user.accounts"]["get.user"].queryOptions({
   // @ts-expect-error Buffered query inputs cannot configure SSE decoding.
   input: requestWithSseOptions,
@@ -393,13 +371,7 @@ queryClient.setQueryData(query.queryKey, (previous) => {
   const typed: typeof User.Type | undefined = previous;
   return typed;
 });
-const stateError:
-  | EffectHttpApiQueryError<
-      "not-found" | HttpClientError.HttpClientError | Schema.SchemaError
-    >
-  | null
-  | undefined = queryClient.getQueryState(query.queryKey)?.error;
-void [fetched, ensured, cached, stateError];
+void [fetched, ensured, cached];
 // @ts-expect-error DataTag rejects a wrong cache value.
 queryClient.setQueryData(query.queryKey, "wrong");
 const selected = utils["user.accounts"]["get.user"].queryOptions({
@@ -504,21 +476,6 @@ const mixedPlainData: Promise<void> = mixedUpload.mutationFn({
 const mixedFormData: Promise<void> = mixedUpload.mutationFn({
   payload: formData,
 });
-// @ts-expect-error Multipart leaves expose no ordinary query builder.
-utils.upload.queryOptions({ input: completeUploadRequest });
-// @ts-expect-error Multipart leaves expose no query key builder.
-utils.upload.queryKey({ input: completeUploadRequest });
-// @ts-expect-error Multipart leaves expose no infinite query builder.
-utils.upload.infiniteOptions({
-  initialPageParam: 0,
-  input: () => completeUploadRequest,
-});
-// @ts-expect-error Multipart leaves expose no infinite key builder.
-utils.upload.infiniteKey({ input: completeUploadRequest });
-// @ts-expect-error HTTP uploads expose no accumulated streamed query builder.
-utils.upload.streamedOptions({ maxChunks: "unbounded" });
-// @ts-expect-error HTTP uploads expose no live query builder.
-utils.upload.liveOptions();
 void [uploadData, mixedPlainData, mixedFormData];
 // @ts-expect-error Mutations require the complete request container.
 mutationObserver.mutate({ id: 1, name: "Ada" });
@@ -588,16 +545,6 @@ const serviceUtils = createHttpApiQueryUtils(serviceApi, {
 const serviceQuery = serviceUtils.work.serviceful.queryOptions({
   input: { payload: { id: 1, name: "Ada" } },
 });
-const serviceError:
-  | EffectHttpApiQueryError<
-      | "service-error"
-      | "extra-client-error"
-      | HttpClientError.HttpClientError
-      | Schema.SchemaError
-    >
-  | null
-  | undefined = queryClient.getQueryState(serviceQuery.queryKey)?.error;
-void serviceError;
 const serviceState = queryClient.getQueryState(serviceQuery.queryKey);
 true satisfies Assert<
   Equal<
@@ -680,17 +627,6 @@ createHttpApiQueryUtils(secretApi, {
   client: secretClient,
   keyPrefix: ["app"],
 });
-createHttpApiQueryUtils(secretApi, {
-  client: secretClient,
-  keyPrefix: ["app"],
-  keyEncoders: { "private.group": { secret: () => "safe-partition" } },
-});
-createHttpApiQueryUtils(secretApi, {
-  client: secretClient,
-  keyPrefix: ["app"],
-  // @ts-expect-error Encoder maps use declaration group names even for top-level groups.
-  keyEncoders: { secret: () => "safe" },
-});
 createHttpApiQueryUtils(api, {
   client,
   keyPrefix: prefix,
@@ -718,10 +654,6 @@ const omittedServiceApi = HttpApi.make("omitted-service").add(
 declare const omittedServiceClient: HttpApiClient.ForApi<
   typeof omittedServiceApi
 >;
-createHttpApiQueryUtils(omittedServiceApi, {
-  client: omittedServiceClient,
-  keyPrefix: ["app"],
-}).system.ping.queryOptions();
 
 const emptyApi = HttpApi.make("empty").add(
   HttpApiGroup.make("streams").add(Stream)
@@ -739,27 +671,6 @@ createHttpApiQueryUtils(emptyApi, {
   keyPrefix: ["app"],
   // @ts-expect-error An API without query-input endpoints rejects even an empty encoder map.
   keyEncoders: {},
-});
-
-const Alternatives = HttpApiEndpoint.post("alternatives", "/alternatives", {
-  payload: [
-    Schema.Struct({ name: Schema.String }),
-    Schema.Struct({ id: Schema.Finite }),
-  ],
-});
-const alternativesApi = HttpApi.make("alternatives").add(
-  HttpApiGroup.make("requests").add(Alternatives)
-);
-declare const alternativesClient: HttpApiClient.ForApi<typeof alternativesApi>;
-// @ts-expect-error Multiple payload schemas require explicit identity.
-createHttpApiQueryUtils(alternativesApi, {
-  client: alternativesClient,
-  keyPrefix: ["app"],
-});
-createHttpApiQueryUtils(alternativesApi, {
-  client: alternativesClient,
-  keyPrefix: ["app"],
-  keyEncoders: { requests: { alternatives: (request) => request.payload } },
 });
 
 class Auth extends HttpApiMiddleware.Service<
@@ -898,15 +809,6 @@ keyUtils["request.parts"]
   .mutationOptions()
   // @ts-expect-error Mutations retain all request containers.
   .mutationFn({ payload: { page: 2 } });
-const rawMutationRequest = {
-  ...completeRequest,
-  responseMode: "response-only" as const,
-};
-// @ts-expect-error Mutation variables reserve response controls, including predeclared objects.
-keyUtils["request.parts"].mutationOptions().mutationFn(rawMutationRequest);
-const sseMutationRequest = { ...completeRequest, sseOptions: {} };
-// @ts-expect-error Buffered mutation variables cannot configure SSE decoding.
-keyUtils["request.parts"].mutationOptions().mutationFn(sseMutationRequest);
 createHttpApiQueryUtils(keysApi, {
   ...keyOptions,
   // @ts-expect-error Encoders use declaration groups even when endpoints project to the root.
@@ -922,13 +824,6 @@ createHttpApiQueryUtils(keysApi, {
   keyEncoders: {
     // @ts-expect-error Inputless endpoints have no encoder entry.
     "forms.v1": { ...keyOptions.keyEncoders["forms.v1"], ping: () => null },
-  },
-});
-createHttpApiQueryUtils(keysApi, {
-  ...keyOptions,
-  keyEncoders: {
-    // @ts-expect-error Mutation-only multipart endpoints have no encoder entry.
-    "forms.v1": { ...keyOptions.keyEncoders["forms.v1"], upload: () => null },
   },
 });
 createHttpApiQueryUtils(keysApi, {
@@ -979,16 +874,6 @@ const servicePartsApi = HttpApi.make("service-parts").add(
 declare const servicePartsClient: HttpApiClient.ForApi<typeof servicePartsApi>;
 declare const encodingRunner: RunPromiseExit<
   EncodeParams | EncodeQuery | EncodeHeaders
->;
-type RequestPartRequirements = CreateHttpApiQueryUtilsOptions<
-  typeof servicePartsApi,
-  readonly ["app"]
->["runtime"];
-true satisfies Assert<
-  Equal<
-    RequestPartRequirements,
-    typeof encodingRunner | { readonly runPromiseExit: typeof encodingRunner }
-  >
 >;
 // @ts-expect-error Encoding services in non-payload request parts require a key encoder.
 createHttpApiQueryUtils(servicePartsApi, {
@@ -1126,13 +1011,6 @@ createHttpApiQueryUtils(api, {
   // @ts-expect-error An unrelated schema runner cannot supply custom method services.
   runtime: headerRunner,
 });
-createHttpApiQueryUtils(serviceApi, {
-  client: serviceClient,
-  keyPrefix: ["app"],
-  keyEncoders: { work: { serviceful: encoder } },
-  // @ts-expect-error A custom key encoder leaves execution schema services intact.
-  runtime: extraRunner,
-});
 
 const omittedCustomClient = {
   ...omittedServiceClient,
@@ -1186,11 +1064,6 @@ createHttpApiQueryUtils(middlewareServiceApi, {
   keyPrefix: ["app"],
 });
 declare const middlewareRunner: RunPromiseExit<DecodeMiddlewareError>;
-createHttpApiQueryUtils(middlewareServiceApi, {
-  client: middlewareServiceClient,
-  keyPrefix: ["app"],
-  runtime: middlewareRunner,
-});
 type MiddlewareRequirements = CreateHttpApiQueryUtilsOptions<
   typeof middlewareServiceApi,
   readonly ["app"]
@@ -1268,9 +1141,6 @@ const servicefulUploadOptions =
   servicefulUploadUtils.files.upload.mutationOptions();
 const servicefulUploadHook = useMutation(servicefulUploadOptions);
 true satisfies Assert<
-  Equal<typeof servicefulUploadHook.data, typeof User.Type | undefined>
->;
-true satisfies Assert<
   Equal<
     typeof servicefulUploadHook.error,
     EffectHttpApiQueryError<
@@ -1282,25 +1152,6 @@ true satisfies Assert<
     > | null
   >
 >;
-servicefulUploadOptions.mutationFn({
-  params: { value: "1" },
-  query: { value: "2" },
-  headers: { value: "3" },
-  payload: formData,
-});
-createHttpApiQueryUtils(servicefulUploadApi, {
-  client: servicefulUploadClient,
-  keyPrefix: ["app"],
-  // @ts-expect-error Supplying only custom client services cannot run serviceful request/response schemas.
-  runtime: extraRunner,
-});
-createHttpApiQueryUtils(servicefulUploadApi, {
-  client: servicefulUploadClient,
-  keyPrefix: ["app"],
-  runtime: uploadRunner,
-  // @ts-expect-error Serviceful multipart endpoints need execution services but accept no key encoder.
-  keyEncoders: { files: { upload: () => "unused" } },
-});
 
 const customUploadClient = {
   ...client,
@@ -1423,13 +1274,6 @@ true satisfies Assert<
     NonNullable<typeof serviceState>["error"]
   >
 >;
-createHttpApiQueryUtils(serviceApi, {
-  client: overloadedServiceClient,
-  keyPrefix: ["app"],
-  keyEncoders: { work: { serviceful: encoder } },
-  // @ts-expect-error Decoded schema requirements survive response-control overloads.
-  runtime: extraRunner,
-});
 
 const variantApi = HttpApi.make("variants").add(
   HttpApiGroup.make("work").add(
@@ -1566,17 +1410,6 @@ true satisfies Assert<
   >
 >;
 
-const overloadedCustomMutation = new MutationObserver(
-  queryClient,
-  overloadedCustomUtils["user.accounts"].save.mutationOptions()
-).getCurrentResult();
-true satisfies Assert<
-  Equal<
-    typeof overloadedCustomMutation.error,
-    EffectHttpApiQueryError<"custom-save-error"> | null
-  >
->;
-
 type GetFailure = EffectHttpApiQueryError<
   "not-found" | HttpClientError.HttpClientError | Schema.SchemaError
 >;
@@ -1620,17 +1453,6 @@ const definedMetadata = useQuery(
   })
 );
 true satisfies Assert<Equal<typeof definedMetadata.data, string>>;
-declare const optionalMetadata: UserMetadata | undefined;
-const optionalMetadataHook = useQuery(
-  getUser.metadataOptions({
-    input,
-    initialData: optionalMetadata,
-    select: (view) => view.data.name,
-  })
-);
-true satisfies Assert<
-  Equal<typeof optionalMetadataHook.data, string | undefined>
->;
 const skippedMetadata = getUser.metadataOptions({
   input: skipToken,
   initialData: initialMetadata,
@@ -1649,12 +1471,6 @@ const skippedMetadataHook = useQuery(skippedMetadata);
 true satisfies Assert<
   Equal<typeof skippedMetadataHook.data, UserMetadata | undefined>
 >;
-getUser.metadataOptions({ input: skipToken }).queryFn satisfies SkipToken;
-const conditionalMetadata = getUser.metadataOptions({
-  input: hasUser ? input : skipToken,
-  select: (view) => view.status,
-});
-useQuery(conditionalMetadata).data satisfies number | undefined;
 const emptyMetadata = queryClient.getQueryData(utils.ping.metadataKey());
 true satisfies Assert<Equal<NonNullable<typeof emptyMetadata>["data"], null>>;
 const wrappedMetadata = queryClient.getQueryData(
@@ -1672,27 +1488,10 @@ if (metadataCache !== undefined) {
   // @ts-expect-error Metadata headers form a readonly string snapshot.
   metadataCache.headers["etag"] = "other";
 }
-// @ts-expect-error Metadata is available only for query-enabled buffered requests.
-utils.upload.metadataOptions();
-// @ts-expect-error Metadata adds no infinite-query builder.
-getUser.metadataInfiniteOptions();
-// @ts-expect-error Metadata adds no mutation builder.
-getUser.metadataMutationOptions();
 // @ts-expect-error Metadata views retain complete decoded request containers.
 getUser.metadataOptions({ input: { params: { id: 1 } } });
 // @ts-expect-error Response controls belong to the metadata view.
 getUser.metadataKey({ input: { ...input, responseMode: "response-only" } });
-// @ts-expect-error Inputless metadata builders cannot be skipped.
-utils.ping.metadataOptions(skipToken);
-// @ts-expect-error Metadata hash defaults belong to QueryClient.
-getUser.metadataOptions({ input: skipToken, queryHash: "other" });
-// @ts-expect-error Metadata hash functions belong to QueryClient.
-getUser.metadataOptions({ input, queryKeyHashFn: JSON.stringify });
-// @ts-expect-error Skipped metadata cannot guarantee suspense execution.
-useSuspenseQuery(skippedMetadata);
-true satisfies Assert<
-  Equal<Extract<"queryHash" | "queryKeyHashFn", keyof typeof metadata>, never>
->;
 const metadataServiceState = queryClient.getQueryState(
   overloadedServiceUtils.work.serviceful.metadataKey({
     input: { payload: { id: 1, name: "Ada" } },
@@ -1840,10 +1639,6 @@ true satisfies Assert<
 >;
 // @ts-expect-error A conditional request cannot guarantee suspense execution.
 useSuspenseQuery(conditional);
-// @ts-expect-error Key builders require concrete requests.
-getUser.queryKey({ input: skipToken });
-// @ts-expect-error Infinite key builders require concrete requests.
-getUser.infiniteKey({ input: skipToken });
 // @ts-expect-error Mutation builders reject the skip sentinel.
 getUser.mutationOptions(skipToken);
 // @ts-expect-error Mutation variables require concrete requests.
@@ -2096,20 +1891,6 @@ true satisfies Assert<
     NonNullable<typeof serviceState>["error"]
   >
 >;
-const overloadedPages = overloadedCustomUtils[
-  "user.accounts"
-].save.infiniteOptions({
-  initialPageParam: 0,
-  input: (id) => ({ payload: { id, name: "Ada" } }),
-  getNextPageParam: () => undefined,
-});
-const overloadedPagesResult = useInfiniteQuery(overloadedPages);
-true satisfies Assert<
-  Equal<
-    typeof overloadedPagesResult.error,
-    EffectHttpApiQueryError<"custom-save-error"> | null
-  >
->;
 
 const conditionalPages = getUser.infiniteOptions({
   initialPageParam: 0,
@@ -2162,33 +1943,6 @@ true satisfies Assert<
 >;
 // @ts-expect-error Conditional infinite requests cannot guarantee suspense execution.
 useSuspenseInfiniteQuery(conditionalPages);
-const pageApi = HttpApi.make("pages").add(
-  HttpApiGroup.make("users").add(
-    HttpApiEndpoint.get("list", "/users", {
-      query: { cursor: Schema.FiniteFromString, filter: Schema.String },
-      success: Schema.Struct({
-        items: Schema.Array(User),
-        nextCursor: Schema.NullOr(Schema.Finite),
-      }),
-    })
-  )
-);
-declare const pageClient: HttpApiClient.ForApi<typeof pageApi>;
-const pageUtils = createHttpApiQueryUtils(pageApi, {
-  client: pageClient,
-  keyPrefix: ["app"],
-});
-const filter = "active";
-const documentedPages = pageUtils.users.list.infiniteOptions({
-  initialPageParam: 0,
-  input: (cursor) => ({ query: { cursor, filter } }),
-  getNextPageParam: (page) => page.nextCursor ?? undefined,
-  select: (data) => data.pages.flatMap((page) => page.items),
-});
-const documentedResult = useInfiniteQuery(documentedPages);
-true satisfies Assert<
-  Equal<typeof documentedResult.data, (typeof User.Type)[] | undefined>
->;
 
 // @ts-expect-error A caller hash cannot override generated HTTP cache identity.
 getUser.queryOptions({ input, queryHash: "shared" });

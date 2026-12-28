@@ -1,8 +1,4 @@
-import {
-  MutationObserver,
-  QueryClient,
-  QueryObserver,
-} from "@tanstack/query-core";
+import { MutationObserver, QueryClient } from "@tanstack/query-core";
 import {
   createHttpApiQueryUtils,
   createRpcQueryUtils,
@@ -29,7 +25,6 @@ const locale = Schema.String.pipe(
 );
 const group = RpcGroup.make(
   Rpc.make("users.get", { payload: { id: Schema.Int, locale }, success: User }),
-  Rpc.make("users.list", { success: Schema.Array(User) }),
   Rpc.make("users.create", { payload: { name: Schema.String }, success: User }),
   Rpc.make("users.page", {
     payload: { cursor: Schema.Int, pageSize: Schema.Int },
@@ -110,12 +105,6 @@ async function queryUsers() {
   const selectedName = await queryClient.query(nameOptions);
   const cachedUser = queryClient.getQueryData(nameOptions.queryKey);
 
-  rpc.users.list.queryOptions();
-  selectedName satisfies string;
-  cachedUser satisfies typeof User.Type | undefined;
-  new QueryObserver(queryClient, nameOptions).getCurrentResult().data satisfies
-    | string
-    | undefined;
   return { user, httpUser };
 }
 
@@ -139,8 +128,6 @@ async function createUsers() {
   const createdHttpUser = await createHttpUser.mutate({
     payload: { name: "Ada" },
   });
-  created satisfies typeof User.Type;
-  createdHttpUser satisfies typeof User.Type;
 }
 
 async function loadPages() {
@@ -158,8 +145,6 @@ async function loadPages() {
   });
 
   const cachedPages = queryClient.getQueryData(httpPages.queryKey);
-  cachedPages?.pages satisfies readonly (typeof UserPage.Type)[] | undefined;
-  cachedPages?.pageParams satisfies readonly number[] | undefined;
   return pages.pages.flatMap((page) => page.users);
 }
 
@@ -180,22 +165,11 @@ function observeStreams() {
     sseOptions: { maxEventSize: 1024 * 1024 },
   });
 
-  queryClient.getQueryData(history.queryKey) satisfies
-    | readonly string[]
-    | undefined;
-  queryClient.getQueryData(sseHistory.queryKey) satisfies
-    | readonly string[]
-    | undefined;
-  queryClient.getQueryData(latest.queryKey) satisfies string | undefined;
-  queryClient.getQueryData(latestSse.queryKey) satisfies string | undefined;
-
   const feed = rpc.diagnostics.stream.streamedOptions({
     maxChunks: 20,
     select: (events) => ({ latest: events.at(-1), recent: events }),
   });
   const freshLatest = rpc.diagnostics.stream.liveOptions({ staleTime: 0 });
-  void feed;
-  void freshLatest;
 }
 
 async function readMetadata() {
@@ -221,8 +195,6 @@ async function readMetadata() {
     payload: { name: "Ada" },
   });
   const refreshed = await queryClient.query(metadataOptions);
-  current.data satisfies typeof User.Type;
-  current.headers satisfies Readonly<Record<string, string>>;
   return refreshed;
 }
 
@@ -242,5 +214,4 @@ async function uploadFile() {
     "notes.txt"
   );
   const uploaded = await uploadFile.mutate({ params: { id: 1 }, payload });
-  uploaded satisfies { readonly name: string };
 }

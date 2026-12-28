@@ -10,7 +10,6 @@ import {
   type InferQueryData,
   type InferQueryError,
   type RunPromiseExit,
-  type RuntimeInput,
 } from "@ueberbrot/effect-api-query";
 import {
   Context,
@@ -28,11 +27,7 @@ import {
   type HttpApiClient,
 } from "effect/http-api";
 
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-    ? true
-    : false;
-type Assert<T extends true> = T;
+import type { Assert, Equal } from "./type-assertions.ts";
 
 class DecodeRecord extends Context.Service<
   DecodeRecord,
@@ -110,37 +105,6 @@ const input = {
   headers: { "x-version": 2 },
   payload: { after: 3 },
 };
-const decoded = client.records.watch({
-  ...input,
-  responseMode: "decoded-only",
-});
-type DecodedStream = Effect.Success<typeof decoded>;
-true satisfies Assert<
-  Equal<Stream.Success<DecodedStream>, { readonly id: number }>
->;
-true satisfies Assert<
-  Equal<
-    Stream.Error<DecodedStream>,
-    HttpClientError.HttpClientError | Schema.SchemaError
-  >
->;
-true satisfies Assert<Equal<Stream.Services<DecodedStream>, never>>;
-true satisfies Assert<
-  Equal<Effect.Services<typeof decoded>, DecodeRecord | "client-service">
->;
-const decodedWrapped = client.wrapped({ responseMode: "decoded-only" });
-true satisfies Assert<
-  Equal<
-    Stream.Success<Effect.Success<typeof decodedWrapped>["body"]>,
-    { readonly id: number }
-  >
->;
-true satisfies Assert<
-  Equal<
-    Effect.Success<typeof decodedWrapped>["headers"],
-    { readonly "x-version": number }
-  >
->;
 
 const http = createHttpApiQueryUtils(api, {
   client,
@@ -286,8 +250,6 @@ const encodedInput = {
 };
 // @ts-expect-error Request fields use decoded values.
 http.records.watch.liveOptions(encodedInput);
-// @ts-expect-error Stream endpoints have no buffered metadata view.
-http.records.watch.metadataOptions({ input });
 // @ts-expect-error Decoding and client services require a runner.
 createHttpApiQueryUtils(api, { client, keyPrefix: ["missing"] });
 

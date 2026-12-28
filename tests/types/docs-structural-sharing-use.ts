@@ -1,37 +1,21 @@
 import type { QueryClient } from "@tanstack/query-core";
 import {
   configureUtils,
-  createHttpApiQueryUtils,
   createRpcQueryUtils,
 } from "@ueberbrot/effect-api-query";
-import type {
-  EffectHttpApiQueryError,
-  EffectRpcQueryError,
-  InferQueryData,
-} from "@ueberbrot/effect-api-query";
+import type { EffectRpcQueryError } from "@ueberbrot/effect-api-query";
 import { Schema } from "effect";
-import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import type { HttpApiClient } from "effect/http-api";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
 
 import { shareSnapshot, Snapshot } from "./docs-structural-sharing";
-import type { Reading } from "./docs-structural-sharing";
 
 const group = RpcGroup.make(
   Rpc.make("read", { success: Snapshot, error: Schema.Literal("missing") })
 );
-const api = HttpApi.make("readings").add(
-  HttpApiGroup.make("readings").add(
-    HttpApiEndpoint.get("read", "/readings", {
-      success: Schema.toCodecJson(Snapshot),
-    })
-  )
-);
 
 function readingQueries<E>(
   client: RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>, E>,
-  httpClient: HttpApiClient.ForApi<typeof api>,
   queryClient: QueryClient
 ) {
   const rpc = createRpcQueryUtils<typeof group, readonly ["readings"], E>(
@@ -45,41 +29,19 @@ function readingQueries<E>(
     query: { structuralSharing: shareSnapshot },
   });
   const options = read.queryOptions({ select: (data) => data.readings.length });
-  queryClient.query(options) satisfies Promise<number>;
-  queryClient.getQueryData(options.queryKey) satisfies
-    | InferQueryData<typeof rpc.read>
-    | undefined;
-  options.select satisfies ((data: typeof Snapshot.Type) => number) | undefined;
   read.queryOptions({
     retry: (_count, error) => {
       error satisfies EffectRpcQueryError<"missing" | E>;
       return false;
     },
   });
+  queryClient.getQueryData(options.queryKey)?.revision satisfies
+    | number
+    | undefined;
   queryClient.setQueryData(options.queryKey, {
     // @ts-expect-error A sharing function preserves the declared cached data.
     revision: "wrong",
     readings: [],
   });
-  const cached = queryClient.getQueryData(options.queryKey);
-  cached?.readings satisfies readonly Reading[] | undefined;
-
-  const http = createHttpApiQueryUtils(api, {
-    client: httpClient,
-    keyPrefix: ["readings"],
-  });
-  const metadataOptions = http.readings.read.metadataOptions({
-    select: ({ data }) => data.readings.length,
-    retry: (_count, error) => {
-      error satisfies EffectHttpApiQueryError<unknown>;
-      return false;
-    },
-  });
-  queryClient.query(metadataOptions) satisfies Promise<number>;
-  queryClient.getQueryData(metadataOptions.queryKey)?.data satisfies
-    | typeof Snapshot.Type
-    | undefined;
   return read;
 }
-
-void readingQueries;

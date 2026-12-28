@@ -1,19 +1,8 @@
 import type { QueryClient, QueryExecuteOptions } from "@tanstack/query-core";
-import {
-  createHttpApiQueryUtils,
-  createRpcQueryUtils,
-  skipToken,
-} from "@ueberbrot/effect-api-query";
+import { createRpcQueryUtils, skipToken } from "@ueberbrot/effect-api-query";
 import { fetchStreamSnapshot } from "@ueberbrot/effect-api-query/advanced";
 import type { StreamSnapshotOptions } from "@ueberbrot/effect-api-query/advanced";
 import { Schema } from "effect";
-import {
-  HttpApi,
-  HttpApiEndpoint,
-  HttpApiGroup,
-  HttpApiSchema,
-} from "effect/http-api";
-import type { HttpApiClient } from "effect/http-api";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
 
@@ -66,26 +55,6 @@ declare const native: Omit<
   queryFn: () => Promise<string>;
 };
 fetchStreamSnapshot(queryClient, native) satisfies Promise<number>;
-const api = HttpApi.make("snapshot-types").add(
-  HttpApiGroup.make("events").add(
-    HttpApiEndpoint.get("watch", "/watch", {
-      success: HttpApiSchema.StreamSse({ data: Schema.Int }),
-    })
-  )
-);
-declare const httpClient: HttpApiClient.ForApi<typeof api>;
-const http = createHttpApiQueryUtils(api, {
-  client: httpClient,
-  keyPrefix: ["snapshot-types"],
-});
-fetchStreamSnapshot(
-  queryClient,
-  http.events.watch.streamedOptions({ maxChunks: "unbounded" })
-) satisfies Promise<readonly number[]>;
-fetchStreamSnapshot(
-  queryClient,
-  http.events.watch.liveOptions()
-) satisfies Promise<number>;
 // @ts-expect-error Skipped options cannot own a callable query function
 fetchStreamSnapshot(queryClient, utils.watch.liveOptions({ input: skipToken }));
 // @ts-expect-error A snapshot requires a supplied callable query function

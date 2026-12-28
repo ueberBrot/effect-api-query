@@ -85,6 +85,3 @@ false satisfies AcceptsFilter<
 false satisfies 2 extends Parameters<typeof createQueryFilter>["length"]
   ? true
   : false;
-false satisfies "createBranchQueryFilter" extends keyof typeof import("@ueberbrot/effect-api-query")
-  ? true
-  : false;

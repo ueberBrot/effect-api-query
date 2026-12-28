@@ -13,11 +13,8 @@ import {
   HttpApiGroup,
 } from "effect/http-api";
 
-const indexes = [
-  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
-  22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
-  41, 42, 43, 44, 45, 46, 47, 48, 49,
-] as const;
+import type { Assert, Equal } from "./type-assertions.ts";
+
 const groups = [
   "accounts",
   "organizations",
@@ -110,14 +107,7 @@ declare const client: HttpApiClient.ForApi<typeof api>;
 const keyPrefix = ["type-scale"] as const;
 const utils = createHttpApiQueryUtils(api, { client, keyPrefix });
 const annotated: HttpApiQueryUtils<typeof api, typeof keyPrefix> = utils;
-type Equal<Left, Right> =
-  (<Value>() => Value extends Left ? 1 : 2) extends <
-    Value,
-  >() => Value extends Right ? 1 : 2
-    ? true
-    : false;
-type Assert<Value extends true> = Value;
-type Endpoint = `read.${(typeof indexes)[number]}`;
+type Endpoint = (typeof endpoints)[number]["identifier"];
 true satisfies Assert<
   Equal<
     Extract<keyof typeof utils, string>,
@@ -200,4 +190,3 @@ true satisfies Assert<
 utils.accounts["read.50"];
 // @ts-expect-error Large trees retain decoded request types.
 utils.users["read.49"].queryKey({ input: { ...input, params: { id: "1" } } });
-void [annotated, endpointKey];

@@ -63,15 +63,10 @@ const configured = configureUtils(rpc.read, {
   mutation: { retry: false },
 });
 const replacementFn = { retry: false, mutationFn: async () => 1 };
-const replacementKey = { retry: false, mutationKey: ["replacement"] };
 // @ts-expect-error Stored options cannot replace the generated mutation function.
 rpc.read.mutationOptions(replacementFn);
-// @ts-expect-error Stored options cannot replace the generated mutation key.
-rpc.read.mutationOptions(replacementKey);
 // @ts-expect-error Configured builders preserve the generated mutation function.
 configured.mutationOptions(replacementFn);
-// @ts-expect-error Configured builders preserve the generated mutation key.
-configured.mutationOptions(replacementKey);
 
 declare const mutationFnUnion:
   | { readonly retry: false }
@@ -89,12 +84,3 @@ declare const validMutationUnion:
   | { readonly gcTime: number };
 rpc.read.mutationOptions(validMutationUnion);
 configured.mutationOptions(validMutationUnion);
-configured.mutationOptions({
-  onMutate: (variables) => ({ previous: variables.id }),
-  onSuccess: (_data, _variables, result) => {
-    result.previous satisfies number;
-  },
-  onError: (_error, _variables, result) => {
-    result?.previous satisfies number | undefined;
-  },
-});

@@ -14,18 +14,14 @@ import { Reactivity } from "effect/reactivity";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
 
+import type { Assert, Equal } from "./type-assertions.ts";
+
 declare module "effect/reactivity/Reactivity" {
   interface Keys {
     readonly groups: number;
     readonly [key: `users:${number}`]: never;
   }
 }
-
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
-    ? true
-    : false;
-type Assert<T extends true> = T;
 
 type AppKeys = Assert<
   Equal<keyof Reactivity.Keys, "groups" | `users:${number}`>
