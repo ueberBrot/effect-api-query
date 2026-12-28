@@ -11,7 +11,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 
-import { makeRpcTestClient, watchGroup } from "../fixtures/effect-rpc";
+import { makeRpcTestClient, makeWatchUtils } from "../fixtures/effect-rpc";
 import { recordPublications } from "../fixtures/stream-publications";
 
 it.effect(
@@ -21,20 +21,14 @@ it.effect(
       const queue = yield* Queue.unbounded<number>();
       const finalized = yield* Deferred.make<boolean>();
 
-      const client = yield* makeRpcTestClient(watchGroup, {
-        watch: () =>
+      const rpc = yield* makeWatchUtils(
+        () =>
           Stream.fromQueue(queue).pipe(
             Stream.ensuring(Deferred.succeed(finalized, true))
           ),
-      });
-
-      const runPromiseExit = Effect.runPromiseExitWith(yield* Effect.context());
-
-      const rpc = createRpcQueryUtils(watchGroup, {
-        client,
-        keyPrefix: ["test-clock-live"],
-        runtime: runPromiseExit,
-      });
+        ["test-clock-live"],
+        Effect.runPromiseExitWith(yield* Effect.context())
+      );
 
       const options = rpc.watch.liveOptions({ coalesceMs: 20 });
       const queryClient = new QueryClient();

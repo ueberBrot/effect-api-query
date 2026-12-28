@@ -15,13 +15,14 @@ import { describe, expect } from "vite-plus/test";
 import {
   configureUtils,
   createHttpApiQueryUtils,
-  isEffectHttpApiQueryError,
+  getExecutionCause,
 } from "#effect-api-query";
 import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
 import { captureFailure } from "../fixtures/async.ts";
 import { makeStubHttpClient } from "../fixtures/http-client";
 import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache.ts";
+import { recordPublications } from "../fixtures/stream-publications";
 
 const Record = Schema.Struct({ id: Schema.FiniteFromString });
 
@@ -161,11 +162,7 @@ describe.each([
           operation: view,
         });
 
-        if (!isEffectHttpApiQueryError(error)) {
-          throw new TypeError("Expected an HTTP execution error");
-        }
-
-        expect(error.cause.reasons[0]).toMatchObject({
+        expect(getExecutionCause(error)?.reasons[0]).toMatchObject({
           _tag: "Fail",
           error: { _tag: tag },
         });
@@ -187,7 +184,7 @@ it.effect("appends bounded NDJSON history through native QueryClient", () =>
       calls += 1;
 
       return ndjson(
-        calls === 1 ? ['{"id":"1"}\n{"id":"2"}\n'] : ['{"id":"3"}\n']
+        calls === 1 ? ['{"i', 'd":"1"}\n\n{"id":"2"}\n'] : ['{"id":"3"}\n']
       );
     });
 
@@ -205,14 +202,9 @@ it.effect("appends bounded NDJSON history through native QueryClient", () =>
     const input = { query: { channel: "news" } };
     const options = http.records.watch.streamedOptions({ input });
     const queryClient = yield* makeQueryClient();
-    const publications: unknown[] = [];
     yield* Effect.promise(async () => await queryClient.query(options));
 
-    const stop = queryClient.getQueryCache().subscribe((event) => {
-      if (event.type === "updated" && event.action.type === "success") {
-        publications.push(event.query.state.data);
-      }
-    });
+    const { publications, stop } = recordPublications(queryClient);
 
     try {
       const result = yield* Effect.promise(
@@ -339,37 +331,4 @@ describe.each([
       })
     );
   }
-);
-
-it.effect("caches decoded NDJSON records in accumulated and live views", () =>
-  Effect.gen(function* cacheDecodedNdjson() {
-    const client = yield* makeStubHttpClient(api, () =>
-      ndjson(['{"id":"1"}\n{"i', 'd":"2"}\n\n{"id":"3"}'])
-    );
-
-    const http = createHttpApiQueryUtils(api, {
-      client,
-      keyPrefix: ["ndjson"],
-    });
-
-    const queryClient = yield* makeQueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-
-    const input = { query: { channel: "news" } };
-    expect(
-      yield* Effect.promise(
-        async () =>
-          await queryClient.query(
-            http.records.watch.streamedOptions({ input, maxChunks: 2 })
-          )
-      )
-    ).toStrictEqual([{ id: 2 }, { id: 3 }]);
-    expect(
-      yield* Effect.promise(
-        async () =>
-          await queryClient.query(http.records.watch.liveOptions({ input }))
-      )
-    ).toStrictEqual({ id: 3 });
-  })
 );

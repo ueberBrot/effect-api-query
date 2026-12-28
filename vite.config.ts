@@ -84,7 +84,6 @@ const sharedWorkerTests = [
   "tests/rpc/create-utils-keys.test.ts",
   "tests/rpc/create-utils-request-options.test.ts",
   "tests/rpc/create-utils-stream-cache.test.ts",
-  "tests/rpc/create-utils-stream-publication.test.ts",
   "tests/rpc/create-utils-structural-sharing.test.ts",
   "tests/rpc/create-utils.test.ts",
 ];

@@ -5,9 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
-import { createRpcQueryUtils } from "#effect-api-query";
-
-import { makeRpcTestClient, watchGroup } from "../fixtures/effect-rpc";
+import { makeWatchUtils } from "../fixtures/effect-rpc";
 
 it.effect(
   "publishes a quiet RPC batch at its deadline and closes the open stream",
@@ -16,8 +14,8 @@ it.effect(
       const waiting = yield* Deferred.make<boolean>();
       const finalized = yield* Deferred.make<boolean>();
 
-      const client = yield* makeRpcTestClient(watchGroup, {
-        watch: () =>
+      const rpc = yield* makeWatchUtils(
+        () =>
           Stream.make(1, 2).pipe(
             Stream.concat(
               Stream.fromEffect(
@@ -28,15 +26,9 @@ it.effect(
             ),
             Stream.ensuring(Deferred.succeed(finalized, true))
           ),
-      });
-
-      const runPromiseExit = Effect.runPromiseExitWith(yield* Effect.context());
-
-      const rpc = createRpcQueryUtils(watchGroup, {
-        client,
-        keyPrefix: ["test-clock-deadline"],
-        runtime: runPromiseExit,
-      });
+        ["test-clock-deadline"],
+        Effect.runPromiseExitWith(yield* Effect.context())
+      );
 
       const options = rpc.watch.streamedOptions({
         maxChunks: "unbounded",

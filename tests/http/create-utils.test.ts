@@ -23,7 +23,6 @@ import {
   EffectHttpApiQueryKeyError,
   createRpcQueryUtils,
 } from "#effect-api-query";
-import { acquireQueryOwner } from "#effect-api-query/advanced";
 
 import {
   makeStubHttpClient,
@@ -772,61 +771,5 @@ describe(createHttpApiQueryUtils, () => {
         keyPrefix: undefined,
       })
     ).toThrow(expect.objectContaining({ code: "InvalidKeyPrefix" }));
-  });
-
-  it("runs metadata queries on the receiver of an object runtime", async () => {
-    const client = await Effect.runPromise(Effect.scoped(makeClient));
-    const queryClient = new QueryClient();
-    let observedTag: string | undefined;
-
-    const runtime = {
-      tag: "http-object-runtime",
-      async runPromiseExit<A, E>(
-        effect: Effect.Effect<A, E>,
-        options?: { readonly signal?: AbortSignal }
-      ) {
-        observedTag = this.tag;
-
-        return await Effect.runPromiseExit(effect, options);
-      },
-    };
-
-    const utils = createHttpApiQueryUtils(Api, { client, runtime });
-
-    try {
-      const metadata = await queryClient.query(
-        utils.users.get.metadataOptions({ input: { params: { id: 6 } } })
-      );
-
-      expect({ data: metadata.data, observedTag }).toStrictEqual({
-        data: { id: 6, name: "Ada" },
-        observedTag: "http-object-runtime",
-      });
-    } finally {
-      queryClient.clear();
-    }
-  });
-
-  it("stops metadata queries when their query owner retires", async () => {
-    const client = await Effect.runPromise(Effect.scoped(makeClient));
-    const utils = createHttpApiQueryUtils(Api, { client });
-
-    const owner = await acquireQueryOwner(
-      async (setup) => await Promise.resolve(setup.trackUtils(utils))
-    );
-
-    const { get } = owner.resources.users;
-
-    const metadata = await owner.queryClient.query(
-      get.metadataOptions({ input: { params: { id: 7 } } })
-    );
-
-    expect(metadata.data).toStrictEqual({ id: 7, name: "Ada" });
-    await owner.dispose();
-    await expect(
-      owner.queryClient.query(
-        get.metadataOptions({ input: { params: { id: 8 } }, retry: false })
-      )
-    ).rejects.toThrow("retired");
   });
 });

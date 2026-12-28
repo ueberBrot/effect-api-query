@@ -31,11 +31,6 @@ export const makeUnusedHttpClient = <
 >(
   api: HttpApi.HttpApi<ApiId, Groups>
 ) =>
-  HttpApiClient.makeWith(api, {
-    baseUrl: "https://example.test",
-    httpClient: HttpClient.make(() =>
-      Effect.die(
-        new Error("Key preparation tests must not execute HTTP requests")
-      )
-    ),
+  makeStubHttpClient(api, () => {
+    throw new Error("Key preparation tests must not execute HTTP requests");
   });

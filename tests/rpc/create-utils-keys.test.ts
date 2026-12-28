@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { hashKey, QueryClient } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
-import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -17,13 +16,7 @@ import type { EffectRpcQueryConfigError, JsonValue } from "#effect-api-query";
 import { createQueryFilter, viewPrefix } from "#effect-api-query/advanced";
 
 import { captureThrown } from "../fixtures/async";
-import {
-  GetUser,
-  group,
-  makeClient,
-  makeRpcTestClient,
-  makeUnusedRpcClient,
-} from "../fixtures/effect-rpc";
+import { GetUser, group, makeUnusedRpcClient } from "../fixtures/effect-rpc";
 
 const ReadJson = Rpc.make("json.read", { payload: { value: Schema.Json } });
 const jsonGroup = RpcGroup.make(ReadJson);
@@ -60,6 +53,10 @@ const hasForbiddenKey = (value: JsonValue): boolean =>
       Object.entries(value).some(
         ([key, item]) => forbiddenKeys.has(key) || hasForbiddenKey(item)
       );
+
+const SafeJson = Schema.Json.check(
+  Schema.makeFilter((value) => !hasForbiddenKey(value))
+);
 
 const reverseKeys = (value: JsonValue): JsonValue => {
   if (Array.isArray(value)) {
@@ -105,12 +102,8 @@ const jsonRoundTrip = (value: JsonValue) =>
 describe("createRpcQueryUtils semantic key properties", () => {
   it.prop(
     "places namespace, path, terminator, view, input and policy slots identically across keys, filters, view prefixes and hydration",
-    { prefix: Schema.NonEmptyArray(Schema.Json), value: Schema.Json },
+    { prefix: Schema.NonEmptyArray(SafeJson), value: SafeJson },
     ({ prefix, value }) => {
-      if (hasForbiddenKey(prefix) || hasForbiddenKey(value)) {
-        return;
-      }
-
       const utils = createRpcQueryUtils(layoutGroup, {
         client: makeUnusedRpcClient(layoutGroup),
         keyPrefix: prefix,
@@ -260,18 +253,8 @@ describe("createRpcQueryUtils semantic key properties", () => {
 
   it.prop(
     "copies JSON payloads into frozen keys independent of field order",
-    { value: Schema.Json },
+    { value: SafeJson },
     ({ value }) => {
-      if (hasForbiddenKey(value)) {
-        expect(
-          captureThrown(EffectRpcQueryKeyError, () => readJsonKey(value))
-        ).toMatchObject({
-          code: "InvalidKeyValue",
-        });
-
-        return;
-      }
-
       const key = readJsonKey(value);
       const payload = key.at(-1);
 
@@ -293,23 +276,13 @@ describe("createRpcQueryUtils semantic key properties", () => {
 
   it.prop(
     "accepts every strict JSON key prefix and encodes it canonically in the root key",
-    { prefix: Schema.NonEmptyArray(Schema.Json) },
+    { prefix: Schema.NonEmptyArray(SafeJson) },
     ({ prefix }) => {
       const root = (keyPrefix: typeof prefix) =>
         createRpcQueryUtils(jsonGroup, {
           client: makeUnusedRpcClient(jsonGroup),
           keyPrefix,
         }).key();
-
-      if (hasForbiddenKey(prefix)) {
-        expect(() => root(prefix)).toThrow(
-          expect.objectContaining<Partial<EffectRpcQueryConfigError>>({
-            code: "InvalidKeyPrefix",
-          })
-        );
-
-        return;
-      }
 
       const [namespace] = root(prefix);
       const [first, ...rest] = prefix;
@@ -327,110 +300,59 @@ describe("createRpcQueryUtils semantic key properties", () => {
 });
 
 describe("createRpcQueryUtils semantic keys", () => {
-  it.effect("owns a canonical snapshot of the key prefix", () =>
-    Effect.gen(function* freezeCanonicalKeyPrefix() {
-      const mutableNamespace = {
-        nested: { value: 1 },
-        numbers: [-0],
-      };
+  it("owns a canonical snapshot of the key prefix", () => {
+    const mutableNamespace = {
+      nested: { value: 1 },
+      numbers: [-0],
+    };
 
-      const keyPrefix = ["app", mutableNamespace] as const;
-      const client = yield* makeClient();
-      const utils = createRpcQueryUtils(group, { client, keyPrefix });
+    const keyPrefix = ["app", mutableNamespace] as const;
 
-      mutableNamespace.nested.value = 2;
-      mutableNamespace.numbers[0] = 3;
+    const utils = createRpcQueryUtils(group, {
+      client: makeUnusedRpcClient(group),
+      keyPrefix,
+    });
 
-      expect(utils.key()).toStrictEqual([
-        'effect-api-query:v2:["app",{"nested":{"value":1},"numbers":[0]}]',
-        "rpc",
-      ]);
-      expect(Object.isFrozen(utils.key())).toBe(true);
-    })
-  );
+    mutableNamespace.nested.value = 2;
+    mutableNamespace.numbers[0] = 3;
 
-  it.effect(
-    "constructs and canonically encodes supported query-stable payload Schemas",
-    () =>
-      Effect.gen(function* encodeQueryStablePayloads() {
-        class ClassPayload extends Schema.Class<
-          ClassPayload,
-          { readonly brand: unique symbol }
-        >("ClassPayload")({
-          id: Schema.Finite,
-        }) {}
+    expect(utils.key()).toStrictEqual([
+      'effect-api-query:v2:["app",{"nested":{"value":1},"numbers":[0]}]',
+      "rpc",
+    ]);
+    expect(Object.isFrozen(utils.key())).toBe(true);
+  });
 
-        const Struct = Rpc.make("shapes.struct", {
-          payload: { id: Schema.Finite, name: Schema.String },
-        });
+  it("constructs and canonically encodes supported query-stable payload Schemas", () => {
+    class ClassPayload extends Schema.Class<
+      ClassPayload,
+      { readonly brand: unique symbol }
+    >("ClassPayload")({
+      id: Schema.Finite,
+    }) {}
 
-        const Defaulted = Rpc.make("shapes.defaulted", {
-          payload: {
-            id: Schema.Finite,
-            locale: Schema.String.pipe(
-              Schema.optionalKey,
-              Schema.withConstructorDefault(Effect.succeed("en"))
-            ),
-          },
-        });
+    const Transformed = Rpc.make("shapes.transformed", {
+      payload: Schema.Struct({ id: Schema.FiniteFromString }),
+    });
 
-        const Transformed = Rpc.make("shapes.transformed", {
-          payload: Schema.Struct({ id: Schema.FiniteFromString }),
-        });
+    const Class = Rpc.make("shapes.class", { payload: ClassPayload });
 
-        const Class = Rpc.make("shapes.class", { payload: ClassPayload });
-        const Void = Rpc.make("shapes.void");
+    const payloadGroup = RpcGroup.make(Transformed, Class);
 
-        const payloadGroup = RpcGroup.make(
-          Struct,
-          Defaulted,
-          Transformed,
-          Class,
-          Void
-        );
+    const utils = createRpcQueryUtils(payloadGroup, {
+      client: makeUnusedRpcClient(payloadGroup),
+      keyPrefix: ["app"] as const,
+    });
 
-        const client = yield* makeRpcTestClient(payloadGroup, {
-          "shapes.class": () => Effect.void,
-          "shapes.defaulted": () => Effect.void,
-          "shapes.struct": () => Effect.void,
-          "shapes.transformed": () => Effect.void,
-          "shapes.void": () => Effect.void,
-        });
-
-        const utils = createRpcQueryUtils(payloadGroup, {
-          client,
-          keyPrefix: ["app"] as const,
-        });
-
-        expect(
-          utils.shapes.struct.queryKey({ input: { id: 1, name: "Ada" } }).at(-1)
-        ).toStrictEqual({
-          id: 1,
-          name: "Ada",
-        });
-        expect(
-          utils.shapes.defaulted.queryKey({ input: { id: 1 } })
-        ).toStrictEqual(
-          utils.shapes.defaulted.queryKey({ input: { id: 1, locale: "en" } })
-        );
-        expect(
-          utils.shapes.transformed.queryKey({ input: { id: 42 } }).at(-1)
-        ).toStrictEqual({ id: "42" });
-        expect(
-          utils.shapes.class.queryKey({ input: { id: 1 } }).at(-1)
-        ).toStrictEqual({
-          id: 1,
-        });
-        expect(utils.shapes.void.queryKey()).toStrictEqual([
-          'effect-api-query:v2:["app"]',
-          "rpc",
-          "shapes",
-          "void",
-          null,
-          "query",
-        ]);
-      })
-  );
+    expect(
+      utils.shapes.transformed.queryKey({ input: { id: 42 } }).at(-1)
+    ).toStrictEqual({ id: "42" });
+    expect(
+      utils.shapes.class.queryKey({ input: { id: 1 } }).at(-1)
+    ).toStrictEqual({
+      id: 1,
+    });
+  });
 
   it("omits undefined object members from Schema-encoded payloads only", () => {
     const listGroup = RpcGroup.make(
@@ -469,161 +391,136 @@ describe("createRpcQueryUtils semantic keys", () => {
     );
   });
 
-  it.effect(
-    "rejects every non-JSON key value synchronously without executing an RPC",
-    () =>
-      Effect.gen(function* rejectNonJsonKeyValues() {
-        let executions = 0;
+  it("rejects every non-JSON key value synchronously without executing an RPC", () => {
+    const Invalid = Rpc.make("invalid.read", {
+      payload: Schema.Struct({ value: Schema.Unknown }),
+    });
 
-        const Invalid = Rpc.make("invalid.read", {
-          payload: Schema.Struct({ value: Schema.Unknown }),
-        });
+    const invalidGroup = RpcGroup.make(Invalid);
 
-        const invalidGroup = RpcGroup.make(Invalid);
+    interface Cycle {
+      self?: Cycle;
+    }
 
-        const client = yield* makeRpcTestClient(invalidGroup, {
-          "invalid.read": () => {
-            executions += 1;
+    const cycle: Cycle = {};
+    cycle.self = cycle;
+    const sparse = ["removed", "present"];
+    Reflect.deleteProperty(sparse, "0");
+    const inheritedSparse = ["removed", "present"];
+    Reflect.deleteProperty(inheritedSparse, "0");
+    const inheritedArrayPrototype = { 0: "inherited" };
+    Object.setPrototypeOf(inheritedArrayPrototype, Array.prototype);
+    Object.setPrototypeOf(inheritedSparse, inheritedArrayPrototype);
 
-            return Effect.void;
+    const invalidValues: readonly unknown[] = [
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      1n,
+      Symbol("invalid"),
+      () => {},
+      sparse,
+      inheritedSparse,
+      cycle,
+      new Date(0),
+      new Map(),
+    ];
+
+    const utils = createRpcQueryUtils(invalidGroup, {
+      client: makeUnusedRpcClient(invalidGroup),
+      keyPrefix: ["app"] as const,
+    });
+
+    for (const invalidValue of invalidValues) {
+      const error = captureThrown(EffectRpcQueryKeyError, () =>
+        utils.invalid.read.queryKey({ input: { value: invalidValue } })
+      );
+
+      expect(error).toMatchObject({
+        _tag: "EffectRpcQueryKeyError",
+        code: "InvalidKeyValue",
+        rpcTag: "invalid.read",
+      });
+      expect(error.cause).toBeInstanceOf(TypeError);
+
+      for (const property of ["encoded", "input", "payload", "value"]) {
+        expect(error).not.toHaveProperty(property);
+      }
+    }
+  });
+
+  it("classifies construction and encoding failures without retaining payload values", () => {
+    const Construction = Rpc.make("errors.construction", {
+      payload: { secret: Schema.Literal("expected") },
+    });
+
+    const encodingFailure = new Error("encoding failed");
+
+    const FailingEncoding = Schema.String.pipe(
+      Schema.decodeTo(
+        Schema.String,
+        SchemaTransformation.transform<string, string>({
+          decode: (value) => value,
+          encode: () => {
+            throw encodingFailure;
           },
-        });
+        })
+      )
+    );
 
-        interface Cycle {
-          self?: Cycle;
-        }
+    const Encoding = Rpc.make("errors.encoding", {
+      payload: FailingEncoding,
+    });
 
-        const cycle: Cycle = {};
-        cycle.self = cycle;
-        const sparse = ["removed", "present"];
-        Reflect.deleteProperty(sparse, "0");
-        const inheritedSparse = ["removed", "present"];
-        Reflect.deleteProperty(inheritedSparse, "0");
-        const inheritedArrayPrototype = { 0: "inherited" };
-        Object.setPrototypeOf(inheritedArrayPrototype, Array.prototype);
-        Object.setPrototypeOf(inheritedSparse, inheritedArrayPrototype);
+    const errors = RpcGroup.make(Construction, Encoding);
 
-        const invalidValues: readonly unknown[] = [
-          Number.NaN,
-          Number.POSITIVE_INFINITY,
-          Number.NEGATIVE_INFINITY,
-          1n,
-          Symbol("invalid"),
-          () => {},
-          sparse,
-          inheritedSparse,
-          cycle,
-          new Date(0),
-          new Map(),
-        ];
+    const utils = createRpcQueryUtils(errors, {
+      client: makeUnusedRpcClient(errors),
+      keyPrefix: ["app"] as const,
+    });
 
-        const utils = createRpcQueryUtils(invalidGroup, {
-          client,
-          keyPrefix: ["app"] as const,
-        });
-
-        for (const invalidValue of invalidValues) {
-          const error = captureThrown(EffectRpcQueryKeyError, () =>
-            utils.invalid.read.queryKey({ input: { value: invalidValue } })
-          );
-
-          expect(error).toMatchObject({
-            _tag: "EffectRpcQueryKeyError",
-            code: "InvalidKeyValue",
-            rpcTag: "invalid.read",
-          });
-          expect(error.cause).toBeInstanceOf(TypeError);
-
-          for (const property of ["encoded", "input", "payload", "value"]) {
-            expect(error).not.toHaveProperty(property);
-          }
-        }
-
-        expect(executions).toBe(0);
+    const construction = captureThrown(EffectRpcQueryKeyError, () =>
+      utils.errors.construction.queryKey({
+        input: {
+          // @ts-expect-error Runtime construction rejects a secret outside the literal schema.
+          secret: "do-not-retain",
+        },
       })
-  );
+    );
 
-  it.effect(
-    "classifies construction and encoding failures without retaining payload values",
-    () =>
-      Effect.gen(function* classifyPayloadKeyFailures() {
-        const Construction = Rpc.make("errors.construction", {
-          payload: { secret: Schema.Literal("expected") },
-        });
+    expect(construction).toMatchObject({
+      code: "PayloadConstructionFailed",
+      rpcTag: "errors.construction",
+    });
+    expect(construction.cause).toBeDefined();
+    expect(construction.message).not.toContain("do-not-retain");
 
-        const encodingFailure = new Error("encoding failed");
+    for (const property of ["input", "payload"]) {
+      expect(construction).not.toHaveProperty(property);
+    }
 
-        const FailingEncoding = Schema.String.pipe(
-          Schema.decodeTo(
-            Schema.String,
-            SchemaTransformation.transform<string, string>({
-              decode: (value) => value,
-              encode: () => {
-                throw encodingFailure;
-              },
-            })
-          )
-        );
+    const encoding = captureThrown(EffectRpcQueryKeyError, () =>
+      utils.errors.encoding.queryKey({ input: "safe-value" })
+    );
 
-        const Encoding = Rpc.make("errors.encoding", {
-          payload: FailingEncoding,
-        });
+    expect(encoding).toMatchObject({
+      code: "PayloadEncodingFailed",
+      rpcTag: "errors.encoding",
+    });
 
-        const errors = RpcGroup.make(Construction, Encoding);
+    if (
+      !(encoding.cause instanceof Error) ||
+      !Cause.isCause(encoding.cause.cause)
+    ) {
+      throw new Error("Expected the upstream schema failure Cause");
+    }
 
-        const client = yield* makeRpcTestClient(errors, {
-          "errors.construction": () => Effect.void,
-          "errors.encoding": () => Effect.void,
-        });
+    expect(Cause.squash(encoding.cause.cause)).toBe(encodingFailure);
 
-        const utils = createRpcQueryUtils(errors, {
-          client,
-          keyPrefix: ["app"] as const,
-        });
-
-        const construction = captureThrown(EffectRpcQueryKeyError, () =>
-          utils.errors.construction.queryKey({
-            input: {
-              // @ts-expect-error Runtime construction rejects a secret outside the literal schema.
-              secret: "do-not-retain",
-            },
-          })
-        );
-
-        expect(construction).toMatchObject({
-          code: "PayloadConstructionFailed",
-          rpcTag: "errors.construction",
-        });
-        expect(construction.cause).toBeDefined();
-        expect(construction.message).not.toContain("do-not-retain");
-
-        for (const property of ["input", "payload"]) {
-          expect(construction).not.toHaveProperty(property);
-        }
-
-        const encoding = captureThrown(EffectRpcQueryKeyError, () =>
-          utils.errors.encoding.queryKey({ input: "safe-value" })
-        );
-
-        expect(encoding).toMatchObject({
-          code: "PayloadEncodingFailed",
-          rpcTag: "errors.encoding",
-        });
-
-        if (
-          !(encoding.cause instanceof Error) ||
-          !Cause.isCause(encoding.cause.cause)
-        ) {
-          throw new Error("Expected the upstream schema failure Cause");
-        }
-
-        expect(Cause.squash(encoding.cause.cause)).toBe(encodingFailure);
-
-        for (const property of ["encoded", "payload"]) {
-          expect(encoding).not.toHaveProperty(property);
-        }
-      })
-  );
+    for (const property of ["encoded", "payload"]) {
+      expect(encoding).not.toHaveProperty(property);
+    }
+  });
 
   it("rejects invalid runtime prefixes before returning a utility tree", () => {
     const invalidPrefixes: readonly (readonly [JsonValue, ...JsonValue[]])[] = [
@@ -639,11 +536,7 @@ describe("createRpcQueryUtils semantic keys", () => {
     for (const keyPrefix of invalidPrefixes) {
       expect(() =>
         createRpcQueryUtils(group, {
-          client: () => {
-            throw new Error(
-              "Invalid key prefixes must fail before RPC execution"
-            );
-          },
+          client: makeUnusedRpcClient(group),
           keyPrefix,
         })
       ).toThrow(

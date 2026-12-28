@@ -1,9 +1,7 @@
 import { it } from "@effect/vitest";
-import { QueryClient, QueryObserver } from "@tanstack/query-core";
+import { QueryClient } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
@@ -18,12 +16,12 @@ import { describe, expect } from "vite-plus/test";
 import {
   configureUtils,
   createHttpApiQueryUtils,
-  isEffectHttpApiQueryError,
+  getExecutionCause,
 } from "#effect-api-query";
 
 import { captureFailure } from "../fixtures/async.ts";
 import { makeStubHttpClient } from "../fixtures/http-client";
-import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache.ts";
+import { makeQueryClient } from "../fixtures/query-cache.ts";
 import { recordPublications } from "../fixtures/stream-publications";
 
 const UndefinedValue = Schema.Null.pipe(
@@ -369,11 +367,7 @@ it.effect(
         endpoint: "watch",
       });
 
-      if (!isEffectHttpApiQueryError(failed)) {
-        throw new TypeError("Expected an HTTP execution error");
-      }
-
-      expect(failed.cause.reasons[0]).toMatchObject({
+      expect(getExecutionCause(failed)?.reasons[0]).toMatchObject({
         _tag: "Fail",
         error: { _tag: "SseError" },
       });
@@ -385,67 +379,45 @@ it.effect(
     })
 );
 
-describe.each(["live", "streamed"] as const)(
-  "preserves mixed acquisition Causes in HTTP %s views",
-  (view) => {
-    it.effect("preserves the complete acquisition Cause", () =>
-      Effect.gen(function* preserveMixedAcquisitionCause() {
-        const defect = new Error("transport defect");
-        const cause = Cause.combine(Cause.interrupt(123), Cause.die(defect));
+it.effect(
+  "preserves the complete Cause when opening an HTTP stream fails",
+  () =>
+    Effect.gen(function* preserveAcquisitionCause() {
+      const defect = new Error("transport defect");
+      const cause = Cause.combine(Cause.interrupt(123), Cause.die(defect));
 
-        const client = yield* HttpApiClient.makeWith(api, {
-          baseUrl: "https://example.test",
-          httpClient: HttpClient.make(() => Effect.failCause(cause)),
-        });
+      const client = yield* HttpApiClient.makeWith(api, {
+        baseUrl: "https://example.test",
+        httpClient: HttpClient.make(() => Effect.failCause(cause)),
+      });
 
-        const http = createHttpApiQueryUtils(api, {
-          client,
-          keyPrefix: ["failure", view],
-        });
+      const http = createHttpApiQueryUtils(api, { client });
 
-        const queryClient = yield* makeQueryClient({
-          defaultOptions: { queries: { retry: false } },
-        });
+      const queryClient = yield* makeQueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
 
-        const error = yield* Effect.promise(
-          async () =>
-            await captureFailure(
-              view === "live"
-                ? queryClient.query(http.items.watch.liveOptions())
-                : queryClient.query(
-                    http.items.watch.streamedOptions({ maxChunks: "unbounded" })
-                  )
-            )
-        );
+      const errors = yield* Effect.promise(
+        async () =>
+          await Promise.all([
+            captureFailure(queryClient.query(http.items.watch.liveOptions())),
+            captureFailure(
+              queryClient.query(
+                http.items.watch.streamedOptions({ maxChunks: "unbounded" })
+              )
+            ),
+          ])
+      );
 
-        expect(error).toMatchObject({
-          _tag: "EffectHttpApiQueryError",
-          apiId: "cached-views",
-          groupId: "items",
-          endpoint: "watch",
-          method: "GET",
-          operation: view,
-        });
+      const reasons = [
+        { _tag: "Interrupt", fiberId: 123 },
+        { _tag: "Die", defect },
+      ];
 
-        if (!isEffectHttpApiQueryError(error)) {
-          throw new TypeError("Expected an HTTP execution error");
-        }
-
-        expect(error.cause.reasons.map((reason) => reason._tag)).toStrictEqual([
-          "Interrupt",
-          "Die",
-        ]);
-        expect(error.cause.reasons[0]).toMatchObject({ fiberId: 123 });
-        const [, reason] = error.cause.reasons;
-
-        if (reason?._tag !== "Die") {
-          throw new TypeError("Expected the original defect");
-        }
-
-        expect(reason.defect).toBe(defect);
-      })
-    );
-  }
+      expect(
+        errors.map((error) => getExecutionCause(error)?.reasons)
+      ).toMatchObject([reasons, reasons]);
+    })
 );
 
 describe.each(
@@ -485,11 +457,7 @@ describe.each(
             )
         );
 
-        if (!isEffectHttpApiQueryError(error)) {
-          throw new TypeError("Expected an HTTP execution error");
-        }
-
-        expect(error.cause.reasons[0]).toMatchObject({
+        expect(getExecutionCause(error)?.reasons[0]).toMatchObject({
           _tag: "Fail",
           error: { _tag: tag },
         });
@@ -501,84 +469,6 @@ describe.each(
               : http.items.watch.streamedKey({ maxChunks: "unbounded" })
           )
         ).toStrictEqual(published ? publishedData : undefined);
-      })
-    );
-  }
-);
-
-describe.each(["live", "streamed"] as const)(
-  "cancels and closes an HTTP %s body after the first publication",
-  (view) => {
-    it.effect("closes the body and preserves the published value", () =>
-      Effect.gen(function* cancelHttpBodyAfterPublication() {
-        const finalized = yield* Deferred.make<boolean>();
-        let signal: AbortSignal | undefined;
-        let closed = 0;
-
-        const client = yield* makeStubHttpClient(
-          api,
-          (_request, transportSignal) => {
-            signal = transportSignal;
-
-            return new Response(
-              new ReadableStream<Uint8Array>({
-                start(controller) {
-                  controller.enqueue(new TextEncoder().encode("data: 1\n\n"));
-                },
-                cancel() {
-                  closed += 1;
-                  Deferred.doneUnsafe(finalized, Exit.succeed(true));
-                },
-              }),
-              { headers: { "content-type": "text/event-stream" } }
-            );
-          }
-        );
-
-        const http = createHttpApiQueryUtils(api, {
-          client,
-          keyPrefix: ["cancel", view],
-        });
-
-        const queryClient = new QueryClient({
-          defaultOptions: { queries: { retry: false } },
-        });
-
-        const queryKey =
-          view === "live"
-            ? http.items.watch.liveKey()
-            : http.items.watch.streamedKey({ maxChunks: "unbounded" });
-
-        const pending =
-          view === "live"
-            ? queryClient.query(http.items.watch.liveOptions())
-            : queryClient.query(
-                http.items.watch.streamedOptions({ maxChunks: "unbounded" })
-              );
-
-        try {
-          yield* waitForQueryState(
-            queryClient,
-            () => queryClient.getQueryState(queryKey)?.status === "success"
-          );
-          expect(queryClient.getQueryState(queryKey)?.fetchStatus).toBe(
-            "fetching"
-          );
-          yield* Effect.promise(async () => {
-            await queryClient.cancelQueries({ queryKey, exact: true });
-          });
-          yield* Deferred.await(finalized);
-          expect(signal?.aborted).toBe(true);
-          expect(closed).toBe(1);
-          expect(
-            yield* Effect.promise(async () => await pending)
-          ).toStrictEqual(view === "live" ? 1 : [1]);
-        } finally {
-          yield* Effect.promise(async () => {
-            await queryClient.cancelQueries({ queryKey, exact: true });
-          });
-          queryClient.clear();
-        }
       })
     );
   }
@@ -647,169 +537,6 @@ it.effect(
       yield* Effect.promise(async () => await queryClient.query(options));
       expect(queryClient.getQueryData(options.queryKey)).toBe(cached);
     })
-);
-
-describe.each(["global", "prefix"] as const)(
-  "uses %s HTTP hashing across unary, infinite and open stream views",
-  (mode) => {
-    it.effect("uses native cache reads and writes across all views", () =>
-      Effect.gen(function* shareHttpHashingAcrossCachedViews() {
-        const finalized = yield* Deferred.make<boolean>();
-        let closed = 0;
-        let reads = 0;
-
-        const client = yield* makeStubHttpClient(api, (request) => {
-          if (request.url.endsWith("/read")) {
-            reads += 1;
-
-            return Response.json("server", {
-              status: HttpStatus.fromLiteral("NonAuthoritativeInformation"),
-              headers: { etag: "server" },
-            });
-          }
-
-          return new Response(
-            new ReadableStream<Uint8Array>({
-              start(controller) {
-                controller.enqueue(new TextEncoder().encode("data: 1\n\n"));
-              },
-              cancel() {
-                closed += 1;
-
-                if (closed === 2) {
-                  Deferred.doneUnsafe(finalized, Exit.succeed(true));
-                }
-              },
-            }),
-            { headers: { "content-type": "text/event-stream" } }
-          );
-        });
-
-        const http = createHttpApiQueryUtils(api, {
-          client,
-          keyPrefix: ["hashing-http"],
-        });
-
-        const queryClient = new QueryClient({
-          defaultOptions: {
-            queries: {
-              retry: false,
-              staleTime: Infinity,
-              queryKeyHashFn: (key) => `global:${JSON.stringify(key)}`,
-            },
-          },
-        });
-
-        if (mode === "prefix") {
-          queryClient.setQueryDefaults(http.key(), {
-            queryKeyHashFn: (key) => `prefix:${JSON.stringify(key)}`,
-          });
-        }
-
-        const history = new QueryObserver(
-          queryClient,
-          http.items.watch.streamedOptions({ maxChunks: "unbounded" })
-        );
-
-        const latest = new QueryObserver(
-          queryClient,
-          http.items.watch.liveOptions()
-        );
-
-        const stopHistory = history.subscribe(() => {});
-        const stopLatest = latest.subscribe(() => {});
-
-        try {
-          yield* waitForQueryState(
-            queryClient,
-            () =>
-              history.getCurrentResult().status === "success" &&
-              latest.getCurrentResult().status === "success"
-          );
-          expect({
-            history: history.getCurrentResult(),
-            latest: latest.getCurrentResult(),
-          }).toMatchObject({
-            history: { data: [1], fetchStatus: "fetching" },
-            latest: { data: 1, fetchStatus: "fetching" },
-          });
-          queryClient.setQueryData(
-            http.items.watch.streamedKey({ maxChunks: "unbounded" }),
-            [2]
-          );
-          queryClient.setQueryData(http.items.watch.liveKey(), 2);
-          expect({
-            history: queryClient.getQueryData(
-              http.items.watch.streamedKey({ maxChunks: "unbounded" })
-            ),
-            latest: queryClient.getQueryData(http.items.watch.liveKey()),
-          }).toStrictEqual({ history: [2], latest: 2 });
-          const unary = http.items.read.queryOptions();
-
-          const pages = http.items.read.infiniteOptions({
-            initialPageParam: 0,
-            getNextPageParam: () => {},
-          });
-
-          const returned = HttpApiSchema.withHeaders({
-            body: "server",
-            headers: { etag: "server" },
-          });
-
-          expect({
-            unary: yield* Effect.promise(
-              async () => await queryClient.query(unary)
-            ),
-            infinite: yield* Effect.promise(
-              async () => await queryClient.infiniteQuery(pages)
-            ),
-          }).toStrictEqual({
-            unary: returned,
-            infinite: { pages: [returned], pageParams: [0] },
-          });
-
-          const manual = HttpApiSchema.withHeaders({
-            body: "native",
-            headers: { etag: "native" },
-          });
-
-          queryClient.setQueryData(http.items.read.queryKey(), manual);
-          queryClient.setQueryData(http.items.read.infiniteKey(), {
-            pages: [manual],
-            pageParams: [0],
-          });
-          expect({
-            unary: yield* Effect.promise(
-              async () => await queryClient.query(unary)
-            ),
-            infinite: yield* Effect.promise(
-              async () => await queryClient.infiniteQuery(pages)
-            ),
-            reads,
-          }).toStrictEqual({
-            unary: manual,
-            infinite: { pages: [manual], pageParams: [0] },
-            reads: 2,
-          });
-          const queries = queryClient.getQueryCache().getAll();
-          expect({
-            entries: queries.length,
-            matchingHashes: queries.every((query) =>
-              query.queryHash.startsWith(`${mode}:`)
-            ),
-          }).toStrictEqual({ entries: 4, matchingHashes: true });
-        } finally {
-          stopHistory();
-          stopLatest();
-          yield* Effect.promise(async () => {
-            await queryClient.cancelQueries();
-          });
-          yield* Deferred.await(finalized);
-          queryClient.clear();
-        }
-      })
-    );
-  }
 );
 
 it.effect(

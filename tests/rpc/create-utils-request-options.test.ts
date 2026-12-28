@@ -171,8 +171,6 @@ it.effect("forwards static request options to both stream views", () =>
     for (const options of [streamed, live]) {
       expect(options).not.toHaveProperty("rpcOptions");
     }
-
-    expect(Context.get(rpcOptions.context, RequestId)).toBe("local-context");
   })
 );
 

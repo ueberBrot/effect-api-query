@@ -22,8 +22,14 @@ import {
   createHttpApiQueryUtils,
   createRpcQueryUtils,
 } from "#effect-api-query";
+import {
+  createHydrationRegistry,
+  infiniteQueryCodec,
+  queryViewCodec,
+} from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "../fixtures/effect-rpc.ts";
+import { roundTripJson } from "../fixtures/hydration.ts";
 import { makeControlledUserWrites } from "../fixtures/optimistic-users.ts";
 import { makeQueryClient } from "../fixtures/query-cache";
 import { makeUserEventConsumer } from "../fixtures/user-events.ts";
@@ -31,11 +37,7 @@ import { Profile } from "../types/docs-hydration-rich.ts";
 import {
   Cursor,
   HistoryElement,
-  prepareViewHydration,
-  prepareViewSnapshot,
   ProfilePage,
-  SnapshotDecoding,
-  SnapshotEncoding,
 } from "../types/docs-hydration-views.ts";
 
 describe("cache recipes", () => {
@@ -236,28 +238,20 @@ describe("cache recipes", () => {
 
         const createViews = (
           client: RpcClient.RpcClient.Flat<RpcGroup.Rpcs<typeof group>>
-        ) => ({
-          history: createRpcQueryUtils(group, {
-            client,
-            keyPrefix: ["hydration-views", "history"],
-          }).watch.streamedOptions({
-            meta: { snapshotView: "history" },
-            maxChunks: "unbounded",
-          }),
-          infinite: createRpcQueryUtils(group, {
-            client,
-            keyPrefix: ["hydration-views", "infinite"],
-          }).page.infiniteOptions({
-            meta: { snapshotView: "infinite" },
-            initialPageParam: new Cursor({ offset: 0n }),
-            input: (cursor) => ({ offset: cursor.offset }),
-            getNextPageParam: () => {},
-          }),
-          latest: createRpcQueryUtils(group, {
-            client,
-            keyPrefix: ["hydration-views", "live"],
-          }).latest.liveOptions({ meta: { snapshotView: "live" } }),
-        });
+        ) => {
+          const rpc = createRpcQueryUtils(group, { client });
+
+          return {
+            rpc,
+            history: rpc.watch.streamedOptions({ maxChunks: "unbounded" }),
+            infinite: rpc.page.infiniteOptions({
+              initialPageParam: new Cursor({ offset: 0n }),
+              input: (cursor) => ({ offset: cursor.offset }),
+              getNextPageParam: () => {},
+            }),
+            latest: rpc.latest.liveOptions(),
+          };
+        };
 
         const client = yield* makeRpcTestClient(group, {
           watch: () => Stream.make(profile, undefined, null),
@@ -292,7 +286,7 @@ describe("cache recipes", () => {
             }),
         });
 
-        const { history, infinite, latest } = createViews(client);
+        const { rpc, history, infinite, latest } = createViews(client);
         const browserViews = createViews(browserClient);
         const server = yield* makeQueryClient();
         const browser = yield* makeQueryClient();
@@ -302,16 +296,17 @@ describe("cache recipes", () => {
           yield* Effect.promise(async () => await server.query(latest))
         ).toBeNull();
 
-        const json = yield* prepareViewSnapshot(server).pipe(
-          Effect.provideService(SnapshotEncoding, {
-            beforeEncode: Effect.void,
-          })
-        );
-
-        yield* prepareViewHydration(browser, json).pipe(
-          Effect.provideService(SnapshotDecoding, {
-            beforeDecode: Effect.void,
-          })
+        yield* roundTripJson(
+          createHydrationRegistry([
+            queryViewCodec(rpc.watch, "streamed", Schema.Array(HistoryElement)),
+            infiniteQueryCodec(rpc.page, {
+              page: ProfilePage,
+              pageParam: Cursor,
+            }),
+            queryViewCodec(rpc.latest, "live", Schema.NullOr(Profile)),
+          ]),
+          server,
+          browser
         );
         const restored = browser.getQueryData(history.queryKey);
         const first = restored?.[0];

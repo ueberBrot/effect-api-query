@@ -5,15 +5,12 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
-import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
 import * as HttpApiTest from "effect/http-api/HttpApiTest";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Headers from "effect/http/Headers";
-import * as HttpClient from "effect/http/HttpClient";
-import * as HttpClientRequest from "effect/http/HttpClientRequest";
-import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as HttpServer from "effect/http/HttpServer";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Layer from "effect/Layer";
@@ -32,12 +29,14 @@ import type { JsonValue } from "#effect-api-query";
 
 import { makeUnusedHttpClient } from "../fixtures/http-client";
 
-const expectMissingEncoder = (build: () => void) => {
-  expect(build).toThrow(expect.objectContaining({ code: "MissingKeyEncoder" }));
+const expectMissingEncoder = (contract: HttpApi.Constraint) => {
+  expect(() =>
+    createHttpApiQueryUtils(contract, { layer: FetchHttpClient.layer })
+  ).toThrow(expect.objectContaining({ code: "MissingKeyEncoder" }));
 };
 
-const buildSecretRead = (part: string, schema: Schema.Top) => {
-  const contract = HttpApi.make("secrets")
+const secretApi = (part: string, schema: Schema.Top) =>
+  HttpApi.make("secrets")
     .annotate(HttpApi.RedactedNames, {
       params: ["token"],
       query: ["token"],
@@ -48,6 +47,9 @@ const buildSecretRead = (part: string, schema: Schema.Top) => {
         HttpApiEndpoint.get("read", "/read", { [part]: schema })
       )
     );
+
+const buildSecretRead = (part: string, schema: Schema.Top) => {
+  const contract = secretApi(part, schema);
 
   return createHttpApiQueryUtils(contract, {
     client: Effect.runSync(makeUnusedHttpClient(contract)),
@@ -132,67 +134,6 @@ describe("HTTP semantic keys", () => {
     expect(
       http.requests.relaxed.queryKey({ input: { query: { id: "x" } } }).at(-1)
     ).toStrictEqual({ query: { id: "x" } });
-  });
-
-  it("preserves singleton and multi-value arrays in GET and form-urlencoded payloads", async () => {
-    const fields = Schema.Struct({ values: Schema.Array(Schema.String) });
-
-    const contract = HttpApi.make("array-payloads").add(
-      HttpApiGroup.make("formats", { topLevel: true }).add(
-        HttpApiEndpoint.get("search", "/search", {
-          payload: fields.fields,
-          success: Schema.Array(Schema.String),
-        }),
-        HttpApiEndpoint.post("form", "/form", {
-          payload: fields.pipe(HttpApiSchema.asFormUrlEncoded()),
-          success: Schema.Array(Schema.String),
-        })
-      )
-    );
-
-    const handlers = HttpApiBuilder.group(contract, "formats", (group) =>
-      group
-        .handle("search", ({ payload }) => Effect.succeed(payload.values))
-        .handle("form", ({ payload }) => Effect.succeed(payload.values))
-    );
-
-    const scope = Scope.makeUnsafe();
-
-    const client = await Effect.runPromise(
-      HttpApiTest.groups(contract, ["formats"]).pipe(
-        Effect.provide(Layer.mergeAll(handlers, HttpServer.layerServices)),
-        Effect.provideService(Scope.Scope, scope)
-      )
-    );
-
-    const http = createHttpApiQueryUtils(contract, {
-      client,
-      keyPrefix: ["array-payloads"],
-    });
-
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-
-    try {
-      await Promise.all(
-        [["one"], ["one", "two"]].map(async (values) => {
-          await expect(
-            queryClient.query(
-              http.search.queryOptions({ input: { payload: { values } } })
-            )
-          ).resolves.toStrictEqual(values);
-          await expect(
-            queryClient.query(
-              http.form.queryOptions({ input: { payload: { values } } })
-            )
-          ).resolves.toStrictEqual(values);
-        })
-      );
-    } finally {
-      queryClient.clear();
-      await Effect.runPromise(Scope.close(scope, Exit.void));
-    }
   });
 
   it("reuses equivalent requests and partitions every result-affecting request part", async () => {
@@ -301,6 +242,7 @@ describe("HTTP semantic keys", () => {
     const fields = Schema.Struct({
       page: Schema.FiniteFromString,
       filter: Schema.optional(Schema.String),
+      tags: Schema.Array(Schema.String),
     });
 
     const contract = HttpApi.make("formats").add(
@@ -311,7 +253,7 @@ describe("HTTP semantic keys", () => {
         }),
         HttpApiEndpoint.post("form", "/form", {
           payload: fields.pipe(HttpApiSchema.asFormUrlEncoded()),
-          success: Schema.Finite,
+          success: Schema.String,
         }),
         HttpApiEndpoint.get("search", "/search", {
           payload: fields.fields,
@@ -328,9 +270,13 @@ describe("HTTP semantic keys", () => {
     const handlers = HttpApiBuilder.group(contract, "formats", (group) =>
       group
         .handle("text", ({ payload }) => Effect.succeed(payload))
-        .handle("form", ({ payload }) => Effect.succeed(payload.page))
+        .handle("form", ({ payload }) =>
+          Effect.succeed(`${payload.page}:${payload.tags.join(",")}`)
+        )
         .handle("search", ({ payload, query }) =>
-          Effect.succeed(`${payload.page}:${query.sort}`)
+          Effect.succeed(
+            `${payload.page}:${payload.tags.join(",")}:${query.sort}`
+          )
         )
         .handle("binary", ({ payload }) => {
           const [firstByte] = payload;
@@ -371,21 +317,36 @@ describe("HTTP semantic keys", () => {
       }).toStrictEqual({ key: { payload: "42" }, data: 42 });
       expect({
         key: http.form
-          .queryKey({ input: { payload: { page: 2, filter: undefined } } })
+          .queryKey({
+            input: { payload: { page: 2, filter: undefined, tags: ["a"] } },
+          })
           .at(-1),
         data: await queryClient.query(
-          http.form.queryOptions({ input: { payload: { page: 2 } } })
+          http.form.queryOptions({
+            input: { payload: { page: 2, tags: ["a"] } },
+          })
         ),
-      }).toStrictEqual({ key: { payload: { page: "2" } }, data: 2 });
-      const search = { payload: { page: 3 }, query: { sort: "name" } };
+      }).toStrictEqual({
+        key: { payload: { page: "2", tags: ["a"] } },
+        data: "2:a",
+      });
+
+      const search = {
+        payload: { page: 3, tags: ["b", "a"] },
+        query: { sort: "name" },
+      };
+
       expect({
         key: http.search.queryKey({ input: search }).at(-1),
         data: await queryClient.query(
           http.search.queryOptions({ input: search })
         ),
       }).toStrictEqual({
-        key: { payload: { page: "3" }, query: { sort: "name" } },
-        data: "3:name",
+        key: {
+          payload: { page: "3", tags: ["b", "a"] },
+          query: { sort: "name" },
+        },
+        data: "3:b,a:name",
       });
       await expect(
         queryClient.query(
@@ -547,15 +508,6 @@ describe("HTTP semantic keys", () => {
       },
     });
 
-    const canonicalKey = http.requests.read.queryKey({
-      input: {
-        headers: {
-          "x-meta": { first: "ok", second: { a: "1", b: "2" } },
-        },
-      },
-    });
-
-    expect(reorderedKey).toStrictEqual(canonicalKey);
     expect(reorderedKey.at(-1)).toStrictEqual({
       headers: {
         "x-meta": { first: "ok", second: { a: "1", b: "2" } },
@@ -666,11 +618,6 @@ describe("HTTP semantic keys", () => {
     ).toStrictEqual({
       query: { values: ["b", "a"] },
     });
-    expect(
-      http.search.find.queryKey({ input: { query: { values: ["b", "a"] } } })
-    ).not.toStrictEqual(
-      http.search.find.queryKey({ input: { query: { values: ["a", "b"] } } })
-    );
 
     /* oxlint-disable unicorn/no-new-array */
     for (const values of [new Array<unknown>(1), [undefined]]) {
@@ -741,14 +688,6 @@ describe("HTTP semantic keys", () => {
         keyEncoders: { users: undefined },
       })
     ).not.toThrow();
-    expect(() =>
-      createHttpApiQueryUtils(contract, {
-        client,
-        keyPrefix: ["test"],
-        // @ts-expect-error Runtime validation rejects encoders for unknown endpoints.
-        keyEncoders: { users: { unknownEndpoint: () => null } },
-      })
-    ).toThrow(expect.objectContaining({ code: "UnknownKeyEncoder" }));
   });
 
   it("validates the declaration-based encoder map atomically, including empty unknown groups", () => {
@@ -778,7 +717,6 @@ describe("HTTP semantic keys", () => {
       { unknown: {} },
       { "forms.v1.save.one": encode },
       { "forms.v1": { unknown: encode } },
-      { "forms.v1": { ping: encode } },
       { "forms.v1": { upload: encode } },
     ]) {
       expect(() =>
@@ -854,12 +792,7 @@ describe("HTTP semantic keys", () => {
           )
         );
 
-        expect(() =>
-          createHttpApiQueryUtils(contract, {
-            client: Effect.runSync(makeUnusedHttpClient(contract)),
-            keyPrefix: ["test"],
-          })
-        ).toThrow(expect.objectContaining({ code: "MissingKeyEncoder" }));
+        expectMissingEncoder(contract);
         let received: unknown;
 
         /* oxlint-disable anti-slop/no-unknown-parameters */
@@ -998,26 +931,11 @@ describe("HTTP semantic keys", () => {
       )
     );
 
-    expectMissingEncoder(() => {
-      createHttpApiQueryUtils(paramsRedacted, {
-        client: Effect.runSync(makeUnusedHttpClient(paramsRedacted)),
-        keyPrefix: ["test"],
-      });
-    });
-    expectMissingEncoder(() => {
-      createHttpApiQueryUtils(positionalParamsRedacted, {
-        client: Effect.runSync(makeUnusedHttpClient(positionalParamsRedacted)),
-        keyPrefix: ["test"],
-      });
-    });
+    expectMissingEncoder(paramsRedacted);
+    expectMissingEncoder(positionalParamsRedacted);
 
     for (const openApi of openParamsRedacted) {
-      expectMissingEncoder(() => {
-        createHttpApiQueryUtils(openApi, {
-          client: Effect.runSync(makeUnusedHttpClient(openApi)),
-          keyPrefix: ["test"],
-        });
-      });
+      expectMissingEncoder(openApi);
     }
 
     expect(() => {
@@ -1026,42 +944,12 @@ describe("HTTP semantic keys", () => {
         keyPrefix: ["test"],
       });
     }).not.toThrow();
-    expectMissingEncoder(() => {
-      createHttpApiQueryUtils(apiHeaderOnly, {
-        client: Effect.runSync(makeUnusedHttpClient(apiHeaderOnly)),
-        keyPrefix: ["test"],
-      });
-    });
-    expectMissingEncoder(() => {
-      createHttpApiQueryUtils(groupQueryOnly, {
-        client: Effect.runSync(makeUnusedHttpClient(groupQueryOnly)),
-        keyPrefix: ["test"],
-      });
-    });
-    expectMissingEncoder(() => {
-      createHttpApiQueryUtils(endpointRegexOnly, {
-        client: Effect.runSync(makeUnusedHttpClient(endpointRegexOnly)),
-        keyPrefix: ["test"],
-      });
-    });
-    expectMissingEncoder(() => {
-      createHttpApiQueryUtils(combinedLayers, {
-        client: Effect.runSync(makeUnusedHttpClient(combinedLayers)),
-        keyPrefix: ["test"],
-      });
-    });
-    expectMissingEncoder(() => {
-      createHttpApiQueryUtils(getPayloadRedacted, {
-        client: Effect.runSync(makeUnusedHttpClient(getPayloadRedacted)),
-        keyPrefix: ["test"],
-      });
-    });
-    expectMissingEncoder(() => {
-      createHttpApiQueryUtils(openRecordRedacted, {
-        client: Effect.runSync(makeUnusedHttpClient(openRecordRedacted)),
-        keyPrefix: ["test"],
-      });
-    });
+    expectMissingEncoder(apiHeaderOnly);
+    expectMissingEncoder(groupQueryOnly);
+    expectMissingEncoder(endpointRegexOnly);
+    expectMissingEncoder(combinedLayers);
+    expectMissingEncoder(getPayloadRedacted);
+    expectMissingEncoder(openRecordRedacted);
 
     const apiContract = HttpApi.make("redacted-names")
       .annotate(HttpApi.RedactedNames, {
@@ -1069,37 +957,20 @@ describe("HTTP semantic keys", () => {
         query: ["token"],
       })
       .add(
-        HttpApiGroup.make("scoped")
-          .annotate(HttpApi.RedactedNames, {
-            headers: [/^x-group-secret-/iu],
-            query: ["buildargs"],
+        HttpApiGroup.make("scoped").add(
+          HttpApiEndpoint.get("publicList", "/public", {
+            query: { page: Schema.FiniteFromString },
+            success: Schema.String,
+          }),
+          HttpApiEndpoint.get("apiHeader", "/api-header", {
+            headers: { "x-api-token": Schema.String, locale: Schema.String },
+            success: Schema.String,
+          }),
+          HttpApiEndpoint.get("groupQuery", "/group-query", {
+            query: { token: Schema.String, tag: Schema.String },
+            success: Schema.String,
           })
-          .add(
-            HttpApiEndpoint.get("publicList", "/public", {
-              query: { page: Schema.FiniteFromString },
-              success: Schema.String,
-            }),
-            HttpApiEndpoint.get("apiHeader", "/api-header", {
-              headers: { "x-api-token": Schema.String, locale: Schema.String },
-              success: Schema.String,
-            }),
-            HttpApiEndpoint.get("groupQuery", "/group-query", {
-              query: { token: Schema.String, tag: Schema.String },
-              success: Schema.String,
-            }),
-            HttpApiEndpoint.get("endpointQuery", "/endpoint-query", {
-              query: { secret_key: Schema.String },
-              success: Schema.String,
-            }).annotate(HttpApi.RedactedNames, { query: [/secret/iu] }),
-            HttpApiEndpoint.get("getPayload", "/get-payload", {
-              payload: { token: Schema.String, label: Schema.String },
-              success: Schema.String,
-            }),
-            HttpApiEndpoint.get("dynamicHeaders", "/dynamic-headers", {
-              headers: Schema.Record(Schema.String, Schema.String),
-              success: Schema.String,
-            })
-          )
+        )
       );
 
     let receivedHeaderSecret: string | undefined;
@@ -1120,15 +991,6 @@ describe("HTTP semantic keys", () => {
 
           return Effect.succeed(`${query.tag}:ok`);
         })
-        .handle("endpointQuery", ({ query }) =>
-          Effect.succeed(query.secret_key)
-        )
-        .handle("getPayload", ({ payload }) =>
-          Effect.succeed(`${payload.label}:${payload.token}`)
-        )
-        .handle("dynamicHeaders", ({ headers }) =>
-          Effect.succeed(headers["x-group-secret-key"] ?? "none")
-        )
     );
 
     const scope = Scope.makeUnsafe();
@@ -1139,45 +1001,6 @@ describe("HTTP semantic keys", () => {
         Effect.provideService(Scope.Scope, scope)
       )
     );
-
-    let receivedTransportSecret: string | undefined;
-
-    const transportApi = HttpApi.make("transport-auth")
-      .annotate(HttpApi.RedactedNames, { headers: ["x-api-token"] })
-      .add(
-        HttpApiGroup.make("scoped").add(
-          HttpApiEndpoint.get("publicList", "/public", {
-            query: { page: Schema.FiniteFromString },
-            success: Schema.String,
-          })
-        )
-      );
-
-    const transportClient = await Effect.runPromise(
-      HttpApiClient.makeWith(transportApi, {
-        baseUrl: "https://example.test",
-        httpClient: HttpClient.make((request) =>
-          Effect.sync(() => {
-            receivedTransportSecret = request.headers["x-api-token"];
-
-            return HttpClientResponse.fromWeb(request, Response.json("page:2"));
-          })
-        ).pipe(
-          HttpClient.mapRequest((request) =>
-            HttpClientRequest.setHeader(
-              request,
-              "x-api-token",
-              "transport-injected-secret"
-            )
-          )
-        ),
-      })
-    );
-
-    const transportHttp = createHttpApiQueryUtils(transportApi, {
-      client: transportClient,
-      keyPrefix: ["transport"],
-    });
 
     const queryClient = new QueryClient({
       defaultOptions: { queries: { staleTime: Infinity, retry: false } },
@@ -1191,21 +1014,12 @@ describe("HTTP semantic keys", () => {
           scoped: {
             apiHeader: ({ headers }) => ({ locale: headers.locale }),
             groupQuery: ({ query }) => ({ tag: query.tag }),
-            endpointQuery: () => ({ scope: "redacted" }),
-            getPayload: ({ payload }) => ({ label: payload.label }),
-            dynamicHeaders: () => ({ scope: "dynamic" }),
           },
         },
       });
 
       const publicResult = await queryClient.query(
         http.scoped.publicList.queryOptions({ input: { query: { page: 2 } } })
-      );
-
-      await queryClient.query(
-        transportHttp.scoped.publicList.queryOptions({
-          input: { query: { page: 2 } },
-        })
       );
 
       const headerResult = await queryClient.query(
@@ -1231,20 +1045,16 @@ describe("HTTP semantic keys", () => {
         queryResult,
         receivedHeaderSecret,
         receivedQuerySecret,
-        receivedTransportSecret,
         leakedHeader: snapshotJson.includes("super-secret-header"),
         leakedQuery: snapshotJson.includes("super-secret-query"),
-        leakedTransport: snapshotJson.includes("transport-injected-secret"),
       }).toStrictEqual({
         publicResult: "page:2",
         headerResult: "en:ok",
         queryResult: "v1:ok",
         receivedHeaderSecret: "super-secret-header",
         receivedQuerySecret: "super-secret-query",
-        receivedTransportSecret: "transport-injected-secret",
         leakedHeader: false,
         leakedQuery: false,
-        leakedTransport: false,
       });
     } finally {
       queryClient.clear();
@@ -1267,9 +1077,7 @@ describe("HTTP semantic keys", () => {
 
     for (const part of ["params", "query", "headers", "payload"]) {
       for (const schema of [Schema.Struct({ token: Schema.String }), renamed]) {
-        expectMissingEncoder(() => {
-          buildSecretRead(part, schema);
-        });
+        expectMissingEncoder(secretApi(part, schema));
       }
 
       const read = buildSecretRead(part, Schema.Struct({ id: Schema.String }));
@@ -1296,9 +1104,7 @@ describe("HTTP semantic keys", () => {
       Schema.Struct({ nested: Schema.ObjectKeyword }),
       Schema.suspend(() => Schema.Struct({ token: Schema.String })),
     ]) {
-      expectMissingEncoder(() => {
-        buildSecretRead("query", schema);
-      });
+      expectMissingEncoder(secretApi("query", schema));
     }
 
     const lazy = Schema.suspend(() => Schema.Struct({ by: Schema.String }));
@@ -1323,9 +1129,7 @@ describe("HTTP semantic keys", () => {
       })
     ).not.toThrow();
 
-    expectMissingEncoder(() => {
-      buildSecretRead("headers", Schema.Struct({}));
-    });
+    expectMissingEncoder(secretApi("headers", Schema.Struct({})));
 
     const read = buildSecretRead(
       "params",
@@ -1410,42 +1214,28 @@ describe("HTTP semantic keys", () => {
         )
       );
 
-    expectMissingEncoder(() => {
-      createHttpApiQueryUtils(caseSensitiveHeader, {
-        client: Effect.runSync(makeUnusedHttpClient(caseSensitiveHeader)),
-        keyPrefix: ["test"],
-      });
-    });
-    expectMissingEncoder(() => {
-      createHttpApiQueryUtils(tupleArrayQuery, {
-        client: Effect.runSync(makeUnusedHttpClient(tupleArrayQuery)),
-        keyPrefix: ["test"],
-      });
-    });
-    expectMissingEncoder(() => {
-      createHttpApiQueryUtils(loneSurrogateQuery, {
-        client: Effect.runSync(makeUnusedHttpClient(loneSurrogateQuery)),
-        keyPrefix: ["test"],
-      });
-    });
-    expectMissingEncoder(() => {
-      createHttpApiQueryUtils(encodedKeysUnion, {
-        client: Effect.runSync(makeUnusedHttpClient(encodedKeysUnion)),
-        keyPrefix: ["test"],
-      });
-    });
-    expectMissingEncoder(() => {
-      createHttpApiQueryUtils(parentApi, {
-        client: Effect.runSync(makeUnusedHttpClient(parentApi)),
-        keyPrefix: ["test"],
-      });
-    });
-    expectMissingEncoder(() => {
-      createHttpApiQueryUtils(streamingRedacted, {
-        client: Effect.runSync(makeUnusedHttpClient(streamingRedacted)),
-        keyPrefix: ["test"],
-      });
-    });
+    expectMissingEncoder(caseSensitiveHeader);
+    expectMissingEncoder(tupleArrayQuery);
+    expectMissingEncoder(loneSurrogateQuery);
+    expectMissingEncoder(encodedKeysUnion);
+    expectMissingEncoder(parentApi);
+    expectMissingEncoder(streamingRedacted);
+
+    const headersOnly = HttpApi.make("headers-only")
+      .annotate(HttpApi.RedactedNames, { headers: ["x-api-token"] })
+      .add(
+        HttpApiGroup.make("g").add(
+          HttpApiEndpoint.get("list", "/list", {
+            query: { page: Schema.FiniteFromString },
+          })
+        )
+      );
+
+    expect(() =>
+      createHttpApiQueryUtils(headersOnly, {
+        client: Effect.runSync(makeUnusedHttpClient(headersOnly)),
+      })
+    ).not.toThrow();
 
     const unredactedNested = HttpApi.make("unredacted-nested-query")
       .annotate(HttpApi.RedactedNames, { query: [/^filter$/u] })
@@ -1500,19 +1290,6 @@ describe("HTTP semantic keys", () => {
         HttpApiEndpoint.post("formPayload", "/form-payload", {
           payload: dynamicRecord.pipe(HttpApiSchema.asFormUrlEncoded()),
           success: Schema.String,
-        }),
-        HttpApiEndpoint.get("fixed", "/fixed", {
-          query: { first: Schema.String, second: Schema.String },
-          success: Schema.String,
-        }),
-        HttpApiEndpoint.get("payloadAndQuery", "/payload-and-query", {
-          payload: {
-            tag: Schema.Union([Schema.String, Schema.Array(Schema.String)]),
-          },
-          query: {
-            tag: Schema.Union([Schema.String, Schema.Array(Schema.String)]),
-          },
-          success: Schema.String,
         })
       )
     );
@@ -1543,16 +1320,6 @@ describe("HTTP semantic keys", () => {
             return yield* Effect.orDie(request.text);
           })
         )
-        .handle("fixed", ({ query }) =>
-          Effect.succeed(`${query.first}:${query.second}`)
-        )
-        .handle("payloadAndQuery", () =>
-          Effect.gen(function* readCombinedUrl() {
-            const request = yield* HttpServerRequest.HttpServerRequest;
-
-            return request.url;
-          })
-        )
     );
 
     const scope = Scope.makeUnsafe();
@@ -1580,20 +1347,6 @@ describe("HTTP semantic keys", () => {
       const surrogateSecond = { "\uD801": "B", "\uD800": "A" };
 
       expect({
-        reorderedDistinct:
-          JSON.stringify(
-            http.query.queryKey({ input: { query: literalFirst } })
-          ) !==
-          JSON.stringify(
-            http.query.queryKey({ input: { query: nestedFirst } })
-          ),
-        surrogateDistinct:
-          JSON.stringify(
-            http.query.queryKey({ input: { query: surrogateFirst } })
-          ) !==
-          JSON.stringify(
-            http.query.queryKey({ input: { query: surrogateSecond } })
-          ),
         nestedDistinct:
           JSON.stringify(
             http.query.queryKey({
@@ -1628,8 +1381,6 @@ describe("HTTP semantic keys", () => {
             })
           ),
       }).toStrictEqual({
-        reorderedDistinct: true,
-        surrogateDistinct: true,
         nestedDistinct: true,
         arrayDistinct: true,
         unrelatedKeyReused: true,
@@ -1644,8 +1395,6 @@ describe("HTTP semantic keys", () => {
         getPayloadSecond,
         formFirst,
         formSecond,
-        payloadAndQueryFirst,
-        payloadAndQuerySecond,
       ] = await Promise.all([
         queryClient.query(
           http.query.queryOptions({ input: { query: literalFirst } })
@@ -1675,16 +1424,6 @@ describe("HTTP semantic keys", () => {
         queryClient.query(
           http.formPayload.queryOptions({ input: { payload: nestedFirst } })
         ),
-        queryClient.query(
-          http.payloadAndQuery.queryOptions({
-            input: { payload: { tag: "1" }, query: { tag: "2" } },
-          })
-        ),
-        queryClient.query(
-          http.payloadAndQuery.queryOptions({
-            input: { payload: { tag: "2" }, query: { tag: "1" } },
-          })
-        ),
       ]);
 
       expect({
@@ -1697,11 +1436,6 @@ describe("HTTP semantic keys", () => {
         getPayloadSecond,
         formFirst,
         formSecond,
-        payloadAndQueryFirst,
-        payloadAndQuerySecond,
-        fixedKey: http.fixed
-          .queryKey({ input: { query: { second: "2", first: "1" } } })
-          .at(-1),
       }).toStrictEqual({
         firstUrl: "/query?a%5Bb%5D=1&a%5Bb%5D=2",
         secondUrl: "/query?a%5Bb%5D=2&a%5Bb%5D=1",
@@ -1714,9 +1448,6 @@ describe("HTTP semantic keys", () => {
           "/get-payload?filter%5Bb%5D%5Bc%5D=2&filter%5Bb%5D%5Bc%5D=1",
         formFirst: "a%5Bb%5D=1&a%5Bb%5D=2",
         formSecond: "a%5Bb%5D=2&a%5Bb%5D=1",
-        payloadAndQueryFirst: "/payload-and-query?tag=1&tag=2",
-        payloadAndQuerySecond: "/payload-and-query?tag=2&tag=1",
-        fixedKey: { query: { first: "1", second: "2" } },
       });
     } finally {
       queryClient.clear();

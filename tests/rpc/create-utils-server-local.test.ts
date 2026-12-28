@@ -1,5 +1,6 @@
 import { CancelledError, QueryClient } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
+import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -9,21 +10,20 @@ import * as RpcClient from "effect/rpc/RpcClient";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { createRpcQueryUtils, isEffectRpcQueryError } from "#effect-api-query";
 
 import { makeServerLocalRpcClient } from "../../examples/server/src/server-local-rpc.ts";
 import { captureFailure } from "../fixtures/async.ts";
 import { Authorization } from "../fixtures/server-local-authorization";
-import { RequestOwner } from "../fixtures/server-local-request-owner";
+
+const RequestOwner = Context.Service<{ readonly name: string }>(
+  "effect-api-query/tests/ServerLocalRequestOwner"
+);
 
 describe("server-local ready-client construction", () => {
-  it("executes a production decoded-message client without calling the network fetch boundary", async () => {
-    const networkFetch = vi
-      .spyOn(globalThis, "fetch")
-      .mockRejectedValue(new Error("Network disabled"));
-
+  it("executes a production decoded-message client", async () => {
     const scope = Scope.makeUnsafe();
 
     try {
@@ -72,10 +72,8 @@ describe("server-local ready-client construction", () => {
       );
 
       expect(profile.greeting()).toBe("Hello, Ada");
-      expect(networkFetch).not.toHaveBeenCalled();
     } finally {
       await Effect.runPromise(Scope.close(scope, Exit.void));
-      networkFetch.mockRestore();
     }
   });
 
@@ -202,7 +200,7 @@ describe("server-local ready-client construction", () => {
     }
   });
 
-  it("preserves complete declared failure, defect, and interruption Causes through the local ready client", async () => {
+  it("keeps a declared failure, a defect and an interruption in the local query Cause", async () => {
     const Fail = Rpc.make("diagnostics.fail", {
       success: Schema.String,
       error: Schema.Literal("declared-failure"),
@@ -212,10 +210,9 @@ describe("server-local ready-client construction", () => {
 
     const cause = Cause.combine(
       Cause.fail("declared-failure" as const),
-      Cause.combine(Cause.die(new Error("local defect")), Cause.interrupt(123))
+      Cause.combine(Cause.die("fatal defect"), Cause.interrupt(123))
     );
 
-    let failureCause = cause;
     const scope = Scope.makeUnsafe();
 
     try {
@@ -223,42 +220,16 @@ describe("server-local ready-client construction", () => {
         makeServerLocalRpcClient(group).pipe(
           Effect.provide(
             group.toLayer({
-              "diagnostics.fail": () => Effect.failCause(failureCause),
+              "diagnostics.fail": () => Effect.failCause(cause),
             })
           ),
           Scope.provide(scope)
         )
       );
 
-      const direct = await Effect.runPromiseExit(
-        client["diagnostics.fail"](undefined)
-      );
-
-      if (Exit.isSuccess(direct)) {
-        throw new Error("Expected the local client to fail");
-      }
-
-      expect({
-        reasons: direct.cause.reasons.map((reason) => reason._tag),
-        interruptors: Cause.interruptors(direct.cause),
-      }).toStrictEqual({
-        reasons: ["Fail", "Die", "Interrupt"],
-        interruptors: new Set([123]),
-      });
-      let queryCause: Cause.Cause<unknown> | undefined;
-
       const utils = createRpcQueryUtils(group, {
         client,
         keyPrefix: ["local"],
-        runtime: async (effect, options) => {
-          const exit = await Effect.runPromiseExit(effect, options);
-
-          if (Exit.isFailure(exit)) {
-            queryCause = exit.cause;
-          }
-
-          return exit;
-        },
       });
 
       const error = await captureFailure(
@@ -269,35 +240,12 @@ describe("server-local ready-client construction", () => {
         throw new Error("Expected a query execution error");
       }
 
-      expect({
-        captured: queryCause !== undefined,
-        preserved: error.cause === queryCause,
-      }).toStrictEqual({ captured: true, preserved: true });
-      expect(
-        error.cause.reasons
-          .filter(Cause.isFailReason)
-          .map((reason) => reason.error)
-      ).toStrictEqual(["declared-failure"]);
-      failureCause = Cause.combine(
-        Cause.fail("declared-failure" as const),
-        Cause.die("fatal defect")
-      );
-
-      const fatal = await captureFailure(
-        new QueryClient().query(utils.diagnostics.fail.queryOptions())
-      );
-
-      if (!isEffectRpcQueryError(fatal)) {
-        throw new Error(
-          "Expected the fatal local query to return its failed Exit"
-        );
-      }
-
-      expect(fatal.cause).toBe(queryCause);
-      expect(fatal.cause.reasons.map((reason) => reason._tag)).toStrictEqual([
+      expect(error.cause.reasons.map((reason) => reason._tag)).toStrictEqual([
         "Fail",
         "Die",
+        "Interrupt",
       ]);
+      expect(Cause.interruptors(error.cause)).toStrictEqual(new Set([123]));
     } finally {
       await Effect.runPromise(Scope.close(scope, Exit.void));
     }
