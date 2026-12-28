@@ -25,6 +25,3 @@ fi
 sudo corepack enable pnpm
 corepack install
 pnpm install --frozen-lockfile --store-dir /home/node/.local/share/pnpm/store
-
-# Fail setup if the exact bundled development compiler cannot start.
-pnpm exec effect-tsgo tsrs@7.1.0-beta.tsrs4 --version

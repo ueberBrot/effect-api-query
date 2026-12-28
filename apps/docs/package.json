@@ -18,6 +18,6 @@
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
-    "typescript": "catalog:docs"
+    "typescript": "6.0.3"
   }
 }

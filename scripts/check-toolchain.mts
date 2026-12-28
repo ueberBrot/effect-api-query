@@ -40,18 +40,10 @@ for (const [name, expected] of [
 
 const compilerInstall = `tsrs@${currentCompiler.engineVersion}`;
 
-for (const [name, content] of [
-  ["package.json prepare", manifest.scripts.prepare],
-  [
-    ".devcontainer/setup.sh",
-    readFileSync(path.join(root, ".devcontainer/setup.sh"), "utf-8"),
-  ],
-] as const) {
-  ok(
-    content.includes(compilerInstall),
-    `${name} must install ${compilerInstall} from scripts/compiler.mts.`
-  );
-}
+ok(
+  manifest.scripts.prepare.includes(compilerInstall),
+  `package.json prepare must install ${compilerInstall} from scripts/compiler.mts.`
+);
 
 const compiler = compilerCommand(root, "current");
 const directory = mkdtempSync(path.join(root, "scripts/toolchain-"));

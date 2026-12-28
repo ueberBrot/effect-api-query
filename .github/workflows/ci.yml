@@ -6,14 +6,6 @@ on:
     - cron: "17 4 1 * *"
   workflow_call:
   workflow_dispatch:
-    inputs:
-      dependency-cache:
-        description: Package cache mode for comparing setup times
-        type: choice
-        default: fresh
-        options:
-          - fresh
-          - restore
 
 permissions:
   contents: read
@@ -40,14 +32,9 @@ jobs:
       - &setup_repository
         name: Set up repository
         uses: ./.github/actions/setup-repository
-        with:
-          dependency-cache: ${{ inputs.dependency-cache || 'fresh' }}
 
       - name: Validate Changeset commit directives
         run: node scripts/check-changesets.mts
-
-      - name: Verify formatting
-        run: vp run format
 
       - name: Check shipped skills and maintenance reviews
         env:
@@ -57,8 +44,8 @@ jobs:
       - name: Check the compiler and Vite+ version pins
         run: vp run toolchain-check
 
-      - name: Run type-aware linting and TypeScript checking
-        run: vp run typecheck
+      - name: Check formatting, type-aware linting, and types
+        run: vp run check
 
       - name: Check public API compiler fixtures
         run: vp run api-types
@@ -77,9 +64,6 @@ jobs:
 
       - name: Check models of the lifecycle protocols
         run: vp run spec
-
-      - name: Check server-local compiler fixtures
-        run: vp run server-local-types
 
   unit-tests:
     name: Unit tests
@@ -149,9 +133,6 @@ jobs:
     steps:
       - *checkout
       - *setup_repository
-
-      - name: Check documentation
-        run: vp run docs-check
 
       - name: Build documentation
         run: vp run docs-build

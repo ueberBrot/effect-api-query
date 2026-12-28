@@ -1,5 +1,4 @@
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -25,20 +24,19 @@ import {
 const fixtureEnv = fixtureGitEnvironment();
 
 const {
-  repository,
   fixture,
   run,
   git,
+  intent,
   read,
   write,
+  copy,
+  addSkill,
   commit,
   init,
   withCheckout,
   dispose,
 } = makeGitSandbox("version-packages", fixtureEnv);
-
-const intent = async (cwd: string, ...args: string[]) =>
-  await run(cwd, "vp", ["exec", "intent", "maintainer", ...args]);
 
 const recordUnchangedReview = async (cwd: string, reason: string) => {
   await intent(cwd, "review", "--unchanged", reason);
@@ -101,66 +99,15 @@ describe.concurrent("Changesets Intent review integration", () => {
     );
     mkdirSync(nodePath.join(fixture, "scripts/lib"), { recursive: true });
 
-    for (const file of [
+    copy([
       "scripts/version-packages.mts",
       "scripts/check-changesets.mts",
       "scripts/lib/exec.mts",
       "scripts/lib/link-node-modules.mts",
       "scripts/lib/versioning-checkout.mts",
-    ]) {
-      cpSync(nodePath.join(repository, file), nodePath.join(fixture, file));
-    }
-
-    await intent(
-      fixture,
-      "setup",
-      "--distribution",
-      "none",
-      "--artifacts",
-      "_artifacts"
-    );
-    await intent(
-      fixture,
-      "add",
-      "release-fixture",
-      "--domain",
-      "fixture",
-      "--description",
-      "Use when testing generated release reviews.",
-      "--source",
-      "package.json",
-      "--source",
-      "src/*.ts",
-      "--task",
-      "Read the fixture value."
-    );
+    ]);
+    await addSkill("release-fixture", "package.json", "src/*.ts");
     await git(fixture, "config", "core.hooksPath", "/dev/null");
-    mkdirSync(nodePath.join(fixture, "src"));
-    write(fixture, "src/index.ts", "export const value = 1;\n");
-    write(
-      fixture,
-      "skills/release-fixture/SKILL.md",
-      read(fixture, "skills/release-fixture/SKILL.md").replace(
-        "<!-- intent:needs-authoring -->",
-        "Read src/index.ts and use its exported value."
-      )
-    );
-
-    for (const path of [
-      "_artifacts/domain_map.yaml",
-      "_artifacts/skill_spec.md",
-      "_artifacts/skill_tree.yaml",
-    ]) {
-      write(
-        fixture,
-        path,
-        read(fixture, path).replaceAll(
-          "<!-- intent:needs-authoring -->",
-          "Fixture coverage is complete."
-        )
-      );
-    }
-
     write(
       fixture,
       ".changeset/release-fixture.md",

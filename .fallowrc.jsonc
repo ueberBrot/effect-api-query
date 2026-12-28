@@ -6,7 +6,6 @@
     "scripts/check-toolchain.mts",
     "scripts/check-effect-compatibility.mts",
     "scripts/measure-construction.mts",
-    "scripts/measure-structural-sharing.mts",
     "scripts/check-framework-consumers.mts",
     "scripts/measure-bundles.mts",
     "scripts/measure-streams.mts",
@@ -37,7 +36,7 @@
   },
 
   "ignoreDependencies": [
-    "@arethetypeswrong/cli",
+    "@arethetypeswrong/core",
     "@effect/platform-node",
     "@effect/tsgo",
     "@shadcn/lint",
