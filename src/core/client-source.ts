@@ -3,6 +3,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Option from "effect/Option";
@@ -33,6 +34,7 @@ export interface LeafRunners {
   readonly query: RunPromiseExit<unknown>;
   readonly call: RunPromiseExit<unknown>;
   readonly mutation: RunPromiseExit<unknown>;
+  readonly trackStream: <A>(consumption: Promise<A>) => Promise<A>;
 }
 
 export interface ClientSourceOptions<LayerError> {
@@ -77,12 +79,14 @@ const resolveRunner = (
 const classifyRunners =
   (
     interruptOnDispose: RunPromiseExit<unknown>,
-    awaitOnDispose: RunPromiseExit<unknown>
+    awaitOnDispose: RunPromiseExit<unknown>,
+    trackStream: LeafRunners["trackStream"]
   ) =>
   (wrap?: RunnerWrapper): LeafRunners => ({
     query: wrap?.(interruptOnDispose) ?? interruptOnDispose,
     call: wrap?.(awaitOnDispose) ?? awaitOnDispose,
     mutation: awaitOnDispose,
+    trackStream,
   });
 
 const readySource = (
@@ -103,7 +107,7 @@ const readySource = (
 
       return (...args) => Stream.suspend(() => invoke(...args));
     },
-    leafRunners: classifyRunners(runner, runner),
+    leafRunners: classifyRunners(runner, runner, Function.identity),
     dispose: undefined,
   };
 };
@@ -145,6 +149,19 @@ const disposeDeadlineMs = (options: DisposeOptions | undefined) => {
   }
 
   return timeoutMs;
+};
+
+const track = async <A>(
+  executions: Set<Promise<unknown>>,
+  execution: Promise<A>
+) => {
+  executions.add(execution);
+
+  try {
+    return await execution;
+  } finally {
+    executions.delete(execution);
+  }
 };
 
 const layerSource = <LayerError, Identifier, Service, MakeError>(
@@ -204,8 +221,10 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
   let current = start();
   const retiring = new Set<Promise<void>>();
   const draining = new Set<Promise<unknown>>();
+  const stopping = new Set<Promise<unknown>>();
   const closing = new AbortController();
   const forcing = new AbortController();
+  const deadlinePassed = Deferred.makeUnsafe<true>();
   const streamsClosed = Deferred.makeUnsafe<never>();
 
   const retire = async (failed: Generation<LayerError | MakeError>) => {
@@ -226,9 +245,17 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
   const closeAll = async () => {
     closing.abort();
     Deferred.doneUnsafe(streamsClosed, Exit.interrupt());
+    await Promise.resolve();
 
     if (current.isBuilt()) {
-      await Promise.allSettled(draining);
+      await Promise.all([
+        Promise.allSettled(draining),
+        Promise.race([
+          Promise.allSettled(stopping),
+          Effect.runPromise(Deferred.await(deadlinePassed)),
+        ]),
+      ]);
+      Deferred.doneUnsafe(deadlinePassed, Exit.succeed(true));
     }
 
     await Promise.all([current.runtime.dispose(), ...retiring]);
@@ -236,20 +263,16 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
 
   const run = resolveRunner(undefined);
 
-  const interruptOnDispose = linkRunner(run, closing.signal);
-  const interruptOnDeadline = linkRunner(run, forcing.signal);
+  const trackedRunner = (
+    interrupt: AbortSignal,
+    executions: Set<Promise<unknown>>
+  ): RunPromiseExit<unknown> => {
+    const runner = linkRunner(run, interrupt);
 
-  // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
-  const awaitOnDispose: RunPromiseExit<unknown> = async (effect, options) => {
     // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
-    const execution = interruptOnDeadline(effect, options);
-    draining.add(execution);
-
-    try {
-      return await execution;
-    } finally {
-      draining.delete(execution);
-    }
+    return async (effect, options) =>
+      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
+      await track(executions, runner(effect, options));
   };
 
   const acquire = Effect.suspend(() => {
@@ -287,7 +310,11 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
           )
         ).pipe(Stream.interruptWhen(Deferred.await(streamsClosed)));
     },
-    leafRunners: classifyRunners(interruptOnDispose, awaitOnDispose),
+    leafRunners: classifyRunners(
+      trackedRunner(closing.signal, stopping),
+      trackedRunner(forcing.signal, draining),
+      async (consumption) => await track(stopping, consumption)
+    ),
     dispose: async (options) => {
       const deadlineMs = disposeDeadlineMs(options);
       disposed = true;
@@ -298,6 +325,7 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
           ? undefined
           : setTimeout(() => {
               forcing.abort();
+              Deferred.doneUnsafe(deadlinePassed, Exit.succeed(true));
             }, deadlineMs);
 
       try {

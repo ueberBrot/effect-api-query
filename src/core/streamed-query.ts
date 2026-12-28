@@ -412,7 +412,7 @@ const makeStreamQuery = ({
     return async (context: QueryFunctionContext) => {
       const query = validateHash(context);
 
-      if (query?.isFetched() === true) {
+      if (query?.isFetched() === true && !context.signal.aborted) {
         query.setState({
           ...restartedFetchState,
           ...initialLiveState(query.options),
@@ -442,7 +442,7 @@ const makeStreamQuery = ({
     const isRefetch = query?.isFetched() === true;
     const reset = refetchMode === "reset" && isRefetch;
 
-    if (reset) {
+    if (reset && !context.signal.aborted) {
       query.setState({
         ...restartedFetchState,
         data: undefined,

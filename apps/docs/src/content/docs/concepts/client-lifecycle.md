@@ -36,11 +36,12 @@ Never call `dispose()` from a component or a `useEffect` cleanup. React can run 
 1. It rejects new executions with a `UtilsDisposed` defect.
 2. It interrupts the running query, infinite, metadata, live, and streamed executions that this tree started.
 3. It waits for the mutations and direct `call` executions of this tree that already started their request.
-4. It closes the runtime, the client, and every resource that the Layer acquired.
+4. It waits for the finalizers of the interrupted executions, because they can use Layer services.
+5. It closes the runtime, the client, and every resource that the Layer acquired.
 
 A mutation whose request already started therefore finishes before the client closes. TanStack Query can also accept a mutation and start its request later. This happens when a mutation waits behind an earlier one with the same `scope.id`, when a mutation is paused offline, or when you call `mutate()` just before `dispose()`. Such a mutation starts after step 1, so it fails with `UtilsDisposed`. To keep it, wait until the tree has no pending mutations before you call `dispose()`. See [switch a Layer-owned tree](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree). An interrupted query fails with `EffectRpcQueryError` or `EffectHttpApiQueryError`. Its Cause holds only the interruption and no error. The tree does not track Effects that you run from `effect()`. They see the closed runtime.
 
-The wait has no limit. To set one, pass `timeoutMs`. After that many milliseconds, `dispose` interrupts the mutations and calls that still run.
+The wait has no limit. To set one, pass `timeoutMs`. After that many milliseconds, `dispose` interrupts the mutations and calls that still run, and it no longer waits for the finalizers of queries and streams.
 
 ```ts
 await rpc.dispose({ timeoutMs: 5000 });
@@ -48,7 +49,9 @@ await rpc.dispose({ timeoutMs: 5000 });
 
 `timeoutMs` accepts `Infinity` and the whole range from 0 to 2147483647. `Infinity` means no limit. For any other value, the promise from `dispose` rejects with a `TypeError`, and the tree stays usable.
 
-`timeoutMs` only sets when the interruption starts. Finalizers and the release of the Layer run after that, and they can take longer. So `timeoutMs` does not limit the total time of `dispose`.
+Set `timeoutMs` if a query or stream finalizer can hang, because `dispose` waits for it otherwise. A query that waits for a WebSocket that is not connected delays `dispose` by up to one second, because Effect's RPC client tries to send the interrupt.
+
+The interrupted mutations and calls still run their finalizers, and the release of the Layer comes after that. So `timeoutMs` does not limit the total time of `dispose`.
 
 A second call shares the outcome of the first, and it can pass a shorter `timeoutMs`. A copy from `configureUtils` has the same `dispose`, so dispose of the tree once.
 

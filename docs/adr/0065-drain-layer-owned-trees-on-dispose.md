@@ -1,6 +1,6 @@
 # Drain Layer-owned trees on dispose
 
-Status: Accepted. Amends the disposal behavior of [ADR 0060](0060-let-factories-own-a-layer-built-client.md). The rest of ADR 0060 remains accepted.
+Status: Accepted. Amends the disposal behavior of [ADR 0060](0060-let-factories-own-a-layer-built-client.md). The rest of ADR 0060 remains accepted. Partially amended by [ADR 0071](0071-wait-for-query-finalizers-on-dispose.md) for the finalizers of interrupted executions.
 
 ## Context
 

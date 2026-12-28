@@ -1,3 +1,5 @@
+import { setImmediate } from "node:timers/promises";
+
 import { describe, expect, it } from "@effect/vitest";
 import { QueryClient } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
@@ -21,6 +23,7 @@ import {
 
 import { captureFailure, dieDefect, gate } from "../fixtures/async";
 import { serveRpc } from "../fixtures/in-process-server";
+import { makeSlowCleanupUtils } from "../fixtures/slow-cleanup";
 import { checkTrace } from "../fixtures/spec-trace";
 
 type SourceStep = number | "wait" | "end" | "fail" | "interrupt";
@@ -200,6 +203,7 @@ describe("specs in spec/", () => {
       const refused = await captureFailure(rpc.accounts.rename.call());
       expect(dieDefect(refused)).toMatchObject({ code: "UtilsDisposed" });
       await read;
+      trace.step("stop_interrupted", ["query"]);
 
       if (timeoutMs === undefined) {
         release.open();
@@ -207,6 +211,46 @@ describe("specs in spec/", () => {
 
       await Promise.all([disposed, renamed]);
       await server.dispose();
+
+      await expect(
+        checkTrace("layer_dispose", "lifecycle", trace)
+      ).resolves.toStrictEqual({ kind: "matches" });
+    }
+  );
+
+  it.each(["query", "stream"] as const)(
+    "dispose waits for the finalizers of a %s as its spec allows",
+    async (interrupted) => {
+      const trace = createTrace({ runtime: "Unbuilt", disposed: false });
+
+      const { entered, released, http } = makeSlowCleanupUtils((event) => {
+        if (event === "opened") {
+          trace.step("build", { runtime: "Open" });
+        } else if (event === "cleaned") {
+          trace.step("stop_interrupted", [interrupted], {
+            [`interrupted[${interrupted}]`]: "Stopped",
+          });
+        } else {
+          trace.step("close", { runtime: "Closed" });
+        }
+      });
+
+      const { read, watch } = http.reports;
+      const queryClient = new QueryClient();
+      trace.step("start_interrupted", [interrupted]);
+
+      const failed = captureFailure(
+        interrupted === "query"
+          ? queryClient.query(read.queryOptions({ retry: false }))
+          : queryClient.query(watch.liveOptions({ retry: false }))
+      );
+
+      await entered.promise;
+      trace.step("dispose", [false], { disposed: true });
+      const disposed = http.dispose();
+      await setImmediate();
+      released.open();
+      await Promise.all([disposed, failed]);
 
       await expect(
         checkTrace("layer_dispose", "lifecycle", trace)

@@ -5,6 +5,7 @@ import {
   QueryObserver,
   skipToken as queryCoreSkipToken,
 } from "@tanstack/query-core";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
@@ -16,9 +17,11 @@ import * as Stream from "effect/Stream";
 import {
   createRpcQueryUtils,
   EffectRpcQueryConfigError,
+  getExecutionCause,
   skipToken,
 } from "#effect-api-query";
 
+import { captureFailure } from "../fixtures/async";
 import {
   group,
   makeClient,
@@ -402,6 +405,36 @@ describe(createRpcQueryUtils, () => {
         data: null,
         observedMarker: "bound",
       });
+    })
+  );
+
+  it.effect("starts no call with an already aborted signal", () =>
+    Effect.gen(function* refuseAbortedCall() {
+      const writeGroup = RpcGroup.make(
+        Rpc.make("write", { success: Schema.Int })
+      );
+
+      let writes = 0;
+
+      const client = yield* makeRpcTestClient(writeGroup, {
+        write: () =>
+          Effect.sync(() => {
+            writes += 1;
+
+            return writes;
+          }),
+      });
+
+      const { write } = createRpcQueryUtils(writeGroup, { client });
+
+      const error = yield* Effect.promise(
+        async () =>
+          await captureFailure(write.call({ signal: AbortSignal.abort() }))
+      );
+
+      const cause = getExecutionCause(error);
+      expect(cause && Cause.hasInterruptsOnly(cause)).toBe(true);
+      expect(writes).toBe(0);
     })
   );
 

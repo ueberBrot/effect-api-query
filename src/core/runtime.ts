@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Predicate from "effect/Predicate";
 
@@ -32,8 +33,10 @@ export const executeBuffered = async <Operation extends string>(
   signal?: AbortSignal
 ) => {
   const exit = await runPromiseExit(
-    // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-    description.invoke(input, requestOptions),
+    signal?.aborted === true
+      ? Effect.interrupt
+      : // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
+        description.invoke(input, requestOptions),
     signal === undefined ? undefined : { signal }
   );
 

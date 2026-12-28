@@ -10,7 +10,6 @@ type HashFunction = ((key: QueryKey) => string) | undefined;
 
 interface IndexedQuery {
   readonly query: Query;
-  readonly order: number;
   readonly hash: HashFunction;
 }
 
@@ -29,7 +28,6 @@ const cacheIndex = (cache: QueryCache): HashIndex => {
   }
 
   const index: HashIndex = { queries: new Map(), groups: new Map() };
-  let nextOrder = 0;
 
   const remove = (queryHash: string) => {
     const previous = index.queries.get(queryHash);
@@ -58,16 +56,7 @@ const cacheIndex = (cache: QueryCache): HashIndex => {
 
     remove(query.queryHash);
 
-    const entry = {
-      query,
-      hash,
-      order: previous?.query === query ? previous.order : nextOrder,
-    };
-
-    if (previous?.query !== query) {
-      nextOrder += 1;
-    }
-
+    const entry = { query, hash };
     index.queries.set(query.queryHash, entry);
     let group = index.groups.get(hash);
 
@@ -118,12 +107,6 @@ export const validateStreamHash = (
   const cache = client.getQueryCache();
   const index = cacheIndex(cache);
   const current = cache.get(queryHash);
-
-  const currentOrder =
-    current === undefined
-      ? Infinity
-      : (index.queries.get(current.queryHash)?.order ?? Infinity);
-
   let canonical: string | undefined;
 
   for (const [hash, queries] of index.groups) {
@@ -135,22 +118,12 @@ export const validateStreamHash = (
 
     try {
       candidate = queries.get((hash ?? hashKey)(queryKey));
-    } catch (error) {
-      for (const entry of queries.values()) {
-        if (entry.order < currentOrder) {
-          throw error;
-        }
-      }
-
+    } catch {
       continue;
     }
 
     if (candidate === undefined || candidate.query === current) {
       continue;
-    }
-
-    if (candidate.order < currentOrder) {
-      throw unsupportedHash();
     }
 
     try {

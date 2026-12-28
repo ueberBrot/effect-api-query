@@ -81,6 +81,14 @@ const runs: readonly {
     turns: [["cancel", "start"]],
   },
   { name: "a timed out persister", turns: [["time_out"], ["start"]] },
+  {
+    name: "a timeout just before a start",
+    turns: [["time_out", "start"]],
+  },
+  {
+    name: "an abort just before a start",
+    turns: [["abort", "start"]],
+  },
   { name: "a restored value", turns: [["restore"], ["start"]] },
   { name: "a failed persister", turns: [["lose"], ["start"]] },
   {

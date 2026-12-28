@@ -899,9 +899,10 @@ export type ContainsRedacted<A, Seen = never> = A extends object
 export interface DisposeOptions {
   /**
    * Milliseconds to wait for in-flight mutations and direct calls before
-   * interrupting them. Omit it or pass `Infinity` to wait until they finish.
-   * Accepts 0 to 2147483647. The deadline only starts the interruption:
-   * finalizers and Layer release can still take longer.
+   * interrupting them, and for the finalizers of interrupted queries and
+   * streams. Omit it or pass `Infinity` to wait until all of them finish.
+   * Accepts 0 to 2147483647. The finalizers of interrupted mutations and
+   * calls, and the Layer release, can still take longer.
    */
   readonly timeoutMs?: number | undefined;
 }
@@ -910,8 +911,8 @@ export interface DisposeOptions {
 export type LayerOwnedUtils<Utils> = Utils & {
   /**
    * Rejects new executions, interrupts running queries and streams, waits for
-   * in-flight mutations and direct calls, then closes the runtime, the client,
-   * and every resource the Layer acquired.
+   * their finalizers and for in-flight mutations and direct calls, then closes
+   * the runtime, the client, and every resource the Layer acquired.
    */
   readonly dispose: (options?: DisposeOptions) => Promise<void>;
   /** Calls `dispose`, so `await using` releases the tree when its scope exits. */
