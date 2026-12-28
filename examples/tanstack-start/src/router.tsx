@@ -1,9 +1,12 @@
 import { startOperationSession } from "@effect-api-query/shared/operation-session.ts";
 import { onPermanentPageHide } from "@effect-api-query/shared/pagehide.ts";
+import { defaultShouldDehydrateQuery } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import type { RouterHistory } from "@tanstack/react-router";
+import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
+import { dehydrateQueries, hydrateQueries } from "@ueberbrot/effect-api-query";
 
 import {
   ErrorPage,
@@ -15,14 +18,15 @@ import {
   startTanStackStartApplication,
 } from "./lib/application.ts";
 import type { TanStackStartApplication } from "./lib/application.ts";
-import { setupQuerySsr } from "./lib/query-ssr.ts";
+import {
+  makeHydrationRegistry,
+  parseSnapshot,
+} from "./lib/hydration-registry.ts";
 import { startRequestApplication } from "./lib/server-host.ts";
-import type { SnapshotPreparation } from "./lib/snapshot-preparation.ts";
 import { routeTree } from "./routeTree.gen.ts";
 
 export interface RouterOptions {
   readonly history?: RouterHistory;
-  readonly preparation?: SnapshotPreparation;
   readonly isServer?: boolean;
   readonly scrollRestoration?: boolean;
 }
@@ -53,8 +57,17 @@ export const createTanStackStartRouter = async (
     void reportCleanupFailure(application.dispose());
   };
 
+  const { queryClient } = application;
+  const registry = makeHydrationRegistry(application.keyPrefix);
+
   const router = createRouter({
     context: { ...application, isServer },
+    dehydrate: async () => ({
+      snapshot: JSON.stringify(await dehydrateQueries(queryClient, registry)),
+    }),
+    hydrate: async ({ snapshot }) => {
+      await hydrateQueries(queryClient, registry, parseSnapshot(snapshot));
+    },
     defaultErrorComponent: ErrorPage,
     defaultNotFoundComponent: NotFoundPage,
     defaultPendingComponent: PendingPage,
@@ -67,7 +80,17 @@ export const createTanStackStartRouter = async (
     scrollRestoration,
   });
 
-  setupQuerySsr(router, application, options.preparation);
+  setupRouterSsrQueryIntegration({
+    dehydrateOptions: {
+      shouldDehydrateQuery: (query) =>
+        defaultShouldDehydrateQuery(query) &&
+        query.state.error === null &&
+        query.state.fetchFailureReason === null &&
+        !registry.matches(query.queryKey),
+    },
+    queryClient,
+    router,
+  });
 
   if (router.isServer) {
     router.serverSsrLifecycle = {

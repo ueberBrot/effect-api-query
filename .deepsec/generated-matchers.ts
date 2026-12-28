@@ -125,7 +125,6 @@ const specs = [
       "examples/tanstack-start/src/routes/*.tsx",
       "examples/tanstack-start/src/router.tsx",
       "examples/tanstack-start/src/lib/server-host.ts",
-      "examples/tanstack-start/src/lib/query-ssr.ts",
     ],
     patterns: [
       {

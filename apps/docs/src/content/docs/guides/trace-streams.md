@@ -1,9 +1,34 @@
 ---
 title: Trace Stream Consumption
-description: Keep an application span open through HTTP SSE pulls and asynchronous iterator cleanup.
+description: Trace every request, and keep an application span open through HTTP SSE pulls and asynchronous iterator cleanup.
 ---
 
-Configure telemetry in the app runtime. Trace the stream returned by the ready client so the span covers each pull and cleanup. A span around the runtime call ends when the iterable is ready.
+Merge a telemetry Layer into the tree's `layer` to trace every request. A request span does not cover the pulls and cleanup of a stream, so give each stream its own span.
+
+## Trace every request
+
+Save this as `api.ts`. Set `url` to the traces endpoint of your collector. `AppApi` is the contract from the [HTTP quick start](/effect-api-query/getting-started/http-quick-start/).
+
+```ts
+import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";
+import { Layer } from "effect";
+import { FetchHttpClient } from "effect/http";
+import { OtlpSerialization, OtlpTracer } from "effect/observability";
+
+import { AppApi } from "./http-contract.ts";
+
+export const telemetry = OtlpTracer.layer({
+  url: "http://localhost:4318/v1/traces",
+  resource: { serviceName: "users-browser" },
+}).pipe(Layer.provide([OtlpSerialization.layerJson, FetchHttpClient.layer]));
+
+export const http = createHttpApiQueryUtils(AppApi, {
+  baseUrl: "http://localhost:3000",
+  layer: Layer.merge(FetchHttpClient.layer, telemetry),
+});
+```
+
+Effect's HTTP client opens one span for each request, and the Layer exports it. If you run this in a browser, allow your app's origin on the collector.
 
 ## Define the shared feed contract
 
@@ -35,11 +60,10 @@ In `trace-feed.ts`, wrap decoded streams and pass other responses through. HttpA
 import { QueryClient } from "@tanstack/query-core";
 import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";
 import { fetchStreamSnapshot } from "@ueberbrot/effect-api-query/advanced";
-import { Effect, Layer, ManagedRuntime, Stream, Tracer } from "effect";
+import { Effect, Layer, Stream, Tracer } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
-import { OtlpSerialization, OtlpTracer } from "effect/observability";
 
+import { telemetry } from "./api.ts";
 import { feedApi } from "./feed-contract.ts";
 
 export const traceFeed = <A, E, R>(source: Stream.Stream<A, E, R>) =>
@@ -72,60 +96,28 @@ const traceDecodedResponse = (
 
 The span records the declared API and endpoint, receipt, and cleanup. Keep emitted data, request input, and credentials out of these attributes.
 
-## Supply the runtime and await cleanup
+## Pass the transformation to the tree
 
-In `trace-feed.ts`, configure Effect's OTLP exporter with your collector URL, such as its `/v1/traces` endpoint. The function acquires the client and passes the ManagedRuntime to the factory. The snapshot helper captures one live value, closes the iterator, and waits for cleanup before disposing of the runtime.
+In `trace-feed.ts`, pass the transformation as `transformResponse`. The snapshot helper captures one live value, closes the iterator, and waits for cleanup. Then `await using` disposes of the tree, which exports the remaining spans.
 
 ```ts
-const captureTracedFeed = async (
-  baseUrl: string,
-  collectorUrl: string,
-  signal: AbortSignal
-) => {
-  const telemetry = OtlpTracer.layer({
-    url: collectorUrl,
-    resource: { serviceName: "users-browser" },
-  }).pipe(
-    Layer.provide(OtlpSerialization.layerJson),
-    Layer.provide(FetchHttpClient.layer)
+const captureTracedFeed = async (baseUrl: string, signal: AbortSignal) => {
+  await using http = createHttpApiQueryUtils(feedApi, {
+    baseUrl,
+    keyPrefix: ["feed-app"],
+    layer: Layer.merge(FetchHttpClient.layer, telemetry),
+    transformResponse: traceDecodedResponse,
+  });
+  return await fetchStreamSnapshot(
+    new QueryClient(),
+    http.events.watch.liveOptions({ retry: false }),
+    { signal, timeoutMs: 5_000 }
   );
-  const runtime = ManagedRuntime.make(
-    Layer.merge(FetchHttpClient.layer, telemetry)
-  );
-  const queryClient = new QueryClient();
-  try {
-    const client = await runtime.runPromise(
-      HttpApiClient.make(feedApi, {
-        baseUrl,
-        transformResponse: traceDecodedResponse,
-      })
-    );
-    const http = createHttpApiQueryUtils(feedApi, {
-      client,
-      keyPrefix: ["feed-app"],
-      runtime,
-    });
-    return await fetchStreamSnapshot(
-      queryClient,
-      http.events.watch.liveOptions({ retry: false }),
-      {
-        signal,
-        timeoutMs: 5_000,
-      }
-    );
-  } finally {
-    try {
-      await queryClient.cancelQueries();
-    } finally {
-      queryClient.clear();
-      await runtime.dispose();
-    }
-  }
 };
 ```
 
-Call `captureTracedFeed` with your API base URL, collector URL, and abort signal. If you run it in a browser, allow that origin on the collector. The app controls telemetry. The same response transformation works for both accumulated and live SSE.
+The same response transformation works for both accumulated and live SSE.
 
 For RPC, wrap the stream in your client and transport integration. Preserve the flat client's request options and queue modes. Configure Effect RPC's native client spans during acquisition.
 
-Keep the browser runtime alive until the finalizer finishes. `cancelQueries` can settle first. See [stream snapshots](/effect-api-query/guides/stream-snapshots/) for finite capture and [client lifecycle](/effect-api-query/concepts/client-lifecycle/) for ongoing feeds.
+For an open feed, dispose of the tree only after the stream finalizer finishes. `cancelQueries` can settle first. See [stream snapshots](/effect-api-query/guides/stream-snapshots/) for finite capture and [client lifecycle](/effect-api-query/concepts/client-lifecycle/) for ongoing feeds.

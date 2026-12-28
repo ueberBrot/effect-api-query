@@ -8,7 +8,7 @@ metadata:
     Derive typed TanStack Query keys and options from Effect RPC and HTTP contracts through a Layer-owned utility tree or a ready client, preserving cache identity, typed filters and execution policies, decoded query views, registered hydration codecs, stream recovery, native framework behavior, and explicit resource lifetime.
   type: core
   library: "@ueberbrot/effect-api-query"
-  library_version: "0.11.0"
+  library_version: "0.12.0"
 sources:
   - "**/examples/contracts/src/*.ts"
   - "**/examples/shared/http-workflows/*.ts*"
@@ -117,7 +117,7 @@ Dispose a Layer-owned tree only when its owner ends, with the matching recipe:
 | Test or script | `await using rpc = createRpcQueryUtils(AppRpcs, { layer })`, or `await rpc.dispose()` in `afterEach` |
 | Server request that sends the user's token | [Per-request tree](references/hydration-and-ssr.md#create-a-tree-for-each-server-request) |
 | Server process | `await rpc.dispose({ timeoutMs })` at shutdown |
-| Tenant or signed-in user | [Switch a Layer-owned tree](references/cache-workflows.md#switch-a-layer-owned-tree), creating the new tree first |
+| Tenant, or signed-in user whose credential the Layer fixes ([otherwise reset](references/http.md#authenticate-requests)) | [Switch a Layer-owned tree](references/cache-workflows.md#switch-a-layer-owned-tree), creating the new tree first |
 | Vite module on hot reload | [Hot reload](references/frameworks-and-hosts.md#dispose-during-hot-reload) |
 
 `await using` needs TypeScript 5.2 or later and the `esnext.disposable` lib or `@types/node`. React can run effect cleanups and remount, and a disposed tree stays disposed, so keep `dispose` out of components and effect cleanups.

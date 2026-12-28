@@ -24,7 +24,7 @@ Call `dispose()` only in these cases:
 
 - In tests, in `afterEach` or `afterAll`.
 - When a server shuts down, or at the end of a request if you [create a tree for each request](#create-a-tree-for-each-server-request).
-- When you replace a tree, for example after a logout or a [tenant switch](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree).
+- When you replace a tree, for example on a [tenant switch](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree).
 - In `import.meta.hot.dispose` during development, so hot reload does not keep old clients open. See [dispose during hot reload](#dispose-during-hot-reload).
 
 Never call `dispose()` from a component or a `useEffect` cleanup. React can run cleanups and mount components again, and the tree must stay usable.
@@ -77,11 +77,12 @@ In a Vite app, dispose of the module-level tree when Vite replaces the module.
 
 ```ts
 if (import.meta.hot) {
+  import.meta.hot.accept(() => import.meta.hot?.invalidate());
   import.meta.hot.dispose(() => rpc.dispose());
 }
 ```
 
-Vite calls the callback before it loads the new module, so the old client closes. TypeScript knows `import.meta.hot` only with the Vite client types. Add `"vite/client"` to `types` in `tsconfig.json`, or add `/// <reference types="vite/client" />` to a `.d.ts` file.
+Vite runs the `dispose` callback only for a module that accepts its own updates, so the snippet calls `accept` too. The old client closes, and `invalidate` passes the update on to the modules that import the tree. This is for browser modules only. TypeScript knows `import.meta.hot` only with the Vite client types. Add `"vite/client"` to `types` in `tsconfig.json`, or add `/// <reference types="vite/client" />` to a `.d.ts` file.
 
 ## Use a ready client
 

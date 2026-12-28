@@ -22,13 +22,25 @@ import {
   queryViewCodec,
 } from "@ueberbrot/effect-api-query/advanced";
 import { Context, Effect, Schema } from "effect";
-import { HttpApi, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import {
+  HttpApi,
+  HttpApiEndpoint,
+  HttpApiGroup,
+  HttpApiSchema,
+} from "effect/http-api";
 import type { HttpApiClient } from "effect/http-api";
 import { Rpc, RpcGroup } from "effect/rpc";
 import type { RpcClient } from "effect/rpc";
 
 import { Profile } from "./docs-hydration-rich.ts";
-import { Cursor, HistoryElement } from "./docs-hydration-views.ts";
+import {
+  ArchivedProfile,
+  BufferedProfile,
+  Cursor,
+  DecodedHeaders,
+  HistoryElement,
+  ProfileMetadata,
+} from "./docs-hydration-views.ts";
 
 const group = RpcGroup.make(
   Rpc.make("read", { payload: { id: Schema.Int }, success: Profile }),
@@ -113,7 +125,15 @@ queryViewCodec(rpc.read, "infinite", Profile);
 
 const api = HttpApi.make("codec-types").add(
   HttpApiGroup.make("profiles").add(
-    HttpApiEndpoint.get("read", "/profile", { success: Profile })
+    HttpApiEndpoint.get("read", "/profile", { success: Profile }),
+    HttpApiEndpoint.get("wrapped", "/wrapped", {
+      success: [
+        HttpApiSchema.WithHeaders(Profile, DecodedHeaders),
+        HttpApiSchema.WithHeaders(ArchivedProfile, DecodedHeaders).pipe(
+          HttpApiSchema.status("NonAuthoritativeInformation")
+        ),
+      ],
+    })
   )
 );
 declare const httpClient: HttpApiClient.ForApi<typeof api>;
@@ -130,6 +150,8 @@ queryViewCodec(
     headers: Schema.Record(Schema.String, Schema.String),
   })
 );
+queryViewCodec(http.profiles.wrapped, "query", BufferedProfile);
+queryViewCodec(http.profiles.wrapped, "metadata", ProfileMetadata);
 // @ts-expect-error The metadata view includes status and raw headers.
 queryViewCodec(http.profiles.read, "metadata", Profile);
 

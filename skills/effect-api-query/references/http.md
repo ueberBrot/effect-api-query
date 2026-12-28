@@ -97,13 +97,26 @@ export async function uploadNotes(id: number, notes: string) {
 
 Keep `http` and `queryClient` for the app's lifetime. Call `http.dispose()` only where [SKILL.md](../SKILL.md) lists, such as once after a script's, test's, or ending server's last request.
 
-Use `transformClient` to change the `HttpClient`, for example to add headers, and `transformResponse` to wrap each response Effect.
+Use `transformClient` to change the `HttpClient` and `transformResponse` to wrap each response Effect.
 
 If the app owns an HttpApiClient, pass `client` and an optional `runtime` instead of `layer`. Pass a ManagedRuntime when the client, encoder, or decoder needs services. Drain the tree before you release the client and runtime. The SSE and NDJSON examples below use this form.
 
 ## Authenticate requests
 
-For a declared security scheme, merge `HttpApiMiddleware.layerClientSecurity(Auth, "bearer", credential)` into the Layer. The credential Effect runs before each request and encodes the credential where the scheme declares it, so a new token applies to the next request. When the token belongs to a different user, cached data still belongs to the previous user: switch trees as in the owner-switch recipe in [cache workflows](cache-workflows.md). TypeScript rejects a Layer that lacks required client middleware. Keep tokens out of `keyPrefix` and input, because both enter the cache key.
+If the contract requires no client middleware, set `transformClient`. The function reads the token for each request.
+
+```ts
+const withToken = HttpClient.mapRequest((request) => {
+  const token = sessionStorage.getItem("token");
+  return token === null
+    ? request
+    : HttpClientRequest.bearerToken(request, token);
+});
+```
+
+For a security scheme with `requiredForClient: true`, merge `HttpApiMiddleware.layerClientSecurity(Auth, "bearer", credential)` into the Layer. The credential Effect runs before each request and encodes the credential where the scheme declares it, so a new token applies to the next request. TypeScript rejects a Layer that lacks required client middleware. Keep tokens out of `keyPrefix` and input, because both enter the cache key.
+
+When the token belongs to a different user, wait until `queryClient.isMutating()` is 0, change the token, then call `queryClient.resetQueries()`. Mounted queries load as the new user; `clear()` would leave the previous user on screen. A reset restores `initialData`, so replace the QueryClient and remount its consumers if that data belongs to a user. The reset skips mutations: a late callback can write old data, and an offline-paused write goes out with the new token. Leave the reset unawaited when an open stream is mounted, because it settles when the stream ends. If the Layer or an open connection fixes the credential, [switch trees](cache-workflows.md#switch-a-layer-owned-tree).
 
 Declare a `clientError` on the middleware and fail the credential Effect with it when no user is signed in. The client then sends no request, the query fails with that typed error, and `retryExecutionError()` leaves it alone.
 

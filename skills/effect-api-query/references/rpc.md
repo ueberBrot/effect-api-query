@@ -9,7 +9,7 @@ import {
   retryExecutionError,
 } from "@ueberbrot/effect-api-query";
 import { Layer, Schema } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import { Rpc, RpcClient, RpcGroup, RpcSerialization } from "effect/rpc";
 
 const User = Schema.Struct({ id: Schema.Int, name: Schema.String });
@@ -33,7 +33,10 @@ export const AppRpcs = UsersRpcs.merge(OrdersRpcs);
 
 const protocol = RpcClient.layerProtocolHttp({
   url: "http://localhost:3000/rpc",
-}).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]));
+}).pipe(
+  Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk),
+  Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer])
+);
 
 export const rpc = createRpcQueryUtils(AppRpcs, { layer: protocol });
 export const queryClient = new QueryClient({
@@ -64,6 +67,8 @@ export async function renameUser(id: number, name: string) {
 Keep `rpc` and `queryClient` for the app's lifetime; components pass generated options to native hooks. Call `rpc.dispose()` only where [SKILL.md](../SKILL.md) lists, such as once after a script's, test's, or ending server's last request.
 
 TypeScript rejects a Layer that lacks `RpcClient.Protocol`, any client middleware, or the services that payload Schemas need. Pass `clientOptions` with `spanPrefix`, `spanAttributes`, or `disableTracing` to configure `RpcClient.make`.
+
+To send a token over HTTP, pass the `withToken` function from [Authenticate requests](http.md#authenticate-requests) as `transformClient` to `RpcClient.layerProtocolHttp`.
 
 ## Pass a ready client
 

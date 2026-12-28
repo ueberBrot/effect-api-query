@@ -380,7 +380,9 @@ it.live(
       expect({
         reads: values,
         live: yield* Effect.promise(async () => await live),
-        snapshot: yield* readSocketSnapshot(url),
+        snapshot: yield* Effect.promise(
+          async () => await readSocketSnapshot(url)
+        ),
       }).toStrictEqual({
         reads: [10, 20],
         live: { status: "success", data: 2 },

@@ -97,10 +97,11 @@ For working code, see the [HTTP workflows](https://ueberbrot.github.io/effect-ap
 
 ## Dispose during hot reload
 
-In a Vite app, dispose of the module-level tree when Vite replaces its module, so the old client closes before the new module loads.
+In a Vite app, dispose of the browser's module-level tree when Vite replaces its module. Vite runs `dispose` only for a module that accepts its own updates, and `invalidate` passes the update on to the importers.
 
 ```ts no-check
 if (import.meta.hot) {
+  import.meta.hot.accept(() => import.meta.hot?.invalidate());
   import.meta.hot.dispose(() => rpc.dispose());
 }
 ```
@@ -115,7 +116,7 @@ Choose the test seam by what must run. Give each test its own QueryClient with `
 | --- | --- |
 | What a component shows for known data | `queryClient.setQueryData(http.users.get.queryKey({ input }), value)` with the decoded value and `staleTime: Infinity` |
 | Loading, declared errors, and requests through the app's module-level tree | Replace `globalThis.fetch` with a web handler, because `FetchHttpClient` reads it for each request |
-| Mutations and cache rules without a component | Pass `RpcTest.makeClient(AppRpcs, { flatten: true })` or `HttpApiTest.groups(AppApi, ["users"])` as `client` |
+| Mutations and cache rules without a component | Pass `RpcTest.makeClient(AppRpcs)` or `HttpApiTest.groups(AppApi, ["users"])` as `client` |
 
 This module replaces `fetch`. In a project, import the contract, and use the handlers of the server or write them for the test.
 
@@ -176,7 +177,7 @@ Match the site's version badge to the installed package before applying its exam
 Choose the transport your application already owns.
 
 - HTTP RPC needs a protocol Layer with matching serialization, or a ready client in a live Scope. Follow [RPC setup](rpc.md).
-- With a shared WebSocket, unary and stream requests keep distinct keys and cancellation. Retire the old owner before replacing connections. Set reconnect, backoff, authentication, and replay in the app. Wait for a server acknowledgement if you need proof of cleanup.
+- For RPC over WebSocket, pass `RpcClient.layerProtocolSocket()` as `layer`, with serialization, `Socket.layerWebSocket(url)`, and `Socket.layerWebSocketConstructorGlobal`. One tree shares one connection. The protocol reconnects, but calls that were open fail. A query `retry` policy starts them again and counts retries over the whole life of a stream. Set authentication and replay in the app. Wait for a server acknowledgement if you need proof of cleanup.
 - Server-local RPC can use public decoded messages inside the request Scope. Server-owned services define authority. Use a schema-aware protocol when wire validation or codec effects matter.
 - A module-level server tree can serve many requests if its Layer holds no per-user credentials. Give each request its own QueryClient. If a request sends the user's token, create a [tree for that request](hydration-and-ssr.md#create-a-tree-for-each-server-request). A browser window or dedicated worker owns its client, runtime, Scope, and cache. Configure cross-host transport, authentication, and synchronization separately. Wait for worker cleanup before termination.
 

@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/query-core";
+import { defaultShouldDehydrateQuery, QueryClient } from "@tanstack/query-core";
 import {
   useInfiniteQuery,
   useMutation,
@@ -12,7 +12,12 @@ import {
 } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 import { createStart } from "@tanstack/react-start";
-import { createHttpApiQueryUtils } from "@ueberbrot/effect-api-query";
+import {
+  createContractHydrationRegistry,
+  createHttpApiQueryUtils,
+  dehydrateQueries,
+  hydrateQueries,
+} from "@ueberbrot/effect-api-query";
 import { Schema } from "effect";
 import {
   HttpApi,
@@ -134,7 +139,29 @@ const indexRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([indexRoute]);
 declare const context: RouterContext;
-const router = createRouter({ context, routeTree });
+const { queryClient } = context;
+const registry = createContractHydrationRegistry(httpApi, {
+  keyPrefix: ["start"],
+});
+const router = createRouter({
+  routeTree,
+  context,
+  dehydrate: async () => ({
+    snapshot: JSON.stringify(await dehydrateQueries(queryClient, registry)),
+  }),
+  hydrate: ({ snapshot }) =>
+    hydrateQueries(queryClient, registry, JSON.parse(snapshot)),
+});
 
-setupRouterSsrQueryIntegration({ queryClient: context.queryClient, router });
+setupRouterSsrQueryIntegration({
+  router,
+  queryClient,
+  dehydrateOptions: {
+    shouldDehydrateQuery: (query) =>
+      defaultShouldDehydrateQuery(query) &&
+      query.state.error === null &&
+      query.state.fetchFailureReason === null &&
+      !registry.matches(query.queryKey),
+  },
+});
 createStart(() => ({}));

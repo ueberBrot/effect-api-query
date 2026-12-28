@@ -77,6 +77,7 @@ const verifiedPages = [
       "tests/types/docs-rpc-quick-start-contract",
       "tests/types/docs-rpc-quick-start-api",
       "tests/types/docs-rpc-quick-start-app.tsx",
+      "tests/types/docs-rpc-token",
       "tests/types/docs-rpc-quick-start",
     ],
   ],
@@ -86,6 +87,7 @@ const verifiedPages = [
       "tests/types/docs-http-quick-start-contract",
       "tests/types/docs-http-quick-start-api",
       "tests/types/docs-http-quick-start-app.tsx",
+      "tests/types/docs-http-token",
       "tests/types/docs-http-auth",
       "tests/types/docs-http-quick-start",
     ],
@@ -114,6 +116,7 @@ const verifiedPages = [
   [
     "guides/trace-streams",
     [
+      "tests/types/docs-request-tracing",
       "tests/types/docs-stream-tracing-contract",
       "tests/types/docs-stream-tracing",
     ],
@@ -132,11 +135,21 @@ const verifiedPages = [
   ],
   ["reference/type-inference", ["tests/types/docs-policies"]],
   ["guides/queries", ["tests/types/docs-functionality"]],
-  ["guides/mutations", ["tests/types/docs-functionality"]],
-  ["guides/pagination", ["tests/types/docs-functionality"]],
+  [
+    "guides/mutations",
+    ["tests/types/docs-functionality", "tests/types/docs-react-hooks.tsx"],
+  ],
+  [
+    "guides/pagination",
+    ["tests/types/docs-functionality", "tests/types/docs-react-hooks.tsx"],
+  ],
   [
     "guides/streaming",
-    ["tests/types/docs-functionality", "tests/types/docs-http-ndjson"],
+    [
+      "tests/types/docs-functionality",
+      "tests/types/docs-http-ndjson",
+      "tests/types/docs-rpc-stream",
+    ],
   ],
   ["guides/http-metadata", ["tests/types/docs-functionality"]],
   ["guides/http-queries-and-mutations", ["tests/types/docs-functionality"]],
@@ -161,8 +174,18 @@ const verifiedPages = [
       "tests/types/docs-handle-failures-log",
     ],
   ],
-  ["guides/refresh-from-events", ["tests/types/docs-user-events"]],
-  ["guides/websocket-clients", ["tests/fixtures/socket-client"]],
+  [
+    "guides/refresh-from-events",
+    ["tests/types/docs-refresh-from-events", "tests/types/docs-user-events"],
+  ],
+  [
+    "guides/websocket-clients",
+    [
+      "tests/types/docs-websocket-client",
+      "tests/fixtures/docs-websocket-use",
+      "tests/fixtures/socket-client",
+    ],
+  ],
   ["guides/stream-snapshots", ["tests/types/docs-stream-snapshot"]],
   ["guides/conditional-queries", ["tests/types/docs-conditional-queries"]],
   [
@@ -281,9 +304,11 @@ describe("documentation excerpts", () => {
               "./docs-stream-tracing-contract.ts",
               "./feed-contract.ts"
             )
+            .replaceAll("./docs-request-tracing.ts", "./api.ts")
             .replaceAll("./docs-react-setup.tsx", "./users-app.tsx")
             .replaceAll("./docs-account-contract.ts", "./account-contract.ts")
-            .replaceAll("../fixtures/user-events.ts", "./user-events.ts"),
+            .replaceAll("../fixtures/user-events.ts", "./user-events.ts")
+            .replaceAll("../fixtures/next-navigation.ts", "next/navigation"),
           fixturePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS
         );
       });

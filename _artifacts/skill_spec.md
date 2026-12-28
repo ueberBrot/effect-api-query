@@ -63,10 +63,15 @@ The usability batch reuses the existing executable consumer fixtures:
 | Fail a signed-out HTTP credential with the middleware's declared client error | `tests/types/docs-http-auth.ts`, `tests/types/docs-account-contract.ts` |
 | Keep stream views connected and read the latest value from accumulated history | `tests/core/streamed-query-stale-time.test.ts`, `tests/types/docs-policies.ts`, `tests/types/docs-functionality.ts` |
 | Write one entity optimistically with its exact key and a mutation scope | `tests/types/docs-optimistic-writes.ts` |
+| Mark reads stale on each application event | `tests/types/docs-refresh-from-events.ts` |
+| Stream RPCs over HTTP with NDJSON, and share one WebSocket through a Layer | `tests/types/docs-rpc-stream.ts`, `tests/types/docs-websocket-client.test.ts`, `tests/fixtures/docs-websocket-use.ts` |
+| Send a token, keep the status of a gateway error, and trace every request | `tests/types/docs-transport.test.ts` |
 
 These checks verify the recommended APIs and observable behavior. A fresh isolated consumer session supplies separate evidence. This authoring session does not establish skill discovery or consumer reliability.
 
 ## Coverage and batch history
+
+- **Audit corrections (docs/audit-corrections), 2026-12-27, base `412c4e40`, package `0.12.0`:** The guidance now matches observed behavior. RPC streams over HTTP need NDJSON on both sides. RPC over WebSocket uses the Layer form. The RPC setup keeps the HTTP status with `filterStatusOk`. `transformClient` sends a token when the contract requires no client middleware. A changed user resets the queries after pending writes finish, and a tree switch remains for a credential that the Layer fixes. The optimistic rename covers the detail and list entries and restores or refetches only after the last pending write. Simple event refreshes call `invalidateQueries` directly. The hot-reload snippet accepts its own updates so Vite runs `dispose`. `RpcTest.makeClient` needs no `flatten`. `library_version` moves to `0.12.0`, the minor release that shipped the previous batch. No library behavior changed. Fresh consumer-agent discovery remains unverified.
 
 - **Sharing, React hydration, declared invalidation, Retry-After, and tests (feat/sharing-hydration-invalidation-retry), 2026-12-23, base `3552ba94`, package `0.11.2`:** ADR 0067 to ADR 0070 record the four features. The cache reference describes the default comparison and keeps `schemaStructuralSharing` for hidden state, replaces the `onSuccess` invalidation example with `invalidates`, and adds `withRetryAfter`. The hydration and framework references use `HydrateQueries` in React. The framework reference adds a section on test seams, so the skill keeps six references. The entry point routes to these sections. The compiler and runtime fixtures in the table above cover each claim. Fresh consumer-agent discovery remains unverified.
 

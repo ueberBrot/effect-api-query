@@ -7,7 +7,7 @@ If data varies by tenant, user, session, or permissions, include safe values for
 
 ## Switch a Layer-owned tree
 
-On a tenant switch or a logout, replace the tree in this order:
+If only the signed-in user changes and the client reads the token before each request, [reset the queries](/effect-api-query/getting-started/http-quick-start/#change-the-signed-in-user) and keep the tree. Otherwise, replace the tree in this order:
 
 1. Create the new tree. Put the safe identity of the new tenant or user and a new generation number in `keyPrefix`, or give the new tree its own QueryClient.
 2. Switch the consumers to the new tree.

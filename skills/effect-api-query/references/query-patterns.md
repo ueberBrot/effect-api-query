@@ -150,6 +150,8 @@ export function eventOptions(
 }
 ```
 
+For RPC streams over HTTP, provide `RpcSerialization.layerNdjson` on both the client and the server. `layerJson` holds the response until the stream ends, so an open stream stays pending without an error. Change both sides together: if they differ, even unary calls fail. WebSocket clients can keep `layerJson`.
+
 Set `maxChunks` directly for each key and options builder, or configure `streamed`. Different retention bounds and refetch modes use distinct entries. Unbounded retention with reset keeps the original unlimited-history key.
 
 Reuse the options' `queryKey` or call `streamedKey({ input, ...policy })`. For an inputless operation, use `streamedKey(policy)`. Include SSE decoder options for HTTP SSE. NDJSON uses its declaration's decoder limits.
@@ -208,6 +210,8 @@ For opaque or structured cursors, supply `initialCursor` and `cursorPolicy: { ac
 A refetch can start while the previous stream cleans up. Coordinate exclusive resources in the app and keep the client and runtime alive until local cleanup finishes.
 
 ## Trace stream consumption and cleanup
+
+To trace every request, merge a telemetry Layer into the tree's `layer`: `Layer.merge(FetchHttpClient.layer, telemetry)`. For HTTP streams, pass the consumption span below through `transformResponse`.
 
 In `Stream.unwrap`, acquire an `Effect.makeSpanScoped` span. Provide it as `Tracer.ParentSpan` for pulls. Record events and finalization on the captured span. Keep telemetry services alive through local cleanup.
 

@@ -3,7 +3,24 @@ title: Pagination
 description: Map page parameters to typed RPC payloads and HTTP requests.
 ---
 
-Use the utilities from the [RPC](/effect-api-query/getting-started/quick-start/) or [HTTP](/effect-api-query/getting-started/http-quick-start/) quick start. Here `users.page` takes a numeric `cursor` and `pageSize`. It returns `{ users, nextCursor }`, with `null` as the last page's cursor.
+Use the utilities from the [RPC](/effect-api-query/getting-started/quick-start/) or [HTTP](/effect-api-query/getting-started/http-quick-start/) quick start. They have no paged operation, so add one to your contract and server.
+
+```ts
+const UserPage = Schema.Struct({
+  users: Schema.Array(User),
+  nextCursor: Schema.NullOr(Schema.Int),
+});
+const rpcPage = Rpc.make("users.page", {
+  payload: { cursor: Schema.Int, pageSize: Schema.Int },
+  success: UserPage,
+});
+const httpPage = HttpApiEndpoint.get("page", "/users/page", {
+  query: { cursor: Schema.Int, pageSize: Schema.Int },
+  success: UserPage,
+});
+```
+
+`User` is the Schema from the quick start. Add `rpcPage` to `UsersRpcs`, or `httpPage` to the `users` group. The last page has `null` as its cursor.
 
 ## Build page options
 
@@ -28,7 +45,47 @@ const httpPages = http.users.page.infiniteOptions({
 });
 ```
 
-Pass the options to your framework's infinite-query hook. Use `fetchNextPage` for the next page. Omit `input` if the operation takes none. If required input is missing, [pause the query](/effect-api-query/guides/conditional-queries/) with `input: skipToken`.
+Pass the options to your framework's infinite-query hook. Use `fetchNextPage` for the next page. In React, import `useInfiniteQuery` from `@tanstack/react-query`.
+
+```tsx
+const UserList = () => {
+  const users = useInfiniteQuery(
+    rpc.users.page.infiniteOptions({
+      initialPageParam: 0,
+      input: (cursor) => ({ cursor, pageSize: 20 }),
+      getNextPageParam: (page) => page.nextCursor ?? undefined,
+    })
+  );
+  if (users.isPending) {
+    return <p>Loading…</p>;
+  }
+  if (users.isLoadingError) {
+    return <p role="alert">Could not load the users.</p>;
+  }
+  return (
+    <>
+      <ul>
+        {users.data.pages
+          .flatMap((page) => page.users)
+          .map((user) => (
+            <li key={user.id}>{user.name}</li>
+          ))}
+      </ul>
+      {users.hasNextPage ? (
+        <button
+          onClick={() => {
+            void users.fetchNextPage();
+          }}
+        >
+          Load more
+        </button>
+      ) : null}
+    </>
+  );
+};
+```
+
+Omit `input` if the operation takes none. If required input is missing, [pause the query](/effect-api-query/guides/conditional-queries/) with `input: skipToken`.
 
 ## Keep page identity stable
 
