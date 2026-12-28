@@ -1,3 +1,5 @@
+import { setImmediate } from "node:timers/promises";
+
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
@@ -21,6 +23,7 @@ import {
 import { captureFailure, dieDefect, gate } from "../fixtures/async";
 import { fetchLayer, serveRpc } from "../fixtures/in-process-server";
 import type { InProcessServer } from "../fixtures/in-process-server";
+import { makeSlowCleanupUtils } from "../fixtures/slow-cleanup";
 
 const accountsRpc = RpcGroup.make(
   Rpc.make("accounts.read", {
@@ -63,16 +66,16 @@ const makeServer = ({ entered, released }: Gates, events: string[]) =>
     { serialization: "ndjson" }
   );
 
+const recordClose = (events: string[]) =>
+  Layer.effectDiscard(
+    Effect.acquireRelease(Effect.void, () =>
+      Effect.sync(() => events.push("closed"))
+    )
+  );
+
 const makeUtils = (server: InProcessServer, events: string[]) =>
   createRpcQueryUtils(accountsRpc, {
-    layer: Layer.mergeAll(
-      server.rpc,
-      Layer.effectDiscard(
-        Effect.acquireRelease(Effect.void, () =>
-          Effect.sync(() => events.push("closed"))
-        )
-      )
-    ),
+    layer: Layer.merge(server.rpc, recordClose(events)),
   });
 
 const eventsApi = HttpApi.make("dispose-events").add(
@@ -113,16 +116,46 @@ const setup = () => {
   return { ...gates, events, rpc: makeUtils(server, events) };
 };
 
-const disposedCode = async (execution: Promise<unknown>) => {
-  const defect = dieDefect(await captureFailure(execution));
-
-  return defect instanceof Error && "code" in defect ? defect.code : undefined;
-};
-
 const isInterrupted = async (execution: Promise<unknown>) => {
   const cause = getExecutionCause(await captureFailure(execution));
 
   return cause !== undefined && Cause.hasInterruptsOnly(cause);
+};
+
+const views = ["query", "live", "streamed"] as const;
+
+const startSlowCleanup = async (view: (typeof views)[number]) => {
+  const events: string[] = [];
+
+  const { entered, released, http } = makeSlowCleanupUtils((event) => {
+    events.push(event);
+  });
+
+  const { read, watch } = http.reports;
+  const queryClient = new QueryClient();
+
+  const interrupted = isInterrupted(
+    {
+      query: async () =>
+        await queryClient.query(read.queryOptions({ retry: false })),
+      live: async () =>
+        await queryClient.query(watch.liveOptions({ retry: false })),
+      streamed: async () =>
+        await queryClient.query(
+          watch.streamedOptions({ maxChunks: 10, retry: false })
+        ),
+    }[view]()
+  );
+
+  await entered.promise;
+
+  return { events, http, interrupted, released };
+};
+
+const disposedCode = async (execution: Promise<unknown>) => {
+  const defect = dieDefect(await captureFailure(execution));
+
+  return defect instanceof Error && "code" in defect ? defect.code : undefined;
 };
 
 describe("draining dispose", () => {
@@ -212,6 +245,76 @@ describe("draining dispose", () => {
     await rpc.dispose();
     await expect(interrupted).resolves.toBe(true);
   });
+
+  it.each(views)(
+    "releases the Layer after the finalizers of an interrupted %s execution",
+    async (view) => {
+      const { events, http, interrupted, released } =
+        await startSlowCleanup(view);
+
+      const disposed = http.dispose();
+      await setImmediate();
+      expect(events).toStrictEqual(["opened"]);
+      released.open();
+      await disposed;
+      await expect(interrupted).resolves.toBe(true);
+      expect(events).toStrictEqual(["opened", "cleaned", "closed"]);
+    }
+  );
+
+  it.each(views)(
+    "stops waiting for the finalizers of a %s execution after timeoutMs",
+    async (view) => {
+      const { events, http, interrupted, released } =
+        await startSlowCleanup(view);
+
+      await http.dispose({ timeoutMs: 5 });
+      expect(events).toStrictEqual(["opened", "closed"]);
+      released.open();
+      await expect(interrupted).resolves.toBe(true);
+    }
+  );
+
+  it.each(["query", "live", "call"] as const)(
+    "waits for the finalizer of a %s that disposes the tree while it starts",
+    async (kind) => {
+      const events: string[] = [];
+      let disposed: Promise<void> | undefined;
+
+      const { entered, released, http } = makeSlowCleanupUtils(
+        (event) => {
+          events.push(event);
+        },
+        () => {
+          disposed ??= http.dispose(
+            kind === "call" ? { timeoutMs: 0 } : undefined
+          );
+        }
+      );
+
+      const { read, watch } = http.reports;
+      const queryClient = new QueryClient();
+
+      const interrupted = isInterrupted(
+        {
+          query: async () =>
+            await queryClient.query(read.queryOptions({ retry: false })),
+          live: async () =>
+            await queryClient.query(watch.liveOptions({ retry: false })),
+          call: async () => await read.call(),
+        }[kind]()
+      );
+
+      await entered.promise;
+      await setImmediate();
+      expect(events).toStrictEqual(["opened"]);
+
+      released.open();
+      await disposed;
+      expect(events).toStrictEqual(["opened", "cleaned", "closed"]);
+      await expect(interrupted).resolves.toBe(true);
+    }
+  );
 
   it("interrupts a running stream", async () => {
     const { entered, rpc } = setup();

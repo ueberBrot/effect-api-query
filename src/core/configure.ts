@@ -62,6 +62,9 @@ const once = <Data>(next: () => Promise<Data>) => {
   };
 };
 
+/** Query Core cancels a query without observers only if its function has read the signal. */
+const consumeSignal = ({ signal }: QueryFunctionContext) => signal;
+
 export const configureQuery = (
   builder: RuntimeQueryBuilder,
   view: string,
@@ -91,6 +94,7 @@ export const configureQuery = (
       return {
         ...built,
         queryFn: async (context: QueryFunctionContext) => {
+          consumeSignal(context);
           const policy = resolvePolicy?.(context);
           let original: unknown;
 
