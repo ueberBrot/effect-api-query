@@ -53,7 +53,10 @@ export type HandlerResult<Handlers> =
 
 /** Options for building a TanStack Query retry predicate over execution errors. */
 export interface RetryExecutionErrorOptions<Failure = unknown> {
-  /** Decides whether to retry a single typed failure. Defaults to `isRetryableFailure`. */
+  /**
+   * Decides whether to retry a single typed failure. The default accepts what
+   * `isRetryableFailure` accepts and, for queries and streams, a lost response body.
+   */
   readonly shouldRetry?:
     | ((failure: Failure, failureCount: number) => boolean)
     | undefined;
