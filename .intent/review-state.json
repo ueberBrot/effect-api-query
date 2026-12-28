@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "6422f429ab00ed402a077492147e8127ec5dcc59604d95f3afe41ebecea3340e",
+      "fingerprint": "48826d631e926b8a314ae7106337fec4216ff4fb992e0369b45c2e5c61413774",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -93,7 +93,7 @@
         "docs/adr/0027-opt-in-policy-composition-and-execution-interceptors.md": "52034f359039919673423d04a617c801e1ac2c6e1c4223d5ed9a34bded91ddb0",
         "docs/adr/0028-bind-partial-filters-to-explicit-projections.md": "b8d97c68626b8ad2fb78d35f6b95de5461ecd7d3d8e2cc8c5604eeac430624c3",
         "docs/adr/0029-reuse-immutable-contract-analysis.md": "18b3459e70c34f1d3671a96efccfb1e96d5da135f70fe59ff132422bd2dde418",
-        "docs/adr/0030-publish-documentation-from-released-revisions.md": "0088082ffe753ecc6e5cec31d8e9882fae42c323af10e011f76372852a524a1c",
+        "docs/adr/0030-publish-documentation-from-released-revisions.md": "1b822f22c297206e1bbd39e28340f264bff75da085002052e7e197ee082154b8",
         "docs/adr/0031-add-explicit-query-reuse-and-stream-controls.md": "984b9e0da315eb23a79f170d84f4725e54bfa521be8d03bad5f518ba7f1afece",
         "docs/adr/0032-configure-utility-trees-and-require-stream-retention.md": "5bb9212c44741de9331ed8ea87f78ed216eebc1e6e784fe8f4abada12b678384",
         "docs/adr/0033-bound-effect-support-to-a-patch-line.md": "d929be6fa533d3ae154e2be243c074ac189b11ab62498786b6bbc1ca69bfefa1",
@@ -134,11 +134,6 @@
         "docs/adr/0071-wait-for-query-finalizers-on-dispose.md": "cd7d6964a42a16832758988e0f08436a86023a53355bbe45b4d6d1e4cb77207e",
         "docs/adr/0072-run-a-stream-fetch-as-one-effect.md": "01b0500a4117026bd6e01c2660c78da1b09a25ea976fb6081b02b0963354e916",
         "docs/adr/0073-canonicalize-keys-only-in-core.md": "397fd6cbe2c24a41e1cc82b66bd74f5237ddc0e5a6ee53e50b47765e954ff420",
-        "docs/adr/0075-remove-schema-structural-sharing.md": null,
-        "docs/adr/0076-stop-query-retries-after-retry-after-gives-up.md": null,
-        "docs/adr/0077-drain-a-mutation-from-its-start.md": null,
-        "docs/adr/0078-report-setup-mistakes-against-the-form-used.md": null,
-        "docs/adr/0079-return-the-client-stream-from-streaming-leaves.md": null,
         "e2e/conditional-query.spec.ts": "d8a12ead761d3cb0475bcfb421cd6a423b7ffdffd6a5da10c4b06c548076609e",
         "e2e/directory-pages.spec.ts": "18e433aca551b13eaca990ce65de54011de76b9a751f97a4a765fc9b4b9c904a",
         "e2e/example-application.ts": "3e02c8515c61c576feca663ea2374b8ce08d45e1bc6158f07c1db57fafbd8dfb",
@@ -284,13 +279,12 @@
         "scripts/measure-bundles.mts": "0a1ae67c4cd75f10fdeae6b9d889e541332066c34aed775689574d3b43c11743",
         "scripts/measure-construction.mts": "b5903aff4047c8b12e8d187c829408b7bd096cab8c989540794a9da1a183fe91",
         "scripts/measure-streams.mts": "7389c1ce7ee56d714432aacf399eedc4230b5807f61015aef587718736c9ebc8",
-        "scripts/measure-structural-sharing.mts": null,
         "scripts/measure-types.mts": "e6b49c2d27cd7e87f4bc85efb76b9eb7f57620094a0e6f25124bf20b1c847de2",
         "scripts/oxlint-no-comments.mts": "c422884d71a9063a260fd90e48fec9a6f1b68648657a4ecb7aef92e684b68e78",
         "scripts/performance/budgets.mts": "8a7f1dcc94e2a2c609112ce0f14155ee8108aca4f525c90e3bbee5af410507cf",
         "scripts/performance/common.mts": "cea3049153b4270ebeda543f3d5f6c0de3b73b63ec5e2243cc75a4e9ceb0e4f1",
-        "scripts/resolve-docs-release.mts": "d56815e82d4a668b9b37fc3df719bbedf9b7b02b8403d19660356a8d31230cc8",
-        "scripts/verify-docs-version.mts": "d194a9412a820810afb9477f8a2253d2f76c7274bb6e03fde6f2048c7b88f5ff",
+        "scripts/resolve-docs-release.mts": "1679adbcc6a754456991a4e8e1a36917847417e0943f5609a39c0654bc2a5abe",
+        "scripts/verify-docs-version.mts": "6a0823f8116cb25da2e0044f8149421f2ca80bbc3ed539d8eba1d3bb8cbad75a",
         "scripts/version-packages.mts": "d57691d14e410e882cbf39dba39e7fe1d00e8a36f51542da023b020156c21b45",
         "skills/effect-api-query/SKILL.md": "3ddecdaaec4d4c6c8a23f86db9ce74ec0c95cc9c47d290cee7e5dd1fbf66f684",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
@@ -410,7 +404,6 @@
         "tests/core/streamed-query-stale-time.test.ts": "e634299c1909035456528c76d9f9efa2f437076b175c87903e0ca29b900d4fea",
         "tests/core/to-stream.test.ts": "b78c81aacd4e5a205be48568f68a9ab23ff303e25ae6086e49ac4859b937e83b",
         "tests/fixtures/async.ts": "0f6e12dfc2b7bb98dbce06b3b45a4bb9f551152363d16179c04b37bc9a9198e9",
-        "tests/fixtures/decode-utf8.ts": null,
         "tests/fixtures/docs-websocket-use.ts": "1c0778c113eeaf4a451c14814533f4e00077287ba76befb535ccd05b39b0fc2c",
         "tests/fixtures/effect-rpc.ts": "cbf586259ec4b0f7fe66800f780b020735605012a982d39ef24e8c80d3dac7e9",
         "tests/fixtures/fake-clients.ts": "2df8a29d065a471983a1682d95c0f3d3d7660adb74929d29522201a41e057dd1",
@@ -476,7 +469,7 @@
         "tests/setup/arbitrary-seed.ts": "b2985c23e0468e9e2868dc87369fd202e315ee83ada74cfa81da4dde9e0d7177",
         "tests/setup/testing-library.ts": "8ba5dc6e65f71643182c4354a0d6b84ab41b0554a4d5686bcd89c0dab5fb4589",
         "tests/tooling/docs-examples.test.ts": "c4a7cfa05744e6320f511bf582b52b787f709671ad57e4b29e61fb1114499879",
-        "tests/tooling/docs-release.test.ts": "fd27c226ed1662f7865d28ed2871018019ae323fe81c557e58762496c7902221",
+        "tests/tooling/docs-release.test.ts": "417bb6e08286062b2ed2afad6e468797a459f8924bf4dbd9e8d10b2219143bb8",
         "tests/tooling/no-comments-rule.test.ts": "5e9e2acd431a4a53d049db30042a8ac8bc7a5cb5dce550afb8efc7e34a3235f7",
         "tests/tooling/no-internal-apis.test.ts": "a6beb07bffb5c607cc88bc547853cae7a22875217a3b6b5f8823f2981868c2d8",
         "tests/tooling/public-exports.test.ts": "c8b5ee4ab56114ae533c7c7ea16738848a8cf83eedcf63fdaefc605ce4a5bd67",
@@ -583,18 +576,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "476e112c219492949ed1e35040fdafbb1cbcf100",
-      "outcome": "updated",
-      "reason": "The skill and planning records name the version that ships these changes.",
+      "head": "c2fabdac8e4b1a69803dc55f8cea8d4f1639af3f",
+      "outcome": "no-change",
+      "reason": "The documentation deployment only rebuilds published releases now. Consumers see the same published site and the same version metadata, so the shipped guidance stays correct.",
       "evidence": [
-        "skills/effect-api-query/SKILL.md",
-        "_artifacts",
-        ".changeset",
-        "docs/adr"
+        "Reviewed scripts/resolve-docs-release.mts, scripts/verify-docs-version.mts, .github/workflows/deploy-docs.yml and ADR 0030 against the skill and the planning records; none of them mentions the removed docs-ref input."
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "353537e403c0af528a4f803d34fc5e6740c07b85c9a3e55b2977167a62211923",
+      "fingerprint": "13c07d641f134da020a2998410e2cb789310fc22fb9f3b92be5b3bdd02498a35",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -687,7 +677,7 @@
         "docs/adr/0027-opt-in-policy-composition-and-execution-interceptors.md": "52034f359039919673423d04a617c801e1ac2c6e1c4223d5ed9a34bded91ddb0",
         "docs/adr/0028-bind-partial-filters-to-explicit-projections.md": "b8d97c68626b8ad2fb78d35f6b95de5461ecd7d3d8e2cc8c5604eeac430624c3",
         "docs/adr/0029-reuse-immutable-contract-analysis.md": "18b3459e70c34f1d3671a96efccfb1e96d5da135f70fe59ff132422bd2dde418",
-        "docs/adr/0030-publish-documentation-from-released-revisions.md": "0088082ffe753ecc6e5cec31d8e9882fae42c323af10e011f76372852a524a1c",
+        "docs/adr/0030-publish-documentation-from-released-revisions.md": "1b822f22c297206e1bbd39e28340f264bff75da085002052e7e197ee082154b8",
         "docs/adr/0031-add-explicit-query-reuse-and-stream-controls.md": "984b9e0da315eb23a79f170d84f4725e54bfa521be8d03bad5f518ba7f1afece",
         "docs/adr/0032-configure-utility-trees-and-require-stream-retention.md": "5bb9212c44741de9331ed8ea87f78ed216eebc1e6e784fe8f4abada12b678384",
         "docs/adr/0033-bound-effect-support-to-a-patch-line.md": "d929be6fa533d3ae154e2be243c074ac189b11ab62498786b6bbc1ca69bfefa1",
@@ -728,11 +718,6 @@
         "docs/adr/0071-wait-for-query-finalizers-on-dispose.md": "cd7d6964a42a16832758988e0f08436a86023a53355bbe45b4d6d1e4cb77207e",
         "docs/adr/0072-run-a-stream-fetch-as-one-effect.md": "01b0500a4117026bd6e01c2660c78da1b09a25ea976fb6081b02b0963354e916",
         "docs/adr/0073-canonicalize-keys-only-in-core.md": "397fd6cbe2c24a41e1cc82b66bd74f5237ddc0e5a6ee53e50b47765e954ff420",
-        "docs/adr/0075-remove-schema-structural-sharing.md": null,
-        "docs/adr/0076-stop-query-retries-after-retry-after-gives-up.md": null,
-        "docs/adr/0077-drain-a-mutation-from-its-start.md": null,
-        "docs/adr/0078-report-setup-mistakes-against-the-form-used.md": null,
-        "docs/adr/0079-return-the-client-stream-from-streaming-leaves.md": null,
         "e2e/conditional-query.spec.ts": "d8a12ead761d3cb0475bcfb421cd6a423b7ffdffd6a5da10c4b06c548076609e",
         "e2e/directory-pages.spec.ts": "18e433aca551b13eaca990ce65de54011de76b9a751f97a4a765fc9b4b9c904a",
         "e2e/example-application.ts": "3e02c8515c61c576feca663ea2374b8ce08d45e1bc6158f07c1db57fafbd8dfb",
@@ -878,13 +863,12 @@
         "scripts/measure-bundles.mts": "0a1ae67c4cd75f10fdeae6b9d889e541332066c34aed775689574d3b43c11743",
         "scripts/measure-construction.mts": "b5903aff4047c8b12e8d187c829408b7bd096cab8c989540794a9da1a183fe91",
         "scripts/measure-streams.mts": "7389c1ce7ee56d714432aacf399eedc4230b5807f61015aef587718736c9ebc8",
-        "scripts/measure-structural-sharing.mts": null,
         "scripts/measure-types.mts": "e6b49c2d27cd7e87f4bc85efb76b9eb7f57620094a0e6f25124bf20b1c847de2",
         "scripts/oxlint-no-comments.mts": "c422884d71a9063a260fd90e48fec9a6f1b68648657a4ecb7aef92e684b68e78",
         "scripts/performance/budgets.mts": "8a7f1dcc94e2a2c609112ce0f14155ee8108aca4f525c90e3bbee5af410507cf",
         "scripts/performance/common.mts": "cea3049153b4270ebeda543f3d5f6c0de3b73b63ec5e2243cc75a4e9ceb0e4f1",
-        "scripts/resolve-docs-release.mts": "d56815e82d4a668b9b37fc3df719bbedf9b7b02b8403d19660356a8d31230cc8",
-        "scripts/verify-docs-version.mts": "d194a9412a820810afb9477f8a2253d2f76c7274bb6e03fde6f2048c7b88f5ff",
+        "scripts/resolve-docs-release.mts": "1679adbcc6a754456991a4e8e1a36917847417e0943f5609a39c0654bc2a5abe",
+        "scripts/verify-docs-version.mts": "6a0823f8116cb25da2e0044f8149421f2ca80bbc3ed539d8eba1d3bb8cbad75a",
         "scripts/version-packages.mts": "d57691d14e410e882cbf39dba39e7fe1d00e8a36f51542da023b020156c21b45",
         "skills/effect-api-query/SKILL.md": "3ddecdaaec4d4c6c8a23f86db9ce74ec0c95cc9c47d290cee7e5dd1fbf66f684",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
@@ -1004,7 +988,6 @@
         "tests/core/streamed-query-stale-time.test.ts": "e634299c1909035456528c76d9f9efa2f437076b175c87903e0ca29b900d4fea",
         "tests/core/to-stream.test.ts": "b78c81aacd4e5a205be48568f68a9ab23ff303e25ae6086e49ac4859b937e83b",
         "tests/fixtures/async.ts": "0f6e12dfc2b7bb98dbce06b3b45a4bb9f551152363d16179c04b37bc9a9198e9",
-        "tests/fixtures/decode-utf8.ts": null,
         "tests/fixtures/docs-websocket-use.ts": "1c0778c113eeaf4a451c14814533f4e00077287ba76befb535ccd05b39b0fc2c",
         "tests/fixtures/effect-rpc.ts": "cbf586259ec4b0f7fe66800f780b020735605012a982d39ef24e8c80d3dac7e9",
         "tests/fixtures/fake-clients.ts": "2df8a29d065a471983a1682d95c0f3d3d7660adb74929d29522201a41e057dd1",
@@ -1070,7 +1053,7 @@
         "tests/setup/arbitrary-seed.ts": "b2985c23e0468e9e2868dc87369fd202e315ee83ada74cfa81da4dde9e0d7177",
         "tests/setup/testing-library.ts": "8ba5dc6e65f71643182c4354a0d6b84ab41b0554a4d5686bcd89c0dab5fb4589",
         "tests/tooling/docs-examples.test.ts": "c4a7cfa05744e6320f511bf582b52b787f709671ad57e4b29e61fb1114499879",
-        "tests/tooling/docs-release.test.ts": "fd27c226ed1662f7865d28ed2871018019ae323fe81c557e58762496c7902221",
+        "tests/tooling/docs-release.test.ts": "417bb6e08286062b2ed2afad6e468797a459f8924bf4dbd9e8d10b2219143bb8",
         "tests/tooling/no-comments-rule.test.ts": "5e9e2acd431a4a53d049db30042a8ac8bc7a5cb5dce550afb8efc7e34a3235f7",
         "tests/tooling/no-internal-apis.test.ts": "a6beb07bffb5c607cc88bc547853cae7a22875217a3b6b5f8823f2981868c2d8",
         "tests/tooling/public-exports.test.ts": "c8b5ee4ab56114ae533c7c7ea16738848a8cf83eedcf63fdaefc605ce4a5bd67",
@@ -1177,14 +1160,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "476e112c219492949ed1e35040fdafbb1cbcf100",
-      "outcome": "updated",
-      "reason": "The skill and planning records name the version that ships these changes.",
+      "head": "c2fabdac8e4b1a69803dc55f8cea8d4f1639af3f",
+      "outcome": "no-change",
+      "reason": "The documentation deployment only rebuilds published releases now. Consumers see the same published site and the same version metadata, so the shipped guidance stays correct.",
       "evidence": [
-        "skills/effect-api-query/SKILL.md",
-        "_artifacts",
-        ".changeset",
-        "docs/adr"
+        "Reviewed scripts/resolve-docs-release.mts, scripts/verify-docs-version.mts, .github/workflows/deploy-docs.yml and ADR 0030 against the skill and the planning records; none of them mentions the removed docs-ref input."
       ]
     },
     "source:vite.config.ts": {
@@ -5274,17 +5254,15 @@
       ]
     },
     "source:.deepsec/data/effect-api-query/INFO.md": {
-      "fingerprint": "49ce7ffaf6df9b5f324bf7af21e1a3aea91de0b6e42982e1b07bc7adc3577319",
+      "fingerprint": "31f60c901ca8f46622edefb616852f6e16e904fe1bedb9b9f103da843294574a",
       "snapshot": {
-        ".deepsec/data/effect-api-query/INFO.md": "b444b25ef447eb5cfa671dbdfecccdb4e918055f4f5b53611f4cadc183f62ad1"
+        ".deepsec/data/effect-api-query/INFO.md": "a90db420ee080d3f16ff4d3f84074afdea3e161941e78740dd19dba499325337"
       },
-      "head": "9c8127955470004c48096cff3500f00b36185daf",
-      "outcome": "updated",
-      "reason": "The domain map names the example files that changed; the skill gives the same advice.",
+      "head": "c2fabdac8e4b1a69803dc55f8cea8d4f1639af3f",
+      "outcome": "no-change",
+      "reason": "The documentation deployment only rebuilds published releases now. Consumers see the same published site and the same version metadata, so the shipped guidance stays correct.",
       "evidence": [
-        "skills/effect-api-query/SKILL.md",
-        "_artifacts/domain_map.yaml",
-        "examples"
+        "Reviewed scripts/resolve-docs-release.mts, scripts/verify-docs-version.mts, .github/workflows/deploy-docs.yml and ADR 0030 against the skill and the planning records; none of them mentions the removed docs-ref input."
       ]
     },
     "source:.deepsec/data/effect-api-query/SETUP.md": {
