@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "d3165089bebcb47b0ac02c6a79af5d8ec0f2075c76f847d5bd49814327a523a0",
+      "fingerprint": "6373af46a9e85ec50d11af75f20fde75be0c3d631ee4e24dc6859a4b1b66b63e",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -26,7 +26,7 @@
         "apps/docs/src/content/docs/guides/cache-filters.md": "db71679485f380c2d9829858a20e58c23dca7dd97240456bb695730ca778be2d",
         "apps/docs/src/content/docs/guides/cache-management.md": null,
         "apps/docs/src/content/docs/guides/cancellation.md": "3b95bd45258aa0fae2b80678025411c6358f6522bc5bd2d9daac17ee7211b2cd",
-        "apps/docs/src/content/docs/guides/choose-stream-history.md": "f4cccb2adeff0765c2e0af8207339d10ef2b6b5d8499ecfc2ac00f9067a716d6",
+        "apps/docs/src/content/docs/guides/choose-stream-history.md": "0db75e062cc1a4117c31acb51e094e6fed84acb7508998a25eae1d04359f4d66",
         "apps/docs/src/content/docs/guides/conditional-queries.md": "c4a17a0908522537c669bbac8761e691eb825e2c43f4550edcc88337b82d2027",
         "apps/docs/src/content/docs/guides/custom-key-encoders.md": "1faa621e2d8b4dd3e507cace0c4328bfbbc1efa3add621a59c8ec5f2f3055856",
         "apps/docs/src/content/docs/guides/handle-failures.md": "7a5829c3fd77ef7e50b29fc4827d3fd39dd994bd3f6f7e3f83751c1c31de75fc",
@@ -608,13 +608,13 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "750d63959ac3a35c3c53aece1418ebc6ac780c67",
+      "head": "f3ef00ab19cf5358e03f683275327956bee4a133",
       "outcome": "no-change",
       "reason": "The stream reference already explains publicationBatchSize and its deadline; the guide only adds when batches save work.",
       "evidence": ["apps/docs/src/content/docs/guides/choose-stream-history.md"]
     },
     "planning:_artifacts": {
-      "fingerprint": "52d4d6a74ec1f6987d9693d60ebb166f8f47111153f422ad4dbea921b268ba0b",
+      "fingerprint": "b304425e088b06caae9d6c02187e07ff6d0bb8dac9fe02812c9ad90f2e61461c",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -640,7 +640,7 @@
         "apps/docs/src/content/docs/guides/cache-filters.md": "db71679485f380c2d9829858a20e58c23dca7dd97240456bb695730ca778be2d",
         "apps/docs/src/content/docs/guides/cache-management.md": null,
         "apps/docs/src/content/docs/guides/cancellation.md": "3b95bd45258aa0fae2b80678025411c6358f6522bc5bd2d9daac17ee7211b2cd",
-        "apps/docs/src/content/docs/guides/choose-stream-history.md": "f4cccb2adeff0765c2e0af8207339d10ef2b6b5d8499ecfc2ac00f9067a716d6",
+        "apps/docs/src/content/docs/guides/choose-stream-history.md": "0db75e062cc1a4117c31acb51e094e6fed84acb7508998a25eae1d04359f4d66",
         "apps/docs/src/content/docs/guides/conditional-queries.md": "c4a17a0908522537c669bbac8761e691eb825e2c43f4550edcc88337b82d2027",
         "apps/docs/src/content/docs/guides/custom-key-encoders.md": "1faa621e2d8b4dd3e507cace0c4328bfbbc1efa3add621a59c8ec5f2f3055856",
         "apps/docs/src/content/docs/guides/handle-failures.md": "7a5829c3fd77ef7e50b29fc4827d3fd39dd994bd3f6f7e3f83751c1c31de75fc",
@@ -1222,7 +1222,7 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "750d63959ac3a35c3c53aece1418ebc6ac780c67",
+      "head": "f3ef00ab19cf5358e03f683275327956bee4a133",
       "outcome": "no-change",
       "reason": "The task boundaries, sources, and failure modes of the planning records stay the same.",
       "evidence": ["apps/docs/src/content/docs/guides/choose-stream-history.md"]
