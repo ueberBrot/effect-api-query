@@ -1334,7 +1334,7 @@ utils.health.ping.queryOptions({ input: undefined });
 // @ts-expect-error payloadless queries do not accept the skip sentinel
 utils.health.ping.queryOptions(skipToken);
 // @ts-expect-error key builders never accept the skip sentinel
-utils.users.get.queryKey(skipToken);
+utils.users.get.queryKey({ input: skipToken });
 // @ts-expect-error mutation builders never accept the skip sentinel
 utils.users.get.mutationOptions(skipToken);
 utils.users.get.queryOptions({
@@ -1609,11 +1609,11 @@ utils.events.audit.watch.streamedOptions(skipToken);
 // @ts-expect-error skipping does not widen the supported builder inputs
 utils.events.audit.watch.liveOptions(skipToken);
 // @ts-expect-error skipping does not widen the supported builder inputs
-utils.users.get.infiniteKey(skipToken);
+utils.users.get.infiniteKey({ input: skipToken });
 // @ts-expect-error skipping does not widen the supported builder inputs
-utils.events.watch.streamedKey(skipToken, { maxChunks: "unbounded" });
+utils.events.watch.streamedKey({ input: skipToken, maxChunks: "unbounded" });
 // @ts-expect-error skipping does not widen the supported builder inputs
-utils.events.watch.liveKey(skipToken);
+utils.events.watch.liveKey({ input: skipToken });
 // @ts-expect-error skipping does not widen the supported builder inputs
 utils.events.watch.liveOptions({ input: skipToken, refetchMode: "append" });
 // @ts-expect-error skipping does not widen the supported builder inputs

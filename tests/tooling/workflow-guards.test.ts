@@ -25,6 +25,11 @@ const script = path.resolve(
   "../../scripts/check-workflow.mts"
 );
 
+const stopHook = path.resolve(
+  import.meta.dirname,
+  "../../.agents/hooks/check-changes.sh"
+);
+
 const destination = "owner/repo";
 const topic = "feature/topic";
 
@@ -119,6 +124,13 @@ const check = (
     },
   });
 
+const runStopHook = (cwd: string) =>
+  spawnSync("sh", [stopHook], {
+    cwd,
+    input: "{}",
+    env: fixtureCommandEnvironment(cwd),
+  }).status;
+
 const push = (
   cwd: string,
   base: string,
@@ -201,6 +213,70 @@ describe("repository workflow guards", () => {
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("PLAN.md");
       expect(existsSync(path.join(cwd, ".git/checks"))).toBe(false);
+    });
+  });
+
+  it.each([
+    { step: "check", content: "clean" },
+    { step: "fix", content: "unformatted" },
+  ])(
+    "checks an edit made during the $step of the previous turn",
+    ({ content }) => {
+      withRepository((cwd) => {
+        write(cwd, "app.ts", content);
+        write(
+          cwd,
+          ".git/bin/vp",
+          `#!/bin/sh
+case "$(cat app.ts) $*" in
+  "broken "* | "unformatted run check") exit 1 ;;
+esac
+printf broken > app.ts
+`
+        );
+
+        expect([runStopHook(cwd), runStopHook(cwd)]).toStrictEqual([0, 2]);
+      });
+    }
+  );
+
+  it("checks again when a file changed before the check read it", () => {
+    withRepository((cwd) => {
+      write(cwd, "app.ts", "broken");
+      write(
+        cwd,
+        ".git/bin/vp",
+        "#!/bin/sh\n[ -e .git/seen ] && exit 1\ntouch .git/seen\nprintf clean > app.ts\n"
+      );
+
+      expect(runStopHook(cwd)).toBe(0);
+      write(cwd, "app.ts", "broken");
+      expect(runStopHook(cwd)).toBe(2);
+    });
+  });
+
+  it("checks although another hook holds a lock on its index", () => {
+    withRepository((cwd) => {
+      write(cwd, "app.ts", "clean");
+      write(cwd, ".git/bin/vp", '#!/bin/sh\n[ "$(cat app.ts)" = clean ]\n');
+      write(cwd, ".git/check-changes-index.lock");
+
+      expect(runStopHook(cwd)).toBe(0);
+      write(cwd, "app.ts", "broken");
+      expect(runStopHook(cwd)).toBe(2);
+    });
+  });
+
+  it("checks every turn when Git cannot read a file", () => {
+    withRepository((cwd) => {
+      write(cwd, "app.ts", "clean");
+      write(cwd, "unreadable.txt");
+      chmodSync(path.join(cwd, "unreadable.txt"), 0o000);
+      write(cwd, ".git/bin/vp", '#!/bin/sh\n[ "$(cat app.ts)" = clean ]\n');
+
+      expect(runStopHook(cwd)).toBe(0);
+      write(cwd, "app.ts", "broken");
+      expect(runStopHook(cwd)).toBe(2);
     });
   });
 

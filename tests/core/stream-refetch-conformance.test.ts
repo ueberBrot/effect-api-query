@@ -44,11 +44,36 @@ const recordFetches = Effect.fnUntraced(function* recordFetches(
   const taken = yield* Queue.unbounded<"emit" | "end">();
   let fetch = -1;
   let seeding = false;
+  let hasSettled = false;
   let cancelDelay: number | undefined;
+
+  let cancelled: Parameters<typeof trace.step> | undefined;
+
+  const recordCancellation = () => {
+    if (cancelled !== undefined) {
+      trace.step(...cancelled);
+      cancelled = undefined;
+    }
+  };
+
+  const record = (...step: Parameters<typeof trace.step>) => {
+    const [action] = step;
+
+    if (action === "settle") {
+      cancelled = undefined;
+    } else {
+      recordCancellation();
+    }
+
+    trace.step(...step);
+  };
 
   const cancel = () => {
     void queryClient.cancelQueries();
-    trace.step("cancel", [fetch], observe());
+
+    if (!hasSettled) {
+      cancelled = ["cancel", [fetch], observe()];
+    }
   };
 
   const { history } = createRpcQueryUtils(historyRpc, {
@@ -60,7 +85,7 @@ const recordFetches = Effect.fnUntraced(function* recordFetches(
         Effect.succeed(
           Effect.gen(function* pullNextStep() {
             const step = yield* Queue.take(steps);
-            trace.step(step, [current]);
+            record(step, [current]);
 
             if (cancelDelay !== undefined) {
               void afterMicrotasks(cancelDelay, cancel);
@@ -99,7 +124,8 @@ const recordFetches = Effect.fnUntraced(function* recordFetches(
 
   queryClient.getQueryCache().subscribe((event) => {
     if (event.type === "updated" && event.action.type === "success") {
-      trace.step(
+      hasSettled ||= event.action.manual !== true;
+      record(
         event.action.manual === true ? nameWrite() : "settle",
         [fetch],
         observe()
@@ -114,9 +140,10 @@ const recordFetches = Effect.fnUntraced(function* recordFetches(
     start: Effect.gen(function* startFetch() {
       source = yield* Queue.unbounded<"emit" | "end">();
       fetch += 1;
+      hasSettled = false;
       const current = fetch;
       const query = captureFailure(queryClient.query(options));
-      trace.step("start", [current], observe());
+      record("start", [current], observe());
       void query.then(() => Queue.offerUnsafe(settled, current));
     }),
     send,
@@ -126,22 +153,24 @@ const recordFetches = Effect.fnUntraced(function* recordFetches(
       queryClient.setQueryData(options.queryKey, [3]);
       seeding = false;
     }),
-    cancelInFlight: (delay: number) =>
+    cancelInFlight: (delay: number, step: "emit" | "end" = "emit") =>
       Effect.suspend(() => {
         cancelDelay = delay;
 
-        return send("emit");
+        return send(step);
       }).pipe(Effect.andThen(Queue.take(settled))),
-    check: Effect.promise(
-      async () => await checkTrace("stream_refetch", mode, trace)
-    ),
+    check: Effect.promise(async () => {
+      recordCancellation();
+
+      return await checkTrace("stream_refetch", mode, trace);
+    }),
   };
 });
 
 const modes = ["reset", "append", "replace"] as const;
 
 describe.each(modes)("refetchMode %s", (mode) => {
-  describe.each([0, 1, 2, 3])(
+  describe.each([0, 1, 2, 3, 4])(
     "a value %i microtasks before the cancellation",
     (delay) => {
       it.effect("is ignored as the spec allows", () =>
@@ -167,6 +196,27 @@ describe.each(modes)("refetchMode %s", (mode) => {
     }
   );
 });
+
+describe.each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])(
+  "a replacement cancelled %i microtasks after its stream ends",
+  (delay) => {
+    it.effect("is written or dropped as the spec allows", () =>
+      Effect.gen(function* recordLateCancellation() {
+        const query = yield* recordFetches("replace");
+        yield* query.start;
+        yield* query.send("emit");
+        yield* query.send("end");
+        yield* query.settled;
+        yield* query.start;
+        yield* query.send("emit");
+        yield* query.cancelInFlight(delay, "end");
+        const outcome = yield* query.check;
+
+        expect(outcome).toStrictEqual({ kind: "matches" });
+      })
+    );
+  }
+);
 
 describe.each([
   { name: "the first value", steps: ["emit", "end"] as const },
