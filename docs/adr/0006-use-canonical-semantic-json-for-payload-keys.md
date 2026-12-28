@@ -1,6 +1,6 @@
 # Use canonical semantic JSON for payload keys
 
-Status: Accepted. Implementation ownership clarified by [ADR 0021](0021-share-utility-construction-through-private-modules.md). Extended by [ADR 0022](0022-add-buffered-http-utilities-with-separate-key-roots.md).
+Status: Accepted. Implementation ownership clarified by [ADR 0021](0021-share-utility-construction-through-private-modules.md). Extended by [ADR 0022](0022-add-buffered-http-utilities-with-separate-key-roots.md). Clarified by [ADR 0073](0073-canonicalize-keys-only-in-core.md).
 
 ## Context
 

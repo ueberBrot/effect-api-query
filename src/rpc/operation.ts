@@ -6,15 +6,14 @@ import * as RpcSchema from "effect/rpc/RpcSchema";
 import * as SchemaAST from "effect/SchemaAST";
 import * as Stream from "effect/Stream";
 
-import { canonicalizeOmittingUndefined } from "../core/canonical-key";
 import { isObjectPrototypeMethod } from "../core/client-source";
 import type { ClientSource } from "../core/client-source";
 import { isCallback } from "../core/configure";
 import type { RuntimeOptions } from "../core/configure";
 import type {
+  InputCodec,
   OperationDescription,
   OperationErrors,
-  OperationInput,
   TreeErrors,
 } from "../core/operation";
 import { createSchemaKeyEncoding } from "../core/schema-key";
@@ -37,19 +36,14 @@ type RpcInvoker<Result> = (
   options: unknown
 ) => Result;
 
-const rpcInputs = new WeakMap<RpcRequest, OperationInput>();
+const rpcInputs = new WeakMap<RpcRequest, InputCodec>();
 
-const compileRpcInput = (definition: RpcRequest): OperationInput => {
-  const { payloadSchema, _tag: rpcTag } = definition;
-
-  if (SchemaAST.isVoid(payloadSchema.ast)) {
-    return { _tag: "Inputless" };
-  }
-
-  const keyEncoding = createSchemaKeyEncoding(payloadSchema);
-
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  const construct = (input: unknown) => {
+const compileRpcInput = ({
+  payloadSchema,
+  _tag: rpcTag,
+}: RpcRequest): InputCodec => ({
+  ...createSchemaKeyEncoding(payloadSchema),
+  construct: (input) => {
     try {
       return payloadSchema.make(input);
     } catch (error) {
@@ -60,65 +54,34 @@ const compileRpcInput = (definition: RpcRequest): OperationInput => {
         error
       );
     }
-  };
-
-  const invalidKey = (cause: unknown) =>
-    new EffectRpcQueryKeyError(
-      "InvalidKeyValue",
-      rpcTag,
-      `The key payload for RPC ${rpcTag} is not JSON-safe`,
-      cause
-    );
-
-  return {
-    _tag: "Input",
-    requiresEncoder: keyEncoding.requiresEncoder,
-    cacheable: keyEncoding.cacheable,
-    pageInput: construct,
-    invalidKey,
-    prepare: (input, encoder) => {
-      const normalized = construct(input);
-      let encoded: unknown;
-
-      try {
-        encoded = encoder
-          ? encoder(normalized)
-          : keyEncoding.encode(normalized);
-      } catch (error) {
-        throw new EffectRpcQueryKeyError(
-          encoder ? "KeyEncoderFailed" : "PayloadEncodingFailed",
+  },
+  failure: (step, cause) =>
+    step === "InvalidKeyValue"
+      ? new EffectRpcQueryKeyError(
+          step,
+          rpcTag,
+          `The key payload for RPC ${rpcTag} is not JSON-safe`,
+          cause
+        )
+      : new EffectRpcQueryKeyError(
+          step === "EncodingFailed" ? "PayloadEncodingFailed" : step,
           rpcTag,
           `Could not encode the key payload for RPC ${rpcTag}`,
-          error
-        );
-      }
+          cause
+        ),
+});
 
-      if (encoder) {
-        return { input: normalized, keyValue: encoded };
-      }
+const createRpcInput = (definition: RpcRequest): InputCodec | undefined => {
+  const cached = rpcInputs.get(definition);
 
-      try {
-        return {
-          input: normalized,
-          keyValue: canonicalizeOmittingUndefined(encoded),
-          canonical: true,
-        };
-      } catch (error) {
-        throw invalidKey(error);
-      }
-    },
-  };
-};
+  if (cached !== undefined || SchemaAST.isVoid(definition.payloadSchema.ast)) {
+    return cached;
+  }
 
-const createRpcInput = (definition: RpcRequest): OperationInput => {
-  let input = rpcInputs.get(definition);
+  const input = compileRpcInput(definition);
 
-  if (input === undefined) {
-    input = compileRpcInput(definition);
-
-    if (input._tag === "Inputless" || input.cacheable) {
-      rpcInputs.set(definition, input);
-    }
+  if (input.cacheable) {
+    rpcInputs.set(definition, input);
   }
 
   return input;

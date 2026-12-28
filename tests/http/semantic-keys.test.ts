@@ -36,6 +36,24 @@ const expectMissingEncoder = (build: () => void) => {
   expect(build).toThrow(expect.objectContaining({ code: "MissingKeyEncoder" }));
 };
 
+const buildSecretRead = (part: string, schema: Schema.Top) => {
+  const contract = HttpApi.make("secrets")
+    .annotate(HttpApi.RedactedNames, {
+      params: ["token"],
+      query: ["token"],
+      headers: ["token"],
+    })
+    .add(
+      HttpApiGroup.make("requests").add(
+        HttpApiEndpoint.get("read", "/read", { [part]: schema })
+      )
+    );
+
+  return createHttpApiQueryUtils(contract, {
+    client: Effect.runSync(makeUnusedHttpClient(contract)),
+  }).requests.read;
+};
+
 const SavePayload = Schema.NullOr(
   Schema.Struct({
     nested: Schema.Struct({
@@ -519,7 +537,11 @@ describe("HTTP semantic keys", () => {
     const reorderedKey = http.requests.read.queryKey({
       input: {
         headers: {
-          "X-Meta": { second: { b: "2", a: "1" }, first: "ok" },
+          "X-Meta": {
+            second: { b: "2", a: "1" },
+            first: "ok",
+            skipped: undefined,
+          },
           "x-meta": { first: "ok", second: { a: "1", b: "2" } },
         },
       },
@@ -549,7 +571,7 @@ describe("HTTP semantic keys", () => {
           },
         },
       })
-    ).toThrow(expect.objectContaining({ code: "InvalidKeyValue" }));
+    ).toThrow(expect.objectContaining({ code: "RequestEncodingFailed" }));
 
     const sparse: string[] = [];
     sparse[1] = "a";
@@ -1230,6 +1252,91 @@ describe("HTTP semantic keys", () => {
     }
   });
 
+  it("keeps declared secret names of every request part out of default keys", () => {
+    interface Tree {
+      readonly child?: Tree;
+    }
+
+    const recursive = Schema.Struct({
+      child: Schema.suspend((): Schema.Codec<Tree> => recursive),
+    });
+
+    const renamed = Schema.Struct({ id: Schema.String }).pipe(
+      Schema.encodeKeys({ id: "token" })
+    );
+
+    for (const part of ["params", "query", "headers", "payload"]) {
+      for (const schema of [Schema.Struct({ token: Schema.String }), renamed]) {
+        expectMissingEncoder(() => {
+          buildSecretRead(part, schema);
+        });
+      }
+
+      const read = buildSecretRead(part, Schema.Struct({ id: Schema.String }));
+      const input = { [part]: { id: "1", token: "private" } };
+      // @ts-expect-error The computed request part erases the endpoint input type.
+      expect(read.queryKey({ input }).at(-1)).toStrictEqual({
+        [part]: { id: "1" },
+      });
+    }
+
+    for (const schema of [
+      recursive,
+      Schema.Struct({}),
+      Schema.Struct({ nested: Schema.Struct({}) }),
+      Schema.StructWithRest(Schema.Struct({ id: Schema.String }), [
+        Schema.Record(Schema.String, Schema.String),
+      ]),
+      Schema.Union([
+        Schema.Struct({ id: Schema.String }),
+        Schema.Struct({ token: Schema.String }),
+      ]),
+      Schema.Struct({ nested: Schema.Unknown }),
+      Schema.Struct({ nested: Schema.Any }),
+      Schema.Struct({ nested: Schema.ObjectKeyword }),
+      Schema.suspend(() => Schema.Struct({ token: Schema.String })),
+    ]) {
+      expectMissingEncoder(() => {
+        buildSecretRead("query", schema);
+      });
+    }
+
+    const lazy = Schema.suspend(() => Schema.Struct({ by: Schema.String }));
+
+    expect(() =>
+      buildSecretRead("query", Schema.Struct({ first: lazy, second: lazy }))
+    ).not.toThrow();
+
+    const bodyContract = HttpApi.make("secret-body")
+      .annotate(HttpApi.RedactedNames, { query: ["token"] })
+      .add(
+        HttpApiGroup.make("requests").add(
+          HttpApiEndpoint.post("save", "/save", {
+            payload: Schema.Struct({ token: Schema.String }),
+          })
+        )
+      );
+
+    expect(() =>
+      createHttpApiQueryUtils(bodyContract, {
+        client: Effect.runSync(makeUnusedHttpClient(bodyContract)),
+      })
+    ).not.toThrow();
+
+    expectMissingEncoder(() => {
+      buildSecretRead("headers", Schema.Struct({}));
+    });
+
+    const read = buildSecretRead(
+      "params",
+      Schema.Struct({ Token: Schema.String })
+    );
+
+    const input = { params: { Token: "public" } };
+    // @ts-expect-error The computed request part erases the endpoint input type.
+    expect(read.queryKey({ input }).at(-1)).toStrictEqual(input);
+  });
+
   it("rejects case-sensitive header regexes, tuple-array queries, USVString-normalized names, encoded keys, addHttpApi, and streaming endpoints", () => {
     const caseSensitiveHeader = HttpApi.make("case-sensitive-header")
       .annotate(HttpApi.RedactedNames, { headers: [/^x-token$/u] })
@@ -1688,7 +1795,7 @@ describe("HTTP semantic keys", () => {
         .at(-1),
       classHeaders: regressionUtils.classHeaders
         .queryKey({
-          input: { headers: makeHeaderBag("public") },
+          input: { headers: makeHeaderBag("public", undefined, true) },
         })
         .at(-1),
       optionalNone: regressionUtils.optionalQuery
@@ -1713,11 +1820,5 @@ describe("HTTP semantic keys", () => {
         input: { query: Option.some({ page: 2 }) },
       }),
     });
-
-    expect(() =>
-      regressionUtils.classHeaders.queryKey({
-        input: { headers: makeHeaderBag("public", undefined, true) },
-      })
-    ).toThrow(expect.objectContaining({ code: "InvalidKeyValue" }));
   });
 });

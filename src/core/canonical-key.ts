@@ -111,12 +111,10 @@ export const canonicalizeArray = (
 /** Copies strict JSON into the immutable representation used by keys and filters. */
 export const canonicalize = (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  value: unknown,
-  seen?: WeakSet<object>
-): JsonValue => canonicalizeValue(value, false, seen);
+  value: unknown
+): JsonValue => canonicalizeValue(value, false);
 
 export const canonicalizeOmittingUndefined = (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters
-  value: unknown,
-  seen?: WeakSet<object>
-): JsonValue => canonicalizeValue(value, true, seen);
+  value: unknown
+): JsonValue => canonicalizeValue(value, true);
