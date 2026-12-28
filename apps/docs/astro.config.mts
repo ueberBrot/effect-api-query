@@ -12,6 +12,12 @@ const packageUrl = `https://www.npmjs.com/package/${packageManifest.name}/v/${pa
 
 export default defineConfig({
   base: docsBase,
+  redirects: {
+    "/concepts/http-utility-tree": `${docsBase}/reference/http-factory/`,
+    "/concepts/queries-and-mutations": `${docsBase}/getting-started/feature-support/`,
+    "/concepts/rpc-utility-tree": `${docsBase}/reference/factory/`,
+    "/guides/loader-descriptors": `${docsBase}/guides/tanstack-start/`,
+  },
   integrations: [
     starlight({
       description:
@@ -44,10 +50,7 @@ export default defineConfig({
         {
           label: "Get started",
           items: [
-            {
-              label: "Installation",
-              slug: "getting-started/installation",
-            },
+            "getting-started/installation",
             {
               label: "HTTP quick start",
               slug: "getting-started/http-quick-start",
@@ -65,10 +68,6 @@ export default defineConfig({
         {
           label: "HTTP API",
           items: [
-            {
-              label: "Contract and Utility Tree",
-              slug: "concepts/http-utility-tree",
-            },
             {
               label: "Requests and Uploads",
               slug: "guides/http-queries-and-mutations",
@@ -91,10 +90,6 @@ export default defineConfig({
           label: "RPC",
           items: [
             {
-              label: "Contract and Utility Tree",
-              slug: "concepts/rpc-utility-tree",
-            },
-            {
               label: "Factory",
               slug: "reference/factory",
             },
@@ -107,76 +102,31 @@ export default defineConfig({
         {
           label: "Library",
           items: [
-            {
-              label: "Contracts and Inputs",
-              items: [
-                {
-                  label: "Generated Utility Model",
-                  slug: "concepts/queries-and-mutations",
-                },
-                {
-                  label: "Inputs and Query Data",
-                  slug: "concepts/data-normalization",
-                },
-              ],
-            },
+            "concepts/data-normalization",
             {
               label: "Options and Cache Views",
               items: [
-                {
-                  label: "Queries",
-                  slug: "guides/queries",
-                },
-                {
-                  label: "Mutations",
-                  slug: "guides/mutations",
-                },
-                {
-                  label: "Pagination",
-                  slug: "guides/pagination",
-                },
-                {
-                  label: "Conditional Queries",
-                  slug: "guides/conditional-queries",
-                },
-                {
-                  label: "Streaming",
-                  slug: "guides/streaming",
-                },
+                "guides/queries",
+                "guides/mutations",
+                "guides/pagination",
+                "guides/conditional-queries",
+                "guides/streaming",
                 {
                   label: "Stream History",
                   slug: "guides/choose-stream-history",
                 },
-                {
-                  label: "Reconnect Streams",
-                  slug: "guides/reconnect-streams",
-                },
+                "guides/reconnect-streams",
               ],
               collapsed: true,
             },
             {
               label: "Cache and Policies",
               items: [
-                {
-                  label: "Semantic Keys",
-                  slug: "concepts/semantic-keys",
-                },
-                {
-                  label: "Cache Keys and Filters",
-                  slug: "guides/cache-filters",
-                },
-                {
-                  label: "Defaults and Policies",
-                  slug: "guides/query-defaults",
-                },
-                {
-                  label: "Share Decoded Values",
-                  slug: "guides/share-decoded-values",
-                },
-                {
-                  label: "Custom Key Encoders",
-                  slug: "guides/custom-key-encoders",
-                },
+                "concepts/semantic-keys",
+                "guides/cache-filters",
+                "guides/query-defaults",
+                "guides/share-decoded-values",
+                "guides/custom-key-encoders",
                 {
                   label: "Optimistic Updates",
                   slug: "guides/optimistic-writes",
@@ -193,36 +143,18 @@ export default defineConfig({
                   label: "Refresh from Events",
                   slug: "guides/refresh-from-events",
                 },
-                {
-                  label: "Switch Cache Owners",
-                  slug: "guides/switch-cache-owners",
-                },
+                "guides/switch-cache-owners",
               ],
               collapsed: true,
             },
             {
               label: "Execution and Lifetime",
               items: [
-                {
-                  label: "Client Lifecycle",
-                  slug: "concepts/client-lifecycle",
-                },
-                {
-                  label: "Handle Failures",
-                  slug: "guides/handle-failures",
-                },
-                {
-                  label: "Retry Queries",
-                  slug: "guides/retry-queries",
-                },
-                {
-                  label: "Cancellation",
-                  slug: "guides/cancellation",
-                },
-                {
-                  label: "Test Queries",
-                  slug: "guides/test-queries",
-                },
+                "concepts/client-lifecycle",
+                "guides/handle-failures",
+                "guides/retry-queries",
+                "guides/cancellation",
+                "guides/test-queries",
               ],
               collapsed: true,
             },
@@ -242,31 +174,16 @@ export default defineConfig({
                   label: "Client Setup and Hooks",
                   slug: "guides/react-query",
                 },
-                {
-                  label: "Suspense and Error Recovery",
-                  slug: "guides/suspense-and-recovery",
-                },
+                "guides/suspense-and-recovery",
               ],
             },
             {
               label: "Reactive Frameworks",
               items: [
-                {
-                  label: "Vue Query",
-                  slug: "guides/vue-query",
-                },
-                {
-                  label: "Solid Query",
-                  slug: "guides/solid-query",
-                },
-                {
-                  label: "Svelte Query",
-                  slug: "guides/svelte-query",
-                },
-                {
-                  label: "Angular Query",
-                  slug: "guides/angular-query",
-                },
+                "guides/vue-query",
+                "guides/solid-query",
+                "guides/svelte-query",
+                "guides/angular-query",
               ],
               collapsed: true,
             },
@@ -277,22 +194,13 @@ export default defineConfig({
                   label: "Router and Start",
                   slug: "guides/tanstack-start",
                 },
-                {
-                  label: "Next.js App Router",
-                  slug: "guides/nextjs",
-                },
+                "guides/nextjs",
                 {
                   label: "Hydrate Query Data",
                   slug: "guides/hydrate-unary-data",
                 },
-                {
-                  label: "Hydrate Query Views",
-                  slug: "guides/hydrate-query-views",
-                },
-                {
-                  label: "Stream Snapshots",
-                  slug: "guides/stream-snapshots",
-                },
+                "guides/hydrate-query-views",
+                "guides/stream-snapshots",
               ],
               collapsed: true,
             },
@@ -319,40 +227,19 @@ export default defineConfig({
               label: "Run the Applications",
               slug: "examples",
             },
-            {
-              label: "HTTP Workflows",
-              slug: "examples/http-workflows",
-            },
-            {
-              label: "Cancellable Commands",
-              slug: "examples/cancellable-commands",
-            },
+            "examples/http-workflows",
+            "examples/cancellable-commands",
           ],
           collapsed: true,
         },
         {
           label: "API Reference",
           items: [
-            {
-              label: "Type Inference",
-              slug: "reference/type-inference",
-            },
-            {
-              label: "Errors",
-              slug: "reference/errors",
-            },
-            {
-              label: "Public Exports",
-              slug: "reference/public-exports",
-            },
-            {
-              label: "Compatibility and Limits",
-              slug: "reference/compatibility-and-limits",
-            },
-            {
-              label: "Performance and Bundling",
-              slug: "reference/performance",
-            },
+            "reference/type-inference",
+            "reference/errors",
+            "reference/public-exports",
+            "reference/compatibility-and-limits",
+            "reference/performance",
           ],
           collapsed: true,
         },

@@ -7,6 +7,8 @@ description: Create an RPC utility tree from an RPC group and a Layer or a ready
 
 Pass an Effect RPC group to build a frozen utility tree for unary and streaming RPCs. Pass the whole group that the server serves at one endpoint. Merge domain groups with `RpcGroup.merge` first. The tree builds each leaf on first access.
 
+Dots in a tag become nested properties: `users.get` becomes `rpc.users.get`. Other characters stay as written, so `projects.by-id.find` becomes `rpc.projects["by-id"].find`. Choose tags that leave room for method names such as `key` and `queryOptions`.
+
 The factory takes one of two option shapes. With `layer`, the tree builds and owns its client. With `client`, your app owns the client.
 
 ### Layer options

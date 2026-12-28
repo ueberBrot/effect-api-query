@@ -48,7 +48,7 @@ Create the registry from the same contract and with the same `keyPrefix` as the 
 
 `dehydrateQueries` keeps only successful, settled queries that the registry recognizes. It leaves out mutations, failed queries, queries that are still fetching, and queries from other trees. `hydrateQueries` decodes every entry first and then hydrates the cache in one step. If one entry fails to decode, the Promise rejects and the cache stays unchanged.
 
-The two Promise helpers work only when the codecs need no services. If a codec needs services, see [finish effectful preparation](#finish-effectful-preparation-before-publishing-or-hydrating).
+The two Promise helpers work only when the codecs need no services. If a codec needs services, see [prepare a snapshot with services](/effect-api-query/guides/hydrate-query-views/#prepare-a-snapshot-with-services).
 
 To combine RPC and HTTP registries in one snapshot, or to transfer untyped JSON fields, see [derive a registry from the contract](/effect-api-query/guides/hydrate-query-views/#derive-a-registry-from-the-contract).
 
@@ -73,41 +73,6 @@ A DTO needs no codec, so the native `dehydrate` and `hydrate` functions of TanSt
 Prefetch with `queryClient.query(dtoRpcOptions(rpcClient))` or its HTTP equivalent. Send `snapshotDto(queryClient)` through your framework. Call `hydrateDto` on the browser cache before its first query. The example keeps data fresh for 60 seconds to prevent an immediate duplicate read. Refetches keep the same DTO shape.
 
 If your domain uses classes, convert them to DTOs in the operation or ready-client adapter. A hook's `select` changes its return value while the cache keeps the full response.
-
-## Use native serialization callbacks
-
-TanStack Query can also run a codec through its own `serializeData` and `deserializeData` options. Pair `serializeData: Schema.encodeUnknownSync(Profile)` on the server with `defaultOptions: { deserializeData: Schema.decodeUnknownSync(Profile) }` in the browser. The [rich-value example](https://github.com/ueberBrot/effect-api-query/blob/main/tests/types/docs-hydration-rich.ts) has `snapshotProfile` and `hydrateProfile`. It selects queries with `meta.snapshot === "profile"`.
-
-For a codec bound to one leaf, import `queryViewCodec` and `hydrationCallbacks` from `@ueberbrot/effect-api-query/advanced`. `queryViewCodec(leaf, "query", Profile)` binds the codec. `hydrationCallbacks(codec)` returns the native callbacks for a service-free codec. Filter for matching successful queries yourself.
-
-Native callbacks must finish synchronously without required services. They decode one entry at a time, so a failure can leave earlier entries in the cache. Handle a thrown codec error in your rendering or hydration code.
-
-## Finish effectful preparation before publishing or hydrating
-
-If a codec needs services, `dehydrateQueries` and `hydrateQueries` cannot provide them. Prepare the whole snapshot in Effect with your runtime, then call the synchronous TanStack APIs. The example adds an app service that runs before Profile encoding and decoding.
-
-Use `PreparedProfile` and its services from the [asynchronous example](https://github.com/ueberBrot/effect-api-query/blob/main/tests/types/docs-hydration-async.ts). Its hydration function decodes all entries before changing the cache.
-
-```ts
-const prepareProfileHydration = Effect.fnUntraced(function* (
-  queryClient: QueryClient,
-  json: string
-) {
-  const snapshot: DehydratedState = JSON.parse(json);
-  const queries = yield* Effect.forEach(snapshot.queries, (query) =>
-    Schema.decodeUnknownEffect(PreparedProfile)(query.state.data).pipe(
-      Effect.map((data) => ({ ...query, state: { ...query.state, data } }))
-    )
-  );
-  yield* Effect.sync(() => hydrate(queryClient, { ...snapshot, queries }));
-});
-```
-
-Provide `HydrationPreparation` through the app Context or ManagedRuntime. Await `prepareProfileSnapshot` before sending JSON. Await `prepareProfileHydration` before the browser reads the cache. A decoding failure leaves the destination cache untouched.
-
-Keep the preparation runtime alive until the Effect completes, then dispose of it with your other resources.
-
-Both caches keep decoded `Profile` values. Only the snapshot contains encoded data. Schema validates each profile. Use the matching app encoder for the snapshot and make sure query keys and metadata also survive JSON transport.
 
 ## Omit failed queries by default
 

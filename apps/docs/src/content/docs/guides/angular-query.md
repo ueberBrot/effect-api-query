@@ -3,33 +3,11 @@ title: Angular Query
 description: Create the utilities once and rebuild generated options from Angular signals.
 ---
 
-Build options in the accessor passed to `injectQuery`. When a signal changes, Angular can rebuild the key and function. This works for both factories.
+Build options in the accessor passed to `injectQuery`. When a signal changes, Angular can rebuild the key and function. This works for both factories. First, [create the utilities once](/effect-api-query/integrations/#create-the-utilities-once) in `api.ts`.
 
 See [compatibility](/effect-api-query/reference/compatibility-and-limits/#requirements-and-tested-integrations) for Angular requirements and tested versions. See [cache and client lifetime](/effect-api-query/integrations/#own-the-cache-and-client-lifetime) for cleanup. Use the same Angular release for core, common, compiler, and platform-browser. Handle server rendering and hydration in the app.
 
 Keep [captured input](/effect-api-query/concepts/data-normalization/#keep-captured-inputs-unchanged) unchanged while the options can run.
-
-## Create the utilities once
-
-Create `rpc` once, in its own module such as `api.ts`. Pass a Layer that provides the RPC protocol. The first query builds the Effect client from this Layer. The client stays open while the app runs, so you need no cleanup code.
-
-```ts
-import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
-import { Layer } from "effect";
-import { FetchHttpClient, HttpClient } from "effect/http";
-import { RpcClient, RpcSerialization } from "effect/rpc";
-
-import { AppRpcs } from "./contract.ts";
-
-const protocol = RpcClient.layerProtocolHttp({ url: "/rpc" }).pipe(
-  Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk),
-  Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer])
-);
-
-export const rpc = createRpcQueryUtils(AppRpcs, { layer: protocol });
-```
-
-For an HTTP API, call `createHttpApiQueryUtils(AppApi, { layer: FetchHttpClient.layer, baseUrl: "/" })` instead. Components import `rpc` from `api.ts`. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose) for tests, server shutdown, and hot reload.
 
 ## Create queries in an injection context
 

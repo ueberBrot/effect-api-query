@@ -3,31 +3,9 @@ title: Vue Query
 description: Create the utilities once and rebuild generated options with Vue computed.
 ---
 
-Install `VueQueryPlugin`, create the utilities once, and pass generated options to Vue Query.
+Install `VueQueryPlugin`, [create the utilities once](/effect-api-query/integrations/#create-the-utilities-once) in `api.ts`, and pass generated options to Vue Query.
 
 See [compatibility](/effect-api-query/reference/compatibility-and-limits/#requirements-and-tested-integrations) for Vue requirements and tested versions. See [cache and client lifetime](/effect-api-query/integrations/#own-the-cache-and-client-lifetime) for cleanup.
-
-## Create the utilities once
-
-Create `rpc` once, in its own module such as `api.ts`. Pass a Layer that provides the RPC protocol. The first query builds the Effect client from this Layer. The client stays open while the app runs, so you need no cleanup code.
-
-```ts
-import { createRpcQueryUtils } from "@ueberbrot/effect-api-query";
-import { Layer } from "effect";
-import { FetchHttpClient, HttpClient } from "effect/http";
-import { RpcClient, RpcSerialization } from "effect/rpc";
-
-import { AppRpcs } from "./contract.ts";
-
-const protocol = RpcClient.layerProtocolHttp({ url: "/rpc" }).pipe(
-  Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk),
-  Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer])
-);
-
-export const rpc = createRpcQueryUtils(AppRpcs, { layer: protocol });
-```
-
-For an HTTP API, call `createHttpApiQueryUtils(AppApi, { layer: FetchHttpClient.layer, baseUrl: "/" })` instead. Components import `rpc` from `api.ts`. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose) for tests, server shutdown, and hot reload.
 
 ## Rebuild options when input changes
 

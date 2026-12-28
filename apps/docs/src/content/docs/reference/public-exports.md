@@ -118,8 +118,6 @@ Import `createQueryUtilsContext`, `QueryOwnerProvider`, and `useQueryOwner` from
 | `signal` | Omitted | Rejects on request abort using `signal.reason`. An already aborted signal acquires no work. |
 | `timeoutMs` | `10_000` | Limits the wait for publication or completion to a finite positive value at most `2_147_483_647`. |
 
-Reserve an idle, unobserved exact key for fresh capture. A fresh capture starts despite a fresh cache entry. Use `cached` to select from existing successful data even if another observer is present. If there is none, the helper starts a fresh capture. Set hashing in QueryClient defaults.
-
 | Outcome | Result |
 | --- | --- |
 | First new publication | Returns selected data after cancelling and finalizing the exact query. |
@@ -131,4 +129,4 @@ Reserve an idle, unobserved exact key for fresh capture. A fresh capture starts 
 | Request abort | Rejects with the abort reason after cancellation and local cleanup. |
 | External cancellation before publication | Rejects with Query Core's `CancelledError` after local cleanup. |
 
-On settlement the helper removes its listeners and timer. Avoid other writes to the key during capture. The timeout bounds the wait for data. Local finalizers must still finish. Use an application acknowledgement for remote cleanup. See [stream snapshots](/effect-api-query/guides/stream-snapshots/).
+See [stream snapshots](/effect-api-query/guides/stream-snapshots/) for key ownership, hashing, and cleanup.
