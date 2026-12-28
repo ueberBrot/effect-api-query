@@ -39,21 +39,7 @@ import type {
  */
 export function createRpcQueryUtils<
   const Group extends RpcGroup.Any,
-  LayerError = never,
->(
-  group: Group,
-  options: CreateRpcQueryUtilsLayerOptions<Group, readonly [], LayerError>
-): LayerOwnedUtils<
-  RpcQueryUtils<
-    Group,
-    readonly [],
-    RpcClientError.RpcClientError | LayerError,
-    "layer"
-  >
->;
-export function createRpcQueryUtils<
-  const Group extends RpcGroup.Any,
-  const Prefix extends KeyPrefix,
+  const Prefix extends OptionalKeyPrefix = readonly [],
   LayerError = never,
 >(
   group: Group,
@@ -77,18 +63,31 @@ export function createRpcQueryUtils<
 export function createRpcQueryUtils<
   const Group extends RpcGroup.Any,
   Client extends ReadyRpcClient<RpcsOf<Group>, unknown>,
->(
-  group: Group,
-  options: CreateRpcQueryUtilsClientOptions<Group, readonly [], Client>
-): RpcQueryUtils<Group, readonly [], ExtractRpcClientError<Group, Client>>;
-export function createRpcQueryUtils<
-  const Group extends RpcGroup.Any,
-  const Prefix extends KeyPrefix,
-  Client extends ReadyRpcClient<RpcsOf<Group>, unknown>,
+  const Prefix extends OptionalKeyPrefix = readonly [],
 >(
   group: Group,
   options: CreateRpcQueryUtilsClientOptions<Group, Prefix, Client>
 ): RpcQueryUtils<Group, Prefix, ExtractRpcClientError<Group, Client>>;
+export function createRpcQueryUtils<
+  const Group extends RpcGroup.Any,
+  Client extends ReadyRpcClient<RpcsOf<Group>, unknown>,
+  const Prefix extends OptionalKeyPrefix = readonly [],
+  LayerError = never,
+>(
+  group: Group,
+  options:
+    | CreateRpcQueryUtilsLayerOptions<Group, Prefix, LayerError>
+    | CreateRpcQueryUtilsClientOptions<Group, Prefix, Client>
+):
+  | LayerOwnedUtils<
+      RpcQueryUtils<
+        Group,
+        Prefix,
+        RpcClientError.RpcClientError | LayerError,
+        "layer"
+      >
+    >
+  | RpcQueryUtils<Group, Prefix, ExtractRpcClientError<Group, Client>>;
 export function createRpcQueryUtils(
   group: RpcGroup.Any,
   options: {

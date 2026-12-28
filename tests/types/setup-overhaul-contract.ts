@@ -7,6 +7,7 @@ import {
   type EffectRpcQueryError,
   type HttpApiQueryUtils,
   type InferQueryError,
+  type KeyPrefix,
   type RpcQueryUtils,
   type RunPromiseExit,
   type RuntimeInput,
@@ -223,7 +224,17 @@ true satisfies Assert<
   >
 >;
 
+declare const anyPrefix: KeyPrefix;
 declare const mutablePrefix: string[];
+declare const maybeEmptyPrefix: readonly [] | readonly ["app"];
+
+createRpcQueryUtils(rpcGroup, { client: objectClient, keyPrefix: anyPrefix });
+
+createRpcQueryUtils(rpcGroup, {
+  client: objectClient,
+  // @ts-expect-error a possibly empty tuple is rejected
+  keyPrefix: maybeEmptyPrefix,
+});
 createRpcQueryUtils(rpcGroup, {
   client: objectClient,
   // @ts-expect-error empty tuple is rejected

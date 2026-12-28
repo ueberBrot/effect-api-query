@@ -31,21 +31,7 @@ import type {
  */
 export function createHttpApiQueryUtils<
   const Api extends HttpApi.Constraint,
-  LayerError = never,
->(
-  api: Api,
-  options: CreateHttpApiQueryUtilsLayerOptions<Api, readonly [], LayerError>
-): LayerOwnedUtils<
-  HttpApiQueryUtils<
-    Api,
-    readonly [],
-    HttpApiClient.ForApi<Api, LayerError>,
-    "layer"
-  >
->;
-export function createHttpApiQueryUtils<
-  const Api extends HttpApi.Constraint,
-  const Prefix extends KeyPrefix,
+  const Prefix extends OptionalKeyPrefix = readonly [],
   LayerError = never,
 >(
   api: Api,
@@ -68,6 +54,26 @@ export function createHttpApiQueryUtils<
   api: Api,
   options: CreateHttpApiQueryUtilsOptions<Api, Prefix, Client>
 ): HttpApiQueryUtils<Api, Prefix, Client>;
+export function createHttpApiQueryUtils<
+  const Api extends HttpApi.Constraint,
+  Client extends HttpApiClient.ForApi<Api, unknown, unknown>,
+  const Prefix extends OptionalKeyPrefix = readonly [],
+  LayerError = never,
+>(
+  api: Api,
+  options:
+    | CreateHttpApiQueryUtilsLayerOptions<Api, Prefix, LayerError>
+    | CreateHttpApiQueryUtilsOptions<Api, Prefix, Client>
+):
+  | LayerOwnedUtils<
+      HttpApiQueryUtils<
+        Api,
+        Prefix,
+        HttpApiClient.ForApi<Api, LayerError>,
+        "layer"
+      >
+    >
+  | HttpApiQueryUtils<Api, Prefix, Client>;
 export function createHttpApiQueryUtils(
   api: HttpApi.Constraint,
   options: HttpApiLayerClientOptions & {

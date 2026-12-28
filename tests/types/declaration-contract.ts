@@ -1,7 +1,9 @@
 import {
+  configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
 } from "@ueberbrot/effect-api-query";
+import type { ConfiguredUtils } from "@ueberbrot/effect-api-query";
 import type { Layer } from "effect";
 import { Schema } from "effect";
 import type { HttpClient } from "effect/http";
@@ -59,6 +61,13 @@ const http = createHttpApiQueryUtils(api, { layer: httpClient });
 const readyRpc = createRpcQueryUtils(group, { client: readyRpcClient });
 const readyHttp = createHttpApiQueryUtils(api, { client: readyHttpClient });
 
+const policy = { streamed: { maxChunks: 100 } } as const;
+
+export const app: ConfiguredUtils<typeof rpc, typeof policy> = configureUtils(
+  rpc,
+  policy
+);
+
 export const exported = {
   getUser: rpc.users.get,
   watchUser: rpc.users.watch,
@@ -71,4 +80,24 @@ export const exported = {
   watchUserReady: readyRpc.users.watch,
   getHttpUserReady: readyHttp.users.get,
   watchHttpUsersReady: readyHttp.users.watch,
+  userQuery: (id: number) => rpc.users.get.queryOptions({ input: { id } }),
+  selectedUserQuery: (id: number) =>
+    rpc.users.get.queryOptions({
+      input: { id },
+      select: (name) => name.length,
+      staleTime: 1000,
+    }),
+  usersQuery: () =>
+    rpc.users.get.infiniteOptions({
+      input: (id: number) => ({ id }),
+      initialPageParam: 0,
+      getNextPageParam: () => undefined,
+    }),
+  liveUserQuery: (id: number) => rpc.users.watch.liveOptions({ input: { id } }),
+  streamedUserQuery: (id: number) =>
+    rpc.users.watch.streamedOptions({ input: { id }, maxChunks: 10 }),
+  httpUserQuery: (id: number) =>
+    http.users.get.queryOptions({ input: { params: { id } } }),
+  httpUserMetadataQuery: (id: number) =>
+    http.users.get.metadataOptions({ input: { params: { id } } }),
 };
