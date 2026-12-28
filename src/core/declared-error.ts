@@ -1,4 +1,4 @@
-import * as Cause from "effect/Cause";
+import type * as Cause from "effect/Cause";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -81,10 +81,6 @@ const causeName = ({ cause }: HttpClientError.DecodeError) =>
 const isUnreadBody = (reason: HttpClientError.DecodeError) =>
   reason.cause !== undefined && causeName(reason) !== "SyntaxError";
 
-const isAbortedOrTooLarge = (reason: HttpClientError.DecodeError) =>
-  Predicate.isTagged(reason.cause, "MaxBytesError") ||
-  causeName(reason) === "AbortError";
-
 const undecodedErrorResponse = <Failure>([
   status,
   decoding,
@@ -117,17 +113,21 @@ const undecodedErrorResponse = <Failure>([
   );
 };
 
-const singleExecutionFailure = <Error>(error: Error) => {
-  const reasons = getExecutionCause(error)?.reasons ?? [];
-  const [reason] = reasons;
+const onlyExecutionFailure = <Error>(error: Error) => {
+  const [reason, ...rest] = getExecutionCause(error)?.reasons ?? [];
 
-  if (reasons.length === 1 && reason?._tag === "Fail") {
-    return Option.some(reason.error);
-  }
-
-  return isEffectHttpApiQueryError(error)
-    ? undecodedErrorResponse(reasons)
+  return rest.length === 0 && reason?._tag === "Fail"
+    ? Option.some(reason.error)
     : Option.none();
+};
+
+const singleExecutionFailure = <Error>(error: Error) => {
+  const failure = onlyExecutionFailure(error);
+  const reasons = getExecutionCause(error)?.reasons ?? [];
+
+  return Option.isNone(failure) && isEffectHttpApiQueryError(error)
+    ? undecodedErrorResponse(reasons)
+    : failure;
 };
 
 /**
@@ -145,7 +145,7 @@ export function getDeclaredError<Error>(error: Error) {
 
 /**
  * Matches the failure that `getDeclaredError` returns; defects, interruptions
- * and composite Causes never match.
+ * and other composite Causes never match.
  */
 export function findDeclaredError<
   Error,
@@ -172,7 +172,7 @@ const isHandler = <Value>(
 /**
  * Handles the tagged failure that `getDeclaredError` returns. Calls `orElse`
  * with the original error for an unmatched tag, a non-execution error, a
- * defect, an interruption, or a composite Cause.
+ * defect, an interruption, or another composite Cause.
  */
 export function matchDeclaredError<
   Error,
@@ -213,19 +213,13 @@ const hasTransientResponse = (
   response: HttpClientResponse.HttpClientResponse | undefined
 ) => response !== undefined && HttpClient.isTransientResponse(response);
 
-const isRetryableDecodeError = (reason: HttpClientError.DecodeError) =>
-  isUnreadBody(reason)
-    ? !isAbortedOrTooLarge(reason)
-    : hasTransientResponse(reason.response);
-
 const isRetryableRpcHttpError = ({
   kind,
   cause,
 }: HttpClientError.HttpClientErrorSchema) =>
   kind === "TransportError" ||
-  (cause instanceof HttpClientError.DecodeError &&
-    isRetryableDecodeError(cause)) ||
   ((cause instanceof HttpClientError.StatusCodeError ||
+    cause instanceof HttpClientError.DecodeError ||
     cause instanceof HttpClientError.EmptyBodyError) &&
     hasTransientResponse(cause.response));
 
@@ -240,80 +234,77 @@ const isRetryableRpcReason = (
  * Returns `true` for a transient failure, as Effect's `HttpClient.isTransientError`
  * defines it: a `Cause.TimeoutError`, an HTTP client error from a failed
  * connection or a timeout, or a response with status 408, 429, 500, 502, 503,
- * or 504. It also returns `true` for:
- *
- * - a response body that cannot be read to its end, for example because the
- *   connection is lost, unless the read was aborted or passed the size limit
- * - an RPC client error other than a protocol defect
- * - an RPC HTTP error with one of those statuses
- *
- * Returns `false` for declared contract errors and every other value. RPC over
- * HTTP reports a non-RPC response body, such as a gateway error page, as a
- * protocol defect; add `HttpClient.filterStatusOk` to the protocol's client to
- * make those statuses retryable.
+ * or 504. Also returns `true` for an RPC client error other than a protocol
+ * defect, and for an RPC HTTP error with one of those statuses. Returns
+ * `false` for declared contract errors and every other value. RPC over HTTP
+ * reports a non-RPC response body, such as a gateway error page, as a protocol
+ * defect; add `HttpClient.filterStatusOk` to the protocol's client to make
+ * those statuses retryable.
  */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- A retry predicate classifies every typed failure of every contract.
 export const isRetryableFailure = (failure: unknown): boolean =>
   HttpClient.isTransientError(failure) ||
   (HttpClientError.isHttpClientError(failure) &&
-    (failure.reason._tag === "DecodeError"
-      ? isRetryableDecodeError(failure.reason)
-      : hasTransientResponse(failure.response))) ||
+    hasTransientResponse(failure.response)) ||
   (Schema.is(RpcClientError.RpcClientError)(failure) &&
     isRetryableRpcReason(failure.reason));
 
-/** An undeclared status also fails with a `DecodeError`, but without a cause. */
-const isUndecodedAnswer = <Failure>(
+const isLostBody = (reason: HttpClientError.DecodeError) =>
+  isUnreadBody(reason) &&
+  causeName(reason) !== "AbortError" &&
+  !Predicate.isTagged(reason.cause, "MaxBytesError");
+
+const isLostResponse = <Failure>(
   failure: Failure
 ): failure is Failure &
   (HttpClientError.HttpClientError | RpcClientError.RpcClientError) => {
   if (HttpClientError.isHttpClientError(failure)) {
-    return (
-      failure.reason._tag === "DecodeError" &&
-      failure.reason.cause !== undefined
-    );
+    return failure.reason._tag === "DecodeError" && isLostBody(failure.reason);
   }
 
   return (
     Schema.is(RpcClientError.RpcClientError)(failure) &&
     failure.reason._tag === "HttpError" &&
     failure.reason.cause instanceof HttpClientError.DecodeError &&
-    failure.reason.cause.cause !== undefined
+    isLostBody(failure.reason.cause)
   );
 };
 
-/**
- * Both operations can write, and the server may have finished the write before its answer was lost.
- * An undecodable response on a declared error status has two reasons.
- */
-const isAnsweredWrite = ({ operation, cause }: ExecutionError<unknown>) =>
-  (operation === "mutation" || operation === "call") &&
-  (cause.reasons.length > 1 ||
-    Option.exists(Cause.findErrorOption(cause), isUndecodedAnswer));
+const isRead = ({ operation }: ExecutionError<unknown>) =>
+  operation !== "mutation" && operation !== "call";
 
 /**
- * Builds a TanStack Query retry predicate. Only the failure that
- * `getDeclaredError` returns reaches `shouldRetry`, and only while the
- * zero-based failure count is below `maxRetries`. Without `shouldRetry`, it
- * retries the failures that `isRetryableFailure` accepts. It never repeats a
- * mutation or a direct `call` whose response body is lost or undecodable,
- * because the server may have finished the write.
+ * Builds a TanStack Query retry predicate. Only a single typed failure reaches
+ * `shouldRetry`, and only while the zero-based failure count is below
+ * `maxRetries`. Without `shouldRetry`, it retries the failures that
+ * `isRetryableFailure` accepts.
+ *
+ * Queries and streams only read, so for them it also retries a response body
+ * that is lost on the way, and passes on the `HttpClientError` of an HTTP error
+ * response that cannot be decoded. A mutation or a direct `call` may have
+ * finished its write by then.
  */
 export const retryExecutionError =
   <Error = unknown>({
-    shouldRetry = isRetryableFailure,
+    shouldRetry,
     maxRetries = 3,
   }: RetryExecutionErrorOptions<ExecutionFailure<Error>> = {}): ((
     failureCount: number,
     error: Error
   ) => boolean) =>
   (failureCount, error) => {
-    const failure = singleExecutionFailure(error);
+    const reads = isEffectApiQueryError(error) && isRead(error);
 
-    return (
-      failureCount < maxRetries &&
-      Option.isSome(failure) &&
-      !(isEffectApiQueryError(error) && isAnsweredWrite(error)) &&
-      shouldRetry(failure.value, failureCount)
+    const failure = (reads ? singleExecutionFailure : onlyExecutionFailure)(
+      error
     );
+
+    if (!(failureCount < maxRetries) || Option.isNone(failure)) {
+      return false;
+    }
+
+    return shouldRetry === undefined
+      ? isRetryableFailure(failure.value) ||
+          (reads && isLostResponse(failure.value))
+      : shouldRetry(failure.value, failureCount);
   };

@@ -277,14 +277,15 @@ const decodeFailure = (cause: Error) =>
     }),
   });
 
-const httpFailureOf = (cause: Cause.Cause<HttpClientError.HttpClientError>) =>
-  getDeclaredError(
-    new EffectHttpApiQueryError(
-      { apiId: "a", groupId: "users", endpoint: "read", method: "GET" },
-      "query",
-      cause
-    )
+const httpErrorOf = (cause: Cause.Cause<HttpClientError.HttpClientError>) =>
+  new EffectHttpApiQueryError(
+    { apiId: "a", groupId: "users", endpoint: "read", method: "GET" },
+    "query",
+    cause
   );
+
+const httpFailureOf = (cause: Cause.Cause<HttpClientError.HttpClientError>) =>
+  getDeclaredError(httpErrorOf(cause));
 
 const rpcHttpFailure = (status: number) =>
   new RpcClientError.RpcClientError({
@@ -406,19 +407,20 @@ describe("retrying transient transport failures", () => {
       await expect(
         Promise.all([
           httpAttempts(reply, createUser()),
-          httpAttempts(reply, createUser({ shouldRetry: () => true })),
+          httpAttempts(reply, createUser({ shouldRetry: isRetryableFailure })),
           httpAttempts(reply, callCreateUser),
         ])
       ).resolves.toStrictEqual([1, 1, 1]);
     });
 
-    it("does not repeat a write over RPC after a lost body", async () => {
+    it("lets shouldRetry repeat a write whose success body is lost", async () => {
       await expect(
-        Promise.all([
-          rpcAttempts(lostBody(), false, createRpc),
-          rpcAttempts(lostBody(unavailable), false, createRpc),
-        ])
-      ).resolves.toStrictEqual([1, 1]);
+        httpAttempts(lostBody(), createUser({ shouldRetry: () => true }))
+      ).resolves.toBe(4);
+    });
+
+    it("does not repeat a write over RPC after a lost body", async () => {
+      await expect(rpcAttempts(lostBody(), false, createRpc)).resolves.toBe(1);
     });
 
     it("repeats a write that has no answer or an undeclared transient status", async () => {
@@ -451,14 +453,11 @@ describe("retrying transient transport failures", () => {
     ).resolves.toStrictEqual([4, 4]);
   });
 
-  it("does not retry an aborted body on a declared transient status", async () => {
+  it("does not retry an aborted HTTP body", async () => {
     await expect(
       httpAttempts(
-        lostBody(
-          HttpStatus.fromLiteral("InternalServerError"),
-          new DOMException("aborted", "AbortError")
-        ),
-        readFailing
+        lostBody(200, new DOMException("aborted", "AbortError")),
+        readPlain
       )
     ).resolves.toBe(1);
   });
@@ -623,24 +622,24 @@ describe("retrying transient transport failures", () => {
     });
   });
 
-  it("classifies body errors", () => {
+  it("retries a read only after a lost body", () => {
     const tooLarge = Object.assign(new Error("maxBytes exceeded"), {
       _tag: "MaxBytesError",
     });
 
+    const retried = (cause: Error) =>
+      retryExecutionError()(0, httpErrorOf(Cause.fail(decodeFailure(cause))));
+
     expect({
-      lost: isRetryableFailure(decodeFailure(new TypeError("terminated"))),
-      malformed: isRetryableFailure(decodeFailure(new SyntaxError("bad JSON"))),
-      aborted: isRetryableFailure(
-        decodeFailure(new DOMException("aborted", "AbortError"))
+      lost: retried(new TypeError("terminated")),
+      malformed: retried(new SyntaxError("bad JSON")),
+      aborted: retried(new DOMException("aborted", "AbortError")),
+      foreignAbort: retried({ name: "AbortError", message: "aborted" }),
+      foreignMalformed: retried({ name: "SyntaxError", message: "bad JSON" }),
+      tooLarge: retried(tooLarge),
+      predicateAlone: isRetryableFailure(
+        decodeFailure(new TypeError("terminated"))
       ),
-      foreignAbort: isRetryableFailure(
-        decodeFailure({ name: "AbortError", message: "aborted" })
-      ),
-      foreignMalformed: isRetryableFailure(
-        decodeFailure({ name: "SyntaxError", message: "bad JSON" })
-      ),
-      tooLarge: isRetryableFailure(decodeFailure(tooLarge)),
     }).toStrictEqual({
       lost: true,
       malformed: false,
@@ -648,6 +647,7 @@ describe("retrying transient transport failures", () => {
       foreignAbort: false,
       foreignMalformed: false,
       tooLarge: false,
+      predicateAlone: false,
     });
   });
 
