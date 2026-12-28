@@ -17,6 +17,12 @@ import type * as Types from "effect/Types";
 
 import type { PreparedInput } from "./prepared-input";
 
+export type MetadataData<Success> = {
+  readonly data: QueryData<Success>;
+  readonly status: number;
+  readonly headers: Readonly<Record<string, string>>;
+};
+
 export type JsonPrimitive = boolean | null | number | string;
 
 /** An immutable JSON value accepted in cache keys. */
@@ -39,8 +45,6 @@ export type KeyPrefixOption<Prefix extends OptionalKeyPrefix> = [
       /** A non-empty JSON-safe tuple that namespaces every generated key. */
       readonly keyPrefix: Prefix;
     };
-
-export type IsInputless<Input> = void extends Input ? true : false;
 
 export type QueryData<A> = undefined extends A
   ? Exclude<A, undefined | void> | null
@@ -96,16 +100,12 @@ export type ParentPrefixes<
 export type PathsFromTags<Tags extends string> = Tags | ParentPrefixes<Tags>;
 
 /** Uses the adapter's inputless proof to determine key-builder arguments. */
-export type KeyBuilder<Input, Key, Inputless extends boolean> = [
+export type KeyBuilder<Input, Key, Inputless extends boolean, Policy> = [
   Inputless,
 ] extends [true]
-  ? () => Key
-  : (options: { readonly input: Input | PreparedInput<Input> }) => Key;
-
-export type PolicyKeyBuilder<Input, Key, Inputless extends boolean, Policy> = [
-  Inputless,
-] extends [true]
-  ? (...policy: BuilderArguments<Policy, Policy>) => Key
+  ? unknown extends Policy
+    ? () => Key
+    : (...policy: BuilderArguments<Policy, Policy>) => Key
   : (options: { readonly input: Input | PreparedInput<Input> } & Policy) => Key;
 
 export type ViewQueryKey<
@@ -410,8 +410,8 @@ export type UnaryQueryBuilder<
   Error,
   Key extends QueryKey,
   SkippedKey extends QueryKey,
-  AdapterOptions = unknown,
-  Inputless extends boolean = IsInputless<Input>,
+  AdapterOptions,
+  Inputless extends boolean,
 > = UnaryQueryBuilderImpl<
   Input | PreparedInput<Input>,
   Data,
@@ -438,8 +438,8 @@ export type UnaryQueryBuilderImpl<
   Error,
   Key extends QueryKey,
   SkippedKey extends QueryKey,
-  AdapterOptions = unknown,
-  Inputless extends boolean = IsInputless<Input>,
+  AdapterOptions,
+  Inputless extends boolean,
 > = Inputless extends true
   ? {
       <Selected = Data>(
@@ -481,49 +481,15 @@ export type UnaryQueryBuilderImpl<
       >;
     }
   : InputQueryBuilder<SkipToken, Data, Error, Key, SkippedKey, AdapterOptions> &
-      InputQueryBuilder<Input, Data, Error, Key, SkippedKey, AdapterOptions> & {
-        <Selected = Data, Supplied extends object = UninferredBuilderOptions>(
-          options: ExactBuilderOptions<
-            WithDefinedInitialData<
-              QueryInput<
-                Data,
-                Error,
-                Selected,
-                Key | SkippedKey,
-                AdapterOptions
-              >,
-              Data
-            > & { readonly input: Input | SkipToken },
-            Supplied
-          >
-        ): WithDefinedInitialData<
-          SuppliedQueryOptions<
-            ConditionalQueryOptions<Data, Error, Selected, Key | SkippedKey>,
-            Supplied,
-            AdapterOptions
-          >,
-          Data
-        >;
-        <Selected = Data, Supplied extends object = UninferredBuilderOptions>(
-          options: ExactBuilderOptions<
-            WithUndefinedInitialData<
-              QueryInput<
-                Data,
-                Error,
-                Selected,
-                Key | SkippedKey,
-                AdapterOptions
-              >,
-              Data
-            > & { readonly input: Input | SkipToken },
-            Supplied
-          >
-        ): SuppliedQueryOptions<
-          ConditionalQueryOptions<Data, Error, Selected, Key | SkippedKey>,
-          Supplied,
-          AdapterOptions
-        >;
-      };
+      InputQueryBuilder<Input, Data, Error, Key, SkippedKey, AdapterOptions> &
+      InputQueryBuilder<
+        Input | SkipToken,
+        Data,
+        Error,
+        Key,
+        SkippedKey,
+        AdapterOptions
+      >;
 
 export type InfiniteInput<
   Data,
@@ -550,59 +516,55 @@ export type InfiniteOptions<
   readonly queryKey: Key;
 };
 
-export type InfiniteQueryKey<
-  Input,
-  Data,
-  Error,
-  OperationKey extends readonly JsonValue[],
-  PageParam = unknown,
-  Inputless extends boolean = IsInputless<Input>,
-> = ViewQueryKey<OperationKey, Inputless, InfiniteData<Data, PageParam>, Error>;
+/** Which `input` an infinite builder overload accepts. */
+export type InfiniteInputMode = "none" | "mapped" | "skipped" | "conditional";
 
-export type MappedInfiniteInput<
+export type InfiniteInputOption<
   Input,
-  Data,
-  Error,
-  OperationKey extends readonly JsonValue[],
-  Selected,
   PageParam,
-  AdapterOptions,
-  Inputless extends boolean,
-> = InfiniteInput<
-  Data,
-  Error,
-  Selected,
-  InfiniteQueryKey<Input, Data, Error, OperationKey, PageParam, Inputless>,
-  PageParam,
-  AdapterOptions
-> &
-  (Inputless extends true
-    ? unknown
-    : { readonly input: (pageParam: PageParam) => Input });
-
-export type ConditionalInfiniteOptions<
-  Data,
-  Error,
-  Selected,
-  Key extends QueryKey,
-  PageParam,
-> = InfiniteOptions<
-  Data,
-  Error,
-  Selected,
-  Key,
-  PageParam,
-  QueryFunction<Data, QueryKey, PageParam> | SkipToken
->;
-
-export type InfiniteQueryBuilder<
-  Input,
-  Data,
-  Error,
-  OperationKey extends readonly JsonValue[],
-  AdapterOptions = unknown,
-  Inputless extends boolean = IsInputless<Input>,
+  Mode extends InfiniteInputMode,
 > = {
+  readonly none: unknown;
+  readonly mapped: { readonly input: (pageParam: PageParam) => Input };
+  readonly skipped: { readonly input: SkipToken };
+  readonly conditional: {
+    readonly input: ((pageParam: PageParam) => Input) | SkipToken;
+  };
+}[Mode];
+
+export type InfiniteViewKey<
+  Data,
+  Error,
+  OperationKey extends readonly JsonValue[],
+  PageParam,
+  Mode extends InfiniteInputMode,
+> =
+  | (Mode extends "skipped"
+      ? never
+      : ViewQueryKey<
+          OperationKey,
+          Mode extends "none" ? true : false,
+          InfiniteData<Data, PageParam>,
+          Error
+        >)
+  | (Mode extends "skipped" | "conditional" ? OperationKey : never);
+
+export type InfiniteQueryFunction<
+  Data,
+  PageParam,
+  Mode extends InfiniteInputMode,
+> =
+  | (Mode extends "skipped" ? never : QueryFunction<Data, QueryKey, PageParam>)
+  | (Mode extends "skipped" | "conditional" ? SkipToken : never);
+
+export interface InfiniteBuilderOverloads<
+  Input,
+  Data,
+  Error,
+  OperationKey extends readonly JsonValue[],
+  AdapterOptions,
+  Mode extends InfiniteInputMode,
+> {
   <
     PageParam,
     Selected = InfiniteData<Data, PageParam>,
@@ -610,18 +572,17 @@ export type InfiniteQueryBuilder<
   >(
     options: ExactBuilderOptions<
       WithDefinedInitialData<
-        MappedInfiniteInput<
-          Input,
+        InfiniteInput<
           Data,
           Error,
-          OperationKey,
           Selected,
+          InfiniteViewKey<Data, Error, OperationKey, PageParam, Mode>,
           PageParam,
-          AdapterOptions,
-          Inputless
+          AdapterOptions
         >,
         InfiniteData<Data, PageParam>
-      >,
+      > &
+        InfiniteInputOption<Input, PageParam, Mode>,
       Supplied
     >
   ): WithDefinedInitialData<
@@ -630,15 +591,9 @@ export type InfiniteQueryBuilder<
         Data,
         Error,
         Selected,
-        InfiniteQueryKey<
-          Input,
-          Data,
-          Error,
-          OperationKey,
-          PageParam,
-          Inputless
-        >,
-        PageParam
+        InfiniteViewKey<Data, Error, OperationKey, PageParam, Mode>,
+        PageParam,
+        InfiniteQueryFunction<Data, PageParam, Mode>
       >,
       Supplied,
       AdapterOptions
@@ -652,18 +607,17 @@ export type InfiniteQueryBuilder<
   >(
     options: ExactBuilderOptions<
       WithUndefinedInitialData<
-        MappedInfiniteInput<
-          Input,
+        InfiniteInput<
           Data,
           Error,
-          OperationKey,
           Selected,
+          InfiniteViewKey<Data, Error, OperationKey, PageParam, Mode>,
           PageParam,
-          AdapterOptions,
-          Inputless
+          AdapterOptions
         >,
         InfiniteData<Data, PageParam>
-      >,
+      > &
+        InfiniteInputOption<Input, PageParam, Mode>,
       Supplied
     >
   ): SuppliedQueryOptions<
@@ -671,176 +625,55 @@ export type InfiniteQueryBuilder<
       Data,
       Error,
       Selected,
-      InfiniteQueryKey<Input, Data, Error, OperationKey, PageParam, Inputless>,
-      PageParam
+      InfiniteViewKey<Data, Error, OperationKey, PageParam, Mode>,
+      PageParam,
+      InfiniteQueryFunction<Data, PageParam, Mode>
     >,
     Supplied,
     AdapterOptions
   >;
-} & (Inputless extends true
-  ? unknown
-  : {
-      <
-        PageParam,
-        Selected = InfiniteData<Data, PageParam>,
-        Supplied extends object = UninferredBuilderOptions,
-      >(
-        options: ExactBuilderOptions<
-          WithDefinedInitialData<
-            InfiniteInput<
-              Data,
-              Error,
-              Selected,
-              OperationKey,
-              PageParam,
-              AdapterOptions
-            >,
-            InfiniteData<Data, PageParam>
-          > & { readonly input: SkipToken },
-          Supplied
-        >
-      ): WithDefinedInitialData<
-        SuppliedQueryOptions<
-          InfiniteOptions<
-            Data,
-            Error,
-            Selected,
-            OperationKey,
-            PageParam,
-            SkipToken
-          >,
-          Supplied,
-          AdapterOptions
-        >,
-        InfiniteData<Data, PageParam>
+}
+
+export type InfiniteQueryBuilder<
+  Input,
+  Data,
+  Error,
+  OperationKey extends readonly JsonValue[],
+  AdapterOptions,
+  Inputless extends boolean,
+> = Inputless extends true
+  ? InfiniteBuilderOverloads<
+      Input,
+      Data,
+      Error,
+      OperationKey,
+      AdapterOptions,
+      "none"
+    >
+  : InfiniteBuilderOverloads<
+      Input,
+      Data,
+      Error,
+      OperationKey,
+      AdapterOptions,
+      "mapped"
+    > &
+      InfiniteBuilderOverloads<
+        Input,
+        Data,
+        Error,
+        OperationKey,
+        AdapterOptions,
+        "skipped"
+      > &
+      InfiniteBuilderOverloads<
+        Input,
+        Data,
+        Error,
+        OperationKey,
+        AdapterOptions,
+        "conditional"
       >;
-      <
-        PageParam,
-        Selected = InfiniteData<Data, PageParam>,
-        Supplied extends object = UninferredBuilderOptions,
-      >(
-        options: ExactBuilderOptions<
-          WithUndefinedInitialData<
-            InfiniteInput<
-              Data,
-              Error,
-              Selected,
-              OperationKey,
-              PageParam,
-              AdapterOptions
-            >,
-            InfiniteData<Data, PageParam>
-          > & { readonly input: SkipToken },
-          Supplied
-        >
-      ): SuppliedQueryOptions<
-        InfiniteOptions<
-          Data,
-          Error,
-          Selected,
-          OperationKey,
-          PageParam,
-          SkipToken
-        >,
-        Supplied,
-        AdapterOptions
-      >;
-      <
-        PageParam,
-        Selected = InfiniteData<Data, PageParam>,
-        Supplied extends object = UninferredBuilderOptions,
-      >(
-        options: ExactBuilderOptions<
-          WithDefinedInitialData<
-            InfiniteInput<
-              Data,
-              Error,
-              Selected,
-              | InfiniteQueryKey<
-                  Input,
-                  Data,
-                  Error,
-                  OperationKey,
-                  PageParam,
-                  Inputless
-                >
-              | OperationKey,
-              PageParam,
-              AdapterOptions
-            >,
-            InfiniteData<Data, PageParam>
-          > & { readonly input: ((pageParam: PageParam) => Input) | SkipToken },
-          Supplied
-        >
-      ): WithDefinedInitialData<
-        SuppliedQueryOptions<
-          ConditionalInfiniteOptions<
-            Data,
-            Error,
-            Selected,
-            | InfiniteQueryKey<
-                Input,
-                Data,
-                Error,
-                OperationKey,
-                PageParam,
-                Inputless
-              >
-            | OperationKey,
-            PageParam
-          >,
-          Supplied,
-          AdapterOptions
-        >,
-        InfiniteData<Data, PageParam>
-      >;
-      <
-        PageParam,
-        Selected = InfiniteData<Data, PageParam>,
-        Supplied extends object = UninferredBuilderOptions,
-      >(
-        options: ExactBuilderOptions<
-          WithUndefinedInitialData<
-            InfiniteInput<
-              Data,
-              Error,
-              Selected,
-              | InfiniteQueryKey<
-                  Input,
-                  Data,
-                  Error,
-                  OperationKey,
-                  PageParam,
-                  Inputless
-                >
-              | OperationKey,
-              PageParam,
-              AdapterOptions
-            >,
-            InfiniteData<Data, PageParam>
-          > & { readonly input: ((pageParam: PageParam) => Input) | SkipToken },
-          Supplied
-        >
-      ): SuppliedQueryOptions<
-        ConditionalInfiniteOptions<
-          Data,
-          Error,
-          Selected,
-          | InfiniteQueryKey<
-              Input,
-              Data,
-              Error,
-              OperationKey,
-              PageParam,
-              Inputless
-            >
-          | OperationKey,
-          PageParam
-        >,
-        Supplied,
-        AdapterOptions
-      >;
-    });
 
 export type MutationOptions<
   Data,
@@ -850,7 +683,7 @@ export type MutationOptions<
   OnMutateResult,
 > = Omit<
   MutationObserverOptions<Data, Error, Input, OnMutateResult>,
-  OwnedMutationOption
+  "mutationFn" | "mutationKey"
 > & {
   readonly mutationFn: (variables: Input) => Promise<Data>;
   readonly mutationKey: Key;
@@ -912,7 +745,7 @@ export type ContainsRedacted<A, Seen = never> = 0 extends 1 & A
     : false;
 
 /** Where the services of a leaf's client Effect come from: the caller, or the tree's Layer. */
-export type ClientServiceSource = "client" | "layer";
+export type ServiceSource = "client" | "layer";
 
 /** Options for disposing a Layer-owned utility tree. */
 export interface DisposeOptions {

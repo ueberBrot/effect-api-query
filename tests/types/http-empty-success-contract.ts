@@ -63,12 +63,6 @@ true satisfies Assert<
 true satisfies Assert<
   Equal<InferQueryData<typeof explicit, "metadata">["data"], null>
 >;
-true satisfies Assert<
-  typeof empty extends Record<string, unknown> ? true : false
->;
-true satisfies Assert<
-  typeof explicit extends Record<string, unknown> ? true : false
->;
 
 const emptyQuery = queryClient.query(empty.queryOptions());
 const explicitQuery = queryClient.query(explicit.queryOptions());

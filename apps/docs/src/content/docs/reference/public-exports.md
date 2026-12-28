@@ -25,7 +25,7 @@ Import these values and types from `@ueberbrot/effect-api-query`.
 | `CreateHttpApiQueryUtilsLayerOptions`, `HttpApiLayerClientOptions` | Option types for the HTTP Layer form. |
 | `CreateRpcQueryUtilsOptions` | Option type for the RPC factory. |
 | `RpcQueryUtils` | Generated utility-tree type. |
-| `RpcServiceSource` | Tells `RpcQueryUtils` who provides the services of `effect()`: `"client"` (the caller) or `"layer"` (the tree). |
+| `RpcServiceSource` | Tells `RpcQueryUtils` and `HttpApiQueryUtils` who provides the services of `effect()`: `"client"` (the caller) or `"layer"` (the tree). |
 | `ReadyRpcClient` | Tag-keyed or flat RPC client accepted by the ready-client form. |
 | `UnaryRpcOptions`, `StreamingRpcOptions` | Request-local RPC options for unary and streaming leaves. |
 | `HttpApiQueryUtils`, `CreateHttpApiQueryUtilsOptions`, `HttpApiKeyEncoder` | HTTP utility-tree type, ready-client option type, and HTTP key-encoder type. |
@@ -48,6 +48,8 @@ Import these values and types from `@ueberbrot/effect-api-query`.
 | `InferQueryData`, `InferQueryError` | Derive cached data and failures for a supported query view. |
 | `InferMutationData`, `InferMutationError` | Derive a buffered mutation's result and execution error. |
 | `InferDeclaredError` | Derives the typed failures inside a leaf's execution error. |
+| `MutationLeaf`, `QueryLeaf`, `MetadataLeaf`, `StreamLeaf` | Types of the generated leaves. |
+| `RpcOperationTypes`, `RpcStreamOperationTypes`, `HttpOperationTypes`, `HttpStreamOperationTypes` | Type arguments of the leaf types, which appear in generated declarations. |
 | `PreparedInput` | Type of an owner-bound prepared input. |
 | `skipToken` | Query Core's exact sentinel for disabling queries that require input. |
 | `EffectRpcQueryConfigError` | Invalid factory or builder configuration. |

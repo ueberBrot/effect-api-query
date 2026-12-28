@@ -3,6 +3,8 @@ import {
   createHttpApiQueryUtils,
   createRpcQueryUtils,
   type DisposeOptions,
+  type HttpApiQueryUtils,
+  type InferInput,
   type InferQueryError,
   type LayerOwnedUtils,
   type RpcQueryUtils,
@@ -31,6 +33,8 @@ import {
   RpcGroup,
   RpcMiddleware,
 } from "effect/rpc";
+
+import { exported } from "./declaration-contract.ts";
 
 type Equal<Left, Right> =
   (<Value>() => Value extends Left ? 1 : 2) extends <
@@ -160,6 +164,10 @@ const http = createHttpApiQueryUtils(api, {
 });
 true satisfies Assert<Equal<ReturnType<typeof http.dispose>, Promise<void>>>;
 http.users.get.queryOptions({ input: { params: { id: 1 } } });
+
+true satisfies Assert<
+  Equal<InferInput<typeof exported.getUser>, InferInput<typeof rpc.users.get>>
+>;
 
 createHttpApiQueryUtils(api, {
   // @ts-expect-error The Layer must provide an HttpClient.
@@ -343,3 +351,9 @@ const secretSet = RpcGroup.make(
 );
 // @ts-expect-error A Redacted value in a Set requires a key encoder.
 createRpcQueryUtils(secretSet, { layer: protocol });
+rpc satisfies RpcQueryUtils<
+  typeof group,
+  readonly [],
+  RpcClientError.RpcClientError
+>;
+decodedHttp satisfies HttpApiQueryUtils<typeof decodedApi>;

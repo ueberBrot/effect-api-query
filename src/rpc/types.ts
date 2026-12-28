@@ -16,38 +16,23 @@ import type {
   UtilityOperationKey,
   UtilityRootKey,
 } from "../core/key-layout";
-import type { PreparedInput } from "../core/prepared-input";
-import type {
-  BranchQueryFilter,
-  LeafQueryFilter,
-  StreamedFilterPolicy,
-} from "../core/query-filter";
+import type { QueryLeaf, StreamLeaf } from "../core/leaf-types";
+import type { BranchQueryFilter } from "../core/query-filter";
 import type {
   ContainsRedacted,
-  DirectArgs,
-  DirectCall,
-  InfiniteQueryBuilder,
-  InfiniteQueryKey,
-  UnaryQueryBuilder,
   JsonValue,
-  KeyBuilder,
   KeyEncoderRequirement,
   KeyPrefixOption,
   OptionalKeyPrefix,
   PathsFromTags,
-  PolicyKeyBuilder,
-  QueryData,
   RunnerRequirement,
-  MutationBuilder,
-  ClientServiceSource,
-  StreamedPolicyOptions,
-  LivePolicyOptions,
+  ServiceSource,
   utilityPaths,
-  ViewQueryKey,
 } from "../core/types";
 import type { EffectRpcQueryConfigError } from "./config-error";
 import type { EffectRpcQueryEmptyStreamError } from "./empty-stream-error";
 import type { EffectRpcQueryError } from "./errors";
+import type { EffectRpcQueryKeyError } from "./key-error";
 
 /** Request-local options for unary queries, infinite queries, and mutations. */
 export interface UnaryRpcOptions {
@@ -154,211 +139,26 @@ export type RpcKey<
   Segments<R["_tag"]>
 >;
 
-export type QueryOperationKey<
-  Prefix extends readonly JsonValue[],
-  R extends Rpc.Any,
-> = readonly [...RpcKey<Prefix, R>, "query"];
-
-export type InfiniteOperationKey<
-  Prefix extends readonly JsonValue[],
-  R extends Rpc.Any,
-> = readonly [...RpcKey<Prefix, R>, "infinite"];
-
-export type StreamedOperationKey<
-  Prefix extends readonly JsonValue[],
-  R extends Rpc.Any,
-> = readonly [...RpcKey<Prefix, R>, "streamed"];
-
-export type LiveOperationKey<
-  Prefix extends readonly JsonValue[],
-  R extends Rpc.Any,
-> = readonly [...RpcKey<Prefix, R>, "live"];
-
-export type ConcreteQueryKey<
-  Prefix extends readonly JsonValue[],
-  R extends Rpc.Any,
-  ClientError,
-> = ViewQueryKey<
-  QueryOperationKey<Prefix, R>,
-  PayloadlessRpc<R>,
-  QueryData<Rpc.Success<R>>,
-  EffectRpcQueryError<RpcFailure<R, ClientError>>
->;
-
-export type MutationKey<
-  Prefix extends readonly JsonValue[],
-  R extends Rpc.Any,
-> = readonly [...RpcKey<Prefix, R>, "mutation"];
-
-export type QueryOptionsBuilder<
-  R extends Rpc.Any,
-  Prefix extends readonly JsonValue[],
-  ClientError,
-> = UnaryQueryBuilder<
-  Rpc.PayloadConstructor<R>,
-  QueryData<Rpc.Success<R>>,
-  EffectRpcQueryError<RpcFailure<R, ClientError>>,
-  ConcreteQueryKey<Prefix, R, ClientError>,
-  QueryOperationKey<Prefix, R>,
-  RpcOptionsInput,
-  PayloadlessRpc<R>
->;
-
-export type QueryKeyBuilder<
-  R extends Rpc.Any,
-  Prefix extends readonly JsonValue[],
-  ClientError,
-> = KeyBuilder<
-  Rpc.PayloadConstructor<R>,
-  ConcreteQueryKey<Prefix, R, ClientError>,
-  PayloadlessRpc<R>
->;
-
-export type RpcConcreteInfiniteKey<
-  Prefix extends readonly JsonValue[],
-  R extends Rpc.Any,
-  ClientError,
-  PageParam = unknown,
-> = InfiniteQueryKey<
-  Rpc.PayloadConstructor<R>,
-  QueryData<Rpc.Success<R>>,
-  EffectRpcQueryError<RpcFailure<R, ClientError>>,
-  InfiniteOperationKey<Prefix, R>,
-  PageParam,
-  PayloadlessRpc<R>
->;
-
-export type InfiniteOptionsBuilder<
-  R extends Rpc.Any,
-  Prefix extends readonly JsonValue[],
-  ClientError,
-> = InfiniteQueryBuilder<
-  Rpc.PayloadConstructor<R>,
-  QueryData<Rpc.Success<R>>,
-  EffectRpcQueryError<RpcFailure<R, ClientError>>,
-  InfiniteOperationKey<Prefix, R>,
-  RpcOptionsInput,
-  PayloadlessRpc<R>
->;
-
-export type InfiniteKeyBuilder<
-  R extends Rpc.Any,
-  Prefix extends readonly JsonValue[],
-  ClientError,
-> = KeyBuilder<
-  Rpc.PayloadConstructor<R>,
-  RpcConcreteInfiniteKey<Prefix, R, ClientError>,
-  PayloadlessRpc<R>
->;
-
-export type StreamedData<R extends Rpc.Any> = readonly Rpc.SuccessChunk<R>[];
-
-export type ConcreteStreamedKey<
-  Prefix extends readonly JsonValue[],
-  R extends Rpc.Any,
-  ClientError,
-> = ViewQueryKey<
-  StreamedOperationKey<Prefix, R>,
-  PayloadlessRpc<R>,
-  StreamedData<R>,
-  RpcStreamQueryError<R, ClientError>,
-  [unknown]
->;
-
-export type ConcreteLiveKey<
-  Prefix extends readonly JsonValue[],
-  R extends Rpc.Any,
-  ClientError,
-> = ViewQueryKey<
-  LiveOperationKey<Prefix, R>,
-  PayloadlessRpc<R>,
-  QueryData<Rpc.SuccessChunk<R>>,
-  RpcLiveError<R, ClientError>,
-  [unknown?]
->;
-
-export type StreamedOptionsBuilder<
-  R extends Rpc.Any,
-  Prefix extends readonly JsonValue[],
-  ClientError,
-> = UnaryQueryBuilder<
-  Rpc.PayloadConstructor<R>,
-  StreamedData<R>,
-  RpcStreamQueryError<R, ClientError>,
-  ConcreteStreamedKey<Prefix, R, ClientError>,
-  StreamedOperationKey<Prefix, R>,
-  RpcOptionsInput<StreamingRpcOptions> & StreamedPolicyOptions,
-  PayloadlessRpc<R>
->;
-
-export type LiveOptionsBuilder<
-  R extends Rpc.Any,
-  Prefix extends readonly JsonValue[],
-  ClientError,
-> = UnaryQueryBuilder<
-  Rpc.PayloadConstructor<R>,
-  QueryData<Rpc.SuccessChunk<R>>,
-  RpcLiveError<R, ClientError>,
-  ConcreteLiveKey<Prefix, R, ClientError>,
-  LiveOperationKey<Prefix, R>,
-  LivePolicyOptions & RpcOptionsInput<StreamingRpcOptions>,
-  PayloadlessRpc<R>
->;
-
-/** The key and option builders exposed at one streaming RPC path. */
-export interface RpcStreamLeaf<
+export interface RpcStreamOperationTypes<
   R extends Rpc.Any,
   Prefix extends readonly JsonValue[],
   ClientError,
 > {
-  /** Returns the immutable key prefix for this streaming RPC. */
-  readonly key: () => RpcKey<Prefix, R>;
-
-  /** Builds native filters for this streaming RPC. */
-  readonly queryFilter: LeafQueryFilter<
-    Rpc.PayloadConstructor<R>,
-    PayloadlessRpc<R>,
-    "live" | "streamed",
-    {
-      readonly live: LivePolicyOptions;
-      readonly streamed: StreamedFilterPolicy<StreamedPolicyOptions>;
-    }
-  >;
-
-  /** Builds a semantic key for the latest-value view of the stream. */
-  readonly liveKey: PolicyKeyBuilder<
-    Rpc.PayloadConstructor<R>,
-    ConcreteLiveKey<Prefix, R, ClientError>,
-    PayloadlessRpc<R>,
-    LivePolicyOptions
-  >;
-
-  readonly liveOptions: LiveOptionsBuilder<R, Prefix, ClientError>;
-
-  /** Builds a semantic key for the accumulated view of the stream. */
-  readonly streamedKey: PolicyKeyBuilder<
-    Rpc.PayloadConstructor<R>,
-    ConcreteStreamedKey<Prefix, R, ClientError>,
-    PayloadlessRpc<R>,
-    StreamedPolicyOptions
-  >;
-
-  /** Builds accumulated streamed-query options with Query Core refetch semantics. */
-  readonly streamedOptions: StreamedOptionsBuilder<R, Prefix, ClientError>;
+  readonly key: RpcKey<Prefix, R>;
+  readonly input: Rpc.PayloadConstructor<R>;
+  readonly inputless: PayloadlessRpc<R>;
+  readonly element: Rpc.SuccessChunk<R>;
+  readonly error: RpcStreamQueryError<R, ClientError>;
+  readonly liveError: RpcLiveError<R, ClientError>;
+  readonly requestOptions: RpcOptionsInput<StreamingRpcOptions>;
+  readonly keyOptions: unknown;
 }
-
-export type DirectPayload<R extends Rpc.Any> =
-  | Rpc.PayloadConstructor<R>
-  | PreparedInput<Rpc.PayloadConstructor<R>>;
-
-/** Where the services of a leaf's client Effect come from: the caller, or the tree's Layer. */
-export type RpcServiceSource = ClientServiceSource;
 
 export type RpcLeafEffect<
   R extends Rpc.Any,
   ClientError,
-  ServiceSource extends RpcServiceSource,
-> = ServiceSource extends "layer"
+  Source extends ServiceSource,
+> = Source extends "layer"
   ? RpcClient.RpcClient.Result<
       R,
       ClientError,
@@ -369,59 +169,20 @@ export type RpcLeafEffect<
     : never
   : RpcClient.RpcClient.Result<R, ClientError, false, false>;
 
-/** The key and option builders exposed at one unary RPC path. */
-export interface RpcQueryLeaf<
+export interface RpcOperationTypes<
   R extends Rpc.Any,
   Prefix extends readonly JsonValue[],
   ClientError,
-  ServiceSource extends RpcServiceSource,
 > {
-  /** Runs the RPC through the leaf's runtime and returns its raw success value. */
-  readonly call: DirectCall<
-    DirectPayload<R>,
-    PayloadlessRpc<R>,
-    Rpc.Success<R>,
-    RpcOptionsInput
-  >;
-
-  /** Returns the client Effect for the RPC with its original errors. A Layer-owned tree provides its services. */
-  readonly effect: (
-    ...args: DirectArgs<DirectPayload<R>, PayloadlessRpc<R>, RpcOptionsInput>
-  ) => RpcLeafEffect<R, ClientError, ServiceSource>;
-
-  /** Builds a semantic, data-tagged infinite-query key from constructor input. */
-  readonly infiniteKey: InfiniteKeyBuilder<R, Prefix, ClientError>;
-
-  /** Builds fresh Query Core infinite-query options from a page-input mapper or `skipToken`. */
-  readonly infiniteOptions: InfiniteOptionsBuilder<R, Prefix, ClientError>;
-
-  /** Returns the immutable key prefix for this RPC. */
-  readonly key: () => RpcKey<Prefix, R>;
-
-  /** Returns the immutable key shared by every mutation of this RPC. */
-  readonly mutationKey: () => MutationKey<Prefix, R>;
-
-  /** Builds fresh Query Core mutation options without binding variables. */
-  readonly mutationOptions: MutationBuilder<
-    Rpc.Success<R>,
-    EffectRpcQueryError<RpcFailure<R, ClientError>>,
-    Rpc.PayloadConstructor<R>,
-    MutationKey<Prefix, R>,
-    RpcOptionsInput
-  >;
-
-  /** Builds native filters for this RPC. */
-  readonly queryFilter: LeafQueryFilter<
-    Rpc.PayloadConstructor<R>,
-    PayloadlessRpc<R>,
-    "query" | "infinite"
-  >;
-
-  /** Builds a semantic, data-tagged query key from constructor input. */
-  readonly queryKey: QueryKeyBuilder<R, Prefix, ClientError>;
-
-  /** Builds fresh Query Core query options from constructor input or `skipToken`. */
-  readonly queryOptions: QueryOptionsBuilder<R, Prefix, ClientError>;
+  readonly key: RpcKey<Prefix, R>;
+  readonly input: Rpc.PayloadConstructor<R>;
+  readonly inputless: PayloadlessRpc<R>;
+  readonly success: Rpc.Success<R>;
+  readonly error: EffectRpcQueryError<RpcFailure<R, ClientError>>;
+  readonly pageError:
+    | EffectRpcQueryError<RpcFailure<R, ClientError>>
+    | EffectRpcQueryKeyError;
+  readonly requestOptions: RpcOptionsInput;
 }
 
 export type RpcTagEntry<
@@ -461,7 +222,7 @@ export type PathTree<
   Entry extends PathEntry,
   Prefix extends readonly JsonValue[],
   ClientError,
-  ServiceSource extends RpcServiceSource,
+  Source extends ServiceSource,
   Path extends readonly string[] = readonly [],
   Groups extends Record<string, PathEntry> = GroupedPathEntries<Entry>,
   RootKey extends readonly JsonValue[] = UtilityRootKey<
@@ -476,8 +237,11 @@ export type PathTree<
     ? [Descendants] extends [never]
       ? Groups[Head]["rpc"] extends infer R extends Rpc.Any
         ? StreamingRpc<R> extends never
-          ? RpcQueryLeaf<R, Prefix, ClientError, ServiceSource>
-          : RpcStreamLeaf<R, Prefix, ClientError>
+          ? QueryLeaf<
+              RpcOperationTypes<R, Prefix, ClientError>,
+              RpcLeafEffect<R, ClientError, Source>
+            >
+          : StreamLeaf<RpcStreamOperationTypes<R, Prefix, ClientError>>
         : never
       : {
           readonly [utilityPaths]?: PathsFromTags<Descendants["path"]>;
@@ -488,7 +252,7 @@ export type PathTree<
           Descendants,
           Prefix,
           ClientError,
-          ServiceSource,
+          Source,
           readonly [...Path, Head],
           GroupedPathEntries<Descendants>,
           RootKey
@@ -563,7 +327,7 @@ export type RpcQueryUtils<
   Group extends RpcGroup.Any,
   Prefix extends OptionalKeyPrefix = readonly [],
   ClientError = never,
-  ServiceSource extends RpcServiceSource = "client",
+  Source extends ServiceSource = "client",
 > = {
   readonly [rpcQueryClientError]?: ClientError;
   readonly [utilityPaths]?: PathsFromTags<RpcsOf<Group>["_tag"]>;
@@ -571,7 +335,7 @@ export type RpcQueryUtils<
   readonly key: () => UtilityRootKey<Prefix, RpcKeyNamespace>;
   /** Builds native filters for descendant queries. */
   readonly queryFilter: BranchQueryFilter;
-} & PathTree<RpcPathEntry<RpcsOf<Group>>, Prefix, ClientError, ServiceSource>;
+} & PathTree<RpcPathEntry<RpcsOf<Group>>, Prefix, ClientError, Source>;
 
 export type NeedsKeyEncoder<R extends Rpc.Any> = [
   PayloadSchema<R>["EncodingServices"],
