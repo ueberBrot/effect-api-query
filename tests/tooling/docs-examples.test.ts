@@ -39,6 +39,14 @@ const syntaxNodes = (
         text = String(node.operator);
       } else if (ts.isVariableDeclarationList(node)) {
         text = String(node.getFirstToken()?.kind);
+      } else if (ts.isImportClause(node)) {
+        text = String(node.phaseModifier);
+      } else if (
+        ts.isImportSpecifier(node) ||
+        ts.isExportDeclaration(node) ||
+        ts.isExportSpecifier(node)
+      ) {
+        text = String(node.isTypeOnly);
       }
 
       result.push(`${node.kind}:${text}`);

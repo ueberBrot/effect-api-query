@@ -285,6 +285,14 @@ model a_stalled_mutation {
     fairness = [
         weakly_fair(fn(s: Owner) { s.abort() }),
         weakly_fair(fn(s: Owner) { s.clear() }),
+        weakly_fair(
+            fn(s: Owner) {
+                any r: Resource {
+                    s.release(r, false)
+                }
+            }
+        ),
+        weakly_fair(fn(s: Owner) { s.retire() }),
         all q: Query {
             weakly_fair(fn(s: Owner) { s.stop_query(q) })
         },

@@ -10,7 +10,7 @@ import {
   currentCompiler,
   minimumCompiler,
 } from "./compiler.mts";
-import { assertBudget, compilerBudgets } from "./performance/budgets.mts";
+import { compilerBudgets } from "./performance/budgets.mts";
 import {
   choices,
   packageName,
@@ -381,7 +381,7 @@ const measurements: {
   exitCode: number;
   errors: readonly string[];
   wallMilliseconds: number;
-  diagnostics: CompilerDiagnostics;
+  diagnostics?: CompilerDiagnostics;
 }[] = [];
 
 try {
@@ -473,7 +473,9 @@ try {
               .split("\n")
               .filter((line) => line.includes("error TS")),
             wallMilliseconds: performance.now() - started,
-            diagnostics: parseDiagnostics(output),
+            ...(compilation.status === 0 && {
+              diagnostics: parseDiagnostics(output),
+            }),
           });
         }
       }
@@ -495,6 +497,18 @@ try {
     measurements,
   });
 
+  const failures = measurements.filter((entry) => entry.exitCode !== 0);
+
+  if (failures.length > 0) {
+    process.exitCode = 1;
+
+    for (const failure of failures) {
+      console.error(
+        `${failure.compiler} ${failure.httpClient ?? failure.adapter} ${failure.operations} ${failure.consumer}: compilation failed\n${failure.errors.slice(0, 3).join("\n")}`
+      );
+    }
+  }
+
   for (const measurement of measurements) {
     const adapter =
       measurement.httpClient === undefined ||
@@ -511,20 +525,11 @@ try {
         ? compilerBudgets.get(`${fixtureKey}/configured`)
         : undefined);
 
-    if (budget !== undefined) {
-      assertBudget(key, measurement.diagnostics.instantiations, budget);
-    }
-  }
+    const instantiations = measurement.diagnostics?.instantiations ?? 0;
 
-  const failures = measurements.filter((entry) => entry.exitCode !== 0);
-
-  if (failures.length > 0) {
-    process.exitCode = 1;
-
-    for (const failure of failures) {
-      console.error(
-        `${failure.compiler} ${failure.httpClient ?? failure.adapter} ${failure.operations} ${failure.consumer}: compilation failed\n${failure.errors.slice(0, 3).join("\n")}`
-      );
+    if (budget !== undefined && instantiations > budget) {
+      process.exitCode = 1;
+      console.error(`${key}: ${instantiations} exceeds budget ${budget}`);
     }
   }
 } finally {
