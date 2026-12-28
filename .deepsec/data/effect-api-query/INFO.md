@@ -27,7 +27,7 @@ Review source and Git history. Support each finding or verdict with code referen
 - **Host-wide example state.** HTTP and RPC share in-memory users and diagnostics. RPC commands use caller-supplied operation IDs for start, status, and cancellation. Review ownership where operations access shared state.
 - **Resource lifetime.** A Layer-owned utility tree builds its client on first execution. `dispose` rejects new executions, interrupts its queries and streams, waits for started mutations and calls, and then releases the client and Layer resources (ADR 0060, ADR 0065). The shared Web handler caps buffered request bodies at 1 MiB. Workflow uploads have additional multipart limits. Slow diagnostics, command fibers, and streaming responses have lifetimes beyond body parsing.
 - **Cache and SSR data.** Request inputs become query keys, decoded results can cross into browser hydration, and the Vite example restores directory data from session storage. Review which identity and authority each cache, snapshot, and loader selection belongs to.
-- **Release inputs.** GitHub events, manual docs version and ref selectors, npm metadata, and build artifacts cross into validation and deployment. Monthly CI is the scheduled job. The inspected code shows no application cron, broker-backed consumer, webhook receiver, or executable agent-tool endpoint.
+- **Release inputs.** GitHub events, the manual docs version, npm attestations, and build artifacts cross into validation and deployment. Monthly CI is the scheduled job. The inspected code shows no application cron, broker-backed consumer, webhook receiver, or executable agent-tool endpoint.
 
 ## Project-specific patterns to flag
 
@@ -35,7 +35,7 @@ Review source and Git history. Support each finding or verdict with code referen
 - **Snapshot trust.** Check `decodeQueries` callers for trusted snapshot sources. Hydration validates registered query data.
 - **Sensitive output retention.** The HTTP metadata view caches raw response headers. Contract-derived metadata hydration requires an explicit header allowlist or custom codec when enabled. Execution errors preserve the Effect `Cause`. Check which metadata and failures reach hydration, persistence, UI, or logs.
 - **Example host assumptions.** Follow the verified caller through network requests, SSR, and handler middleware. Check that write authority and operation ownership survive that handoff.
-- **Release provenance.** Follow `resolveDocsRelease`, `verifyDocumentationVersion`, and `version-packages.mts` across ref checks, the docs path allowlist, artifact handoff, and the jobs that receive npm or Pages write permissions.
+- **Release provenance.** Follow `resolveDocsRelease`, `verifyDocumentationVersion`, and `version-packages.mts` across ref checks, provenance checks, artifact handoff, and the jobs that receive npm or Pages write permissions.
 
 ## Known false-positives
 
