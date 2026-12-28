@@ -23,6 +23,7 @@ import { defineLeaf } from "./leaf-recipe";
 import { shareMetadataOptions } from "./metadata-query";
 import type {
   BufferedOperation,
+  ExecutableOperation,
   MutationOperation,
   OperationDescription,
   QueryPreparation,
@@ -413,52 +414,39 @@ const createUnaryBuilders = (
 ) => {
   const runPromiseExit = runners.query;
 
-  const query = createQueryBuilders(
-    description,
-    "query",
-    operationKey,
-    owner,
-    settings,
-    (options, requestOptions) => ({
-      identity: [],
-      options: withDecodedSharing(options),
-      makeQuery: (input) => async (context) =>
-        executeBuffered(
-          description,
-          "query",
-          input,
-          runPromiseExit,
-          requestOptions,
-          context.signal
-        ),
-    })
-  );
+  const buffered = <View extends "query" | "metadata">(
+    operation: ExecutableOperation<View>,
+    view: View,
+    withSharing: typeof withDecodedSharing
+  ) =>
+    createQueryBuilders(
+      description,
+      view,
+      operationKey,
+      owner,
+      settings,
+      (options, requestOptions) => ({
+        identity: [],
+        options: withSharing(options),
+        makeQuery: (input) => async (context) =>
+          executeBuffered(
+            operation,
+            view,
+            input,
+            runPromiseExit,
+            requestOptions,
+            context.signal
+          ),
+      })
+    );
 
   const { metadata } = description;
+  const query = buffered(description, "query", withDecodedSharing);
 
   const metadataQuery =
     metadata === undefined
       ? undefined
-      : createQueryBuilders(
-          description,
-          "metadata",
-          operationKey,
-          owner,
-          settings,
-          (options, requestOptions) => ({
-            identity: [],
-            options: shareMetadataOptions(options),
-            makeQuery: (input) => async (context) =>
-              executeBuffered(
-                metadata,
-                "metadata",
-                input,
-                runPromiseExit,
-                requestOptions,
-                context.signal
-              ),
-          })
-        );
+      : buffered(metadata, "metadata", shareMetadataOptions);
 
   return {
     queryFilter: createLeafFilter(description, operationKey, owner, settings),

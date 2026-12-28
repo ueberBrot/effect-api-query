@@ -213,6 +213,18 @@ const copyCodecAst = (
   return Object.assign(copy, ast, fields);
 };
 
+const mapSuspend = (
+  ast: SchemaAST.Suspend,
+  map: (ast: SchemaAST.AST) => SchemaAST.AST
+) =>
+  new SchemaAST.Suspend(
+    () => map(ast.thunk()),
+    ast.annotations,
+    ast.checks,
+    ast.encoding,
+    ast.context
+  );
+
 export const protectUnion = (codec: Schema.Top): Schema.Top => {
   const preserveUnionMembers = Function.memoize(
     (ast: SchemaAST.AST): SchemaAST.AST => {
@@ -289,13 +301,7 @@ export const protectUnion = (codec: Schema.Top): Schema.Top => {
       }
 
       if (SchemaAST.isSuspend(ast)) {
-        return new SchemaAST.Suspend(
-          () => preserveUnionMembers(ast.thunk()),
-          ast.annotations,
-          ast.checks,
-          ast.encoding,
-          ast.context
-        );
+        return mapSuspend(ast, preserveUnionMembers);
       }
 
       if (!SchemaAST.isUnion(ast)) {
@@ -364,47 +370,37 @@ export const protectUnion = (codec: Schema.Top): Schema.Top => {
   return Schema.make<Schema.Top>(preserveUnionMembers(codec.ast));
 };
 
-export const adaptStreamedElement = (codec: Schema.Top): Schema.Top => {
+/** JSON has no `undefined`, so `beside` marks the other values of a Schema that accepts it. */
+const adaptUndefined = (
+  codec: Schema.Top,
+  alone: Schema.Top,
+  beside: (defined: Schema.Top) => Schema.Top
+): Schema.Top => {
   if (!acceptsUndefined(codec.ast)) {
     return protectUnion(codec);
   }
 
   const withoutUndefined = stripTopLevelUndefined(codec.ast);
 
-  if (withoutUndefined === undefined) {
-    return UndefinedElementCodec;
-  }
+  return withoutUndefined === undefined
+    ? alone
+    : beside(protectUnion(Schema.make<Schema.Top>(withoutUndefined)));
+};
 
-  const nonUndefinedCodec = protectUnion(
-    Schema.make<Schema.Top>(withoutUndefined)
+export const adaptStreamedElement = (codec: Schema.Top): Schema.Top =>
+  adaptUndefined(codec, UndefinedElementCodec, (defined) =>
+    Schema.Union([UndefinedElementCodec, tagCodec("value", defined)])
   );
 
-  return Schema.Union([
-    UndefinedElementCodec,
-    tagCodec("value", nonUndefinedCodec),
-  ]);
-};
-
-export const adaptQueryData = (codec: Schema.Top): Schema.Top => {
-  if (!acceptsUndefined(codec.ast)) {
-    return protectUnion(codec);
-  }
-
-  const withoutUndefined = stripTopLevelUndefined(codec.ast);
-
-  if (withoutUndefined === undefined) {
-    return Schema.Null;
-  }
-
-  const nonUndefined = protectUnion(Schema.make<Schema.Top>(withoutUndefined));
-
-  return acceptsNull(codec.ast)
-    ? nonUndefined
-    : Schema.Union([
-        tagCodec("null", Schema.Null),
-        tagCodec("value", nonUndefined),
-      ]);
-};
+export const adaptQueryData = (codec: Schema.Top): Schema.Top =>
+  adaptUndefined(codec, Schema.Null, (defined) =>
+    acceptsNull(codec.ast)
+      ? defined
+      : Schema.Union([
+          tagCodec("null", Schema.Null),
+          tagCodec("value", defined),
+        ])
+  );
 
 export const adaptWrappedBody = (codec: Schema.Top): Schema.Top =>
   acceptsUndefined(codec.ast) && acceptsNull(codec.ast)
@@ -491,13 +487,7 @@ export const stripBodylessTransport = (ast: SchemaAST.AST): SchemaAST.AST => {
   }
 
   if (SchemaAST.isSuspend(ast)) {
-    return new SchemaAST.Suspend(
-      () => stripBodylessTransport(ast.thunk()),
-      ast.annotations,
-      ast.checks,
-      ast.encoding,
-      ast.context
-    );
+    return mapSuspend(ast, stripBodylessTransport);
   }
 
   return ast;

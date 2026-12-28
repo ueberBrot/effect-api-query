@@ -2,6 +2,7 @@ import type { User } from "@effect-api-query/contracts";
 import { ActionButton } from "@effect-api-query/shared/ui/action-button.tsx";
 import { ConditionalUserQuery } from "@effect-api-query/shared/ui/conditional-user-query.tsx";
 import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
+import { LiveState } from "@effect-api-query/shared/ui/live-state.tsx";
 import { PagedUserDeleteButton } from "@effect-api-query/shared/ui/paged-user-delete-button.tsx";
 import { StreamHistory } from "@effect-api-query/shared/ui/stream-history.tsx";
 import { UserPages } from "@effect-api-query/shared/ui/user-pages.tsx";
@@ -293,22 +294,7 @@ export const QueriesSection = ({
             }}
             updates={diagnostics.data}
           />
-          <div className="border-border bg-background border p-5">
-            <p className="display-heading text-brand-300 text-sm font-bold">
-              Live query: latest only
-            </p>
-            <p className="display-heading text-foreground mt-5 text-2xl font-black">
-              Current state:{" "}
-              {liveDiagnostic.data ??
-                (liveDiagnostic.isError
-                  ? "Unavailable"
-                  : "Waiting for an update…")}
-            </p>
-            <p className="text-text-subtle mt-2 text-sm">
-              Earlier states are replaced.
-            </p>
-            <EffectErrorDetails className="mt-4" error={liveDiagnostic.error} />
-          </div>
+          <LiveState error={liveDiagnostic.error} state={liveDiagnostic.data} />
         </div>
       </div>
     </section>
