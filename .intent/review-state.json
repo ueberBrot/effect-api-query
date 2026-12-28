@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "f83bb416ecbae162ac5334a2a7c13a0a3fadfe4a75e99d5b71293ef162fd38af",
+      "fingerprint": "191715365bd10d307120355895a5c585c7d4b9bc02f0cfa10f82f406185b00c3",
       "snapshot": {
         "GLOSSARY.md": "977cbf4cda37885a242bbb446d7365babe3a0bc2c5d6a96d1d6825030b99df71",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -29,7 +29,7 @@
         "apps/docs/src/content/docs/guides/choose-stream-history.md": "0a60a74aa292f93bf8d18a8826a6343a7541d27435f1c80d263bda77046dc4f7",
         "apps/docs/src/content/docs/guides/conditional-queries.md": "10944f3122935d93c8447f8d0fd3d9805fabea2e9c13739a51feae71e473db73",
         "apps/docs/src/content/docs/guides/custom-key-encoders.md": "3ecda0ffbc6b8241e428db3eb687601c642b3f598222e4ed869eb4ce759ad2e2",
-        "apps/docs/src/content/docs/guides/handle-failures.md": "13909b4952c9b1f4ee2f05fdd2c6a65e25958c0e5c950da141694adaefebfe95",
+        "apps/docs/src/content/docs/guides/handle-failures.md": "9c6d8965c0ed85723168eefd696a7ecc3f2a1d7316a2ed1b9f9cb306a75fa62a",
         "apps/docs/src/content/docs/guides/http-metadata.md": "e07f1aab249005e6c4008c47ee90f0c73590513610cde475348fb5a98deb7147",
         "apps/docs/src/content/docs/guides/http-queries-and-mutations.md": "ea5728606b4c5732968541b05444ea85502eae032a8d108517b65277be77b6c3",
         "apps/docs/src/content/docs/guides/hydrate-query-views.md": "a99e0501d134e123e444f7c314acacd4c5e3cea4373abfbc4d74696861c588c8",
@@ -45,7 +45,7 @@
         "apps/docs/src/content/docs/guides/react-query.md": "5282fa020a792e7b84d81b06f531d7f495f7302ce3c9994d29ecbf23e0549428",
         "apps/docs/src/content/docs/guides/reconnect-streams.md": "ef795004bc0d56649e13eae740abcfa8bff7949d21ee4b4b8542cd99f8de1c40",
         "apps/docs/src/content/docs/guides/refresh-from-events.md": "e2294732dd207f72fa27adc22dcedf9c83402d56c8f52f4c1d20017a77773212",
-        "apps/docs/src/content/docs/guides/retry-queries.md": "2eea3800c8380aa624b2c1d70aafcca9e175e1ae1fd63d9887a4be74e696c088",
+        "apps/docs/src/content/docs/guides/retry-queries.md": "71046c9f2acbbb46ef0f22214a186a117871c18532d169e3204308d94c955879",
         "apps/docs/src/content/docs/guides/scoped-event-cache.md": "15cbad1a04c078ff2544a3fe73db07cad71ab7228e4ac82b0248be83b14c8484",
         "apps/docs/src/content/docs/guides/share-decoded-values.md": "7e4906bd11bf75a84116a9f5556d2e49b340456457f2e162714acd26da52b23f",
         "apps/docs/src/content/docs/guides/solid-query.md": "8172a6482842ce2f882c0c86a3b2d19b5e7a1eef561d7d26fbc66e35d940df51",
@@ -110,7 +110,7 @@
         "docs/adr/0047-derive-hydration-codecs-from-contracts.md": "058367e743de968736adcfe91152c235181efce9016787077b09a53241b381ab",
         "docs/adr/0048-add-optional-react-subpath-wiring.md": "19cac5c0d65fcc08f8e1d7626a8c75834d2a2b2120fd32dcd9dbeeb7c0b2d514",
         "docs/adr/0049-flatten-utility-policy-maps.md": "852f6d4682fb87a94dd118c59091a19b9ed303ebe226a2ec2c1c1cd1238f9e76",
-        "docs/adr/0050-direct-leaf-execution-and-shared-error-handling.md": "8def22cdbc9a1f61d388f6ba6873354a31efe292b646d91f8fb98bb6ce91f9c9",
+        "docs/adr/0050-direct-leaf-execution-and-shared-error-handling.md": "0102cdb01607369b5d5bc7c8d05a82fec478ee53e07efe5d85a5451502d1e56c",
         "docs/adr/0051-colocate-query-filters-on-utility-trees.md": "a66a5bfa5419e6d16da76ee1f2d464fe0bb0baa48cde9a55d54c8bb281d214ce",
         "docs/adr/0052-use-native-cache-operations-in-effect.md": "8941429e0110cea50d0bf1cf855574b557a8c9bc9777cbdba4483dcbb84bbd24",
         "docs/adr/0053-bridge-reactivity-to-scoped-query-invalidation.md": "bb0cdb4cf2e7280dc89b0c7a32ef6405263d29a0f73edcc4a830090802d04aba",
@@ -325,7 +325,7 @@
         "src/http/errors.ts": "0763128846793a347483022c834205f0f1406a26a9299d36dc189001180c3bfa",
         "src/http/key-error.ts": "55651ff0f8505f1d9b5c8885681b9ef9d607c28da441bff89d0f6b0915742eac",
         "src/http/operation.ts": "aa1bd2b381a76fab1b8927c0ea8bd64ab7afc6c6fa45e105b79e5626e16a7b8c",
-        "src/http/request.ts": "f751e9a1c1db01a7981257015391c73e092974035afbc7ef2719d8eba98573cc",
+        "src/http/request.ts": "b2aae12af601dfe490775fa587a9fbb73cd884d2947823033dd2af610d19b0b7",
         "src/http/retry-after.ts": "8adfdd6dbf9d05fb82609afb83d9a48f8abc72e4697ae17c77c3e7fc3cc5e2c6",
         "src/http/streamed-query.ts": "785831c68e71c12a006381b52db4dfd512ddc0ad5cbbeb101139156fe2eb2b07",
         "src/http/types.ts": "0ce6973dff6dce08f23e80c47a5ed16fe9cb1c81d5e37d7aaac97ec1b48eff1d",
@@ -440,7 +440,7 @@
         "tests/http/ndjson-query.test.ts": "ec2d37c49930204843be8a5209e26d5f51b7123b582657315b0a1d60fafe0af9",
         "tests/http/query-options.test.ts": "9187c9a9f8810323a16a2c5ca5aca8f4d9d0bdd2b6936243097fb6531144d8a1",
         "tests/http/retry-after.test.ts": "04f18b16892a8234779265b1a134a1a809a96b3f5752f61a0e1ca54d16213320",
-        "tests/http/semantic-keys.test.ts": "f6732a0974acf834c18d8b46cd9860da358c7f751885685a239d03fe0829be71",
+        "tests/http/semantic-keys.test.ts": "7b431efe8ac02d4a1c5f31d14300741a673aa0775ffabe0556d26ba3ae72ed8b",
         "tests/http/structural-sharing.test.ts": "00fcbb8b700950dd458032e2d7aeeac453bd6dcc9d31ae96acf569161b976a6a",
         "tests/http/transport-cancellation.test.ts": "c2b8140faafae214bf881d338adc27176554d99f4d6d0130eb79a2d1beb44208",
         "tests/react/hydrate-queries.test.tsx": "80d6a90d020859cf893b73e40b05c714fc941f8843d1c4993389b446e9e2aad5",
@@ -560,16 +560,13 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "b3b3f4068ce823c646afd7a71cc86acbca8585c3",
-      "outcome": "updated",
-      "reason": "Documents that lost responses are retried for reads only",
-      "evidence": [
-        "src/core/declared-error.ts",
-        "tests/core/retry-transient-failures.test.ts"
-      ]
+      "head": "c3af08e13e1d18902f9aae97dd5f6caa7e0b61aa",
+      "outcome": "no-change",
+      "reason": "The skill already states both rules; only their wording in the guides changed",
+      "evidence": ["src/http/request.ts", "tests/http/semantic-keys.test.ts"]
     },
     "planning:_artifacts": {
-      "fingerprint": "29fd91aa0910e04f12f73878d2003a96caf78aab48753d4deac01f286731bda7",
+      "fingerprint": "213255662f633ef235c8a0b92ee7f8e8666ee88ac7c54fea5a6d4831c2d20df4",
       "snapshot": {
         "GLOSSARY.md": "977cbf4cda37885a242bbb446d7365babe3a0bc2c5d6a96d1d6825030b99df71",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -598,7 +595,7 @@
         "apps/docs/src/content/docs/guides/choose-stream-history.md": "0a60a74aa292f93bf8d18a8826a6343a7541d27435f1c80d263bda77046dc4f7",
         "apps/docs/src/content/docs/guides/conditional-queries.md": "10944f3122935d93c8447f8d0fd3d9805fabea2e9c13739a51feae71e473db73",
         "apps/docs/src/content/docs/guides/custom-key-encoders.md": "3ecda0ffbc6b8241e428db3eb687601c642b3f598222e4ed869eb4ce759ad2e2",
-        "apps/docs/src/content/docs/guides/handle-failures.md": "13909b4952c9b1f4ee2f05fdd2c6a65e25958c0e5c950da141694adaefebfe95",
+        "apps/docs/src/content/docs/guides/handle-failures.md": "9c6d8965c0ed85723168eefd696a7ecc3f2a1d7316a2ed1b9f9cb306a75fa62a",
         "apps/docs/src/content/docs/guides/http-metadata.md": "e07f1aab249005e6c4008c47ee90f0c73590513610cde475348fb5a98deb7147",
         "apps/docs/src/content/docs/guides/http-queries-and-mutations.md": "ea5728606b4c5732968541b05444ea85502eae032a8d108517b65277be77b6c3",
         "apps/docs/src/content/docs/guides/hydrate-query-views.md": "a99e0501d134e123e444f7c314acacd4c5e3cea4373abfbc4d74696861c588c8",
@@ -614,7 +611,7 @@
         "apps/docs/src/content/docs/guides/react-query.md": "5282fa020a792e7b84d81b06f531d7f495f7302ce3c9994d29ecbf23e0549428",
         "apps/docs/src/content/docs/guides/reconnect-streams.md": "ef795004bc0d56649e13eae740abcfa8bff7949d21ee4b4b8542cd99f8de1c40",
         "apps/docs/src/content/docs/guides/refresh-from-events.md": "e2294732dd207f72fa27adc22dcedf9c83402d56c8f52f4c1d20017a77773212",
-        "apps/docs/src/content/docs/guides/retry-queries.md": "2eea3800c8380aa624b2c1d70aafcca9e175e1ae1fd63d9887a4be74e696c088",
+        "apps/docs/src/content/docs/guides/retry-queries.md": "71046c9f2acbbb46ef0f22214a186a117871c18532d169e3204308d94c955879",
         "apps/docs/src/content/docs/guides/scoped-event-cache.md": "15cbad1a04c078ff2544a3fe73db07cad71ab7228e4ac82b0248be83b14c8484",
         "apps/docs/src/content/docs/guides/share-decoded-values.md": "7e4906bd11bf75a84116a9f5556d2e49b340456457f2e162714acd26da52b23f",
         "apps/docs/src/content/docs/guides/solid-query.md": "8172a6482842ce2f882c0c86a3b2d19b5e7a1eef561d7d26fbc66e35d940df51",
@@ -679,7 +676,7 @@
         "docs/adr/0047-derive-hydration-codecs-from-contracts.md": "058367e743de968736adcfe91152c235181efce9016787077b09a53241b381ab",
         "docs/adr/0048-add-optional-react-subpath-wiring.md": "19cac5c0d65fcc08f8e1d7626a8c75834d2a2b2120fd32dcd9dbeeb7c0b2d514",
         "docs/adr/0049-flatten-utility-policy-maps.md": "852f6d4682fb87a94dd118c59091a19b9ed303ebe226a2ec2c1c1cd1238f9e76",
-        "docs/adr/0050-direct-leaf-execution-and-shared-error-handling.md": "8def22cdbc9a1f61d388f6ba6873354a31efe292b646d91f8fb98bb6ce91f9c9",
+        "docs/adr/0050-direct-leaf-execution-and-shared-error-handling.md": "0102cdb01607369b5d5bc7c8d05a82fec478ee53e07efe5d85a5451502d1e56c",
         "docs/adr/0051-colocate-query-filters-on-utility-trees.md": "a66a5bfa5419e6d16da76ee1f2d464fe0bb0baa48cde9a55d54c8bb281d214ce",
         "docs/adr/0052-use-native-cache-operations-in-effect.md": "8941429e0110cea50d0bf1cf855574b557a8c9bc9777cbdba4483dcbb84bbd24",
         "docs/adr/0053-bridge-reactivity-to-scoped-query-invalidation.md": "bb0cdb4cf2e7280dc89b0c7a32ef6405263d29a0f73edcc4a830090802d04aba",
@@ -894,7 +891,7 @@
         "src/http/errors.ts": "0763128846793a347483022c834205f0f1406a26a9299d36dc189001180c3bfa",
         "src/http/key-error.ts": "55651ff0f8505f1d9b5c8885681b9ef9d607c28da441bff89d0f6b0915742eac",
         "src/http/operation.ts": "aa1bd2b381a76fab1b8927c0ea8bd64ab7afc6c6fa45e105b79e5626e16a7b8c",
-        "src/http/request.ts": "f751e9a1c1db01a7981257015391c73e092974035afbc7ef2719d8eba98573cc",
+        "src/http/request.ts": "b2aae12af601dfe490775fa587a9fbb73cd884d2947823033dd2af610d19b0b7",
         "src/http/retry-after.ts": "8adfdd6dbf9d05fb82609afb83d9a48f8abc72e4697ae17c77c3e7fc3cc5e2c6",
         "src/http/streamed-query.ts": "785831c68e71c12a006381b52db4dfd512ddc0ad5cbbeb101139156fe2eb2b07",
         "src/http/types.ts": "0ce6973dff6dce08f23e80c47a5ed16fe9cb1c81d5e37d7aaac97ec1b48eff1d",
@@ -1009,7 +1006,7 @@
         "tests/http/ndjson-query.test.ts": "ec2d37c49930204843be8a5209e26d5f51b7123b582657315b0a1d60fafe0af9",
         "tests/http/query-options.test.ts": "9187c9a9f8810323a16a2c5ca5aca8f4d9d0bdd2b6936243097fb6531144d8a1",
         "tests/http/retry-after.test.ts": "04f18b16892a8234779265b1a134a1a809a96b3f5752f61a0e1ca54d16213320",
-        "tests/http/semantic-keys.test.ts": "f6732a0974acf834c18d8b46cd9860da358c7f751885685a239d03fe0829be71",
+        "tests/http/semantic-keys.test.ts": "7b431efe8ac02d4a1c5f31d14300741a673aa0775ffabe0556d26ba3ae72ed8b",
         "tests/http/structural-sharing.test.ts": "00fcbb8b700950dd458032e2d7aeeac453bd6dcc9d31ae96acf569161b976a6a",
         "tests/http/transport-cancellation.test.ts": "c2b8140faafae214bf881d338adc27176554d99f4d6d0130eb79a2d1beb44208",
         "tests/react/hydrate-queries.test.tsx": "80d6a90d020859cf893b73e40b05c714fc941f8843d1c4993389b446e9e2aad5",
@@ -1129,13 +1126,10 @@
         "tests/types/utility-configuration-contract.ts": "718930287b435ff3c12b2e404403676cbb5cfba972a4f9cce30eef02a471d411",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "b3b3f4068ce823c646afd7a71cc86acbca8585c3",
+      "head": "c3af08e13e1d18902f9aae97dd5f6caa7e0b61aa",
       "outcome": "no-change",
-      "reason": "Documents that lost responses are retried for reads only",
-      "evidence": [
-        "src/core/declared-error.ts",
-        "tests/core/retry-transient-failures.test.ts"
-      ]
+      "reason": "The skill already states both rules; only their wording in the guides changed",
+      "evidence": ["src/http/request.ts", "tests/http/semantic-keys.test.ts"]
     },
     "source:vite.config.ts": {
       "fingerprint": "d0f154cbc1982590754d972dc26dd7944b98e1cd9998d55f90b80a3d2743dd94",
