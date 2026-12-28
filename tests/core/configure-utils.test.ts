@@ -405,6 +405,10 @@ it.effect(
         ["paths", { "users.missing": {} }],
       ]);
 
+      const unknownEmptyPath = Object.fromEntries([
+        ["paths", { "users.missing": undefined }],
+      ]);
+
       const unknownOption = Object.fromEntries([
         ["paths", { "users.get": { query: { retrry: false } } }],
       ]);
@@ -412,6 +416,9 @@ it.effect(
       const leafPaths = Object.fromEntries([["paths", {}]]);
       expect(() =>
         configureUtils<typeof base, object>(base, unknownPath)
+      ).toThrow("Unknown utility path: users.missing");
+      expect(() =>
+        configureUtils<typeof base, object>(base, unknownEmptyPath)
       ).toThrow("Unknown utility path: users.missing");
       expect(() =>
         configureUtils<typeof base, object>(base, unknownOption)

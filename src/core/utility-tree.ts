@@ -2,12 +2,14 @@ import { hashKey, skipToken } from "@tanstack/query-core";
 import type { QueryKey } from "@tanstack/query-core";
 import * as Predicate from "effect/Predicate";
 
+import { mutationAttempt, queryAttempt } from "./attempt";
+import type { LeafSettings } from "./attempt";
 import { createBranchFilter } from "./branch-filter";
 import type { FilterPath } from "./branch-filter";
 import type { ClientSource, LeafRunners } from "./client-source";
-import { isCallback } from "./configure";
+import { isCallback, mergeMutationOptions } from "./configure";
 import type { RuntimeOptions, RuntimeQueryBuilder } from "./configure";
-import { keepClientPolicy, withDecodedSharing } from "./decoded-sharing";
+import { withDecodedSharing } from "./decoded-sharing";
 import type { QueryView } from "./inference";
 import {
   branchKey,
@@ -17,16 +19,8 @@ import {
   utilityRootKey,
   viewKey,
 } from "./key-layout";
-import { materializeLeaf } from "./leaf-recipe";
-import type {
-  GeneratedLeaf,
-  RunnerWrapper,
-  StreamDefaults,
-} from "./leaf-recipe";
-import {
-  prepareMetadataExecution,
-  shareMetadataOptions,
-} from "./metadata-query";
+import { defineLeaf } from "./leaf-recipe";
+import { shareMetadataOptions } from "./metadata-query";
 import type {
   BufferedOperation,
   MutationOperation,
@@ -53,7 +47,6 @@ import type {
   RunPromiseExit,
   StreamedPolicyOptions,
 } from "./types";
-import { defineLazyLeafDescriptor } from "./utility-node";
 import type { RuntimeUtilityNode } from "./utility-node";
 import {
   normalizeUtilityKeyPrefix,
@@ -141,7 +134,7 @@ const createLeafFilter =
     description: UnaryOperation | StreamingOperation,
     operationKey: readonly JsonValue[],
     owner: PreparedInputOwner,
-    defaults?: StreamDefaults
+    { queries }: LeafSettings
   ) =>
   (argument: LeafFilterOptions = {}): QueryFilter => {
     const { view, input, ...filterOptions } = argument;
@@ -168,7 +161,7 @@ const createLeafFilter =
         ? prepareStreamFilter(
             description,
             filterOptions,
-            defaults?.[view],
+            queries[view]?.policy,
             view
           )
         : { identity: undefined, options: filterOptions };
@@ -190,13 +183,14 @@ const createLeafFilter =
 
 const prepareQueryOptions = (
   description: OperationDescription,
+  defaults: RuntimeOptions | undefined,
   argument: unknown
 ) => {
   if (argument !== undefined && !Predicate.isObject(argument)) {
     throw new TypeError("Query options must be an object");
   }
 
-  const options = { ...argument };
+  const options: RuntimeOptions = { ...defaults, ...argument };
 
   for (const option of ["queryKeyHashFn", "queryHash"] as const) {
     if (Object.hasOwn(options, option)) {
@@ -242,27 +236,29 @@ const createKeyBuilder =
 
 const createQueryBuilders = (
   description: UnaryOperation | StreamingOperation,
-  operationKey: readonly JsonValue[],
+  view: QueryView,
+  leafKey: readonly JsonValue[],
   owner: PreparedInputOwner,
+  settings: LeafSettings,
   prepareOptions: (
     options: RuntimeOptions,
-    requestOptions: unknown,
-    skipped: boolean
+    requestOptions: unknown
   ) => QueryPreparation,
   prepareIdentity?: (options: RuntimeOptions) => readonly JsonValue[]
 ) => {
+  const operationKey = viewKey(leafKey, view);
+  const defaults = settings.queries[view]?.policy;
+
   const buildOptions: RuntimeQueryBuilder = (argument) => {
     const { input, options, requestOptions } = prepareQueryOptions(
       description,
+      defaults,
       argument
     );
 
-    const skipped =
-      description.input._tag !== "Inputless" && input === skipToken;
+    const prepared = prepareOptions(options, requestOptions);
 
-    const prepared = prepareOptions(options, requestOptions, skipped);
-
-    if (skipped) {
+    if (description.input._tag !== "Inputless" && input === skipToken) {
       return {
         ...prepared.options,
         queryFn: skipToken,
@@ -274,13 +270,18 @@ const createQueryBuilders = (
 
     return {
       ...prepared.options,
-      queryFn: prepared.makeQuery(query.input),
+      queryFn: queryAttempt(settings, view, prepared.makeQuery(query.input)),
       queryKey: query.key,
     };
   };
 
   return {
-    key: createKeyBuilder(owner, operationKey, prepareIdentity),
+    key: createKeyBuilder(
+      owner,
+      operationKey,
+      prepareIdentity &&
+        ((options) => prepareIdentity({ ...defaults, ...options }))
+    ),
     options: buildOptions,
   };
 };
@@ -289,7 +290,8 @@ const createInfiniteBuilders = (
   description: UnaryOperation,
   operationKey: readonly JsonValue[],
   owner: PreparedInputOwner,
-  runPromiseExit: RunPromiseExit<unknown>
+  runPromiseExit: RunPromiseExit<unknown>,
+  settings: LeafSettings
 ) => {
   const infiniteOperationKey = viewKey(operationKey, "infinite");
 
@@ -301,6 +303,7 @@ const createInfiniteBuilders = (
   const infiniteOptions: RuntimeQueryBuilder = (argument) => {
     const { input, options, requestOptions } = prepareQueryOptions(
       description,
+      settings.queries.infinite?.policy,
       argument
     );
 
@@ -339,7 +342,7 @@ const createInfiniteBuilders = (
 
     return {
       ...withDecodedSharing(options),
-      queryFn: async (context) => {
+      queryFn: queryAttempt(settings, "infinite", async (context) => {
         const pageRequest = pageInputFor(context.pageParam);
 
         const executionInput =
@@ -347,18 +350,15 @@ const createInfiniteBuilders = (
             ? description.input.pageInput(pageRequest)
             : undefined;
 
-        return keepClientPolicy(
-          context,
-          await executeBuffered(
-            description,
-            "infinite",
-            executionInput,
-            runPromiseExit,
-            requestOptions,
-            context.signal
-          )
+        return executeBuffered(
+          description,
+          "infinite",
+          executionInput,
+          runPromiseExit,
+          requestOptions,
+          context.signal
         );
-      },
+      }),
       queryKey: prepared.key,
     };
   };
@@ -370,6 +370,7 @@ const createBufferedBuilders = (
   description: UnaryOperation | MutationOperation,
   operationKey: readonly JsonValue[],
   runners: LeafRunners,
+  settings: LeafSettings,
   owner?: PreparedInputOwner
 ) => {
   const mutationKey = viewKey(operationKey, "mutation");
@@ -409,21 +410,22 @@ const createBufferedBuilders = (
       return invoke(input, requestOptions);
     };
 
-  const mutationOptions = (argument: RuntimeOptions = {}) => {
-    const options = { ...argument };
+  const mutationOptions = (argument?: RuntimeOptions) => {
+    const options = mergeMutationOptions(settings.mutations, argument);
     const requestOptions = description.takeOptions(options);
 
     return {
       ...options,
 
-      mutationFn: async (variables: unknown) =>
+      mutationFn: mutationAttempt(settings, async (variables) =>
         executeBuffered(
           description,
           "mutation",
           variables,
           runners.mutation,
           requestOptions
-        ),
+        )
+      ),
       mutationKey,
     };
   };
@@ -440,29 +442,28 @@ const createUnaryBuilders = (
   description: UnaryOperation,
   operationKey: readonly JsonValue[],
   owner: PreparedInputOwner,
-  runners: LeafRunners
+  runners: LeafRunners,
+  settings: LeafSettings
 ) => {
   const runPromiseExit = runners.query;
-  const queryOperationKey = viewKey(operationKey, "query");
 
   const query = createQueryBuilders(
     description,
-    queryOperationKey,
+    "query",
+    operationKey,
     owner,
+    settings,
     (options, requestOptions) => ({
       identity: [],
       options: withDecodedSharing(options),
       makeQuery: (input) => async (context) =>
-        keepClientPolicy(
-          context,
-          await executeBuffered(
-            description,
-            "query",
-            input,
-            runPromiseExit,
-            requestOptions,
-            context.signal
-          )
+        executeBuffered(
+          description,
+          "query",
+          input,
+          runPromiseExit,
+          requestOptions,
+          context.signal
         ),
     })
   );
@@ -474,24 +475,41 @@ const createUnaryBuilders = (
       ? undefined
       : createQueryBuilders(
           description,
-          viewKey(operationKey, "metadata"),
+          "metadata",
+          operationKey,
           owner,
-          (options, requestOptions, skipped) => ({
+          settings,
+          (options, requestOptions) => ({
             identity: [],
-            options: skipped ? options : shareMetadataOptions(options),
-            makeQuery: prepareMetadataExecution(
-              metadata,
-              options,
-              runPromiseExit,
-              requestOptions
-            ),
+            options: shareMetadataOptions(options),
+            makeQuery: (input) => async (context) =>
+              executeBuffered(
+                metadata,
+                "metadata",
+                input,
+                runPromiseExit,
+                requestOptions,
+                context.signal
+              ),
           })
         );
 
   return {
-    queryFilter: createLeafFilter(description, operationKey, owner),
-    ...createInfiniteBuilders(description, operationKey, owner, runPromiseExit),
-    ...createBufferedBuilders(description, operationKey, runners, owner),
+    queryFilter: createLeafFilter(description, operationKey, owner, settings),
+    ...createInfiniteBuilders(
+      description,
+      operationKey,
+      owner,
+      runPromiseExit,
+      settings
+    ),
+    ...createBufferedBuilders(
+      description,
+      operationKey,
+      runners,
+      settings,
+      owner
+    ),
     queryKey: query.key,
     queryOptions: query.options,
     ...(metadataQuery === undefined
@@ -508,13 +526,15 @@ const createStreamingBuilders = (
   operationKey: readonly JsonValue[],
   owner: PreparedInputOwner,
   runners: LeafRunners,
-  defaults: StreamDefaults | undefined
+  settings: LeafSettings
 ) => {
   const createView = (operation: "live" | "streamed") =>
     createQueryBuilders(
       description,
-      viewKey(operationKey, operation),
+      operation,
+      operationKey,
       owner,
+      settings,
       (options, requestOptions) => {
         const prepared = prepareStream(
           description,
@@ -536,19 +556,14 @@ const createStreamingBuilders = (
           },
         };
       },
-      (options) =>
-        prepareStream(
-          description,
-          { ...defaults?.[operation], ...options },
-          operation
-        ).identity
+      (options) => prepareStream(description, options, operation).identity
     );
 
   const live = createView("live");
   const streamed = createView("streamed");
 
   return {
-    queryFilter: createLeafFilter(description, operationKey, owner, defaults),
+    queryFilter: createLeafFilter(description, operationKey, owner, settings),
     liveKey: live.key,
     liveOptions: live.options,
     streamedKey: streamed.key,
@@ -685,17 +700,14 @@ const insertLeaf = (
   const leafKey = () => operationKey;
   let inputOwner: PreparedInputOwner | undefined;
 
-  const buildLeaf = (
-    wrapRunner?: RunnerWrapper,
-    streamDefaults?: StreamDefaults
-  ): GeneratedLeaf => {
-    const runners = source.leafRunners(wrapRunner);
+  const build = (settings: LeafSettings): RuntimeUtilityNode => {
+    const runners = source.leafRunners(settings.owner?.wrapRunner);
 
     if (description.kind === "Mutation") {
-      return Object.freeze({
+      return {
         key: leafKey,
-        ...createBufferedBuilders(description, operationKey, runners),
-      });
+        ...createBufferedBuilders(description, operationKey, runners, settings),
+      };
     }
 
     if (inputOwner === undefined) {
@@ -710,27 +722,23 @@ const insertLeaf = (
             operationKey,
             inputOwner,
             runners,
-            streamDefaults
+            settings
           )
-        : createUnaryBuilders(description, operationKey, inputOwner, runners);
+        : createUnaryBuilders(
+            description,
+            operationKey,
+            inputOwner,
+            runners,
+            settings
+          );
 
-    return Object.freeze({ key: leafKey, ...builders });
+    return { key: leafKey, ...builders };
   };
-
-  let base: GeneratedLeaf | undefined;
-
-  const rebuild = (
-    wrapRunner?: RunnerWrapper,
-    streamDefaults?: StreamDefaults
-  ) =>
-    wrapRunner === undefined && streamDefaults === undefined
-      ? (base ??= buildLeaf())
-      : buildLeaf(wrapRunner, streamDefaults);
 
   Object.defineProperty(
     branch.node,
     leafName,
-    defineLazyLeafDescriptor(() => materializeLeaf({ rebuild, layers: [] }))
+    defineLeaf({ build, layers: [] })
   );
 };
 

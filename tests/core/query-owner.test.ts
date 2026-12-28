@@ -23,7 +23,7 @@ import {
 import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
 import { captureFailure, gate } from "../fixtures/async";
-import { group, makeClient, makeUnusedRpcClient } from "../fixtures/effect-rpc";
+import { group, makeClient } from "../fixtures/effect-rpc";
 import { fakeFlatClient } from "../fixtures/fake-clients";
 
 const acquireEmptyOwner = async () =>
@@ -758,18 +758,15 @@ describe("query owners", () => {
     }
   );
 
-  it("trackUtils accepts a tree without operations", async () => {
+  it("trackUtils returns a tree without operations unchanged", async () => {
     const emptyGroup = RpcGroup.make();
 
     const empty = createRpcQueryUtils(emptyGroup, {
-      client: makeUnusedRpcClient(emptyGroup),
+      client: fakeFlatClient(emptyGroup, () => Effect.void),
     });
 
-    const owner = await acquireQueryOwner(
-      async (setup) => await Promise.resolve(setup.trackUtils(empty))
-    );
-
-    expect(owner.resources).toBe(empty);
+    const owner = await acquireEmptyOwner();
+    expect(owner.trackUtils(empty)).toBe(empty);
     await owner.dispose();
   });
 

@@ -4,28 +4,17 @@ import {
   QueryCache,
   QueryClient,
 } from "@tanstack/query-core";
-import type {
-  QueryClientConfig,
-  QueryFunctionContext,
-} from "@tanstack/query-core";
+import type { QueryClientConfig } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 
-import { configureMutation, configureQuery, isCallback } from "./configure";
-import type { RuntimeOptions } from "./configure";
+import type { LeafOwner } from "./attempt";
 import { getExecutionCause } from "./declared-error";
-import {
-  hasLeafViews,
-  materializeLeaf,
-  queryBuilders,
-  readLeafRecipe,
-} from "./leaf-recipe";
-import type { GeneratedLeaf, LeafOwner } from "./leaf-recipe";
+import { mapLeaves } from "./leaf-recipe";
 import { linkRunner } from "./linked-abort";
 import { resolveRuntime } from "./runtime";
 import type { RunPromiseExit, RuntimeInput } from "./types";
-import { isUtilityNode, mapUtilityChildren } from "./utility-node";
-import type { RuntimeUtilityNode, UtilityNode } from "./utility-node";
+import type { UtilityNode } from "./utility-node";
 
 class QueryOwnerRetiredError extends Error {
   constructor() {
@@ -33,8 +22,6 @@ class QueryOwnerRetiredError extends Error {
     this.name = "QueryOwnerRetiredError";
   }
 }
-
-const trackedOwners = new WeakMap<UtilityNode, symbol>();
 
 interface PendingWork {
   readonly result: Promise<unknown>;
@@ -147,7 +134,6 @@ export const acquireQueryOwner = async <A>(
   acquire: (setup: QueryOwnerSetup) => Promise<A>,
   cacheConfig?: QueryClientConfig
 ): Promise<QueryOwner<A>> => {
-  const ownerToken = Symbol("QueryOwner");
   const releases: (() => void | Promise<void>)[] = [];
   const pending = new Set<PendingWork>();
   const retiring = new AbortController();
@@ -235,100 +221,21 @@ export const acquireQueryOwner = async <A>(
     };
   };
 
-  const trackQuery = async <Data>({
-    context,
-    next,
-  }: {
-    readonly context: QueryFunctionContext;
-    readonly next: () => Promise<Data>;
-  }) => await track(next, context.signal);
-
-  const trackMutation = async <Data>({
-    next,
-  }: {
-    readonly next: () => Promise<Data>;
-  }) => await track(next);
-
-  const wrapExecution = (leaf: GeneratedLeaf): GeneratedLeaf => {
-    const tracked = { ...leaf };
-    const { call } = leaf;
-
-    if (isCallback(call)) {
-      tracked["call"] = async (options?: RuntimeOptions) => {
-        assertActive();
-
-        return await call(options);
-      };
-    }
-
-    for (const { view, name, builder } of queryBuilders(leaf)) {
-      tracked[name] = configureQuery(builder, view, {
-        interceptors: [trackQuery],
-      });
-    }
-
-    const { mutationOptions } = leaf;
-
-    if (mutationOptions !== undefined) {
-      tracked.mutationOptions = configureMutation(mutationOptions, {
-        interceptors: [trackMutation],
-      });
-    }
-
-    return tracked;
-  };
-
-  const leafOwner: LeafOwner = { token: ownerToken, wrapRunner, wrapExecution };
-
-  const isAlreadyTracked = (token: symbol | undefined) => {
-    if (token !== undefined && token !== ownerToken) {
-      throw new Error("Utility node is already tracked by another query owner");
-    }
-
-    return token !== undefined;
-  };
-
-  const trackNode = (node: RuntimeUtilityNode): RuntimeUtilityNode => {
-    if (isAlreadyTracked(trackedOwners.get(node))) {
-      return node;
-    }
-
-    const recipe = readLeafRecipe(node);
-
-    if (recipe !== undefined) {
-      return isAlreadyTracked(recipe.owner?.token)
-        ? node
-        : materializeLeaf({ ...recipe, owner: leafOwner });
-    }
-
-    const tracked = mapUtilityChildren(node, trackNode, (slot) =>
-      isAlreadyTracked(slot.ownerToken)
-        ? slot
-        : { materialize: () => trackNode(slot.materialize()), ownerToken }
-    );
-
-    if (tracked === undefined) {
-      if (!hasLeafViews(node)) {
-        return node;
-      }
-
-      throw new TypeError("Expected a generated utility leaf");
-    }
-
-    if (tracked !== node) {
-      trackedOwners.set(tracked, ownerToken);
-    }
-
-    return tracked;
-  };
+  const leafOwner: LeafOwner = { track, wrapRunner };
 
   function trackUtils<Node extends UtilityNode>(node: Node): Node;
   function trackUtils(node: UtilityNode): UtilityNode {
-    if (!isUtilityNode(node)) {
-      throw new TypeError("Expected a generated utility tree, branch, or leaf");
-    }
+    return mapLeaves(node, (recipe) => {
+      if (recipe.owner !== undefined && recipe.owner !== leafOwner) {
+        throw new Error(
+          "Utility node is already tracked by another query owner"
+        );
+      }
 
-    return trackNode(node);
+      return recipe.owner === leafOwner
+        ? recipe
+        : { ...recipe, owner: leafOwner };
+    });
   }
 
   const retire = async () => {
