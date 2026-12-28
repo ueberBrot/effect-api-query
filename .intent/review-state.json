@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "fac63909da6635b7a044f4c77144ed1723982449130cdfc836404a0141b4727c",
+      "fingerprint": "b74e5025d75f5133a20515bf5b30c453875e63fcc9c25d5b78f59f0fae4e97fb",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -60,7 +60,7 @@
         "apps/docs/src/content/docs/guides/websocket-clients.md": "263cca2800135403fd9bd91beb2005c7e006dcead8a3ccf26bdd27d030c91082",
         "apps/docs/src/content/docs/index.mdx": "db29176b42e13242b037385b88282bc628c460976c15dd431a9c019d50ef0f55",
         "apps/docs/src/content/docs/integrations/index.md": "1fea300351ee69e651f4a5845d2157335b6d7507cf26d76e7ae6316b21d67cc5",
-        "apps/docs/src/content/docs/reference/compatibility-and-limits.md": "136ac58f2b140f311688ba371dd613d4ee3622f3529df3d513a24f5147d40e17",
+        "apps/docs/src/content/docs/reference/compatibility-and-limits.md": "2c7bb14f66c3a772d2d4089341fe563e8764c8c3da5ac9fc16ab01988012072e",
         "apps/docs/src/content/docs/reference/errors.md": "2b6f9beb0895f915850e2f48f03f380989a7c73b1632b5c83298324e5c05fa9f",
         "apps/docs/src/content/docs/reference/factory.md": "8428c4f23f48724f352e995c508dbe1f99eefb5898aad2943900568662f0ca3e",
         "apps/docs/src/content/docs/reference/generated-builders.md": "6d9d0da3401b5b4bd09cb40c0d234cdcdd4b92b27191ea8e46f0a630613859a2",
@@ -253,7 +253,7 @@
         "scripts/measure-structural-sharing.mts": "2cf764ff242bce4de3f04dbbdb44d9924f2ead935353acb3a7a2e1a876b96c87",
         "scripts/measure-types.mts": "e6b49c2d27cd7e87f4bc85efb76b9eb7f57620094a0e6f25124bf20b1c847de2",
         "scripts/oxlint-no-comments.mts": "c422884d71a9063a260fd90e48fec9a6f1b68648657a4ecb7aef92e684b68e78",
-        "scripts/performance/budgets.mts": "aeb21aa8b68ffa07debb4856bb77dffdda312967bd8bdad6b8b5afb32a0df1c4",
+        "scripts/performance/budgets.mts": "cb5dc2965cdb56a96111d2e1c85865188bdd5b6ecf76768bcdf641adb4da38be",
         "scripts/performance/common.mts": "cea3049153b4270ebeda543f3d5f6c0de3b73b63ec5e2243cc75a4e9ceb0e4f1",
         "scripts/resolve-docs-release.mts": "d56815e82d4a668b9b37fc3df719bbedf9b7b02b8403d19660356a8d31230cc8",
         "scripts/verify-docs-examples.mts": null,
@@ -278,7 +278,7 @@
         "src/core/configure.ts": "8017abc35f1514cae9aa47234f73c6b256dfed54ee0d1a11b883251ba8f7ca88",
         "src/core/container-sharing.ts": "4b10d595f7bbe6bdd8d3a9906b1b4f4634015accc81f7186b38d6db524b400b4",
         "src/core/contract-hydration-types.ts": "8bdcd28aafdd9f4014621e72d58a57a7ab750bdd9af4503486e6565dccd16af6",
-        "src/core/contract-hydration.ts": "ba241ddfccc192ba359932e6a5eaed23d26369204853fc5d24a13d089ac89f38",
+        "src/core/contract-hydration.ts": "5b9999605ad794a32711a448b7eaf2ec856c3e3d3ae06b9d624a3240f2cb0a39",
         "src/core/declared-error.ts": "d0d6c93e830f8bb3ba3752d26ff9d321c1193d90b43480e75b527876dcd91445",
         "src/core/decoded-sharing.ts": "18cd22c0274164210bc831d585c8fb26e2502c7b57d7bc84815e6c659500bc37",
         "src/core/hydration-snapshot.ts": "e64a9de987584c3dfbb2f94a7a868d01d6197c2447dfefbb512f062ff9c22b0f",
@@ -309,13 +309,13 @@
         "src/core/stream-snapshot.ts": "2072a66606390403c85608ec3b605a77bf103f8ca530c2be1ceafb5130599075",
         "src/core/streamed-query.ts": "872bafdfcaf652c2fc0170b632b1fe403a208f7a59062536d1ab15f613218601",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
-        "src/core/types.ts": "243eaefca9e64f6b8351f3c7f695aa5930c9b07f9886042ef5916c97e846ef13",
+        "src/core/types.ts": "b4ea130d81377e521cc03fbe0ccce9a3f79fe2612eca9ab211f9ed057b69b105",
         "src/core/utility-node.ts": "54dbf9050fc125aab59a1b44cea9d910edcd7c8d2d1c32fa5abdaa1a50b9b9fb",
         "src/core/utility-path.ts": "1101bf66fc04dcdba8889688f1d40a471c0cd4e825ec3741e37864a0219ee577",
         "src/core/utility-tree.ts": "2abc1395db0657f34a4304137931a9d42cd4c2f9eb814e030e8c67fda42befff",
         "src/http/config-error.ts": "1a2fe9fa1e54ce04efc79e457a639e827180546070041ce50c6fe6a2a7cfcfbf",
         "src/http/contract.ts": "7711e992935681154e4190c7171a711061091dc413cb5ef27d4feb9004160723",
-        "src/http/create-utils.ts": "1ff1a318868dddcd8de869f51c3f395a3e59ab6bf1eb6c916935b1789a0f08ca",
+        "src/http/create-utils.ts": "8051c5dacc25dd80b720ab4722e32ac19a97532aff52f43ebc61ebd2701970b2",
         "src/http/empty-stream-error.ts": "62cd4343a49a8523fa36f460394b8d6005dbb5b46118400067ded6c4ec4e4065",
         "src/http/endpoint.ts": "cc1397c812192c008e7308ef6d7a0662e165453a8a712bc5a9ca5f0830d22aa2",
         "src/http/errors.ts": "0763128846793a347483022c834205f0f1406a26a9299d36dc189001180c3bfa",
@@ -329,7 +329,7 @@
         "src/react/index.tsx": "0a483981b1ac2afad4fe166342662c31c9e7b657296808f32531780790cec186",
         "src/rpc/config-error.ts": "72ed71fa9d73d0abe2d6de6a8e017784c7aad26e8edc77f93b0d9b3cb0713e9c",
         "src/rpc/contract.ts": "cd9a16a60fd4f23a9d8a3e03d696ad8d662d0b0a9327c0253aed288b4c1e788f",
-        "src/rpc/create-utils.ts": "0ee1080ed9b5343cb04f2e20b87a5cd73f3bdab4009b6bb12058a9f3be3da4fb",
+        "src/rpc/create-utils.ts": "523ebee7f3b25b8e247bf42c317884b196fa537137a45ed7b562a38ea9078581",
         "src/rpc/empty-stream-error.ts": "a86977e6dc7828f85aa0edd72607e64e3a98f4e40dd4c68db1fbb4bdc6457b34",
         "src/rpc/errors.ts": "bd9291a350f5926cec68ec5832e7469f2d7d08b60ee77f700bba16a799ea2467",
         "src/rpc/key-error.ts": "2d912ec90f4b5194d1e1b893afe56fd12410642948ad4e4081a050eaa9e09f63",
@@ -339,7 +339,7 @@
         "tests/core/cache-recipes.test.ts": "b5f5f1e47fe68125739cd8be0c5465905d85e9e68ce85ad763838d83622c6e73",
         "tests/core/configure-utils-composition.test.ts": "a33fde956ec7445cb7c1be3451489e4b998a704b3b82671254fc33861955ee21",
         "tests/core/configure-utils.test.ts": "9ddcdfe2b2ecbbea52e5b4c94829b8d0f4a12d883ff739d91a29d42c0f081e1c",
-        "tests/core/contract-hydration.test.ts": "d63158f2fca6dd2521371972fa5efdf424de919ad3ce64dcec063751d2ccb57f",
+        "tests/core/contract-hydration.test.ts": "8cf326c5da42de42d9d1ff7a4f109ac6059f8f7246737d2d71a4bec51b019e42",
         "tests/core/contract-reuse.test.ts": "bea295fa4bd22ecc5ad18916f18deeb8feba558875b910e2a66524dc54968aee",
         "tests/core/decoded-sharing.test.ts": "446208cc75f4219748847d6d54eea6d6caa2df6b354f97d75e58b2637f11f07d",
         "tests/core/hydration-snapshot.test.ts": "587c5df1704b3e1a78a677865533a7e8fff428065abf465b36fe4c444f46b6ce",
@@ -462,7 +462,7 @@
         "tests/skills/query-usability/fixture.ts": "9eb222f9e56a5d0e811b1435efca5671f6a2d7aabdda7c9088781de443107ecb",
         "tests/skills/query-usability/grade.test.ts": "188f6981a1e816450932cd786ed0dbec6aee60a4a505724278dcb65c92d13860",
         "tests/skills/query-usability/solution.ts": "b9123bdb224743457b75328897565807a5bb2817368c9c0c53957b27da33ce99",
-        "tests/tooling/docs-examples.test.ts": "144ee65a8d5e797c55c85b1fa15ade93f95d7e2311f595d50b929d5ff0a8e7df",
+        "tests/tooling/docs-examples.test.ts": "7957d573a2741715b7c72d69c7ca6c215789c9654e297ccd8b546a7d69e4adde",
         "tests/tooling/docs-release.test.ts": "fd27c226ed1662f7865d28ed2871018019ae323fe81c557e58762496c7902221",
         "tests/tooling/no-comments-rule.test.ts": "2258d398c3948b5d1044172b9340774d34cb15289e3ec9d08c693f4a8215084d",
         "tests/tooling/no-internal-apis.test.ts": "a6beb07bffb5c607cc88bc547853cae7a22875217a3b6b5f8823f2981868c2d8",
@@ -473,7 +473,7 @@
         "tests/tooling/workflow-guards.test.ts": "d987f4b26b47632695a2e60060cb5d4e184de2e3a6f1b85a048fdc65b364c4b0",
         "tests/types/application-policy-contract.ts": "0a8ac999b4c97cfe03c08795e4e628ecb5d0bc5c346fbb504a7907c5f6419fc5",
         "tests/types/contract-hydration-contract.ts": "cce97dd83ad993e54e94b0a629eaa8bbc2b52619288cd0f7377b3aabe713c48d",
-        "tests/types/declaration-contract.ts": "54051ae2321ab5ae9335ba1124cb86bec7328aa6b8327e848a2b03fe60a01d9e",
+        "tests/types/declaration-contract.ts": "4d2e32f0acf1802fda3ff32fd66cd8924149107268c4e100005ecc1663bc08c3",
         "tests/types/docs-account-contract.ts": "fd40f86d7466bc6336a18cb95ee9bf6e85b2a7e5934e01d40af689224353eec4",
         "tests/types/docs-client-lifecycle.ts": "cf61942094016d668fb0bd5e97f9c7ee2dc72fbde2a5dc8fa360f89197a95d5a",
         "tests/types/docs-conditional-queries-contract.ts": "45f278ae82f3416238337e9c8b8bcff7592a6037f58d870ea0401c4923118039",
@@ -546,7 +546,7 @@
         "tests/types/hydration-contract.ts": "350b41dddd8092fbe1e3cea7c3963a1b3856fed28c2f6802ea4dfa90bfed53d7",
         "tests/types/interceptor-contract.ts": "70912b5d8fa9abffa22579ff61ebec02330b201601521182869cfd3ccccefe89",
         "tests/types/key-encoder-rule.test.ts": "f82b8412cd831952292a671d394eaa279b6f778be7ef81459e6443cc92688991",
-        "tests/types/layer-setup-contract.ts": "0513789a5cbd16c81775004fab9266a984582850dae3295f026942273be208e0",
+        "tests/types/layer-setup-contract.ts": "af7471e2540c03161438b4040ebc8623a669a7ecde0db927aff21735ed5084e6",
         "tests/types/lazy-leaves-and-unified-keys-contract.ts": "cff793a707bd0a69085dbb2ea71c9e6a065a83b455d0012d0222897ffab3f3ae",
         "tests/types/live-coalescing-contract.ts": "ea5107ac45237796e95955115273eecac8bbbcd3512342125ba7489a1f0aba06",
         "tests/types/public-contract.ts": "b35098d2b6134cf5506c3a706cc7b9a69cc611b7221c601b7ec935f06b3ac294",
@@ -561,7 +561,7 @@
         "tests/types/rpc-cast-contract.ts": "2975129f3d1ad6bb5c7f0359b77f2482b0701c20fdb31573c8e5bbfda9741f6e",
         "tests/types/rpc-large-contract.ts": "b4ffde31cf6f4da545dd4f40572f915a700b83b877570d4b24547804f7de2355",
         "tests/types/server-local-client-contract.ts": "582a121efab98c6c52d371b6f07c3e0c42c07cbb60f0d70f357f24262d677f99",
-        "tests/types/setup-overhaul-contract.ts": "c77f78181c27d6087c1777e9550e93c5fb28d16c3e061b882b9d168efb8ebc21",
+        "tests/types/setup-overhaul-contract.ts": "1fb5b1b3f73274e35981816adb50a2686342813a74338bee04a1468a39dca60a",
         "tests/types/snapshot-contract.ts": "029c4f74976fd7d48013064e165646817291ab31b5bce9464ac747b32637a2db",
         "tests/types/stream-publication-contract.ts": "18875b89a1e72e087fbea03304917b2354c03af6ec9f6f246c86da2d7f240bbb",
         "tests/types/stream-recovery-contract.ts": "60396882f02233d6ae66b85c93e1c0d996c92783c09b829c647a85f34dcb84ef",
@@ -572,17 +572,18 @@
         "tests/types/utility-configuration-contract.ts": "c96223c48a43abacbfe297c05604b6804c58ed019e1a9920b74056fb5bee1728",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "1d7fd5320903523f8be66939c51fca1e51fc287a",
-      "outcome": "updated",
-      "reason": "The skill says that dispose waits for a mutation from the start of its mutationFn.",
+      "head": "ef53d8f5281529eeb6fc272ea9bcaa1724e1a5b7",
+      "outcome": "no-change",
+      "reason": "Clearer compiler messages change no rule in the skill.",
       "evidence": [
         "skills/effect-api-query/SKILL.md",
-        "docs/adr/0077-drain-a-mutation-from-its-start.md",
-        "spec/layer_dispose.spock"
+        "skills/effect-api-query/references",
+        "docs/adr/0078-report-setup-mistakes-against-the-form-used.md",
+        "tests/types"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "1ea858f7034247d3c0a0657f22c366420be6ef4b2b34360a62cb0a7dfb98eba0",
+      "fingerprint": "76be63fdfe890f78e7676c005a00e9e1e68f69b29677f9ee60a0db4f010d447b",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -642,7 +643,7 @@
         "apps/docs/src/content/docs/guides/websocket-clients.md": "263cca2800135403fd9bd91beb2005c7e006dcead8a3ccf26bdd27d030c91082",
         "apps/docs/src/content/docs/index.mdx": "db29176b42e13242b037385b88282bc628c460976c15dd431a9c019d50ef0f55",
         "apps/docs/src/content/docs/integrations/index.md": "1fea300351ee69e651f4a5845d2157335b6d7507cf26d76e7ae6316b21d67cc5",
-        "apps/docs/src/content/docs/reference/compatibility-and-limits.md": "136ac58f2b140f311688ba371dd613d4ee3622f3529df3d513a24f5147d40e17",
+        "apps/docs/src/content/docs/reference/compatibility-and-limits.md": "2c7bb14f66c3a772d2d4089341fe563e8764c8c3da5ac9fc16ab01988012072e",
         "apps/docs/src/content/docs/reference/errors.md": "2b6f9beb0895f915850e2f48f03f380989a7c73b1632b5c83298324e5c05fa9f",
         "apps/docs/src/content/docs/reference/factory.md": "8428c4f23f48724f352e995c508dbe1f99eefb5898aad2943900568662f0ca3e",
         "apps/docs/src/content/docs/reference/generated-builders.md": "6d9d0da3401b5b4bd09cb40c0d234cdcdd4b92b27191ea8e46f0a630613859a2",
@@ -835,7 +836,7 @@
         "scripts/measure-structural-sharing.mts": "2cf764ff242bce4de3f04dbbdb44d9924f2ead935353acb3a7a2e1a876b96c87",
         "scripts/measure-types.mts": "e6b49c2d27cd7e87f4bc85efb76b9eb7f57620094a0e6f25124bf20b1c847de2",
         "scripts/oxlint-no-comments.mts": "c422884d71a9063a260fd90e48fec9a6f1b68648657a4ecb7aef92e684b68e78",
-        "scripts/performance/budgets.mts": "aeb21aa8b68ffa07debb4856bb77dffdda312967bd8bdad6b8b5afb32a0df1c4",
+        "scripts/performance/budgets.mts": "cb5dc2965cdb56a96111d2e1c85865188bdd5b6ecf76768bcdf641adb4da38be",
         "scripts/performance/common.mts": "cea3049153b4270ebeda543f3d5f6c0de3b73b63ec5e2243cc75a4e9ceb0e4f1",
         "scripts/resolve-docs-release.mts": "d56815e82d4a668b9b37fc3df719bbedf9b7b02b8403d19660356a8d31230cc8",
         "scripts/verify-docs-examples.mts": null,
@@ -860,7 +861,7 @@
         "src/core/configure.ts": "8017abc35f1514cae9aa47234f73c6b256dfed54ee0d1a11b883251ba8f7ca88",
         "src/core/container-sharing.ts": "4b10d595f7bbe6bdd8d3a9906b1b4f4634015accc81f7186b38d6db524b400b4",
         "src/core/contract-hydration-types.ts": "8bdcd28aafdd9f4014621e72d58a57a7ab750bdd9af4503486e6565dccd16af6",
-        "src/core/contract-hydration.ts": "ba241ddfccc192ba359932e6a5eaed23d26369204853fc5d24a13d089ac89f38",
+        "src/core/contract-hydration.ts": "5b9999605ad794a32711a448b7eaf2ec856c3e3d3ae06b9d624a3240f2cb0a39",
         "src/core/declared-error.ts": "d0d6c93e830f8bb3ba3752d26ff9d321c1193d90b43480e75b527876dcd91445",
         "src/core/decoded-sharing.ts": "18cd22c0274164210bc831d585c8fb26e2502c7b57d7bc84815e6c659500bc37",
         "src/core/hydration-snapshot.ts": "e64a9de987584c3dfbb2f94a7a868d01d6197c2447dfefbb512f062ff9c22b0f",
@@ -891,13 +892,13 @@
         "src/core/stream-snapshot.ts": "2072a66606390403c85608ec3b605a77bf103f8ca530c2be1ceafb5130599075",
         "src/core/streamed-query.ts": "872bafdfcaf652c2fc0170b632b1fe403a208f7a59062536d1ab15f613218601",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
-        "src/core/types.ts": "243eaefca9e64f6b8351f3c7f695aa5930c9b07f9886042ef5916c97e846ef13",
+        "src/core/types.ts": "b4ea130d81377e521cc03fbe0ccce9a3f79fe2612eca9ab211f9ed057b69b105",
         "src/core/utility-node.ts": "54dbf9050fc125aab59a1b44cea9d910edcd7c8d2d1c32fa5abdaa1a50b9b9fb",
         "src/core/utility-path.ts": "1101bf66fc04dcdba8889688f1d40a471c0cd4e825ec3741e37864a0219ee577",
         "src/core/utility-tree.ts": "2abc1395db0657f34a4304137931a9d42cd4c2f9eb814e030e8c67fda42befff",
         "src/http/config-error.ts": "1a2fe9fa1e54ce04efc79e457a639e827180546070041ce50c6fe6a2a7cfcfbf",
         "src/http/contract.ts": "7711e992935681154e4190c7171a711061091dc413cb5ef27d4feb9004160723",
-        "src/http/create-utils.ts": "1ff1a318868dddcd8de869f51c3f395a3e59ab6bf1eb6c916935b1789a0f08ca",
+        "src/http/create-utils.ts": "8051c5dacc25dd80b720ab4722e32ac19a97532aff52f43ebc61ebd2701970b2",
         "src/http/empty-stream-error.ts": "62cd4343a49a8523fa36f460394b8d6005dbb5b46118400067ded6c4ec4e4065",
         "src/http/endpoint.ts": "cc1397c812192c008e7308ef6d7a0662e165453a8a712bc5a9ca5f0830d22aa2",
         "src/http/errors.ts": "0763128846793a347483022c834205f0f1406a26a9299d36dc189001180c3bfa",
@@ -911,7 +912,7 @@
         "src/react/index.tsx": "0a483981b1ac2afad4fe166342662c31c9e7b657296808f32531780790cec186",
         "src/rpc/config-error.ts": "72ed71fa9d73d0abe2d6de6a8e017784c7aad26e8edc77f93b0d9b3cb0713e9c",
         "src/rpc/contract.ts": "cd9a16a60fd4f23a9d8a3e03d696ad8d662d0b0a9327c0253aed288b4c1e788f",
-        "src/rpc/create-utils.ts": "0ee1080ed9b5343cb04f2e20b87a5cd73f3bdab4009b6bb12058a9f3be3da4fb",
+        "src/rpc/create-utils.ts": "523ebee7f3b25b8e247bf42c317884b196fa537137a45ed7b562a38ea9078581",
         "src/rpc/empty-stream-error.ts": "a86977e6dc7828f85aa0edd72607e64e3a98f4e40dd4c68db1fbb4bdc6457b34",
         "src/rpc/errors.ts": "bd9291a350f5926cec68ec5832e7469f2d7d08b60ee77f700bba16a799ea2467",
         "src/rpc/key-error.ts": "2d912ec90f4b5194d1e1b893afe56fd12410642948ad4e4081a050eaa9e09f63",
@@ -921,7 +922,7 @@
         "tests/core/cache-recipes.test.ts": "b5f5f1e47fe68125739cd8be0c5465905d85e9e68ce85ad763838d83622c6e73",
         "tests/core/configure-utils-composition.test.ts": "a33fde956ec7445cb7c1be3451489e4b998a704b3b82671254fc33861955ee21",
         "tests/core/configure-utils.test.ts": "9ddcdfe2b2ecbbea52e5b4c94829b8d0f4a12d883ff739d91a29d42c0f081e1c",
-        "tests/core/contract-hydration.test.ts": "d63158f2fca6dd2521371972fa5efdf424de919ad3ce64dcec063751d2ccb57f",
+        "tests/core/contract-hydration.test.ts": "8cf326c5da42de42d9d1ff7a4f109ac6059f8f7246737d2d71a4bec51b019e42",
         "tests/core/contract-reuse.test.ts": "bea295fa4bd22ecc5ad18916f18deeb8feba558875b910e2a66524dc54968aee",
         "tests/core/decoded-sharing.test.ts": "446208cc75f4219748847d6d54eea6d6caa2df6b354f97d75e58b2637f11f07d",
         "tests/core/hydration-snapshot.test.ts": "587c5df1704b3e1a78a677865533a7e8fff428065abf465b36fe4c444f46b6ce",
@@ -1044,7 +1045,7 @@
         "tests/skills/query-usability/fixture.ts": "9eb222f9e56a5d0e811b1435efca5671f6a2d7aabdda7c9088781de443107ecb",
         "tests/skills/query-usability/grade.test.ts": "188f6981a1e816450932cd786ed0dbec6aee60a4a505724278dcb65c92d13860",
         "tests/skills/query-usability/solution.ts": "b9123bdb224743457b75328897565807a5bb2817368c9c0c53957b27da33ce99",
-        "tests/tooling/docs-examples.test.ts": "144ee65a8d5e797c55c85b1fa15ade93f95d7e2311f595d50b929d5ff0a8e7df",
+        "tests/tooling/docs-examples.test.ts": "7957d573a2741715b7c72d69c7ca6c215789c9654e297ccd8b546a7d69e4adde",
         "tests/tooling/docs-release.test.ts": "fd27c226ed1662f7865d28ed2871018019ae323fe81c557e58762496c7902221",
         "tests/tooling/no-comments-rule.test.ts": "2258d398c3948b5d1044172b9340774d34cb15289e3ec9d08c693f4a8215084d",
         "tests/tooling/no-internal-apis.test.ts": "a6beb07bffb5c607cc88bc547853cae7a22875217a3b6b5f8823f2981868c2d8",
@@ -1055,7 +1056,7 @@
         "tests/tooling/workflow-guards.test.ts": "d987f4b26b47632695a2e60060cb5d4e184de2e3a6f1b85a048fdc65b364c4b0",
         "tests/types/application-policy-contract.ts": "0a8ac999b4c97cfe03c08795e4e628ecb5d0bc5c346fbb504a7907c5f6419fc5",
         "tests/types/contract-hydration-contract.ts": "cce97dd83ad993e54e94b0a629eaa8bbc2b52619288cd0f7377b3aabe713c48d",
-        "tests/types/declaration-contract.ts": "54051ae2321ab5ae9335ba1124cb86bec7328aa6b8327e848a2b03fe60a01d9e",
+        "tests/types/declaration-contract.ts": "4d2e32f0acf1802fda3ff32fd66cd8924149107268c4e100005ecc1663bc08c3",
         "tests/types/docs-account-contract.ts": "fd40f86d7466bc6336a18cb95ee9bf6e85b2a7e5934e01d40af689224353eec4",
         "tests/types/docs-client-lifecycle.ts": "cf61942094016d668fb0bd5e97f9c7ee2dc72fbde2a5dc8fa360f89197a95d5a",
         "tests/types/docs-conditional-queries-contract.ts": "45f278ae82f3416238337e9c8b8bcff7592a6037f58d870ea0401c4923118039",
@@ -1128,7 +1129,7 @@
         "tests/types/hydration-contract.ts": "350b41dddd8092fbe1e3cea7c3963a1b3856fed28c2f6802ea4dfa90bfed53d7",
         "tests/types/interceptor-contract.ts": "70912b5d8fa9abffa22579ff61ebec02330b201601521182869cfd3ccccefe89",
         "tests/types/key-encoder-rule.test.ts": "f82b8412cd831952292a671d394eaa279b6f778be7ef81459e6443cc92688991",
-        "tests/types/layer-setup-contract.ts": "0513789a5cbd16c81775004fab9266a984582850dae3295f026942273be208e0",
+        "tests/types/layer-setup-contract.ts": "af7471e2540c03161438b4040ebc8623a669a7ecde0db927aff21735ed5084e6",
         "tests/types/lazy-leaves-and-unified-keys-contract.ts": "cff793a707bd0a69085dbb2ea71c9e6a065a83b455d0012d0222897ffab3f3ae",
         "tests/types/live-coalescing-contract.ts": "ea5107ac45237796e95955115273eecac8bbbcd3512342125ba7489a1f0aba06",
         "tests/types/public-contract.ts": "b35098d2b6134cf5506c3a706cc7b9a69cc611b7221c601b7ec935f06b3ac294",
@@ -1143,7 +1144,7 @@
         "tests/types/rpc-cast-contract.ts": "2975129f3d1ad6bb5c7f0359b77f2482b0701c20fdb31573c8e5bbfda9741f6e",
         "tests/types/rpc-large-contract.ts": "b4ffde31cf6f4da545dd4f40572f915a700b83b877570d4b24547804f7de2355",
         "tests/types/server-local-client-contract.ts": "582a121efab98c6c52d371b6f07c3e0c42c07cbb60f0d70f357f24262d677f99",
-        "tests/types/setup-overhaul-contract.ts": "c77f78181c27d6087c1777e9550e93c5fb28d16c3e061b882b9d168efb8ebc21",
+        "tests/types/setup-overhaul-contract.ts": "1fb5b1b3f73274e35981816adb50a2686342813a74338bee04a1468a39dca60a",
         "tests/types/snapshot-contract.ts": "029c4f74976fd7d48013064e165646817291ab31b5bce9464ac747b32637a2db",
         "tests/types/stream-publication-contract.ts": "18875b89a1e72e087fbea03304917b2354c03af6ec9f6f246c86da2d7f240bbb",
         "tests/types/stream-recovery-contract.ts": "60396882f02233d6ae66b85c93e1c0d996c92783c09b829c647a85f34dcb84ef",
@@ -1154,13 +1155,14 @@
         "tests/types/utility-configuration-contract.ts": "c96223c48a43abacbfe297c05604b6804c58ed019e1a9920b74056fb5bee1728",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "1d7fd5320903523f8be66939c51fca1e51fc287a",
+      "head": "ef53d8f5281529eeb6fc272ea9bcaa1724e1a5b7",
       "outcome": "no-change",
-      "reason": "The skill says that dispose waits for a mutation from the start of its mutationFn.",
+      "reason": "Clearer compiler messages change no rule in the skill.",
       "evidence": [
         "skills/effect-api-query/SKILL.md",
-        "docs/adr/0077-drain-a-mutation-from-its-start.md",
-        "spec/layer_dispose.spock"
+        "skills/effect-api-query/references",
+        "docs/adr/0078-report-setup-mistakes-against-the-form-used.md",
+        "tests/types"
       ]
     },
     "source:vite.config.ts": {
@@ -4746,14 +4748,19 @@
       ]
     },
     "source:docs/adr/0057-preserve-type-signature-variance-and-overload-inference.md": {
-      "fingerprint": "805a155c72e0d9ab2f6fdafca3a411647bc83f31649572eb2941c1ad64620dfc",
+      "fingerprint": "efb6e590e02b95803faa314691c829e11a1e54c0ddae1b8e4e5e0d8670191f1f",
       "snapshot": {
-        "docs/adr/0057-preserve-type-signature-variance-and-overload-inference.md": "3a41494adffc7f038aa5440eb503d9cc9eda764534915bccc934083be00f64f3"
+        "docs/adr/0057-preserve-type-signature-variance-and-overload-inference.md": "8c0609cda3e50ad93e2997b842f08b8a48a05db872f689b32ae94f50ebfc0bfa"
       },
-      "head": "c02af82057b315004d9fa22269fdc15d14ce162a",
-      "outcome": "out-of-scope",
-      "reason": "Repository-internal lint config, ADRs, fallow config, example comment cleanup, and repo-local /delete-comment skill do not affect the shipped consumer skill.",
-      "evidence": ["vp run check, vp run fallow"]
+      "head": "ef53d8f5281529eeb6fc272ea9bcaa1724e1a5b7",
+      "outcome": "no-change",
+      "reason": "Clearer compiler messages change no rule in the skill.",
+      "evidence": [
+        "skills/effect-api-query/SKILL.md",
+        "skills/effect-api-query/references",
+        "docs/adr/0078-report-setup-mistakes-against-the-form-used.md",
+        "tests/types"
+      ]
     },
     "source:.agents/skills/delete-comment/agents/openai.yaml": {
       "fingerprint": "f3675808fad1daabb6bfef684b9fa3bfaa6dcaec46fdd2699dc439a5388f4c93",
@@ -5961,6 +5968,21 @@
         "skills/effect-api-query/SKILL.md",
         "docs/adr/0077-drain-a-mutation-from-its-start.md",
         "spec/layer_dispose.spock"
+      ]
+    },
+    "source:docs/adr/0078-report-setup-mistakes-against-the-form-used.md": {
+      "fingerprint": "2eeb811ddc7e96e109b5f2f4c5e1b66d151f188b38ef0079d8e9bf1ba6b93708",
+      "snapshot": {
+        "docs/adr/0078-report-setup-mistakes-against-the-form-used.md": "31f37b704b68d7a087ce95715fd993747ab38e4e1120763e7fce3e4533ba65ab"
+      },
+      "head": "ef53d8f5281529eeb6fc272ea9bcaa1724e1a5b7",
+      "outcome": "no-change",
+      "reason": "Clearer compiler messages change no rule in the skill.",
+      "evidence": [
+        "skills/effect-api-query/SKILL.md",
+        "skills/effect-api-query/references",
+        "docs/adr/0078-report-setup-mistakes-against-the-form-used.md",
+        "tests/types"
       ]
     }
   }
