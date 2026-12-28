@@ -10,7 +10,6 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
-import * as Predicate from "effect/Predicate";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
@@ -30,8 +29,8 @@ import {
   makeWatchUtils,
   watchGroup,
 } from "../fixtures/effect-rpc";
-import { fakeFlatClient, fakeRunner } from "../fixtures/fake-clients";
-import { makeQueryClient } from "../fixtures/query-cache";
+import { fakeFlatClient } from "../fixtures/fake-clients";
+import { makeQueryClient, observeExecution } from "../fixtures/query-cache";
 import {
   finalizerStyles,
   releaseDefects,
@@ -496,16 +495,16 @@ describe("createRpcQueryUtils streaming execution", () => {
 
     it.effect(
       "settles cleanly when an abort arrives after the first pull completes empty",
-      () => {
-        const controller = new AbortController();
+      () =>
+        Effect.gen(function* abortEmptyLiveStream() {
+          const queryClient = yield* makeQueryClient();
 
-        return Effect.gen(function* abortEmptyLiveStream() {
           const { watch } = yield* makeWatchUtils(
             () =>
               Stream.unwrap(
                 Effect.sync(() => {
                   queueMicrotask(() => {
-                    controller.abort();
+                    void queryClient.cancelQueries();
                   });
 
                   return Stream.empty;
@@ -514,32 +513,16 @@ describe("createRpcQueryUtils streaming execution", () => {
             ["abort-empty-live"]
           );
 
-          const { queryFn, queryKey } = watch.liveOptions({ coalesceMs: 100 });
-          const queryClient = yield* makeQueryClient();
-
-          if (!Predicate.isFunction(queryFn)) {
-            throw new TypeError("Expected a callable stream query function");
-          }
-
-          const result = yield* Effect.promise(
-            async () =>
-              await queryFn({
-                client: queryClient,
-                queryKey,
-                signal: controller.signal,
-                meta: undefined,
-              })
-          );
-
-          expect({
-            result,
-            aborted: controller.signal.aborted,
-          }).toStrictEqual({
-            result: null,
-            aborted: true,
-          });
-        });
-      }
+          expect(
+            yield* Effect.promise(
+              async () =>
+                await observeExecution(
+                  queryClient,
+                  watch.liveOptions({ coalesceMs: 100 })
+                )
+            )
+          ).toBeNull();
+        })
     );
   });
 
@@ -698,7 +681,7 @@ describe("createRpcQueryUtils streaming execution", () => {
     it.effect(
       `preserves a settled ${operation} failure when publishing the final batch triggers cancellation`,
       () => {
-        const controller = new AbortController();
+        let cancelled = false;
 
         return Effect.gen(function* preservesSettledFailure() {
           const failure = new Error("stream failed");
@@ -721,38 +704,23 @@ describe("createRpcQueryUtils streaming execution", () => {
                   publicationBatchSize: 10,
                 });
 
-          const { queryFn } = options;
-
-          if (!Predicate.isFunction(queryFn)) {
-            throw new TypeError("Expected a callable stream query function");
-          }
-
           const queryClient = new QueryClient();
 
           const unsubscribe = queryClient.getQueryCache().subscribe(() => {
             const data = queryClient.getQueryData(options.queryKey);
 
             if (data === 2 || (Array.isArray(data) && data.length === 2)) {
-              controller.abort();
+              cancelled = true;
+              void queryClient.cancelQueries();
             }
           });
 
           try {
             const error = yield* Effect.promise(
-              async () =>
-                await captureFailure(
-                  Promise.resolve(
-                    queryFn({
-                      client: queryClient,
-                      queryKey: options.queryKey,
-                      signal: controller.signal,
-                      meta: undefined,
-                    })
-                  )
-                )
+              async () => await observeExecution(queryClient, options)
             );
 
-            expect(controller.signal.aborted).toBe(true);
+            expect(cancelled).toBe(true);
             expect(error).toMatchObject({
               _tag: "EffectRpcQueryError",
               cause: { reasons: [{ _tag: "Die", defect: failure }] },
@@ -941,34 +909,18 @@ describe("createRpcQueryUtils streaming execution", () => {
                 publicationMaxWaitMs,
               });
 
-        const { queryFn } = options;
-
-        if (!Predicate.isFunction(queryFn)) {
-          throw new TypeError("Expected a callable stream query function");
-        }
-
         const queryClient = new QueryClient();
-        const controller = new AbortController();
 
         const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
           if (cancelOnPublication && event.query.state.data === 2) {
-            controller.abort();
+            void queryClient.cancelQueries();
           }
         });
 
         let settled = false;
 
         const pending = (async () => {
-          const result = await captureFailure(
-            Promise.resolve(
-              queryFn({
-                client: queryClient,
-                queryKey: options.queryKey,
-                signal: controller.signal,
-                meta: undefined,
-              })
-            )
-          );
+          const result = await observeExecution(queryClient, options);
 
           settled = true;
 
@@ -979,7 +931,7 @@ describe("createRpcQueryUtils streaming execution", () => {
           await Effect.runPromise(Deferred.await(entered));
 
           if (!cancelOnPublication) {
-            controller.abort();
+            await queryClient.cancelQueries();
           }
 
           if (publicationMaxWaitMs !== undefined) {
@@ -988,11 +940,11 @@ describe("createRpcQueryUtils streaming execution", () => {
 
           const published = { live: 2, streamed: [1] };
           expect({
-            aborted: controller.signal.aborted,
+            fetching: queryClient.isFetching(),
             settled,
             data: queryClient.getQueryData(options.queryKey),
           }).toStrictEqual({
-            aborted: true,
+            fetching: 0,
             settled: false,
             data: timed ? published[operation] : undefined,
           });
@@ -1017,7 +969,7 @@ describe("createRpcQueryUtils streaming execution", () => {
           ).toBe(true);
         } finally {
           unsubscribe();
-          controller.abort();
+          await queryClient.cancelQueries();
           await Effect.runPromise(Deferred.succeed(releaseGate, true));
           await pending;
 
@@ -1028,60 +980,6 @@ describe("createRpcQueryUtils streaming execution", () => {
           queryClient.clear();
         }
       }
-    );
-  });
-
-  it("detaches the abort listener when iterator closure fails", async () => {
-    const closeError = new Error("iterator closure failed");
-    const controller = new AbortController();
-
-    const source: AsyncIterable<unknown> = {
-      [Symbol.asyncIterator]: () => ({
-        next: async () => {
-          controller.abort();
-
-          return await Promise.resolve({ done: false, value: 1 });
-        },
-        return: async () => await Promise.reject(closeError),
-      }),
-    };
-
-    const runPromiseExit = fakeRunner(source);
-
-    const utils = createRpcQueryUtils(watchGroup, {
-      client: () => {
-        throw new Error("The custom runner must supply the stream iterator");
-      },
-      keyPrefix: ["app"] as const,
-      runtime: runPromiseExit,
-    });
-
-    const options = utils.watch.streamedOptions({
-      maxChunks: "unbounded",
-    });
-
-    const { queryFn } = options;
-
-    if (!Predicate.isFunction(queryFn)) {
-      throw new TypeError("Expected a callable stream query function");
-    }
-
-    const removeEventListener = vi.spyOn(
-      controller.signal,
-      "removeEventListener"
-    );
-
-    await expect(
-      queryFn({
-        client: new QueryClient(),
-        queryKey: options.queryKey,
-        signal: controller.signal,
-        meta: undefined,
-      })
-    ).rejects.toBe(closeError);
-    expect(removeEventListener).toHaveBeenCalledWith(
-      "abort",
-      expect.any(Function)
     );
   });
 

@@ -61,7 +61,7 @@ export function userCache(
 }
 ```
 
-Hooks, observers, and `queryClient.query` apply selection. The cache retains decoded data. Set hashing through QueryClient global or prefix defaults and keep it stable. Per-call hashes are rejected. Streams fail with `UnsupportedQueryHash` if a default hash or cached identity conflicts. Retire the cache before changing hashing. Mutation keys and defaults are separate.
+Hooks, observers, and `queryClient.query` apply selection. The cache retains decoded data. Set hashing through QueryClient global or prefix defaults and keep it stable. Per-call hashes are rejected. A stream refetch fails with `UnsupportedQueryHash` if hashing changed after its entry was created. Retire the cache before changing hashing. Mutation keys and defaults are separate.
 
 Use `createQueryFilter` from the advanced subpath to bind a leaf and view to a projection into the actual key shape. By default, the projection takes the leaf's input. Annotate its parameter for a scalar or partial input. Return strict JSON. The helper copies and freezes it without running the constructor or filling defaults.
 

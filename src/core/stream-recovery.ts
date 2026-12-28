@@ -7,8 +7,6 @@ import * as Result from "effect/Result";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
-import { closeScopeOnPullEnd } from "./stream-pull";
-
 /** Local delivery state; it does not acknowledge server-side persistence or cleanup. */
 export type StreamConnectionState<E, C = number> =
   | {
@@ -156,7 +154,9 @@ const recoverWithPolicy = <A, E, R, C, EG, RG, EF, RF, RS>(
           );
 
           current = Effect.uninterruptibleMask((restore) =>
-            closeScopeOnPullEnd(scope, restore(pull))
+            Effect.onError(restore(pull), (cause) =>
+              Scope.close(scope, Pull.doneExitFromCause(cause))
+            )
           );
 
           return yield* current;

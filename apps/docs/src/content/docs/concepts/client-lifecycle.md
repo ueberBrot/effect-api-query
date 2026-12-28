@@ -158,16 +158,14 @@ Set authentication and request middleware on the HTTP client before passing it t
 
 Pass `rpcOptions` for one RPC request, for example to set a header or the stream buffer size. Its `context` stays on the client. The supplied runner still provides execution services.
 
-## Stream creation and consumption
+## Stream execution
 
-The runner calls `Stream.toAsyncIterableEffect` for accumulated and live queries. It returns the iterable before Query Core starts pulling values. Those pulls use the Effect `Context` captured at creation. Keep its services and the client's Scope alive until consumption ends.
+For accumulated and live queries, the runner runs the whole fetch: the source, the publications, and the cleanup. It must stop when its `signal` aborts. Keep its services and the client's Scope alive until it ends.
 
-To trace or retry consumption, wrap the ready client's stream. Preserve its request options, value and error types, and HTTP response mode. Use a stream finalizer for cleanup.
+A timeout, span, retry, or concurrency limit in the runner therefore covers the whole stream. A timeout ends a healthy live stream, and an open stream holds its permit. To cover only part of a stream, wrap the ready client's stream. Preserve its request options, value and error types, and HTTP response mode. A retry in Query options runs the query function again. See [retry queries](/effect-api-query/guides/retry-queries/#set-defaults-deliberately) to choose where retries belong.
 
-A timer, span, finalizer, or retry around iterable creation only covers setup. A retry in Query options reruns the query function and creates another iterable. See [retry queries](/effect-api-query/guides/retry-queries/#set-defaults-deliberately) to choose where retries belong.
+`cancelQueries` can settle while the stream is still cleaning up. Wait for the resource's completion signal before you release it. Wait for mutations separately because they have no query abort signal.
 
-`cancelQueries` can settle while the iterator is still cleaning up. Wait for the resource's completion signal before you release it. Wait for mutations separately because they have no query abort signal.
-
-For server rendering, await [fetchStreamSnapshot](/effect-api-query/guides/stream-snapshots/) from `@ueberbrot/effect-api-query/advanced` before you dehydrate the cache or dispose of the client. The helper waits for local iterator cleanup. Use an application acknowledgement if you need proof of remote completion.
+For server rendering, await [fetchStreamSnapshot](/effect-api-query/guides/stream-snapshots/) from `@ueberbrot/effect-api-query/advanced` before you dehydrate the cache or dispose of the client. The helper waits for local stream cleanup. Use an application acknowledgement if you need proof of remote completion.
 
 To register resources and wait for local work during retirement, use the optional [query owner helper](/effect-api-query/guides/switch-cache-owners/#opt-in-owner-helper). See the [React setup](/effect-api-query/guides/react-query/) for a complete app with a Layer-owned tree.

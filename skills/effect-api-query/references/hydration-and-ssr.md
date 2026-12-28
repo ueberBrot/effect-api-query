@@ -2,7 +2,7 @@
 
 ## Capture an open stream
 
-Give each server request a QueryClient and keep its Effect resources alive through capture and preparation. An imperative query waits for stream completion. Use `fetchStreamSnapshot` from `@ueberbrot/effect-api-query/advanced` for the first new publication or normal completion. It cancels the exact query and waits for its iterator cleanup.
+Give each server request a QueryClient and keep its Effect resources alive through capture and preparation. An imperative query waits for stream completion. Use `fetchStreamSnapshot` from `@ueberbrot/effect-api-query/advanced` for the first new publication or normal completion. It cancels the exact query and waits for its stream cleanup.
 
 ```ts
 import { dehydrate } from "@tanstack/query-core";
@@ -261,7 +261,7 @@ When the handler returns or throws, `await using` disposes of the tree, which dr
 
 On request completion or abort, abort preparation and stream captures and await them. A Layer-owned request tree drains its own executions in `dispose()`. With a ready client, also cancel queries and await accepted mutations and local cleanup before you close the client. Then clear the private cache.
 
-When adding persistence to Start, compose the example's persister so it still tracks query and iterator cleanup.
+When adding persistence to Start, compose the example's persister so it still tracks query and stream cleanup.
 
 See [stream snapshots](https://ueberbrot.github.io/effect-api-query/guides/stream-snapshots/) and [unary hydration](https://ueberbrot.github.io/effect-api-query/guides/hydrate-unary-data/) for complete examples.
 

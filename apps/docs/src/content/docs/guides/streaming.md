@@ -140,7 +140,7 @@ Use the options' `queryKey` for exact cache access. Accumulated and live views h
 
 Native reads, writes, observers, and structural-sharing overrides use the same Query Core cache.
 
-Cancellation closes the iterator. Your app controls reconnection, resume, and disposal. TanStack Query's retry limit covers the whole life of a stream: received values do not reset it. If the server supports replay, see [reconnect streams](/effect-api-query/guides/reconnect-streams/). If old and new streams share a resource, see [local cleanup](/effect-api-query/guides/cancellation/#release-resources-after-local-cleanup) before replacing it.
+Cancellation interrupts the stream. Your app controls reconnection, resume, and disposal. TanStack Query's retry limit covers the whole life of a stream: received values do not reset it. If the server supports replay, see [reconnect streams](/effect-api-query/guides/reconnect-streams/). If old and new streams share a resource, see [local cleanup](/effect-api-query/guides/cancellation/#release-resources-after-local-cleanup) before replacing it.
 
 `sseOptions.maxEventSize` limits pending parser text in JavaScript string code units. It defaults to 10 × 1024 × 1024. Put declared resume headers in `input.headers`.
 

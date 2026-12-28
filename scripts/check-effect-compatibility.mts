@@ -81,7 +81,7 @@ const tests = [
   "rpc/create-utils-execution",
   "rpc/create-utils-streaming",
   "rpc/create-utils-stream-publication",
-  "core/stream-hash-index",
+  "core/stream-query-entry",
   "rpc/create-utils-keys",
   "core/stream-publication",
   "rpc/create-utils-stream-cache",

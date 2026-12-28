@@ -3,7 +3,7 @@ title: Stream Snapshots
 description: Capture an accumulated or live stream for server rendering and hydrate an independent browser cache.
 ---
 
-Use `fetchStreamSnapshot` to get data from an open stream before server rendering. It waits for the first new cache publication or completion, then waits for local iterator cleanup. Ordinary `queryClient.query` waits for the stream to finish.
+Use `fetchStreamSnapshot` to get data from an open stream before server rendering. It waits for the first new cache publication or completion, then waits for local stream cleanup. Ordinary `queryClient.query` waits for the stream to finish.
 
 ## Capture data before dehydration
 

@@ -3,10 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import {
-  streamLiveSnapshots,
-  streamPublicationBatches,
-} from "#effect-api-query/core/stream-publication";
+import { publishStream } from "#effect-api-query/core/stream-publication";
 
 const Size = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 }));
 
@@ -42,26 +39,27 @@ const isSubsequence = (
   return position === values.length;
 };
 
-describe(streamPublicationBatches, () => {
+describe(publishStream, () => {
   it.effect.prop(
     "publishes the first value alone and then full batches in source order",
     { values: Schema.Array(Schema.Int), batchSize: Size, chunkSize: Size },
     ({ values, batchSize, chunkSize }) =>
       Effect.gen(function* publishesOrderedBatches() {
-        const batches = yield* Stream.runCollect(
-          streamPublicationBatches(
-            Stream.fromIterable(values).pipe(Stream.rechunk(chunkSize)),
-            batchSize
-          )
+        const batches: (readonly number[])[] = [];
+
+        yield* publishStream(
+          Stream.fromIterable(values).pipe(Stream.rechunk(chunkSize)),
+          { size: batchSize },
+          (batch) => {
+            batches.push(batch);
+          }
         );
 
         expect(batches).toStrictEqual(expectedBatches(values, batchSize));
       }),
     { arbitrary: { runs: 50 } }
   );
-});
 
-describe(streamLiveSnapshots, () => {
   it.effect.prop(
     "publishes the first and last snapshot and only source snapshots in order",
     {
@@ -71,11 +69,14 @@ describe(streamLiveSnapshots, () => {
     },
     ({ values, coalesceMs, chunkSize }) =>
       Effect.gen(function* coalescesInOrder() {
-        const snapshots = yield* Stream.runCollect(
-          streamLiveSnapshots(
-            Stream.fromIterable(values).pipe(Stream.rechunk(chunkSize)),
-            coalesceMs
-          )
+        const snapshots: number[] = [];
+
+        yield* publishStream(
+          Stream.fromIterable(values).pipe(Stream.rechunk(chunkSize)),
+          { size: "latest", maxWaitMs: coalesceMs },
+          (latest) => {
+            snapshots.push(...latest);
+          }
         );
 
         expect({

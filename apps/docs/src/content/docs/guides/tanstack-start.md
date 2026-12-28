@@ -63,7 +63,7 @@ setupRouterSsrQueryIntegration({
 });
 ```
 
-Dehydrate the server QueryClient and hydrate a separate browser QueryClient. Register cleanup with the server request. When rendering completes or the request aborts, cancel outstanding queries. Await snapshot captures and local iterator cleanup before releasing clients and runners.
+Dehydrate the server QueryClient and hydrate a separate browser QueryClient. Register cleanup with the server request. When rendering completes or the request aborts, cancel outstanding queries. Await snapshot captures and local stream cleanup before releasing clients and runners.
 
 Keep browser resources alive while the browser app uses them.
 
@@ -112,7 +112,7 @@ If a loader failure must still render the page, catch the rejection. Then use `u
 
 ## Capture a stream snapshot
 
-For an open stream, use `fetchStreamSnapshot` with accumulated or live options. It captures a publication and waits for local iterator cleanup before settling. Dehydrate the successful result, dispose of the request resources, and let the browser reconnect with its own client.
+For an open stream, use `fetchStreamSnapshot` with accumulated or live options. It captures a publication and waits for local stream cleanup before settling. Dehydrate the successful result, dispose of the request resources, and let the browser reconnect with its own client.
 
 See [stream snapshots](/effect-api-query/guides/stream-snapshots/) for capture modes, timeouts, aborts, and exclusive access to the key.
 

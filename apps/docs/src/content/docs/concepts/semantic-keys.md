@@ -19,7 +19,7 @@ The library builds the key in four steps.
 3. Sort object keys at every level to get a consistent JSON value.
 4. Store that value at the end of the query key.
 
-Configure key hashing on QueryClient before adding cache entries. Generated builders reject individual `queryKeyHashFn` and `queryHash` overrides. Fetches, stream publications, and native cache reads and writes then use the same entry. If a change to hashing conflicts with an existing stream key, stream execution fails with `UnsupportedQueryHash`.
+Configure key hashing on QueryClient before adding cache entries. Generated builders reject individual `queryKeyHashFn` and `queryHash` overrides. Fetches, stream publications, and native cache reads and writes then use the same entry. After a hashing change, a new stream fetch uses a new entry, and a refetch of the old entry fails with `UnsupportedQueryHash`. Stop open live streams first: while one runs, a new fetch with the same key object fails too.
 
 Key objects cannot contain `__proto__` or `constructor` properties at any depth. Prefixes, Schema output, and custom encoder output all follow this restriction.
 
