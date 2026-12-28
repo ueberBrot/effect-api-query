@@ -170,7 +170,7 @@ An empty unseeded accumulated stream resolves to `[]`. An empty append keeps exi
 
 The first publication makes an initial fetch successful while fetching continues. Ordinary cancellation interrupts the stream. See [frameworks and hosts](frameworks-and-hosts.md) for Suspense limits. Imperative queries wait for stream completion. Hooks and observers see intermediate values. For server rendering, use [stream capture](hydration-and-ssr.md#capture-an-open-stream) to get a finite result and wait for local cleanup.
 
-The adapter publishes through public Query Core cache operations. Native reads, writes, observers, and sharing policies address the same entry. Structural sharing can reuse references while writes still notify the cache. Each publication uses a new array. Keep the values unchanged. The history bound counts elements after publication. An oversized seed can remain until new data publishes. Set byte and transport limits separately.
+The adapter publishes through public Query Core cache operations. Native reads, writes, observers, and sharing policies address the same entry. Structural sharing can reuse references while writes still notify the cache. Each publication uses a new array. Elements that stay in the history keep their references. Keep the values unchanged. The history bound counts elements after publication. An oversized seed can remain until new data publishes. Set byte and transport limits separately.
 
 ### Choose a stream view
 

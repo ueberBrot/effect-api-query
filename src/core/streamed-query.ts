@@ -1,3 +1,4 @@
+import { replaceEqualDeep } from "@tanstack/query-core";
 import type {
   Query,
   QueryFunction,
@@ -169,6 +170,8 @@ interface MakeStreamQueryOptions<E, R> {
 
 interface Publisher<Data> {
   readonly write: (update: (previous: Data | undefined) => Data) => void;
+  /** Writes an update that only appends to the history, or drops its start. */
+  readonly append: Publisher<Data>["write"];
   readonly stopped: () => boolean;
 }
 
@@ -187,6 +190,66 @@ const findQuery = <Data>({ client, queryKey }: QueryFunctionContext) =>
   client
     .getQueryCache()
     .get<Data>(client.defaultQueryOptions({ queryKey }).queryHash);
+
+/**
+ * Keeps the elements of a history that grew or moved. By default, Query Core compares each array in
+ * full and merges the neighbors in a moving window, so the cost would grow with the history. It
+ * still compares a history that starts with a new value, because that one holds only new values.
+ */
+const shareHistory = (
+  previous: readonly unknown[],
+  incoming: readonly unknown[]
+): readonly unknown[] => {
+  if (!previous.includes(incoming[0])) {
+    return replaceEqualDeep(previous, incoming);
+  }
+
+  const isUnchanged =
+    previous.length === incoming.length &&
+    incoming.every(
+      (chunk, index) =>
+        replaceEqualDeep(previous[index], chunk) === previous[index]
+    );
+
+  return isUnchanged ? previous : incoming;
+};
+
+/** Query Core reads the option before it notifies anyone, so nobody else sees the replacement. */
+const publishHistory = <Data>(query: Query<Data>, publish: () => void) => {
+  const { options } = query;
+  const { structuralSharing } = options;
+
+  if (structuralSharing === false || Predicate.isFunction(structuralSharing)) {
+    publish();
+
+    return;
+  }
+
+  const restore = () => {
+    if (query.options === replaced) {
+      query.options = options;
+    }
+  };
+
+  const replaced: typeof options = {
+    ...options,
+    structuralSharing: (previous, incoming) => {
+      restore();
+
+      return Array.isArray(previous) && Array.isArray(incoming)
+        ? shareHistory(previous, incoming)
+        : incoming;
+    },
+  };
+
+  query.options = replaced;
+
+  try {
+    publish();
+  } finally {
+    restore();
+  }
+};
 
 const makeStreamQuery = <E, R>({
   policy,
@@ -227,31 +290,45 @@ const makeStreamQuery = <E, R>({
     let writeError: unknown;
     const stopped = () => signal.aborted || failedWrite.signal.aborted;
 
-    const write: Publisher<Data>["write"] = (update) => {
-      if (stopped()) {
-        return;
-      }
-
-      try {
-        clearFailures(query);
-
-        if (signal.aborted) {
+    const writeThrough =
+      (commit: (publish: () => void) => void): Publisher<Data>["write"] =>
+      (update) => {
+        if (stopped()) {
           return;
         }
 
-        if (findQuery(context) !== query) {
-          throw unsupportedHash();
-        }
+        try {
+          clearFailures(query);
 
-        client.setQueryData<Data>(queryKey, () => update(query.state.data));
-      } catch (error) {
-        writeError = error;
-        failedWrite.abort();
-      }
-    };
+          if (signal.aborted) {
+            return;
+          }
+
+          if (findQuery(context) !== query) {
+            throw unsupportedHash();
+          }
+
+          commit(() => {
+            client.setQueryData<Data>(queryKey, () => update(query.state.data));
+          });
+        } catch (error) {
+          writeError = error;
+          failedWrite.abort();
+        }
+      };
+
+    const write = writeThrough((publish) => {
+      publish();
+    });
+
+    const append = writeThrough((publish) => {
+      publishHistory(query, publish);
+    });
 
     const exit = await linkRunner(runPromiseExit, failedWrite.signal)(
-      signal.aborted ? Effect.interrupt : publication({ write, stopped }),
+      signal.aborted
+        ? Effect.interrupt
+        : publication({ write, append, stopped }),
       { signal }
     );
 
@@ -328,7 +405,7 @@ const makeStreamQuery = <E, R>({
       });
     }
 
-    await run(context, query, ({ write, stopped }) =>
+    await run(context, query, ({ write, append, stopped }) =>
       isRefetch && refetchMode === "replace"
         ? Stream.runCollect(Stream.takeRight(source, maxChunks)).pipe(
             Effect.flatMap((values) =>
@@ -345,7 +422,7 @@ const makeStreamQuery = <E, R>({
               stopped,
             },
             (values) => {
-              write((previous = []) => {
+              append((previous = []) => {
                 const history = restarting ? [] : previous;
                 restarting = false;
 

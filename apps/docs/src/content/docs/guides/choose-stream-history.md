@@ -27,7 +27,7 @@ An initial fetch exposes its first value while the stream stays open. An accumul
 
 Accumulated streams publish new arrays and leave previous arrays intact. By default, each value contributes to a cache write, even if it repeats. Structural sharing can keep an equal reference while Query still publishes state changes.
 
-TanStack can reuse unchanged JSON-compatible objects and nested values. A moving window shifts array positions, which can reduce reuse. Measure your data before disabling sharing or supplying a custom policy.
+Elements that stay in the history keep their references, even when the window moves. If a publication replaces every element, such as with `maxChunks: 1`, TanStack can reuse equal nested JSON-compatible values. A custom `structuralSharing` function receives the whole history on each publication, so measure its cost.
 
 Count data writes, reference changes, and retained elements separately. Query creation and fetching also notify the cache. To measure renders, observe the framework because selection and scheduling affect when a component updates.
 
