@@ -1,0 +1,9 @@
+% Only src/core turns encoded input into key data (ADR 0073). When each protocol did it, RPC
+% rejected undefined members that HTTP left out.
+% lowerHeaderNames compares two spellings of one header with it, before core builds the key.
+compares_headers("src/http/request.ts#lowerHeaderNames").
+runs("call").
+runs("value").
+ref(From, To, Kind, File, Line), runs(Kind),
+startsWith(To, "src/core/canonical-key.ts#"),
+matchesRegex(File, "^src/(http|rpc)/"), !compares_headers(From)

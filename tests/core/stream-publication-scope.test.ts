@@ -6,11 +6,18 @@ import * as Stream from "effect/Stream";
 import { publishStream } from "#effect-api-query/core/stream-publication";
 
 const Size = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 }));
+const BatchSize = Schema.Union([Size, Schema.Literal("latest")]);
 
 const expectedBatches = (
   values: readonly number[],
-  batchSize: number
+  batchSize: typeof BatchSize.Type
 ): readonly (readonly number[])[] => {
+  if (batchSize === "latest") {
+    return [values.slice(0, 1), values.slice(1).slice(-1)].filter(
+      ({ length }) => length > 0
+    );
+  }
+
   const batches: (readonly number[])[] = [];
 
   for (let start = 1; start < values.length; start += batchSize) {
@@ -22,8 +29,8 @@ const expectedBatches = (
 
 describe(publishStream, () => {
   it.effect.prop(
-    "publishes the first value alone and then full batches in source order",
-    { values: Schema.Array(Schema.Int), batchSize: Size, chunkSize: Size },
+    "publishes the first value alone and then full batches in source order, or only the latest value",
+    { values: Schema.Array(Schema.Int), batchSize: BatchSize, chunkSize: Size },
     ({ values, batchSize, chunkSize }) =>
       Effect.gen(function* publishesOrderedBatches() {
         const batches: (readonly number[])[] = [];

@@ -1,6 +1,7 @@
 import {
   runQueryEvents,
   queryEffects,
+  type QueryEventsOptions,
   type QueryOwner,
   type QueryClientOperationError,
 } from "@ueberbrot/effect-api-query/advanced";
@@ -28,6 +29,10 @@ const completion = runQueryEvents(
   },
   Effect.runPromiseExit
 );
+const annotated: QueryEventsOptions<{ readonly id: number }, never, never> = {
+  onEvent: () => Effect.void,
+};
+runQueryEvents(owner, events, annotated, Effect.runPromiseExit);
 const wrong = queryEffects.setData(
   rpc.users.read.queryKey({ input: { id: 1 } }),
   // @ts-expect-error Generated keys retain decoded user data in event mappings

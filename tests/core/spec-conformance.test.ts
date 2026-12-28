@@ -1,6 +1,6 @@
 import { setImmediate } from "node:timers/promises";
 
-import { describe, expect, it } from "@effect/vitest";
+import { describe, expect, it, vi } from "@effect/vitest";
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
@@ -208,76 +208,108 @@ describe("specs in spec/", () => {
     }
   );
 
-  it("dispose waits for a mutation in an interceptor as its spec allows", async () => {
-    const intercepted = gate();
-    const resumed = gate();
-    const trace = createTrace({ runtime: "Unbuilt", disposed: false });
-    let running = "call";
+  it.each([
+    { name: "runs in time", timeoutMs: undefined, end: 1 },
+    {
+      name: "goes on after timeoutMs",
+      timeoutMs: 5,
+      end: "UtilsDisposed",
+    },
+  ])(
+    "dispose handles a mutation in an interceptor that $name as its spec allows",
+    async ({ timeoutMs, end }) => {
+      const intercepted = gate();
+      const resumed = gate();
+      const trace = createTrace({ runtime: "Unbuilt", disposed: false });
+      let running = "call";
 
-    const server = serveRpc(
-      accountsRpc,
-      accountsRpc.toLayer({
-        "accounts.read": () => Effect.succeed(1),
-        "accounts.rename": () =>
-          Effect.sync(() => {
-            trace.step("finish_drained", [running]);
+      const server = serveRpc(
+        accountsRpc,
+        accountsRpc.toLayer({
+          "accounts.read": () => Effect.succeed(1),
+          "accounts.rename": () =>
+            Effect.sync(() => {
+              if (running === "mutation") {
+                trace.step("resume", [running]);
+              }
 
-            return 1;
-          }),
-      })
-    );
+              trace.step("finish_drained", [running]);
 
-    const rpc = createRpcQueryUtils(accountsRpc, {
-      layer: Layer.merge(
-        server.rpc,
-        Layer.effectDiscard(
-          Effect.acquireRelease(
-            Effect.sync(() => trace.step("build", { runtime: "Open" })),
-            () => Effect.sync(() => trace.step("close", { runtime: "Closed" }))
+              return 1;
+            }),
+        })
+      );
+
+      const rpc = createRpcQueryUtils(accountsRpc, {
+        layer: Layer.merge(
+          server.rpc,
+          Layer.effectDiscard(
+            Effect.acquireRelease(
+              Effect.sync(() => trace.step("build", { runtime: "Open" })),
+              () =>
+                Effect.sync(() => trace.step("close", { runtime: "Closed" }))
+            )
           )
-        )
-      ),
-    });
+        ),
+      });
 
-    const accounts = configureUtils(rpc.accounts, {
-      mutation: {
-        interceptors: [
-          async ({ next }) => {
-            trace.step("hold", ["mutation"], { "drained[mutation]": "Held" });
-            intercepted.open();
-            await resumed.promise;
-            trace.step("resume", ["mutation"], {
-              "drained[mutation]": "Running",
-            });
-            running = "mutation";
+      const accounts = configureUtils(rpc.accounts, {
+        mutation: {
+          interceptors: [
+            async ({ next }) => {
+              trace.step("hold", ["mutation"], { "drained[mutation]": "Held" });
+              intercepted.open();
+              await resumed.promise;
+              running = "mutation";
 
-            return await next();
-          },
-        ],
-      },
-    });
+              return await next();
+            },
+          ],
+        },
+      });
 
-    trace.step("start_drained", ["call"]);
-    await rpc.accounts.rename.call();
+      trace.step("start_drained", ["call"]);
+      await rpc.accounts.rename.call();
 
-    const renamed = new MutationObserver(
-      new QueryClient(),
-      accounts.rename.mutationOptions()
-    ).mutate();
+      const renamed = captureFailure(
+        new MutationObserver(
+          new QueryClient(),
+          accounts.rename.mutationOptions()
+        ).mutate()
+      );
 
-    await intercepted.promise;
-    trace.step("dispose", [false], { disposed: true });
-    const disposed = rpc.dispose();
-    await setImmediate();
-    resumed.open();
-    await expect(renamed).resolves.toBe(1);
-    await disposed;
-    await server.dispose();
+      await intercepted.promise;
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
-    await expect(
-      checkTrace("layer_dispose", "lifecycle", trace)
-    ).resolves.toStrictEqual({ kind: "matches" });
-  });
+      try {
+        trace.step("dispose", [timeoutMs !== undefined], { disposed: true });
+        const disposed = rpc.dispose({ timeoutMs });
+
+        if (timeoutMs === undefined) {
+          await setImmediate();
+        } else {
+          vi.advanceTimersByTime(timeoutMs);
+          trace.step("force", { "drained[mutation]": "Refused" });
+        }
+
+        resumed.open();
+        await disposed;
+      } finally {
+        vi.useRealTimers();
+      }
+
+      const outcome = await renamed;
+      const defect = dieDefect(outcome);
+      expect(
+        Predicate.hasProperty(defect, "code") ? defect.code : outcome
+      ).toBe(end);
+      await server.dispose();
+
+      await expect(
+        checkTrace("layer_dispose", "lifecycle", trace)
+      ).resolves.toStrictEqual({ kind: "matches" });
+    }
+  );
 
   it.each(["query", "stream"] as const)(
     "dispose waits for the finalizers of a %s as its spec allows",
