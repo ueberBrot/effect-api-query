@@ -176,7 +176,7 @@ interface Publisher<Data> {
 const isRunning = ({ promise }: Query) => promise !== undefined;
 
 /** An observer that hears about this can cancel or reset the query, so check the signal after it. */
-const clearFailures = (query: Query) => {
+const clearFailures = <Data>(query: Query<Data>) => {
   if (query.state.fetchFailureCount > 0) {
     query.setState({ fetchFailureCount: 0, fetchFailureReason: null });
   }
@@ -220,8 +220,7 @@ const makeStreamQuery = <E, R>({
   const run = async <Data>(
     context: QueryFunctionContext,
     query: Query<Data>,
-    publication: (publisher: Publisher<Data>) => Effect.Effect<void, E, R>,
-    beforeWrite?: () => void
+    publication: (publisher: Publisher<Data>) => Effect.Effect<void, E, R>
   ) => {
     const { client, queryKey, signal } = context;
     const failedWrite = new AbortController();
@@ -234,7 +233,7 @@ const makeStreamQuery = <E, R>({
       }
 
       try {
-        beforeWrite?.();
+        clearFailures(query);
 
         if (signal.aborted) {
           return;
@@ -281,27 +280,21 @@ const makeStreamQuery = <E, R>({
       const query = openQuery<unknown>(context);
       let emitted = false;
 
-      await run(
-        context,
-        query,
-        ({ write, stopped }) =>
-          publishStream(
-            source,
-            {
-              size: coalesceMs === undefined ? 1 : "latest",
-              maxWaitMs: coalesceMs,
-              stopped,
-            },
-            ([value]) => {
-              emitted = true;
-              write(() =>
-                value === undefined ? null : markFetched(context, value)
-              );
-            }
-          ),
-        () => {
-          clearFailures(query);
-        }
+      await run(context, query, ({ write, stopped }) =>
+        publishStream(
+          source,
+          {
+            size: coalesceMs === undefined ? 1 : "latest",
+            maxWaitMs: coalesceMs,
+            stopped,
+          },
+          ([value]) => {
+            emitted = true;
+            write(() =>
+              value === undefined ? null : markFetched(context, value)
+            );
+          }
+        )
       );
 
       if (!emitted && !context.signal.aborted) {
@@ -328,8 +321,6 @@ const makeStreamQuery = <E, R>({
         error: null,
         errorUpdateCount: 0,
         errorUpdatedAt: 0,
-        fetchFailureCount: 0,
-        fetchFailureReason: null,
         fetchMeta: null,
         fetchStatus: "fetching",
         isInvalidated: false,

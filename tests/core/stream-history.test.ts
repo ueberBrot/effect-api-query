@@ -1,4 +1,5 @@
-import { expect, it } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
+import { QueryObserver } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
@@ -11,7 +12,7 @@ import { createHttpApiQueryUtils } from "#effect-api-query";
 
 import { makeWatchUtils } from "../fixtures/effect-rpc";
 import { makeStubHttpClient } from "../fixtures/http-client";
-import { makeQueryClient } from "../fixtures/query-cache";
+import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache";
 import { recordPublications } from "../fixtures/stream-publications";
 
 const api = HttpApi.make("histories").add(
@@ -121,4 +122,56 @@ it.effect.prop(
       }
     }),
   { arbitrary: { runs: 50 } }
+);
+
+describe.each([
+  { refetchMode: "append", data: [1, 2] },
+  { refetchMode: "reset", data: [2] },
+] as const)(
+  "a streamed query in $refetchMode mode that reconnects",
+  ({ refetchMode, data }) => {
+    it.live("keeps the failure count until the first batch", () =>
+      Effect.gen(function* recoverStreamedQuery() {
+        const queryClient = yield* makeQueryClient();
+        const attempts: (number | undefined)[] = [];
+
+        const { watch } = yield* makeWatchUtils(() => {
+          attempts.push(
+            queryClient.getQueryState(options.queryKey)?.fetchFailureCount
+          );
+
+          return attempts.length === 1
+            ? Stream.concat(Stream.make(1), Stream.die("connection dropped"))
+            : Stream.concat(Stream.make(2), Stream.never);
+        }, ["recovered"]);
+
+        const options = watch.streamedOptions({
+          maxChunks: 3,
+          refetchMode,
+          retry: 1,
+          retryDelay: 0,
+        });
+
+        yield* Effect.acquireRelease(
+          Effect.sync(() =>
+            new QueryObserver(queryClient, options).subscribe(() => {})
+          ),
+          (stop) => Effect.sync(stop)
+        );
+
+        yield* waitForQueryState(
+          queryClient,
+          () =>
+            queryClient.getQueryData<unknown[]>(options.queryKey)?.at(-1) === 2
+        );
+        expect(attempts).toStrictEqual([0, 1]);
+        expect(queryClient.getQueryState(options.queryKey)).toMatchObject({
+          data,
+          fetchFailureCount: 0,
+          fetchFailureReason: null,
+          fetchStatus: "fetching",
+        });
+      })
+    );
+  }
 );
