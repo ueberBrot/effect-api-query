@@ -31,7 +31,7 @@ The cache keeps an old value only if the new one has the same class and the same
 
 The cache replaces every other value, because the comparison cannot see all of its state. Examples are `HashMap`, `HashSet`, `URLSearchParams`, `Headers`, `Redacted`, subclasses of `Date` or `Map`, and classes that do not come from `Schema.Class`. The comparison also cannot see private fields of a `Schema.Class`. For a class with private fields, use [your own comparison](#define-the-decoded-semantics).
 
-A `liveOptions` query compares each value with the one before it. When its stream starts again, the query clears the cached value first.
+A `liveOptions` query compares each value with the one before it. It keeps the cached value when its stream starts again, so it also compares values across runs.
 
 ## Turn it off
 

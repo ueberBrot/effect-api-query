@@ -1,9 +1,4 @@
-import type {
-  InitialDataFunction,
-  QueryFunctionContext,
-  QueryOptions,
-  QueryState,
-} from "@tanstack/query-core";
+import type { Query, QueryFunctionContext } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -175,15 +170,27 @@ interface MakeStreamQueryOptions {
   readonly runPromiseExit: RunPromiseExit<unknown>;
 }
 
+/** Check the signal again after this call, because an observer that hears about it can cancel or reset the query. */
+const clearFailures = (query: Query | undefined) => {
+  if (query !== undefined && query.state.fetchFailureCount > 0) {
+    query.setState({ fetchFailureCount: 0, fetchFailureReason: null });
+  }
+};
+
 const consumeQueryStream = async <A, Data>(
   context: QueryFunctionContext,
   stream: AsyncIterable<A>,
   initialValue: Data,
-  reducer: (previous: Data, value: A) => Data
+  reducer: (previous: Data, value: A) => Data,
+  query?: Query
 ): Promise<Data> => {
   const { client, queryKey, signal } = context;
 
   for await (const value of stream) {
+    if (!signal.aborted) {
+      clearFailures(query);
+    }
+
     if (signal.aborted) {
       break;
     }
@@ -301,40 +308,6 @@ const streamQueryIterable = <A>(
   },
 });
 
-const restartedFetchState = {
-  dataUpdateCount: 0,
-  error: null,
-  errorUpdateCount: 0,
-  errorUpdatedAt: 0,
-  fetchFailureCount: 0,
-  fetchFailureReason: null,
-  fetchMeta: null,
-  fetchStatus: "fetching",
-  isInvalidated: false,
-} satisfies Partial<QueryState>;
-
-const isInitialDataFunction = <TData>(
-  initialData: TData | InitialDataFunction<TData>
-): initialData is InitialDataFunction<TData> =>
-  Predicate.isFunction(initialData);
-
-const initialLiveState = <TData>({
-  initialData,
-  initialDataUpdatedAt,
-}: QueryOptions<TData, Error, TData>): Partial<QueryState<TData>> => {
-  const data = isInitialDataFunction(initialData) ? initialData() : initialData;
-
-  if (data === undefined) {
-    return { data, dataUpdatedAt: 0, status: "pending" };
-  }
-
-  const updatedAt = Predicate.isFunction(initialDataUpdatedAt)
-    ? initialDataUpdatedAt()
-    : initialDataUpdatedAt;
-
-  return { data, dataUpdatedAt: updatedAt ?? Date.now(), status: "success" };
-};
-
 const makeStreamQuery = ({
   policy,
   operation,
@@ -412,13 +385,6 @@ const makeStreamQuery = ({
     return async (context: QueryFunctionContext) => {
       const query = validateHash(context);
 
-      if (query?.isFetched() === true && !context.signal.aborted) {
-        query.setState({
-          ...restartedFetchState,
-          ...initialLiveState(query.options),
-        });
-      }
-
       return await consumeQueryStream(
         context,
         await openStream(
@@ -429,7 +395,8 @@ const makeStreamQuery = ({
         null,
         // oxlint-disable-next-line anti-slop/no-unknown-parameters
         (_latest: unknown, value: unknown) =>
-          value === undefined ? null : keepClientPolicy(context, value)
+          value === undefined ? null : keepClientPolicy(context, value),
+        query
       );
     };
   }
@@ -444,9 +411,17 @@ const makeStreamQuery = ({
 
     if (reset && !context.signal.aborted) {
       query.setState({
-        ...restartedFetchState,
         data: undefined,
+        dataUpdateCount: 0,
         dataUpdatedAt: 0,
+        error: null,
+        errorUpdateCount: 0,
+        errorUpdatedAt: 0,
+        fetchFailureCount: 0,
+        fetchFailureReason: null,
+        fetchMeta: null,
+        fetchStatus: "fetching",
+        isInvalidated: false,
         status: "pending",
       });
     }
