@@ -3,12 +3,12 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "1b8ffa6338c7bff428b2122348ac0dfde5bddd01cff20a3884b1684413b44080",
+      "fingerprint": "fac63909da6635b7a044f4c77144ed1723982449130cdfc836404a0141b4727c",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
         "apps/docs/astro.config.mts": "7f037a5593e4effa0984c69e373b7024d1208005ae89b47bf56ad84d32683d70",
-        "apps/docs/src/content/docs/concepts/client-lifecycle.md": "ef5010fed3d4d539459f9f2e09c6323f998224cde4ce0ade32bdd29822b1bb35",
+        "apps/docs/src/content/docs/concepts/client-lifecycle.md": "877f7601c430e876f730ccd4d3241ab48b3fb4a4cc6b96a926a42000b4e2fa2d",
         "apps/docs/src/content/docs/concepts/data-normalization.md": "41d6235c790bcf6578825c49466455003568658b5427ca0919a659de17f1e6c8",
         "apps/docs/src/content/docs/concepts/http-utility-tree.md": "471d267087d068b507d5e840672f87fbeb15f27e0d9d7bd15011edfa3e4c84da",
         "apps/docs/src/content/docs/concepts/queries-and-mutations.md": "8373b599a5424df6d7a39cf7b394569db5a2d46a97e3d3bb0c8136d7545d144b",
@@ -52,7 +52,7 @@
         "apps/docs/src/content/docs/guides/streaming.md": "8f0fbd8b978a52397576247386f8743a56308641e9e4b8ae9eb612a88aa51f1a",
         "apps/docs/src/content/docs/guides/suspense-and-recovery.md": "3d04287f786f64c72df8f567bf6f58a7014539e6aaa0b4eb8efa767cfb7749f9",
         "apps/docs/src/content/docs/guides/svelte-query.md": "dde704f9205f3397fd25f0f84369490622342ab98d53d73fe04b47c08e1aa686",
-        "apps/docs/src/content/docs/guides/switch-cache-owners.md": "1be99c75c6df1d058f6fbd5381e90d16d23659dab9f3254ea74c82ab868f582b",
+        "apps/docs/src/content/docs/guides/switch-cache-owners.md": "d75d2f205ca3296db73c6e18678aa3ff5f87e0bca1e43a7d77ec0e4b4067c82e",
         "apps/docs/src/content/docs/guides/tanstack-start.md": "5c7eeb6d077563792bef9828a10a158d0a55f9ccabefd7ccfaca1ddc85bedce6",
         "apps/docs/src/content/docs/guides/test-queries.md": "d16121472a10a37466f1ffeee00f110f818629287ea435663e62bb537e3e3893",
         "apps/docs/src/content/docs/guides/trace-streams.md": "31d7c71ae372c67b92a0d3b13fd59e5bda90df808f0900229abd424c66e67511",
@@ -119,7 +119,7 @@
         "docs/adr/0061-move-specialist-exports-to-an-advanced-subpath.md": "8c7576d1a14f3b94b7b93ae92c959d6c59ed241e96fc99cc5add5bfb24badae5",
         "docs/adr/0062-add-plain-error-and-snapshot-helpers.md": "4b565f62cb4531ddc5c815ad7f74d67d20ef4f1800c6755a799ab0614be7b0c1",
         "docs/adr/0064-move-effect-support-to-4-2.md": "ecc16b1c9905d7d6c6999e39ba2ecebd84c12a4633c851023f738fb31360dce4",
-        "docs/adr/0065-drain-layer-owned-trees-on-dispose.md": "dfa52a347890fcb6fbbfe8ce701fea114f8cdee7d20d98c8f1e672474152c3e6",
+        "docs/adr/0065-drain-layer-owned-trees-on-dispose.md": "6f951d0c1a173de822306f75127d904e569486ca9bce5fa6407f1de388afa1a4",
         "docs/adr/0067-share-decoded-values-by-default.md": "94da5921061effe778f48fc49204e3da885ba353e055739bcb10ec6e0f4f2190",
         "docs/adr/0068-hydrate-snapshots-in-a-react-component.md": "642ba6a1fc6ea87a48a95a5782902c669d0f91db0e7d7eaeb9c4929c39454744",
         "docs/adr/0069-declare-invalidation-on-mutations.md": "47da976328bcf60f1b26ecaba23b744403a96e403bfba3f1f482373b660a320e",
@@ -260,7 +260,7 @@
         "scripts/verify-docs-version.mts": "d194a9412a820810afb9477f8a2253d2f76c7274bb6e03fde6f2048c7b88f5ff",
         "scripts/verify-packed-consumer.mts": null,
         "scripts/version-packages.mts": "d57691d14e410e882cbf39dba39e7fe1d00e8a36f51542da023b020156c21b45",
-        "skills/effect-api-query/SKILL.md": "25eefae3628284d9b215acd8c98a14cb3ebae2cfff6d6cd676d97c7aa0bff805",
+        "skills/effect-api-query/SKILL.md": "435f5bdaa7cadbd781e43a64a15a9cc1464c3c03196f6a2eb470a55d2f0d2db4",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
         "skills/effect-api-query/references/cache-workflows.md": "a78bcf751c53ef8794f9f2559809f66f9bca34ce37baff906d476e0b21e76144",
         "skills/effect-api-query/references/frameworks-and-hosts.md": "0167f341f4e870020248bb4a5e56af183e399bfda56b4b394f8799b53e443217",
@@ -269,11 +269,11 @@
         "skills/effect-api-query/references/query-patterns.md": "77a69816d4a2a1cc8d1b5169f3bf0629001954af653ecced3bdfa9190a17cc3f",
         "skills/effect-api-query/references/rpc.md": "6bda66d90f36d09314da2e8a7577806156604002e7dd253ec38c742830398280",
         "src/advanced.ts": "8519b03dbfce386e6a595420a483971f6ab844db5f7d6dfdbd9b9d4d95c9393a",
-        "src/core/attempt.ts": "529e2e91370daf4c4be311e1f8afd0da3fcd6c9a75ff101063781bf9b58165fe",
+        "src/core/attempt.ts": "a4cd6edd27f192644d26b7325b68b7b3a538d8dee13d2dc2b38f1668f2e1a3a8",
         "src/core/branch-filter.ts": "94a71d61ebc51c0633003a86a607e0a16617e37694e9eefd526008ec4ad8717b",
         "src/core/cached-data-codec.ts": "3dec657e13bc4b2a3ffe9dc3fa31f6ba8f7dc59a202010adde8b6438c7004bcb",
         "src/core/canonical-key.ts": "c4ed73f0c513d76bd0bedda55ba17d38e4637948fceb731019cfb9742486e365",
-        "src/core/client-source.ts": "b7aa73525860c8541bdcadabe71828b99e76b6dee5de37d1d89e267e24cac40b",
+        "src/core/client-source.ts": "8572db12feb03151388ab98a9dd59af6312f60f27ba61a5163f640fb683407c0",
         "src/core/configure-utils.ts": "13540b22c4fbde5cfff4e1f6e5a6bc4d5da3e251fe33cf6b6a37f6cb88d9e8a0",
         "src/core/configure.ts": "8017abc35f1514cae9aa47234f73c6b256dfed54ee0d1a11b883251ba8f7ca88",
         "src/core/container-sharing.ts": "4b10d595f7bbe6bdd8d3a9906b1b4f4634015accc81f7186b38d6db524b400b4",
@@ -312,7 +312,7 @@
         "src/core/types.ts": "243eaefca9e64f6b8351f3c7f695aa5930c9b07f9886042ef5916c97e846ef13",
         "src/core/utility-node.ts": "54dbf9050fc125aab59a1b44cea9d910edcd7c8d2d1c32fa5abdaa1a50b9b9fb",
         "src/core/utility-path.ts": "1101bf66fc04dcdba8889688f1d40a471c0cd4e825ec3741e37864a0219ee577",
-        "src/core/utility-tree.ts": "e6c93cffd033950b9f0027638c2727209e3747b7c4e87fb8d546bc41f3d8e021",
+        "src/core/utility-tree.ts": "2abc1395db0657f34a4304137931a9d42cd4c2f9eb814e030e8c67fda42befff",
         "src/http/config-error.ts": "1a2fe9fa1e54ce04efc79e457a639e827180546070041ce50c6fe6a2a7cfcfbf",
         "src/http/contract.ts": "7711e992935681154e4190c7171a711061091dc413cb5ef27d4feb9004160723",
         "src/http/create-utils.ts": "1ff1a318868dddcd8de869f51c3f395a3e59ab6bf1eb6c916935b1789a0f08ca",
@@ -346,7 +346,7 @@
         "tests/core/hydration.test.ts": "db9b90aa8bb384d37cc093634053d0a6837068d46c144339271465692aa89c88",
         "tests/core/integrated-workflows.test.ts": "7d3e0f195438162338b4e2539096bddd8ed630e791b0da61c767af8fce588eb0",
         "tests/core/interceptor.test.ts": "3dca32a642be9447032326ac1e6483768275cde0daa71ffc327ec1ddff907717",
-        "tests/core/layer-dispose-drain.test.ts": "9c70ea468335366ad3ef937d43a3e881e692696e5d1991169cc7c4d7886808e3",
+        "tests/core/layer-dispose-drain.test.ts": "f24ed96a81b6100e0fc94512507a5a7c70e577787427e603efe375614819b6e9",
         "tests/core/layer-rebuild-conformance.test.ts": "165bb0a64d56a42365677a73d30728e6fb510a93beddb238058b987603b1ce0a",
         "tests/core/layer-setup.test.ts": "3f5550d839c8d1c2616620ff605e009f765d21900a4f66ec199cceba5973f897",
         "tests/core/lazy-leaves-and-unified-keys.test.ts": "e6e5daaae209d9eaaa8b6c425a3ffa76c85a41fb74a3c9265f26ad484e7b057c",
@@ -363,7 +363,7 @@
         "tests/core/reactivity-invalidation.test.ts": "dbd9f9757bd1f1b538690b8da046515bf96929b183bc30b3f3b992c5f2603c07",
         "tests/core/resume-history.test.ts": "798d41fbb50f3ce396ff3b83ea1398f0b516e9ac1ee688c1cc5ca6eabe9def23",
         "tests/core/retry-transient-failures.test.ts": "0f96a75846b63eb00e3c482e0e13caeb3d0ec47efe9c031ed79a815737c0dd18",
-        "tests/core/spec-conformance.test.ts": "c3389c4c4149a65a21ea1593761b07751aa94ae80c14bd30825cdd3f6acf6d50",
+        "tests/core/spec-conformance.test.ts": "1d0baf1f54eb55af5dddae78757d5e7d0a57cfb7a61776d1b928237a132b6544",
         "tests/core/stream-history.test.ts": "a9d2007cb1d08cb4fd230a5ea94158d3d7b3c2a89edcd5bf481b1bbe161065d5",
         "tests/core/stream-policies.test.ts": "6991f53af7ab58037cf312411e7541ea6ec328e445dc68467bd4e278f5019310",
         "tests/core/stream-publication-deadline.test.ts": "5eccdc05e6f277089c96417bdb979827e6aeb28c8043547bec605061a186c3ec",
@@ -572,17 +572,17 @@
         "tests/types/utility-configuration-contract.ts": "c96223c48a43abacbfe297c05604b6804c58ed019e1a9920b74056fb5bee1728",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "f92344d84839b2401a68af1edf0dcd7b919c97bf",
+      "head": "1d7fd5320903523f8be66939c51fca1e51fc287a",
       "outcome": "updated",
-      "reason": "The reference says that a query stops after withRetryAfter gives up.",
+      "reason": "The skill says that dispose waits for a mutation from the start of its mutationFn.",
       "evidence": [
-        "skills/effect-api-query/references",
-        "docs/adr/0076-stop-query-retries-after-retry-after-gives-up.md",
-        "tests/http"
+        "skills/effect-api-query/SKILL.md",
+        "docs/adr/0077-drain-a-mutation-from-its-start.md",
+        "spec/layer_dispose.spock"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "3ec06563db7c30aac84cb526009d6d9947914d8f85cdbcb1f6e329f7e7b38402",
+      "fingerprint": "1ea858f7034247d3c0a0657f22c366420be6ef4b2b34360a62cb0a7dfb98eba0",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -590,7 +590,7 @@
         "_artifacts/skill_spec.md": "7962e8f45aa25121bf661dbf23af9014c13ddc3c3c51e2d21ae46d2ddb4f3bed",
         "_artifacts/skill_tree.yaml": "99abf70cd58873f003a3a8ecc012daac4950c6f6895c13d9d26935cd32cef713",
         "apps/docs/astro.config.mts": "7f037a5593e4effa0984c69e373b7024d1208005ae89b47bf56ad84d32683d70",
-        "apps/docs/src/content/docs/concepts/client-lifecycle.md": "ef5010fed3d4d539459f9f2e09c6323f998224cde4ce0ade32bdd29822b1bb35",
+        "apps/docs/src/content/docs/concepts/client-lifecycle.md": "877f7601c430e876f730ccd4d3241ab48b3fb4a4cc6b96a926a42000b4e2fa2d",
         "apps/docs/src/content/docs/concepts/data-normalization.md": "41d6235c790bcf6578825c49466455003568658b5427ca0919a659de17f1e6c8",
         "apps/docs/src/content/docs/concepts/http-utility-tree.md": "471d267087d068b507d5e840672f87fbeb15f27e0d9d7bd15011edfa3e4c84da",
         "apps/docs/src/content/docs/concepts/queries-and-mutations.md": "8373b599a5424df6d7a39cf7b394569db5a2d46a97e3d3bb0c8136d7545d144b",
@@ -634,7 +634,7 @@
         "apps/docs/src/content/docs/guides/streaming.md": "8f0fbd8b978a52397576247386f8743a56308641e9e4b8ae9eb612a88aa51f1a",
         "apps/docs/src/content/docs/guides/suspense-and-recovery.md": "3d04287f786f64c72df8f567bf6f58a7014539e6aaa0b4eb8efa767cfb7749f9",
         "apps/docs/src/content/docs/guides/svelte-query.md": "dde704f9205f3397fd25f0f84369490622342ab98d53d73fe04b47c08e1aa686",
-        "apps/docs/src/content/docs/guides/switch-cache-owners.md": "1be99c75c6df1d058f6fbd5381e90d16d23659dab9f3254ea74c82ab868f582b",
+        "apps/docs/src/content/docs/guides/switch-cache-owners.md": "d75d2f205ca3296db73c6e18678aa3ff5f87e0bca1e43a7d77ec0e4b4067c82e",
         "apps/docs/src/content/docs/guides/tanstack-start.md": "5c7eeb6d077563792bef9828a10a158d0a55f9ccabefd7ccfaca1ddc85bedce6",
         "apps/docs/src/content/docs/guides/test-queries.md": "d16121472a10a37466f1ffeee00f110f818629287ea435663e62bb537e3e3893",
         "apps/docs/src/content/docs/guides/trace-streams.md": "31d7c71ae372c67b92a0d3b13fd59e5bda90df808f0900229abd424c66e67511",
@@ -701,7 +701,7 @@
         "docs/adr/0061-move-specialist-exports-to-an-advanced-subpath.md": "8c7576d1a14f3b94b7b93ae92c959d6c59ed241e96fc99cc5add5bfb24badae5",
         "docs/adr/0062-add-plain-error-and-snapshot-helpers.md": "4b565f62cb4531ddc5c815ad7f74d67d20ef4f1800c6755a799ab0614be7b0c1",
         "docs/adr/0064-move-effect-support-to-4-2.md": "ecc16b1c9905d7d6c6999e39ba2ecebd84c12a4633c851023f738fb31360dce4",
-        "docs/adr/0065-drain-layer-owned-trees-on-dispose.md": "dfa52a347890fcb6fbbfe8ce701fea114f8cdee7d20d98c8f1e672474152c3e6",
+        "docs/adr/0065-drain-layer-owned-trees-on-dispose.md": "6f951d0c1a173de822306f75127d904e569486ca9bce5fa6407f1de388afa1a4",
         "docs/adr/0067-share-decoded-values-by-default.md": "94da5921061effe778f48fc49204e3da885ba353e055739bcb10ec6e0f4f2190",
         "docs/adr/0068-hydrate-snapshots-in-a-react-component.md": "642ba6a1fc6ea87a48a95a5782902c669d0f91db0e7d7eaeb9c4929c39454744",
         "docs/adr/0069-declare-invalidation-on-mutations.md": "47da976328bcf60f1b26ecaba23b744403a96e403bfba3f1f482373b660a320e",
@@ -842,7 +842,7 @@
         "scripts/verify-docs-version.mts": "d194a9412a820810afb9477f8a2253d2f76c7274bb6e03fde6f2048c7b88f5ff",
         "scripts/verify-packed-consumer.mts": null,
         "scripts/version-packages.mts": "d57691d14e410e882cbf39dba39e7fe1d00e8a36f51542da023b020156c21b45",
-        "skills/effect-api-query/SKILL.md": "25eefae3628284d9b215acd8c98a14cb3ebae2cfff6d6cd676d97c7aa0bff805",
+        "skills/effect-api-query/SKILL.md": "435f5bdaa7cadbd781e43a64a15a9cc1464c3c03196f6a2eb470a55d2f0d2db4",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
         "skills/effect-api-query/references/cache-workflows.md": "a78bcf751c53ef8794f9f2559809f66f9bca34ce37baff906d476e0b21e76144",
         "skills/effect-api-query/references/frameworks-and-hosts.md": "0167f341f4e870020248bb4a5e56af183e399bfda56b4b394f8799b53e443217",
@@ -851,11 +851,11 @@
         "skills/effect-api-query/references/query-patterns.md": "77a69816d4a2a1cc8d1b5169f3bf0629001954af653ecced3bdfa9190a17cc3f",
         "skills/effect-api-query/references/rpc.md": "6bda66d90f36d09314da2e8a7577806156604002e7dd253ec38c742830398280",
         "src/advanced.ts": "8519b03dbfce386e6a595420a483971f6ab844db5f7d6dfdbd9b9d4d95c9393a",
-        "src/core/attempt.ts": "529e2e91370daf4c4be311e1f8afd0da3fcd6c9a75ff101063781bf9b58165fe",
+        "src/core/attempt.ts": "a4cd6edd27f192644d26b7325b68b7b3a538d8dee13d2dc2b38f1668f2e1a3a8",
         "src/core/branch-filter.ts": "94a71d61ebc51c0633003a86a607e0a16617e37694e9eefd526008ec4ad8717b",
         "src/core/cached-data-codec.ts": "3dec657e13bc4b2a3ffe9dc3fa31f6ba8f7dc59a202010adde8b6438c7004bcb",
         "src/core/canonical-key.ts": "c4ed73f0c513d76bd0bedda55ba17d38e4637948fceb731019cfb9742486e365",
-        "src/core/client-source.ts": "b7aa73525860c8541bdcadabe71828b99e76b6dee5de37d1d89e267e24cac40b",
+        "src/core/client-source.ts": "8572db12feb03151388ab98a9dd59af6312f60f27ba61a5163f640fb683407c0",
         "src/core/configure-utils.ts": "13540b22c4fbde5cfff4e1f6e5a6bc4d5da3e251fe33cf6b6a37f6cb88d9e8a0",
         "src/core/configure.ts": "8017abc35f1514cae9aa47234f73c6b256dfed54ee0d1a11b883251ba8f7ca88",
         "src/core/container-sharing.ts": "4b10d595f7bbe6bdd8d3a9906b1b4f4634015accc81f7186b38d6db524b400b4",
@@ -894,7 +894,7 @@
         "src/core/types.ts": "243eaefca9e64f6b8351f3c7f695aa5930c9b07f9886042ef5916c97e846ef13",
         "src/core/utility-node.ts": "54dbf9050fc125aab59a1b44cea9d910edcd7c8d2d1c32fa5abdaa1a50b9b9fb",
         "src/core/utility-path.ts": "1101bf66fc04dcdba8889688f1d40a471c0cd4e825ec3741e37864a0219ee577",
-        "src/core/utility-tree.ts": "e6c93cffd033950b9f0027638c2727209e3747b7c4e87fb8d546bc41f3d8e021",
+        "src/core/utility-tree.ts": "2abc1395db0657f34a4304137931a9d42cd4c2f9eb814e030e8c67fda42befff",
         "src/http/config-error.ts": "1a2fe9fa1e54ce04efc79e457a639e827180546070041ce50c6fe6a2a7cfcfbf",
         "src/http/contract.ts": "7711e992935681154e4190c7171a711061091dc413cb5ef27d4feb9004160723",
         "src/http/create-utils.ts": "1ff1a318868dddcd8de869f51c3f395a3e59ab6bf1eb6c916935b1789a0f08ca",
@@ -928,7 +928,7 @@
         "tests/core/hydration.test.ts": "db9b90aa8bb384d37cc093634053d0a6837068d46c144339271465692aa89c88",
         "tests/core/integrated-workflows.test.ts": "7d3e0f195438162338b4e2539096bddd8ed630e791b0da61c767af8fce588eb0",
         "tests/core/interceptor.test.ts": "3dca32a642be9447032326ac1e6483768275cde0daa71ffc327ec1ddff907717",
-        "tests/core/layer-dispose-drain.test.ts": "9c70ea468335366ad3ef937d43a3e881e692696e5d1991169cc7c4d7886808e3",
+        "tests/core/layer-dispose-drain.test.ts": "f24ed96a81b6100e0fc94512507a5a7c70e577787427e603efe375614819b6e9",
         "tests/core/layer-rebuild-conformance.test.ts": "165bb0a64d56a42365677a73d30728e6fb510a93beddb238058b987603b1ce0a",
         "tests/core/layer-setup.test.ts": "3f5550d839c8d1c2616620ff605e009f765d21900a4f66ec199cceba5973f897",
         "tests/core/lazy-leaves-and-unified-keys.test.ts": "e6e5daaae209d9eaaa8b6c425a3ffa76c85a41fb74a3c9265f26ad484e7b057c",
@@ -945,7 +945,7 @@
         "tests/core/reactivity-invalidation.test.ts": "dbd9f9757bd1f1b538690b8da046515bf96929b183bc30b3f3b992c5f2603c07",
         "tests/core/resume-history.test.ts": "798d41fbb50f3ce396ff3b83ea1398f0b516e9ac1ee688c1cc5ca6eabe9def23",
         "tests/core/retry-transient-failures.test.ts": "0f96a75846b63eb00e3c482e0e13caeb3d0ec47efe9c031ed79a815737c0dd18",
-        "tests/core/spec-conformance.test.ts": "c3389c4c4149a65a21ea1593761b07751aa94ae80c14bd30825cdd3f6acf6d50",
+        "tests/core/spec-conformance.test.ts": "1d0baf1f54eb55af5dddae78757d5e7d0a57cfb7a61776d1b928237a132b6544",
         "tests/core/stream-history.test.ts": "a9d2007cb1d08cb4fd230a5ea94158d3d7b3c2a89edcd5bf481b1bbe161065d5",
         "tests/core/stream-policies.test.ts": "6991f53af7ab58037cf312411e7541ea6ec328e445dc68467bd4e278f5019310",
         "tests/core/stream-publication-deadline.test.ts": "5eccdc05e6f277089c96417bdb979827e6aeb28c8043547bec605061a186c3ec",
@@ -1154,13 +1154,13 @@
         "tests/types/utility-configuration-contract.ts": "c96223c48a43abacbfe297c05604b6804c58ed019e1a9920b74056fb5bee1728",
         "tsconfig.declarations.json": "761a8825fae46805e260536dc94a6f033c0e49df1de8d3efcf98e6f3046e028a"
       },
-      "head": "f92344d84839b2401a68af1edf0dcd7b919c97bf",
+      "head": "1d7fd5320903523f8be66939c51fca1e51fc287a",
       "outcome": "no-change",
-      "reason": "The reference says that a query stops after withRetryAfter gives up.",
+      "reason": "The skill says that dispose waits for a mutation from the start of its mutationFn.",
       "evidence": [
-        "skills/effect-api-query/references",
-        "docs/adr/0076-stop-query-retries-after-retry-after-gives-up.md",
-        "tests/http"
+        "skills/effect-api-query/SKILL.md",
+        "docs/adr/0077-drain-a-mutation-from-its-start.md",
+        "spec/layer_dispose.spock"
       ]
     },
     "source:vite.config.ts": {
@@ -5947,6 +5947,20 @@
         "skills/effect-api-query/references",
         "docs/adr/0076-stop-query-retries-after-retry-after-gives-up.md",
         "tests/http"
+      ]
+    },
+    "source:docs/adr/0077-drain-a-mutation-from-its-start.md": {
+      "fingerprint": "2bd9301dfd0ba1177b95d51a793e2eb9319147506029d1327b18723329e80614",
+      "snapshot": {
+        "docs/adr/0077-drain-a-mutation-from-its-start.md": "7f773d0ef25fd8f01d1866c3eb022e4c637604e75f5a3af18e0fc723d5850806"
+      },
+      "head": "1d7fd5320903523f8be66939c51fca1e51fc287a",
+      "outcome": "no-change",
+      "reason": "The skill says that dispose waits for a mutation from the start of its mutationFn.",
+      "evidence": [
+        "skills/effect-api-query/SKILL.md",
+        "docs/adr/0077-drain-a-mutation-from-its-start.md",
+        "spec/layer_dispose.spock"
       ]
     }
   }
