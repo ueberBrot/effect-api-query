@@ -76,6 +76,7 @@ const getPartKeyEncoding = (
 interface EndpointRedactedNames {
   readonly query: readonly (string | RegExp)[];
   readonly headers: readonly (string | RegExp)[];
+  readonly path: boolean;
 }
 
 interface RequestNormalizationOptions {
@@ -87,11 +88,34 @@ interface RequestNormalizationOptions {
 const formatWireName = ([first = "", ...rest]: readonly string[]): string =>
   first + rest.map((segment) => `[${segment}]`).join("");
 
+/** The names that Effect's router reads from a path: `::` is a literal colon and `*` is a wildcard. */
+const pathParam = /::|\*|:(?<name>[^(\-./]+?)(?=[(\-./]|\?(?:\/|$)|$)/gu;
+
+const pathParamNames = ({
+  path,
+  params,
+}: HttpApiEndpoint.Top): readonly string[] => {
+  if (params === undefined) {
+    return [];
+  }
+
+  const ast = SchemaAST.toEncoded(params.ast);
+
+  return SchemaAST.isObjects(ast) && ast.indexSignatures.length === 0
+    ? ast.propertySignatures.map(({ name }) => String(name))
+    : [...path.matchAll(pathParam)].map(
+        ({ 0: match, groups }) => groups?.["name"] ?? match
+      );
+};
+
 const collectRedactedNames = (
-  annotationContexts: readonly Context.Context<never>[]
+  annotationContexts: readonly Context.Context<never>[],
+  endpoint: HttpApiEndpoint.Top
 ): EndpointRedactedNames => {
   const query: (string | RegExp)[] = [];
   const headers: (string | RegExp)[] = [];
+  const paramNames = pathParamNames(endpoint);
+  let path = false;
 
   for (const annotations of annotationContexts) {
     const options = Context.getOrUndefined(annotations, HttpApi.RedactedNames);
@@ -111,9 +135,11 @@ const collectRedactedNames = (
     if (options.headers !== undefined) {
       headers.push(...options.headers);
     }
+
+    path ||= options.params?.some((name) => paramNames.includes(name)) ?? false;
   }
 
-  return { query, headers };
+  return { query, headers, path };
 };
 
 const mergeRedactionAnalysis = (
@@ -288,6 +314,7 @@ const requestKeyEncoding = (
   };
 
   const redactedAnalysis = mergeRedactionAnalysis(
+    redactedNames.path ? "RequiresEncoder" : "Safe",
     inspectSchemaRedaction(fields.headers, redactedNames.headers, false),
     inspectSchemaRedaction(fields.query, redactedNames.query, true),
     redactPayloadAsQuery
@@ -608,7 +635,7 @@ export const createHttpRequest = (
     return { ...description, input: { _tag: "Inputless" } };
   }
 
-  const redactedNames = collectRedactedNames(annotationLayers);
+  const redactedNames = collectRedactedNames(annotationLayers, endpoint);
 
   const redactPayloadAsQuery =
     fields.payload !== undefined && !HttpMethod.hasBody(endpoint.method);

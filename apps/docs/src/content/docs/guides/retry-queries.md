@@ -15,11 +15,17 @@ const queryClient = new QueryClient({
 });
 ```
 
-Without arguments, `retryExecutionError()` uses `isRetryableFailure` and allows up to three retries. `isRetryableFailure(failure)` returns `true` for RPC and HTTP transport failures, such as a lost connection or a timeout. It also returns `true` for HTTP status 408, 429, 500, 502, 503, and 504, the same statuses that Effect retries. It returns `false` for other statuses, such as 501. It returns `false` for declared errors, such as `NotFound`. `retryExecutionError` calls it only for a typed failure, so it never retries a defect or an interruption. A defect is an unexpected error, such as a bug. An interruption is a cancelled run.
+Without arguments, `retryExecutionError()` uses `isRetryableFailure` and allows up to three retries. `isRetryableFailure(failure)` returns `true` for RPC and HTTP transport failures, such as a refused connection or a timeout. It also returns `true` for HTTP status 408, 429, 500, 502, 503, and 504, the same statuses that Effect retries. It returns `false` for other statuses, such as 501. It returns `false` for declared errors, such as `NotFound`. `retryExecutionError` calls it only for a typed failure, so it never retries a defect or an interruption. A defect is an unexpected error, such as a bug. An interruption is a cancelled run.
+
+Queries and streams count as reads, even over `POST`, because TanStack Query refetches them anyway. For them, `retryExecutionError()` also retries a connection that is lost while the response body arrives. Effect reports a body that is damaged on the way, such as corrupt compression, the same way, so it is retried too. For a mutation or a direct `call`, a lost body alone is no reason to retry, because the server may have finished the write.
+
+`retryExecutionError()` still repeats a mutation or a `call` after a timeout, another transport failure, or a transient status, and those can also follow a finished write. So use it for them only if the write is idempotent. Your own `shouldRetry` decides alone, for writes too.
+
+A stream that loses its connection after some values starts again from the beginning. With `refetchMode: "append"`, the new values are added after the ones already in the cache, so a server that replays its history creates duplicates. Set `retry: false` for such a query, or use `reset`.
 
 The package does not change the TanStack Query defaults. Your app opts in when it sets `retry`.
 
-To keep these rules and also retry your own error, import `isRetryableFailure` and call it inside `shouldRetry`.
+A `shouldRetry` of your own replaces these rules. To keep retrying transport failures and transient statuses, import `isRetryableFailure` and call it inside. It does not accept a lost body on another status, because it cannot see whether the request wrote.
 
 ```ts
 const retryLater = retryExecutionError({
@@ -135,7 +141,7 @@ const retryPolicy = (isTransient: (failure: unknown) => boolean) => ({
 });
 ```
 
-`retryExecutionError` calls `shouldRetry` only for a single typed failure from either execution wrapper. It stops on defects, interruptions, composite Causes, and unwrapped runner failures.
+`retryExecutionError` calls `shouldRetry` only for a single typed failure from either execution wrapper. It stops on defects, interruptions, composite Causes, and unwrapped runner failures. For a query or stream, an HTTP error response that cannot be decoded counts as one failure, its `HttpClientError`. For a mutation or a direct `call`, `shouldRetry` receives it only if the endpoint does not declare that status.
 
 ### Bind a typed RPC policy
 

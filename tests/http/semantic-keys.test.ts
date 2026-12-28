@@ -922,6 +922,80 @@ describe("HTTP semantic keys", () => {
         )
       );
 
+    const paramsRedacted = HttpApi.make("params-redacted")
+      .annotate(HttpApi.RedactedNames, { params: ["token"] })
+      .add(
+        HttpApiGroup.make("g").add(
+          HttpApiEndpoint.get("read", "/invites/:token", {
+            params: { token: Schema.String },
+          }).annotate(HttpApi.RedactedNames, { headers: ["x-other"] })
+        )
+      );
+
+    const positionalParamsRedacted = HttpApi.make("tuple-params-redacted").add(
+      HttpApiGroup.make("g").add(
+        HttpApiEndpoint.get("read", "/invites/:0", {
+          params: Schema.Tuple([Schema.String]),
+        }).annotate(HttpApi.RedactedNames, { params: ["0"] })
+      )
+    );
+
+    const openParamsRedacted = (
+      [
+        ["/x/:café", "café"],
+        ["/x/:a:b", "a:b"],
+        ["/x/:id?", "id"],
+        ["/x/*", "*"],
+      ] as const
+    ).map(([path, name]) =>
+      HttpApi.make("open-params-redacted").add(
+        HttpApiGroup.make("g").add(
+          HttpApiEndpoint.get("read", path, {
+            params: Schema.Record(Schema.String, Schema.String),
+          }).annotate(HttpApi.RedactedNames, { params: [name] })
+        )
+      )
+    );
+
+    const otherParamsRedacted = HttpApi.make("other-params-redacted").add(
+      HttpApiGroup.make("g").add(
+        HttpApiEndpoint.get("read", "/invites::token/:tokenId/:Token:archive", {
+          params: { tokenId: Schema.String, Token: Schema.String },
+        }).annotate(HttpApi.RedactedNames, { params: ["token", "archive"] }),
+        HttpApiEndpoint.get("open", "/open::token/:id", {
+          params: Schema.Record(Schema.String, Schema.String),
+        }).annotate(HttpApi.RedactedNames, { params: ["token"] })
+      )
+    );
+
+    expectMissingEncoder(() => {
+      createHttpApiQueryUtils(paramsRedacted, {
+        client: Effect.runSync(makeUnusedHttpClient(paramsRedacted)),
+        keyPrefix: ["test"],
+      });
+    });
+    expectMissingEncoder(() => {
+      createHttpApiQueryUtils(positionalParamsRedacted, {
+        client: Effect.runSync(makeUnusedHttpClient(positionalParamsRedacted)),
+        keyPrefix: ["test"],
+      });
+    });
+
+    for (const openApi of openParamsRedacted) {
+      expectMissingEncoder(() => {
+        createHttpApiQueryUtils(openApi, {
+          client: Effect.runSync(makeUnusedHttpClient(openApi)),
+          keyPrefix: ["test"],
+        });
+      });
+    }
+
+    expect(() => {
+      createHttpApiQueryUtils(otherParamsRedacted, {
+        client: Effect.runSync(makeUnusedHttpClient(otherParamsRedacted)),
+        keyPrefix: ["test"],
+      });
+    }).not.toThrow();
     expectMissingEncoder(() => {
       createHttpApiQueryUtils(apiHeaderOnly, {
         client: Effect.runSync(makeUnusedHttpClient(apiHeaderOnly)),

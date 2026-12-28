@@ -22,7 +22,7 @@ if (failure?._tag === "NotFound") {
 
 - The value is not an RPC or HTTP execution error, or it is `null`.
 - The Cause contains a defect or an interruption.
-- The Cause contains more than one failure.
+- The Cause contains more than one failure. One case is different: Effect reports an HTTP error response that it cannot decode, such as a gateway page, as two failures. The helpers return one `HttpClientError` for it.
 
 The return type is the union of typed failures for that leaf. It includes declared errors, errors from the ready client or the Layer, and typed transport errors. To name that union, use `InferDeclaredError`.
 
@@ -32,7 +32,7 @@ type UserFailure = InferDeclaredError<typeof rpc.users.get>;
 
 ## Decide whether a retry can help
 
-Import `isRetryableFailure` from `@ueberbrot/effect-api-query`. Pass it the failure from `getDeclaredError`. It returns `true` for transport failures and [transient HTTP statuses](/effect-api-query/guides/retry-queries/#retry-only-transient-failures), and `false` for declared errors, such as `NotFound`. Over RPC, a gateway error page fails as a defect. See [retry gateway errors over RPC](/effect-api-query/guides/retry-queries/#retry-gateway-errors-over-rpc).
+Import `isRetryableFailure` from `@ueberbrot/effect-api-query`. Pass it the failure from `getDeclaredError`. It returns `true` for transport failures and [transient HTTP statuses](/effect-api-query/guides/retry-queries/#retry-only-transient-failures), and `false` for declared errors, such as `NotFound`. Over HTTP, `getDeclaredError` returns a gateway error page as an `HttpClientError` with the status. The server may have finished a mutation before a transport failure or a transient status, so repeat it only if it is idempotent. Over RPC, such a page fails as a defect. See [retry gateway errors over RPC](/effect-api-query/guides/retry-queries/#retry-gateway-errors-over-rpc).
 
 ```ts
 const canRetry = failure !== undefined && isRetryableFailure(failure);
@@ -106,9 +106,9 @@ if (Option.isSome(missing)) {
 }
 ```
 
-The helper accepts only tags in the failure union, including typed transport failures. It returns `Some` for a single match and `None` for other errors or a composite Cause. Keep the wrapper if you need the complete Cause. Validate untrusted input separately.
+The helper accepts only tags in the failure union, including typed transport failures. It returns `Some` if the failure from `getDeclaredError` has that tag, and `None` otherwise. Keep the wrapper if you need the complete Cause. Validate untrusted input separately.
 
-Use `matchDeclaredError` to handle selected tags. Each handler receives the failure for its tag. The fallback receives the original error if no handler matches, or if the Cause does not contain exactly one typed failure.
+Use `matchDeclaredError` to handle selected tags. Each handler receives the failure for its tag. The fallback receives the original error if no handler matches, or if `getDeclaredError` returns `undefined` for it.
 
 ```ts
 const message = matchDeclaredError(

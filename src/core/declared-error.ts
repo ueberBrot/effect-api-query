@@ -53,7 +53,10 @@ export type HandlerResult<Handlers> =
 
 /** Options for building a TanStack Query retry predicate over execution errors. */
 export interface RetryExecutionErrorOptions<Failure = unknown> {
-  /** Decides whether to retry a single typed failure. Defaults to `isRetryableFailure`. */
+  /**
+   * Decides whether to retry a single typed failure. The default accepts what
+   * `isRetryableFailure` accepts and, for queries and streams, a lost response body.
+   */
   readonly shouldRetry?:
     | ((failure: Failure, failureCount: number) => boolean)
     | undefined;
@@ -75,18 +78,66 @@ export function getExecutionCause<Error>(error: Error) {
   return isEffectApiQueryError(error) ? error.cause : undefined;
 }
 
-const singleExecutionFailure = <Error>(error: Error) => {
-  const cause = getExecutionCause(error);
-  const reason = cause?.reasons[0];
+const causeName = ({ cause }: HttpClientError.DecodeError) =>
+  Predicate.hasProperty(cause, "name") ? cause.name : undefined;
 
-  return cause?.reasons.length === 1 && reason?._tag === "Fail"
+const isUnreadBody = (reason: HttpClientError.DecodeError) =>
+  reason.cause !== undefined && causeName(reason) !== "SyntaxError";
+
+const undecodedErrorResponse = <Failure>([
+  status,
+  decoding,
+  ...rest
+]: readonly Cause.Reason<Failure>[]) => {
+  if (
+    rest.length > 0 ||
+    status?._tag !== "Fail" ||
+    decoding?._tag !== "Fail" ||
+    !HttpClientError.isHttpClientError(status.error) ||
+    status.error.reason._tag !== "StatusCodeError"
+  ) {
+    return Option.none();
+  }
+
+  if (Schema.isSchemaError(decoding.error)) {
+    return Option.some(status.error);
+  }
+
+  if (
+    !HttpClientError.isHttpClientError(decoding.error) ||
+    decoding.error.reason._tag !== "DecodeError" ||
+    decoding.error.request !== status.error.request
+  ) {
+    return Option.none();
+  }
+
+  return Option.some(
+    isUnreadBody(decoding.error.reason) ? decoding.error : status.error
+  );
+};
+
+const onlyExecutionFailure = <Error>(error: Error) => {
+  const [reason, ...rest] = getExecutionCause(error)?.reasons ?? [];
+
+  return rest.length === 0 && reason?._tag === "Fail"
     ? Option.some(reason.error)
     : Option.none();
+};
+
+const singleExecutionFailure = <Error>(error: Error) => {
+  const failure = onlyExecutionFailure(error);
+  const reasons = getExecutionCause(error)?.reasons ?? [];
+
+  return Option.isNone(failure) && isEffectHttpApiQueryError(error)
+    ? undecodedErrorResponse(reasons)
+    : failure;
 };
 
 /**
  * Returns the single typed failure of an RPC or HTTP execution error.
  * Returns `undefined` for other errors, defects, interruptions, and composite Causes.
+ * An HTTP error response that cannot be decoded, such as a gateway page,
+ * returns its `HttpClientError`.
  */
 export function getDeclaredError<Error>(
   error: Error
@@ -95,7 +146,10 @@ export function getDeclaredError<Error>(error: Error) {
   return Option.getOrUndefined(singleExecutionFailure(error));
 }
 
-/** Matches one typed failure only; defects, interruptions and composite Causes never match. */
+/**
+ * Matches the failure that `getDeclaredError` returns; defects, interruptions
+ * and other composite Causes never match.
+ */
 export function findDeclaredError<
   Error,
   Tag extends Tagged<FailureOf<Error>>["_tag"],
@@ -119,8 +173,9 @@ const isHandler = <Value>(
   Predicate.isFunction(value);
 
 /**
- * Handles a single tagged failure. Calls `orElse` with the original error for an
- * unmatched tag, a non-execution error, a defect, an interruption, or a composite Cause.
+ * Handles the tagged failure that `getDeclaredError` returns. Calls `orElse`
+ * with the original error for an unmatched tag, a non-execution error, a
+ * defect, an interruption, or another composite Cause.
  */
 export function matchDeclaredError<
   Error,
@@ -197,25 +252,62 @@ export const isRetryableFailure = (failure: unknown): boolean =>
   (Schema.is(RpcClientError.RpcClientError)(failure) &&
     isRetryableRpcReason(failure.reason));
 
+const isLostBody = (reason: HttpClientError.DecodeError) =>
+  isUnreadBody(reason) &&
+  causeName(reason) !== "AbortError" &&
+  !Predicate.isTagged(reason.cause, "MaxBytesError");
+
+const isLostResponse = <Failure>(
+  failure: Failure
+): failure is Failure &
+  (HttpClientError.HttpClientError | RpcClientError.RpcClientError) => {
+  if (HttpClientError.isHttpClientError(failure)) {
+    return failure.reason._tag === "DecodeError" && isLostBody(failure.reason);
+  }
+
+  return (
+    Schema.is(RpcClientError.RpcClientError)(failure) &&
+    failure.reason._tag === "HttpError" &&
+    failure.reason.cause instanceof HttpClientError.DecodeError &&
+    isLostBody(failure.reason.cause)
+  );
+};
+
+const isRead = ({ operation }: ExecutionError<unknown>) =>
+  operation !== "mutation" && operation !== "call";
+
 /**
- * Builds a TanStack Query retry predicate. Only single typed failures reach
- * `shouldRetry`, and only while the zero-based failure count is below `maxRetries`.
- * Without `shouldRetry`, only transient transport failures are retried.
+ * Builds a TanStack Query retry predicate. Only a single typed failure reaches
+ * `shouldRetry`, and only while the zero-based failure count is below
+ * `maxRetries`. Without `shouldRetry`, it retries the failures that
+ * `isRetryableFailure` accepts.
+ *
+ * Queries and streams only read, so for them it also retries a response body
+ * that is lost on the way, and passes on the `HttpClientError` of an HTTP error
+ * response that cannot be decoded. A mutation or a direct `call` may have
+ * finished its write by then.
  */
 export const retryExecutionError =
   <Error = unknown>({
-    shouldRetry = isRetryableFailure,
+    shouldRetry,
     maxRetries = 3,
   }: RetryExecutionErrorOptions<ExecutionFailure<Error>> = {}): ((
     failureCount: number,
     error: Error
   ) => boolean) =>
   (failureCount, error) => {
-    const failure = singleExecutionFailure(error);
+    const reads = isEffectApiQueryError(error) && isRead(error);
 
-    return (
-      failureCount < maxRetries &&
-      Option.isSome(failure) &&
-      shouldRetry(failure.value, failureCount)
+    const failure = (reads ? singleExecutionFailure : onlyExecutionFailure)(
+      error
     );
+
+    if (!(failureCount < maxRetries) || Option.isNone(failure)) {
+      return false;
+    }
+
+    return shouldRetry === undefined
+      ? isRetryableFailure(failure.value) ||
+          (reads && isLostResponse(failure.value))
+      : shouldRetry(failure.value, failureCount);
   };
