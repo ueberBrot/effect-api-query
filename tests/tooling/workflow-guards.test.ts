@@ -18,7 +18,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import manifest from "../../package.json" with { type: "json" };
 import { fixtureGitEnvironment } from "../fixtures/git-environment";
-import { readWorkflow, workflowValue } from "../fixtures/workflow";
+import {
+  readWorkflow,
+  workflowSteps,
+  workflowValue,
+} from "../fixtures/workflow";
 
 const script = path.resolve(
   import.meta.dirname,
@@ -163,6 +167,58 @@ describe("repository workflow guards", () => {
         ? reference.exec(image)?.groups?.["version"]
         : undefined
     ).toBe(manifest.devDependencies["@playwright/test"]);
+  });
+
+  it.each([
+    { state: "the newest run", pages: [[7], [6]], newer: "" },
+    { state: "a run before two others", pages: [[9, 8], [7]], newer: "9 8" },
+    { state: "newer runs on two pages", pages: [[9], [8]], newer: "9 8" },
+  ])("lists the newer release runs of $state", ({ pages, newer }) => {
+    const steps = workflowSteps(readWorkflow("release"), "version");
+    const step = steps.find((candidate) => candidate.get("id") === "newer");
+    const command = step?.get("run");
+
+    withRepository((cwd) => {
+      write(
+        cwd,
+        ".git/bin/gh",
+        '#!/bin/sh\n[ "$2" = --paginate ] && printf "%s" "$GH_RESPONSE" | jq -r "$5"\n'
+      );
+
+      const result = spawnSync(
+        "bash",
+        ["-eo", "pipefail", "-c", Predicate.isString(command) ? command : ""],
+        {
+          cwd,
+          encoding: "utf-8",
+          env: {
+            ...fixtureCommandEnvironment(cwd),
+            GH_RESPONSE: pages
+              .map((page) =>
+                JSON.stringify({
+                  workflow_runs: page.map((run) => ({ run_number: run })),
+                })
+              )
+              .join("\n"),
+            GITHUB_OUTPUT: path.join(cwd, ".git/output"),
+            GITHUB_REPOSITORY: destination,
+            GITHUB_RUN_NUMBER: "7",
+          },
+        }
+      );
+
+      expect(result.stderr).toBe("");
+      expect(readFileSync(path.join(cwd, ".git/output"), "utf-8")).toBe(
+        `newer=${newer}\n`
+      );
+    });
+    expect(
+      steps
+        .find((candidate) =>
+          String(candidate.get("uses")).startsWith("changesets/action/version@")
+        )
+        ?.get("if")
+    ).toBe("steps.newer.outputs.newer == ''");
   });
 
   it("rejects every tracked session output", () => {
