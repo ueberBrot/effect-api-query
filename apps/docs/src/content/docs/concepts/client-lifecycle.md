@@ -35,11 +35,20 @@ Never call `dispose()` from a component or a `useEffect` cleanup. React can run 
 
 1. It rejects new executions with a `UtilsDisposed` defect.
 2. It interrupts the running query, infinite, metadata, live, and streamed executions that this tree started.
-3. It waits for the mutations and direct `call` executions of this tree that already started their request.
+3. It waits for the mutations and direct `call` executions of this tree that already started. A mutation starts when `mutationFn` starts, so a mutation that waits in an interceptor counts too.
 4. It waits for the finalizers of the interrupted executions, because they can use Layer services.
 5. It closes the runtime, the client, and every resource that the Layer acquired.
 
-A mutation whose request already started therefore finishes before the client closes. TanStack Query can also accept a mutation and start its request later. This happens when a mutation waits behind an earlier one with the same `scope.id`, when a mutation is paused offline, or when you call `mutate()` just before `dispose()`. Such a mutation starts after step 1, so it fails with `UtilsDisposed`. To keep it, wait until the tree has no pending mutations before you call `dispose()`. See [switch a Layer-owned tree](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree). An interrupted query fails with `EffectRpcQueryError` or `EffectHttpApiQueryError`. Its Cause holds only the interruption and no error. The tree does not track Effects and Streams that you run from `effect()` and `toStream()`, so interrupt them first.
+A mutation whose `mutationFn` already started therefore finishes before the client closes. TanStack Query can also accept a mutation and start it later. This happens when a mutation waits behind an earlier one with the same `scope.id`, when a mutation is paused offline, or when you call `mutate()` just before `dispose()`. Such a mutation starts after step 1, so it fails with `UtilsDisposed`. So does a TanStack `retry` of a mutation after `dispose()`.
+
+A mutation that waits in an interceptor also fails in these cases:
+
+- No execution has built the client yet, so `dispose()` closes at once.
+- The interceptor calls another operation of the same tree after `dispose()`.
+- The interceptor waits for a query of the same tree, which `dispose()` interrupts.
+- The interceptor still waits when `timeoutMs` ends.
+
+To keep these mutations, wait until the tree has no pending mutations before you call `dispose()`. See [switch a Layer-owned tree](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree). An interrupted query fails with `EffectRpcQueryError` or `EffectHttpApiQueryError`. Its Cause holds only the interruption and no error. The tree does not track Effects and Streams that you run from `effect()` and `toStream()`, so interrupt them first.
 
 The wait has no limit. To set one, pass `timeoutMs`. After that many milliseconds, `dispose` interrupts the mutations and calls that still run, and it no longer waits for the finalizers of queries and streams.
 
@@ -52,6 +61,8 @@ await rpc.dispose({ timeoutMs: 5000 });
 Set `timeoutMs` if a query or stream finalizer can hang, because `dispose` waits for it otherwise. A query that waits for a WebSocket that is not connected delays `dispose` by up to one second, because Effect's RPC client tries to send the interrupt.
 
 The interrupted mutations and calls still run their finalizers, and the release of the Layer comes after that. So `timeoutMs` does not limit the total time of `dispose`.
+
+Do not await `dispose()` in a mutation interceptor before `next()`. The mutation then waits for `dispose`, and `dispose` waits for the mutation until `timeoutMs` ends the wait. After `next()` you can await it, because the request is done.
 
 A second call shares the outcome of the first, and it can pass a shorter `timeoutMs`. A copy from `configureUtils` has the same `dispose`, so dispose of the tree once.
 
