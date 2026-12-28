@@ -32,7 +32,7 @@
   "duplicates": {
     "mode": "semantic",
     "near": true,
-    "threshold": 7,
+    "threshold": 5,
   },
 
   "ignoreDependencies": [
