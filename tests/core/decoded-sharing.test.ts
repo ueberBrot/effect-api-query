@@ -335,6 +335,28 @@ describe("sharing of decoded query data", () => {
     })
   );
 
+  it.effect("lets a key default hide a QueryClient default", () =>
+    Effect.gen(function* hideClientDefault() {
+      const rpc = yield* makeReports(() => report(1));
+
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { structuralSharing: false } },
+      });
+
+      // @ts-expect-error Only code without exactOptionalPropertyTypes can pass undefined.
+      queryClient.setQueryDefaults(rpc.report.key(), {
+        structuralSharing: undefined,
+      });
+      const options = rpc.report.queryOptions();
+      yield* Effect.promise(async () => await queryClient.query(options));
+      const first = queryClient.getQueryData(options.queryKey);
+      yield* Effect.promise(async () => await queryClient.query(options));
+      expect(first).toBeDefined();
+      expect(queryClient.getQueryData(options.queryKey)).toBe(first);
+      queryClient.clear();
+    })
+  );
+
   it("keeps equal objects without a prototype", () => {
     const previous = byStatus("open");
     expect(cacheTwice(previous, byStatus("open")).data).toBe(previous);

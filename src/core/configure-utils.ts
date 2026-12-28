@@ -386,7 +386,7 @@ export type ConfiguredUtils<Node, Configuration> =
 export type RuntimePolicyMap = Partial<
   Record<ConfigurationView, RuntimeOptions>
 > & {
-  readonly paths?: Readonly<Record<string, RuntimePolicyMap>>;
+  readonly paths?: Readonly<Record<string, RuntimePolicyMap | undefined>>;
 };
 
 const configureLeafNode = (
@@ -636,7 +636,10 @@ const planConfiguration = (
       );
     }
 
-    const snapshot = snapshotConfiguration(settings, false);
+    const snapshot =
+      settings === undefined
+        ? undefined
+        : snapshotConfiguration(settings, false);
 
     if (snapshot === undefined) {
       continue;
@@ -697,7 +700,7 @@ const configureNode = (
             ? configurations
             : [
                 ...configurations,
-                { depth: node.key().length + 1, options: childOptions },
+                { depth: node.key().length + 2, options: childOptions },
               ];
 
         return leafConfigurations.length === 0

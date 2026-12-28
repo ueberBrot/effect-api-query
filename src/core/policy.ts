@@ -28,12 +28,15 @@ export type LocalQueryOption =
   | "getPreviousPageParam"
   | "maxPages";
 
+/** Keeps `never` from a branch node out of the contextual type that infers a generic retry predicate. */
+export type PolicyError<Error> = [Error] extends [never] ? unknown : Error;
+
 export type NativeQueryPolicy<
   Leaf,
   View extends SupportedQueryView<Leaf>,
 > = QueryObserverOptions<
   QueryPageData<InferQueryData<Leaf, View>, View>,
-  InferQueryError<Leaf, View>,
+  PolicyError<InferQueryError<Leaf, View>>,
   InferQueryData<Leaf, View>,
   InferQueryData<Leaf, View>,
   Extract<QueryViewKey<Leaf, View>, QueryKey>,
@@ -53,7 +56,7 @@ export type QueryPolicy<
 export type MutationPolicy<Leaf> = Omit<
   MutationObserverOptions<
     InferMutationData<Leaf>,
-    InferMutationError<Leaf>,
+    PolicyError<InferMutationError<Leaf>>,
     InferInput<Leaf>
   >,
   OwnedMutationOption | "onMutate"

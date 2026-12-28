@@ -4,6 +4,8 @@ import {
   configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
+  defineHttpApiPolicy,
+  defineRpcPolicy,
   findDeclaredError,
   getDeclaredError,
   getExecutionCause,
@@ -45,6 +47,7 @@ const group = RpcGroup.make(
   Rpc.make("watch", {
     payload: { id: Schema.Int },
     success: Schema.Int,
+    error: Schema.TaggedStruct("Gone", { id: Schema.Int }),
     stream: true,
   })
 );
@@ -151,6 +154,14 @@ if (declared?._tag === "Missing") {
 }
 true satisfies Assert<
   Equal<typeof declared, InferDeclaredError<typeof rpc.read> | undefined>
+>;
+declare const streamError: InferQueryError<typeof rpc.watch, "live"> | null;
+const declaredByStream = getDeclaredError(streamError);
+true satisfies Assert<
+  Equal<
+    typeof declaredByStream,
+    InferDeclaredError<typeof rpc.watch> | undefined
+  >
 >;
 const api = HttpApi.make("usability").add(
   HttpApiGroup.make("users").add(
@@ -286,3 +297,30 @@ true satisfies Assert<
   >
 >;
 true satisfies Assert<Equal<ReturnType<typeof isRetryableFailure>, boolean>>;
+
+configureUtils(rpc, {
+  query: { retry: retryExecutionError() },
+  infinite: { retry: retryExecutionError({ maxRetries: 2 }) },
+  streamed: { maxChunks: 5, retry: retryExecutionError() },
+  mutation: { retry: retryExecutionError() },
+}).watch.streamedOptions({ input: { id: 1 } });
+configureUtils(http.users, {
+  query: {
+    retry: retryExecutionError({ shouldRetry: (value) => value !== null }),
+  },
+  mutation: { retry: retryExecutionError() },
+});
+configureUtils(rpc, {
+  query: {
+    // @ts-expect-error A retry predicate returns a boolean.
+    retry: () => "yes",
+  },
+});
+defineRpcPolicy(group, {
+  query: { retry: retryExecutionError() },
+  mutation: { retry: retryExecutionError() },
+});
+defineHttpApiPolicy(api, {
+  query: { retry: retryExecutionError() },
+  mutation: { retry: retryExecutionError() },
+});

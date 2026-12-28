@@ -42,6 +42,7 @@ import type {
   QueryData,
   RequiredAdapterKeys,
   RunnerRequirement,
+  ClientServiceSource,
   StreamedPolicyOptions,
   LivePolicyOptions,
   utilityPaths,
@@ -724,11 +725,18 @@ export type EndpointLeaf<
   Key extends readonly JsonValue[],
   Method,
   Standard = false,
+  Source extends ClientServiceSource = "client",
 > =
   ResolvedLeafParts<Endpoint, Method, Standard> extends infer Parts extends
     readonly [unknown, unknown, unknown]
     ? [StreamingEndpoint<Endpoint>] extends [never]
-      ? BufferedLeaf<Endpoint, Key, Parts[0], Parts[1], Parts[2]>
+      ? BufferedLeaf<
+          Endpoint,
+          Key,
+          Parts[0],
+          Parts[1],
+          Source extends "layer" ? never : Parts[2]
+        >
       : StreamedLeaf<Endpoint, Key, Parts[0]> &
           LiveLeaf<Endpoint, Key, Parts[0]>
     : never;
@@ -750,6 +758,7 @@ export type GroupTree<
   Group extends HttpApiGroup.Constraint,
   GroupClient,
   Standard = false,
+  Source extends ClientServiceSource = "client",
 > = {
   readonly [utilityPaths]?: HttpGroupPaths<Group>;
   readonly key: () => readonly [...RootKey, Group["identifier"]];
@@ -769,7 +778,8 @@ export type GroupTree<
       : Member<GroupClient, Endpoint["identifier"]>,
     [Standard] extends [readonly [unknown, unknown]]
       ? Standard
-      : StandardGroupParts<Group, GroupClient>
+      : StandardGroupParts<Group, GroupClient>,
+    Source
   >;
 };
 
@@ -780,6 +790,7 @@ export type HttpApiQueryUtilsResolved<
   SupportedGroup extends HttpApiGroup.Constraint,
   Client,
   Standard,
+  Source extends ClientServiceSource,
 > = {
   readonly [httpQueryClient]?: Client;
   readonly [utilityPaths]?: HttpApiPathsFromGroups<SupportedGroup>;
@@ -792,7 +803,13 @@ export type HttpApiQueryUtilsResolved<
       SupportedGroup,
       { readonly topLevel: false }
     > as Group["identifier"]
-  ]: GroupTree<RootKey, Group, Member<Client, Group["identifier"]>, Standard>;
+  ]: GroupTree<
+    RootKey,
+    Group,
+    Member<Client, Group["identifier"]>,
+    Standard,
+    Source
+  >;
 } & {
   readonly [
     Endpoint in Supported<
@@ -804,7 +821,8 @@ export type HttpApiQueryUtilsResolved<
     [Standard] extends [readonly [unknown, unknown]]
       ? never
       : Member<Client, Endpoint["identifier"]>,
-    Standard
+    Standard,
+    Source
   >;
 };
 
@@ -813,11 +831,13 @@ export type HttpApiQueryUtils<
   Api extends HttpApi.Constraint,
   Prefix extends OptionalKeyPrefix = readonly [],
   Client = HttpApiClient.ForApi<Api>,
+  Source extends ClientServiceSource = "client",
 > = HttpApiQueryUtilsResolved<
   Root<Api, Prefix>,
   SupportedGroups<Api>,
   Client,
-  StandardClientParts<Api, Client>
+  StandardClientParts<Api, Client>,
+  Source
 >;
 
 /** Projects a complete decoded HTTP request into safe, synchronous cache identity. */

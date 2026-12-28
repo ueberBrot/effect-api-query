@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import type * as HttpApi from "effect/http-api/HttpApi";
 import * as Predicate from "effect/Predicate";
 
+import { isObjectPrototypeMethod } from "../core/client-source";
 import type { ClientSource } from "../core/client-source";
 import { isCallback } from "../core/configure";
 import { freezeMetadata } from "../core/metadata-query";
@@ -133,7 +134,10 @@ const endpointMethod = (
     ? target[identity.endpoint]
     : undefined;
 
-  if (!isCallback(method)) {
+  if (
+    !isCallback(method) ||
+    isObjectPrototypeMethod(method, identity.endpoint)
+  ) {
     throw new EffectHttpApiQueryConfigError(
       "InvalidHttpClient",
       `HTTP client is missing a function for endpoint ${identity.endpoint}`,
@@ -333,6 +337,10 @@ const flattenKeyEncoders = (
   );
 
   for (const [groupId, endpoints] of Object.entries(suppliedEncoders)) {
+    if (endpoints === undefined) {
+      continue;
+    }
+
     if (!encoderGroups.has(groupId)) {
       throw errors.unknownEncoder(JSON.stringify([groupId]));
     }
@@ -371,7 +379,7 @@ export const compileHttpOperations = (
       if (!Predicate.isObject(client)) {
         throw new EffectHttpApiQueryConfigError(
           "InvalidHttpClient",
-          "HTTP client must be a ready HttpApiClient",
+          "Pass a `layer`, or a ready HttpApiClient as `client`",
           { apiId: api.identifier }
         );
       }

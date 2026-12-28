@@ -287,9 +287,10 @@ export const keepClientPolicy = <Data>(
   data: Data
 ): Data => {
   if (Predicate.isObjectOrArray(data)) {
-    const {
-      structuralSharing = client.getDefaultOptions().queries?.structuralSharing,
-    } = client.getQueryDefaults(queryKey);
+    const { structuralSharing } = {
+      ...client.getDefaultOptions().queries,
+      ...client.getQueryDefaults(queryKey),
+    };
 
     if (structuralSharing === undefined) {
       clientPolicies.delete(data);

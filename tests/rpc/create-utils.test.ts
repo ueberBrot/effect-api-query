@@ -465,6 +465,10 @@ describe(createRpcQueryUtils, () => {
         rpcTag: "ping.run",
       })
     );
+    // @ts-expect-error Runtime validation rejects options without a layer or client.
+    expect(() => createRpcQueryUtils(pingGroup, {})).toThrow(
+      "Pass a `layer`, or a ready tag-keyed or flat RpcClient as `client`"
+    );
   });
 
   it.effect(
