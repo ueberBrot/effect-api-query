@@ -1,12 +1,28 @@
 import * as Effect from "effect/Effect";
 import type * as Exit from "effect/Exit";
-import type * as Stream from "effect/Stream";
+import * as Stream from "effect/Stream";
 
-import { consumeEvents } from "./consume-events";
-import type { ConsumeEventsOptions } from "./consume-events";
 import { QueryClientService } from "./query-effects";
 import type { QueryOwner } from "./query-owner";
 import type { RuntimeInput } from "./types";
+
+export interface QueryEventsOptions<
+  A,
+  E,
+  R,
+  HandlerError = never,
+  HandlerServices = never,
+> {
+  readonly onEvent: (
+    event: A
+  ) => Effect.Effect<void, HandlerError, HandlerServices>;
+  /** Runs before consuming; this is not a transport connection acknowledgement. */
+  readonly onStart?: Effect.Effect<void, HandlerError, HandlerServices>;
+  /** Runs after stream cleanup, including failure or interruption. */
+  readonly onExit?: (
+    exit: Exit.Exit<void, E | HandlerError>
+  ) => Effect.Effect<void, never, R | HandlerServices>;
+}
 
 /**
  * Runs sequential event handlers against the originating owner's native cache.
@@ -18,11 +34,13 @@ import type { RuntimeInput } from "./types";
 export const runQueryEvents = async <A, E, R, HE, HR>(
   owner: Pick<QueryOwner<unknown>, "queryClient" | "wrapRunner">,
   source: Stream.Stream<A, E, R>,
-  options: ConsumeEventsOptions<A, E, R, HE, HR>,
+  options: QueryEventsOptions<A, E, R, HE, HR>,
   runtime: RuntimeInput<Exclude<R | HR, QueryClientService>>
 ): Promise<Exit.Exit<void, E | HE>> =>
   owner.wrapRunner(runtime, { interruptOnRetire: true })(
-    consumeEvents(source, options).pipe(
+    (options.onStart ?? Effect.void).pipe(
+      Effect.andThen(Stream.runForEach(source, options.onEvent)),
+      Effect.onExit((exit) => options.onExit?.(exit) ?? Effect.void),
       Effect.provideService(QueryClientService, owner.queryClient)
     )
   );

@@ -40,7 +40,7 @@ Review source and Git history. Support each finding or verdict with code referen
 ## Known false-positives
 
 - `queryOptions`, `mutationOptions`, `call`, and `effect` are client-side library entry points. Their names do not identify hosted endpoints.
-- `runQueryEvents` and `consumeEvents` operate on caller-supplied Effect streams. Stream pacing, replay cursors, and local invalidation do not expose a webhook, broker queue, or application scheduler.
+- `runQueryEvents` operates on caller-supplied Effect streams. Stream pacing, replay cursors, and local invalidation do not expose a webhook, broker queue, or application scheduler.
 - Key canonicalization rejects `__proto__` and `constructor` properties, and utility path validation rejects reserved segments and collisions. Follow those guards before assigning risk to dynamic keys or projected tags.
 - `If-Match` in the document example enforces revision concurrency. The health response and static package-version JSON intentionally provide public status or metadata.
 - `skills/effect-api-query/SKILL.md` and the docs `llms.txt` integration publish guidance. They do not register executable agent tools.

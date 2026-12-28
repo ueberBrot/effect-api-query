@@ -205,7 +205,7 @@ Import `recoverStream` from `@ueberbrot/effect-api-query/advanced`. Wrap a decod
 
 For opaque or structured cursors, supply `initialCursor` and `cursorPolicy: { accept(previous, next), isGap? }`. Define order and duplicate rules in `accept`. `isGap` runs for accepted events before advancement. Equality alone suppresses only the latest repeat. Decode and keep cursor objects unchanged. `StreamConnectionState<E, C>` carries the type. Hooks keep their inferred Effect requirements. See [reconnect streams](https://ueberbrot.github.io/effect-api-query/guides/reconnect-streams/).
 
-`retryDelay(cause, attempt)` receives the full Cause after cleanup and a one-based retry count. Return `undefined` to stop with that Cause. Pair `isReplayExpired` with `onReplayExpired` to refresh state and return a matching cursor. `onGap` runs before accepting a jump. `onState` reports local state. Keep authentication, replay storage, and acknowledgements in the app.
+`retryDelay(cause, attempt)` receives the full Cause after cleanup and a one-based retry count that resets after each accepted event. Return `undefined` to stop with that Cause. Pair `isReplayExpired` with `onReplayExpired` to refresh state and return a matching cursor. `onGap` runs before accepting a jump. `onState` reports local state. Keep authentication, replay storage, and acknowledgements in the app.
 
 A refetch can start while the previous stream cleans up. Coordinate exclusive resources in the app and keep the client and runtime alive until local cleanup finishes.
 
@@ -229,4 +229,4 @@ Configured copies of a leaf share its handle owner. Other leaves and utility tre
 
 ## Consume events without cache history
 
-Run `consumeEvents(source, { onEvent, onStart?, onExit? })` from the advanced subpath inside the app's Scope for notifications or invalidation without cache history. It awaits each event handler and stops on its failure. `onStart` signals local startup. `onExit` receives the Exit after cleanup and runs before settlement. Interrupt and await the Effect before disposing of the runtime. Add `recoverStream` upstream if replay is needed.
+Run `Stream.runForEach(source, onEvent)` inside the app's Scope for notifications or invalidation without cache history. It awaits each event handler and stops on its failure. Add `Effect.onExit` for work after stream cleanup. Interrupt and await the Effect before disposing of the runtime. Add `recoverStream` upstream if replay is needed.

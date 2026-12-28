@@ -88,8 +88,7 @@ Import these values and types from `@ueberbrot/effect-api-query/advanced`.
 | `queryViewCodec`, `infiniteQueryCodec` | Bind paired Schema codecs to a leaf view or infinite pages and page parameters. |
 | `HydrationCodec`, `HydrationRegistryEntry` | Codec and registry entry types, also exported from the root. |
 | `prepareInput`, `PreparedInput` | Reuse owner-bound input preparation explicitly. The type is also exported from the root. |
-| `consumeEvents`, `ConsumeEventsOptions` | Consume events sequentially with start and exit callbacks. |
-| `runQueryEvents` | Run sequential event handlers and recovery against a retiring query owner's native cache. |
+| `runQueryEvents`, `QueryEventsOptions` | Run sequential event handlers and recovery, with start and exit callbacks, against a retiring query owner's native cache. |
 | `queryEffects`, `QueryClientService` | Compose native cache operations in Effect with the existing application QueryClient. |
 | `QueryClientOperationError` | Retains exact native rejections, including execution wrappers, as an unknown cause. |
 | `bindReactivityInvalidation`, `ReactivityInvalidationBinding`, `ReactivityInvalidationOptions` | Connect Effect Reactivity keys to native query invalidation within a Scope. |

@@ -6,7 +6,6 @@ import {
 } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
@@ -27,7 +26,7 @@ import {
   retryExecutionError,
 } from "#effect-api-query";
 import type { RetryExecutionErrorOptions } from "#effect-api-query";
-import { consumeEvents, prepareInput } from "#effect-api-query/advanced";
+import { prepareInput } from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "../fixtures/effect-rpc";
 import { makeStubHttpClient } from "../fixtures/http-client";
@@ -488,47 +487,6 @@ describe("typed failures", () => {
     }
   });
 });
-
-it.effect(
-  "consumes sequentially, awaits cleanup, and preserves handler failure",
-  () =>
-    Effect.gen(function* consumesEvents() {
-      const events: string[] = [];
-
-      const source = Stream.make(1, 2, 3).pipe(
-        Stream.ensuring(
-          Effect.sync(() => {
-            events.push("cleanup");
-          })
-        )
-      );
-
-      const exit = yield* Effect.exit(
-        consumeEvents(source, {
-          onStart: Effect.sync(() => {
-            events.push("start");
-          }),
-          onEvent: (value) =>
-            Effect.gen(function* onEvent() {
-              events.push(String(value));
-
-              if (value === 2) {
-                return yield* Effect.fail("handler failed");
-              }
-
-              return yield* Effect.void;
-            }),
-          onExit: () =>
-            Effect.sync(() => {
-              events.push("exit");
-            }),
-        })
-      );
-
-      expect(exit).toStrictEqual(Exit.fail("handler failed"));
-      expect(events).toStrictEqual(["start", "1", "2", "cleanup", "exit"]);
-    })
-);
 
 it.effect("reuses HTTP preparation for buffered and metadata views", () =>
   Effect.gen(function* preparesHttp() {

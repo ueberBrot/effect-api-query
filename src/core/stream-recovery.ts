@@ -43,7 +43,7 @@ export interface StreamCursorPolicy<C> {
 export interface RecoveryHooks<A, E, R, C, EG, RG, EF, RF, RS> {
   readonly connect: (cursor: C) => Stream.Stream<A, E, R>;
   readonly cursor: (value: A) => C;
-  /** One-based retry count across this consumption. Undefined preserves the Cause. */
+  /** One-based retry count since the last accepted event. Undefined preserves the Cause. */
   readonly retryDelay: (
     cause: Cause.Cause<E | EG | EF>,
     attempt: number
@@ -141,6 +141,7 @@ const recoverWithPolicy = <A, E, R, C, EG, RG, EF, RF, RS>(
                 }
 
                 cursor = next;
+                attempt = 0;
                 yield* state({ status: "connected", cursor, attempt });
 
                 return true;

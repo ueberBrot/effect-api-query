@@ -98,9 +98,9 @@ The same policy supports structured IDs and decreasing or fractional positions. 
 
 ## Bound retries and show connection state
 
-`retryDelay(cause, attempt)` runs after cleanup. It receives the complete Cause, including cleanup failures, and a one-based retry count. This example allows three retries with bounded backoff and stops on defects. Return `undefined` to stop with the original Cause. Normal completion also stops recovery.
+`retryDelay(cause, attempt)` runs after cleanup. It receives the complete Cause, including cleanup failures, and a one-based retry count. An accepted event resets the count. Rejected events do not reset it. If your policy accepts old replayed IDs, each replay resets the count. This example stops after three retries in a row without a new event, and stops on defects. To cap all reconnects of a feed, keep your own count. Return `undefined` to stop with the original Cause. Normal completion also stops recovery.
 
-`onState` reports `connecting`, `connected`, `backing-off`, `refreshing`, `completed`, `stopped`, or `failed`. Each state includes the accepted cursor. Attempt states add a zero-based connection attempt. Backoff and refresh add the Cause. The helper reports `connected` after each accepted event. Keep the callback short and infallible.
+`onState` reports `connecting`, `connected`, `backing-off`, `refreshing`, `completed`, `stopped`, or `failed`. Each state includes the accepted cursor. Attempt states add the number of retries since the last accepted event. Backoff and refresh add the Cause. The helper reports `connected` after each accepted event. Keep the callback short and infallible.
 
 Set one retry policy for recovery. If a query wraps it, consider `retry: false` for that query and account for transport reconnects. Each layer that retries can multiply attempts.
 

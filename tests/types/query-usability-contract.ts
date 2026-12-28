@@ -18,11 +18,8 @@ import type {
   InferInput,
   InferQueryError,
 } from "@ueberbrot/effect-api-query";
-import {
-  consumeEvents,
-  prepareInput,
-} from "@ueberbrot/effect-api-query/advanced";
-import { Effect, Schema, Stream } from "effect";
+import { prepareInput } from "@ueberbrot/effect-api-query/advanced";
+import { Effect, Schema } from "effect";
 import type { Cause } from "effect";
 import {
   HttpApi,
@@ -175,14 +172,7 @@ const metadata = useQuery(
   }).metadataOptions({ input: request, select: (value) => value.data })
 );
 const data: number | undefined = metadata.data;
-const consumed: Effect.Effect<void, "handler"> = consumeEvents(
-  Stream.make(1, 2),
-  {
-    onEvent: (event) =>
-      event > 1 ? Effect.fail("handler" as const) : Effect.void,
-  }
-);
-void [selected, cached, data, consumed];
+void [selected, cached, data];
 
 type Equal<L, R> =
   (<T>() => T extends L ? 1 : 2) extends <T>() => T extends R ? 1 : 2

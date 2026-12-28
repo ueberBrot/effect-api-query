@@ -38,12 +38,10 @@ export { prepareInput } from "./core/prepared-input";
 
 export type { PreparedInput } from "./core/prepared-input";
 
-/** Consumes and publishes domain events. @api public */
-export { consumeEvents } from "./core/consume-events";
-
-export type { ConsumeEventsOptions } from "./core/consume-events";
-
+/** Handles domain events with a query owner's cache. @api public */
 export { runQueryEvents } from "./core/query-events";
+
+export type { QueryEventsOptions } from "./core/query-events";
 
 /** Runs native cache operations as Effects. @api public */
 export { queryEffects, QueryClientService } from "./core/query-effects";

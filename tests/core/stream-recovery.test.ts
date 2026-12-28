@@ -92,6 +92,14 @@ it.effect.prop(
         ),
       ];
 
+      let retries = -1;
+
+      const connecting = cursors.map((cursor, index) => {
+        retries = cursor > (cursors[index - 1] ?? cursor) ? 1 : retries + 1;
+
+        return { status: "connecting", cursor, attempt: retries };
+      });
+
       const connections: number[] = [];
       const states: StreamConnectionState<string>[] = [];
       const gaps: number[][] = [];
@@ -130,6 +138,9 @@ it.effect.prop(
         connections,
         gaps,
         connecting: states.filter((state) => state.status === "connecting"),
+        lateResets: states.filter(
+          (state) => state.status === "connected" && state.attempt !== 0
+        ),
         last: states.at(-1),
       }).toStrictEqual({
         values: events,
@@ -137,11 +148,8 @@ it.effect.prop(
         gaps: events.flatMap((event, index) =>
           increments[index] === 1 ? [] : [[events[index - 1] ?? 0, event]]
         ),
-        connecting: cursors.map((cursor, attempt) => ({
-          status: "connecting",
-          cursor,
-          attempt,
-        })),
+        connecting,
+        lateResets: [],
         last: { status: "completed", cursor: events.at(-1) },
       });
     }),
@@ -182,7 +190,7 @@ it.effect(
 );
 
 it.effect(
-  "preserves the complete Cause when retries stop and counts retries across the consumption",
+  "preserves the complete Cause when retries stop and counts retries since the last accepted event",
   () =>
     Effect.gen(function* preservesRetryFailureCause() {
       const cause = Cause.combine(
@@ -198,7 +206,7 @@ it.effect(
             connect: () => {
               connections += 1;
 
-              return Stream.succeed(connections).pipe(
+              return Stream.succeed(Math.min(connections, 4)).pipe(
                 Stream.concat(Stream.failCause(cause))
               );
             },
@@ -208,7 +216,7 @@ it.effect(
         )
       );
 
-      expect(connections).toBe(3);
+      expect(connections).toBe(6);
       expect(Exit.isFailure(exit) && Equal.equals(exit.cause, cause)).toBe(
         true
       );
@@ -495,6 +503,26 @@ it.effect("retries a rejected gap from the previous structured cursor", () =>
     expect(yield* Stream.runCollect(source)).toStrictEqual([{ offset: 12 }]);
     expect(cursors).toStrictEqual([checkpoint, checkpoint, checkpoint]);
     expect(gaps).toBe(3);
+  })
+);
+
+it.effect("counts retries while the gap refresh keeps failing", () =>
+  Effect.gen(function* countsFailedGaps() {
+    let connections = 0;
+
+    const exit = yield* recoverStream({
+      connect: () => {
+        connections += 1;
+
+        return Stream.succeed(2);
+      },
+      cursor: (value) => value,
+      retryDelay: (_cause, attempt) => (attempt <= 2 ? 0 : undefined),
+      onGap: () => Effect.fail("gap refresh failed"),
+    }).pipe(Stream.runDrain, Effect.exit);
+
+    expect(connections).toBe(3);
+    expect(exit).toStrictEqual(Exit.fail("gap refresh failed"));
   })
 );
 
