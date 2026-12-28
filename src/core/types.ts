@@ -763,9 +763,10 @@ export interface DisposeOptions {
   /**
    * Milliseconds to wait for in-flight mutations and direct calls before
    * interrupting them, and for the finalizers of interrupted queries and
-   * streams. Omit it or pass `Infinity` to wait until all of them finish.
-   * Accepts 0 to 2147483647. The finalizers of interrupted mutations and
-   * calls, and the Layer release, can still take longer.
+   * streams. Accepts 0 to 2147483647, or `Infinity` for no limit. When omitted,
+   * mutations and calls have no limit, and finalizers have 5 seconds. The
+   * finalizers of interrupted mutations and calls get 5 more seconds after
+   * `timeoutMs`. The Layer release has no limit.
    */
   readonly timeoutMs?: number | undefined;
 }

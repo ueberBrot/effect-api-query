@@ -132,7 +132,7 @@ const isInterrupted = async (execution: Promise<unknown>) => {
 
 const views = ["query", "live", "streamed"] as const;
 
-const startSlowCleanup = async (view: (typeof views)[number]) => {
+const startSlowCleanup = async (view: (typeof views)[number] | "call") => {
   const events: string[] = [];
 
   const { entered, released, http } = makeSlowCleanupUtils((event) => {
@@ -152,12 +152,34 @@ const startSlowCleanup = async (view: (typeof views)[number]) => {
         await queryClient.query(
           watch.streamedOptions({ maxChunks: 10, retry: false })
         ),
+      call: async () => await read.call(),
     }[view]()
   );
 
   await entered.promise;
 
   return { events, http, interrupted, released };
+};
+
+const disposeWithFakeTimers = async (
+  dispose: () => Promise<void>,
+  limitMs: number,
+  events: readonly string[]
+) => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+  try {
+    const disposed = dispose();
+    await vi.advanceTimersByTimeAsync(limitMs - 1);
+    await setImmediate();
+    const before = [...events];
+    await vi.advanceTimersByTimeAsync(1);
+    await setImmediate();
+
+    return { disposed, before, after: [...events] };
+  } finally {
+    vi.useRealTimers();
+  }
 };
 
 const setupIntercepted = async ({ built = true } = {}) => {
@@ -321,6 +343,57 @@ describe("draining dispose", () => {
       await expect(interrupted).resolves.toBe(true);
     }
   );
+
+  it.each([
+    ["query", undefined, 5000],
+    ["live", undefined, 5000],
+    ["streamed", undefined, 5000],
+    ["query", { timeoutMs: 9000 }, 9000],
+    ["call", { timeoutMs: 1000 }, 6000],
+    ["call", { timeoutMs: 2_147_483_647 }, 2_147_488_647],
+  ] as const)(
+    "closes although the finalizer of a %s never ends, with %o after %i ms",
+    async (kind, options, limitMs) => {
+      const { events, http, released, interrupted } =
+        await startSlowCleanup(kind);
+
+      const { disposed, before, after } = await disposeWithFakeTimers(
+        async () => {
+          await http.dispose(options);
+        },
+        limitMs,
+        events
+      );
+
+      expect({ before, after }).toStrictEqual({
+        before: ["opened"],
+        after: ["opened", "closed"],
+      });
+      await disposed;
+      released.open();
+      await expect(interrupted).resolves.toBe(true);
+    }
+  );
+
+  it("waits for finalizers without a limit when timeoutMs is Infinity", async () => {
+    const { events, http, released } = await startSlowCleanup("query");
+
+    const { disposed, before, after } = await disposeWithFakeTimers(
+      async () => {
+        await http.dispose({ timeoutMs: Number.POSITIVE_INFINITY });
+      },
+      2_147_483_647,
+      events
+    );
+
+    expect({ before, after }).toStrictEqual({
+      before: ["opened"],
+      after: ["opened"],
+    });
+    released.open();
+    await disposed;
+    expect(events).toStrictEqual(["opened", "cleaned", "closed"]);
+  });
 
   it.each(["query", "live", "call"] as const)(
     "waits for the finalizer of a %s that disposes the tree while it starts",

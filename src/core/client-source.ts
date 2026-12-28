@@ -149,6 +149,31 @@ const disposeDeadlineMs = (options: DisposeOptions | undefined) => {
   return timeoutMs;
 };
 
+/** How long dispose waits for finalizers when nothing else limits them. */
+const finalizerLimitMs = 5000;
+
+const startTimer = (delayMs: number, onEnd: () => void) =>
+  delayMs === Number.POSITIVE_INFINITY ? undefined : setTimeout(onEnd, delayMs);
+
+const makeLimit = () => {
+  const reached = Deferred.makeUnsafe<true>();
+
+  const reach = () => {
+    Deferred.doneUnsafe(reached, Exit.succeed(true));
+  };
+
+  return {
+    reach,
+    settledOrReached: async (executions: Iterable<Promise<unknown>>) => {
+      await Promise.race([
+        Promise.allSettled(executions),
+        Effect.runPromise(Deferred.await(reached)),
+      ]);
+      reach();
+    },
+  };
+};
+
 const track = async <A>(
   executions: Set<Promise<unknown>>,
   execution: Promise<A>
@@ -224,7 +249,9 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
   const held = new Set<Promise<unknown>>();
   const closing = new AbortController();
   const forcing = new AbortController();
-  const deadlinePassed = Deferred.makeUnsafe<true>();
+  const heldLimit = makeLimit();
+  const stoppingLimit = makeLimit();
+  const drainingLimit = makeLimit();
 
   const retire = async (failed: Generation<LayerError | MakeError>) => {
     if (!disposed) {
@@ -247,17 +274,16 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
     const isBuilt = current.isBuilt();
 
     if (isBuilt) {
-      await Promise.race([
-        Promise.allSettled([...held, ...stopping]),
-        Effect.runPromise(Deferred.await(deadlinePassed)),
+      await Promise.all([
+        heldLimit.settledOrReached(held),
+        stoppingLimit.settledOrReached(stopping),
       ]);
-      Deferred.doneUnsafe(deadlinePassed, Exit.succeed(true));
     }
 
     refusesHeld = true;
 
     if (isBuilt) {
-      await Promise.allSettled(draining);
+      await drainingLimit.settledOrReached(draining);
     }
 
     await Promise.all([current.runtime.dispose(), ...retiring]);
@@ -340,19 +366,25 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
       disposed = true;
       disposal ??= closeAll();
 
-      const deadline =
-        deadlineMs === Number.POSITIVE_INFINITY
-          ? undefined
-          : setTimeout(() => {
-              refusesHeld = true;
-              forcing.abort();
-              Deferred.doneUnsafe(deadlinePassed, Exit.succeed(true));
-            }, deadlineMs);
+      const timers = [
+        startTimer(
+          options?.timeoutMs === undefined ? finalizerLimitMs : deadlineMs,
+          stoppingLimit.reach
+        ),
+        startTimer(deadlineMs, () => {
+          refusesHeld = true;
+          forcing.abort();
+          heldLimit.reach();
+          timers.push(startTimer(finalizerLimitMs, drainingLimit.reach));
+        }),
+      ];
 
       try {
         await disposal;
       } finally {
-        clearTimeout(deadline);
+        for (const timer of timers) {
+          clearTimeout(timer);
+        }
       }
     },
   };

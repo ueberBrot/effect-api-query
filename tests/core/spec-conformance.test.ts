@@ -311,9 +311,14 @@ describe("specs in spec/", () => {
     }
   );
 
-  it.each(["query", "stream"] as const)(
-    "dispose waits for the finalizers of a %s as its spec allows",
-    async (interrupted) => {
+  it.each([
+    { interrupted: "query", ends: true },
+    { interrupted: "stream", ends: true },
+    { interrupted: "query", ends: false },
+    { interrupted: "stream", ends: false },
+  ] as const)(
+    "dispose handles the finalizers of a $interrupted (they end: $ends) as its spec allows",
+    async ({ interrupted, ends }) => {
       const trace = createTrace({ runtime: "Unbuilt", disposed: false });
 
       const { entered, released, http } = makeSlowCleanupUtils((event) => {
@@ -340,10 +345,28 @@ describe("specs in spec/", () => {
 
       await entered.promise;
       trace.step("dispose", [false], { disposed: true });
-      const disposed = http.dispose();
-      await setImmediate();
-      released.open();
-      await Promise.all([disposed, failed]);
+
+      if (ends) {
+        const disposed = http.dispose();
+        await setImmediate();
+        released.open();
+        await disposed;
+      } else {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+        try {
+          const disposed = http.dispose();
+          await vi.advanceTimersByTimeAsync(4999);
+          trace.step("give_up_finalizers", { overdue: true });
+          await vi.advanceTimersByTimeAsync(1);
+          await disposed;
+        } finally {
+          vi.useRealTimers();
+          released.open();
+        }
+      }
+
+      await failed;
 
       await expect(
         checkTrace("layer_dispose", "lifecycle", trace)
