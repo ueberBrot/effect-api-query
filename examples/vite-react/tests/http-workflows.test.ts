@@ -5,7 +5,6 @@ import { startExampleRpcServer } from "@effect-api-query/server";
 import { startHttpWorkflows } from "@effect-api-query/shared/http-workflows/application.ts";
 import type { HttpWorkflows } from "@effect-api-query/shared/http-workflows/application.ts";
 import { recoveredEvents } from "@effect-api-query/shared/http-workflows/recovery.ts";
-import { shareReadings } from "@effect-api-query/shared/http-workflows/sharing.ts";
 import { MutationObserver } from "@tanstack/query-core";
 import { getDeclaredError } from "@ueberbrot/effect-api-query";
 import * as Deferred from "effect/Deferred";
@@ -179,7 +178,6 @@ describe("runnable HTTP workflows", () => {
     await withApplication(async ({ http, queryClient }) => {
       const options = http.readings.read.queryOptions({
         input: { query: { room: "lab" } },
-        structuralSharing: shareReadings,
       });
 
       await queryClient.query(options);

@@ -46,7 +46,7 @@ The usability batch reuses the existing executable consumer fixtures:
 | Declare the queries that a mutation invalidates | `tests/core/mutation-invalidation.test.ts`, `tests/types/docs-policies.ts` |
 | Follow a server's `Retry-After` in the HTTP client Layer | `tests/http/retry-after.test.ts`, `tests/types/docs-retry.ts` |
 | Test components and cache rules with seeded data, a replaced `fetch`, or an in-memory client | `tests/types/docs-test-queries.test.tsx`, `tests/types/docs-test-queries-clients.test.ts` |
-| Opt in to schema-defined decoded-value sharing and frozen metadata | `tests/types/docs-structural-sharing.ts`, `tests/types/docs-structural-sharing-use.ts`, `tests/rpc/create-utils-structural-sharing.test.ts`, `tests/http/structural-sharing.test.ts` |
+| Share decoded values with the default, `Equal`, or a custom function, with frozen metadata | `tests/types/docs-structural-sharing.ts`, `tests/types/docs-structural-sharing-use.ts`, `tests/rpc/create-utils-structural-sharing.test.ts`, `tests/http/structural-sharing.test.ts` |
 | Select every input of a supported view and preserve exact tagged reads | `tests/rpc/create-utils-keys.test.ts`, `tests/types/helper-contract.ts` |
 | Share typed RPC and HTTP retry decisions | `tests/types/docs-retry.ts` |
 | Render a minimal React application from a module-level Layer-owned tree with only `QueryClientProvider` | `tests/types/docs-react-setup.tsx`, `tests/types/docs-react-entry.tsx`, `examples/vite-react/tests/minimal-setup.test.tsx` |

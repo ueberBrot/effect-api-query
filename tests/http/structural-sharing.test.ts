@@ -6,13 +6,10 @@ import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
 import * as Schema from "effect/Schema";
 
-import { configureUtils, createHttpApiQueryUtils } from "#effect-api-query";
+import { createHttpApiQueryUtils } from "#effect-api-query";
 
 import { makeStubHttpClient } from "../fixtures/http-client";
-import {
-  shareMetadataSnapshot,
-  Snapshot,
-} from "../types/docs-structural-sharing";
+import { Snapshot } from "../types/docs-structural-sharing";
 
 const api = HttpApi.make("rich-sharing").add(
   HttpApiGroup.make("readings").add(
@@ -39,7 +36,6 @@ it.effect(
                 values: [["temperature", 20]],
                 labels: ["indoor"],
                 note: "calibrated",
-                attachment: null,
               },
             ],
           },
@@ -47,13 +43,9 @@ it.effect(
         )
       );
 
-      const base = createHttpApiQueryUtils(api, {
+      const http = createHttpApiQueryUtils(api, {
         client,
         keyPrefix: ["metadata-sharing"],
-      });
-
-      const http = configureUtils(base, {
-        metadata: { structuralSharing: shareMetadataSnapshot },
       });
 
       const queryClient = new QueryClient();

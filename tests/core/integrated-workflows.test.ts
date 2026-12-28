@@ -1,7 +1,6 @@
 import { it } from "@effect/vitest";
 import { dehydrate, hydrate } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
-import * as Equivalence from "effect/Equivalence";
 import * as Exit from "effect/Exit";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -17,7 +16,6 @@ import {
   QueryClientService,
   recoverStream,
   runQueryEvents,
-  schemaStructuralSharing,
 } from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "../fixtures/effect-rpc";
@@ -90,15 +88,6 @@ it.effect(
             cache: server.queryClient.getQueryCache().getAll().length,
           }).toStrictEqual({ requests: 1, cache: 1 });
 
-          const sharing = schemaStructuralSharing(value, {
-            equivalence: Equivalence.make(
-              (a, b) => a.id === b.id && a.name === b.name
-            ),
-          });
-
-          browser.queryClient.setQueryDefaults(options.queryKey, {
-            structuralSharing: sharing,
-          });
           const events: string[] = [];
 
           const stored: (

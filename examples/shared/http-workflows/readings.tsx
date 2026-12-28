@@ -11,7 +11,6 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ActionButton } from "../ui/action-button.tsx";
 import { EffectErrorDetails } from "../ui/effect-error-details.tsx";
 import type { HttpWorkflows } from "./application.ts";
-import { shareReadings } from "./sharing.ts";
 
 const ReadingCardView = ({ reading }: { readonly reading: Reading }) => {
   const renders = useRef(0);
@@ -63,7 +62,7 @@ export const ReadingsExample = ({
   const query = useQuery(
     read.queryOptions({
       input,
-      structuralSharing: sharing ? shareReadings : false,
+      structuralSharing: sharing,
     })
   );
 

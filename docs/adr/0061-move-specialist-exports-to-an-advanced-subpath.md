@@ -1,6 +1,6 @@
 # Move specialist exports to an advanced subpath
 
-Status: Accepted. Extends [ADR 0048](0048-add-optional-react-subpath-wiring.md). Applies before the compatibility promise in [ADR 0042](0042-define-the-compatibility-promise.md) reaches 1.0.
+Status: Accepted. Extends [ADR 0048](0048-add-optional-react-subpath-wiring.md). Applies before the compatibility promise in [ADR 0042](0042-define-the-compatibility-promise.md) reaches 1.0. Partially amended by [ADR 0075](0075-remove-schema-structural-sharing.md).
 
 ## Context
 
