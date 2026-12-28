@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { QueryClient } from "@tanstack/query-core";
+import { MutationObserver, QueryClient } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as HttpApi from "effect/http-api/HttpApi";
@@ -59,7 +59,8 @@ const usersApi = HttpApi.make("retry-api").add(
         Schema.TaggedStruct("ReadFailed", {}),
         Schema.String.pipe(HttpApiSchema.asText()),
       ],
-    })
+    }),
+    HttpApiEndpoint.post("create", "/users", { success: Schema.Int })
   )
 );
 
@@ -68,7 +69,8 @@ const usersRpc = RpcGroup.make(
     payload: { id: Schema.Int },
     success: Schema.Int,
     error: NotFound,
-  })
+  }),
+  Rpc.make("users.create", { success: Schema.Int })
 );
 
 const makeRpcServer = () =>
@@ -76,6 +78,7 @@ const makeRpcServer = () =>
     usersRpc,
     usersRpc.toLayer({
       "users.read": ({ id }) => Effect.fail(NotFound.make({ id })),
+      "users.create": () => Effect.succeed(1),
     })
   );
 
@@ -170,32 +173,62 @@ const readFailing = async (
     retryDelay: 0,
   });
 
-const rpcAttempts = async (reply: Reply, checkStatus = false) => {
-  const { state, counted } = countedReplies(reply);
+const createUser =
+  (policy?: Parameters<typeof retryExecutionError>[0]) =>
+  async (http: ReturnType<typeof makeHttp>, queryClient: QueryClient) =>
+    await new MutationObserver(queryClient, {
+      ...http.users.create.mutationOptions(),
+      retry: retryExecutionError(policy),
+      retryDelay: 0,
+    }).mutate();
 
+const makeRpc = (reply: Reply, checkStatus: boolean) => {
   const protocol = RpcClient.layerProtocolHttp({
     url: "http://test.local/rpc",
   });
 
-  const rpc = createRpcQueryUtils(usersRpc, {
+  return createRpcQueryUtils(usersRpc, {
     layer: (checkStatus
       ? protocol.pipe(
           Layer.updateService(HttpClient.HttpClient, HttpClient.filterStatusOk)
         )
       : protocol
-    ).pipe(Layer.provide([RpcSerialization.layerJson, fetchLayer(counted)])),
+    ).pipe(Layer.provide([RpcSerialization.layerJson, fetchLayer(reply)])),
   });
+};
+
+const readRpc = async (
+  rpc: ReturnType<typeof makeRpc>,
+  queryClient: QueryClient
+) =>
+  await queryClient.query({
+    ...rpc.users.read.queryOptions({ input: { id: 1 } }),
+    retry: retryExecutionError(),
+    retryDelay: 0,
+  });
+
+const createRpc = async (
+  rpc: ReturnType<typeof makeRpc>,
+  queryClient: QueryClient
+) =>
+  await new MutationObserver(queryClient, {
+    ...rpc.users.create.mutationOptions(),
+    retry: retryExecutionError(),
+    retryDelay: 0,
+  }).mutate();
+
+const rpcAttempts = async (
+  reply: Reply,
+  checkStatus = false,
+  run = readRpc
+) => {
+  const { state, counted } = countedReplies(reply);
+  const rpc = makeRpc(counted, checkStatus);
 
   const queryClient = new QueryClient();
 
   try {
-    await captureFailure(
-      queryClient.query({
-        ...rpc.users.read.queryOptions({ input: { id: 1 } }),
-        retry: retryExecutionError(),
-        retryDelay: 0,
-      })
-    );
+    await captureFailure(run(rpc, queryClient));
 
     return state.calls;
   } finally {
@@ -346,6 +379,22 @@ describe("retrying transient transport failures", () => {
 
   it("retries a connection lost while the HTTP body arrives", async () => {
     await expect(httpAttempts(lostBody(), readPlain)).resolves.toBe(4);
+  });
+
+  it("does not repeat a mutation whose response body is lost", async () => {
+    const unavailable = HttpStatus.fromLiteral("ServiceUnavailable");
+
+    await expect(
+      Promise.all([
+        httpAttempts(lostBody(), createUser()),
+        httpAttempts(lostBody(), createUser({ shouldRetry: () => true })),
+        httpAttempts(lostBody(unavailable), createUser()),
+        httpAttempts(json({}, unavailable), createUser()),
+        httpAttempts(unreachable, createUser()),
+        rpcAttempts(lostBody(), false, createRpc),
+        rpcAttempts(unreachable, false, createRpc),
+      ])
+    ).resolves.toStrictEqual([1, 4, 4, 4, 4, 1, 4]);
   });
 
   it("retries a connection lost while the body of a declared error arrives", async () => {

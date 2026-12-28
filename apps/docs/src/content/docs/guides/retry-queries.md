@@ -17,6 +17,8 @@ const queryClient = new QueryClient({
 
 Without arguments, `retryExecutionError()` uses `isRetryableFailure` and allows up to three retries. `isRetryableFailure(failure)` returns `true` for RPC and HTTP transport failures, such as a timeout or a connection that is lost before or during the response. Effect reports every interrupted response body the same way, so a body that is damaged on the way, such as corrupt compression, counts too. A body over the size limit does not. It also returns `true` for HTTP status 408, 429, 500, 502, 503, and 504, the same statuses that Effect retries. It returns `false` for other statuses, such as 501. It returns `false` for declared errors, such as `NotFound`. `retryExecutionError` calls it only for a typed failure, so it never retries a defect or an interruption. A defect is an unexpected error, such as a bug. An interruption is a cancelled run.
 
+If a mutation loses its connection while the response body arrives, `retryExecutionError()` does not repeat it, because the server may have finished the write. It still repeats a mutation after other transport failures and after the statuses above, and those can also follow a finished write. Use it for mutations only if the write is idempotent. A custom `shouldRetry` decides alone.
+
 A stream that loses its connection after some values starts again from the beginning. With `refetchMode: "append"`, the new values are added after the ones already in the cache, so a server that replays its history creates duplicates. Set `retry: false` for such a query, or use `reset`.
 
 The package does not change the TanStack Query defaults. Your app opts in when it sets `retry`.
@@ -187,7 +189,7 @@ See the [compiled example](https://github.com/ueberBrot/effect-api-query/blob/ma
 
 These defaults treat every error the same, including declared errors. QueryClient defaults still apply. Set `retry: retryExecutionError()` to retry only transient failures, `retry: 2` for up to three runs, or `retry: false` for one.
 
-TanStack Query does not count the retries of `withRetryAfter`. Choose one layer to retry other failures. Two retries in TanStack and two per run in Effect can make nine client attempts. If you need to retry a stream's pulls, attach recovery to consumption. Restart only operations that are safe to repeat. Stream policies still control cache writes. Retrying a mutation requires application idempotency: the server can finish a write whose response is then lost.
+TanStack Query does not count the retries of `withRetryAfter`. Choose one layer to retry other failures. Two retries in TanStack and two per run in Effect can make nine client attempts. If you need to retry a stream's pulls, attach recovery to consumption. Restart only operations that are safe to repeat. Stream policies still control cache writes. Retrying a mutation requires application idempotency.
 
 `retryDelay` takes a zero-based index and returns milliseconds. Keep it free of side effects because Query Core can evaluate it for the final failure. This recipe caps both server delays and exponential backoff at 30 seconds.
 
