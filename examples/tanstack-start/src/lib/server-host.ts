@@ -10,7 +10,9 @@ import { startServerApplication } from "./server-application.ts";
 const scope = Scope.makeUnsafe();
 
 const host = Effect.runPromise(
-  makeExampleHost(process.env["EXAMPLE_WRITE_TOKEN"]).pipe(Scope.provide(scope))
+  makeExampleHost({ writeToken: process.env["EXAMPLE_WRITE_TOKEN"] }).pipe(
+    Scope.provide(scope)
+  )
 );
 
 if (import.meta.hot !== undefined) {

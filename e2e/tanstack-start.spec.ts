@@ -294,6 +294,21 @@ test.describe("TanStack Start application", () => {
       await expect(
         page.getByText("Edsger Dijkstra", { exact: true })
       ).toBeVisible();
+
+      await page.getByRole("link", { name: "Featured user" }).click();
+      await expect(
+        page.getByRole("heading", { name: "Featured user" })
+      ).toBeVisible();
+      await expect(
+        page.getByText("Ada Lovelace", { exact: true })
+      ).toBeVisible();
+
+      await page.getByRole("link", { name: "Users", exact: true }).click();
+      await expect(
+        page.getByRole("heading", {
+          name: "Compare full queries, pages, and streams",
+        })
+      ).toBeVisible();
       await page.getByRole("button", { name: "Read cached directory" }).click();
       await expect(page.getByText("Cached directory: 12 users")).toBeVisible();
       expect(browserListRequests).toBe(0);
@@ -321,32 +336,6 @@ test.describe("TanStack Start application", () => {
     await page.getByRole("button", { name: "Replay full history" }).click();
     await expect(page.getByText("4 updates retained")).toBeVisible();
     await expect(history.getByRole("listitem")).toHaveCount(4);
-  });
-
-  test("navigates on the client and reuses the hydrated cache", async ({
-    page,
-  }) => {
-    let browserListRequests = 0;
-    page.on("request", (request) => {
-      if (recordsRpc(request.postData(), "users.list")) {
-        browserListRequests += 1;
-      }
-    });
-    await page.getByRole("link", { name: "Featured user" }).click();
-    await expect(
-      page.getByRole("heading", { name: "Featured user" })
-    ).toBeVisible();
-    await expect(page.getByText("Ada Lovelace", { exact: true })).toBeVisible();
-
-    await page.getByRole("link", { name: "Users", exact: true }).click();
-    await expect(
-      page.getByRole("heading", {
-        name: "Compare full queries, pages, and streams",
-      })
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Read cached directory" }).click();
-    await expect(page.getByText("Cached directory: 12 users")).toBeVisible();
-    expect(browserListRequests).toBe(0);
   });
 
   test("mutates, invalidates and server-renders the shared directory", async ({

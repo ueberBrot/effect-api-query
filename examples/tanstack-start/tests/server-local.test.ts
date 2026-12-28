@@ -1,25 +1,22 @@
 import { randomUUID } from "node:crypto";
 
 import { createMemoryHistory } from "@tanstack/react-router";
+import { fetchStreamSnapshot } from "@ueberbrot/effect-api-query/advanced";
 import * as Effect from "effect/Effect";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { makeExampleHost } from "../../server/src/web-handler.ts";
-import { startScoped } from "../../server/tests/fixtures/example-server.ts";
+import {
+  startScoped,
+  withRpcClientFinalizer,
+} from "../../server/tests/fixtures/example-server.ts";
 import { openOperationSession } from "../../server/tests/fixtures/operation-session.ts";
 import type { TanStackStartApplication } from "../src/lib/application.ts";
 import { startServerApplication } from "../src/lib/server-application.ts";
 import { createTanStackStartRouter } from "../src/router.tsx";
 
 describe("Start request-local execution", () => {
-  const applications: TanStackStartApplication[] = [];
-
-  afterEach(async () => {
-    await Promise.all(
-      applications.splice(0).map(async ({ dispose }) => {
-        await dispose();
-      })
-    );
+  afterEach(() => {
     vi.unstubAllGlobals();
   });
 
@@ -74,7 +71,8 @@ describe("Start request-local execution", () => {
       })
     );
     const writeToken = randomUUID();
-    await using host = await startScoped(makeExampleHost(writeToken));
+    await using host = await startScoped(makeExampleHost({ writeToken }));
+    const applications: TanStackStartApplication[] = [];
 
     try {
       const allowed = await startServerApplication({
@@ -142,7 +140,7 @@ describe("Start request-local execution", () => {
       ).resolves.toHaveLength(12);
     } finally {
       await Promise.all(
-        applications.splice(0).map(async ({ dispose }) => {
+        applications.map(async ({ dispose }) => {
           await dispose();
         })
       );
@@ -153,42 +151,28 @@ describe("Start request-local execution", () => {
     await using host = await startScoped(makeExampleHost());
     const events: string[] = [];
 
+    const session = await openOperationSession(
+      "http://localhost",
+      host.handleRequest
+    );
+
     const application = await startServerApplication({
-      host: {
-        ...host,
-        forRequest: (request) => {
-          const local = host.forRequest(request);
-
-          return {
-            ...local,
-            makeRpcClient: Effect.fnUntraced(function* makeRpcClient() {
-              yield* Effect.addFinalizer(() =>
-                Effect.sync(() => {
-                  events.push("released");
-                })
-              );
-
-              return yield* local.makeRpcClient();
-            }),
-          };
-        },
-      },
+      request: session.request("/"),
+      host: withRpcClientFinalizer(
+        host,
+        Effect.sync(() => {
+          events.push("released");
+        })
+      ),
     });
 
     try {
-      const { queryFn, ...options } =
-        application.rpcQuery.diagnostics.stream.streamedOptions({
-          maxChunks: "unbounded",
-        });
-
-      const capture = application.captureSnapshot(application.queryClient, {
-        ...options,
-        queryFn: async (context) => {
-          await Promise.resolve();
-
-          return await queryFn(context);
-        },
-      });
+      const capture = fetchStreamSnapshot(
+        application.queryClient,
+        application.rpcQuery.diagnostics.slow.queryOptions({
+          input: { durationMs: 60_000 },
+        })
+      );
 
       const failure = (async () => {
         try {
@@ -204,7 +188,9 @@ describe("Start request-local execution", () => {
 
       expect(application.queryClient.isFetching()).toBe(1);
       await application.dispose();
-      await expect(failure).resolves.toMatchObject({ name: "AbortError" });
+      await expect(failure).resolves.toMatchObject({
+        message: "CancelledError",
+      });
       expect(events).toStrictEqual(["settled", "released"]);
       expect(application.queryClient.getQueryCache().hasListeners()).toBe(
         false
@@ -343,30 +329,17 @@ describe("Start request-local execution", () => {
     const log = vi.spyOn(console, "error").mockReturnValue(undefined);
 
     const application = await startServerApplication({
-      host: {
-        ...host,
-        forRequest: (request) => {
-          const local = host.forRequest(request);
-
-          return {
-            ...local,
-            makeRpcClient: Effect.fnUntraced(function* makeRpcClient() {
-              yield* Effect.addFinalizer(() => Effect.die(failure));
-
-              return yield* local.makeRpcClient();
-            }),
-          };
-        },
-      },
+      host: withRpcClientFinalizer(host, Effect.die(failure)),
       request: new Request("http://example.local/", { signal: abort.signal }),
     });
 
     try {
       abort.abort();
-      await expect(application.dispose()).rejects.toBe(failure);
+      const aggregate = { errors: [failure] };
+      await expect(application.dispose()).rejects.toMatchObject(aggregate);
       expect(log).toHaveBeenCalledWith(
         "Start resource cleanup failed",
-        failure
+        expect.objectContaining(aggregate)
       );
     } finally {
       log.mockRestore();

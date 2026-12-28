@@ -8,7 +8,7 @@ import {
 } from "@effect-api-query/contracts";
 import { makeExampleRpcClient } from "@effect-api-query/contracts/client";
 import { startExampleRpcServer } from "@effect-api-query/server";
-import { makeExampleWebHandler } from "@effect-api-query/server/web-handler";
+import { makeExampleHost } from "@effect-api-query/server/web-handler";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -191,7 +191,7 @@ describe("example HTTP API", () => {
     "enforces HTTP body limits, schema validation, and exact mounts",
     () =>
       Effect.gen(function* enforceHttpMountsAndLimits() {
-        const handler = yield* makeExampleWebHandler();
+        const { handleRequest: handler } = yield* makeExampleHost();
 
         for (const path of [
           "/apiary/users",
@@ -263,19 +263,20 @@ describe("example HTTP API", () => {
           status: http.status,
           vary: http.headers.get("vary"),
         }).toStrictEqual({
-          methods: "GET,POST,DELETE,OPTIONS",
+          methods: "GET, POST, DELETE",
           origin,
           status: HttpStatus.fromLiteral("NoContent"),
-          vary: "Origin",
+          vary: "Origin, Access-Control-Request-Headers",
         });
         expect(http.headers.get("access-control-allow-headers")).toBe(
-          "authorization,b3,baggage,content-type,if-match,traceparent,tracestate"
+          "authorization,if-match"
         );
 
         const rpc = yield* Effect.promise(
           async () =>
             await fetch(server.rpcUrl, {
               headers: {
+                "access-control-request-headers": "b3,content-type",
                 "access-control-request-method": "POST",
                 origin: otherAllowedOrigin,
               },
@@ -289,9 +290,8 @@ describe("example HTTP API", () => {
           origin: rpc.headers.get("access-control-allow-origin"),
           status: rpc.status,
         }).toStrictEqual({
-          headers:
-            "authorization,b3,baggage,content-type,traceparent,tracestate",
-          methods: "POST,OPTIONS",
+          headers: "b3,content-type",
+          methods: "GET, POST, DELETE",
           origin: otherAllowedOrigin,
           status: HttpStatus.fromLiteral("NoContent"),
         });
@@ -311,7 +311,7 @@ describe("example HTTP API", () => {
             expectedOrigin
           );
           expect(response.headers.get("access-control-expose-headers")).toBe(
-            expectedOrigin === null ? null : "etag"
+            "etag"
           );
           expect(response.headers.get("vary")).toBe("Origin");
         }
@@ -328,12 +328,10 @@ describe("example HTTP API", () => {
         );
 
         expect({
-          headers: denied.headers.get("access-control-allow-headers"),
           origin: denied.headers.get("access-control-allow-origin"),
           status: denied.status,
           vary: denied.headers.get("vary"),
         }).toStrictEqual({
-          headers: null,
           origin: null,
           status: HttpStatus.fromLiteral("NoContent"),
           vary: "Origin",
@@ -387,7 +385,7 @@ describe("example HTTP API", () => {
       yield* Scope.close(owner, Exit.void);
       expect(yield* Effect.promise(async () => await pending)).toBe("closed");
       yield* Effect.promise(async () => {
-        await expect(fetch(`${server.url}/health`)).rejects.toThrow(
+        await expect(fetch(`${server.httpApiUrl}/users`)).rejects.toThrow(
           "fetch failed"
         );
       });
@@ -398,7 +396,7 @@ describe("example HTTP API", () => {
     "tracks and cancels simultaneous RPC and HTTP diagnostic operations independently",
     () =>
       Effect.gen(function* cancelIndependentDiagnostics() {
-        const { server, reset } = yield* startExampleServerFixture();
+        const server = yield* startExampleRpcServer();
 
         const session = yield* Effect.promise(
           async () => await openOperationSession(server.url)
@@ -473,14 +471,9 @@ describe("example HTTP API", () => {
             .poll(async ({ signal }) => await readStatus("http-panel", signal))
             .toStrictEqual({ started: 1, interrupted: 1, completed: 0 });
         });
-        const beforeReset = yield* rpc["diagnostics.status"](undefined);
-        yield* reset;
-        expect({
-          beforeReset,
-          afterReset: yield* rpc["diagnostics.status"](undefined),
-        }).toStrictEqual({
-          beforeReset: { started: 2, interrupted: 2 },
-          afterReset: { started: 0, interrupted: 0 },
+        expect(yield* rpc["diagnostics.status"](undefined)).toStrictEqual({
+          started: 2,
+          interrupted: 2,
         });
       })
   );

@@ -1,9 +1,10 @@
 import type { User } from "@effect-api-query/contracts";
 import { ActionButton } from "@effect-api-query/shared/ui/action-button.tsx";
+import { CreateUserForm } from "@effect-api-query/shared/ui/create-user-form.tsx";
 import { DiagnosticControls } from "@effect-api-query/shared/ui/diagnostic-controls.tsx";
 import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
-import { HttpCreateUserForm } from "@effect-api-query/shared/ui/http-create-user-form.tsx";
-import { HttpUserPages } from "@effect-api-query/shared/ui/http-user-pages.tsx";
+import { PagedUserDeleteButton } from "@effect-api-query/shared/ui/paged-user-delete-button.tsx";
+import { UserPages } from "@effect-api-query/shared/ui/user-pages.tsx";
 import {
   noop,
   skipToken,
@@ -153,26 +154,33 @@ const HttpPagination = ({
   );
 
   return (
-    <HttpUserPages
-      heading={<h3 className="text-xl font-bold">HTTP pagination</h3>}
-      pages={pages}
-      previewIds={previewIds}
-      deleting={deleteUser.isPending}
-      deleteError={deleteUser.error}
-      onDelete={(user) => {
-        deleteUser.mutate(
-          {
-            params: { id: user.id },
-            query: { revision: user.revision },
-          },
-          {
-            onSuccess: () => {
-              onDeleted(user);
-            },
-          }
-        );
-      }}
-    />
+    <div className="border-border bg-background space-y-4 border p-5">
+      <UserPages
+        heading={<h3 className="text-xl font-bold">HTTP pagination</h3>}
+        pages={pages}
+        pageSize={4}
+        transport="http"
+        renderUserAction={(user) => (
+          <PagedUserDeleteButton
+            user={user}
+            previewIds={previewIds}
+            transport="http"
+            disabled={deleteUser.isPending}
+            onDelete={({ id, revision }) => {
+              deleteUser.mutate(
+                { params: { id }, query: { revision } },
+                {
+                  onSuccess: () => {
+                    onDeleted(user);
+                  },
+                }
+              );
+            }}
+          />
+        )}
+      />
+      <EffectErrorDetails error={deleteUser.error} />
+    </div>
   );
 };
 
@@ -233,7 +241,11 @@ export const HttpSection = ({
         />
         <div className="border-border bg-background space-y-4 border p-5">
           <h3 className="text-xl font-bold">HTTP request inputs</h3>
-          <HttpCreateUserForm createUser={createUser} />
+          <CreateUserForm
+            adapter="HTTP"
+            createUser={createUser}
+            toVariables={(payload) => ({ payload })}
+          />
           <label className="grid gap-1">
             HTTP user details
             <select

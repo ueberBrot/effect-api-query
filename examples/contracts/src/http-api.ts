@@ -44,7 +44,7 @@ const users = HttpApiGroup.make("users").add(
     params: { id: Schema.Int },
     query: { locale: Schema.optionalKey(UserLocale) },
     success: User,
-    error: [missingUser, invalidUser],
+    error: missingUser,
   }),
   HttpApiEndpoint.post("create", "/users", {
     payload: UserWriteInput,

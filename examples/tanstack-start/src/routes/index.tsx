@@ -1,8 +1,8 @@
 import { ActionButton } from "@effect-api-query/shared/ui/action-button.tsx";
 import { ConditionalUserQuery } from "@effect-api-query/shared/ui/conditional-user-query.tsx";
 import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
-import { RpcUserPages } from "@effect-api-query/shared/ui/rpc-user-pages.tsx";
 import { StreamHistory } from "@effect-api-query/shared/ui/stream-history.tsx";
+import { UserPages } from "@effect-api-query/shared/ui/user-pages.tsx";
 import {
   noop,
   useInfiniteQuery,
@@ -11,6 +11,7 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { fetchStreamSnapshot } from "@ueberbrot/effect-api-query/advanced";
 import { useState } from "react";
 
 import { PageLayout, Panel } from "../components/page-layout.tsx";
@@ -28,24 +29,12 @@ const userPagesOptions = (rpcQuery: TanStackStartApplication["rpcQuery"]) =>
 const streamedDiagnosticsOptions = (
   rpcQuery: TanStackStartApplication["rpcQuery"],
   bounded = false
-) => {
-  const options = {
-    maxChunks: "unbounded",
+) =>
+  rpcQuery.diagnostics.stream.streamedOptions({
+    maxChunks: bounded ? 2 : "unbounded",
     refetchOnMount: "always",
     staleTime: 0,
-  } satisfies NonNullable<
-    Parameters<typeof rpcQuery.diagnostics.stream.streamedOptions>[0]
-  >;
-
-  if (bounded) {
-    return rpcQuery.diagnostics.stream.streamedOptions({
-      ...options,
-      maxChunks: 2,
-    });
-  }
-
-  return rpcQuery.diagnostics.stream.streamedOptions(options);
-};
+  });
 
 const liveDiagnosticOptions = (
   rpcQuery: TanStackStartApplication["rpcQuery"]
@@ -148,7 +137,7 @@ const UsersPage = () => {
 
         <Panel title="Infinite query: four users at a time">
           <div className="mt-3">
-            <RpcUserPages
+            <UserPages
               heading={
                 <p className="text-muted-foreground max-w-xl text-sm leading-6">
                   Each bordered block is one RPC response. Loading more appends
@@ -217,11 +206,11 @@ export const Route = createFileRoute("/")({
 
     const snapshots = context.isServer
       ? [
-          context.captureSnapshot(
+          fetchStreamSnapshot(
             queryClient,
             streamedDiagnosticsOptions(rpcQuery)
           ),
-          context.captureSnapshot(queryClient, liveDiagnosticOptions(rpcQuery)),
+          fetchStreamSnapshot(queryClient, liveDiagnosticOptions(rpcQuery)),
         ]
       : [];
 

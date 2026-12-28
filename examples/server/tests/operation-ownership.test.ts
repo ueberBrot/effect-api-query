@@ -194,7 +194,7 @@ describe("example operation ownership", () => {
     "renews the same owner before expiry and gives an expired caller a fresh scope",
     () =>
       Effect.gen(function* renewOperationSession() {
-        const host = yield* makeExampleHost("write-token");
+        const host = yield* makeExampleHost({ writeToken: "write-token" });
         const origin = "https://example.test";
 
         const session = yield* Effect.promise(

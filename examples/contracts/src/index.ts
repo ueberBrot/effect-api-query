@@ -38,7 +38,7 @@ export { TitleRejected } from "./title-rejected.ts";
 
 export { UserPage } from "./user-page.ts";
 
-export { directoryLimits, User, UserLocale } from "./user.ts";
+export { directoryLimits, User } from "./user.ts";
 
 export {
   FeedEvent,
@@ -46,6 +46,4 @@ export {
   Reading,
   Room,
   workflowsApi,
-  uploadLimits,
-  UploadPayload,
 } from "./workflows.ts";

@@ -19,7 +19,7 @@ For Start, run `vp run tanstack-start-dev` and open `http://127.0.0.1:3000/workf
 | HTTP metadata and ETags | Submit a title containing `blocked` for a typed error. Remember a revision, save a new title, then try the remembered revision for HTTP 412. | [document.tsx](https://github.com/ueberBrot/effect-api-query/blob/main/examples/shared/http-workflows/document.tsx) |
 | HTTP streaming | Switch between SSE and NDJSON. Compare bounded history with the 250 ms coalesced live view, then stop both queries. | [streams.tsx](https://github.com/ueberBrot/effect-api-query/blob/main/examples/shared/http-workflows/streams.tsx) |
 | Multipart upload | Submit a nonempty file up to 64 KiB. The client validates selections, and the server enforces HTTP 413 limits independently. | [upload.tsx](https://github.com/ueberBrot/effect-api-query/blob/main/examples/shared/http-workflows/upload.tsx) |
-| Decoded-value sharing | Refetch equal readings to see reference reuse. Change rooms to try prepared inputs and projected invalidation. | [readings.tsx](https://github.com/ueberBrot/effect-api-query/blob/main/examples/shared/http-workflows/readings.tsx) |
+| Decoded-value sharing | Refetch equal readings to see reference reuse. Change rooms to try projected invalidation. | [readings.tsx](https://github.com/ueberBrot/effect-api-query/blob/main/examples/shared/http-workflows/readings.tsx) |
 | Event recovery | Resume after a disconnect, refresh after a sequence gap, or refresh expired replay. Notifications refresh the document query. Stop interrupts consumption and retry backoff. | [events.tsx](https://github.com/ueberBrot/effect-api-query/blob/main/examples/shared/http-workflows/events.tsx), [recovery.ts](https://github.com/ueberBrot/effect-api-query/blob/main/examples/shared/http-workflows/recovery.ts) |
 
 ## Adapt an example
@@ -28,5 +28,5 @@ Start with the [contracts](https://github.com/ueberBrot/effect-api-query/blob/ma
 
 - Send ETags unchanged. Keep the server's atomic precondition check. See [HTTP metadata](/effect-api-query/guides/http-metadata/).
 - Keep shared values, including dates, unchanged after caching. See [share decoded values](/effect-api-query/guides/share-decoded-values/).
-- Map replay cursors to positions your server accepts. The demo uses decimal strings and a finite feed. `runQueryEvents` supplies the owner's cache. Notifications invalidate documents. Gaps and expired replay trigger a refresh. See [reconnect streams](/effect-api-query/guides/reconnect-streams/).
+- Map replay cursors to positions your server accepts. The demo uses decimal strings and a finite feed. `QueryClientService` supplies the owner's cache. Notifications invalidate documents. Gaps and expired replay trigger a refresh. See [reconnect streams](/effect-api-query/guides/reconnect-streams/).
 - Upload files through buffered mutations. For progress or server cancellation, design an app workflow. See [upload a file](/effect-api-query/guides/http-queries-and-mutations/#upload-a-file).

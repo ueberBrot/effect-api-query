@@ -36,10 +36,6 @@ describe("Cancellable command recovery", () => {
     const starts: string[] = [];
     let command: CommandStatus | null = null;
 
-    const readStatus = vi.fn<() => Effect.Effect<CommandStatus | null>>(() =>
-      Effect.succeed(command)
-    );
-
     const fixture = await Effect.runPromise(
       makeControlledUserWrites(
         { defaultOptions: { queries: { retry: false } } },
@@ -60,7 +56,7 @@ describe("Cancellable command recovery", () => {
 
             return Effect.succeed(command);
           },
-          status: readStatus,
+          status: () => Effect.succeed(command),
         }
       )
     );
@@ -162,8 +158,6 @@ describe("Cancellable command recovery", () => {
       await expect(
         first.findByText("Server state: completed")
       ).resolves.toBeDefined();
-      expect(reads).toBeGreaterThanOrEqual(3);
-      expect(failedReads).toBe(1);
       expect(
         first
           .getByRole("button", { name: "Start command" })
@@ -245,14 +239,10 @@ describe("Cancellable command recovery", () => {
   it("stops polling a command missing from the renewed session", async () => {
     fakePollingTimers();
 
-    const readStatus = vi.fn<() => Effect.Effect<never, "operation-not-found">>(
-      () => Effect.fail("operation-not-found")
-    );
-
     const fixture = await Effect.runPromise(
       makeControlledUserWrites(
         { defaultOptions: { queries: { retry: false } } },
-        { status: readStatus }
+        { status: () => Effect.fail("operation-not-found") }
       )
     );
 

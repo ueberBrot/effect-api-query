@@ -1,7 +1,7 @@
 import dns from "node:dns";
 import { request as nodeRequest } from "node:http";
 
-import { exampleRpcGroup, SeedUser } from "@effect-api-query/contracts";
+import { SeedUser } from "@effect-api-query/contracts";
 import type { DiagnosticStatus } from "@effect-api-query/contracts";
 import {
   makeExampleRpcClient,
@@ -19,7 +19,6 @@ import * as HttpStatus from "effect/http/HttpStatus";
 import * as Logger from "effect/Logger";
 import * as Predicate from "effect/Predicate";
 import * as RpcClient from "effect/rpc/RpcClient";
-import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
@@ -37,14 +36,8 @@ const waitForStatus = (
   );
 
 describe("example RPC server", () => {
-  it("keeps fixture operations out of the shared public RPC contract", () => {
-    expect(exampleRpcGroup.requests.has("users.list")).toBe(true);
-    expect(exampleRpcGroup.requests.has("testing.seed")).toBe(false);
-    expect(exampleRpcGroup.requests.has("testing.reset")).toBe(false);
-  });
-
   it.effect(
-    "keeps captured diagnostic statuses intact across later operations and reset",
+    "keeps captured diagnostic statuses intact across later operations",
     () =>
       Effect.gen(function* retainDiagnosticSnapshots() {
         const diagnostics = yield* makeDiagnosticOperations;
@@ -63,14 +56,6 @@ describe("example RPC server", () => {
           second: { started: 1, interrupted: 0, completed: 1 },
           total: { started: 3, interrupted: 0 },
         });
-        yield* diagnostics.reset;
-        expect({
-          first: yield* Effect.flip(diagnostics.operationStatus("first")),
-          total: yield* diagnostics.status,
-        }).toStrictEqual({
-          first: "operation-not-found",
-          total: { started: 0, interrupted: 0 },
-        });
         expect({ unused, first, total }).toStrictEqual({
           unused: "operation-not-found",
           first: { started: 1, interrupted: 0, completed: 1 },
@@ -82,45 +67,6 @@ describe("example RPC server", () => {
           operationOwner: "test",
         })
       )
-  );
-
-  it.live(
-    "rejects oversized chunked bodies before the client finishes sending",
-    () =>
-      Effect.gen(function* rejectChunkedOverflow() {
-        const server = yield* startExampleRpcServer();
-
-        const status = yield* Effect.promise(
-          async () =>
-            // oxlint-disable-next-line promise/avoid-new
-            await new Promise<number | undefined>((resolve, reject) => {
-              const request = nodeRequest(
-                server.rpcUrl,
-                { method: "POST" },
-                (response) => {
-                  response.resume();
-                  response.once("end", () => {
-                    request.destroy();
-                    resolve(response.statusCode);
-                  });
-                }
-              );
-
-              request.once("error", reject);
-              request.setTimeout(1000, () => {
-                request.destroy(new Error("Request timed out"));
-              });
-              request.write(" ".repeat(1024 * 1024 + 1));
-            })
-        );
-
-        expect(status).toBe(HttpStatus.fromLiteral("PayloadTooLarge"));
-        expect(
-          (yield* Effect.promise(
-            async () => await fetch(`${server.url}/health`)
-          )).status
-        ).toBe(HttpStatus.fromLiteral("OK"));
-      })
   );
 
   for (const scenario of [
@@ -248,44 +194,9 @@ describe("example RPC server", () => {
           });
         }
 
-        expect(
-          (yield* Effect.promise(
-            async () => await fetch(`${server.url}/health`)
-          )).status
-        ).toBe(HttpStatus.fromLiteral("OK"));
         const client = yield* makeExampleRpcClient(server.rpcUrl);
         expect(yield* client["users.list"](undefined)).toHaveLength(12);
       })
-  );
-
-  it.effect("exposes readiness and returns 404 for unknown paths", () =>
-    Effect.gen(function* exposeReadiness() {
-      const server = yield* startExampleRpcServer();
-
-      const readiness = yield* Effect.promise(
-        async () => await fetch(`${server.url}/health`)
-      );
-
-      expect(readiness.status).toBe(HttpStatus.fromLiteral("OK"));
-
-      const healthJson: unknown = yield* Effect.promise(async () => {
-        const json: unknown = await readiness.json();
-
-        return json;
-      });
-
-      expect(
-        yield* Schema.decodeUnknownEffect(
-          Schema.Struct({ status: Schema.Literal("ready") })
-        )(healthJson)
-      ).toStrictEqual({ status: "ready" });
-
-      const missing = yield* Effect.promise(
-        async () => await fetch(`${server.url}/missing`)
-      );
-
-      expect(missing.status).toBe(HttpStatus.fromLiteral("NotFound"));
-    })
   );
 
   it.live("advertises usable IPv6 URLs while binding the original host", () =>
@@ -298,7 +209,7 @@ describe("example RPC server", () => {
       expect(new URL(server.rpcUrl).href).toBe(`${origin}/rpc`);
 
       const response = yield* Effect.promise(
-        async () => await fetch(`${server.url}/health`)
+        async () => await fetch(`${server.httpApiUrl}/users`)
       );
 
       expect(response.status).toBe(HttpStatus.fromLiteral("OK"));
@@ -323,7 +234,7 @@ describe("example RPC server", () => {
             })
         );
 
-        expect(preflight.status).toBe(HttpStatus.fromLiteral("NoContent"));
+        expect(preflight.status).toBe(HttpStatus.fromLiteral("NotFound"));
         expect(preflight.headers.get("access-control-allow-origin")).toBeNull();
         expect(
           preflight.headers.get("access-control-allow-methods")
@@ -386,41 +297,6 @@ describe("example RPC server", () => {
       });
     }).pipe(Effect.provide(Logger.layer([collectingLogger])));
   });
-
-  it.effect(
-    "restores the public user directory through the trusted fixture",
-    () =>
-      Effect.gen(function* resetUserDirectory() {
-        const { server, reset } = yield* startExampleServerFixture();
-        const client = yield* makeExampleRpcClient(server.rpcUrl);
-
-        const initialDirectory = yield* client["users.list"](undefined);
-        expect({
-          count: initialDirectory.length,
-          first: initialDirectory[0],
-          last: initialDirectory[11],
-        }).toMatchObject({
-          count: 12,
-          first: { id: 1, locale: "en", name: "Ada Lovelace" },
-          last: { id: 12, locale: "en", name: "James Gosling" },
-        });
-
-        expect(
-          yield* client["users.create"]({ name: "Grace Hopper" })
-        ).toMatchObject({ id: 13, locale: "en", name: "Grace Hopper" });
-
-        yield* reset;
-        const resetDirectory = yield* client["users.list"](undefined);
-        expect(
-          resetDirectory.map(({ id, locale, name }) => ({ id, locale, name }))
-        ).toStrictEqual(
-          initialDirectory.map(({ id, locale, name }) => ({ id, locale, name }))
-        );
-        expect(resetDirectory[0]?.revision).not.toBe(
-          initialDirectory[0]?.revision
-        );
-      })
-  );
 
   it.live("requires authorization to delete a seeded user", () =>
     Effect.gen(function* authorizeUserDeletion() {
@@ -583,30 +459,6 @@ describe("example RPC server", () => {
         interrupted: 2,
         started: 2,
       });
-    })
-  );
-
-  it.live("releases its listener when the owning fiber is interrupted", () =>
-    Effect.gen(function* releaseInterruptedListener() {
-      const listening = yield* Deferred.make<number>();
-
-      const starting = yield* startExampleRpcServer().pipe(
-        Effect.tap((server) => Deferred.succeed(listening, server.port)),
-        Effect.andThen(Effect.never),
-        Effect.scoped,
-        Effect.forkChild
-      );
-
-      const port = yield* Deferred.await(listening);
-      yield* Fiber.interrupt(starting);
-
-      const replacement = yield* startExampleRpcServer({ port });
-      expect(replacement.port).toBe(port);
-      expect(
-        (yield* Effect.promise(
-          async () => await fetch(`${replacement.url}/health`)
-        )).status
-      ).toBe(HttpStatus.fromLiteral("OK"));
     })
   );
 

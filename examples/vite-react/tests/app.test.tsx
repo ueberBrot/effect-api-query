@@ -25,7 +25,6 @@ import { CommandsSection } from "../src/components/sections/commands-section.tsx
 import { HttpSection } from "../src/components/sections/http-section.tsx";
 import { MutationsSection } from "../src/components/sections/mutations-section.tsx";
 import { QueriesSection } from "../src/components/sections/queries-section.tsx";
-import { CreateUserForm } from "../src/components/users/create-user-form.tsx";
 import { UserList } from "../src/components/users/user-list.tsx";
 import { startViteReactApplication } from "../src/lib/application.ts";
 import type { ViteReactApplication } from "../src/lib/application.ts";
@@ -41,7 +40,7 @@ const OptimisticUsers = ({
 
   return (
     <>
-      <CreateUserForm application={application} />
+      <MutationsSection application={application} />
       <UserList
         application={application}
         isSynced={users.dataUpdatedAt !== 0}
@@ -77,10 +76,10 @@ describe("optimistic user writes", () => {
       await waitFor(() => {
         expect(screen.queryByText("Ada", { exact: true })).toBeNull();
       });
-      fireEvent.change(screen.getByLabelText("Name"), {
+      fireEvent.change(screen.getByLabelText("RPC name"), {
         target: { value: "Grace" },
       });
-      fireEvent.click(screen.getByRole("button", { name: "Add user" }));
+      fireEvent.click(screen.getByRole("button", { name: "Add RPC user" }));
       const creation = await fixture.nextCreate();
       const pendingGrace = await screen.findByText("Grace", { exact: true });
       expect({
@@ -92,7 +91,7 @@ describe("optimistic user writes", () => {
       await creation.succeed(
         new User({ id: 2, revision: "user-2", name: "Grace", locale: "en" })
       );
-      await expect(screen.findByText("Added Grace")).resolves.toBeDefined();
+      await expect(screen.findByText("RPC added Grace")).resolves.toBeDefined();
       await deletion.fail();
       const restoredAda = await screen.findByText("Ada", { exact: true });
       expect({
@@ -205,10 +204,10 @@ describe("RPC user selection", () => {
       ).toBeDefined();
       expect(lookup.queryByText("Selected user: Alan (en)")).toBeNull();
 
-      fireEvent.change(screen.getByLabelText("Name"), {
+      fireEvent.change(screen.getByLabelText("RPC name"), {
         target: { value: "Grace" },
       });
-      fireEvent.click(screen.getByRole("button", { name: "Add user" }));
+      fireEvent.click(screen.getByRole("button", { name: "Add RPC user" }));
       const creation = await fixture.nextCreate();
       const pending = await lookup.findByRole("option", { name: /Grace$/u });
       expect(pending.hasAttribute("disabled")).toBe(true);

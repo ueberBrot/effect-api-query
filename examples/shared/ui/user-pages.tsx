@@ -1,21 +1,31 @@
-import type { User } from "@effect-api-query/contracts";
+import type { User, UserPage } from "@effect-api-query/contracts";
+import type { InfiniteData } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { ActionButton } from "./action-button.tsx";
 import { EffectErrorDetails } from "./effect-error-details.tsx";
-import type { UserPagesQuery } from "./http-user-pages.tsx";
 
-export const RpcUserPages = ({
+export interface UserPagesQuery {
+  readonly data: InfiniteData<UserPage, number> | undefined;
+  readonly error: unknown;
+  readonly hasNextPage: boolean;
+  readonly isFetchingNextPage: boolean;
+  readonly fetchNextPage: () => void;
+}
+
+export const UserPages = ({
   heading,
   description,
   pages,
   pageSize,
+  transport = "rpc",
   renderUserAction,
 }: {
   readonly heading: ReactNode;
   readonly description?: ReactNode;
   readonly pages: UserPagesQuery;
   readonly pageSize: number;
+  readonly transport?: "http" | "rpc";
   readonly renderUserAction?: (user: User) => ReactNode;
 }) => {
   const loaded =
@@ -24,10 +34,13 @@ export const RpcUserPages = ({
 
   const total = pages.data?.pages[0]?.total ?? 0;
   const pageCount = pages.data?.pages.length ?? 0;
+  const isHttp = transport === "http";
 
   let nextPageLabel = "All users loaded";
 
-  if (pages.data === undefined) {
+  if (isHttp) {
+    nextPageLabel = "Load next HTTP page";
+  } else if (pages.data === undefined) {
     nextPageLabel = pages.error === null ? "Loading users…" : "No users loaded";
   } else if (pages.isFetchingNextPage) {
     nextPageLabel = "Loading next page…";
@@ -41,6 +54,7 @@ export const RpcUserPages = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         {heading}
         <span className="border-brand-800 bg-brand-950/80 text-brand-200 border px-3 py-1 text-sm font-bold">
+          {isHttp ? "HTTP: " : ""}
           {String(loaded)} of {String(total)} loaded
         </span>
       </div>
@@ -52,7 +66,8 @@ export const RpcUserPages = ({
             key={pages.data?.pageParams[pageIndex]}
           >
             <p className="display-heading text-brand-300 text-sm font-bold">
-              Page {String(pageIndex + 1)}: {String(page.users.length)} users
+              {isHttp ? "HTTP page" : "Page"} {String(pageIndex + 1)}:{" "}
+              {String(page.users.length)} users
             </p>
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
               {page.users.map((user, userIndex) => (

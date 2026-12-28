@@ -6,20 +6,14 @@ import {
   RevisionConflict,
   TitleRejected,
   workflowsApi,
-  uploadLimits,
-  UploadPayload,
 } from "@effect-api-query/contracts";
 import type { FeedScenario } from "@effect-api-query/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
-import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
-import * as HttpStatus from "effect/http/HttpStatus";
-import * as Multipart from "effect/http/Multipart";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
-import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 const documentEtag = (revision: number) => `"document-${String(revision)}"`;
@@ -126,32 +120,17 @@ const feeds = HttpApiBuilder.group(workflowsApi, "feeds", (handlers) =>
 );
 
 const uploads = HttpApiBuilder.group(workflowsApi, "uploads", (handlers) =>
-  handlers.handleRaw(
+  handlers.handle(
     "upload",
-    Effect.fnUntraced(function* ({ request }) {
+    Effect.fnUntraced(function* ({ payload }) {
       const fs = yield* FileSystem.FileSystem;
+      const stat = yield* Effect.orDie(fs.stat(payload.file.path));
 
-      return yield* request.multipart.pipe(
-        Effect.provideContext(Multipart.limitsServices(uploadLimits)),
-        Effect.flatMap(Schema.decodeUnknownEffect(UploadPayload)),
-        Effect.flatMap((payload) =>
-          fs.stat(payload.file.path).pipe(
-            Effect.map((stat) => ({
-              title: payload.title,
-              fileName: payload.file.name,
-              bytes: Number(stat.size),
-            }))
-          )
-        ),
-        Effect.catch((error) =>
-          HttpServerRespondable.toResponseOrElse(
-            error,
-            HttpServerResponse.empty({
-              status: HttpStatus.fromLiteral("InternalServerError"),
-            })
-          )
-        )
-      );
+      return {
+        title: payload.title,
+        fileName: payload.file.name,
+        bytes: Number(stat.size),
+      };
     })
   )
 );

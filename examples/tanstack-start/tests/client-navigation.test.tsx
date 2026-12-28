@@ -8,46 +8,33 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Scope from "effect/Scope";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
+import { startScoped } from "../../server/tests/fixtures/example-server.ts";
 import type { TanStackStartApplication } from "../src/lib/application.ts";
 import { createTanStackStartRouter } from "../src/router.tsx";
 
 describe("TanStack Start client navigation", () => {
   let browserApplication: TanStackStartApplication | undefined;
-  let serverScope: Scope.Closeable | undefined;
-
-  beforeEach(async () => {
-    window.scrollTo = () => {};
-
-    serverScope = await Effect.runPromise(Scope.make());
-  });
+  let server: AsyncDisposable | undefined;
 
   afterEach(async () => {
     cleanup();
     await browserApplication?.dispose();
-
-    if (serverScope !== undefined) {
-      await Effect.runPromise(Scope.close(serverScope, Exit.void));
-    }
+    await server?.[Symbol.asyncDispose]();
   });
 
   const renderRoute = async (path: string) => {
-    if (serverScope === undefined) {
-      throw new Error("Server scope was not initialized");
-    }
+    window.scrollTo = () => {};
 
-    const server = await Effect.runPromise(
-      startExampleRpcServer().pipe(Scope.provide(serverScope))
-    );
+    const started = await startScoped(startExampleRpcServer());
+    server = started;
 
     const router = await createTanStackStartRouter({
       history: createMemoryHistory({ initialEntries: [path] }),
-      rpcUrl: server.rpcUrl,
+      rpcUrl: started.rpcUrl,
       scrollRestoration: false,
     });
 
@@ -61,8 +48,13 @@ describe("TanStack Start client navigation", () => {
 
   it("renders the loader failure and the default 404", async () => {
     const router = await renderRoute("/failure");
-    const failure = await screen.findByRole("alert");
-    expect(failure.textContent).toContain("DiagnosticFailure");
+    await waitFor(() => {
+      const failures = screen.getAllByRole("alert");
+      expect(failures.map(({ textContent }) => textContent)).toStrictEqual([
+        expect.stringContaining("EffectHttpApiQueryError"),
+        expect.stringContaining("EffectRpcQueryError"),
+      ]);
+    });
 
     await act(async () => {
       router.history.push("/missing");

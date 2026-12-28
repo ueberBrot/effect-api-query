@@ -107,7 +107,7 @@ export const prepareViteReactApplication = ({
   const keyPrefix = ownerKeyPrefix(capturedIdentity);
 
   return (
-    lifecycle: QueryOwner<unknown>,
+    lifecycle: Omit<QueryOwner<unknown>, "resources">,
     clients: ViteReactApplicationClients
   ): ViteReactApplication => {
     const { queryClient } = lifecycle;
@@ -176,9 +176,9 @@ export const startViteReactApplication = async ({
 }: StartViteReactApplicationOptions): Promise<ViteReactApplication> => {
   const assemble = prepareViteReactApplication({ identity, directoryStorage });
 
-  const lifecycle = await acquireQueryOwner(
+  const lifecycle: QueryOwner<ViteReactApplication> = await acquireQueryOwner(
     async (setup) => {
-      const rpcClient = await setup.acquire(
+      const rpc = await setup.acquire(
         async () => startExampleRpcClient(rpcUrl, applicationFetch),
         async (acquired) => acquired.dispose()
       );
@@ -192,7 +192,10 @@ export const startViteReactApplication = async ({
         async (acquired) => acquired.runtime.dispose()
       );
 
-      return { rpcClient, http };
+      return assemble(
+        { ...setup, dispose: async () => lifecycle.dispose() },
+        { rpc, http }
+      );
     },
     {
       defaultOptions: {
@@ -202,26 +205,5 @@ export const startViteReactApplication = async ({
     }
   );
 
-  const { rpcClient, http } = lifecycle.resources;
-
-  try {
-    return assemble(lifecycle, {
-      rpc: { client: rpcClient.client, runtime: rpcClient.runtime },
-      http,
-    });
-  } catch (error) {
-    try {
-      await lifecycle.dispose();
-    } catch (cleanupError) {
-      throw new AggregateError(
-        [error, cleanupError],
-        "Application startup and cleanup failed",
-        {
-          cause: cleanupError,
-        }
-      );
-    }
-
-    throw error;
-  }
+  return lifecycle.resources;
 };

@@ -119,9 +119,11 @@ test.describe("plain Vite React application", () => {
   test("mutates users and explicitly invalidates through generated keys", async ({
     page,
   }) => {
-    await page.getByLabel("Name", { exact: true }).fill("Grace Hopper");
-    await page.getByLabel("Locale (optional)", { exact: true }).fill("fr");
-    await page.getByRole("button", { name: "Add user", exact: true }).click();
+    await page.getByLabel("RPC name", { exact: true }).fill("Grace Hopper");
+    await page.getByLabel("RPC locale (optional)", { exact: true }).fill("fr");
+    await page
+      .getByRole("button", { name: "Add RPC user", exact: true })
+      .click();
     await expect(page.getByText("Grace Hopper", { exact: true })).toBeVisible();
     await expect(page.getByText("User 13, locale fr")).toBeVisible();
     await expect(page.getByText("13 users in one response")).toBeVisible();

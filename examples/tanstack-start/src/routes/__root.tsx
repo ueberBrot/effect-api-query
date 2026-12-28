@@ -17,10 +17,9 @@ import stylesheet from "../styles.css?url";
 const pageLinks = [
   { to: "/", label: "Users" },
   { to: "/http", label: "HTTP users" },
-  { to: "/http-failure", label: "HTTP SSR failure" },
+  { to: "/failure", label: "SSR failures" },
   { to: "/details", label: "Featured user" },
   { to: "/diagnostics", label: "Diagnostics" },
-  { to: "/failure", label: "SSR failure" },
 ] as const;
 
 const Root = () => (

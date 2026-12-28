@@ -1,10 +1,7 @@
 import { Room } from "@effect-api-query/contracts";
 import type { Reading } from "@effect-api-query/contracts";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import {
-  createQueryFilter,
-  prepareInput,
-} from "@ueberbrot/effect-api-query/advanced";
+import { createQueryFilter } from "@ueberbrot/effect-api-query/advanced";
 import * as Schema from "effect/Schema";
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -46,11 +43,6 @@ export const ReadingsExample = ({
 
   const { read } = application.http.readings;
 
-  const input = useMemo(
-    () => prepareInput(read, { query: { room } }),
-    [read, room]
-  );
-
   const rooms = useMemo(
     () =>
       createQueryFilter(read, "query", (selected: typeof Room.Type) => ({
@@ -61,7 +53,7 @@ export const ReadingsExample = ({
 
   const query = useQuery(
     read.queryOptions({
-      input,
+      input: { query: { room } },
       structuralSharing: sharing,
     })
   );

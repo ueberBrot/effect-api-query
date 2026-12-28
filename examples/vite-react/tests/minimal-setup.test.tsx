@@ -3,32 +3,26 @@
 import { startExampleRpcServer } from "@effect-api-query/server";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Scope from "effect/Scope";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import { http, queryClient } from "../../../tests/types/docs-react-client.ts";
 import { App, UserCard } from "../../../tests/types/docs-react-setup.tsx";
+import { startScoped } from "../../server/tests/fixtures/example-server.ts";
 
 const documentedBaseUrl = "http://localhost:3000";
 
 describe("minimal React setup recipe", () => {
-  let scope: Scope.Closeable | undefined;
+  let server: AsyncDisposable | undefined;
 
   beforeAll(async () => {
-    scope = await Effect.runPromise(Scope.make());
-
-    const server = await Effect.runPromise(
-      startExampleRpcServer().pipe(Scope.provide(scope))
-    );
-
+    const started = await startScoped(startExampleRpcServer());
+    server = started;
     const nativeFetch = globalThis.fetch;
     vi.stubGlobal(
       "fetch",
       async (input: URL, init?: RequestInit) =>
         await nativeFetch(
-          input.href.replace(documentedBaseUrl, server.httpApiUrl),
+          input.href.replace(documentedBaseUrl, started.httpApiUrl),
           init
         )
     );
@@ -40,10 +34,7 @@ describe("minimal React setup recipe", () => {
     queryClient.clear();
     await http.dispose();
     vi.unstubAllGlobals();
-
-    if (scope !== undefined) {
-      await Effect.runPromise(Scope.close(scope, Exit.void));
-    }
+    await server?.[Symbol.asyncDispose]();
   });
 
   it("renders a user from the module-level Layer-owned HTTP utility tree", async () => {

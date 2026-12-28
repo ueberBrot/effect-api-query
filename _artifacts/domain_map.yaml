@@ -376,11 +376,11 @@ skills:
         source: examples/server/src/web-handler.ts
         priority: CRITICAL
         status: active
-      - mistake: Rely on upload limits to bound buffered RPC replies
+      - mistake: Rely on upload limits to bound RPC replies
         mechanism: Each request message can produce multiple replies or return more bytes than it received.
-        wrong_pattern: Collect all replies before applying a response byte limit.
-        correct_pattern: Cap message count before dispatch and encoded bytes before buffering more frames. Close request-scoped work on overflow.
-        source: examples/server/src/buffered-rpc.ts
+        wrong_pattern: Send every reply without counting the response bytes.
+        correct_pattern: Cap message count before dispatch and encoded bytes while the response streams. Close request-scoped work on overflow.
+        source: examples/server/src/rpc-http.ts
         priority: HIGH
         status: active
       - mistake: Use an operation ID as proof of ownership
@@ -415,7 +415,7 @@ skills:
         mechanism: Query settlement can precede local finalization. Accepted writes and preparation can still need the runtime.
         wrong_pattern: await queryClient.cancelQueries(); await runtime.dispose()
         correct_pattern: await acceptedWorkDrain; await runtime.dispose() for a ready client or application runtime; a Layer-owned tree drains its own executions in dispose
-        source: examples/tanstack-start/src/lib/application.ts
+        source: src/core/query-owner.ts
         priority: HIGH
         status: active
       - mistake: Track raw consumers beside their query owner and discard settled failures

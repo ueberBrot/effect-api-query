@@ -36,13 +36,13 @@ export class Reading extends Schema.Class<
 export const Room = Schema.Literals(["lab", "office"]);
 const Readings = Schema.Struct({ readings: Schema.Array(Reading) });
 
-export const uploadLimits = {
+const uploadLimits = {
   maxFileSize: "64 KiB",
   maxFieldSize: "4 KiB",
   maxParts: 2,
 } as const;
 
-export const UploadPayload = Schema.Struct({
+const UploadPayload = Schema.Struct({
   title: Schema.String,
   file: Multipart.SingleFileSchema,
 }).pipe(HttpApiSchema.asMultipart(uploadLimits));

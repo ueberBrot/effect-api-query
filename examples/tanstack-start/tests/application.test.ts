@@ -7,17 +7,8 @@ import { startExampleRpcServer } from "@effect-api-query/server";
 import { MutationObserver } from "@tanstack/react-query";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { makeExampleHost } from "../../server/src/web-handler.ts";
 import { startScoped } from "../../server/tests/fixtures/example-server.ts";
@@ -27,68 +18,53 @@ import type { TanStackStartApplication } from "../src/lib/application.ts";
 import { startServerApplication } from "../src/lib/server-application.ts";
 
 describe("TanStack Start application ownership", () => {
-  let application: TanStackStartApplication | undefined;
-  let serverScope: Scope.Closeable | undefined;
-
-  beforeEach(async () => {
-    serverScope = await Effect.runPromise(Scope.make());
-
-    const server = await Effect.runPromise(
-      startExampleRpcServer().pipe(Scope.provide(serverScope))
-    );
-
+  it("interrupts both ready clients before clearing the disposed request cache", async () => {
+    await using server = await startScoped(startExampleRpcServer());
     const session = await openOperationSession(server.url);
-    application = await startTanStackStartApplication({
+
+    const owned = await startTanStackStartApplication({
       rpcUrl: server.rpcUrl,
       fetch: session.fetch,
     });
-  });
 
-  afterEach(async () => {
-    await application?.dispose();
+    try {
+      const rpc = owned.rpcQuery.diagnostics.slow.queryOptions({
+        input: { durationMs: 60_000, operationId: "dispose-rpc" },
+      });
 
-    if (serverScope !== undefined) {
-      await Effect.runPromise(Scope.close(serverScope, Exit.void));
+      const http = owned.httpQuery.diagnostics.slow.queryOptions({
+        input: { query: { durationMs: 60_000, operationId: "dispose-http" } },
+      });
+
+      const rpcResult = owned.queryClient.query(rpc).catch(() => "interrupted");
+
+      const httpResult = owned.queryClient
+        .query(http)
+        .catch(() => "interrupted");
+
+      await expect
+        .poll(
+          async () =>
+            await owned.queryClient.query({
+              ...owned.httpQuery.diagnostics.status.queryOptions(),
+              staleTime: 0,
+            })
+        )
+        .toMatchObject({ started: 2 });
+      await owned.dispose();
+      await expect(rpcResult).resolves.toBe("interrupted");
+      await expect(httpResult).resolves.toBe("interrupted");
+      expect(owned.queryClient.getQueryCache().getAll()).toHaveLength(0);
+    } finally {
+      await owned.dispose();
     }
-  });
-
-  it("interrupts both ready clients before clearing the disposed request cache", async () => {
-    const owned = application;
-
-    if (owned === undefined) {
-      throw new Error("Application was not initialized");
-    }
-
-    const rpc = owned.rpcQuery.diagnostics.slow.queryOptions({
-      input: { durationMs: 60_000, operationId: "dispose-rpc" },
-    });
-
-    const http = owned.httpQuery.diagnostics.slow.queryOptions({
-      input: { query: { durationMs: 60_000, operationId: "dispose-http" } },
-    });
-
-    const rpcResult = owned.queryClient.query(rpc).catch(() => "interrupted");
-    const httpResult = owned.queryClient.query(http).catch(() => "interrupted");
-    await expect
-      .poll(
-        async () =>
-          await owned.queryClient.query({
-            ...owned.httpQuery.diagnostics.status.queryOptions(),
-            staleTime: 0,
-          })
-      )
-      .toMatchObject({ started: 2 });
-    await owned.dispose();
-    await expect(rpcResult).resolves.toBe("interrupted");
-    await expect(httpResult).resolves.toBe("interrupted");
-    expect(owned.queryClient.getQueryCache().getAll()).toHaveLength(0);
   });
 });
 
 describe("TanStack Start HTTP request ownership", () => {
   it("isolates authorization, cache identity, and disposal between server requests", async () => {
     const writeToken = randomUUID();
-    await using host = await startScoped(makeExampleHost(writeToken));
+    await using host = await startScoped(makeExampleHost({ writeToken }));
     const applications: TanStackStartApplication[] = [];
 
     try {
@@ -186,7 +162,9 @@ describe("TanStack Start execution settlement", () => {
     });
 
     try {
-      await expect(owned.dispose()).rejects.toBe(error);
+      await expect(owned.dispose()).rejects.toMatchObject({
+        errors: [error],
+      });
       expect(dispose).toHaveBeenCalledOnce();
     } finally {
       stop();
@@ -248,12 +226,12 @@ describe("TanStack Start execution settlement", () => {
 
       const { queryKey } = view === "unary" ? unary : stream;
 
-      const pending =
+      const startQuery = async () =>
         view === "unary"
-          ? application.queryClient.query(unary)
-          : application.queryClient.query(stream);
+          ? await application.queryClient.query(unary)
+          : await application.queryClient.query(stream);
 
-      const outcome = Promise.allSettled([pending]);
+      const outcome = Promise.allSettled([startQuery()]);
 
       try {
         await Effect.runPromise(Deferred.await(entered));
@@ -268,12 +246,9 @@ describe("TanStack Start execution settlement", () => {
         await disposal;
         await outcome;
         expect(events).toStrictEqual(["finalized", "disposed"]);
-        await expect(
-          application.queryClient.query({
-            queryKey,
-            queryFn: async () => await Promise.resolve("late"),
-          })
-        ).rejects.toMatchObject({ name: "AbortError" });
+        await expect(startQuery()).rejects.toMatchObject({
+          name: "QueryOwnerRetiredError",
+        });
         expect(events).toStrictEqual(["finalized", "disposed"]);
       } finally {
         await Effect.runPromise(Deferred.succeed(release, true));
@@ -357,7 +332,7 @@ describe("TanStack Start execution settlement", () => {
         expect(events).toStrictEqual(["completed", "disposed"]);
 
         await expect(createUser("late")).rejects.toMatchObject({
-          name: "AbortError",
+          name: "QueryOwnerRetiredError",
         });
         expect(events).toStrictEqual(["completed", "disposed"]);
       } finally {

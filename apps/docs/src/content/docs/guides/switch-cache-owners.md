@@ -125,7 +125,7 @@ Bump the schema version if DTO meaning changes. Bump the key version if the pers
 
 Restored values use `dataUpdatedAt: 0` so ordinary queries refetch them. Each directory allows deletions after its own first successful refresh. Optimistic cache edits preserve the timestamp. Both transports send the displayed record's ID and revision, and the shared store matches them in the same update that removes the record. This also protects against a record being replaced after a successful refresh. Use a paired [hydration codec](/effect-api-query/guides/hydrate-unary-data/) if you need class methods.
 
-By default, disposal and owner switches erase persistence. The `pagehide` callback uses `dispose({ discardPersistence: false })` to save a settled directory before retiring the owner. Persistence calls from a retired owner do nothing. Disposal reports storage errors after cleanup. The pagehide and HMR callbacks report cleanup rejections to the console.
+By default, disposal and owner switches erase persistence. The `pagehide` callback uses `dispose({ discardPersistence: false })` to save a settled directory before retiring the owner. Persistence calls from a retired owner do nothing. Disposal reports storage errors after cleanup. The pagehide callback reports cleanup rejections to the console.
 
 ## Opt-in owner helper
 

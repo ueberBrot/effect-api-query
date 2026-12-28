@@ -1,7 +1,1 @@
 @import "@effect-api-query/shared/styles.css";
-
-@media (width >= 48rem) {
-  .user-form-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.65fr) auto;
-  }
-}

@@ -1,5 +1,6 @@
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
+import type * as Exit from "effect/Exit";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import type * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
@@ -8,7 +9,6 @@ import * as RpcClient from "effect/rpc/RpcClient";
 import type * as RpcClientError from "effect/rpc/RpcClientError";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
-import * as Scope from "effect/Scope";
 
 import { exampleRpcGroup, OperationNotFound } from "./contracts.ts";
 
@@ -26,7 +26,7 @@ export interface StartedExampleRpcClient {
   ) => Promise<Exit.Exit<A, E>>;
 }
 
-export const makeExampleFetchLayer = (fetch?: typeof globalThis.fetch) =>
+const makeExampleFetchLayer = (fetch?: typeof globalThis.fetch) =>
   fetch === undefined
     ? FetchHttpClient.layer
     : FetchHttpClient.layer.pipe(
@@ -86,62 +86,26 @@ export const makeExampleRpcClient = Effect.fn(
   return { ...client, "diagnostics.slow": slow };
 });
 
+class ExampleRpc extends Context.Service<ExampleRpc, ExampleRpcClient>()(
+  "@effect-api-query/contracts/ExampleRpc"
+) {}
+
 export const startExampleRpcClient = async (
   rpcUrl: string,
   fetch?: typeof globalThis.fetch
 ): Promise<StartedExampleRpcClient> => {
-  const clientScope = await Effect.runPromise(Scope.make());
-  const runtime = ManagedRuntime.make(Layer.empty);
-  let disposal: Promise<void> | undefined;
-
-  const dispose = async () => {
-    disposal ??= (async () => {
-      try {
-        await runtime.dispose();
-      } catch (error) {
-        try {
-          await Effect.runPromise(Scope.close(clientScope, Exit.void));
-        } catch (cleanupError) {
-          throw new AggregateError(
-            [error, cleanupError],
-            "RPC client cleanup failed",
-            {
-              cause: cleanupError,
-            }
-          );
-        }
-
-        throw error;
-      }
-
-      await Effect.runPromise(Scope.close(clientScope, Exit.void));
-    })();
-    await disposal;
-  };
+  const runtime = ManagedRuntime.make(
+    Layer.effect(ExampleRpc, makeExampleRpcClient(rpcUrl, fetch))
+  );
 
   try {
-    const client = await runtime.runPromise(
-      makeExampleRpcClient(rpcUrl, fetch).pipe(Scope.provide(clientScope))
-    );
-
     return {
-      client,
-      dispose,
+      client: await runtime.runPromise(ExampleRpc),
+      dispose: runtime.dispose,
       runtime: runtime.runPromiseExit,
     };
   } catch (error) {
-    try {
-      await dispose();
-    } catch (cleanupError) {
-      throw new AggregateError(
-        [error, cleanupError],
-        "RPC client startup and cleanup failed",
-        {
-          cause: cleanupError,
-        }
-      );
-    }
-
+    await runtime.dispose();
     throw error;
   }
 };

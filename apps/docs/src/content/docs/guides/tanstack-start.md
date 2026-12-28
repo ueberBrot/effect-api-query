@@ -125,6 +125,6 @@ See [stream snapshots](/effect-api-query/guides/stream-snapshots/) for capture m
 | Router context and Query integration | [router.tsx](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/router.tsx) |
 | RPC and HTTP hydration registry | [hydration-registry.ts](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/lib/hydration-registry.ts) |
 | Request-owned clients and cleanup | [server-application.ts](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/lib/server-application.ts) |
-| HTTP failure followed by browser refetch | [http-failure.tsx](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/routes/http-failure.tsx) |
+| HTTP and RPC failures followed by a browser refetch | [failure.tsx](https://github.com/ueberBrot/effect-api-query/blob/main/examples/tanstack-start/src/routes/failure.tsx) |
 
 Use trusted destinations on the server. The example's request-local RPC middleware captures server authority that callers cannot override. If the request needs wire validation or codec effects, use a schema-aware protocol. Decoded-message RPC bypasses transport codecs. Browser clients use separate network resources.

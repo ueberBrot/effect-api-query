@@ -4,24 +4,33 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { PageLayout, Panel } from "../components/page-layout.tsx";
 
+interface FailurePanelProps {
+  readonly error: unknown;
+  readonly title: string;
+}
+
+const FailurePanel = ({ error, title }: FailurePanelProps) => (
+  <Panel title={title}>
+    {error === null ? (
+      <p className="text-muted-foreground mt-3">Refetching in the browser…</p>
+    ) : null}
+    <EffectErrorDetails className="mt-4" error={error} />
+  </Panel>
+);
+
 const FailurePage = () => {
-  const { rpcQuery } = Route.useRouteContext();
-  const failure = useQuery(rpcQuery.diagnostics.fail.queryOptions());
+  const { httpQuery, rpcQuery } = Route.useRouteContext();
+  const http = useQuery(httpQuery.diagnostics.fail.queryOptions());
+  const rpc = useQuery(rpcQuery.diagnostics.fail.queryOptions());
 
   return (
     <PageLayout
-      description="The SSR integration omits failed queries from dehydration. The browser reruns the generated query and preserves its Effect cause."
+      description="The SSR integration omits failed queries from dehydration. The browser reruns the generated queries and preserves their Effect causes."
       title="Refetch failed queries"
     >
-      <div className="mt-8">
-        <Panel title="Declared query failure">
-          {failure.isPending ? (
-            <p className="text-muted-foreground mt-3">
-              Refetching in the browser…
-            </p>
-          ) : null}
-          <EffectErrorDetails className="mt-4" error={failure.error} />
-        </Panel>
+      <div className="mt-8 grid gap-6">
+        <FailurePanel error={http.error} title="Declared HTTP query failure" />
+        <FailurePanel error={rpc.error} title="Declared RPC query failure" />
       </div>
     </PageLayout>
   );
@@ -30,8 +39,13 @@ const FailurePage = () => {
 export const Route = createFileRoute("/failure")({
   component: FailurePage,
   loader: async ({ context }) => {
-    await context.queryClient
-      .query(context.rpcQuery.diagnostics.fail.queryOptions())
-      .catch(noop);
+    await Promise.all([
+      context.queryClient
+        .query(context.httpQuery.diagnostics.fail.queryOptions())
+        .catch(noop),
+      context.queryClient
+        .query(context.rpcQuery.diagnostics.fail.queryOptions())
+        .catch(noop),
+    ]);
   },
 });

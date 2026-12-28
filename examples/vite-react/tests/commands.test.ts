@@ -1,13 +1,9 @@
 import { startExampleRpcServer } from "@effect-api-query/server";
 import { MutationObserver, QueryObserver } from "@tanstack/react-query";
 import * as Cause from "effect/Cause";
-import * as Effect from "effect/Effect";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  startExampleServerFixture,
-  startScoped,
-} from "../../server/tests/fixtures/example-server.ts";
+import { startScoped } from "../../server/tests/fixtures/example-server.ts";
 import { openOperationSession } from "../../server/tests/fixtures/operation-session.ts";
 import { startViteReactApplication } from "../src/lib/application.ts";
 import type { ViteReactApplication } from "../src/lib/application.ts";
@@ -118,7 +114,7 @@ describe("Cancellable commands", () => {
     });
 
     const { queryClient, rpcQuery } = application;
-    const firstInput = { operationId: "first", steps: 40 };
+    const firstInput = { operationId: "first" };
     const secondInput = { operationId: "second", steps: 10 };
 
     const statusOptions = rpcQuery.commands.status.queryOptions({
@@ -181,10 +177,12 @@ describe("Cancellable commands", () => {
       expect({
         pendingStatus,
         state: cancelled.state,
+        totalSteps: cancelled.totalSteps,
         cached: queryClient.getQueryData(statusOptions.queryKey),
       }).toStrictEqual({
         pendingStatus: "pending",
         state: "cancelled",
+        totalSteps: 40,
         cached: cancelled,
       });
       expect(cancelled.completedSteps).toBeLessThan(40);
@@ -213,9 +211,8 @@ describe("Cancellable commands", () => {
     }
   });
 
-  it("keeps command IDs idempotent across early cancellation, completion, and reset", async () => {
-    await using fixture = await startScoped(startExampleServerFixture());
-    const { server, reset } = fixture;
+  it("keeps command IDs idempotent across early cancellation and completion", async () => {
+    await using server = await startScoped(startExampleRpcServer());
     const session = await openOperationSession(server.url);
 
     const application = await startViteReactApplication({
@@ -252,11 +249,11 @@ describe("Cancellable commands", () => {
         cancelled: await cancel.mutate(input),
       }).toStrictEqual({ started: cancelled, cancelled });
 
-      await Effect.runPromise(reset);
+      const completedInput = { operationId: "completed", steps: 2 };
 
       const [completed, duplicate] = await Promise.all([
-        start.mutate(input),
-        start.mutate(input),
+        start.mutate(completedInput),
+        start.mutate(completedInput),
       ]);
 
       expect(completed).toMatchObject({
@@ -266,60 +263,13 @@ describe("Cancellable commands", () => {
       });
       expect({
         duplicate,
-        cancelled: await cancel.mutate(input),
-        restarted: await start.mutate({ ...input, steps: 100 }),
+        cancelled: await cancel.mutate(completedInput),
+        restarted: await start.mutate({ ...completedInput, steps: 100 }),
       }).toStrictEqual({
         duplicate: completed,
         cancelled: completed,
         restarted: completed,
       });
-    } finally {
-      await application.dispose();
-    }
-  });
-
-  it("resets running commands before allowing their operation IDs to be reused", async () => {
-    await using fixture = await startScoped(startExampleServerFixture());
-    const { server, reset } = fixture;
-    const session = await openOperationSession(server.url);
-
-    const application = await startViteReactApplication({
-      rpcUrl: server.rpcUrl,
-      fetch: session.fetch,
-    });
-
-    const { queryClient, rpcQuery } = application;
-    const input = { operationId: "reset-running" };
-    const options = rpcQuery.commands.status.queryOptions({ input });
-
-    try {
-      const start = new MutationObserver(
-        queryClient,
-        rpcQuery.commands.start.mutationOptions()
-      );
-
-      const running = start.mutate(input);
-      await expect
-        .poll(async () => {
-          const status = await queryClient.query(options);
-
-          return status?.completedSteps ?? 0;
-        })
-        .toBeGreaterThan(0);
-      await Effect.runPromise(reset);
-      await expect(running).resolves.toMatchObject({
-        state: "cancelled",
-        totalSteps: 40,
-      });
-      await expect(queryClient.query(options)).rejects.toMatchObject({
-        cause: Cause.fail("operation-not-found"),
-      });
-      await expect(start.mutate({ ...input, steps: 1 })).resolves.toMatchObject(
-        {
-          state: "completed",
-          completedSteps: 1,
-        }
-      );
     } finally {
       await application.dispose();
     }

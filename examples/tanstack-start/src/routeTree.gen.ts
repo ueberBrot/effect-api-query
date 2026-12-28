@@ -14,7 +14,6 @@ import { Route as DetailsRouteImport } from './routes/details'
 import { Route as DiagnosticsRouteImport } from './routes/diagnostics'
 import { Route as FailureRouteImport } from './routes/failure'
 import { Route as HttpRouteImport } from './routes/http'
-import { Route as HttpFailureRouteImport } from './routes/http-failure'
 import { Route as RpcRouteImport } from './routes/rpc'
 import { Route as WorkflowsRouteImport } from './routes/workflows'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
@@ -44,11 +43,6 @@ const HttpRoute = HttpRouteImport.update({
   path: '/http',
   getParentRoute: () => rootRouteImport,
 } as any)
-const HttpFailureRoute = HttpFailureRouteImport.update({
-  id: '/http-failure',
-  path: '/http-failure',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const RpcRoute = RpcRouteImport.update({
   id: '/rpc',
   path: '/rpc',
@@ -71,7 +65,6 @@ export interface FileRoutesByFullPath {
   '/diagnostics': typeof DiagnosticsRoute
   '/failure': typeof FailureRoute
   '/http': typeof HttpRoute
-  '/http-failure': typeof HttpFailureRoute
   '/rpc': typeof RpcRoute
   '/workflows': typeof WorkflowsRoute
   '/api/$': typeof ApiSplatRoute
@@ -82,7 +75,6 @@ export interface FileRoutesByTo {
   '/diagnostics': typeof DiagnosticsRoute
   '/failure': typeof FailureRoute
   '/http': typeof HttpRoute
-  '/http-failure': typeof HttpFailureRoute
   '/rpc': typeof RpcRoute
   '/workflows': typeof WorkflowsRoute
   '/api/$': typeof ApiSplatRoute
@@ -94,7 +86,6 @@ export interface FileRoutesById {
   '/diagnostics': typeof DiagnosticsRoute
   '/failure': typeof FailureRoute
   '/http': typeof HttpRoute
-  '/http-failure': typeof HttpFailureRoute
   '/rpc': typeof RpcRoute
   '/workflows': typeof WorkflowsRoute
   '/api/$': typeof ApiSplatRoute
@@ -107,7 +98,6 @@ export interface FileRouteTypes {
     | '/diagnostics'
     | '/failure'
     | '/http'
-    | '/http-failure'
     | '/rpc'
     | '/workflows'
     | '/api/$'
@@ -118,7 +108,6 @@ export interface FileRouteTypes {
     | '/diagnostics'
     | '/failure'
     | '/http'
-    | '/http-failure'
     | '/rpc'
     | '/workflows'
     | '/api/$'
@@ -129,7 +118,6 @@ export interface FileRouteTypes {
     | '/diagnostics'
     | '/failure'
     | '/http'
-    | '/http-failure'
     | '/rpc'
     | '/workflows'
     | '/api/$'
@@ -141,7 +129,6 @@ export interface RootRouteChildren {
   DiagnosticsRoute: typeof DiagnosticsRoute
   FailureRoute: typeof FailureRoute
   HttpRoute: typeof HttpRoute
-  HttpFailureRoute: typeof HttpFailureRoute
   RpcRoute: typeof RpcRoute
   WorkflowsRoute: typeof WorkflowsRoute
   ApiSplatRoute: typeof ApiSplatRoute
@@ -184,13 +171,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HttpRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/http-failure': {
-      id: '/http-failure'
-      path: '/http-failure'
-      fullPath: '/http-failure'
-      preLoaderRoute: typeof HttpFailureRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/rpc': {
       id: '/rpc'
       path: '/rpc'
@@ -221,7 +201,6 @@ const rootRouteChildren: RootRouteChildren = {
   DiagnosticsRoute: DiagnosticsRoute,
   FailureRoute: FailureRoute,
   HttpRoute: HttpRoute,
-  HttpFailureRoute: HttpFailureRoute,
   RpcRoute: RpcRoute,
   WorkflowsRoute: WorkflowsRoute,
   ApiSplatRoute: ApiSplatRoute,

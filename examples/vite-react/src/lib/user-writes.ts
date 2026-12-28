@@ -55,6 +55,25 @@ const optimisticUser = (write: number) => ({
 const deletionKey = ({ id, revision }: DeleteTarget) =>
   JSON.stringify([id, revision]);
 
+interface UserWrite<A> {
+  readonly commit: (result: A) => Promise<void>;
+  readonly rollback: () => void;
+  readonly settle: () => Promise<void>;
+}
+
+const writeCallbacks = <A>(): Pick<
+  MutationObserverOptions<A, Error, object, UserWrite<A>>,
+  "onSuccess" | "onError" | "onSettled"
+> => ({
+  onSuccess: async (result, _input, transaction) => {
+    await transaction.commit(result);
+  },
+  onError: (_error, _input, transaction) => transaction?.rollback(),
+  onSettled: async (_data, _error, _input, transaction) => {
+    await transaction?.settle();
+  },
+});
+
 interface DirectorySnapshot {
   readonly rpcList: readonly User[] | undefined;
   readonly httpList: readonly User[] | undefined;
@@ -83,13 +102,9 @@ const restoreList = (
     return current;
   }
 
-  const positions = new Map<number, number>();
-
-  for (const [currentIndex, existing] of current.entries()) {
-    if (!positions.has(existing.id)) {
-      positions.set(existing.id, currentIndex);
-    }
-  }
+  const positions = new Map(
+    current.map((existing, currentIndex) => [existing.id, currentIndex])
+  );
 
   const following = snapshot
     ?.slice(index + 1)
@@ -440,24 +455,6 @@ export const makeUserWrites = ({
     });
   };
 
-  const createCallbacks: Pick<
-    MutationObserverOptions<
-      User,
-      Error,
-      object,
-      Awaited<ReturnType<typeof startCreate>>
-    >,
-    "onSuccess" | "onError" | "onSettled"
-  > = {
-    onSuccess: async (user, _input, transaction) => {
-      await transaction.commit(user);
-    },
-    onError: (_error, _input, transaction) => transaction?.rollback(),
-    onSettled: async (_data, _error, _input, transaction) => {
-      await transaction?.settle();
-    },
-  };
-
   let deletionBaseline: DirectorySnapshot | undefined;
 
   const deletionGroups = new Map<
@@ -640,43 +637,25 @@ export const makeUserWrites = ({
     });
   };
 
-  const deleteCallbacks: Pick<
-    MutationObserverOptions<
-      void,
-      Error,
-      object,
-      Awaited<ReturnType<typeof startDelete>>
-    >,
-    "onSuccess" | "onError" | "onSettled"
-  > = {
-    onSuccess: async (_data, _input, transaction) => {
-      await transaction.commit();
-    },
-    onError: (_error, _input, transaction) => transaction?.rollback(),
-    onSettled: async (_data, _error, _input, transaction) => {
-      await transaction?.settle();
-    },
-  };
-
   return {
     rpcCreate: () =>
       rpcQuery.users.create.mutationOptions({
-        ...createCallbacks,
+        ...writeCallbacks(),
         onMutate: startCreate,
       }),
     httpCreate: () =>
       httpQuery.users.create.mutationOptions({
-        ...createCallbacks,
+        ...writeCallbacks(),
         onMutate: async ({ payload }) => await startCreate(payload),
       }),
     rpcDelete: () =>
       rpcQuery.users.delete.mutationOptions({
-        ...deleteCallbacks,
+        ...writeCallbacks(),
         onMutate: startDelete,
       }),
     httpDelete: () =>
       httpQuery.users.delete.mutationOptions({
-        ...deleteCallbacks,
+        ...writeCallbacks(),
         onMutate: async ({ params, query }) =>
           await startDelete({ ...params, ...query }),
       }),
