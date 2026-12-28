@@ -25,7 +25,7 @@ export class EffectHttpApiQueryKeyError
     message: string,
     cause?: unknown
   ) {
-    super(message, cause === undefined ? undefined : { cause });
+    super(message);
     this.name = "EffectHttpApiQueryKeyError";
     this.code = code;
     this.apiId = identity.apiId;

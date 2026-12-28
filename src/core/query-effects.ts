@@ -52,20 +52,16 @@ export type CacheEffect<A> = Effect.Effect<
 >;
 
 const wait = <A>(run: (client: QueryClient) => Promise<A>): CacheEffect<A> =>
-  QueryClientService.pipe(
-    Effect.flatMap((client) =>
-      Effect.tryPromise({
-        try: async () => await run(client),
-        catch: wrapError,
-      })
-    )
+  QueryClientService.use((client) =>
+    Effect.tryPromise({
+      try: async () => await run(client),
+      catch: wrapError,
+    })
   );
 
 const attempt = <A>(run: (client: QueryClient) => A): CacheEffect<A> =>
-  QueryClientService.pipe(
-    Effect.flatMap((client) =>
-      Effect.try({ try: () => run(client), catch: wrapError })
-    )
+  QueryClientService.use((client) =>
+    Effect.try({ try: () => run(client), catch: wrapError })
   );
 
 const getData = <A = unknown, K extends QueryKey = QueryKey>(
@@ -147,20 +143,18 @@ const streamSnapshot = <
   options: StreamSnapshotQueryOptions<A, E, Data, K>,
   controls?: StreamSnapshotOptions
 ): CacheEffect<Data> =>
-  QueryClientService.pipe(
-    Effect.flatMap((client) =>
-      Effect.tryPromise({
-        try: async (signal) =>
-          await fetchStreamSnapshot(client, options, {
-            ...controls,
-            signal:
-              controls?.signal === undefined
-                ? signal
-                : AbortSignal.any([signal, controls.signal]),
-          }),
-        catch: wrapError,
-      })
-    )
+  QueryClientService.use((client) =>
+    Effect.tryPromise({
+      try: async (signal) =>
+        await fetchStreamSnapshot(client, options, {
+          ...controls,
+          signal:
+            controls?.signal === undefined
+              ? signal
+              : AbortSignal.any([signal, controls.signal]),
+        }),
+      catch: wrapError,
+    })
   );
 
 const getState = <A = unknown, E = DefaultError, K extends QueryKey = QueryKey>(

@@ -384,6 +384,47 @@ it.effect(
     })
 );
 
+it.effect("removes earlier registrations when a later binding fails", () =>
+  Effect.gen(function* verifyFailedSetup() {
+    const queryClient = new QueryClient();
+    const reactivity = yield* Reactivity.make;
+    const failure = new Error("unreadable keys");
+    const filter = { queryKey: ["users"], refetchType: "none" } as const;
+    queryClient.setQueryData(["users"], 1);
+
+    const bind = (bindings: Parameters<typeof bindReactivityInvalidation>[0]) =>
+      bindReactivityInvalidation(bindings).pipe(
+        Effect.provideService(Reactivity.Reactivity, reactivity),
+        Effect.provideService(QueryClientService, queryClient)
+      );
+
+    const setup = yield* Effect.exit(
+      bind([
+        { keys: ["groups"], filter },
+        {
+          get keys(): readonly "groups"[] {
+            throw failure;
+          },
+          filter,
+        },
+      ])
+    );
+
+    const other = yield* bind([
+      {
+        keys: ["groups"],
+        filter: { queryKey: ["other"], refetchType: "none" },
+      },
+    ]);
+
+    reactivity.invalidateUnsafe(["groups"]);
+    yield* other.flush;
+
+    expect(setup).toStrictEqual(Exit.die(failure));
+    expect(queryClient.getQueryState(["users"])?.isInvalidated).toBe(false);
+  })
+);
+
 it.effect(
   "drops queued work on Scope closure and waits for a started refetch to report its failure",
   () =>

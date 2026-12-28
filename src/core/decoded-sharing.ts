@@ -211,7 +211,7 @@ const isSameValue: SameContent<boolean> = (previous, incoming, walk) =>
     Object.getPrototypeOf(previous) === Object.getPrototypeOf(incoming) &&
     compareOnce(walk, walk.verdicts, previous, incoming, false, isSameObject));
 
-export const shareDecodedData: ShareNode = (previous, incoming) => {
+const shareDecodedData: ShareNode = (previous, incoming) => {
   const walk: Walk = { depth: 0, verdicts: new Map(), shared: new Map() };
 
   const shareChildren = (oldValue: Container, newValue: Container) =>
@@ -275,7 +275,7 @@ const ownValue = (
 ): unknown => Object.getOwnPropertyDescriptor(container, key)?.value;
 
 /** Removes the record, because a later write of the same value can be for another QueryClient. */
-export const takeFetchedPolicy = (data: unknown): unknown => {
+const takeFetchedPolicy = (data: unknown): unknown => {
   const ownPages = Predicate.isObject(data)
     ? ownValue(data, "pages")
     : undefined;
@@ -304,8 +304,7 @@ const isShareNode = (policy: unknown): policy is ShareNode =>
 export const applySharingPolicy = (
   policy: unknown,
   previous: unknown,
-  incoming: unknown,
-  shareDefault: ShareNode = shareDecodedData
+  incoming: unknown
 ): unknown => {
   if (policy === false) {
     return incoming;
@@ -313,7 +312,7 @@ export const applySharingPolicy = (
 
   return isShareNode(policy)
     ? policy(previous, incoming)
-    : shareDefault(previous, incoming);
+    : shareDecodedData(previous, incoming);
 };
 
 const shareFetchedData: ShareNode = (previous, incoming) =>

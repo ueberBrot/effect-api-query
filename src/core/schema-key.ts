@@ -13,6 +13,18 @@ export interface SchemaKeyEncoding {
 const safeAsts = new WeakSet();
 const encodings = new WeakMap<Schema.Top, SchemaKeyEncoding>();
 
+export const representationId = ({ annotations }: SchemaAST.AST): string => {
+  const representation = annotations?.["representation"];
+
+  return Predicate.hasProperty(representation, "id") &&
+    Predicate.isString(representation.id)
+    ? representation.id
+    : "";
+};
+
+export const isRedacted = (ast: SchemaAST.AST): boolean =>
+  representationId(ast) === "effect/schema/Redacted";
+
 type SchemaKeyAnalysis = "Safe" | "RequiresEncoder" | "Retry";
 
 const inspectKeyEncoding = (
@@ -38,12 +50,7 @@ const inspectKeyEncoding = (
   }
 
   if (SchemaAST.isAST(value)) {
-    const representation = value.annotations?.["representation"];
-
-    if (
-      Predicate.hasProperty(representation, "id") &&
-      representation.id === "effect/schema/Redacted"
-    ) {
+    if (isRedacted(value)) {
       return "RequiresEncoder";
     }
 

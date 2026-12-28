@@ -28,7 +28,7 @@ export class EffectRpcQueryError<E> extends Error {
   override readonly cause: Cause.Cause<E>;
 
   constructor(rpcTag: string, operation: RpcOperation, cause: Cause.Cause<E>) {
-    super(`RPC ${rpcTag} ${operation} failed`, { cause });
+    super(`RPC ${rpcTag} ${operation} failed`);
     this.name = "EffectRpcQueryError";
     this.rpcTag = rpcTag;
     this.operation = operation;

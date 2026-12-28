@@ -2055,6 +2055,17 @@ it.effect("drops an undeclared field of a recursive union in linear work", () =>
 );
 
 describe("eager validation & HydrationCodecError", () => {
+  it("rejects a sparse array of metadata headers", () => {
+    const headers = ["etag"];
+    headers.length = 2;
+
+    expect(() =>
+      createContractHydrationRegistry(unionApi, {
+        views: { metadata: { headers } },
+      })
+    ).toThrow("must not be a sparse array");
+  });
+
   it.each([
     Schema.MacKey(Mac.hmacSha256),
     Schema.Struct({ key: Schema.MacKey(Mac.hmacSha256) }),

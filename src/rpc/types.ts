@@ -159,14 +159,10 @@ export type RpcLeafEffect<
   ClientError,
   Source extends ServiceSource,
 > = Source extends "layer"
-  ? RpcClient.RpcClient.Result<
-      R,
-      ClientError,
-      false,
-      false
-    > extends Effect.Effect<infer A, infer E, infer _Services>
-    ? Effect.Effect<A, E>
-    : never
+  ? Effect.Effect<
+      Rpc.Success<R>,
+      Effect.Error<RpcClient.RpcClient.Result<R, ClientError, false, false>>
+    >
   : RpcClient.RpcClient.Result<R, ClientError, false, false>;
 
 export type RpcLeafStream<
@@ -285,29 +281,7 @@ export type ReadyRpcClient<Rpcs extends Rpc.Any, ClientError = never> =
   | RpcClient.RpcClient<Rpcs, ClientError>
   | RpcClient.RpcClient.Flat<Rpcs, ClientError>;
 
-export type ReturnError<Res> =
-  Res extends Effect.Effect<infer _A, infer E, infer _R>
-    ? E
-    : Res extends Stream.Stream<infer _A, infer E, infer _R>
-      ? E
-      : never;
-
-export type DeclaredRpcError<R extends Rpc.Any> =
-  R extends Rpc.Rpc<
-    infer _Tag,
-    infer _Payload,
-    infer Success,
-    infer Error,
-    infer Middleware,
-    infer _Requires
-  >
-    ? | Error["Type"]
-      | Middleware["error"]["Type"]
-      | Middleware["~ClientError"]
-      | (Success extends RpcSchema.Stream<infer _A, infer StreamError>
-          ? StreamError["Type"]
-          : never)
-    : never;
+export type ReturnError<Res> = Effect.Error<Res> | Stream.Error<Res>;
 
 export type ObjectMethodError<
   Client,
@@ -335,7 +309,7 @@ export type ExtractRpcClientError<Group extends RpcGroup.Any, Client> =
           ? Exclude<
               | ObjectMethodError<Client, R["_tag"]>
               | FlatMethodError<Client, R["_tag"]>,
-              DeclaredRpcError<R>
+              Rpc.ErrorExitSchema<R>["Type"] | ClientMiddlewareError<R>
             >
           : never
         : never;
@@ -378,11 +352,7 @@ export type KeyEncodersFrom<
       readonly [R in Required as R["_tag"]]: KeyEncoder<R>;
     }) &
   Partial<{
-    readonly [
-      R in [Required] extends [never]
-        ? Eligible
-        : Exclude<Eligible, Required> as R["_tag"]
-    ]: KeyEncoder<R>;
+    readonly [R in Exclude<Eligible, Required> as R["_tag"]]: KeyEncoder<R>;
   }>;
 
 /** Makes the encoder map optional only when no RPC requires an override. */

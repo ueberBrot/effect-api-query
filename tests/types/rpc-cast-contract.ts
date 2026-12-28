@@ -134,7 +134,7 @@ true satisfies Assert<
 
 class IsolatedErrorsGroup extends RpcGroup.make(
   Rpc.make("alpha", {
-    success: Schema.String,
+    success: Schema.Any,
     error: Schema.Literal("only-a"),
   }),
   Rpc.make("beta", {

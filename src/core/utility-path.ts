@@ -84,10 +84,7 @@ export const validateUtilityPaths = <
   for (const operation of operations) {
     const { path } = operation;
 
-    if (
-      path.length === 0 ||
-      path.some((segment) => !segment || reservedSegments.has(segment))
-    ) {
+    if (path.some((segment) => !segment || reservedSegments.has(segment))) {
       throw error(operation, "invalid", path);
     }
 

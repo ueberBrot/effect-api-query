@@ -99,28 +99,15 @@ export const entrySlotIndexes = (view: QueryKey, inputless: boolean) => ({
   policy: inputless ? view.length : view.length + 1,
 });
 
-const shortestViewKey = (namespace: readonly string[]) =>
-  viewKey(
-    utilityOperationKey(utilityRootKey([], namespace), ["leaf"]),
-    "query"
-  );
-
-const shortestViewKeyLengths = new Map<unknown, number>([
-  [rpcKeyNamespace[0], shortestViewKey(rpcKeyNamespace).length],
-  ["http", shortestViewKey(httpKeyNamespace("api")).length],
-]);
-
 export const generatedViewKeyLimit = (prefix: QueryKey): number => {
   const [namespace, adapter] = prefix;
-  const shortestLength = shortestViewKeyLengths.get(adapter);
   const slots = trailingSlots.get(prefix.at(-1));
 
   if (
     !Predicate.isString(namespace) ||
     !namespace.startsWith(keyVersion) ||
-    shortestLength === undefined ||
+    (adapter !== "rpc" && adapter !== "http") ||
     slots === undefined ||
-    prefix.length < shortestLength ||
     prefix.at(-2) !== null ||
     !prefix.slice(0, -2).every(Predicate.isString)
   ) {

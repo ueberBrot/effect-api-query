@@ -37,10 +37,7 @@ export class EffectHttpApiQueryConfigError extends Error {
       readonly cause?: unknown;
     }
   ) {
-    super(
-      message,
-      options.cause === undefined ? undefined : { cause: options.cause }
-    );
+    super(message);
     this.name = "EffectHttpApiQueryConfigError";
     this.code = code;
     this.apiId = options.apiId;

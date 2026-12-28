@@ -7,8 +7,7 @@ import {
   applySharingPolicy,
   isFetched,
   markFetched,
-  shareDecodedData,
-  takeFetchedPolicy,
+  withDecodedSharing,
 } from "./decoded-sharing";
 
 const isEnumerableDataProperty = (descriptor?: PropertyDescriptor) =>
@@ -39,52 +38,6 @@ export const freezeMetadata = <Data>(data: Data): Data => {
     : Object.freeze({ ...data, headers: snapshot });
 };
 
-const shareFetchedMetadata: ShareNode = (previous, data) => {
-  if (!Predicate.isObject(previous) || !Predicate.isObject(data)) {
-    return shareDecodedData(previous, data);
-  }
-
-  const { headers } = data;
-
-  const previousEnvelope = hasPlainSnapshotProperties(
-    Object.getOwnPropertyDescriptors(previous)
-  )
-    ? previous
-    : Object.fromEntries(
-        Object.keys(data)
-          .filter((name) => Object.hasOwn(previous, name))
-          .map((name) => [name, previous[name]])
-      );
-
-  const previousHeaderProperty = Object.getOwnPropertyDescriptor(
-    previousEnvelope,
-    "headers"
-  );
-
-  const previousHeaders: unknown = previousHeaderProperty?.value;
-
-  const sameHeaders =
-    isEnumerableDataProperty(previousHeaderProperty) &&
-    Predicate.isObject(headers) &&
-    Predicate.isObject(previousHeaders) &&
-    Object.keys(headers).length ===
-      Object.getOwnPropertyNames(previousHeaders).length &&
-    Object.entries(headers).every(([name, value]) => {
-      const property = Object.getOwnPropertyDescriptor(previousHeaders, name);
-
-      return isEnumerableDataProperty(property) && property?.value === value;
-    });
-
-  const shared = shareDecodedData(previousEnvelope, {
-    ...data,
-    headers: previousHeaders,
-  });
-
-  return sameHeaders || !Predicate.isObject(shared)
-    ? shared
-    : { ...shared, headers };
-};
-
 const ownEnvelope = (data: RuntimeOptions): RuntimeOptions => {
   const inherited = ["data", "status", "headers"].filter(
     (name) => !Object.hasOwn(data, name) && name in data
@@ -110,19 +63,13 @@ export const markFetchedMetadata = (
 export const shareMetadataOptions = (
   options: RuntimeOptions
 ): RuntimeOptions => {
+  const { structuralSharing: policy } = withDecodedSharing(options);
+
   const structuralSharing: ShareNode = (previous, data) => {
     const isFetchedResult = Predicate.isObject(data) && isFetched(data);
-    const fetchedPolicy = takeFetchedPolicy(data);
+    const shared = applySharingPolicy(policy, previous, data);
 
-    const policy = Object.hasOwn(options, "structuralSharing")
-      ? options["structuralSharing"]
-      : fetchedPolicy;
-
-    return isFetchedResult
-      ? freezeMetadata(
-          applySharingPolicy(policy, previous, data, shareFetchedMetadata)
-        )
-      : applySharingPolicy(policy, previous, data);
+    return isFetchedResult ? freezeMetadata(shared) : shared;
   };
 
   return { ...options, structuralSharing };

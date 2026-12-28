@@ -23,9 +23,6 @@ export type LocalQueryOption =
   | "initialData"
   | "initialDataUpdatedAt"
   | "placeholderData"
-  | "initialPageParam"
-  | "getNextPageParam"
-  | "getPreviousPageParam"
   | "maxPages";
 
 /** Keeps `never` from a branch node out of the contextual type that infers a generic retry predicate. */

@@ -7,31 +7,22 @@ import * as Result from "effect/Result";
 import * as React from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import {
-  decodedHydration,
-  readSnapshotDecoding,
-} from "../core/hydration-snapshot";
+import { decodedHydration, snapshotDecoder } from "../core/hydration-snapshot";
 import type { DecodingRegistry } from "../core/hydration-snapshot";
 import type { QueryOwner } from "../core/query-owner";
 
 const missingProvider = Symbol("missingProvider");
 
-const queryClientTokens = new WeakMap<QueryClient, number>();
 let nextQueryClientToken = 1;
 
-const getQueryClientKey = (client: QueryClient): number => {
-  const existing = queryClientTokens.get(client);
+const getQueryClientKey =
+  /* @__PURE__ */
+  Function.memoize((_client: QueryClient) => {
+    const token = nextQueryClientToken;
+    nextQueryClientToken += 1;
 
-  if (existing !== undefined) {
-    return existing;
-  }
-
-  const token = nextQueryClientToken;
-  nextQueryClientToken += 1;
-  queryClientTokens.set(client, token);
-
-  return token;
-};
+    return token;
+  });
 
 const provideKeyedQueryClient = (
   client: QueryClient | undefined,
@@ -228,7 +219,7 @@ const useDecodedState = (
     return state;
   }
 
-  const decoding = readSnapshotDecoding(registry, state);
+  const decoding = snapshotDecoder(registry)(state);
 
   if (!(decoding instanceof Promise)) {
     return Result.getOrThrowWith(decoding, (failure) => failure);

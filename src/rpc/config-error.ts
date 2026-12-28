@@ -45,10 +45,7 @@ export class EffectRpcQueryConfigError extends Error {
     message: string,
     options: EffectRpcQueryConfigErrorOptions = {}
   ) {
-    super(
-      message,
-      options.cause === undefined ? undefined : { cause: options.cause }
-    );
+    super(message);
     this.name = "EffectRpcQueryConfigError";
     this.code = code;
     this.cause = options.cause;

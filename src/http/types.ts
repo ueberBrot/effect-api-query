@@ -93,7 +93,7 @@ export type StreamingEndpoint<Endpoint> =
     ? [ResponseBody<SuccessSchema<Endpoint>>] extends [
         { readonly _tag: "StreamSse" | "StreamNdjson" },
       ]
-      ? true extends IsUnion<SuccessSchema<Endpoint>>
+      ? true extends Types.IsUnion<SuccessSchema<Endpoint>>
         ? never
         : Endpoint
       : never
@@ -298,11 +298,6 @@ export type StandardEndpointError<
   | Endpoint["~Error"]["Type"]
   | Schema.SchemaError;
 
-export type StandardEndpointServices<
-  Endpoint extends HttpApiEndpoint.ConstraintRequest,
-  R,
-> = R | HttpApiEndpoint.ClientServices<Endpoint>;
-
 export type StandardMethodParts<
   Method,
   Endpoint extends HttpApiEndpoint.ConstraintRequest,
@@ -329,18 +324,6 @@ export type StandardGroupParts<
       : false
     : false;
 
-export type StandardMethodEffect<
-  Method,
-  Endpoint extends HttpApiEndpoint.ConstraintRequest,
-> =
-  StandardMethodParts<Method, Endpoint> extends readonly [infer _E, infer _R]
-    ? MethodResult<
-        Method,
-        Endpoint,
-        Method extends (...args: never) => infer Result ? Result : never
-      >
-    : never;
-
 export type AdditionalMethodSignatures<
   Method,
   Endpoint extends HttpApiEndpoint.ConstraintRequest,
@@ -358,23 +341,15 @@ export type ResolveMethodEffects<
   Method,
   Endpoint extends HttpApiEndpoint.ConstraintRequest,
 > =
-  StandardMethodEffect<Method, Endpoint> extends infer Fast
-    ? [Fast] extends [never]
-      ?
-          | MethodSignatures<Method, Endpoint>
-          | AdditionalMethodSignatures<
-              Method,
-              Endpoint
-            > extends infer Signatures
-        ? readonly [
-            DecodedEffect<Signatures, Endpoint>,
-            HasMetadataView<Endpoint> extends true
-              ? DecodedEffect<Signatures, Endpoint, "decoded-and-response">
-              : never,
-          ]
-        : never
-      : readonly [Fast, HasMetadataView<Endpoint> extends true ? Fast : never]
-    : never;
+  | MethodSignatures<Method, Endpoint>
+  | AdditionalMethodSignatures<Method, Endpoint> extends infer Signatures
+  ? readonly [
+      DecodedEffect<Signatures, Endpoint>,
+      HasMetadataView<Endpoint> extends true
+        ? DecodedEffect<Signatures, Endpoint, "decoded-and-response">
+        : never,
+    ]
+  : never;
 
 export type MethodServices<
   Method,
@@ -428,19 +403,13 @@ export interface HttpOperationTypes<
 
 export type StreamChunk<Value> =
   Value extends HttpApiSchema.withHeaders<infer Body, infer Headers>
-    ? Body extends Stream.Stream<infer Chunk, infer _Error, infer _Services>
-      ? HttpApiSchema.withHeaders<Chunk, Headers>
-      : never
-    : Value extends Stream.Stream<infer Chunk, infer _Error, infer _Services>
-      ? Chunk
-      : never;
+    ? HttpApiSchema.withHeaders<Stream.Success<Body>, Headers>
+    : Stream.Success<Value>;
 
 export type StreamFailure<Value> =
   Value extends HttpApiSchema.withHeaders<infer Body, infer _Headers>
-    ? StreamFailure<Body>
-    : Value extends Stream.Stream<infer _Chunk, infer Error, infer _Services>
-      ? Error
-      : never;
+    ? Stream.Error<Body>
+    : Stream.Error<Value>;
 
 export type HttpDecoderPolicy<Endpoint> = [SseEndpoint<Endpoint>] extends [
   never,
@@ -483,30 +452,28 @@ export type ResolvedLeafParts<
   Endpoint extends HttpApiEndpoint.ConstraintRequest,
   Method,
   Standard,
-> = [Standard] extends [readonly [infer E, infer R]]
+> = (
+  [Standard] extends [readonly [unknown, unknown]]
+    ? Standard
+    : StandardMethodParts<Method, Endpoint>
+) extends readonly [infer E, infer R]
   ? readonly [
       StandardEndpointError<Endpoint, E>,
       StandardEndpointError<Endpoint, E>,
-      StandardEndpointServices<Endpoint, R>,
+      R | HttpApiEndpoint.ClientServices<Endpoint>,
     ]
-  : StandardMethodParts<Method, Endpoint> extends readonly [infer E, infer R]
-    ? readonly [
-        StandardEndpointError<Endpoint, E>,
-        StandardEndpointError<Endpoint, E>,
-        StandardEndpointServices<Endpoint, R>,
+  : ResolveMethodEffects<Method, Endpoint> extends readonly [
+        infer Decoded,
+        infer Metadata,
       ]
-    : ResolveMethodEffects<Method, Endpoint> extends readonly [
-          infer Decoded,
-          infer Metadata,
-        ]
-      ? readonly [
-          [StreamingEndpoint<Endpoint>] extends [never]
-            ? Effect.Error<Decoded>
-            : Effect.Error<Decoded> | StreamFailure<Effect.Success<Decoded>>,
-          Effect.Error<Metadata>,
-          Effect.Services<Decoded>,
-        ]
-      : readonly [never, never, never];
+    ? readonly [
+        [StreamingEndpoint<Endpoint>] extends [never]
+          ? Effect.Error<Decoded>
+          : Effect.Error<Decoded> | StreamFailure<Effect.Success<Decoded>>,
+        Effect.Error<Metadata>,
+        Effect.Services<Decoded>,
+      ]
+    : readonly [never, never, never];
 
 export type LeafEffect<
   Endpoint extends HttpApiEndpoint.ConstraintRequest,
@@ -670,32 +637,25 @@ export type EncodingServices<
   | Endpoint["~Payload"]["EncodingServices"]
   | Endpoint["~Headers"]["EncodingServices"];
 
-export type IsUnion<Value, Whole = Value> = Value extends Whole
-  ? [Whole] extends [Value]
-    ? false
-    : true
-  : never;
-
 export type PayloadSchemas<S> = S extends {
   readonly schema: infer Inner extends Schema.Constraint;
 }
   ? Inner
   : S;
 
-export type RequiredEncodersFrom<Eligible> = Eligible extends infer Endpoint
-  ? Endpoint extends HttpApiEndpoint.ConstraintRequest
+export type RequiredEncodersFrom<Endpoint> =
+  Endpoint extends HttpApiEndpoint.ConstraintRequest
     ? [EncodingServices<Endpoint>] extends [never]
       ? true extends
           | ContainsRedacted<Endpoint["~Params"]["Type"]>
           | ContainsRedacted<Endpoint["~Query"]["Type"]>
           | ContainsRedacted<Endpoint["~Payload"]["Type"]>
           | ContainsRedacted<Endpoint["~Headers"]["Type"]>
-          | IsUnion<PayloadSchemas<Endpoint["~Payload"]>>
+          | Types.IsUnion<PayloadSchemas<Endpoint["~Payload"]>>
         ? Endpoint
         : never
       : Endpoint
-    : never
-  : never;
+    : never;
 
 export type GroupEncoders<Group> =
   InputEndpoints<Group> extends infer Eligible extends
@@ -710,9 +670,7 @@ export type GroupEncoders<Group> =
               ]: HttpApiKeyEncoder<Endpoint>;
             }) & {
           readonly [
-            Endpoint in [Required] extends [never]
-              ? Eligible
-              : Exclude<Eligible, Required> as Endpoint["identifier"]
+            Endpoint in Exclude<Eligible, Required> as Endpoint["identifier"]
           ]?: HttpApiKeyEncoder<Endpoint>;
         }
       : never
@@ -727,13 +685,11 @@ export type EncoderGroups<Api extends HttpApi.Constraint> =
       : never
     : never;
 
-export type RequiredEncoderGroupsFrom<EligibleGroups> =
-  EligibleGroups extends infer Group
-    ? Group extends HttpApiGroup.Constraint
-      ? [RequiredEncodersFrom<InputEndpoints<Group>>] extends [never]
-        ? never
-        : Group
-      : never
+export type RequiredEncoderGroupsFrom<Group> =
+  Group extends HttpApiGroup.Constraint
+    ? [RequiredEncodersFrom<InputEndpoints<Group>>] extends [never]
+      ? never
+      : Group
     : never;
 
 export type EncodersFrom<EligibleGroups, RequiredGroups> = ([
@@ -749,12 +705,10 @@ export type EncodersFrom<EligibleGroups, RequiredGroups> = ([
       ]: GroupEncoders<Group>;
     }) & {
   readonly [
-    Group in [RequiredGroups] extends [never]
-      ? Extract<EligibleGroups, HttpApiGroup.Constraint>
-      : Exclude<
-          Extract<EligibleGroups, HttpApiGroup.Constraint>,
-          RequiredGroups
-        > as Group["identifier"]
+    Group in Exclude<
+      Extract<EligibleGroups, HttpApiGroup.Constraint>,
+      RequiredGroups
+    > as Group["identifier"]
   ]?: GroupEncoders<Group>;
 };
 
@@ -771,10 +725,8 @@ export type EncoderOption<Api extends HttpApi.Constraint> =
 
 export type StreamServices<Value> =
   Value extends HttpApiSchema.withHeaders<infer Body, infer _Headers>
-    ? StreamServices<Body>
-    : Value extends Stream.Stream<infer _Chunk, infer _Error, infer Services>
-      ? Services
-      : never;
+    ? Stream.Services<Body>
+    : Stream.Services<Value>;
 
 export type ExecutionServices<Value> =
   Value extends Effect.Effect<infer Data, infer _Error, infer Services>

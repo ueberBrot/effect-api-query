@@ -70,25 +70,14 @@ const decodeSnapshot = (
     : Result.fail(Cause.squash(exit.cause));
 };
 
-const decodings = new WeakMap<
-  DecodingRegistry,
-  WeakMap<DehydratedState, SnapshotDecoding>
->();
-
 /** Decodes a snapshot once per registry, because React can render it many times. */
-export const readSnapshotDecoding = (
-  registry: DecodingRegistry,
-  state: DehydratedState
-): SnapshotDecoding => {
-  const known =
-    decodings.get(registry) ?? new WeakMap<DehydratedState, SnapshotDecoding>();
-
-  decodings.set(registry, known);
-  const decoding = known.get(state) ?? decodeSnapshot(registry, state);
-  known.set(state, decoding);
-
-  return decoding;
-};
+export const snapshotDecoder =
+  /* @__PURE__ */
+  Function.memoize((registry: DecodingRegistry) =>
+    Function.memoize((state: DehydratedState): SnapshotDecoding =>
+      decodeSnapshot(registry, state)
+    )
+  );
 
 /** Hydrates data that is already decoded. */
 export const decodedHydration = {

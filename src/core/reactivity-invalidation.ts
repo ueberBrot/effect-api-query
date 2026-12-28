@@ -5,8 +5,11 @@ import type {
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Function from "effect/Function";
 import * as Latch from "effect/Latch";
+import * as Predicate from "effect/Predicate";
 import type * as Reactivity from "effect/reactivity/Reactivity";
+import * as Record from "effect/Record";
 import type * as Scope from "effect/Scope";
 
 import { queryEffects } from "./query-effects";
@@ -29,25 +32,14 @@ export interface ReactivityInvalidationOptions {
   readonly onError?: (error: unknown) => void;
 }
 
-const sanitizeKeys = (
+const definedKeys = (
   keys:
     | readonly unknown[]
-    | Readonly<Record<string, readonly unknown[] | undefined>>
-) => {
-  if (Arr.isArray<typeof keys>(keys)) {
-    return keys.length === 0 ? undefined : keys;
-  }
-
-  const entries: [string, readonly unknown[]][] = [];
-
-  for (const [key, ids] of Object.entries(keys)) {
-    if (ids !== undefined) {
-      entries.push([key, ids]);
-    }
-  }
-
-  return entries.length === 0 ? undefined : Object.fromEntries(entries);
-};
+    | Record.ReadonlyRecord<string, readonly unknown[] | undefined>
+) =>
+  Arr.isArray<typeof keys>(keys)
+    ? keys
+    : Function.pipe(keys, Record.filter(Predicate.isNotUndefined));
 
 const reportFailure = (
   onError: ((error: unknown) => void | PromiseLike<void>) | undefined,
@@ -143,10 +135,6 @@ export const bindReactivityInvalidation: (
     const dispatch = Effect.suspend(() => {
       ready.closeUnsafe();
 
-      if (pending.size === 0) {
-        return Effect.void;
-      }
-
       const batch = [...pending];
       pending.clear();
       inFlight += 1;
@@ -169,17 +157,6 @@ export const bindReactivityInvalidation: (
       Effect.forkScoped({ startImmediately: true })
     );
 
-    const close = () => {
-      closed = true;
-      pending.clear();
-
-      for (const release of unregister) {
-        release();
-      }
-
-      signalIdle();
-    };
-
     const enqueue = (binding: ReactivityInvalidationBinding): void => {
       if (!isActive()) {
         return;
@@ -195,26 +172,28 @@ export const bindReactivityInvalidation: (
       idle.closeUnsafe();
     };
 
+    const close = Effect.sync(() => {
+      closed = true;
+      pending.clear();
+
+      for (const release of unregister) {
+        release();
+      }
+
+      signalIdle();
+    });
+
     yield* Effect.acquireRelease(
       Effect.sync(() => {
-        try {
-          for (const binding of bindings) {
-            const keys = sanitizeKeys(binding.keys);
-
-            if (keys !== undefined) {
-              unregister.push(
-                reactivity.registerUnsafe(keys, () => {
-                  enqueue(binding);
-                })
-              );
-            }
-          }
-        } catch (error) {
-          close();
-          throw error;
+        for (const binding of bindings) {
+          unregister.push(
+            reactivity.registerUnsafe(definedKeys(binding.keys), () => {
+              enqueue(binding);
+            })
+          );
         }
-      }),
-      () => Effect.sync(close)
+      }).pipe(Effect.onError(() => close)),
+      () => close
     );
 
     const flush: Effect.Effect<void> = Effect.suspend(() =>

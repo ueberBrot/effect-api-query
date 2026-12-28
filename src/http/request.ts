@@ -14,61 +14,25 @@ import * as EffectString from "effect/String";
 import { canonicalizeOmittingUndefined } from "../core/canonical-key";
 import type { InputCodec } from "../core/operation";
 import { createSchemaKeyEncoding } from "../core/schema-key";
-import type { SchemaKeyEncoding } from "../core/schema-key";
 import { EffectHttpApiQueryConfigError } from "./config-error";
 import { classifyHttpEndpoint } from "./endpoint";
 import type { HttpApiEndpointIdentity } from "./errors";
 import { EffectHttpApiQueryKeyError } from "./key-error";
 
-export type HttpRequestDescription = (
+export type HttpRequestDescription =
   | { readonly kind: "Unary"; readonly input: InputCodec | undefined }
   | {
       readonly kind: "Streaming";
       readonly stream: "StreamSse" | "StreamNdjson";
       readonly input: InputCodec | undefined;
     }
-  | { readonly kind: "Mutation" }
-) & { readonly parts: readonly string[] };
+  | { readonly kind: "Mutation" };
 
-const requestParts = ["params", "query", "headers", "payload"] as const;
+export const requestParts = ["params", "query", "headers", "payload"] as const;
 
 type RequestPart = (typeof requestParts)[number];
 
-type RequestFields = Partial<Record<RequestPart, Schema.Top>>;
-
-const partEncodings: Record<
-  RequestPart,
-  WeakMap<Schema.Top, SchemaKeyEncoding>
-> = {
-  params: new WeakMap(),
-  query: new WeakMap(),
-  headers: new WeakMap(),
-  payload: new WeakMap(),
-};
-
-const getPartKeyEncoding = (
-  part: RequestPart,
-  schema: Schema.Top,
-  options: SchemaAST.ParseOptions | undefined
-): SchemaKeyEncoding => {
-  const cache = partEncodings[part];
-  const cached = options === undefined ? cache.get(schema) : undefined;
-
-  if (cached !== undefined) {
-    return cached;
-  }
-
-  const encoding = createSchemaKeyEncoding(
-    Schema.Struct({ [part]: schema }),
-    options
-  );
-
-  if (options === undefined && encoding.cacheable) {
-    cache.set(schema, encoding);
-  }
-
-  return encoding;
-};
+type RequestFields = Record<RequestPart, Schema.Top | undefined>;
 
 type SecretName = string | RegExp;
 
@@ -323,9 +287,8 @@ const createPartEncoders = (
             part,
             schema,
             normalize: normalizers[part],
-            encoding: getPartKeyEncoding(
-              part,
-              schema,
+            encoding: createSchemaKeyEncoding(
+              Schema.Struct({ [part]: schema }),
               overrides[part] ?? fallback
             ),
           },
@@ -352,44 +315,25 @@ export const createHttpRequest = (
     );
   }
 
-  const fields: RequestFields = {};
-
-  if (endpoint.params !== undefined) {
-    fields["params"] = endpoint.params;
-  }
-
-  if (endpoint.query !== undefined) {
-    fields["query"] = endpoint.query;
-  }
-
-  if (endpoint.headers !== undefined) {
-    fields["headers"] = endpoint.headers;
-  }
-
   if (classified.kind === "Mutation") {
-    return {
-      kind: classified.kind,
-      parts: [...Object.keys(fields), "payload"],
-    };
+    return { kind: classified.kind };
   }
 
   const { payloads, payloadEncoding } = classified;
 
-  if (payloads.length > 0) {
-    fields["payload"] =
-      payloads.length === 1 && payloads[0] !== undefined
-        ? payloads[0]
-        : Schema.Union(payloads);
-  }
-
-  const parts = Object.keys(fields);
+  const fields: RequestFields = {
+    params: endpoint.params,
+    query: endpoint.query,
+    headers: endpoint.headers,
+    payload: payloads.length > 1 ? Schema.Union(payloads) : payloads[0],
+  };
 
   const description =
     classified.kind === "Streaming"
-      ? { kind: classified.kind, stream: classified.stream._tag, parts }
-      : { kind: classified.kind, parts };
+      ? { kind: classified.kind, stream: classified.stream._tag }
+      : { kind: classified.kind };
 
-  if (parts.length === 0) {
+  if (requestParts.every((part) => fields[part] === undefined)) {
     return { ...description, input: undefined };
   }
 

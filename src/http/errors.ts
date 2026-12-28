@@ -36,10 +36,7 @@ export class EffectHttpApiQueryError<E>
     cause: Cause.Cause<E>
   ) {
     super(
-      `HTTP ${identity.method} ${identity.groupId}/${identity.endpoint} ${operation} failed`,
-      {
-        cause,
-      }
+      `HTTP ${identity.method} ${identity.groupId}/${identity.endpoint} ${operation} failed`
     );
     this.name = "EffectHttpApiQueryError";
     this.apiId = identity.apiId;

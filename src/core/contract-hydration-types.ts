@@ -28,26 +28,24 @@ export type PropOf<Value, Key extends PropertyKey> = Value extends object
     : undefined
   : undefined;
 
-export type ExactCodec<Data, Actual> = Actual extends unknown
-  ? Actual extends false | undefined
-    ? Actual
-    : Actual extends Schema.Codec<infer Type, unknown, unknown, unknown>
-      ? [Type] extends [Data]
-        ? [Data] extends [Type]
-          ? Actual
-          : never
+export type ExactCodec<Data, Actual> = Actual extends false | undefined
+  ? Actual
+  : Actual extends Schema.Codec<infer Type, unknown, unknown, unknown>
+    ? [Type] extends [Data]
+      ? [Data] extends [Type]
+        ? Actual
         : never
       : never
-  : never;
+    : never;
 
-export type InfiniteConfigConstraint<PageData, Actual> = Actual extends unknown
-  ? Actual extends false | undefined
-    ? Actual
-    : {
-        readonly pageParam: AnyCodec;
-        readonly page?: ExactCodec<PageData, PropOf<Actual, "page">>;
-      } & ExactKeys<Actual, "pageParam" | "page">
-  : never;
+export type InfiniteConfigConstraint<PageData, Actual> = Actual extends
+  | false
+  | undefined
+  ? Actual
+  : {
+      readonly pageParam: AnyCodec;
+      readonly page?: ExactCodec<PageData, PropOf<Actual, "page">>;
+    } & ExactKeys<Actual, "pageParam" | "page">;
 
 export type GuaranteedModifiedKeys<Paths> = [Paths] extends [object]
   ? {
@@ -79,13 +77,9 @@ export interface HttpContractHydrationViews {
   readonly streamed?: boolean;
 }
 
-export type ValidateMetadataConfig<Actual> = Actual extends undefined
-  ? undefined
-  : Actual extends false
-    ? false
-    : {
-        readonly headers: readonly string[];
-      } & ExactKeys<Actual, "headers">;
+export type ValidateMetadataConfig<Actual> = Actual extends false | undefined
+  ? Actual
+  : HttpMetadataHydrationConfig & ExactKeys<Actual, "headers">;
 
 export type PathsConstraint<
   Contract,
@@ -137,11 +131,9 @@ export type RpcContractHydrationOptions<
 } & ExactKeys<Actual, "keyPrefix" | "views" | "paths">;
 
 export type HttpContractPaths<Group extends HttpApiGroup.Constraint> =
-  Group extends HttpApiGroup.Constraint
-    ? Group extends { readonly topLevel: true }
-      ? Queryable<Supported<Endpoints<Group>>>["identifier"]
-      : `${Group["identifier"]}.${Queryable<Supported<Endpoints<Group>>>["identifier"]}`
-    : never;
+  Group extends { readonly topLevel: true }
+    ? Queryable<Supported<Endpoints<Group>>>["identifier"]
+    : `${Group["identifier"]}.${Queryable<Supported<Endpoints<Group>>>["identifier"]}`;
 
 export type HttpEndpointAtPath<
   Api extends HttpApi.Constraint,

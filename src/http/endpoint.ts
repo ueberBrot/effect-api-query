@@ -1,3 +1,4 @@
+import * as EffectArray from "effect/Array";
 import type * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
 import * as HttpStatus from "effect/http/HttpStatus";
@@ -35,15 +36,7 @@ const unwrapSuccess = (success: Schema.Top) =>
 const findStatusAnnotation = (
   ast: SchemaAST.AST | SchemaAST.FilterGroup<unknown>
 ): Schema.Annotations.Annotations | undefined => {
-  const checks = ast.checks ?? [];
-
-  for (let index = checks.length - 1; index >= 0; index -= 1) {
-    const check = checks[index];
-
-    if (check === undefined) {
-      continue;
-    }
-
+  for (const check of EffectArray.reverse(ast.checks ?? [])) {
     if (
       check.annotations !== undefined &&
       "httpApiStatus" in check.annotations
