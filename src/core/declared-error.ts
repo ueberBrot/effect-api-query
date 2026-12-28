@@ -1,4 +1,4 @@
-import type * as Cause from "effect/Cause";
+import * as Cause from "effect/Cause";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -7,8 +7,10 @@ import * as Predicate from "effect/Predicate";
 import * as RpcClientError from "effect/rpc/RpcClientError";
 import * as Schema from "effect/Schema";
 
+import { EffectHttpApiQueryConfigError } from "../http/config-error";
 import { isEffectHttpApiQueryError } from "../http/errors";
 import type { EffectHttpApiQueryError } from "../http/errors";
+import { EffectRpcQueryConfigError } from "../rpc/config-error";
 import { isEffectRpcQueryError } from "../rpc/errors";
 import type { EffectRpcQueryError } from "../rpc/errors";
 
@@ -49,6 +51,15 @@ export function getExecutionCause<Error>(
 export function getExecutionCause<Error>(error: Error) {
   return isEffectApiQueryError(error) ? error.cause : undefined;
 }
+
+/** A disposed tree or an invalid client fails every later attempt the same way. */
+export const hasConfigError = (cause: Cause.Cause<unknown>): boolean =>
+  cause.reasons.some(
+    (reason) =>
+      Cause.isDieReason(reason) &&
+      (reason.defect instanceof EffectRpcQueryConfigError ||
+        reason.defect instanceof EffectHttpApiQueryConfigError)
+  );
 
 const causeName = ({ cause }: HttpClientError.DecodeError) =>
   Predicate.hasProperty(cause, "name") ? cause.name : undefined;

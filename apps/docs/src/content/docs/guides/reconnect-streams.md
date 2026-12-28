@@ -3,7 +3,7 @@ title: Reconnect Streams
 description: Resume application-owned Effect streams with ordered cursors, bounded retries, and visible connection state.
 ---
 
-Use `recoverStream` if your server can replay events after a cursor, the last accepted position in a feed. Run it with your ready client inside the current owner's lifetime.
+Use `recoverStream` if your server can replay events after a cursor, the last accepted position in a feed. Run it inside the current owner's lifetime.
 
 ## Define the replay protocol
 
@@ -11,9 +11,9 @@ The default policy expects an increasing safe-integer sequence for each owner an
 
 If replay expires or skips a position, fetch current state and return the cursor that matches it. Invalidating queries only marks entries stale and can trigger refetches. It cannot provide that cursor. If the source resets its sequence, retire the old consumption and start one for the new epoch.
 
-## Attach the ready client
+## Attach the operation
 
-This example uses a tag-keyed RPC client with `events.watch`. The operation takes `feed` and `after` and emits objects with numeric cursors. It uses the [domain-event consumer](/effect-api-query/guides/refresh-from-events/) as `consumer`.
+This example connects with `toStream()` of the generated `rpc.events.watch` leaf. The operation takes `feed` and `after` and emits objects with numeric cursors. It uses the [domain-event consumer](/effect-api-query/guides/refresh-from-events/) as `consumer`.
 
 Supply `isReplayExpired` to classify the Cause and `refreshAndGetCursor` to refresh state and return its cursor. Use `refreshGap` to refresh before accepting a gap. Use `setConnectionState` to update the owner's store.
 
@@ -22,7 +22,8 @@ import { recoverStream } from "@ueberbrot/effect-api-query/advanced";
 import { Cause, Effect, Stream } from "effect";
 
 const delivery = recoverStream({
-  connect: (after) => client["events.watch"]({ feed: "news", after }),
+  connect: (after) =>
+    rpc.events.watch.toStream({ input: { feed: "news", after } }),
   cursor: (event) => event.cursor,
   initialCursor: consumer.cursor(),
   retryDelay: (cause, attempt) =>
@@ -38,7 +39,7 @@ const delivery = recoverStream({
 const consume = delivery.pipe(Stream.runForEach(consumer.deliver));
 ```
 
-Run `consume` in the owner's runtime. Interrupt it when the owner retires. For HTTP SSE or NDJSON, unwrap the ready client's stream in `connect` and pass resume headers or query fields on each attempt. Calls and hooks retain their Effect error and service requirements. See the [compiler fixture](https://github.com/ueberBrot/effect-api-query/blob/main/tests/types/stream-recovery-contract.ts).
+An interruption or a configuration error, such as a disposed tree, always ends the stream without a retry. Run `consume` in the owner's runtime. Interrupt it when the owner retires. For HTTP SSE or NDJSON, `toStream` takes the complete request, so pass resume headers or query fields in `input` on each attempt. Calls and hooks retain their Effect error and service requirements. See the [compiler fixture](https://github.com/ueberBrot/effect-api-query/blob/main/tests/types/stream-recovery-contract.ts).
 
 Keep resume state in `connect`. Changing the cursor passed to a generated builder changes its key. This recipe updates existing reads from delivered events. To cache the feed itself, [resume a cached feed](#resume-a-cached-feed).
 

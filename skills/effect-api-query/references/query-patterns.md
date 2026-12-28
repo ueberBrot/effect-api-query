@@ -201,7 +201,7 @@ const watch = configureUtils(rpc.events.watch, {
 
 ## Recover an application-owned stream
 
-Import `recoverStream` from `@ueberbrot/effect-api-query/advanced`. Wrap a decoded Effect Stream with `recoverStream({ connect, cursor, retryDelay, ...hooks })`. The default accepts increasing nonnegative safe integers above `initialCursor ?? 0`. Each consumption has its own cursor. Keep resume state in `connect` so generated query input stays stable.
+Import `recoverStream` from `@ueberbrot/effect-api-query/advanced`. Call `recoverStream({ connect, cursor, retryDelay, ...hooks })` and return `leaf.toStream({ input })` from `connect`. The default accepts increasing nonnegative safe integers above `initialCursor ?? 0`. Each consumption has its own cursor. Keep resume state in `connect` so generated query input stays stable.
 
 For opaque or structured cursors, supply `initialCursor` and `cursorPolicy: { accept(previous, next), isGap? }`. Define order and duplicate rules in `accept`. `isGap` runs for accepted events before advancement. Equality alone suppresses only the latest repeat. Decode and keep cursor objects unchanged. `StreamConnectionState<E, C>` carries the type. Hooks keep their inferred Effect requirements. See [reconnect streams](https://ueberbrot.github.io/effect-api-query/guides/reconnect-streams/).
 

@@ -12,7 +12,7 @@ Pass a Layer to the factory. The tree builds the client from the Layer and owns 
 - For RPC, the Layer must provide `RpcClient.Protocol`. It must also provide the client middleware and the services that the payload Schemas need.
 - For HTTP, the Layer must provide `HttpClient.HttpClient`. It must also provide the middleware clients and the services that the Schemas need.
 
-The factory call is synchronous and does not connect, so you can create the tree at module level. The first execution builds the Layer. A query, mutation, `call`, and `effect` are all executions. The tree builds the Layer once and shares the client with every later execution.
+The factory call is synchronous and does not connect, so you can create the tree at module level. The first execution builds the Layer. A query, mutation, `call`, `effect`, and `toStream` are all executions. The tree builds the Layer once and shares the client with every later execution.
 
 In a browser app, the tree lives as long as the page. You do not close it. The tree also has `dispose(options?): Promise<void>` and `Symbol.asyncDispose` for the few cases that need cleanup. See [when to call dispose()](#when-to-call-dispose).
 
@@ -39,7 +39,7 @@ Never call `dispose()` from a component or a `useEffect` cleanup. React can run 
 4. It waits for the finalizers of the interrupted executions, because they can use Layer services.
 5. It closes the runtime, the client, and every resource that the Layer acquired.
 
-A mutation whose request already started therefore finishes before the client closes. TanStack Query can also accept a mutation and start its request later. This happens when a mutation waits behind an earlier one with the same `scope.id`, when a mutation is paused offline, or when you call `mutate()` just before `dispose()`. Such a mutation starts after step 1, so it fails with `UtilsDisposed`. To keep it, wait until the tree has no pending mutations before you call `dispose()`. See [switch a Layer-owned tree](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree). An interrupted query fails with `EffectRpcQueryError` or `EffectHttpApiQueryError`. Its Cause holds only the interruption and no error. The tree does not track Effects that you run from `effect()`. They see the closed runtime.
+A mutation whose request already started therefore finishes before the client closes. TanStack Query can also accept a mutation and start its request later. This happens when a mutation waits behind an earlier one with the same `scope.id`, when a mutation is paused offline, or when you call `mutate()` just before `dispose()`. Such a mutation starts after step 1, so it fails with `UtilsDisposed`. To keep it, wait until the tree has no pending mutations before you call `dispose()`. See [switch a Layer-owned tree](/effect-api-query/guides/switch-cache-owners/#switch-a-layer-owned-tree). An interrupted query fails with `EffectRpcQueryError` or `EffectHttpApiQueryError`. Its Cause holds only the interruption and no error. The tree does not track Effects and Streams that you run from `effect()` and `toStream()`, so interrupt them first.
 
 The wait has no limit. To set one, pass `timeoutMs`. After that many milliseconds, `dispose` interrupts the mutations and calls that still run, and it no longer waits for the finalizers of queries and streams.
 

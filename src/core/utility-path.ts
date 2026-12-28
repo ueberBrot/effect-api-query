@@ -49,6 +49,7 @@ const reservedSegments = new Set([
   "queryOptions",
   "streamedKey",
   "streamedOptions",
+  "toStream",
 ]);
 
 export type InvalidUtilityPath =

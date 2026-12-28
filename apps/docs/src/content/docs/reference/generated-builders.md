@@ -47,7 +47,7 @@ All option builders accept `rpcOptions`. They pass it to the ready client at exe
 | Builders | Request options |
 | --- | --- |
 | `queryOptions`, `infiniteOptions`, `mutationOptions`, `call`, `effect` | `UnaryRpcOptions`: `headers` and `context` |
-| `streamedOptions`, `liveOptions` | `StreamingRpcOptions`: `headers`, `context`, and `streamBufferSize` |
+| `streamedOptions`, `liveOptions`, `toStream` | `StreamingRpcOptions`: `headers`, `context`, and `streamBufferSize` |
 
 `headers` accepts Effect's `Headers.Input`. `context` accepts `Context.Context<never>`. Use `streamBufferSize` for the client's stream buffer and `maxChunks` for retained cache history.
 
@@ -79,8 +79,11 @@ Streaming RPCs provide these builders.
 | `streamedOptions(options)` | Query options that accumulate emitted values according to the history policy. |
 | `liveKey(options?)` | Data-tagged key for the latest value and any coalescing policy. |
 | `liveOptions(options?)` | Query options that store the latest published value. |
+| `toStream(options?)` | Returns the client's decoded Effect Stream with its original error and service types. |
 
 See [streaming](/effect-api-query/guides/streaming/) for examples.
+
+Use `toStream({ input })` to consume events in an Effect program, for example with [`recoverStream`](/effect-api-query/guides/reconnect-streams/). It bypasses the Query cache, view policies, and `configureUtils` settings. You run and interrupt the stream. `dispose()` closes the tree's Layer but does not stop or wait for a stream you run, as with `effect()`. An RPC stream ends with its client. An open HTTP response can keep delivering, so interrupt the stream before you dispose the tree.
 
 The first value makes the query successful while `fetchStatus` stays `fetching`. A new unseeded accumulated query can finish with `[]`. An empty live query fails with `EffectRpcQueryEmptyStreamError`.
 

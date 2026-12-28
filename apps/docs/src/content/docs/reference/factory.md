@@ -22,7 +22,7 @@ The factory takes one of two option shapes. With `layer`, the tree builds and ow
 const rpc = createRpcQueryUtils(AppRpcs, { layer: protocol });
 ```
 
-The result has the type `LayerOwnedUtils<RpcQueryUtils<Group, Prefix, Error, "layer">>`. The Layer provides the services that the Schemas need, so `effect()` returns an Effect that needs no services. The result adds `dispose(options?: DisposeOptions): Promise<void>` and `Symbol.asyncDispose`, so `await using` can release it. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose). See [what dispose does](/effect-api-query/concepts/client-lifecycle/#what-dispose-does) for `timeoutMs` and the order of cleanup.
+The result has the type `LayerOwnedUtils<RpcQueryUtils<Group, Prefix, Error, "layer">>`. The Layer provides the services that the Schemas need, so `effect()` and `toStream()` need no services. The result adds `dispose(options?: DisposeOptions): Promise<void>` and `Symbol.asyncDispose`, so `await using` can release it. See [when to call dispose()](/effect-api-query/concepts/client-lifecycle/#when-to-call-dispose). See [what dispose does](/effect-api-query/concepts/client-lifecycle/#what-dispose-does) for `timeoutMs` and the order of cleanup.
 
 The option type is `CreateRpcQueryUtilsLayerOptions`. The error type of each execution adds `RpcClientError` and the error type of the Layer. If the Layer fails to build, the execution error carries the Layer error in its Cause. If the Layer lacks the protocol at runtime, the Cause contains an `EffectRpcQueryConfigError` defect with code `InvalidRpcClient`.
 

@@ -1,4 +1,5 @@
 import type { InfiniteData } from "@tanstack/query-core";
+import type * as Stream from "effect/Stream";
 
 import type { PreparedInput } from "./prepared-input";
 import type { LeafQueryFilter, StreamedFilterPolicy } from "./query-filter";
@@ -234,7 +235,10 @@ export interface StreamedView<Operation extends StreamOperationTypes> {
 }
 
 /** The builders of a streaming operation. */
-export interface StreamLeaf<Operation extends StreamOperationTypes> {
+export interface StreamLeaf<
+  Operation extends StreamOperationTypes,
+  ClientStream = Stream.Stream<Operation["element"], unknown, unknown>,
+> {
   /** Returns the immutable key prefix for this operation. */
   readonly key: () => Operation["key"];
 
@@ -266,4 +270,13 @@ export interface StreamLeaf<Operation extends StreamOperationTypes> {
     Operation,
     StreamedView<Operation>
   >;
+
+  /** Returns the decoded client Stream with its original errors and services. */
+  readonly toStream: (
+    ...args: DirectArgs<
+      Operation["input"] | PreparedInput<Operation["input"]>,
+      Operation["inputless"],
+      Operation["requestOptions"] & Operation["keyOptions"]
+    >
+  ) => ClientStream;
 }

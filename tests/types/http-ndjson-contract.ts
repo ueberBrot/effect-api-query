@@ -162,6 +162,7 @@ true satisfies Assert<
     | "streamedOptions"
     | "liveKey"
     | "liveOptions"
+    | "toStream"
   >
 >;
 input satisfies InferInput<typeof http.records.watch>;

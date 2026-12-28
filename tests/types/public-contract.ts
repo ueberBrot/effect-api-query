@@ -275,6 +275,7 @@ type ExpectedStreamLeafInterface =
   | "queryFilter"
   | "liveKey"
   | "liveOptions"
+  | "toStream"
   | "streamedKey"
   | "streamedOptions";
 type ExactStreamLeafInterface = Assert<

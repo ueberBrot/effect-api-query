@@ -79,7 +79,7 @@ Use `leaf.call({ input, signal })` to run a unary RPC or buffered HTTP endpoint 
 
 Use `rpcOptions` to pass headers or context to a unary RPC. `call` uses the tree's Layer or runtime and follows query-owner tracking. It preserves successful `undefined` and wraps a failed Exit with operation `"call"`. HTTP uses decoded-only mode.
 
-Use `leaf.effect({ input })` to compose the client's Effect. In a Layer-owned tree, the returned Effect already has the Layer context and needs no services. With a ready client, provide any services and run it in the app. Both methods skip Query view policies. Use the stream views for streaming leaves.
+Use `leaf.effect({ input })` to compose the client's Effect. In a Layer-owned tree, the returned Effect already has the Layer context and needs no services. With a ready client, provide any services and run it in the app. Both methods skip Query view policies. A streaming leaf has `leaf.toStream({ input })` instead, which returns the client's decoded Stream. `dispose()` does not wait for such an Effect or Stream, so interrupt it first.
 
 ## Classify execution failures
 

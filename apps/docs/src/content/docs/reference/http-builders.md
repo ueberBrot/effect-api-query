@@ -15,8 +15,9 @@ Key builders return immutable keys tagged with cache data and error types. Optio
 | `mutationKey()`, `mutationOptions(options?)` | Mutation options whose variables are supplied at execution. |
 | `streamedKey({ input, ...policy })`, `streamedOptions(options)` | Accumulated SSE or NDJSON emissions with retention and publication policy. |
 | `liveKey(options?)`, `liveOptions(options?)` | Latest SSE or NDJSON emission. |
+| `toStream(options?)` | Decoded SSE or NDJSON Effect Stream outside the Query cache. SSE accepts `sseOptions`. |
 
-For input-bearing keys, pass a complete request as `{ input }` with any view settings in the same object. Inputless keys omit `input`. Inputless stream keys take their policy as the first argument. Buffered multipart endpoints support mutation builders and direct execution. SSE and NDJSON endpoints only build accumulated and live queries.
+For input-bearing keys, pass a complete request as `{ input }` with any view settings in the same object. Inputless keys omit `input`. Inputless stream keys take their policy as the first argument. Buffered multipart endpoints support mutation builders and direct execution. SSE and NDJSON endpoints build accumulated queries, live queries, and the plain stream from `toStream`.
 
 ## Query options
 
