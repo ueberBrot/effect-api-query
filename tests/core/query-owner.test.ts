@@ -868,16 +868,16 @@ describe("query owners", () => {
     {
       name: "with interruptOnRetire: false and a caller signal",
       wrapOptions: { interruptOnRetire: false },
-      runOptions: { signal: new AbortController().signal },
+      controller: new AbortController(),
     },
     {
       name: "without options or a caller signal",
       wrapOptions: undefined,
-      runOptions: undefined,
+      controller: undefined,
     },
   ])(
     "wrapRunner $name drains on retirement",
-    async ({ wrapOptions, runOptions }) => {
+    async ({ wrapOptions, controller }) => {
       const started = gate();
       const finish = gate();
       const events: string[] = [];
@@ -894,7 +894,7 @@ describe("query owners", () => {
 
           return "done";
         }),
-        runOptions
+        controller
       );
 
       await started.promise;
@@ -905,6 +905,7 @@ describe("query owners", () => {
       await disposed;
       await expect(result).resolves.toStrictEqual(Exit.succeed("done"));
       expect(events).toStrictEqual(["finished", "released"]);
+      expect(controller?.signal.aborted).not.toBe(true);
     }
   );
 

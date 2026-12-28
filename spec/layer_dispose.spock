@@ -14,6 +14,7 @@ const WAIT: Bool;
 const WAIT_FOR_FINALIZERS: Bool;
 const WAIT_FOR_HELD: Bool;
 const REFUSE: Bool;
+const REFUSE_HELD_AT_DEADLINE: Bool;
 
 type Work =
     | Unstarted
@@ -218,7 +219,7 @@ impl Tree {
     // `timeoutMs` ran out.
     action force(self) -> Tree {
         require self.deadline && !self.forced && self.runtime == Open;
-        let tree = self.refuse_held();
+        let tree = if REFUSE_HELD_AT_DEADLINE { self.refuse_held() } else { self };
         Self {
             ..tree,
             forced: true,
@@ -314,6 +315,14 @@ impl Tree {
         }
     }
 
+    // Work that starts after `timeoutMs` would lose its client in the middle of a write.
+    fn no_mutation_can_start_after_the_deadline(self) -> Bool {
+        !self.forced
+        || all d: Drained {
+            !(self.drained[d] in {Held, Building, Running})
+        }
+    }
+
     fn dispose_stops_every_query(self) -> Bool {
         !self.disposed
         || all i: Interrupted {
@@ -353,6 +362,7 @@ model lifecycle {
     const WAIT_FOR_FINALIZERS = true;
     const WAIT_FOR_HELD = true;
     const REFUSE = true;
+    const REFUSE_HELD_AT_DEADLINE = true;
     init = Tree::init;
     next = Tree::next;
     invariants = [
@@ -360,6 +370,7 @@ model lifecycle {
         Tree::a_closed_tree_has_no_unfinished_work,
         Tree::finalizers_have_an_open_runtime,
         Tree::dispose_stops_every_query,
+        Tree::no_mutation_can_start_after_the_deadline,
     ];
     step_properties = [
         Tree::only_the_deadline_stops_running_mutations,
@@ -425,4 +436,10 @@ model bug_accept_after_dispose {
     ..lifecycle;
     const REFUSE = false;
     expect = invariant(Tree::a_closed_tree_has_no_unfinished_work);
+}
+
+model bug_accept_a_held_mutation_after_the_deadline {
+    ..lifecycle;
+    const REFUSE_HELD_AT_DEADLINE = false;
+    expect = invariant(Tree::no_mutation_can_start_after_the_deadline);
 }

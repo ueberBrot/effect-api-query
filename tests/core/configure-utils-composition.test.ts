@@ -4,6 +4,7 @@ import {
   QueryClient,
   QueryObserver,
 } from "@tanstack/query-core";
+import * as EffectArray from "effect/Array";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -37,63 +38,126 @@ const makeUtils = Effect.map(
     createRpcQueryUtils(rpcGroup, { client, keyPrefix: ["composition"] })
 );
 
-const ScopeOptions = Schema.Struct({
+const Policy = Schema.Struct({
   staleTime: Schema.optionalKey(Schema.Literals([0, 100, 200])),
   retry: Schema.optionalKey(Schema.Literals([1, 2])),
+  observed: Schema.Boolean,
 });
 
-const Scope = Schema.Literals(["tree", "branch", "leaf"]);
+const scopes = ["tree", "branch", "leaf"] as const;
+
+const Step = <const Scopes extends readonly (typeof scopes)[number][]>(
+  allowed: Scopes
+) =>
+  Schema.Array(
+    Schema.Struct({ scope: Schema.Literals(allowed), policy: Policy })
+  );
 
 it.effect.prop(
-  "applies the most specific defined option and nests interceptors by scope in every configuration order",
+  "merges policies by scope and then by order, from every node that reaches the scope",
   {
-    scopes: Schema.Struct({
-      tree: ScopeOptions,
-      branch: ScopeOptions,
-      leaf: ScopeOptions,
-    }),
-    order: Schema.Tuple([Scope, Scope, Scope]).check(Schema.isUnique()),
+    onTree: Step(scopes),
+    onBranch: Step(["branch", "leaf"]),
+    onLeaf: Step(["leaf"]),
   },
-  ({ scopes, order }) =>
+  ({ onTree, onBranch, onLeaf }) =>
     Effect.gen(function* composition() {
-      const base = yield* makeUtils;
-
       const calls: string[] = [];
-      let configured = base;
+      let count = 0;
 
-      for (const scope of order) {
-        const { staleTime, retry } = scopes[scope];
+      const label = <Scope extends (typeof scopes)[number]>(step: {
+        readonly scope: Scope;
+        readonly policy: typeof Policy.Type;
+      }) => {
+        count += 1;
 
-        const interceptors = [
-          around(calls, `${scope} outer`),
-          around(calls, `${scope} inner`),
-        ];
+        return { ...step, name: `${step.scope} ${count}` };
+      };
 
-        const options = {
+      const steps = {
+        tree: onTree.map(label),
+        branch: onBranch.map(label),
+        leaf: onLeaf.map(label),
+      };
+
+      const applied = [...steps.tree, ...steps.branch, ...steps.leaf];
+
+      const byScope = scopes.map((scope) =>
+        applied.filter((step) => step.scope === scope)
+      );
+
+      const composing = new Set(byScope.map(([first]) => first?.name));
+
+      const settings = ({
+        policy: { staleTime, retry, observed },
+        name,
+      }: (typeof steps)[keyof typeof steps][number]) => {
+        const interceptors = observed ? [around(calls, name)] : [];
+
+        return {
           query: {
             ...(staleTime !== undefined && { staleTime }),
             interceptors,
           },
-          mutation: { ...(retry !== undefined && { retry }), interceptors },
+          mutation: {
+            ...(composing.has(name) && { callbacks: "compose" as const }),
+            interceptors,
+            ...(retry !== undefined && { retry }),
+            ...(observed && {
+              onSuccess: () => {
+                calls.push(name);
+              },
+            }),
+          },
         };
+      };
 
-        if (scope === "tree") {
-          configured = configureUtils(configured, options);
-        } else if (scope === "branch") {
-          configured = configureUtils(configured, {
-            paths: { users: options },
-          });
-        } else {
-          configured = configureUtils(configured, {
-            paths: { "users.get": options },
-          });
-        }
+      const base = yield* makeUtils;
+      let tree = base;
+
+      for (const step of steps.tree) {
+        const options = settings(step);
+
+        const configuration = {
+          tree: options,
+          branch: { paths: { users: options } },
+          leaf: { paths: { "users.get": options } },
+        }[step.scope];
+
+        tree = configureUtils(tree, configuration);
       }
 
-      const { tree, branch, leaf } = scopes;
+      let branch = tree.users;
+
+      for (const step of steps.branch) {
+        const options = settings(step);
+
+        branch = configureUtils(
+          branch,
+          step.scope === "branch" ? options : { paths: { get: options } }
+        );
+      }
+
+      let leaf = branch.get;
+
+      for (const step of steps.leaf) {
+        leaf = configureUtils(leaf, settings(step));
+      }
+
+      const policies = byScope.flat().map(({ policy }) => policy);
+
+      const mostSpecific = (option: "staleTime" | "retry") =>
+        policies.flatMap((policy) => policy[option] ?? []).at(-1);
+
+      const observed = byScope.map((scoped) =>
+        scoped.filter(({ policy }) => policy.observed).map(({ name }) => name)
+      );
+
+      const interceptors = observed.flat();
+
       const queryClient = yield* makeQueryClient();
-      const query = configured.users.get.queryOptions();
-      const mutation = configured.users.get.mutationOptions();
+      const query = leaf.queryOptions();
+      const mutation = leaf.mutationOptions();
 
       expect({
         staleTime: queryClient.defaultQueryOptions(query).staleTime,
@@ -103,35 +167,29 @@ it.effect.prop(
         ).staleTime,
         baseRetry: base.users.get.mutationOptions().retry,
       }).toStrictEqual({
-        staleTime: leaf.staleTime ?? branch.staleTime ?? tree.staleTime,
-        retry: leaf.retry ?? branch.retry ?? tree.retry,
+        staleTime: mostSpecific("staleTime"),
+        retry: mostSpecific("retry"),
         baseStaleTime: undefined,
         baseRetry: undefined,
       });
 
-      for (const run of [
-        async () => await queryClient.query(query),
-        async () => await new MutationObserver(queryClient, mutation).mutate(),
-      ]) {
-        calls.length = 0;
-        yield* Effect.promise(run);
-        expect(calls).toStrictEqual([
-          "tree outer start",
-          "tree inner start",
-          "branch outer start",
-          "branch inner start",
-          "leaf outer start",
-          "leaf inner start",
-          "leaf inner end",
-          "leaf outer end",
-          "branch inner end",
-          "branch outer end",
-          "tree inner end",
-          "tree outer end",
-        ]);
-      }
+      const nested = [
+        ...interceptors.map((name) => `${name} start`),
+        ...EffectArray.reverse(interceptors).map((name) => `${name} end`),
+      ];
+
+      yield* Effect.promise(async () => await queryClient.query(query));
+      expect(calls.splice(0)).toStrictEqual(nested);
+
+      yield* Effect.promise(
+        async () => await new MutationObserver(queryClient, mutation).mutate()
+      );
+      expect(calls).toStrictEqual([
+        ...nested,
+        ...observed.flatMap((names) => names.slice(-1)),
+      ]);
     }),
-  { arbitrary: { runs: 50 } }
+  { arbitrary: { runs: 100 } }
 );
 
 it.effect(
@@ -501,39 +559,6 @@ for (const overrideScope of [false, true]) {
       })
   );
 }
-
-it.effect("merges a path policy with a later policy on the same leaf", () =>
-  Effect.gen(function* mergesPathAndLeafScope() {
-    const client = yield* makeRpcTestClient(rpcGroup, {
-      "users.get": () => Effect.succeed(42),
-    });
-
-    const calls: string[] = [];
-
-    const record = (name: string) => ({
-      onSuccess: () => {
-        calls.push(name);
-      },
-    });
-
-    const tree = configureUtils(createRpcQueryUtils(rpcGroup, { client }), {
-      paths: {
-        "users.get": { mutation: { callbacks: "compose", ...record("path") } },
-      },
-    });
-
-    const leaf = configureUtils(tree.users.get, { mutation: record("leaf") });
-    const queryClient = yield* makeQueryClient();
-    yield* Effect.promise(
-      async () =>
-        await new MutationObserver(
-          queryClient,
-          leaf.mutationOptions(record("local"))
-        ).mutate()
-    );
-    expect(calls).toStrictEqual(["leaf", "local"]);
-  })
-);
 
 it.effect("retains callback-only scopes for later mutation policies", () =>
   Effect.gen(function* retainsCallbackMode() {

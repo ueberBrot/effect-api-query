@@ -46,6 +46,28 @@ const forbiddenKeys: ReadonlySet<string> = new Set([
   "constructor",
 ]);
 
+const AllowedKey = Schema.String.check(
+  Schema.makeFilter((key) => !forbiddenKeys.has(key))
+);
+
+const Search = Schema.Struct({
+  text: Schema.optional(Schema.String),
+  range: Schema.optional(
+    Schema.Struct({
+      from: Schema.optional(Schema.Int),
+      to: Schema.UndefinedOr(Schema.Int),
+    })
+  ),
+  tags: Schema.Array(Schema.Struct({ name: Schema.optional(Schema.String) })),
+  counts: Schema.Record(AllowedKey, Schema.UndefinedOr(Schema.Int)),
+});
+
+const searchGroup = RpcGroup.make(Rpc.make("search", { payload: Search }));
+
+const searchUtils = createRpcQueryUtils(searchGroup, {
+  client: makeUnusedRpcClient(searchGroup),
+});
+
 const hasForbiddenKey = (value: JsonValue): boolean =>
   Array.isArray(value)
     ? value.some(hasForbiddenKey)
@@ -248,6 +270,20 @@ describe("createRpcQueryUtils semantic key properties", () => {
         normalized: key(normalized) === key(left),
         other: key(left) === key(right),
       }).toStrictEqual({ normalized: true, other: equal });
+    }
+  );
+
+  it.prop(
+    "leaves undefined members out of the key at every depth",
+    { payload: Search },
+    ({ payload }) => {
+      const key = searchUtils.search.queryKey({ input: payload });
+
+      expect(key.at(-1)).toStrictEqual(
+        Schema.decodeSync(Schema.fromJsonString(Schema.Json))(
+          JSON.stringify(payload)
+        )
+      );
     }
   );
 
