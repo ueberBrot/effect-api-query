@@ -41,9 +41,7 @@ const verifyDocumentationVersion = (
   version: string
 ): void => {
   if (json === undefined) {
-    throw new Error(
-      "The documentation build must emit package-version.json. For a legacy release, supply docs-ref with the static package version badge and JSON metadata."
-    );
+    throw new Error("The documentation build must emit package-version.json.");
   }
 
   if (parseManifest(json).version !== validateVersion(version)) {

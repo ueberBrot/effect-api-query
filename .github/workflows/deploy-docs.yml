@@ -17,11 +17,6 @@ on:
         description: Exact published npm version to document, such as 0.1.0.
         required: true
         type: string
-      docs-ref:
-        description: Optional branch or full SHA on main with docs-only changes.
-        required: false
-        type: string
-        default: ""
 
 permissions: {}
 
@@ -57,13 +52,12 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
 
-      - name: Resolve released source and permitted documentation changes
+      - name: Resolve released source
         id: release
         env:
           BUILD_ARTIFACT: ${{ inputs.build-artifact }}
           PUBLISHED_PACKAGES: ${{ inputs.published-packages }}
           DOCS_VERSION: ${{ inputs.version }}
-          DOCS_REF: ${{ inputs.docs-ref }}
         run: node scripts/resolve-docs-release.mts
 
       - name: Preserve trusted build verifier
