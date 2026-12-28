@@ -57,6 +57,7 @@ export const makeControlledUserWrites = Effect.fnUntraced(
     cacheConfig?: QueryClientConfig,
     commandHandlers?: {
       readonly start?: (input: CommandPayload) => Effect.Effect<CommandStatus>;
+      readonly reserve?: () => Effect.Effect<void>;
       readonly status: (input: {
         readonly operationId: string;
       }) => Effect.Effect<CommandStatus | null, "operation-not-found">;
@@ -205,7 +206,7 @@ export const makeControlledUserWrites = Effect.fnUntraced(
               )),
           "commands.status":
             commandHandlers?.status ?? (() => Effect.succeed(null)),
-          "commands.reserve": () => Effect.void,
+          "commands.reserve": commandHandlers?.reserve ?? (() => Effect.void),
           "commands.cancel": ({ operationId }) =>
             Effect.succeed(
               new CommandStatus({

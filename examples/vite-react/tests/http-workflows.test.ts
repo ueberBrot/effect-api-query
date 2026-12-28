@@ -294,9 +294,11 @@ describe("runnable HTTP workflows", () => {
   });
 
   it("drains mutation callbacks before clearing the retired cache", async () => {
-    await withApplication(async (application) => {
+    await withApplication(async (application, baseUrl) => {
       const entered = Deferred.makeUnsafe<boolean>();
       const release = Deferred.makeUnsafe<boolean>();
+      const idle = await startHttpWorkflows(baseUrl);
+      await idle.queryClient.query(idle.http.documents.read.queryOptions());
 
       const mutation = new MutationObserver(
         application.queryClient,
@@ -330,7 +332,7 @@ describe("runnable HTTP workflows", () => {
       })();
 
       try {
-        await Promise.resolve();
+        await idle.dispose();
         expect(closed).toBe(false);
       } finally {
         Effect.runSync(Deferred.succeed(release, true));

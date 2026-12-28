@@ -14,9 +14,12 @@ const host = Effect.runPromise(
 );
 
 if (import.meta.hot !== undefined) {
-  import.meta.hot.dispose(() => {
+  const close = () => {
     void reportCleanupFailure(Effect.runPromise(Scope.close(scope, Exit.void)));
-  });
+  };
+
+  import.meta.hot.dispose(close);
+  import.meta.hot.on("vite:beforeFullReload", close);
 }
 
 export const getExampleHost = async () => await host;

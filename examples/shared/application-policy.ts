@@ -44,9 +44,14 @@ export const applicationQueries = (
           }),
           user
         );
-        await queryClient.invalidateQueries({
-          queryKey: base.users.list.key(),
-        });
+        await Promise.all(
+          [base.users.list.key(), base.users.page.key()].map(
+            async (queryKey) => {
+              await queryClient.cancelQueries({ queryKey });
+              await queryClient.invalidateQueries({ queryKey });
+            }
+          )
+        );
       },
     },
   });

@@ -24,7 +24,13 @@ export const ConditionalUserQuery = <
   readonly rpcQuery: RpcQueryUtils<typeof exampleRpcGroup, Prefix, ClientError>;
   readonly users: readonly User[];
 }) => {
-  const [userId, setUserId] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+
+  const userId = users.some(
+    (entry) => entry.id > 0 && String(entry.id) === selectedId
+  )
+    ? selectedId
+    : "";
 
   const options = rpcQuery.users.get.queryOptions({
     ...displayOptions,
@@ -52,12 +58,12 @@ export const ConditionalUserQuery = <
           className="border-border-strong bg-muted text-text-primary border p-2"
           value={userId}
           onChange={(event) => {
-            setUserId(event.target.value);
+            setSelectedId(event.target.value);
           }}
         >
           <option value="">No user selected</option>
           {users.map((entry) => (
-            <option key={entry.id} value={entry.id}>
+            <option disabled={entry.id < 0} key={entry.id} value={entry.id}>
               User {entry.id}: {entry.name}
             </option>
           ))}

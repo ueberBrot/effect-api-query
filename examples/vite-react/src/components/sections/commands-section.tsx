@@ -52,6 +52,10 @@ const Command = ({
       onMutate: async () => {
         await rpcQuery.commands.reserve.call({ input });
         setReserved(true);
+
+        if (queryClient.getQueryState(statusKey)?.status === "error") {
+          void queryClient.resetQueries({ queryKey: statusKey, exact: true });
+        }
       },
       onSettled: reconcile,
     })

@@ -7,6 +7,24 @@ import {
   recordsRpc,
 } from "./example-application.ts";
 
+test("shows the request errors when the API is unavailable", async ({
+  exampleUrl,
+  page,
+}) => {
+  await page.route(/\/(?:api|rpc)(?:\/|$)/u, async (route) => {
+    await route.abort();
+  });
+  await page.goto(exampleUrl);
+  await expect(
+    page.getByRole("heading", {
+      name: "Compare full queries, pages, and streams",
+    })
+  ).toBeVisible();
+  await expect(
+    page.getByText(/EffectRpcQueryError from users\.list/u)
+  ).toBeVisible();
+});
+
 test.describe("plain Vite React application", () => {
   test.beforeEach(async ({ exampleUrl, page }) => {
     await prepareExampleApplication(page, exampleUrl);

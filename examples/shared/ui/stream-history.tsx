@@ -1,12 +1,15 @@
 import { ActionButton } from "./action-button.tsx";
+import { EffectErrorDetails } from "./effect-error-details.tsx";
 
 export const StreamHistory = ({
   bounded,
+  error,
   isFetching,
   onReplay,
   updates,
 }: {
   readonly bounded: boolean;
+  readonly error: Error | null;
   readonly isFetching: boolean;
   readonly onReplay: (bounded: boolean) => void;
   readonly updates: readonly string[] | undefined;
@@ -59,12 +62,14 @@ export const StreamHistory = ({
             </span>
             <span>{status}</span>
           </li>
-        )) ?? (
+        ))}
+        {updates === undefined && error === null ? (
           <li className="text-text-subtle text-sm">
             Waiting for the first update…
           </li>
-        )}
+        ) : null}
       </ol>
+      <EffectErrorDetails className="mt-4" error={error} />
     </section>
   );
 };

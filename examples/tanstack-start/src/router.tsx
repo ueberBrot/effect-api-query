@@ -111,14 +111,13 @@ export const createTanStackStartRouter = async (
 
 const startApplication = createIsomorphicFn()
   .server(async () => await startRequestApplication(getRequest()))
-  .client(async () => {
-    const sessionFetch = await startOperationSession("/rpc");
-
-    return await startTanStackStartApplication({
-      rpcUrl: "/rpc",
-      fetch: sessionFetch,
-    });
-  });
+  .client(
+    async () =>
+      await startTanStackStartApplication({
+        rpcUrl: "/rpc",
+        fetch: startOperationSession("/rpc"),
+      })
+  );
 
 export const getRouter = async () =>
   await createTanStackStartRouter({ application: await startApplication() });

@@ -1,10 +1,9 @@
 import { operationSessionPath } from "@effect-api-query/contracts";
+import { constVoid } from "effect/Function";
 
 const renewAfterMs = 30 * 60 * 1000;
 
-export const startOperationSession = async (
-  rpcUrl: string
-): Promise<typeof fetch> => {
+export const startOperationSession = (rpcUrl: string): typeof fetch => {
   const { href, origin } = globalThis.location;
   const url = new URL(rpcUrl, href);
 
@@ -37,13 +36,13 @@ export const startOperationSession = async (
     }
   };
 
-  await renew();
+  void renew().catch(constVoid);
 
   return async (input, init) => {
     const target = new URL(input instanceof Request ? input.url : input, href);
 
     if (target.origin === origin) {
-      await renew();
+      await renew().catch(constVoid);
     }
 
     return await fetch(input, init);

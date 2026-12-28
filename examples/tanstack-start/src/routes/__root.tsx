@@ -9,6 +9,7 @@ import {
 import type { ReactNode } from "react";
 
 import { NavigationLink } from "../components/navigation-link.tsx";
+import { disposeWithoutRender } from "../lib/api-server.ts";
 import type { TanStackStartApplication } from "../lib/application.ts";
 
 import stylesheet from "../styles.css?url";
@@ -90,6 +91,7 @@ export const Route = createRootRouteWithContext<
   TanStackStartApplication & { readonly isServer: boolean }
 >()({
   component: Root,
+  server: { middleware: [disposeWithoutRender] },
   head: () => ({
     links: [{ href: stylesheet, rel: "stylesheet" }],
     meta: [

@@ -129,6 +129,28 @@ test("deleting the featured user updates cached navigation and a document reload
   );
 });
 
+test("the page stays usable when the operation session request fails", async ({
+  exampleUrl,
+  page,
+}) => {
+  await page.route("**/api/demo-operations", async (route) => {
+    await route.fulfill({
+      status: HttpStatus.fromLiteral("ServiceUnavailable"),
+    });
+  });
+  await page.goto(`${exampleUrl}/http`);
+  await page
+    .getByRole("button", { name: "Invalidate HTTP user queries" })
+    .click();
+  await expect(
+    page.getByText("HTTP and RPC user queries invalidated and refetched")
+  ).toBeVisible();
+  await expect(
+    page.getByText("HTTP: Ada Lovelace", { exact: true })
+  ).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("the featured loader descriptor hydrates without a browser RPC", async ({
   exampleUrl,
   page,
@@ -304,6 +326,12 @@ test.describe("TanStack Start application", () => {
   test("navigates on the client and reuses the hydrated cache", async ({
     page,
   }) => {
+    let browserListRequests = 0;
+    page.on("request", (request) => {
+      if (recordsRpc(request.postData(), "users.list")) {
+        browserListRequests += 1;
+      }
+    });
     await page.getByRole("link", { name: "Featured user" }).click();
     await expect(
       page.getByRole("heading", { name: "Featured user" })
@@ -316,12 +344,6 @@ test.describe("TanStack Start application", () => {
         name: "Compare full queries, pages, and streams",
       })
     ).toBeVisible();
-    let browserListRequests = 0;
-    page.on("request", (request) => {
-      if (recordsRpc(request.postData(), "users.list")) {
-        browserListRequests += 1;
-      }
-    });
     await page.getByRole("button", { name: "Read cached directory" }).click();
     await expect(page.getByText("Cached directory: 12 users")).toBeVisible();
     expect(browserListRequests).toBe(0);

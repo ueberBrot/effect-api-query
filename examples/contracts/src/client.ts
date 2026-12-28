@@ -53,7 +53,7 @@ export const makeExampleRpcClient = Effect.fn(
   "ExampleRpc.makeExampleRpcClient"
 )(function* (rpcUrl: string, fetch?: typeof globalThis.fetch) {
   const protocolLayer = RpcClient.layerProtocolHttp({ url: rpcUrl }).pipe(
-    Layer.provide(RpcSerialization.layerJson),
+    Layer.provide(RpcSerialization.layerNdjson),
     Layer.provide(makeExampleFetchLayer(fetch))
   );
 

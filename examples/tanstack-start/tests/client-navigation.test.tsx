@@ -2,7 +2,13 @@
 
 import { startExampleRpcServer } from "@effect-api-query/server";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
@@ -80,5 +86,23 @@ describe("TanStack Start client navigation", () => {
     await screen.findByRole("region", history);
     expect(screen.getByText(/^Current state:/u)).toBeDefined();
     expect(screen.queryByRole("heading", { name: "Route failed" })).toBeNull();
+  });
+
+  it("keeps the home page visible while a stream replays", async () => {
+    await renderRoute("/");
+    await screen.findByText("4 updates retained");
+    let hidden = false;
+
+    const observer = new MutationObserver(() => {
+      hidden ||= screen.queryByText("Loading route") !== null;
+    });
+
+    observer.observe(document.body, { childList: true, subtree: true });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Replay full history" })
+    );
+    await screen.findByText("1 update retained");
+    observer.disconnect();
+    expect(hidden).toBe(false);
   });
 });

@@ -175,6 +175,73 @@ describe("Cancellable command recovery", () => {
     }
   });
 
+  it("reads the status again when a missing command is started again", async () => {
+    let reservations = 0;
+    let command: CommandStatus | null = null;
+
+    const fixture = await Effect.runPromise(
+      makeControlledUserWrites(
+        { defaultOptions: { queries: { retry: false } } },
+        {
+          reserve: () =>
+            Effect.sync(() => {
+              reservations += 1;
+            }),
+          start: ({ operationId, steps }) => {
+            if (reservations === 1) {
+              return Effect.interrupt;
+            }
+
+            command = new CommandStatus({
+              operationId,
+              state: "completed",
+              completedSteps: steps,
+              totalSteps: steps,
+            });
+
+            return Effect.succeed(command);
+          },
+          status: () =>
+            reservations === 1
+              ? Effect.fail("operation-not-found")
+              : Effect.succeed(command),
+        }
+      )
+    );
+
+    try {
+      const view = render(
+        <QueryClientProvider client={fixture.application.queryClient}>
+          <CommandsSection application={fixture.application} />
+        </QueryClientProvider>
+      );
+
+      const first = within(view.getByRole("region", { name: "Command 1" }));
+      const start = first.getByRole("button", { name: "Start command" });
+      fireEvent.click(start);
+      await expect(
+        first.findByText("Start mutation: error")
+      ).resolves.toBeDefined();
+      await waitFor(() => {
+        expect(
+          fixture.application.queryClient.getQueryCache().find({
+            queryKey: fixture.application.rpcQuery.commands.status.key(),
+            exact: false,
+          })?.state.status
+        ).toBe("error");
+      });
+
+      fireEvent.click(start);
+      await expect(
+        first.findByText("Server state: completed")
+      ).resolves.toBeDefined();
+      expect(first.queryByRole("alert")).toBeNull();
+    } finally {
+      cleanup();
+      await fixture.application.dispose();
+    }
+  });
+
   it("stops polling a command missing from the renewed session", async () => {
     fakePollingTimers();
 

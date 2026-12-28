@@ -68,12 +68,12 @@ export const requireOperationOwnerFor = Effect.fnUntraced(function* (
   return owner;
 });
 
-const writeCookie = "example-write-session";
+type SessionScope = "write" | "operation";
 
-const operationCookie = (request: Request) => {
+const sessionCookie = (request: Request, scope: SessionScope) => {
   const { port, protocol } = new URL(request.url);
 
-  return `example-operation-session-${port || (protocol === "https:" ? "443" : "80")}`;
+  return `example-${scope}-session-${port || (protocol === "https:" ? "443" : "80")}`;
 };
 
 const sessionLifetimeSeconds = 3600;
@@ -156,19 +156,16 @@ export const makeCallerVerifier = (
     }
 
     const cookies = Cookies.parseHeader(request.headers.get("cookie") ?? "");
-    const writerId = readSession(cookies, writeCookie);
+    const writerId = readSession(cookies, sessionCookie(request, "write"));
 
     return {
       writerId,
-      operationOwner: readSession(cookies, operationCookie(request)),
+      operationOwner: readSession(cookies, sessionCookie(request, "operation")),
     };
   };
 
-  const issueSession = (
-    request: Request,
-    scope: "write" | "operations"
-  ): Response => {
-    const name = scope === "write" ? writeCookie : operationCookie(request);
+  const issueSession = (request: Request, scope: SessionScope): Response => {
+    const name = sessionCookie(request, scope);
     const url = new URL(request.url);
     const secure = url.protocol === "https:";
     const loopback = ["127.0.0.1", "[::1]", "localhost"].includes(url.hostname);
@@ -188,7 +185,7 @@ export const makeCallerVerifier = (
     const cookies = Cookies.parseHeader(request.headers.get("cookie") ?? "");
 
     const id =
-      scope === "operations"
+      scope === "operation"
         ? (readSession(cookies, name) ?? randomUUID())
         : randomUUID();
 
@@ -207,6 +204,6 @@ export const makeCallerVerifier = (
     verify,
     issueWriteSession: (request: Request) => issueSession(request, "write"),
     issueOperationSession: (request: Request) =>
-      issueSession(request, "operations"),
+      issueSession(request, "operation"),
   };
 };

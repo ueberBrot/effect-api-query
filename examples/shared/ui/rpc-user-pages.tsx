@@ -2,6 +2,7 @@ import type { User } from "@effect-api-query/contracts";
 import type { ReactNode } from "react";
 
 import { ActionButton } from "./action-button.tsx";
+import { EffectErrorDetails } from "./effect-error-details.tsx";
 import type { UserPagesQuery } from "./http-user-pages.tsx";
 
 export const RpcUserPages = ({
@@ -23,9 +24,12 @@ export const RpcUserPages = ({
 
   const total = pages.data?.pages[0]?.total ?? 0;
   const pageCount = pages.data?.pages.length ?? 0;
+
   let nextPageLabel = "All users loaded";
 
-  if (pages.isFetchingNextPage) {
+  if (pages.data === undefined) {
+    nextPageLabel = pages.error === null ? "Loading users…" : "No users loaded";
+  } else if (pages.isFetchingNextPage) {
     nextPageLabel = "Loading next page…";
   } else if (pages.hasNextPage) {
     const nextPageSize = Math.min(pageSize, Math.max(0, total - loaded));
@@ -77,6 +81,7 @@ export const RpcUserPages = ({
           {String(pageCount)} {pageCount === 1 ? "page" : "pages"} in the cache
         </span>
       </div>
+      <EffectErrorDetails className="mt-4" error={pages.error} />
     </>
   );
 };

@@ -1,4 +1,5 @@
 import { ActionButton } from "@effect-api-query/shared/ui/action-button.tsx";
+import { EffectErrorDetails } from "@effect-api-query/shared/ui/effect-error-details.tsx";
 import { useQuery } from "@tanstack/react-query";
 
 import type { ViteReactApplication } from "../../lib/application.ts";
@@ -36,6 +37,7 @@ export const MutationsSection = ({
       {voidQuery.isSuccess ? (
         <p className="text-sm">Void query result: {String(voidQuery.data)}</p>
       ) : null}
+      <EffectErrorDetails error={voidQuery.error} />
     </section>
   );
 };

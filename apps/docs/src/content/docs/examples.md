@@ -3,7 +3,7 @@ title: Executable Examples
 description: Run the repository's React Query and TanStack Start applications.
 ---
 
-Run Vite React for a browser app with a separate API server. Run TanStack Start for server rendering and hydration. Both use the same RPC and HTTP contracts and handlers. The RPC routes accept a request body of up to 1 MiB, a batch of up to 16 messages, and up to 1 MiB of response JSON. They reject anything larger with HTTP 413.
+Run Vite React for a browser app with a separate API server. Run TanStack Start for server rendering and hydration. Both use the same RPC and HTTP contracts and handlers. The RPC routes accept a request body of up to 1 MiB, a batch of up to 16 messages, and up to 1 MiB of response data. They reject anything larger with HTTP 413. The apps use NDJSON, so stream values arrive one by one. If the server has already started to stream an NDJSON response when it passes the limit, it ends the connection instead and the call fails.
 
 | Example | Demonstrates | API host | Application URL |
 | --- | --- | --- | --- |
@@ -43,7 +43,7 @@ Vite starts the development server and proxies `/rpc` and `/api` to the standalo
 
 For direct reads from another standalone server, set `VITE_HTTP_BASE_URL` to the API origin. The contract adds `/api`. On the standalone server, set `EXAMPLE_ALLOWED_ORIGINS` to a comma-separated list of app origins, such as `http://127.0.0.1:5173,http://127.0.0.1:4173`. Use exact HTTP or HTTPS origins without paths or trailing slashes.
 
-Browser write access and cancellable operations use the same-origin proxy. The apps acquire an unprivileged operation session on load and renew it during use. A session that expires while the app is inactive starts a fresh scope on the next request.
+Browser write access and cancellable operations use the same-origin proxy. The apps acquire an unprivileged operation session on load and renew it during use. If that fails, reads still work and only cancellable operations are rejected. A session that expires while the app is inactive starts a fresh scope on the next request.
 
 ### Compare HTTP and RPC
 
