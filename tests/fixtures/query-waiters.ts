@@ -1,6 +1,5 @@
 import { CancelledError } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
 
@@ -12,7 +11,11 @@ import {
   observeActiveEntry,
   startSharedFetch,
 } from "./query-cache";
-import { operationOutcome, withQueryClient } from "./query-operation";
+import {
+  operationOutcome,
+  waiterOutcome,
+  withQueryClient,
+} from "./query-operation";
 
 export const WaitOperation = Schema.Literals([
   "query",
@@ -87,14 +90,6 @@ export const expectedWaiters = ({
     remaining: [0, 1],
     sibling: [false, 5],
   };
-};
-
-const result = <A>(exit: Exit.Exit<A>) => {
-  if (Exit.isSuccess(exit)) {
-    return exit.value;
-  }
-
-  return Exit.hasInterrupts(exit) ? "interrupted" : "unexpected";
 };
 
 export const observeWaiters = Effect.fnUntraced(
@@ -188,8 +183,8 @@ export const observeWaiters = Effect.fnUntraced(
     return {
       before,
       waiting,
-      first: result(initial),
-      joined: replies.map(result),
+      first: waiterOutcome(initial),
+      joined: replies.map(waiterOutcome),
       after,
       calls: held.calls(),
       cancelled: held.cancelled(),

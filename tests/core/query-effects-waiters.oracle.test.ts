@@ -23,6 +23,7 @@ const histories = WaitOperation.literals.flatMap((operation) =>
 
 oracleProperty({
   owns: [
+    "src/core/query-effects.ts#queryEffects",
     "src/core/query-effects.ts#isFetching",
     "src/core/query-effects.ts#query",
     "src/core/query-effects.ts#prefetch",
