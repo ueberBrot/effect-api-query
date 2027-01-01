@@ -8,6 +8,9 @@ import * as TestClock from "effect/testing/TestClock";
 
 import { publishStream } from "#effect-api-query/core/stream-publication";
 
+import { observeWindow, offerAtCurrentTime } from "../fixtures/observe-window";
+import { expectedWindow, WindowCase } from "../fixtures/stream-window";
+
 const startPublication = Effect.fnUntraced(function* startPublication(
   size: number | "latest",
   maxWaitMs: number
@@ -41,13 +44,23 @@ const startPublication = Effect.fnUntraced(function* startPublication(
   return {
     fiber,
     published,
-    offer: (value: number) =>
-      Queue.offer(queue, value).pipe(Effect.andThen(TestClock.adjust(0))),
+    offer: (value: number) => offerAtCurrentTime(queue, value),
     counts: () => ({ pulls, closed }),
   };
 });
 
 describe("publication deadlines with TestClock", () => {
+  it.effect.prop(
+    "publishes RPC histories and live snapshots at the first count or time boundary",
+    WindowCase.fields,
+    (scenario) =>
+      Effect.gen(function* checkWindow() {
+        const actual = yield* observeWindow(scenario);
+        expect(actual).toStrictEqual(expectedWindow(scenario));
+      }),
+    { arbitrary: { runs: 50 } }
+  );
+
   it.effect.prop(
     "keeps the first pending deadline when later values arrive and discards the next window on interruption",
     {

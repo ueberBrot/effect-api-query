@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "4c97a97c8e03775473ff49ff879f27500872d2b9b77aaee06fe8950ec3ebfb59",
+      "fingerprint": "da750458853ff1d27fb585ee2b155ced56bce15f7aaac6561d3daf45448af318",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -398,9 +398,9 @@
         "tests/core/stream-history.test.ts": "69e6af160b08d36a899e6713cbcd19c1fabd6bc2e77d17b0a0b2c625c8532969",
         "tests/core/stream-policies.test.ts": "e60ac757c12c78a27745051d69e14218d69b8f3a5473b3b42c43849f3f2e659d",
         "tests/core/stream-policy.oracle.test.ts": "af4aa6ad8aa6d6a93fcae6564dc161b20396f7a054c39a45b70618a17cb6c2d4",
-        "tests/core/stream-publication-deadline.test.ts": "11f59ffb04107b1b338a30847abb432299d6b60389bc9e0e55643c2e2032c012",
+        "tests/core/stream-publication-deadline.test.ts": "4b818a46a57ae02a2d3e1129ae803764b83577f3982aaa702602581a190b74fd",
         "tests/core/stream-publication-live-coalescing.test.ts": "7b3333ab87f996093f1b8945805aa397e836c20542cebb984830fd35f1db8537",
-        "tests/core/stream-publication-scope.test.ts": "d384c5e9a96e77e16de7339df8e9a4aa47a7e1fb7f6e4ab14bbbccb62287d384",
+        "tests/core/stream-publication-scope.test.ts": "a784e503eacb7b05b3016de3182b726b1a8cba9a6b5023b089c7ac6322514dd2",
         "tests/core/stream-publication.oracle.test.ts": "729af129a6bb23c081b2e9887e66c04c734a8bfc3cbe55bf44e7f13db07d8bfb",
         "tests/core/stream-publication.test.ts": "323304d54c2300c72dfe7b575556ef0645ac06aba1a06a44ebaf7f48f3540b9f",
         "tests/core/stream-query-entry.test.ts": "bcf8b17a46b0634e7e4f6ef171c72d585bdbd429182d13434633f5ea55180ed4",
@@ -424,7 +424,8 @@
         "tests/fixtures/in-process-server.ts": "bc00d137a19f4385dd373220482252e36b3d3e96bb309d1a807bd9ae029d15b7",
         "tests/fixtures/labeled-account.ts": "d61acdb1ffd2b97def72bca39108456646c13cc12b846d0d555cc1a71a1990d0",
         "tests/fixtures/next-navigation.ts": "947229a42e4c08539822fc0f4347bdf47623851ae9045b762d5250e4e37d3e5e",
-        "tests/fixtures/observe-history.ts": "3f9730bab21e61fbd42d6c18764cc9b241936babbe8220b1d1f09e3b19b757d0",
+        "tests/fixtures/observe-history.ts": "ce134d50eb3d5fe513063cc1ac49b33e3e24fd1548999e9ba797507f4f510052",
+        "tests/fixtures/observe-window.ts": "37282c0abfd7104dcd32c2c0324e82a2eb98c116a45bca3b845b746d29e63edb",
         "tests/fixtures/optimistic-users.ts": "7c4e3d914b598072aff88726140387b6327d2b58dfdfd1ebd28cf90551422e66",
         "tests/fixtures/query-cache.ts": "d170e88d413bf9c924cdd8aabcaa7ee0c7144d661459b74d1b87c1489c9c285c",
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
@@ -436,7 +437,9 @@
         "tests/fixtures/stream-finalizers.ts": "02bca6123b7945a22a475c4df5fc8a7a00d027162781aa69b8123373fa71cf77",
         "tests/fixtures/stream-history.ts": "ad04b3318cb11ec0eeb4628b17c1f70e3059efd922cab0589e4c17f80ba61fcb",
         "tests/fixtures/stream-policies.ts": "f1bc30f34bb52cd3bc6777dbac06713b69dd4fccc0cc5aca7e39e75faf394939",
-        "tests/fixtures/stream-publications.ts": "4b1d155405828d521573570ca186c39da7d836297108f882483be8d8d7447c32",
+        "tests/fixtures/stream-publications.ts": "8a5f5ee7e94b9a4078abf8db95fa0b3c13f06077e91adfedc5392eb9f6751935",
+        "tests/fixtures/stream-run.ts": "e2b514107cbcb93aefe4cd66213040a18b06194ee3fda730a93caaf9d0eca0a0",
+        "tests/fixtures/stream-window.ts": "e882a099db874550cb38f1de7f251e126b466a736b44cdc1605003a815e21f68",
         "tests/fixtures/user-events.ts": "d7a9089e4e2bca805dad96194c984508c8ac071b6e2132dcf396788d7f34a4e8",
         "tests/fixtures/websocket-server.ts": "fd9ec5e1bfd90be4ea89017cf5e334c0f97373cfc6c7e94cfbfad64cbdd79235",
         "tests/fixtures/workflow.ts": "8960609adc594b166d89b65f37fddd56ff019453c980bebb1cc2ae102dae7841",
@@ -588,15 +591,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "e98574995e9e89a26b6a00029b796d010ce01287",
+      "head": "9d9d65a231917b57fd15c26e301c64163e6d50a1",
       "outcome": "no-change",
-      "reason": "The accumulated-stream oracle covers the existing documented refetch, retention, failure and cancellation behavior. All 22 quality tasks, 344 packed compatibility tests, 47 models and 64 conformance tests passed. The shared model and driver change tests only. Consumer guidance, the domain map and the skill tree remain accurate.",
+      "reason": "The public RPC stream property checks count and time boundaries against a virtual clock. The 15-seed replay, all 47 models, 64 conformance tests and the quality gate passed. Existing stream guidance, domain map and skill tree still match the contract.",
       "evidence": [
-        "Changed: tests/core/stream-publication.oracle.test.ts, tests/fixtures/observe-history.ts, tests/fixtures/stream-history.ts, tests/fixtures/stream-publications.ts at e98574995e9e89a26b6a00029b796d010ce01287"
+        "Changed: tests/core/stream-publication-deadline.test.ts, tests/core/stream-publication-scope.test.ts, tests/fixtures/observe-history.ts, tests/fixtures/observe-window.ts, tests/fixtures/stream-publications.ts, tests/fixtures/stream-run.ts, tests/fixtures/stream-window.ts at 9d9d65a231917b57fd15c26e301c64163e6d50a1"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "ea15848d09993797454ae3bead1a08c665b5bd66f1cf3adccf96d019e2ddb3cf",
+      "fingerprint": "7dc51a966e085a02ba2d544373602fae901aa90ecf4356d9fa7efc142c9a4928",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -994,9 +997,9 @@
         "tests/core/stream-history.test.ts": "69e6af160b08d36a899e6713cbcd19c1fabd6bc2e77d17b0a0b2c625c8532969",
         "tests/core/stream-policies.test.ts": "e60ac757c12c78a27745051d69e14218d69b8f3a5473b3b42c43849f3f2e659d",
         "tests/core/stream-policy.oracle.test.ts": "af4aa6ad8aa6d6a93fcae6564dc161b20396f7a054c39a45b70618a17cb6c2d4",
-        "tests/core/stream-publication-deadline.test.ts": "11f59ffb04107b1b338a30847abb432299d6b60389bc9e0e55643c2e2032c012",
+        "tests/core/stream-publication-deadline.test.ts": "4b818a46a57ae02a2d3e1129ae803764b83577f3982aaa702602581a190b74fd",
         "tests/core/stream-publication-live-coalescing.test.ts": "7b3333ab87f996093f1b8945805aa397e836c20542cebb984830fd35f1db8537",
-        "tests/core/stream-publication-scope.test.ts": "d384c5e9a96e77e16de7339df8e9a4aa47a7e1fb7f6e4ab14bbbccb62287d384",
+        "tests/core/stream-publication-scope.test.ts": "a784e503eacb7b05b3016de3182b726b1a8cba9a6b5023b089c7ac6322514dd2",
         "tests/core/stream-publication.oracle.test.ts": "729af129a6bb23c081b2e9887e66c04c734a8bfc3cbe55bf44e7f13db07d8bfb",
         "tests/core/stream-publication.test.ts": "323304d54c2300c72dfe7b575556ef0645ac06aba1a06a44ebaf7f48f3540b9f",
         "tests/core/stream-query-entry.test.ts": "bcf8b17a46b0634e7e4f6ef171c72d585bdbd429182d13434633f5ea55180ed4",
@@ -1020,7 +1023,8 @@
         "tests/fixtures/in-process-server.ts": "bc00d137a19f4385dd373220482252e36b3d3e96bb309d1a807bd9ae029d15b7",
         "tests/fixtures/labeled-account.ts": "d61acdb1ffd2b97def72bca39108456646c13cc12b846d0d555cc1a71a1990d0",
         "tests/fixtures/next-navigation.ts": "947229a42e4c08539822fc0f4347bdf47623851ae9045b762d5250e4e37d3e5e",
-        "tests/fixtures/observe-history.ts": "3f9730bab21e61fbd42d6c18764cc9b241936babbe8220b1d1f09e3b19b757d0",
+        "tests/fixtures/observe-history.ts": "ce134d50eb3d5fe513063cc1ac49b33e3e24fd1548999e9ba797507f4f510052",
+        "tests/fixtures/observe-window.ts": "37282c0abfd7104dcd32c2c0324e82a2eb98c116a45bca3b845b746d29e63edb",
         "tests/fixtures/optimistic-users.ts": "7c4e3d914b598072aff88726140387b6327d2b58dfdfd1ebd28cf90551422e66",
         "tests/fixtures/query-cache.ts": "d170e88d413bf9c924cdd8aabcaa7ee0c7144d661459b74d1b87c1489c9c285c",
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
@@ -1032,7 +1036,9 @@
         "tests/fixtures/stream-finalizers.ts": "02bca6123b7945a22a475c4df5fc8a7a00d027162781aa69b8123373fa71cf77",
         "tests/fixtures/stream-history.ts": "ad04b3318cb11ec0eeb4628b17c1f70e3059efd922cab0589e4c17f80ba61fcb",
         "tests/fixtures/stream-policies.ts": "f1bc30f34bb52cd3bc6777dbac06713b69dd4fccc0cc5aca7e39e75faf394939",
-        "tests/fixtures/stream-publications.ts": "4b1d155405828d521573570ca186c39da7d836297108f882483be8d8d7447c32",
+        "tests/fixtures/stream-publications.ts": "8a5f5ee7e94b9a4078abf8db95fa0b3c13f06077e91adfedc5392eb9f6751935",
+        "tests/fixtures/stream-run.ts": "e2b514107cbcb93aefe4cd66213040a18b06194ee3fda730a93caaf9d0eca0a0",
+        "tests/fixtures/stream-window.ts": "e882a099db874550cb38f1de7f251e126b466a736b44cdc1605003a815e21f68",
         "tests/fixtures/user-events.ts": "d7a9089e4e2bca805dad96194c984508c8ac071b6e2132dcf396788d7f34a4e8",
         "tests/fixtures/websocket-server.ts": "fd9ec5e1bfd90be4ea89017cf5e334c0f97373cfc6c7e94cfbfad64cbdd79235",
         "tests/fixtures/workflow.ts": "8960609adc594b166d89b65f37fddd56ff019453c980bebb1cc2ae102dae7841",
@@ -1184,11 +1190,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "e98574995e9e89a26b6a00029b796d010ce01287",
+      "head": "9d9d65a231917b57fd15c26e301c64163e6d50a1",
       "outcome": "no-change",
-      "reason": "The accumulated-stream oracle covers the existing documented refetch, retention, failure and cancellation behavior. All 22 quality tasks, 344 packed compatibility tests, 47 models and 64 conformance tests passed. The shared model and driver change tests only. Consumer guidance, the domain map and the skill tree remain accurate.",
+      "reason": "The public RPC stream property checks count and time boundaries against a virtual clock. The 15-seed replay, all 47 models, 64 conformance tests and the quality gate passed. Existing stream guidance, domain map and skill tree still match the contract.",
       "evidence": [
-        "Changed: tests/core/stream-publication.oracle.test.ts, tests/fixtures/observe-history.ts, tests/fixtures/stream-history.ts, tests/fixtures/stream-publications.ts at e98574995e9e89a26b6a00029b796d010ce01287"
+        "Changed: tests/core/stream-publication-deadline.test.ts, tests/core/stream-publication-scope.test.ts, tests/fixtures/observe-history.ts, tests/fixtures/observe-window.ts, tests/fixtures/stream-publications.ts, tests/fixtures/stream-run.ts, tests/fixtures/stream-window.ts at 9d9d65a231917b57fd15c26e301c64163e6d50a1"
       ]
     },
     "source:vite.config.ts": {

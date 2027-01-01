@@ -7,6 +7,11 @@ export const StreamSize = Schema.Int.check(
   Schema.isBetween({ minimum: 1, maximum: 8 })
 );
 
+export const BatchSize = Schema.Union([
+  StreamSize,
+  Schema.Literals([10, "latest"]),
+]);
+
 export const recordPublications = (
   queryClient: QueryClient,
   onPublication?: () => void

@@ -5,9 +5,7 @@ import * as Stream from "effect/Stream";
 
 import { publishStream } from "#effect-api-query/core/stream-publication";
 
-import { StreamSize } from "../fixtures/stream-publications";
-
-const BatchSize = Schema.Union([StreamSize, Schema.Literal("latest")]);
+import { BatchSize, StreamSize } from "../fixtures/stream-publications";
 
 const expectedBatches = (
   values: readonly number[],
