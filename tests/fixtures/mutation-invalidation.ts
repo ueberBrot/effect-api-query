@@ -28,11 +28,26 @@ export const rename = { id: 1, name: "Lovelace" };
 
 export const makeMutationApp = Effect.fnUntraced(function* makeMutationApp() {
   let requests = 0;
+  let opened = 0;
+  let closed = 0;
 
   const client = yield* makeRpcTestClient(group, {
     "users.get": ({ id }) => Effect.succeed({ id, name: "Ada" }),
     "users.watch": () =>
-      Stream.concat(Stream.succeed({ id: 1, name: "Ada" }), Stream.never),
+      Stream.suspend(() => {
+        opened += 1;
+
+        return Stream.concat(
+          Stream.succeed({ id: opened, name: "Ada" }),
+          Stream.never
+        ).pipe(
+          Stream.ensuring(
+            Effect.sync(() => {
+              closed += 1;
+            })
+          )
+        );
+      }),
     "users.rename": ({ id, name }) =>
       Effect.suspend(() => {
         requests += 1;
@@ -79,6 +94,7 @@ export const makeMutationApp = Effect.fnUntraced(function* makeMutationApp() {
   return {
     invalidated,
     requests: () => requests,
+    connections: () => ({ opened, closed }),
     queryClient,
     rpc,
     observeRename,

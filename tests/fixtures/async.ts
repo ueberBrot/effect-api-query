@@ -1,4 +1,7 @@
 import { once } from "node:events";
+import { setImmediate } from "node:timers/promises";
+
+import * as Effect from "effect/Effect";
 
 import { getExecutionCause } from "#effect-api-query";
 
@@ -81,6 +84,10 @@ export const recordUnhandledRejections = () => {
     },
   };
 };
+
+export const nextTurn = Effect.promise(async () => {
+  await setImmediate();
+});
 
 export const gate = () => {
   let open!: () => void;

@@ -2,12 +2,8 @@ import type { InvalidateQueryFilters } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import {
-  holdRefetch,
-  makeReactivityTest,
-  nextTurn,
-  startFlush,
-} from "./reactivity";
+import { nextTurn } from "./async";
+import { holdRefetch, makeReactivityTest, startFlush } from "./reactivity";
 
 export const Selection = Schema.Literals([
   "prefix",

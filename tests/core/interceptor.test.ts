@@ -1,5 +1,3 @@
-import { setImmediate } from "node:timers/promises";
-
 import { describe, expect, it } from "@effect/vitest";
 import {
   MutationObserver,
@@ -18,7 +16,7 @@ import {
   skipToken,
 } from "#effect-api-query";
 
-import { gate } from "../fixtures/async";
+import { gate, nextTurn } from "../fixtures/async";
 import { makeRpcTestClient, makeWatchUtils } from "../fixtures/effect-rpc";
 import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache";
 
@@ -279,10 +277,6 @@ it.effect("rejects duplicate execution within one mutation attempt", () =>
 
 const streamViews = [{ view: "live" }, { view: "streamed" }] as const;
 
-const settle = Effect.promise(async () => {
-  await setImmediate();
-});
-
 describe.each(streamViews)("a $view interceptor that waits", ({ view }) => {
   const setup = Effect.fnUntraced(function* setupGatedStream(
     source: Stream.Stream<number>,
@@ -351,7 +345,7 @@ describe.each(streamViews)("a $view interceptor that waits", ({ view }) => {
       });
       unsubscribe();
       released.open();
-      yield* settle;
+      yield* nextTurn;
       expect({
         opened: opened(),
         fetching: queryClient.isFetching(),
@@ -377,7 +371,7 @@ describe.each(streamViews)("a $view interceptor that waits", ({ view }) => {
       void queryClient.invalidateQueries();
       yield* waitForQueryState(queryClient, isIdle);
       released.open();
-      yield* settle;
+      yield* nextTurn;
 
       const [query] = queryClient.getQueryCache().getAll();
       expect(query?.state).toMatchObject({
