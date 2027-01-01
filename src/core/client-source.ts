@@ -201,33 +201,33 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
     const runtime = ManagedRuntime.make(layer);
     let built = false;
 
-    const build = Effect.gen(function* buildClient() {
-      const context = yield* runtime.contextEffect;
-      const service = Context.getOption(context, setup.service);
+    const build = runtime.contextEffect.pipe(
+      Effect.flatMap((context) => {
+        const service = Context.getOption(context, setup.service);
 
-      if (Option.isNone(service)) {
-        return yield* Effect.die(setup.missingService());
-      }
+        if (Option.isNone(service)) {
+          return Effect.die(setup.missingService());
+        }
 
-      const client = yield* setup
-        .make(service.value, context)
-        .pipe(Scope.provide(runtime.scope));
+        return setup.make(service.value, context).pipe(
+          Scope.provide(runtime.scope),
+          Effect.map((client) => {
+            built = true;
 
-      built = true;
-
-      return { client, context };
-    });
+            return { client, context };
+          })
+        );
+      })
+    );
 
     let building: Fiber.Fiber<BuiltClient, LayerError | MakeError> | undefined;
 
-    const generation: Generation<LayerError | MakeError> = {
+    return {
       runtime,
       acquire: Effect.contextWith((context: Context.Context<never>) => {
         building ??= Effect.runForkWith(context)(
           build.pipe(
-            Effect.tapCause(() =>
-              Effect.promise(async () => retire(generation))
-            )
+            Effect.tapCause(() => Effect.promise(async () => retire(runtime)))
           )
         );
 
@@ -235,13 +235,11 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
       }),
       isBuilt: () => built,
     };
-
-    return generation;
   };
 
   let refusesHeld = false;
   let disposal: Promise<void> | undefined;
-  let current = start();
+  let current: Generation<LayerError | MakeError> | undefined;
   const retiring = new Set<Promise<void>>();
   const draining = new Set<Promise<unknown>>();
   const stopping = new Set<Promise<unknown>>();
@@ -252,23 +250,15 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
   const stoppingLimit = makeLimit();
   const drainingLimit = makeLimit();
 
-  const retire = async (failed: Generation<LayerError | MakeError>) => {
-    if (disposal === undefined) {
-      current = start();
-    }
-
-    const retirement = failed.runtime.dispose();
-    retiring.add(retirement);
-
-    try {
-      await retirement;
-    } finally {
-      retiring.delete(retirement);
-    }
+  const retire = async (
+    failed: Generation<LayerError | MakeError>["runtime"]
+  ) => {
+    current = undefined;
+    await track(retiring, failed.dispose());
   };
 
   const closeAll = async () => {
-    const isBuilt = current.isBuilt();
+    const isBuilt = current?.isBuilt() ?? false;
 
     if (isBuilt) {
       await Promise.all([
@@ -283,7 +273,18 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
       await drainingLimit.settledOrReached(draining);
     }
 
-    await Promise.all([current.runtime.dispose(), ...retiring]);
+    const releases = [...retiring];
+
+    if (current !== undefined) {
+      releases.push(current.runtime.dispose());
+    }
+
+    try {
+      await Promise.all(releases);
+    } catch (error) {
+      await Promise.allSettled(releases);
+      throw error;
+    }
   };
 
   const run = resolveRunner(undefined);
@@ -330,11 +331,15 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
   };
 
   const acquire = HoldingTree.pipe(
-    Effect.flatMap((tree) =>
-      (tree === closing.signal ? refusesHeld : disposal !== undefined)
-        ? Effect.die(setup.disposed())
-        : current.acquire
-    )
+    Effect.flatMap((tree) => {
+      if (tree === closing.signal ? refusesHeld : disposal !== undefined) {
+        return Effect.die(setup.disposed());
+      }
+
+      current ??= start();
+
+      return current.acquire;
+    })
   );
 
   return {

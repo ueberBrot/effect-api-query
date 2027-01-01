@@ -3,25 +3,14 @@ import { setImmediate } from "node:timers/promises";
 import { QueryClient } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-import * as HttpApi from "effect/http-api/HttpApi";
-import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
-import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
-import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 import { createTrace } from "vitest-spock";
 
-import { createHttpApiQueryUtils, getExecutionCause } from "#effect-api-query";
+import { getExecutionCause } from "#effect-api-query";
 
 import { captureFailure, gate } from "../fixtures/async";
-import { fetchLayer } from "../fixtures/in-process-server";
+import { makeStatusTree } from "../fixtures/layer-rebuild";
 import { checkTrace } from "../fixtures/spec-trace";
-
-const statusApi = HttpApi.make("status-api").add(
-  HttpApiGroup.make("status").add(
-    HttpApiEndpoint.get("read", "/status", { success: Schema.String })
-  )
-);
 
 describe("layer rebuild spec", () => {
   it("a failed build is replaced once and released before dispose ends, as the spec allows", async () => {
@@ -30,8 +19,6 @@ describe("layer rebuild spec", () => {
     const closing = gate();
     const trace = createTrace({ current: 0, disposed: false, closed: false });
     const thirdEnded = gate();
-    let resources = 0;
-    let clients = 0;
 
     const record = async (caller: string, run: () => Promise<string>) => {
       trace.step("call", [caller]);
@@ -60,43 +47,19 @@ describe("layer rebuild spec", () => {
       trace.step("release", [build], { [`builds[${build}]`]: "Closed" });
     };
 
-    const resource = Effect.acquireRelease(
-      Effect.sync(() => {
+    const http = makeStatusTree({
+      acquire: Effect.promise(async () => {
         acquiring.open();
-        resources += 1;
-
-        return resources - 1;
+        await acquired.promise;
       }),
-      (build) =>
-        Effect.promise(async () => {
-          await release(build);
-        })
-    ).pipe(
-      Effect.andThen(
-        Effect.promise(async () => {
-          await acquired.promise;
-        })
-      )
-    );
-
-    const http = createHttpApiQueryUtils(statusApi, {
-      baseUrl: "https://example.test",
-      layer: Layer.merge(
-        fetchLayer(async () => await Promise.resolve(Response.json("ok"))),
-        Layer.effectDiscard(resource)
-      ),
-      transformClient: (client) => {
-        const build = clients;
-        clients += 1;
-
+      release,
+      ready: (build) => {
         if (build === 0) {
           trace.step("fail_build", [build]);
           throw new Error("build failed");
         }
 
         trace.step("build", [build]);
-
-        return client;
       },
     });
 

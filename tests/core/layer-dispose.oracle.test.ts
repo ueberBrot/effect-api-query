@@ -357,6 +357,8 @@ const observeHold = Effect.fnUntraced(function* observeHold({
 oracleProperty({
   owns: [
     "src/core/client-source.ts#closeAll",
+    "src/core/client-source.ts#start",
+    "src/core/client-source.ts#isBuilt",
     "src/core/client-source.ts#mutation",
   ],
   law: {
