@@ -11,7 +11,7 @@ import * as Stream from "effect/Stream";
 import { createRpcQueryUtils } from "#effect-api-query";
 import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
-import { captureFailure, gate } from "./async";
+import { captureFailure, gate, recordUnhandledRejections } from "./async";
 import { makeRpcTestClient } from "./effect-rpc";
 import { makeQueryClient, prefixedHash } from "./query-cache";
 
@@ -191,7 +191,6 @@ export const observeAcquisition = ({ action, seeded }: Acquisition) =>
       const controller = new AbortController();
       const reason = new Error("request ended");
       let calls = 0;
-      let unhandled = 0;
       let shared: ReturnType<typeof startSharedFetch> | undefined;
       let unobserve: () => void = noop;
 
@@ -225,11 +224,7 @@ export const observeAcquisition = ({ action, seeded }: Acquisition) =>
         actions[action]();
       });
 
-      const onUnhandled = () => {
-        unhandled += 1;
-      };
-
-      process.on("unhandledRejection", onUnhandled);
+      const unhandled = recordUnhandledRejections();
 
       try {
         const snapshot = captureFailure(
@@ -260,13 +255,13 @@ export const observeAcquisition = ({ action, seeded }: Acquisition) =>
           calls,
           other,
           cancelled: shared?.cancelled() ?? false,
-          unhandled,
+          unhandled: unhandled.count(),
         };
       } finally {
         stop();
         unobserve();
         shared?.complete();
-        process.off("unhandledRejection", onUnhandled);
+        unhandled.stop();
       }
     })
   );
