@@ -252,6 +252,8 @@ Keep the default. Refetches of generated query, infinite, and metadata options, 
 
 If application code sets private state on a `Schema.Class` before caching it, implement Effect's `Equal` and `Hash` on the class and compare all fields there. The default comparison then uses it at every depth. For looser rules, such as maps whose order does not matter, set `structuralSharing` to a function `(previous, incoming) => value`. It replaces the default for the whole result. Keep compared data unchanged.
 
+If a `persister` writes the fetched object to the same key before returning it, supply it to the buffered query builder or `configureUtils`. Pass `getNextPageParam` to `infiniteOptions`. Adding either callback after building the options or through QueryClient defaults can make the manual write consume the sharing policy for the fetch.
+
 Metadata envelopes use the same comparison. Fetched envelopes and raw headers stay frozen. Initial, manual, hydrated, and selected values keep their usual ownership. Check references through an observer or `getQueryData`. See [share decoded values](https://ueberbrot.github.io/effect-api-query/guides/share-decoded-values/).
 
 ## Write one entity optimistically

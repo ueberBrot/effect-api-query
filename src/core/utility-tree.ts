@@ -489,7 +489,9 @@ const createStreamingBuilders = (
       (options, requestOptions) => {
         const prepared = prepareStream(
           description,
-          operation === "live" ? withDecodedSharing(options) : options,
+          operation === "live"
+            ? withDecodedSharing(options, operation)
+            : options,
           operation
         );
 

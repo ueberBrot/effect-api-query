@@ -281,6 +281,13 @@ skills:
         source: docs/adr/0069-declare-invalidation-on-mutations.md
         priority: MEDIUM
         status: active
+      - mistake: Add a persister after building options
+        mechanism: A manual write can take the fetch's sharing policy.
+        wrong_pattern: Add a same-key writer via spread or QueryClient defaults.
+        correct_pattern: Pass it to the query builder or configureUtils.
+        source: tests/core/sharing-lifetime.oracle.test.ts
+        priority: MEDIUM
+        status: active
       - mistake: Expect the default sharing to compare hidden state
         mechanism: The default comparison reads own properties, so private fields of a Schema.Class are invisible to it, and other custom classes are always replaced.
         wrong_pattern: Add private state to a Schema.Class and rely on the default to publish its changes.

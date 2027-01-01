@@ -23,6 +23,7 @@ import {
   TaggedList,
 } from "../fixtures/decoded-sharing";
 import { makeRpcTestClient } from "../fixtures/effect-rpc";
+import { makeQueryClient } from "../fixtures/query-cache";
 import { Reading, Report } from "../fixtures/sensor-report";
 import { ZonedDate } from "../fixtures/zoned-date";
 import { Weight } from "../types/docs-structural-sharing";
@@ -188,6 +189,32 @@ describe("sharing of decoded query data", () => {
       queryClient.getQueryCache().build(queryClient, live).setData(previous);
       queryClient.setQueryData(live.queryKey, report(1));
       expect(queryClient.getQueryData(live.queryKey)).toBe(previous);
+    })
+  );
+
+  it.effect("shares a live snapshot while its persister is still running", () =>
+    Effect.gen(function* shareLiveSnapshot() {
+      const rpc = yield* makeReports(() => report(1));
+      const replacement = report(2);
+
+      const client = yield* makeQueryClient({
+        defaultOptions: { queries: { structuralSharing: () => replacement } },
+      });
+
+      let published: unknown;
+
+      const options = rpc.watch.liveOptions({
+        persister: async (run, context) => {
+          const fetched = await run(context);
+          published = client.getQueryData(context.queryKey);
+
+          return fetched;
+        },
+      });
+
+      yield* Effect.promise(async () => await client.query(options));
+      expect(published).toBe(replacement);
+      expect(client.getQueryData(options.queryKey)).toBe(replacement);
     })
   );
 

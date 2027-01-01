@@ -11,7 +11,7 @@ import * as Schema from "effect/Schema";
 import type { RuntimeOptions } from "./configure";
 import { isDenseArray, shareContainer } from "./container-sharing";
 import type { Container, PlainObject, ShareNode } from "./container-sharing";
-import { takeFetchedPolicy } from "./fetched-policy";
+import { protectWrites, takeFetchedPolicy } from "./fetched-policy";
 
 const maxDepth = 500;
 
@@ -284,8 +284,10 @@ const shareFetchedData = (options: RuntimeOptions): ShareNode => {
 };
 
 export const withDecodedSharing = (
-  options: RuntimeOptions
+  options: RuntimeOptions,
+  view: "buffered" | "live" = "buffered"
 ): RuntimeOptions => ({
   ...options,
+  ...(view === "buffered" && protectWrites(options)),
   structuralSharing: shareFetchedData(options),
 });
