@@ -57,6 +57,14 @@ export const dieDefect = (error: unknown) => {
   return reason?._tag === "Die" ? reason.defect : undefined;
 };
 
+export const invalidTimeouts = [
+  { name: "negative", value: -1 },
+  { name: "negative-infinity", value: Number.NEGATIVE_INFINITY },
+  { name: "nan", value: Number.NaN },
+  { name: "overflow", value: 2_147_483_648 },
+  { name: "string", value: "10" },
+];
+
 export const gate = () => {
   let open!: () => void;
 

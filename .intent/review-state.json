@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "9f395bf59ad257b73045a48def540a11d6f739536dd662fa5d0974b916e374ff",
+      "fingerprint": "12b2bf714471a4dda72b4bf4954a8d32eb6b127d6c7b14158b82a0559bb87218",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -333,7 +333,7 @@
         "src/core/schema-key.ts": "ea1b50561658c8f347081df4082884818db8fda4d6a44a198cae890698d2df9f",
         "src/core/stream-publication.ts": "477cf7ff14ac6da402c59d76e1edaa53e5e6839675c5e93018e48d90d5f637fd",
         "src/core/stream-recovery.ts": "c422a10de6d9cffdeb6d75bb39f1d820683c5f0eef89194272631ce2cff1b93b",
-        "src/core/stream-snapshot.ts": "0bb31dba7261a523bf863a83fb0f901de639b4fab18888fe74c10b4545dc4db7",
+        "src/core/stream-snapshot.ts": "a46969c3dab7586c653cbc6b10bd5cbd26a4fd037fc6061f82450abaef442512",
         "src/core/streamed-query.ts": "89aa7b4cc32fd8ba9fa2768e644b38016c3e7e49ab0b2db28cccf4dc32f9d40d",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "4d821a27c4d1758738ff0c886cc114391ec09c5c8dada0f047a73dba6c085e55",
@@ -377,7 +377,7 @@
         "tests/core/hydration.test.ts": "da028f407aaace28e2e1997229adfa60f29edb5621b866b9a91812060506bd3e",
         "tests/core/interceptor.test.ts": "3dca32a642be9447032326ac1e6483768275cde0daa71ffc327ec1ddff907717",
         "tests/core/layer-dispose-drain.test.ts": "fbe6ef25da964928756624b0355a270be3edcacee09938f1e3734fa06e6da408",
-        "tests/core/layer-dispose.oracle.test.ts": "5a98e256fc309a3a651fb0baebe5ad26b7e7dd6f6d978c896ce56fce873877f0",
+        "tests/core/layer-dispose.oracle.test.ts": "b6cc215dc5890b6bda2c0bb0120c0d7af0336ccdb3175ff5de7ad8c8abf12bcd",
         "tests/core/layer-rebuild-conformance.test.ts": "9a530025bfa5cbbbb49fddaf3eeceec44fa63b3504f0bd1b965f7eee31256c7c",
         "tests/core/layer-rebuild.oracle.test.ts": "274a09cc5002acd318f690fc989c8fcee7791f930d0c06fad2e35bb66d39179c",
         "tests/core/layer-setup.test.ts": "479af81885d28e74844d219abceccf83fc1554e3c58c173cc1715ecdec770702",
@@ -415,12 +415,13 @@
         "tests/core/stream-recovery.test.ts": "c4c0cefcb06a127da16c4fcd89cca47783829ebaa33026416b9749e2ea5a19f9",
         "tests/core/stream-refetch-conformance.test.ts": "1777b538c635416a2a3fcfadb2df0be67c4953f271afa3da8972703e938427bb",
         "tests/core/stream-snapshot-conformance.test.ts": "c16693d5e6981735e04d9c47cc73cf4579d2e5ee8562e076c60ad39a29a832da",
+        "tests/core/stream-snapshot-entry.oracle.test.ts": "8857ceaafbe5622ef4ff7dbc5bd909ab86e0f5469ffde0aa0cf04cdaf2a93b13",
         "tests/core/stream-snapshot.oracle.test.ts": "ff4dc983fc625f5c87c96ffb49c84b83a5861667d1cad2168c8b46e77d5bcaee",
-        "tests/core/stream-snapshot.test.ts": "e1270b77e08e48fb232e321730c56420b1e15a804c1afde407c27e38593f5b84",
+        "tests/core/stream-snapshot.test.ts": "f795649a433dbcd192763aa31ea3c8736dd2fb3cd67f412155fc9c077064d6c6",
         "tests/core/stream-window.oracle.test.ts": "5f18ca63fc4c57a492386aba3fbb9a0883f225f546bb12e674a2e32c32dfb80b",
         "tests/core/streamed-query-stale-time.test.ts": "e634299c1909035456528c76d9f9efa2f437076b175c87903e0ca29b900d4fea",
         "tests/core/to-stream.test.ts": "b78c81aacd4e5a205be48568f68a9ab23ff303e25ae6086e49ac4859b937e83b",
-        "tests/fixtures/async.ts": "b4162139c9e0c7b6623f311dc2b15161316f131d944663baf8ff0ef1adf1b0aa",
+        "tests/fixtures/async.ts": "596666af7a3efa926d60515d3827d3b293e2d59b540113143d453419e9703521",
         "tests/fixtures/decoded-sharing.ts": "96fae07241448a0b4c979f6ce0efb28e00911773540c942b0e5bd79033b9e364",
         "tests/fixtures/docs-websocket-use.ts": "1c0778c113eeaf4a451c14814533f4e00077287ba76befb535ccd05b39b0fc2c",
         "tests/fixtures/effect-rpc.ts": "bb439ade18a7ba2dc8db17482da2fe61fd17982d2f06454b7609a0edd74512ab",
@@ -455,7 +456,7 @@
         "tests/fixtures/stream-publications.ts": "8a5f5ee7e94b9a4078abf8db95fa0b3c13f06077e91adfedc5392eb9f6751935",
         "tests/fixtures/stream-refetch.ts": "fb5d52e0908a87caf5729cf38ffb46620fab8256390f1216be197fe380201551",
         "tests/fixtures/stream-run.ts": "e2b514107cbcb93aefe4cd66213040a18b06194ee3fda730a93caaf9d0eca0a0",
-        "tests/fixtures/stream-snapshot.ts": "fe7ea59b680b56f6a89f5cdf92e1479eb89cc6275dc1fdad3c2e2f1e1f2eb4d4",
+        "tests/fixtures/stream-snapshot.ts": "5198da6f1bbdd3a47e09c7a144ff023b26873273fb45c7036f5970c1498b60c8",
         "tests/fixtures/stream-window.ts": "e882a099db874550cb38f1de7f251e126b466a736b44cdc1605003a815e21f68",
         "tests/fixtures/user-events.ts": "d7a9089e4e2bca805dad96194c984508c8ac071b6e2132dcf396788d7f34a4e8",
         "tests/fixtures/websocket-server.ts": "fd9ec5e1bfd90be4ea89017cf5e334c0f97373cfc6c7e94cfbfad64cbdd79235",
@@ -608,15 +609,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "a218dfd8d41a07e34f34a75cf33c837ea831decc",
+      "head": "39fee4f30d3e436c9170968e62608053b7236af3",
       "outcome": "no-change",
-      "reason": "The hydration and SSR reference and planning records already specify native selection of the captured value without changing cached data. The fix preserves a thrown error and handles NaN once per captured publication. Eight failures now pass across 36 histories, along with the seed 71 property, 64 conformance tests and all 22 quality steps.",
+      "reason": "The hydration and SSR guide and planning records already describe the idle exact-key requirement and native cached reads. Reusing the same fresh options and query lookup preserves those semantics. Verified all 70 mutations in the admission and selection code, all 64 conformance tests and the full 22-step quality gate.",
       "evidence": [
-        "Changed: src/core/stream-snapshot.ts, tests/core/stream-snapshot.oracle.test.ts, tests/core/stream-snapshot.test.ts, tests/fixtures/stream-snapshot.ts at a218dfd8d41a07e34f34a75cf33c837ea831decc"
+        "Changed: src/core/stream-snapshot.ts, tests/core/layer-dispose.oracle.test.ts, tests/core/stream-snapshot-entry.oracle.test.ts, tests/core/stream-snapshot.test.ts, tests/fixtures/async.ts, tests/fixtures/stream-snapshot.ts at 39fee4f30d3e436c9170968e62608053b7236af3"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "1e4119072d008baa921fe47c0318c0d1ab9c9670180ba067c0181c98483a6a41",
+      "fingerprint": "8d78c38d1ce41af2d536077e38e3e118a54c46a99d671629db462d986d7f6a43",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -949,7 +950,7 @@
         "src/core/schema-key.ts": "ea1b50561658c8f347081df4082884818db8fda4d6a44a198cae890698d2df9f",
         "src/core/stream-publication.ts": "477cf7ff14ac6da402c59d76e1edaa53e5e6839675c5e93018e48d90d5f637fd",
         "src/core/stream-recovery.ts": "c422a10de6d9cffdeb6d75bb39f1d820683c5f0eef89194272631ce2cff1b93b",
-        "src/core/stream-snapshot.ts": "0bb31dba7261a523bf863a83fb0f901de639b4fab18888fe74c10b4545dc4db7",
+        "src/core/stream-snapshot.ts": "a46969c3dab7586c653cbc6b10bd5cbd26a4fd037fc6061f82450abaef442512",
         "src/core/streamed-query.ts": "89aa7b4cc32fd8ba9fa2768e644b38016c3e7e49ab0b2db28cccf4dc32f9d40d",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "4d821a27c4d1758738ff0c886cc114391ec09c5c8dada0f047a73dba6c085e55",
@@ -993,7 +994,7 @@
         "tests/core/hydration.test.ts": "da028f407aaace28e2e1997229adfa60f29edb5621b866b9a91812060506bd3e",
         "tests/core/interceptor.test.ts": "3dca32a642be9447032326ac1e6483768275cde0daa71ffc327ec1ddff907717",
         "tests/core/layer-dispose-drain.test.ts": "fbe6ef25da964928756624b0355a270be3edcacee09938f1e3734fa06e6da408",
-        "tests/core/layer-dispose.oracle.test.ts": "5a98e256fc309a3a651fb0baebe5ad26b7e7dd6f6d978c896ce56fce873877f0",
+        "tests/core/layer-dispose.oracle.test.ts": "b6cc215dc5890b6bda2c0bb0120c0d7af0336ccdb3175ff5de7ad8c8abf12bcd",
         "tests/core/layer-rebuild-conformance.test.ts": "9a530025bfa5cbbbb49fddaf3eeceec44fa63b3504f0bd1b965f7eee31256c7c",
         "tests/core/layer-rebuild.oracle.test.ts": "274a09cc5002acd318f690fc989c8fcee7791f930d0c06fad2e35bb66d39179c",
         "tests/core/layer-setup.test.ts": "479af81885d28e74844d219abceccf83fc1554e3c58c173cc1715ecdec770702",
@@ -1031,12 +1032,13 @@
         "tests/core/stream-recovery.test.ts": "c4c0cefcb06a127da16c4fcd89cca47783829ebaa33026416b9749e2ea5a19f9",
         "tests/core/stream-refetch-conformance.test.ts": "1777b538c635416a2a3fcfadb2df0be67c4953f271afa3da8972703e938427bb",
         "tests/core/stream-snapshot-conformance.test.ts": "c16693d5e6981735e04d9c47cc73cf4579d2e5ee8562e076c60ad39a29a832da",
+        "tests/core/stream-snapshot-entry.oracle.test.ts": "8857ceaafbe5622ef4ff7dbc5bd909ab86e0f5469ffde0aa0cf04cdaf2a93b13",
         "tests/core/stream-snapshot.oracle.test.ts": "ff4dc983fc625f5c87c96ffb49c84b83a5861667d1cad2168c8b46e77d5bcaee",
-        "tests/core/stream-snapshot.test.ts": "e1270b77e08e48fb232e321730c56420b1e15a804c1afde407c27e38593f5b84",
+        "tests/core/stream-snapshot.test.ts": "f795649a433dbcd192763aa31ea3c8736dd2fb3cd67f412155fc9c077064d6c6",
         "tests/core/stream-window.oracle.test.ts": "5f18ca63fc4c57a492386aba3fbb9a0883f225f546bb12e674a2e32c32dfb80b",
         "tests/core/streamed-query-stale-time.test.ts": "e634299c1909035456528c76d9f9efa2f437076b175c87903e0ca29b900d4fea",
         "tests/core/to-stream.test.ts": "b78c81aacd4e5a205be48568f68a9ab23ff303e25ae6086e49ac4859b937e83b",
-        "tests/fixtures/async.ts": "b4162139c9e0c7b6623f311dc2b15161316f131d944663baf8ff0ef1adf1b0aa",
+        "tests/fixtures/async.ts": "596666af7a3efa926d60515d3827d3b293e2d59b540113143d453419e9703521",
         "tests/fixtures/decoded-sharing.ts": "96fae07241448a0b4c979f6ce0efb28e00911773540c942b0e5bd79033b9e364",
         "tests/fixtures/docs-websocket-use.ts": "1c0778c113eeaf4a451c14814533f4e00077287ba76befb535ccd05b39b0fc2c",
         "tests/fixtures/effect-rpc.ts": "bb439ade18a7ba2dc8db17482da2fe61fd17982d2f06454b7609a0edd74512ab",
@@ -1071,7 +1073,7 @@
         "tests/fixtures/stream-publications.ts": "8a5f5ee7e94b9a4078abf8db95fa0b3c13f06077e91adfedc5392eb9f6751935",
         "tests/fixtures/stream-refetch.ts": "fb5d52e0908a87caf5729cf38ffb46620fab8256390f1216be197fe380201551",
         "tests/fixtures/stream-run.ts": "e2b514107cbcb93aefe4cd66213040a18b06194ee3fda730a93caaf9d0eca0a0",
-        "tests/fixtures/stream-snapshot.ts": "fe7ea59b680b56f6a89f5cdf92e1479eb89cc6275dc1fdad3c2e2f1e1f2eb4d4",
+        "tests/fixtures/stream-snapshot.ts": "5198da6f1bbdd3a47e09c7a144ff023b26873273fb45c7036f5970c1498b60c8",
         "tests/fixtures/stream-window.ts": "e882a099db874550cb38f1de7f251e126b466a736b44cdc1605003a815e21f68",
         "tests/fixtures/user-events.ts": "d7a9089e4e2bca805dad96194c984508c8ac071b6e2132dcf396788d7f34a4e8",
         "tests/fixtures/websocket-server.ts": "fd9ec5e1bfd90be4ea89017cf5e334c0f97373cfc6c7e94cfbfad64cbdd79235",
@@ -1224,11 +1226,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "a218dfd8d41a07e34f34a75cf33c837ea831decc",
+      "head": "39fee4f30d3e436c9170968e62608053b7236af3",
       "outcome": "no-change",
-      "reason": "The hydration and SSR reference and planning records already specify native selection of the captured value without changing cached data. The fix preserves a thrown error and handles NaN once per captured publication. Eight failures now pass across 36 histories, along with the seed 71 property, 64 conformance tests and all 22 quality steps.",
+      "reason": "The hydration and SSR guide and planning records already describe the idle exact-key requirement and native cached reads. Reusing the same fresh options and query lookup preserves those semantics. Verified all 70 mutations in the admission and selection code, all 64 conformance tests and the full 22-step quality gate.",
       "evidence": [
-        "Changed: src/core/stream-snapshot.ts, tests/core/stream-snapshot.oracle.test.ts, tests/core/stream-snapshot.test.ts, tests/fixtures/stream-snapshot.ts at a218dfd8d41a07e34f34a75cf33c837ea831decc"
+        "Changed: src/core/stream-snapshot.ts, tests/core/layer-dispose.oracle.test.ts, tests/core/stream-snapshot-entry.oracle.test.ts, tests/core/stream-snapshot.test.ts, tests/fixtures/async.ts, tests/fixtures/stream-snapshot.ts at 39fee4f30d3e436c9170968e62608053b7236af3"
       ]
     },
     "source:vite.config.ts": {

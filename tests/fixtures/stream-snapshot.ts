@@ -1,3 +1,7 @@
+import { setImmediate } from "node:timers/promises";
+
+import { noop, QueryClient, QueryObserver } from "@tanstack/query-core";
+import type { QueryKey } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -7,9 +11,26 @@ import * as Stream from "effect/Stream";
 import { createRpcQueryUtils } from "#effect-api-query";
 import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
-import { captureFailure } from "./async";
+import { captureFailure, gate } from "./async";
 import { makeRpcTestClient } from "./effect-rpc";
-import { makeQueryClient } from "./query-cache";
+import { makeQueryClient, prefixedHash } from "./query-cache";
+
+export const makePreviouslyHashedClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+        queryKeyHashFn: prefixedHash("old"),
+      },
+    },
+  });
+
+export const changeHashing = (queryClient: QueryClient, prefix: QueryKey) => {
+  queryClient.setQueryDefaults(prefix, {
+    retry: false,
+    queryKeyHashFn: prefixedHash("new"),
+  });
+};
 
 const Reading = Schema.Union([
   Schema.Finite,
@@ -121,3 +142,131 @@ export const observeSelection = ({
       executions,
     };
   });
+
+export const startSharedFetch = (client: QueryClient, queryKey: QueryKey) => {
+  const finish = gate();
+  let signal: AbortSignal | undefined;
+
+  const running = captureFailure(
+    client.query({
+      queryKey,
+      queryFn: async (ctx) => {
+        ({ signal } = ctx);
+        await finish.promise;
+
+        return 5;
+      },
+    })
+  );
+
+  return {
+    running,
+    complete: finish.open,
+    cancelled: () => signal?.aborted === true,
+  };
+};
+
+export const observeIdleEntry = (client: QueryClient, queryKey: QueryKey) =>
+  new QueryObserver(client, { queryKey, enabled: false }).subscribe(noop);
+
+export const acquisitionFailure = (error: Error) => {
+  if (error.message.includes("idle query without observers")) {
+    return "busy";
+  }
+
+  return error.message.includes("a query that stays cached")
+    ? "removed"
+    : error.message;
+};
+
+export interface Acquisition {
+  readonly action: "abort" | "observe" | "fetch" | "remove";
+  readonly seeded: boolean;
+}
+
+export const observeAcquisition = ({ action, seeded }: Acquisition) =>
+  Effect.flatMap(makeQueryClient(), (client) =>
+    Effect.promise(async () => {
+      const queryKey = ["snapshot-acquisition"];
+      const controller = new AbortController();
+      const reason = new Error("request ended");
+      let calls = 0;
+      let unhandled = 0;
+      let shared: ReturnType<typeof startSharedFetch> | undefined;
+      let unobserve: () => void = noop;
+
+      if (seeded) {
+        client.setQueryData(queryKey, 9);
+      }
+
+      const stop = client.getQueryCache().subscribe((event) => {
+        const invalidating =
+          event.type === "updated" && event.action.type === "invalidate";
+
+        if (event.type !== "added" && !invalidating) {
+          return;
+        }
+
+        const actions = {
+          abort: () => {
+            controller.abort(reason);
+          },
+          fetch: () => {
+            shared = startSharedFetch(client, queryKey);
+          },
+          observe: () => {
+            unobserve = observeIdleEntry(client, queryKey);
+          },
+          remove: () => {
+            client.removeQueries({ queryKey });
+          },
+        };
+
+        actions[action]();
+      });
+
+      const onUnhandled = () => {
+        unhandled += 1;
+      };
+
+      process.on("unhandledRejection", onUnhandled);
+
+      try {
+        const snapshot = captureFailure(
+          fetchStreamSnapshot(
+            client,
+            {
+              queryKey,
+              queryFn: () => {
+                calls += 1;
+
+                return 1;
+              },
+            },
+            { signal: controller.signal }
+          )
+        );
+
+        await setImmediate();
+        shared?.complete();
+        const value = await snapshot;
+        const other = await shared?.running;
+
+        const rejection =
+          value instanceof Error ? acquisitionFailure(value) : "started";
+
+        return {
+          result: value === reason ? "abort" : rejection,
+          calls,
+          other,
+          cancelled: shared?.cancelled() ?? false,
+          unhandled,
+        };
+      } finally {
+        stop();
+        unobserve();
+        shared?.complete();
+        process.off("unhandledRejection", onUnhandled);
+      }
+    })
+  );

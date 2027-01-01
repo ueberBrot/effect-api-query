@@ -8,7 +8,12 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { configureUtils } from "#effect-api-query";
 
-import { captureFailure, pauseInterceptor, gate } from "../fixtures/async";
+import {
+  captureFailure,
+  pauseInterceptor,
+  gate,
+  invalidTimeouts,
+} from "../fixtures/async";
 import {
   corruptObservation,
   effectChecks,
@@ -187,15 +192,7 @@ const makeReadyReports = (building = false) => {
 
 const bounds = "dispose-input";
 
-const invalid = [
-  { name: "negative", value: -1 },
-  { name: "negative-infinity", value: Number.NEGATIVE_INFINITY },
-  { name: "nan", value: Number.NaN },
-  { name: "overflow", value: 2_147_483_648 },
-  { name: "string", value: "10" },
-];
-
-const inspectLimit = ({ value }: (typeof invalid)[number]) =>
+const inspectLimit = ({ value }: (typeof invalidTimeouts)[number]) =>
   Effect.promise(async () => {
     const { http, events } = makeReadyReports();
     const options = { timeoutMs: 1 };
@@ -220,7 +217,10 @@ oracleProperty({
     limits:
       "Reject non-numeric, negative, unrepresentable and oversized delays on an unused HTTP tree.",
   },
-  histories: { enumerated: invalid, states: invalid.map((h) => h.name) },
+  histories: {
+    enumerated: invalidTimeouts,
+    states: invalidTimeouts.map((h) => h.name),
+  },
   label: ({ name }) => name,
   reached: ({ name }) => [name],
   ...effectChecks(
