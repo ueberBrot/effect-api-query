@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "807c100e5983541f68b170bf29762b5afe5818fd70d6365829a74f1a0289201c",
+      "fingerprint": "5d5b6f0cfc8a30529ba89853b404c72170bd9bfff15ce4f1e8023798fdeafb6b",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -363,7 +363,7 @@
         "src/rpc/operation.ts": "db666abc9909a99853b75bd801b7defb341ebe7a3306b8bc87ea89cbd6f541ad",
         "src/rpc/types.ts": "dd2b972cab3c9eb29b4d3229d12f828cb92a96aa8c4a22dcde08ddb87901d119",
         "tests/core/array-sharing.oracle.test.ts": "682a2a6a0e7e1b54140cdaf60085ca26a5ebe740765b7c62c6fba87c5189d082",
-        "tests/core/cache-filter.oracle.test.ts": "0ef4cb3b2c6298caf704dfb5159a2e22ca14b11b4917cdbdc21fc756a45bd9d6",
+        "tests/core/cache-filter.oracle.test.ts": "5dbdd9b35829fb8ec9b3245b74d29bcf1d7c10d66107345332769e6634ca9dd1",
         "tests/core/cache-recipes.test.ts": "9e49f6aec028038d4ce73f655d6be73dba1666f957dd892da0df3b0d7f0b1b2b",
         "tests/core/configure-utils-composition.test.ts": "64f9ca0706690337c503e3fd1c9f727b3d5f00d28776a2929ff1abac5a6d1b94",
         "tests/core/configure-utils.test.ts": "9ddcdfe2b2ecbbea52e5b4c94829b8d0f4a12d883ff739d91a29d42c0f081e1c",
@@ -396,7 +396,8 @@
         "tests/core/sharing-policy.oracle.test.ts": "4c67581040a29c7076e5be1f700cb3bfb3ca8a3b0fa837707f79ed5b08734ea1",
         "tests/core/spec-conformance.test.ts": "f2bec102e1104b6bcd29b3c2ebda2b559d7bcdb884c08757daa0f31068c21a7f",
         "tests/core/stream-history.test.ts": "92686c57d9cbef8cf4dd412e62c4777ab77edbd2176823fe19006d815c37a09a",
-        "tests/core/stream-policies.test.ts": "6991f53af7ab58037cf312411e7541ea6ec328e445dc68467bd4e278f5019310",
+        "tests/core/stream-policies.test.ts": "a2d85d8b73c186b12beaad0dbf4c447945c4fe58207df996fbc361fc7d6f8fba",
+        "tests/core/stream-policy.oracle.test.ts": "bfa87c9e440802a68864387c1630e728d2f49c7b5eec80bfc402a49aed7d3730",
         "tests/core/stream-publication-deadline.test.ts": "5eccdc05e6f277089c96417bdb979827e6aeb28c8043547bec605061a186c3ec",
         "tests/core/stream-publication-live-coalescing.test.ts": "7b3333ab87f996093f1b8945805aa397e836c20542cebb984830fd35f1db8537",
         "tests/core/stream-publication-scope.test.ts": "7e056fe91052d380258c3664cc13a90eb507160c3b6179fd06eb120cbb9b0258",
@@ -412,6 +413,7 @@
         "tests/fixtures/docs-websocket-use.ts": "1c0778c113eeaf4a451c14814533f4e00077287ba76befb535ccd05b39b0fc2c",
         "tests/fixtures/effect-rpc.ts": "cbf586259ec4b0f7fe66800f780b020735605012a982d39ef24e8c80d3dac7e9",
         "tests/fixtures/fake-clients.ts": "2df8a29d065a471983a1682d95c0f3d3d7660adb74929d29522201a41e057dd1",
+        "tests/fixtures/filter-oracle.ts": "1bf33286cc2e1052bbbc3311cc6411a95110d3f44e0c8564f329f6aa52fbf911",
         "tests/fixtures/git-environment.ts": "7c46e0aeb0f95e3a4442bf48d24fb4c84266a22c093f1772b5733ee520d95dd0",
         "tests/fixtures/http-authorization.ts": "5a405972b231be8fcff4f0b1270b9d5151990fd754bcba4ae3aa798ddc389b86",
         "tests/fixtures/http-client.ts": "d0b42a04470e1211a2c233d002c8fef0da26cbb69db4cba8f8e8d53216b41941",
@@ -429,6 +431,7 @@
         "tests/fixtures/socket-client.ts": "ae7c13d4ffee613df2b9736a509f76c4b66a3c18093e3a22d41dbbb660a14cd4",
         "tests/fixtures/spec-trace.ts": "e18ebd96f47f4e0be058ad1e8f7a89cd5590e9f95d7cf77adaa05808220dbae5",
         "tests/fixtures/stream-finalizers.ts": "02bca6123b7945a22a475c4df5fc8a7a00d027162781aa69b8123373fa71cf77",
+        "tests/fixtures/stream-policies.ts": "3efca1b589c9937c92a8de656e13060776c83344d8cd59e6be99964c7ec1b58a",
         "tests/fixtures/stream-publications.ts": "e451e4f02577549145b13b9ede130b41d176e507600a875a01873c101b27eaa6",
         "tests/fixtures/tagged-list.ts": "52d75560d2a7caf173cf815207f241f61de637e74a4cb59b5ac8b6f5d0516a84",
         "tests/fixtures/user-events.ts": "d7a9089e4e2bca805dad96194c984508c8ac071b6e2132dcf396788d7f34a4e8",
@@ -582,15 +585,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "b2f807be47ad72e3cd37e0c1398df4d3665121c3",
+      "head": "6e0cc7ff7fffa13cb336ab4a4a9bf93bcc212408",
       "outcome": "no-change",
-      "reason": "The RPC oracle and existing filter tests now share the ID encoder and colliding QueryClient fixtures. Complete input, projection and namespace semantics are unchanged by the fixture extraction. The skill, cache workflows, domain map, skill spec and skill tree remain accurate. All 1420 tests and all 22 quality tasks passed.",
+      "reason": "The new RPC stream oracle verifies ADR 0054 on configured defaults, omitted policy, exact queries, skipped and inputless entries. Shared fixtures keep the existing cache workflow unchanged. The domain map, skill spec and skill tree already cover policy selection. All 51 new checks and all 22 quality tasks passed.",
       "evidence": [
-        "Changed: tests/core/cache-filter.oracle.test.ts, tests/core/query-filter.test.ts, tests/fixtures/query-cache.ts, tests/fixtures/query-filter.ts at b2f807be47ad72e3cd37e0c1398df4d3665121c3"
+        "Changed: tests/core/cache-filter.oracle.test.ts, tests/core/stream-policies.test.ts, tests/core/stream-policy.oracle.test.ts, tests/fixtures/filter-oracle.ts, tests/fixtures/stream-policies.ts at 6e0cc7ff7fffa13cb336ab4a4a9bf93bcc212408"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "89494d4d356d45bec4d1defa4372af795df35afd961b3d1e0ca51ed6172aaf8d",
+      "fingerprint": "c20b399a62cd90911023e082ad21ab997c41ad2f209fde362041771d17e7d785",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -953,7 +956,7 @@
         "src/rpc/operation.ts": "db666abc9909a99853b75bd801b7defb341ebe7a3306b8bc87ea89cbd6f541ad",
         "src/rpc/types.ts": "dd2b972cab3c9eb29b4d3229d12f828cb92a96aa8c4a22dcde08ddb87901d119",
         "tests/core/array-sharing.oracle.test.ts": "682a2a6a0e7e1b54140cdaf60085ca26a5ebe740765b7c62c6fba87c5189d082",
-        "tests/core/cache-filter.oracle.test.ts": "0ef4cb3b2c6298caf704dfb5159a2e22ca14b11b4917cdbdc21fc756a45bd9d6",
+        "tests/core/cache-filter.oracle.test.ts": "5dbdd9b35829fb8ec9b3245b74d29bcf1d7c10d66107345332769e6634ca9dd1",
         "tests/core/cache-recipes.test.ts": "9e49f6aec028038d4ce73f655d6be73dba1666f957dd892da0df3b0d7f0b1b2b",
         "tests/core/configure-utils-composition.test.ts": "64f9ca0706690337c503e3fd1c9f727b3d5f00d28776a2929ff1abac5a6d1b94",
         "tests/core/configure-utils.test.ts": "9ddcdfe2b2ecbbea52e5b4c94829b8d0f4a12d883ff739d91a29d42c0f081e1c",
@@ -986,7 +989,8 @@
         "tests/core/sharing-policy.oracle.test.ts": "4c67581040a29c7076e5be1f700cb3bfb3ca8a3b0fa837707f79ed5b08734ea1",
         "tests/core/spec-conformance.test.ts": "f2bec102e1104b6bcd29b3c2ebda2b559d7bcdb884c08757daa0f31068c21a7f",
         "tests/core/stream-history.test.ts": "92686c57d9cbef8cf4dd412e62c4777ab77edbd2176823fe19006d815c37a09a",
-        "tests/core/stream-policies.test.ts": "6991f53af7ab58037cf312411e7541ea6ec328e445dc68467bd4e278f5019310",
+        "tests/core/stream-policies.test.ts": "a2d85d8b73c186b12beaad0dbf4c447945c4fe58207df996fbc361fc7d6f8fba",
+        "tests/core/stream-policy.oracle.test.ts": "bfa87c9e440802a68864387c1630e728d2f49c7b5eec80bfc402a49aed7d3730",
         "tests/core/stream-publication-deadline.test.ts": "5eccdc05e6f277089c96417bdb979827e6aeb28c8043547bec605061a186c3ec",
         "tests/core/stream-publication-live-coalescing.test.ts": "7b3333ab87f996093f1b8945805aa397e836c20542cebb984830fd35f1db8537",
         "tests/core/stream-publication-scope.test.ts": "7e056fe91052d380258c3664cc13a90eb507160c3b6179fd06eb120cbb9b0258",
@@ -1002,6 +1006,7 @@
         "tests/fixtures/docs-websocket-use.ts": "1c0778c113eeaf4a451c14814533f4e00077287ba76befb535ccd05b39b0fc2c",
         "tests/fixtures/effect-rpc.ts": "cbf586259ec4b0f7fe66800f780b020735605012a982d39ef24e8c80d3dac7e9",
         "tests/fixtures/fake-clients.ts": "2df8a29d065a471983a1682d95c0f3d3d7660adb74929d29522201a41e057dd1",
+        "tests/fixtures/filter-oracle.ts": "1bf33286cc2e1052bbbc3311cc6411a95110d3f44e0c8564f329f6aa52fbf911",
         "tests/fixtures/git-environment.ts": "7c46e0aeb0f95e3a4442bf48d24fb4c84266a22c093f1772b5733ee520d95dd0",
         "tests/fixtures/http-authorization.ts": "5a405972b231be8fcff4f0b1270b9d5151990fd754bcba4ae3aa798ddc389b86",
         "tests/fixtures/http-client.ts": "d0b42a04470e1211a2c233d002c8fef0da26cbb69db4cba8f8e8d53216b41941",
@@ -1019,6 +1024,7 @@
         "tests/fixtures/socket-client.ts": "ae7c13d4ffee613df2b9736a509f76c4b66a3c18093e3a22d41dbbb660a14cd4",
         "tests/fixtures/spec-trace.ts": "e18ebd96f47f4e0be058ad1e8f7a89cd5590e9f95d7cf77adaa05808220dbae5",
         "tests/fixtures/stream-finalizers.ts": "02bca6123b7945a22a475c4df5fc8a7a00d027162781aa69b8123373fa71cf77",
+        "tests/fixtures/stream-policies.ts": "3efca1b589c9937c92a8de656e13060776c83344d8cd59e6be99964c7ec1b58a",
         "tests/fixtures/stream-publications.ts": "e451e4f02577549145b13b9ede130b41d176e507600a875a01873c101b27eaa6",
         "tests/fixtures/tagged-list.ts": "52d75560d2a7caf173cf815207f241f61de637e74a4cb59b5ac8b6f5d0516a84",
         "tests/fixtures/user-events.ts": "d7a9089e4e2bca805dad96194c984508c8ac071b6e2132dcf396788d7f34a4e8",
@@ -1172,11 +1178,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "b2f807be47ad72e3cd37e0c1398df4d3665121c3",
+      "head": "6e0cc7ff7fffa13cb336ab4a4a9bf93bcc212408",
       "outcome": "no-change",
-      "reason": "The RPC oracle and existing filter tests now share the ID encoder and colliding QueryClient fixtures. Complete input, projection and namespace semantics are unchanged by the fixture extraction. The skill, cache workflows, domain map, skill spec and skill tree remain accurate. All 1420 tests and all 22 quality tasks passed.",
+      "reason": "The new RPC stream oracle verifies ADR 0054 on configured defaults, omitted policy, exact queries, skipped and inputless entries. Shared fixtures keep the existing cache workflow unchanged. The domain map, skill spec and skill tree already cover policy selection. All 51 new checks and all 22 quality tasks passed.",
       "evidence": [
-        "Changed: tests/core/cache-filter.oracle.test.ts, tests/core/query-filter.test.ts, tests/fixtures/query-cache.ts, tests/fixtures/query-filter.ts at b2f807be47ad72e3cd37e0c1398df4d3665121c3"
+        "Changed: tests/core/cache-filter.oracle.test.ts, tests/core/stream-policies.test.ts, tests/core/stream-policy.oracle.test.ts, tests/fixtures/filter-oracle.ts, tests/fixtures/stream-policies.ts at 6e0cc7ff7fffa13cb336ab4a4a9bf93bcc212408"
       ]
     },
     "source:vite.config.ts": {
