@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema";
 
 import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
 
-import { makeUnusedRpcClient } from "./effect-rpc";
+import { makeUnusedRpcClient, watchGroup } from "./effect-rpc";
 
 export const Input = Schema.Struct({
   channel: Schema.Literals(["news", "audit"]),
@@ -21,6 +21,11 @@ const group = RpcGroup.make(
 
 export const rpc = createRpcQueryUtils(group, {
   client: makeUnusedRpcClient(group),
+});
+
+export const inputlessStreams = createRpcQueryUtils(watchGroup, {
+  client: makeUnusedRpcClient(watchGroup),
+  keyPrefix: ["inputless"],
 });
 
 export const defaults = {

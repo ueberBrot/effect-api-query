@@ -334,6 +334,7 @@ const invoke = Effect.fnUntraced(function* invoke({ action, via }: Direct) {
 
 oracleProperty({
   owns: [
+    "src/core/utility-tree.ts#createBufferedBuilders",
     "src/core/utility-tree.ts#directPreparer",
     "src/core/utility-tree.ts#infiniteOptions",
     "src/core/utility-tree.ts#bindDirectEffect",
