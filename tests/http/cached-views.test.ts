@@ -170,10 +170,8 @@ it.effect(
         })
       ).toThrow(expect.objectContaining({ code: "InvalidMaxChunks" }));
       expect(() =>
-        http.items.read.queryOptions({
-          // @ts-expect-error runtime rejection for a local query hash
-          queryHash: "local",
-        })
+        // @ts-expect-error runtime rejection for a local query hash
+        http.items.read.queryOptions({ queryHash: "local" })
       ).toThrow(
         expect.objectContaining({
           _tag: "EffectHttpApiQueryConfigError",

@@ -2,13 +2,7 @@ import type { QueryFunctionContext } from "@tanstack/query-core";
 import * as Predicate from "effect/Predicate";
 
 import type { RuntimeOptions } from "./configure";
-import type { ShareNode } from "./container-sharing";
-import {
-  applySharingPolicy,
-  isFetched,
-  markFetched,
-  withDecodedSharing,
-} from "./decoded-sharing";
+import { markFetched } from "./decoded-sharing";
 
 const isEnumerableDataProperty = (descriptor?: PropertyDescriptor) =>
   descriptor?.enumerable === true && Object.hasOwn(descriptor, "value");
@@ -56,21 +50,5 @@ export const markFetchedMetadata = (
   data: unknown
 ) =>
   Predicate.isObject(data)
-    ? markFetched(context, freezeMetadata(ownEnvelope(data)))
+    ? markFetched(context, freezeMetadata(ownEnvelope(data)), freezeMetadata)
     : data;
-
-/** Freezes fetched results only. Data that the application writes stays its own. */
-export const shareMetadataOptions = (
-  options: RuntimeOptions
-): RuntimeOptions => {
-  const { structuralSharing: policy } = withDecodedSharing(options);
-
-  const structuralSharing: ShareNode = (previous, data) => {
-    const isFetchedResult = Predicate.isObject(data) && isFetched(data);
-    const shared = applySharingPolicy(policy, previous, data);
-
-    return isFetchedResult ? freezeMetadata(shared) : shared;
-  };
-
-  return { ...options, structuralSharing };
-};

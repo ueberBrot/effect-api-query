@@ -11,3 +11,10 @@ export class TaggedList extends Array<number> {
     return this.#tag;
   }
 }
+
+export const sparseArray = () => {
+  const list = [5, 1];
+  Reflect.deleteProperty(list, 0);
+
+  return list;
+};

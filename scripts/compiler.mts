@@ -10,8 +10,8 @@ export const currentCompiler = {
 } as const;
 
 export const minimumCompiler = {
-  package: "typescript-5.9",
-  languageVersion: "5.9.3",
+  package: "typescript",
+  languageVersion: "6.0.3",
 } as const;
 
 export const compilerLabel = (compiler: "current" | "minimum") =>

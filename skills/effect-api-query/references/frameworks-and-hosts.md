@@ -164,7 +164,7 @@ Restore `fetch` and await `server.dispose()` after the tests. The in-memory clie
 
 Use the [compatibility table](https://ueberbrot.github.io/effect-api-query/reference/compatibility-and-limits/#requirements-and-tested-integrations) to select library peers and framework wrappers. Use a compiler supported by the framework's tooling.
 
-Match Effect runtime, testing, and platform releases within the installed package's peer range. The minimum checked consumer compiler is TypeScript 5.9.3.
+Match Effect runtime, testing, and platform releases within the installed package's peer range. The minimum checked consumer compiler is TypeScript 6.0.3.
 
 Before 1.0, breaking contracts, new capabilities, and support changes can appear in minor releases. See [compatibility and limits](https://ueberbrot.github.io/effect-api-query/reference/compatibility-and-limits/) for the release policy.
 

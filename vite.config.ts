@@ -364,33 +364,36 @@ export default defineConfig({
       },
     ],
   },
-  test: {
-    fileParallelism: true,
-    projects: [
-      {
-        extends: true,
-        test: {
-          name: "isolated",
-          include: testFiles,
-          exclude: [...configDefaults.exclude, ...sharedWorkerTests],
-        },
-      },
-      {
-        extends: true,
-        test: {
-          name: "shared-worker",
-          include: sharedWorkerTests,
-          isolate: false,
-        },
-      },
-    ],
-    expect: { poll: { timeout: 10_000 } },
-    setupFiles: [
-      "tests/setup/arbitrary-seed.ts",
-      "tests/setup/testing-library.ts",
-    ],
-    testTimeout: 20_000,
-  },
+  test:
+    process.env["ORACLE_GAPS_STATE"] === undefined
+      ? {
+          fileParallelism: true,
+          projects: [
+            {
+              extends: true,
+              test: {
+                name: "isolated",
+                include: testFiles,
+                exclude: [...configDefaults.exclude, ...sharedWorkerTests],
+              },
+            },
+            {
+              extends: true,
+              test: {
+                name: "shared-worker",
+                include: sharedWorkerTests,
+                isolate: false,
+              },
+            },
+          ],
+          expect: { poll: { timeout: 10_000 } },
+          setupFiles: [
+            "tests/setup/arbitrary-seed.ts",
+            "tests/setup/testing-library.ts",
+          ],
+          testTimeout: 20_000,
+        }
+      : { include: ["tests/**/*.oracle.test.ts"] },
   pack: {
     attw: {
       level: "error",
@@ -576,9 +579,9 @@ export default defineConfig({
       "api-types": {
         command: [
           `effect-tsgo ${tsrs} --project tests/types/tsconfig.json`,
-          "node node_modules/typescript-5.9/bin/tsc --project tests/types/tsconfig.json",
+          "node node_modules/typescript/bin/tsc --project tests/types/tsconfig.json",
           `effect-tsgo ${tsrs} --project tests/types/tsconfig.declaration.json`,
-          "node node_modules/typescript-5.9/bin/tsc --project tests/types/tsconfig.declaration.json",
+          "node node_modules/typescript/bin/tsc --project tests/types/tsconfig.declaration.json",
         ],
         dependsOn: ["pack"],
         cache: { output: [] },

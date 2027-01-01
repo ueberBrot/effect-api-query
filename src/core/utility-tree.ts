@@ -20,7 +20,6 @@ import {
   viewKey,
 } from "./key-layout";
 import { defineLeaf } from "./leaf-recipe";
-import { shareMetadataOptions } from "./metadata-query";
 import type {
   BufferedOperation,
   ExecutableOperation,
@@ -416,8 +415,7 @@ const createUnaryBuilders = (
 
   const buffered = <View extends "query" | "metadata">(
     operation: ExecutableOperation<View>,
-    view: View,
-    withSharing: typeof withDecodedSharing
+    view: View
   ) =>
     createQueryBuilders(
       description,
@@ -427,7 +425,7 @@ const createUnaryBuilders = (
       settings,
       (options, requestOptions) => ({
         identity: [],
-        options: withSharing(options),
+        options: withDecodedSharing(options),
         makeQuery: (input) => async (context) =>
           executeBuffered(
             operation,
@@ -441,12 +439,10 @@ const createUnaryBuilders = (
     );
 
   const { metadata } = description;
-  const query = buffered(description, "query", withDecodedSharing);
+  const query = buffered(description, "query");
 
   const metadataQuery =
-    metadata === undefined
-      ? undefined
-      : buffered(metadata, "metadata", shareMetadataOptions);
+    metadata === undefined ? undefined : buffered(metadata, "metadata");
 
   return {
     queryFilter: createLeafFilter(description, operationKey, owner, settings),

@@ -12,3 +12,4 @@ test-results/
 .DS_Store
 .pnpm-store
 .vitest/
+/.oracle-gaps-*/

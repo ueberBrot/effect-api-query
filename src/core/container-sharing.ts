@@ -7,15 +7,12 @@ export interface PlainObject {
 export type Container = PlainObject | readonly unknown[];
 
 export const isDenseArray = (value: readonly unknown[]): boolean => {
-  if (Object.getPrototypeOf(value) !== Array.prototype) {
-    return false;
-  }
-
-  const keys = Object.keys(value);
+  const keys = Reflect.ownKeys(value);
 
   return (
-    keys.length === value.length &&
-    (keys.length === 0 || keys.at(-1) === String(keys.length - 1))
+    Object.getPrototypeOf(value) === Array.prototype &&
+    keys.length === value.length + 1 &&
+    keys.at(-1) === "length"
   );
 };
 
