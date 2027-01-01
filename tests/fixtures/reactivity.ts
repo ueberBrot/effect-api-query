@@ -1,8 +1,5 @@
-import type { QueryClient, QueryKey } from "@tanstack/query-core";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Latch from "effect/Latch";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import * as Scope from "effect/Scope";
 
@@ -58,34 +55,3 @@ export const makeReactivityTest = Effect.fnUntraced(
     };
   }
 );
-
-export const holdRefetch = (
-  client: QueryClient,
-  queryKey: QueryKey,
-  hooks?: { readonly start: () => void; readonly finish: () => void }
-) => {
-  const started = Latch.makeUnsafe();
-  const release = Deferred.makeUnsafe<number, Error>();
-
-  client.setQueryDefaults(queryKey, {
-    retry: false,
-    queryFn: async ({ signal }) => {
-      hooks?.start();
-      started.openUnsafe();
-
-      try {
-        return await Effect.runPromise(Deferred.await(release), { signal });
-      } finally {
-        hooks?.finish();
-      }
-    },
-  });
-  client.setQueryData(queryKey, 1);
-
-  return {
-    queryKey,
-    started: started.await,
-    finish: Deferred.succeed(release, 2).pipe(Effect.asVoid),
-    fail: (error: Error) => Deferred.fail(release, error).pipe(Effect.asVoid),
-  };
-};

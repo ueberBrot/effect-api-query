@@ -2,7 +2,8 @@ import * as Effect from "effect/Effect";
 import { createTrace } from "vitest-spock";
 
 import { nextTurn } from "./async";
-import { holdRefetch, makeReactivityTest, startFlush } from "./reactivity";
+import { holdRefetch } from "./query-cache";
+import { makeReactivityTest, startFlush } from "./reactivity";
 
 const recordBridge = Effect.fnUntraced(function* recordBridge() {
   const { queryClient, reactivity, bind, listeners, close } =

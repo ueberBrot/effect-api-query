@@ -1,3 +1,4 @@
+import { CancelledError } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 
 import {
@@ -18,8 +19,15 @@ export const operationOutcome = <A, R>(
 ) =>
   Effect.match(operation, {
     onSuccess: (value) => value,
-    onFailure: (error) =>
-      error instanceof QueryClientOperationError && error.cause === failure
-        ? "rejected"
-        : "unexpected",
+    onFailure: (error) => {
+      if (!(error instanceof QueryClientOperationError)) {
+        return "unexpected";
+      }
+
+      if (error.cause === failure) {
+        return "rejected";
+      }
+
+      return error.cause instanceof CancelledError ? "cancelled" : "unexpected";
+    },
   });
