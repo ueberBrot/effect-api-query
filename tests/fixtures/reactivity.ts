@@ -23,7 +23,9 @@ export const startFlush = (flush: Effect.Effect<void>) =>
   Effect.forkChild(flush, { startImmediately: true });
 
 export const makeReactivityTest = Effect.fnUntraced(
-  function* makeReactivityTest() {
+  function* makeReactivityTest(
+    onUnregister?: (service: Reactivity.Reactivity) => void
+  ) {
     const queryClient = yield* makeQueryClient({
       defaultOptions: { queries: { gcTime: Infinity } },
     });
@@ -41,6 +43,7 @@ export const makeReactivityTest = Effect.fnUntraced(
         return () => {
           listeners -= 1;
           unregister();
+          onUnregister?.(reactivity);
         };
       },
     };

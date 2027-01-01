@@ -10,6 +10,11 @@ import {
   startFlush,
 } from "../fixtures/reactivity";
 import {
+  expectedFailure,
+  observeFailure,
+} from "../fixtures/reactivity-failures";
+import type { InvalidationFailure } from "../fixtures/reactivity-failures";
+import {
   observeRefetches,
   expectedRefetches,
 } from "../fixtures/reactivity-refetch";
@@ -88,36 +93,16 @@ it.effect(
     })
 );
 
-it.effect(
-  "drops queued invalidations and ignores triggers while inactive",
-  () =>
+for (const fault of ["inactive", "retired", "guard"] as const) {
+  it.effect(`rechecks the owner guard and recovers after ${fault}`, () =>
     Effect.gen(function* verifyGuard() {
-      const { queryClient, reactivity, bind } = yield* makeReactivityTest();
-      const key = ["users"];
-      queryClient.setQueryData(key, 1);
-      let active = true;
-
-      const bridge = yield* bind(
-        [{ keys: ["users:1"], filter: { queryKey: key, refetchType: "none" } }],
-        { isActive: () => active }
+      const history: InvalidationFailure = { fault, reporter: "return" };
+      expect(yield* observeFailure(history)).toStrictEqual(
+        expectedFailure(history)
       );
-
-      reactivity.invalidateUnsafe(["users:1"]);
-      yield* bridge.flush;
-      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
-
-      queryClient.setQueryData(key, 1);
-      reactivity.invalidateUnsafe(["users:1"]);
-      active = false;
-      yield* bridge.flush;
-      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false);
-
-      reactivity.invalidateUnsafe(["users:1"]);
-      active = true;
-      yield* bridge.flush;
-      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false);
     })
-);
+  );
+}
 
 it.effect("strips undefined record entries and ignores empty bindings", () =>
   Effect.gen(function* verifyRecordKeys() {
@@ -407,45 +392,5 @@ it.effect(
         flushed: false,
       });
       expect(errors).toStrictEqual([failure]);
-    })
-);
-
-it.effect(
-  "reports a deferred guard failure and dispatches later triggers",
-  () =>
-    Effect.gen(function* verifyDeferredGuardFailure() {
-      const { queryClient, reactivity, bind } = yield* makeReactivityTest();
-      const key = ["users"];
-      const failure = new Error("guard failed");
-      const errors: unknown[] = [];
-      let checks = 0;
-      queryClient.setQueryData(key, 1);
-
-      const bridge = yield* bind(
-        [{ keys: ["users:1"], filter: { queryKey: key, refetchType: "none" } }],
-        {
-          isActive: () => {
-            checks += 1;
-
-            if (checks === 2) {
-              throw failure;
-            }
-
-            return true;
-          },
-          onError: (error) => {
-            errors.push(error);
-          },
-        }
-      );
-
-      reactivity.invalidateUnsafe(["users:1"]);
-      yield* bridge.flush;
-      expect(errors).toStrictEqual([failure]);
-      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false);
-
-      reactivity.invalidateUnsafe(["users:1"]);
-      yield* bridge.flush;
-      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
     })
 );

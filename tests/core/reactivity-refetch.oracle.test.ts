@@ -27,7 +27,8 @@ const refetches = "reactivity-refetch-failures";
 oracleProperty({
   owns: [
     "src/core/reactivity-invalidation.ts#bindReactivityInvalidation",
-    "src/core/reactivity-invalidation.ts#runPass",
+    "src/core/reactivity-invalidation.ts#runBinding",
+    "src/core/reactivity-invalidation.ts#runConcurrently",
     "src/core/reactivity-invalidation.ts#reportFailure",
     "src/core/reactivity-invalidation.ts#invalidateFilter",
     "src/core/reactivity-invalidation.ts#invalidateQueries",

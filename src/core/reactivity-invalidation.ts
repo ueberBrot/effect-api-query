@@ -9,6 +9,7 @@ import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Function from "effect/Function";
+import * as Iterable from "effect/Iterable";
 import * as Latch from "effect/Latch";
 import * as Predicate from "effect/Predicate";
 import type * as Reactivity from "effect/reactivity/Reactivity";
@@ -103,6 +104,15 @@ const invalidateQueries = async (
   await Promise.all(requests);
 };
 
+const runConcurrently = <A>(
+  items: readonly A[],
+  run: (item: A) => Effect.Effect<void, never, QueryClientService>
+): Effect.Effect<void, never, QueryClientService> =>
+  Effect.all(Function.pipe(items, Iterable.map(run)), {
+    concurrency: "unbounded",
+    discard: true,
+  });
+
 const reportFailure = (
   onError: ((error: unknown) => void | PromiseLike<void>) | undefined,
   error: unknown
@@ -172,35 +182,22 @@ export const bindReactivityInvalidation: (
         );
       });
 
-    const runPass = (
-      batch: readonly ReactivityInvalidationBinding[]
-    ): Effect.Effect<void, never, QueryClientService> =>
-      // oxlint-disable-next-line unicorn/no-array-for-each
-      Effect.forEach(
-        batch,
-        (binding) =>
-          Effect.suspend(() => {
-            const invalidateOptions =
-              binding.options ?? options?.invalidateOptions;
+    const runBinding = (binding: ReactivityInvalidationBinding) =>
+      Effect.suspend(() => {
+        const invalidateOptions = binding.options ?? options?.invalidateOptions;
+        const filters = Arr.ensure<InvalidateQueryFilters>(binding.filter);
 
-            // oxlint-disable-next-line unicorn/no-array-for-each
-            return Effect.forEach(
-              Arr.ensure<InvalidateQueryFilters>(binding.filter),
-              (filter) => invalidateFilter(filter, invalidateOptions),
-              { concurrency: "unbounded", discard: true }
-            );
-          }).pipe(
-            Effect.catchCause((cause) =>
-              reportFailure(onError, Cause.squash(cause))
-            )
-          ),
-        { concurrency: "unbounded", discard: true }
+        return runConcurrently(filters, (filter) =>
+          invalidateFilter(filter, invalidateOptions)
+        );
+      }).pipe(
+        Effect.catchCause((cause) =>
+          reportFailure(onError, Cause.squash(cause))
+        )
       );
 
-    const isIdle = () => pending.size === 0 && inFlight === 0;
-
     const signalIdle = () => {
-      if (isIdle()) {
+      if (pending.size === 0 && inFlight === 0) {
         idle.openUnsafe();
       }
     };
@@ -212,7 +209,7 @@ export const bindReactivityInvalidation: (
       pending.clear();
       inFlight += 1;
 
-      return runPass(batch).pipe(
+      return runConcurrently(batch, runBinding).pipe(
         Effect.ensuring(
           Effect.sync(() => {
             inFlight -= 1;
@@ -269,9 +266,11 @@ export const bindReactivityInvalidation: (
       () => close
     );
 
-    const flush: Effect.Effect<void> = Effect.suspend(() =>
-      isIdle() ? Effect.void : idle.await.pipe(Effect.andThen(flush))
-    );
+    const flush = Effect.gen(function* flush() {
+      while (!idle.isOpen()) {
+        yield* idle.await;
+      }
+    });
 
     return { flush };
   });
