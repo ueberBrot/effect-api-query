@@ -1,13 +1,12 @@
 import { oracleProperty } from "@tanstack/oracles";
 
 import { observeHistory } from "../fixtures/observe-history";
+import {
+  effectChecks,
+  corruptObservation,
+} from "../fixtures/oracle-checkpoints";
 import { expectedHistory } from "../fixtures/stream-history";
 import type { HistoryCase } from "../fixtures/stream-history";
-import {
-  checkStream,
-  recordStream,
-  streamCalibration,
-} from "../fixtures/stream-oracle";
 import { RefetchMode } from "../fixtures/stream-publications";
 
 const id = "accumulated-publication";
@@ -93,7 +92,6 @@ const corruptions = [
 ] as const;
 
 oracleProperty({
-  id,
   owns: [
     "src/core/streamed-query.ts#makeStreamQuery",
     "src/core/stream-publication.ts#publishStream",
@@ -143,14 +141,14 @@ oracleProperty({
 
     return states;
   },
-  model: ({ ending, ...history }) =>
-    expectedHistory(history, ending === "cancelOnWrite" ? "cancel" : ending),
-  driver: async ({ ending, ...history }, observe) => {
-    await recordStream(observeHistory(history, ending), observe);
-  },
-  check: (_, trace, expected) => checkStream(id, trace, expected),
+  ...effectChecks(
+    id,
+    ({ ending, ...history }: (typeof enumerated)[number]) =>
+      expectedHistory(history, ending === "cancelOnWrite" ? "cancel" : ending),
+    ({ ending, ...history }) => observeHistory(history, ending)
+  ),
   calibrations: corruptions.map(({ refetchMode, ending, ...corruption }) =>
-    streamCalibration(
+    corruptObservation(
       id,
       JSON.stringify({
         ...batches[0],

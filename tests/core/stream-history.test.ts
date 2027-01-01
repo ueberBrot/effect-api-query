@@ -16,6 +16,11 @@ import { observeHistory } from "../fixtures/observe-history";
 import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache";
 import { HistoryCase, expectedHistory } from "../fixtures/stream-history";
 import { recordPublications } from "../fixtures/stream-publications";
+import {
+  RefetchCase,
+  expectedRefetch,
+  observeRefetch,
+} from "../fixtures/stream-refetch";
 
 const api = HttpApi.make("histories").add(
   HttpApiGroup.make("events", { topLevel: true }).add(
@@ -23,6 +28,18 @@ const api = HttpApi.make("histories").add(
       success: HttpApiSchema.StreamSse({ data: Schema.Int }),
     })
   )
+);
+
+it.effect.prop(
+  "resets the entire failed entry before pulling only in reset mode",
+  RefetchCase.fields,
+  (scenario) =>
+    Effect.gen(function* refetchState() {
+      expect(yield* observeRefetch(scenario)).toStrictEqual(
+        expectedRefetch(scenario)
+      );
+    }),
+  { arbitrary: { runs: 50 } }
 );
 
 it.effect.prop(

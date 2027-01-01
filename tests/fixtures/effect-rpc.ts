@@ -89,6 +89,18 @@ export const watchGroup = RpcGroup.make(
   Rpc.make("watch", { success: Schema.Int, stream: true })
 );
 
+const optionalWatchGroup = RpcGroup.make(
+  Rpc.make("watch", { success: Schema.UndefinedOr(Schema.Int), stream: true })
+);
+
+export const makeOptionalWatch = Effect.fnUntraced(function* makeOptionalWatch(
+  watch: () => Stream.Stream<number | undefined>
+) {
+  const client = yield* makeRpcTestClient(optionalWatchGroup, { watch });
+
+  return createRpcQueryUtils(optionalWatchGroup, { client }).watch;
+});
+
 export const makeWatchUtils = Effect.fnUntraced(function* makeWatchUtils(
   watch: () => Stream.Stream<number>,
   keyPrefix: KeyPrefix,

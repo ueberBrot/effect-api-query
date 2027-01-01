@@ -3,15 +3,10 @@ import { QueryClient, QueryObserver } from "@tanstack/query-core";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
-import * as Rpc from "effect/rpc/Rpc";
-import * as RpcGroup from "effect/rpc/RpcGroup";
-import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
-import { createRpcQueryUtils } from "#effect-api-query";
-
-import { makeRpcTestClient, makeWatchUtils } from "../fixtures/effect-rpc";
+import { makeOptionalWatch, makeWatchUtils } from "../fixtures/effect-rpc";
 import { recordPublications } from "../fixtures/stream-publications";
 
 it.effect(
@@ -70,24 +65,13 @@ it.effect(
   "publishes a normalized final snapshot and starts fresh on every live refetch",
   () =>
     Effect.gen(function* preservesTerminalSemantics() {
-      const group = RpcGroup.make(
-        Rpc.make("watch", { success: Schema.Unknown, stream: true })
-      );
-
       let attempt = 0;
 
-      const client = yield* makeRpcTestClient(group, {
-        watch: () => {
-          attempt += 1;
+      const leaf = yield* makeOptionalWatch(() => {
+        attempt += 1;
 
-          return Stream.fromIterable<unknown>([attempt, 2, undefined]);
-        },
+        return Stream.make(attempt, 2, undefined);
       });
-
-      const leaf = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["terminal"],
-      }).watch;
 
       const queryClient = new QueryClient();
       const options = leaf.liveOptions({ coalesceMs: 100 });
