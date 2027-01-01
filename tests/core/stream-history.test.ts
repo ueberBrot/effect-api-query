@@ -12,12 +12,10 @@ import { createHttpApiQueryUtils } from "#effect-api-query";
 
 import { makeWatchUtils } from "../fixtures/effect-rpc";
 import { makeStubHttpClient } from "../fixtures/http-client";
+import { observeHistory } from "../fixtures/observe-history";
 import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache";
-import {
-  StreamSize,
-  RefetchMode,
-  recordPublications,
-} from "../fixtures/stream-publications";
+import { HistoryCase, expectedHistory } from "../fixtures/stream-history";
+import { recordPublications } from "../fixtures/stream-publications";
 
 const api = HttpApi.make("histories").add(
   HttpApiGroup.make("events", { topLevel: true }).add(
@@ -27,24 +25,13 @@ const api = HttpApi.make("histories").add(
   )
 );
 
-const History = Schema.Array(Schema.Int.check(Schema.isGreaterThan(0)));
-
 it.effect.prop(
   "publishes and keeps at most maxChunks of the latest values in every refetch mode",
-  {
-    previous: Schema.UndefinedOr(History),
-    values: History,
-    maxChunks: Schema.Union([
-      StreamSize,
-      Schema.Literals(["unbounded", Number.MAX_SAFE_INTEGER]),
-    ]),
-    refetchMode: RefetchMode,
-    publicationBatchSize: StreamSize,
-  },
-  ({ previous, values, maxChunks, refetchMode, publicationBatchSize }) =>
+  HistoryCase.fields,
+  (scenario) =>
     Effect.gen(function* boundsHistories() {
+      const { previous, values, ...policy } = scenario;
       const queryClient = yield* makeQueryClient();
-      const policy = { maxChunks, refetchMode, publicationBatchSize };
       const starts: unknown[] = [];
 
       const rpc = yield* makeWatchUtils(() => {
@@ -64,29 +51,18 @@ it.effect.prop(
         }),
       });
 
-      const retained = refetchMode === "append" ? (previous ?? []) : [];
-      const replaces = refetchMode === "replace" && previous !== undefined;
-
-      const historyAfter = (count: number) => {
-        const history = [...retained, ...values.slice(0, count)];
-
-        return maxChunks === "unbounded" ? history : history.slice(-maxChunks);
-      };
-
-      const counts = values.flatMap((_, index) =>
-        index % publicationBatchSize === 0 || index === values.length - 1
-          ? [index + 1]
-          : []
-      );
-
-      const result =
-        values.length === 0 ? retained : historyAfter(values.length);
+      const {
+        visible,
+        publications: expectedWrites,
+        cached,
+        outcome,
+      } = expectedHistory(scenario, "complete");
 
       const expected = {
-        starts: [refetchMode === "reset" ? undefined : previous],
-        publications: replaces ? [result] : counts.map(historyAfter),
-        result,
-        cached: result,
+        starts: [visible[0]],
+        publications: expectedWrites,
+        result: outcome,
+        cached,
       };
 
       const rpcOptions = rpc.watch.streamedOptions(policy);
@@ -123,6 +99,18 @@ it.effect.prop(
           cached: queryClient.getQueryData(queryKey),
         }).toStrictEqual(expected);
       }
+    }),
+  { arbitrary: { runs: 50 } }
+);
+
+it.effect.prop(
+  "flushes incomplete batches on failure and discards them on cancellation without exposing a failed replacement",
+  { ...HistoryCase.fields, ending: Schema.Literals(["failure", "cancel"]) },
+  ({ ending, ...scenario }) =>
+    Effect.gen(function* checkInterruptedHistory() {
+      const expected = expectedHistory(scenario, ending);
+      const actual = yield* observeHistory(scenario, ending);
+      expect(actual).toStrictEqual(expected);
     }),
   { arbitrary: { runs: 50 } }
 );

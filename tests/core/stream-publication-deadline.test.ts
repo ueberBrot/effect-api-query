@@ -2,13 +2,15 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import { publishStream } from "#effect-api-query/core/stream-publication";
 
 const startPublication = Effect.fnUntraced(function* startPublication(
-  size: number
+  size: number | "latest",
+  maxWaitMs: number
 ) {
   const queue = yield* Queue.unbounded<number>();
   const published: (readonly number[])[] = [];
@@ -32,13 +34,9 @@ const startPublication = Effect.fnUntraced(function* startPublication(
     )
   );
 
-  const fiber = yield* publishStream(
-    source,
-    { size, maxWaitMs: 50 },
-    (values) => {
-      published.push(values);
-    }
-  ).pipe(Effect.forkChild);
+  const fiber = yield* publishStream(source, { size, maxWaitMs }, (values) => {
+    published.push(values);
+  }).pipe(Effect.forkChild);
 
   return {
     fiber,
@@ -50,11 +48,53 @@ const startPublication = Effect.fnUntraced(function* startPublication(
 });
 
 describe("publication deadlines with TestClock", () => {
+  it.effect.prop(
+    "keeps the first pending deadline when later values arrive and discards the next window on interruption",
+    {
+      pending: Schema.NonEmptyArray(Schema.Int).check(Schema.isMaxLength(6)),
+      latest: Schema.Boolean,
+      deadline: Schema.Int.check(
+        Schema.isBetween({ minimum: 2, maximum: 100 })
+      ),
+    },
+    ({ pending, latest, deadline }) =>
+      Effect.gen(function* pendingWindow() {
+        const { offer, published, fiber, counts } = yield* startPublication(
+          latest ? "latest" : pending.length + 1,
+          deadline
+        );
+
+        yield* offer(0);
+        yield* offer(pending[0]);
+        yield* TestClock.adjust(deadline - 1);
+
+        for (const value of pending.slice(1)) {
+          yield* offer(value);
+        }
+
+        expect(published).toStrictEqual([[0]]);
+        yield* TestClock.adjust(1);
+        const expected = [[0], latest ? pending.slice(-1) : pending];
+        expect(published).toStrictEqual(expected);
+
+        yield* offer(1);
+        yield* Fiber.interrupt(fiber);
+        yield* TestClock.adjust(deadline);
+        expect(published).toStrictEqual(expected);
+        expect(counts().closed).toBe(1);
+      }),
+    { arbitrary: { runs: 50 } }
+  );
+
   it.effect(
     "flushes quiet batches on a deadline and drops the open batch when interrupted",
     () =>
       Effect.gen(function* flushesQuietBatches() {
-        const { fiber, published, offer, counts } = yield* startPublication(10);
+        const { fiber, published, offer, counts } = yield* startPublication(
+          10,
+          50
+        );
+
         yield* offer(1);
         expect(published).toStrictEqual([[1]]);
 
@@ -81,7 +121,7 @@ describe("publication deadlines with TestClock", () => {
     "starts a fresh window for the next batch when a batch fills by count",
     () =>
       Effect.gen(function* restartsDeadlineOnCountFlush() {
-        const { published, offer } = yield* startPublication(2);
+        const { published, offer } = yield* startPublication(2, 50);
         yield* offer(1);
         yield* offer(2);
         yield* TestClock.adjust(30);
