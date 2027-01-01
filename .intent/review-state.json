@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "34900555d80139fb6e5bc1bd69c22e2fcdbca8e43200ca05afd84f90a19cff21",
+      "fingerprint": "66b538316c3c7d5b3381e66196aaea4537d091b586b7b3e5da3a6eb591eeae1a",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -391,10 +391,12 @@
         "tests/core/mutation-targets.oracle.test.ts": "d07ca00aff76acc027d9ea27f69f109edd04d1f516de5f6e1715e527a97754f5",
         "tests/core/optimistic-writes-recipe.test.ts": "8067ad0da8fd5b88b0956064b7cf60958b638f77b46c299c37d1e4f1ce765e86",
         "tests/core/query-attempts.oracle.test.ts": "b41388ab92d8c4c5401cd56ff6dc8a6c92ecf86535ff4dd6266bed21ed17908b",
-        "tests/core/query-effects-cache.oracle.test.ts": "fcbf20bbe2dc0dcd256bbd32ddf7d5283656f0517adb81997ce586e693335787",
-        "tests/core/query-effects-fetch.oracle.test.ts": "de8e940e271d61267af9ba6333cc891c185d73f2cfaf4226c6749a4aaeee581d",
-        "tests/core/query-effects-waiters.oracle.test.ts": "f60a99fcb454dee8cf1f57fd1c67edb96a452a920380eb8323cca979b1a2167f",
-        "tests/core/query-effects.test.ts": "f2b6a589fdf752e1352bdbb322be0580c9108e80120b6f49e68945b813807284",
+        "tests/core/query-effects-cache.oracle.test.ts": "0f66483703c0ce139750d2ebd0b0023b55a711ec8c8da1f518d1b77bdcd3e5e9",
+        "tests/core/query-effects-fetch.oracle.test.ts": "a1566af4378d40c35c9c674f918c7342e0e507de42a98c64999fae94d812663d",
+        "tests/core/query-effects-service.oracle.test.ts": "31e0059c781b3c781f26d0f37c367b734c0b3b0d319408fb598eb36754b90710",
+        "tests/core/query-effects-snapshot.oracle.test.ts": "2ab12c50ea885322eab5f829e9829081695f5f8dface45d197b65bfad2cbda87",
+        "tests/core/query-effects-waiters.oracle.test.ts": "274bd7a2720d3dbe7ae7a528ed5c0791a7e99b40e2848cd2ef70c31624516190",
+        "tests/core/query-effects.test.ts": "8d064b24b23cf7460a43f360260651c8ce73f9d515915dfbcad2d065a56a785a",
         "tests/core/query-events.test.ts": "5e013c7bbecf411b310d3f8203fa6adb4b73a945cf302700134cdee4220efa86",
         "tests/core/query-filter.test.ts": "e3b794d607352c71b4e3c9c66f257595bd590a929588831cdf4611b0c02e1e18",
         "tests/core/query-owner-conformance.test.ts": "8dc1223f91ffaa3d9103838b5e4fb5f447235d5a707a96b008bc0659846b2b48",
@@ -466,9 +468,9 @@
         "tests/fixtures/query-cache.ts": "242cded4b579f05fce80c275594f56767dfd9bd77004c5c3688f338a811d73b9",
         "tests/fixtures/query-effects-cache.ts": "f8c36f7ee5c796fcb1a55d5c34bf907e4e492683cc88fee3deff7db796604643",
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
-        "tests/fixtures/query-operation.ts": "a2a8bdab36c77147718f398d650cd511e0d5e00b070f5be6aabf0521f64f27a1",
+        "tests/fixtures/query-operation.ts": "16871c24d16f7def960ad1b4ded1c4cd8c71694898cb1e99b7980421c9c73ff1",
         "tests/fixtures/query-owner.ts": "4955739080d11e1bb7185cfa6c571d6aaf777ca55f02ec0237c59743b6ef5e8a",
-        "tests/fixtures/query-waiters.ts": "503000be90def10914f68b86a365409aee460e62611b5bafd12a3d07f771ebdc",
+        "tests/fixtures/query-waiters.ts": "d075d6063730d64a26028b0107e1d70d3221ad2e62ffdea139e8db944e2c6f26",
         "tests/fixtures/reactivity-failures.ts": "cad1da6788d9eea42c0ffced4a0281acf12a85da8bde779c7b170b3561678f05",
         "tests/fixtures/reactivity-passes.ts": "a5ba33c033472bba3b712aa4a45e7dd28057a94dd98f495f79cca5f403f548de",
         "tests/fixtures/reactivity-refetch.ts": "c16fa72c1f2004b0eaef9ab6ec6f06c5c48cdaea9ea5f00ec3fb8a93fdb75dc1",
@@ -643,15 +645,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "d2f2d4ce21a372a674453521822d6a8099899e59",
+      "head": "85b088994c237d97ea8d46deb26cc5608832f2b0",
       "outcome": "no-change",
-      "reason": "ADR 0052 and the QueryClient operations guide already explain interruption and cancellation. Keep the observer result assertion on the shared fixture. All 30 waiter histories, the 50 generated interruption sets and the cache and reactivity tests pass. The service API and the skill layout are unchanged.",
+      "reason": "ADR 0052 already covers the supplied client, cancellation ownership and cache lifetime. The tests now exercise both caller and fiber signals, cached and fresh snapshots and loading the advanced API with nested providers. All 60 query-effects mutants and 183 deterministic checks passed, along with quality and the existing cleanup regressions. No API or guidance change.",
       "evidence": [
-        "Changed: tests/core/query-effects.test.ts, tests/fixtures/query-cache.ts at d2f2d4ce21a372a674453521822d6a8099899e59"
+        "Changed: tests/core/query-effects-cache.oracle.test.ts, tests/core/query-effects-fetch.oracle.test.ts, tests/core/query-effects-service.oracle.test.ts, tests/core/query-effects-snapshot.oracle.test.ts, tests/core/query-effects-waiters.oracle.test.ts, tests/core/query-effects.test.ts, tests/fixtures/query-operation.ts, tests/fixtures/query-waiters.ts at 85b088994c237d97ea8d46deb26cc5608832f2b0"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "7d5f3066ebf0c8f3751bc0b0699f0499a1a23f27daa43641e84ceff5bdb14b01",
+      "fingerprint": "fce3031b41c266dd1e876fff52fdc26dd270a4c85cac8be8d40c8db43863950c",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -1042,10 +1044,12 @@
         "tests/core/mutation-targets.oracle.test.ts": "d07ca00aff76acc027d9ea27f69f109edd04d1f516de5f6e1715e527a97754f5",
         "tests/core/optimistic-writes-recipe.test.ts": "8067ad0da8fd5b88b0956064b7cf60958b638f77b46c299c37d1e4f1ce765e86",
         "tests/core/query-attempts.oracle.test.ts": "b41388ab92d8c4c5401cd56ff6dc8a6c92ecf86535ff4dd6266bed21ed17908b",
-        "tests/core/query-effects-cache.oracle.test.ts": "fcbf20bbe2dc0dcd256bbd32ddf7d5283656f0517adb81997ce586e693335787",
-        "tests/core/query-effects-fetch.oracle.test.ts": "de8e940e271d61267af9ba6333cc891c185d73f2cfaf4226c6749a4aaeee581d",
-        "tests/core/query-effects-waiters.oracle.test.ts": "f60a99fcb454dee8cf1f57fd1c67edb96a452a920380eb8323cca979b1a2167f",
-        "tests/core/query-effects.test.ts": "f2b6a589fdf752e1352bdbb322be0580c9108e80120b6f49e68945b813807284",
+        "tests/core/query-effects-cache.oracle.test.ts": "0f66483703c0ce139750d2ebd0b0023b55a711ec8c8da1f518d1b77bdcd3e5e9",
+        "tests/core/query-effects-fetch.oracle.test.ts": "a1566af4378d40c35c9c674f918c7342e0e507de42a98c64999fae94d812663d",
+        "tests/core/query-effects-service.oracle.test.ts": "31e0059c781b3c781f26d0f37c367b734c0b3b0d319408fb598eb36754b90710",
+        "tests/core/query-effects-snapshot.oracle.test.ts": "2ab12c50ea885322eab5f829e9829081695f5f8dface45d197b65bfad2cbda87",
+        "tests/core/query-effects-waiters.oracle.test.ts": "274bd7a2720d3dbe7ae7a528ed5c0791a7e99b40e2848cd2ef70c31624516190",
+        "tests/core/query-effects.test.ts": "8d064b24b23cf7460a43f360260651c8ce73f9d515915dfbcad2d065a56a785a",
         "tests/core/query-events.test.ts": "5e013c7bbecf411b310d3f8203fa6adb4b73a945cf302700134cdee4220efa86",
         "tests/core/query-filter.test.ts": "e3b794d607352c71b4e3c9c66f257595bd590a929588831cdf4611b0c02e1e18",
         "tests/core/query-owner-conformance.test.ts": "8dc1223f91ffaa3d9103838b5e4fb5f447235d5a707a96b008bc0659846b2b48",
@@ -1117,9 +1121,9 @@
         "tests/fixtures/query-cache.ts": "242cded4b579f05fce80c275594f56767dfd9bd77004c5c3688f338a811d73b9",
         "tests/fixtures/query-effects-cache.ts": "f8c36f7ee5c796fcb1a55d5c34bf907e4e492683cc88fee3deff7db796604643",
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
-        "tests/fixtures/query-operation.ts": "a2a8bdab36c77147718f398d650cd511e0d5e00b070f5be6aabf0521f64f27a1",
+        "tests/fixtures/query-operation.ts": "16871c24d16f7def960ad1b4ded1c4cd8c71694898cb1e99b7980421c9c73ff1",
         "tests/fixtures/query-owner.ts": "4955739080d11e1bb7185cfa6c571d6aaf777ca55f02ec0237c59743b6ef5e8a",
-        "tests/fixtures/query-waiters.ts": "503000be90def10914f68b86a365409aee460e62611b5bafd12a3d07f771ebdc",
+        "tests/fixtures/query-waiters.ts": "d075d6063730d64a26028b0107e1d70d3221ad2e62ffdea139e8db944e2c6f26",
         "tests/fixtures/reactivity-failures.ts": "cad1da6788d9eea42c0ffced4a0281acf12a85da8bde779c7b170b3561678f05",
         "tests/fixtures/reactivity-passes.ts": "a5ba33c033472bba3b712aa4a45e7dd28057a94dd98f495f79cca5f403f548de",
         "tests/fixtures/reactivity-refetch.ts": "c16fa72c1f2004b0eaef9ab6ec6f06c5c48cdaea9ea5f00ec3fb8a93fdb75dc1",
@@ -1294,11 +1298,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "d2f2d4ce21a372a674453521822d6a8099899e59",
+      "head": "85b088994c237d97ea8d46deb26cc5608832f2b0",
       "outcome": "no-change",
-      "reason": "ADR 0052 and the QueryClient operations guide already explain interruption and cancellation. Keep the observer result assertion on the shared fixture. All 30 waiter histories, the 50 generated interruption sets and the cache and reactivity tests pass. The service API and the skill layout are unchanged.",
+      "reason": "ADR 0052 already covers the supplied client, cancellation ownership and cache lifetime. The tests now exercise both caller and fiber signals, cached and fresh snapshots and loading the advanced API with nested providers. All 60 query-effects mutants and 183 deterministic checks passed, along with quality and the existing cleanup regressions. No API or guidance change.",
       "evidence": [
-        "Changed: tests/core/query-effects.test.ts, tests/fixtures/query-cache.ts at d2f2d4ce21a372a674453521822d6a8099899e59"
+        "Changed: tests/core/query-effects-cache.oracle.test.ts, tests/core/query-effects-fetch.oracle.test.ts, tests/core/query-effects-service.oracle.test.ts, tests/core/query-effects-snapshot.oracle.test.ts, tests/core/query-effects-waiters.oracle.test.ts, tests/core/query-effects.test.ts, tests/fixtures/query-operation.ts, tests/fixtures/query-waiters.ts at 85b088994c237d97ea8d46deb26cc5608832f2b0"
       ]
     },
     "source:vite.config.ts": {

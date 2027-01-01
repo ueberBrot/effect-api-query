@@ -42,6 +42,7 @@ const label = (steps: typeof CacheHistory.Type) =>
 
 oracleProperty({
   owns: [
+    "src/core/query-effects.ts#queryEffects",
     "src/core/query-effects.ts#attempt",
     "src/core/query-effects.ts#wait",
     "src/core/query-effects.ts#wrapError",

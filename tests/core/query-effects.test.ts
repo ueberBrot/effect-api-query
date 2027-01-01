@@ -9,7 +9,6 @@ import * as Reactivity from "effect/reactivity/Reactivity";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 
 import { createRpcQueryUtils, EffectRpcQueryError } from "#effect-api-query";
 import {
@@ -25,7 +24,6 @@ import {
 import {
   makeObjectRpcTestClient,
   makeRpcTestClient,
-  watchGroup,
 } from "../fixtures/effect-rpc";
 import {
   holdRefetch,
@@ -38,7 +36,11 @@ import {
   expectedCache,
   observeCache,
 } from "../fixtures/query-effects-cache";
-import { withQueryClient } from "../fixtures/query-operation";
+import {
+  holdSnapshot,
+  snapshotCaller,
+  withQueryClient,
+} from "../fixtures/query-operation";
 import {
   WaitHistory,
   expectedWaiters,
@@ -485,48 +487,35 @@ for (const abortFrom of ["fiber", "caller"] as const) {
   it.effect(
     `cleans up an exclusive stream snapshot on ${abortFrom} abort`,
     () => {
-      const controller = new AbortController();
+      const caller = snapshotCaller();
 
       return Effect.gen(function* abortSnapshot() {
-        const client = yield* makeQueryClient();
-        const reason = new Error("capture stopped");
-        const started = yield* Deferred.make<boolean>();
-        const cleaned = yield* Deferred.make<boolean>();
-
-        const ready = yield* makeRpcTestClient(watchGroup, {
-          watch: () =>
-            Stream.fromEffect(
-              Deferred.succeed(started, true).pipe(Effect.andThen(Effect.never))
-            ).pipe(Stream.ensuring(Deferred.succeed(cleaned, true))),
-        });
-
-        const utils = createRpcQueryUtils(watchGroup, { client: ready });
-        const options = utils.watch.liveOptions();
+        const client = yield* QueryClientService;
+        const held = yield* holdSnapshot();
+        const options = held.watch.liveOptions();
 
         const capture = queryEffects.streamSnapshot(options, {
-          signal: controller.signal,
+          signal: caller.signal,
         });
 
-        const fiber = yield* Effect.forkChild(
-          capture.pipe(Effect.provideService(QueryClientService, client))
-        );
+        const fiber = yield* Effect.forkChild(capture);
 
-        yield* Deferred.await(started);
+        yield* held.started;
 
         if (abortFrom === "fiber") {
           yield* Fiber.interrupt(fiber);
         } else {
-          controller.abort(reason);
+          caller.abort();
           const failure = yield* Fiber.join(fiber).pipe(Effect.flip);
           expect(failure).toBeInstanceOf(QueryClientOperationError);
-          expect(failure.cause).toBe(reason);
+          expect(failure.cause).toBe(caller.reason);
         }
 
-        yield* Deferred.await(cleaned);
+        yield* held.cleaned;
         expect(client.getQueryState(options.queryKey)?.fetchStatus).toBe(
           "idle"
         );
-      });
+      }).pipe(withQueryClient);
     }
   );
 }
