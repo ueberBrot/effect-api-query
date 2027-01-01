@@ -23,6 +23,7 @@ import { captureFailure, dieDefect, gate } from "../fixtures/async";
 import { serveRpc } from "../fixtures/in-process-server";
 import { makeSlowCleanupUtils } from "../fixtures/slow-cleanup";
 import { checkTrace } from "../fixtures/spec-trace";
+import { withFakeTimers } from "../fixtures/timers";
 
 type SourceStep = number | "wait" | "end" | "fail" | "interrupt";
 
@@ -279,9 +280,7 @@ describe("specs in spec/", () => {
       );
 
       await intercepted.promise;
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-
-      try {
+      await withFakeTimers(async () => {
         trace.step("dispose", [timeoutMs !== undefined], { disposed: true });
         const disposed = rpc.dispose({ timeoutMs });
 
@@ -294,9 +293,7 @@ describe("specs in spec/", () => {
 
         resumed.open();
         await disposed;
-      } finally {
-        vi.useRealTimers();
-      }
+      });
 
       const outcome = await renamed;
       const defect = dieDefect(outcome);
@@ -352,16 +349,15 @@ describe("specs in spec/", () => {
         released.open();
         await disposed;
       } else {
-        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-
         try {
-          const disposed = http.dispose();
-          await vi.advanceTimersByTimeAsync(4999);
-          trace.step("give_up_finalizers", { overdue: true });
-          await vi.advanceTimersByTimeAsync(1);
-          await disposed;
+          await withFakeTimers(async () => {
+            const disposed = http.dispose();
+            await vi.advanceTimersByTimeAsync(4999);
+            trace.step("give_up_finalizers", { overdue: true });
+            await vi.advanceTimersByTimeAsync(1);
+            await disposed;
+          });
         } finally {
-          vi.useRealTimers();
           released.open();
         }
       }

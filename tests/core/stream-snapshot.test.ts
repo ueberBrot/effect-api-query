@@ -1104,7 +1104,7 @@ describe("stream snapshots", () => {
             },
           })
         ).resolves.toBe(1);
-      });
+      }).pipe(Effect.ensuring(Effect.sync(hold.open)));
     })
   );
 

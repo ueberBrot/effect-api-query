@@ -33,12 +33,12 @@ import {
   startSlowCleanup,
   disposeWithFakeTimers,
   resumeAtDeadline,
-  withDisposalClock,
   isInterrupted,
   disposedCode,
   queryViews as views,
   interruptReport,
 } from "../fixtures/slow-cleanup";
+import { withFakeTimers } from "../fixtures/timers";
 
 const accountsRpc = RpcGroup.make(
   Rpc.make("accounts.read", {
@@ -188,7 +188,7 @@ describe("draining dispose", () => {
     const renamed = captureFailure(rename.mutate({ id: 7 }));
     await entered.promise;
 
-    const { disposed } = await withDisposalClock(() => {
+    const { disposed } = await withFakeTimers(() => {
       const pending = (async () => {
         await rpc.dispose(options);
         events.push("disposed");
