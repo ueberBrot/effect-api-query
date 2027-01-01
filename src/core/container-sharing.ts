@@ -89,15 +89,15 @@ export const shareContainer = (
   previous: Container,
   incoming: Container,
   share: ShareNode
-): unknown => {
+): Container | undefined => {
   if (Array.isArray(previous) !== Array.isArray(incoming)) {
-    return incoming;
+    return undefined;
   }
 
   const keys = plainKeys(incoming);
 
   if (keys === undefined) {
-    return incoming;
+    return undefined;
   }
 
   let sameAsPrevious: boolean = keys.length === plainKeys(previous)?.length;
@@ -108,7 +108,7 @@ export const shareContainer = (
     const next = ownDataProperty(incoming, key);
 
     if (next?.enumerable !== true) {
-      return incoming;
+      return undefined;
     }
 
     const prev = ownDataProperty(previous, key);

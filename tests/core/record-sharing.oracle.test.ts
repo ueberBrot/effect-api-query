@@ -7,7 +7,12 @@ import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 
 import { DecodedRecord } from "../fixtures/decoded-record";
-import { weight, cyclicList, unreadable } from "../fixtures/decoded-sharing";
+import {
+  weight,
+  cyclicList,
+  unreadable,
+  opaqueChild,
+} from "../fixtures/decoded-sharing";
 import { corruptObservation } from "../fixtures/oracle-checkpoints";
 import {
   fieldChecks,
@@ -102,15 +107,6 @@ const valueId = "decoded-state";
 
 const opaquePrototype = Object.freeze({});
 
-const stable = new Proxy(
-  {},
-  {
-    ownKeys() {
-      throw new Error("Enumerated an identical child");
-    },
-  }
-);
-
 const shadowedMethod = (method: typeof Equal.symbol | typeof Hash.symbol) => {
   const prototype = Object.defineProperty(
     {
@@ -142,12 +138,14 @@ const containers = {
           },
         }),
 
-  "stable-reference": () => [stable],
+  "stable-reference": () => [opaqueChild],
   "frozen-decimal": () => Option.some(Object.freeze(BigDecimal.make(0n, 0))),
   "same-private": () => weight("g"),
   "changed-private": (n: number) => weight(n === 1 ? "g" : "oz"),
   redacted: () => Redacted.make(1),
   unknown: () => withPrototype(record(1), opaquePrototype),
+  "undefined-value": (n: number) =>
+    Option.some(n === 1 ? undefined : record(1)),
   "null-value": (n: number) => Option.some(n === 1 ? null : record(1)),
   "changed-visibility": (n: number) =>
     Object.defineProperty(instance(1), "value", { enumerable: n === 1 }),
@@ -177,6 +175,7 @@ const variations = [
   "redacted",
   "unknown",
   "null-value",
+  "undefined-value",
   "changed-visibility",
   "undefined-field",
   "not-array",
@@ -187,7 +186,7 @@ oracleProperty({
   owns,
   law: {
     statement:
-      "Shared children need no inspection. Preserve matching amounts and private state verified by Equal. Replace opaque values, changed fields and changes of container kind, even when the enumerable entries match.",
+      "Keep an identical child even if it cannot be enumerated. Preserve matching amounts and private state verified by Equal. Replace opaque values, changed fields and changes of container kind, even when the enumerable entries match.",
     authority:
       "ADR 0067, Share decoded values, Compare private fields and Know what is compared.",
     limits:

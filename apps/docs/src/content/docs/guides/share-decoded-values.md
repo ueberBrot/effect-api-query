@@ -16,6 +16,8 @@ const after = queryClient.getQueryData(options.queryKey);
 
 If one record changes, the cache replaces that record and the containers around it. Arrays compare by position, so a record that moves to another index gets a new reference.
 
+If a response uses the same object twice, the cached result keeps that link. For example, when `response.row` is a key in `response.prices`, a refetch preserves the result of `prices.has(row)`. If the service later returns two distinct objects with equal fields, the lookup now misses. The cache can take the whole incoming response to keep these identities or a cycle intact.
+
 ## Know what is compared
 
 The cache keeps an old value only if the new one has the same class and the same content:
@@ -34,6 +36,8 @@ If an incoming array or record has an own getter or setter, the cache takes that
 Adding a property to a `Date`, `URL`, `Uint8Array`, `Map`, `Set`, `DateTime`, `Duration`, or `BigDecimal` makes the cache use the incoming value. This includes non-enumerable fields and symbols. You can freeze a decoded `BigDecimal`. The cache compares its coefficient and scale directly, so a refetch never needs to write a normalized value to it.
 
 To check a byte view for extra properties, JavaScript enumerates one key per byte. Above 64 KiB the cache takes the new view without that allocation, even if the bytes match. If the server assigns a new revision whenever any field changes, a [custom comparison](#use-your-own-comparison) can compare revisions instead.
+
+The comparison can inspect the root and up to 500 nested object levels. Beyond that it takes the incoming branch. When combining old and new fields, it checks own data fields and entries of maps and sets for links. If a new branch contains a byte view too large to inspect, the cache can take the whole response. Put links in data fields when you need them to survive a refetch. Getters and private fields can hide links.
 
 The cache replaces every other value, because the comparison cannot see all of its state. Examples are `HashMap`, `HashSet`, `URLSearchParams`, `Headers`, `Redacted`, subclasses of `Date` or `Map`, and other classes that neither come from `Schema.Class` nor implement `Equal`. It also cannot see [private fields](#compare-private-fields) of a `Schema.Class`.
 
