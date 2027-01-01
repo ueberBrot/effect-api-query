@@ -19,6 +19,17 @@ import { captureFailure, gate } from "./async";
 export const prefixedHash = (prefix: string) => (key: QueryKey) =>
   `${prefix}:${JSON.stringify(key)}`;
 
+export const hashOverrides = [
+  { name: "hash", field: "queryHash", value: "override" },
+  {
+    name: "hash-function",
+    field: "queryKeyHashFn",
+    value: prefixedHash("override"),
+  },
+  { name: "undefined-hash", field: "queryHash", value: undefined },
+  { name: "undefined-function", field: "queryKeyHashFn", value: undefined },
+] as const;
+
 export const useQueryHash = (client: QueryClient, prefix: string) => {
   const defaults = client.getDefaultOptions();
 
