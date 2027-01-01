@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/query-core";
+import type { QueryClient, QueryKey } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -10,7 +10,10 @@ import {
   createRpcQueryUtils,
   hydrateQueries,
 } from "#effect-api-query";
-import { createHydrationRegistry } from "#effect-api-query/advanced";
+import {
+  createHydrationRegistry,
+  queryViewCodec,
+} from "#effect-api-query/advanced";
 
 import { Profile } from "../types/docs-hydration-rich";
 import { captureFailure } from "./async";
@@ -38,6 +41,16 @@ export const profile = (id: number) =>
 export const profileTree = createRpcQueryUtils(profileGroup, {
   client: makeUnusedRpcClient(profileGroup),
 });
+
+export const profileScope = ["custom", { region: "eu", id: 1 }] as const;
+export const reorderedScope = ["custom", { id: 1, region: "eu" }] as const;
+
+export const customProfileCodec = (path: QueryKey = profileScope) =>
+  queryViewCodec(
+    { ...profileTree.profile.read, key: () => path },
+    "query",
+    Profile
+  );
 
 export const seedPausedMutation = (client: QueryClient) => {
   client.getMutationCache().build(client, {}).state.isPaused = true;

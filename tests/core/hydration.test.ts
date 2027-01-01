@@ -32,6 +32,10 @@ import {
 } from "../fixtures/effect-rpc.ts";
 import { makeStubHttpClient } from "../fixtures/http-client";
 import { makeHydrationClients, roundTripJson } from "../fixtures/hydration";
+import {
+  customProfileCodec,
+  reorderedScope,
+} from "../fixtures/profile-snapshot";
 import { makeQueryClient } from "../fixtures/query-cache";
 import { Profile } from "../types/docs-hydration-rich.ts";
 import { Cursor, HistoryElement } from "../types/docs-hydration-views.ts";
@@ -66,11 +70,7 @@ const propertyHistoryKey = propertyRpc.watch.streamedKey({
 
 describe("hydration prefix matching", () => {
   it("inspects generated paths equally with a custom codec first or last", () => {
-    const custom = queryViewCodec(
-      { ...propertyRpc.read, key: () => ["custom", { region: "eu", id: 1 }] },
-      "query",
-      Profile
-    );
+    const custom = customProfileCodec();
 
     const codec = queryViewCodec(propertyRpc.read, "query", Profile);
     const prefix = [...codec.prefix];
@@ -86,9 +86,7 @@ describe("hydration prefix matching", () => {
     const key = propertyRpc.read.queryKey({ input: { id: 1 } });
 
     for (const registry of [first, last]) {
-      expect(
-        registry.matches(["custom", { id: 1, region: "eu" }, "query"])
-      ).toBe(true);
+      expect(registry.matches([...reorderedScope, "query"])).toBe(true);
       expect(registry.matches(key)).toBe(true);
       expect(registry.matches([...key, "extra"])).toBe(false);
     }
