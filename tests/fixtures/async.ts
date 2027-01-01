@@ -67,3 +67,25 @@ export const gate = () => {
 
   return { promise, open };
 };
+
+export const pauseInterceptor = () => {
+  const intercepted = gate();
+  const resumed = gate();
+
+  const pause = async () => {
+    intercepted.open();
+    await resumed.promise;
+  };
+
+  const pauseThenNext = async <A>({
+    next,
+  }: {
+    readonly next: () => Promise<A>;
+  }) => {
+    await pause();
+
+    return await next();
+  };
+
+  return { intercepted, resumed, pause, pauseThenNext };
+};

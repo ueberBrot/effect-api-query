@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "dd4a000a16d323f530ff55dc0427f9c894824261d3ef8818b243570ef3589772",
+      "fingerprint": "9afe419e3710877f5ba5e9fa3ba4516ffb24d7fff1e2b40895712f1663743b1f",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -299,7 +299,7 @@
         "src/core/branch-filter.ts": "79f5f84fadd0bed51117f1cb12bb50ac9b5b32e5e37bd5aa3ce9f2d07bf2e571",
         "src/core/cached-data-codec.ts": "760ad6c4222a4e5e555da0e4e19c3bfed1c745b37ed0ad7fa2efb8348266aeae",
         "src/core/canonical-key.ts": "c4ed73f0c513d76bd0bedda55ba17d38e4637948fceb731019cfb9742486e365",
-        "src/core/client-source.ts": "26a86a6b748b98c13a7405ea2be7ffab19b181a05ac22d023bc756fde24cc087",
+        "src/core/client-source.ts": "97d5218614b37ede6349b8fc21569f384a4fd25e540e19265ab44533553dc4af",
         "src/core/configure-utils.ts": "949282eb94a1dc93cd56bb9e214b039b902c68cb644c4a7c2ae42fa6f4f1a805",
         "src/core/configure.ts": "c12c5dba7f1768fbf5890c55c4a528fa6628816a162387574463e46d0f1b70a6",
         "src/core/container-sharing.ts": "45ae657caf546a9e7187f94c679e86963de537ba9e1820fbd9d88906f380fe02",
@@ -376,7 +376,8 @@
         "tests/core/hydration-views.oracle.test.ts": "083e185b15c73af08b3b2cc9e5d3206c61930411d0a8b31d90acf1488eb6d30b",
         "tests/core/hydration.test.ts": "da028f407aaace28e2e1997229adfa60f29edb5621b866b9a91812060506bd3e",
         "tests/core/interceptor.test.ts": "3dca32a642be9447032326ac1e6483768275cde0daa71ffc327ec1ddff907717",
-        "tests/core/layer-dispose-drain.test.ts": "35acf250b02d56c1386ea6319ab97aa2f40e513618b7f14070649421134d9b70",
+        "tests/core/layer-dispose-drain.test.ts": "fbe6ef25da964928756624b0355a270be3edcacee09938f1e3734fa06e6da408",
+        "tests/core/layer-dispose.oracle.test.ts": "b0330d9a790df1c1b18abbb89efce92b8006531321f12c75fc2b05180812bf94",
         "tests/core/layer-rebuild-conformance.test.ts": "165bb0a64d56a42365677a73d30728e6fb510a93beddb238058b987603b1ce0a",
         "tests/core/layer-setup.test.ts": "de5fcbf958ff5868d66bb7ce92945b0efeab26eb29a74e32e9a68ad5e7b30cc0",
         "tests/core/lazy-leaves-and-unified-keys.test.ts": "3c8e2c8714b997530d0830dac0572234e5fe0d41e9113754aafc906b73588604",
@@ -415,7 +416,7 @@
         "tests/core/stream-window.oracle.test.ts": "5f18ca63fc4c57a492386aba3fbb9a0883f225f546bb12e674a2e32c32dfb80b",
         "tests/core/streamed-query-stale-time.test.ts": "e634299c1909035456528c76d9f9efa2f437076b175c87903e0ca29b900d4fea",
         "tests/core/to-stream.test.ts": "b78c81aacd4e5a205be48568f68a9ab23ff303e25ae6086e49ac4859b937e83b",
-        "tests/fixtures/async.ts": "0f6e12dfc2b7bb98dbce06b3b45a4bb9f551152363d16179c04b37bc9a9198e9",
+        "tests/fixtures/async.ts": "b4162139c9e0c7b6623f311dc2b15161316f131d944663baf8ff0ef1adf1b0aa",
         "tests/fixtures/decoded-sharing.ts": "96fae07241448a0b4c979f6ce0efb28e00911773540c942b0e5bd79033b9e364",
         "tests/fixtures/docs-websocket-use.ts": "1c0778c113eeaf4a451c14814533f4e00077287ba76befb535ccd05b39b0fc2c",
         "tests/fixtures/effect-rpc.ts": "bb439ade18a7ba2dc8db17482da2fe61fd17982d2f06454b7609a0edd74512ab",
@@ -439,7 +440,7 @@
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
         "tests/fixtures/sensor-report.ts": "36d0536be577de1a7674c4cd4a157786276a4556af9d45e5bc01608734e85d45",
         "tests/fixtures/server-local-authorization.ts": "c39fb60654c4cac581b75fc95e41ff1f8f639fe83793b32bff03277d04a5f0c9",
-        "tests/fixtures/slow-cleanup.ts": "6937640fb487bddf348bef6866d88cb4c20de06d6825b609675f60399c4265ef",
+        "tests/fixtures/slow-cleanup.ts": "fb1d1081c39c0833deb32f4be9d9aedd53f90ad7509d7754fa0d0476cb8de5d1",
         "tests/fixtures/socket-client.ts": "ae7c13d4ffee613df2b9736a509f76c4b66a3c18093e3a22d41dbbb660a14cd4",
         "tests/fixtures/spec-trace.ts": "e18ebd96f47f4e0be058ad1e8f7a89cd5590e9f95d7cf77adaa05808220dbae5",
         "tests/fixtures/stream-finalizers.ts": "02bca6123b7945a22a475c4df5fc8a7a00d027162781aa69b8123373fa71cf77",
@@ -600,15 +601,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "4378a1611ba5a7455c472fefb0663cdb9186d7e1",
+      "head": "1adfc52f162491f601573cb4b41f2d141e16615f",
       "outcome": "no-change",
-      "reason": "The new RPC and HTTP transfer cases exercise the existing normalization, union and header rules from ADRs 0012, 0047 and 0058. Shared test clients and JSON helpers leave the shipped API, guidance, domain map and skill tree unchanged. All 132 hydration oracle checks and all 22 quality steps passed.",
+      "reason": "The Layer guidance already promises one disposal outcome for every caller. The implementation now reserves that outcome before interrupting a query as required by ADRs 0060 and 0065. The planning record, domain map and skill tree still describe the supported lifetime. Seed 71 reproduced the defect before the fix. All 47 models, 64 conformance tests and 22 quality steps passed.",
       "evidence": [
-        "Changed: tests/core/cache-recipes.test.ts, tests/core/contract-hydration.test.ts, tests/core/hydration-schemas.test.ts, tests/core/hydration-views.oracle.test.ts, tests/core/hydration.test.ts, tests/fixtures/hydration-views.ts, tests/fixtures/hydration.ts, tests/fixtures/profile-snapshot.ts, tests/http/hydration.test.ts at 4378a1611ba5a7455c472fefb0663cdb9186d7e1"
+        "Changed: src/core/client-source.ts, tests/core/layer-dispose-drain.test.ts, tests/core/layer-dispose.oracle.test.ts, tests/fixtures/async.ts, tests/fixtures/slow-cleanup.ts at 1adfc52f162491f601573cb4b41f2d141e16615f"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "8f57bde2f45a18edefd8af0dc36c7d149bb890b620d2f2dd4dfb273ed7c4ee08",
+      "fingerprint": "53856df6008b19020db0078ab4f1b8dd7d0c6acb5c18546d05e594950560edc6",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -907,7 +908,7 @@
         "src/core/branch-filter.ts": "79f5f84fadd0bed51117f1cb12bb50ac9b5b32e5e37bd5aa3ce9f2d07bf2e571",
         "src/core/cached-data-codec.ts": "760ad6c4222a4e5e555da0e4e19c3bfed1c745b37ed0ad7fa2efb8348266aeae",
         "src/core/canonical-key.ts": "c4ed73f0c513d76bd0bedda55ba17d38e4637948fceb731019cfb9742486e365",
-        "src/core/client-source.ts": "26a86a6b748b98c13a7405ea2be7ffab19b181a05ac22d023bc756fde24cc087",
+        "src/core/client-source.ts": "97d5218614b37ede6349b8fc21569f384a4fd25e540e19265ab44533553dc4af",
         "src/core/configure-utils.ts": "949282eb94a1dc93cd56bb9e214b039b902c68cb644c4a7c2ae42fa6f4f1a805",
         "src/core/configure.ts": "c12c5dba7f1768fbf5890c55c4a528fa6628816a162387574463e46d0f1b70a6",
         "src/core/container-sharing.ts": "45ae657caf546a9e7187f94c679e86963de537ba9e1820fbd9d88906f380fe02",
@@ -984,7 +985,8 @@
         "tests/core/hydration-views.oracle.test.ts": "083e185b15c73af08b3b2cc9e5d3206c61930411d0a8b31d90acf1488eb6d30b",
         "tests/core/hydration.test.ts": "da028f407aaace28e2e1997229adfa60f29edb5621b866b9a91812060506bd3e",
         "tests/core/interceptor.test.ts": "3dca32a642be9447032326ac1e6483768275cde0daa71ffc327ec1ddff907717",
-        "tests/core/layer-dispose-drain.test.ts": "35acf250b02d56c1386ea6319ab97aa2f40e513618b7f14070649421134d9b70",
+        "tests/core/layer-dispose-drain.test.ts": "fbe6ef25da964928756624b0355a270be3edcacee09938f1e3734fa06e6da408",
+        "tests/core/layer-dispose.oracle.test.ts": "b0330d9a790df1c1b18abbb89efce92b8006531321f12c75fc2b05180812bf94",
         "tests/core/layer-rebuild-conformance.test.ts": "165bb0a64d56a42365677a73d30728e6fb510a93beddb238058b987603b1ce0a",
         "tests/core/layer-setup.test.ts": "de5fcbf958ff5868d66bb7ce92945b0efeab26eb29a74e32e9a68ad5e7b30cc0",
         "tests/core/lazy-leaves-and-unified-keys.test.ts": "3c8e2c8714b997530d0830dac0572234e5fe0d41e9113754aafc906b73588604",
@@ -1023,7 +1025,7 @@
         "tests/core/stream-window.oracle.test.ts": "5f18ca63fc4c57a492386aba3fbb9a0883f225f546bb12e674a2e32c32dfb80b",
         "tests/core/streamed-query-stale-time.test.ts": "e634299c1909035456528c76d9f9efa2f437076b175c87903e0ca29b900d4fea",
         "tests/core/to-stream.test.ts": "b78c81aacd4e5a205be48568f68a9ab23ff303e25ae6086e49ac4859b937e83b",
-        "tests/fixtures/async.ts": "0f6e12dfc2b7bb98dbce06b3b45a4bb9f551152363d16179c04b37bc9a9198e9",
+        "tests/fixtures/async.ts": "b4162139c9e0c7b6623f311dc2b15161316f131d944663baf8ff0ef1adf1b0aa",
         "tests/fixtures/decoded-sharing.ts": "96fae07241448a0b4c979f6ce0efb28e00911773540c942b0e5bd79033b9e364",
         "tests/fixtures/docs-websocket-use.ts": "1c0778c113eeaf4a451c14814533f4e00077287ba76befb535ccd05b39b0fc2c",
         "tests/fixtures/effect-rpc.ts": "bb439ade18a7ba2dc8db17482da2fe61fd17982d2f06454b7609a0edd74512ab",
@@ -1047,7 +1049,7 @@
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
         "tests/fixtures/sensor-report.ts": "36d0536be577de1a7674c4cd4a157786276a4556af9d45e5bc01608734e85d45",
         "tests/fixtures/server-local-authorization.ts": "c39fb60654c4cac581b75fc95e41ff1f8f639fe83793b32bff03277d04a5f0c9",
-        "tests/fixtures/slow-cleanup.ts": "6937640fb487bddf348bef6866d88cb4c20de06d6825b609675f60399c4265ef",
+        "tests/fixtures/slow-cleanup.ts": "fb1d1081c39c0833deb32f4be9d9aedd53f90ad7509d7754fa0d0476cb8de5d1",
         "tests/fixtures/socket-client.ts": "ae7c13d4ffee613df2b9736a509f76c4b66a3c18093e3a22d41dbbb660a14cd4",
         "tests/fixtures/spec-trace.ts": "e18ebd96f47f4e0be058ad1e8f7a89cd5590e9f95d7cf77adaa05808220dbae5",
         "tests/fixtures/stream-finalizers.ts": "02bca6123b7945a22a475c4df5fc8a7a00d027162781aa69b8123373fa71cf77",
@@ -1208,11 +1210,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "4378a1611ba5a7455c472fefb0663cdb9186d7e1",
+      "head": "1adfc52f162491f601573cb4b41f2d141e16615f",
       "outcome": "no-change",
-      "reason": "The new RPC and HTTP transfer cases exercise the existing normalization, union and header rules from ADRs 0012, 0047 and 0058. Shared test clients and JSON helpers leave the shipped API, guidance, domain map and skill tree unchanged. All 132 hydration oracle checks and all 22 quality steps passed.",
+      "reason": "The Layer guidance already promises one disposal outcome for every caller. The implementation now reserves that outcome before interrupting a query as required by ADRs 0060 and 0065. The planning record, domain map and skill tree still describe the supported lifetime. Seed 71 reproduced the defect before the fix. All 47 models, 64 conformance tests and 22 quality steps passed.",
       "evidence": [
-        "Changed: tests/core/cache-recipes.test.ts, tests/core/contract-hydration.test.ts, tests/core/hydration-schemas.test.ts, tests/core/hydration-views.oracle.test.ts, tests/core/hydration.test.ts, tests/fixtures/hydration-views.ts, tests/fixtures/hydration.ts, tests/fixtures/profile-snapshot.ts, tests/http/hydration.test.ts at 4378a1611ba5a7455c472fefb0663cdb9186d7e1"
+        "Changed: src/core/client-source.ts, tests/core/layer-dispose-drain.test.ts, tests/core/layer-dispose.oracle.test.ts, tests/fixtures/async.ts, tests/fixtures/slow-cleanup.ts at 1adfc52f162491f601573cb4b41f2d141e16615f"
       ]
     },
     "source:vite.config.ts": {
