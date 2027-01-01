@@ -1,19 +1,10 @@
 import { setImmediate } from "node:timers/promises";
 
 import { describe, expect, it } from "@effect/vitest";
-import { QueryClient } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Reactivity from "effect/reactivity/Reactivity";
-import * as Scope from "effect/Scope";
 import { createTrace } from "vitest-spock";
 
-import {
-  bindReactivityInvalidation,
-  QueryClientService,
-} from "#effect-api-query/advanced";
-
-import { gate } from "../fixtures/async";
+import { holdRefetch, makeReactivityTest } from "../fixtures/reactivity";
 import { checkTrace } from "../fixtures/spec-trace";
 
 const nextTurn = Effect.promise(async () => {
@@ -21,12 +12,9 @@ const nextTurn = Effect.promise(async () => {
 });
 
 const recordBridge = Effect.fnUntraced(function* recordBridge() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { gcTime: Infinity } },
-  });
+  const { queryClient, reactivity, bind, listeners, close } =
+    yield* makeReactivityTest();
 
-  const reactivity = yield* Reactivity.make;
-  const scope = yield* Scope.make();
   const returned = new Set<string>();
 
   const trace = createTrace({
@@ -37,52 +25,27 @@ const recordBridge = Effect.fnUntraced(function* recordBridge() {
   });
 
   const running = new Set<number>();
-  let listeners = 0;
   let started = 0;
 
-  const passes = [0, 1, 2].map((pass) => {
-    const dispatched = gate();
-    const refetched = gate();
-    const queryKey = ["pass", pass];
-    queryClient.setQueryDefaults(queryKey, {
-      queryFn: async () => {
+  const passes = [0, 1, 2].map((pass) =>
+    holdRefetch(queryClient, ["pass", pass], {
+      start: () => {
         started += 1;
         running.add(pass);
         trace.step("dispatch", { started, running: [...running] });
-        dispatched.open();
-        await refetched.promise;
+      },
+      finish: () => {
         running.delete(pass);
         trace.step("finish", [pass], { running: [...running] });
-
-        return "new";
       },
-    });
+    })
+  );
 
-    queryClient.setQueryData(queryKey, "old");
-
-    return { queryKey, dispatched: dispatched.promise, finish: refetched.open };
-  });
-
-  const bridge = yield* bindReactivityInvalidation(
+  const bridge = yield* bind(
     passes.map(({ queryKey }, pass) => ({
       keys: [`users:${pass}`],
       filter: { queryKey, refetchType: "all" },
     }))
-  ).pipe(
-    Effect.provideService(Scope.Scope, scope),
-    Effect.provideService(Reactivity.Reactivity, {
-      ...reactivity,
-      registerUnsafe: (keys, handler) => {
-        const unregister = reactivity.registerUnsafe(keys, handler);
-        listeners += 1;
-
-        return () => {
-          listeners -= 1;
-          unregister();
-        };
-      },
-    }),
-    Effect.provideService(QueryClientService, queryClient)
   );
 
   const triggerUnlogged = (pass: number) => {
@@ -90,14 +53,8 @@ const recordBridge = Effect.fnUntraced(function* recordBridge() {
   };
 
   return {
-    dispatched: (pass: number) =>
-      Effect.promise(async () => {
-        await passes[pass]?.dispatched;
-      }),
-    finish: (pass: number) =>
-      Effect.sync(() => {
-        passes[pass]?.finish();
-      }),
+    dispatched: (pass: number) => passes[pass]?.started ?? Effect.void,
+    finish: (pass: number) => passes[pass]?.finish ?? Effect.void,
     trigger: (pass: number) =>
       Effect.sync(() => {
         trace.step("trigger");
@@ -119,7 +76,7 @@ const recordBridge = Effect.fnUntraced(function* recordBridge() {
     close: Effect.suspend(() => {
       trace.step("close");
 
-      return Scope.close(scope, Exit.void);
+      return close;
     }),
     check: Effect.gen(function* checkBridge() {
       for (let turn = 0; turn < 50 && returned.size < 2; turn += 1) {
@@ -128,7 +85,7 @@ const recordBridge = Effect.fnUntraced(function* recordBridge() {
 
       trace.step("rest", {
         started,
-        closed: listeners === 0,
+        closed: listeners() === 0,
         flushes: ["first", "second"].map((name) => [
           name,
           returned.has(name) ? "Returned" : "Waiting",
