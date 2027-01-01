@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "b4b46fa8183d91bf226e2597f3922062161927d63291d7bf2098c660fc7a345a",
+      "fingerprint": "0833d6e723756e1a59e11df37f6c4002db8e72212e531324be098ce1d86d6155",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -395,8 +395,9 @@
         "tests/core/query-owner.test.ts": "c75f00c3e973e7663ae016706979ba3a9920354eaf31e04fc6a0bace97aa588b",
         "tests/core/query-prefix-index.test.ts": "a5befb71e10b16c62ce71b280d36dcd990f675442fb7f18ea2fb6cc3f1be2bf0",
         "tests/core/query-usability.test.ts": "a8e68e8ae39e748644327c02107515b75cabb4336a1bc42f8f85d7eca8cf13c2",
-        "tests/core/reactivity-invalidation-conformance.test.ts": "d130d8359fe3c73be057de50b47c5b064231f7bae9f8c9f3a5c8beb87d772480",
-        "tests/core/reactivity-invalidation.test.ts": "e058f6968b75cd027535e5ea7247d6292c28eeba4f9ed3907919fff1038a84da",
+        "tests/core/reactivity-invalidation-conformance.test.ts": "7b40bb4c3b63ed4ecb719066e46cb14eef5003623c09c8932faa10eb8a35dc09",
+        "tests/core/reactivity-invalidation.test.ts": "6879a8f32b1cac327880aecc243a0d294b5361d9de1cceea0e2004ca53e62994",
+        "tests/core/reactivity-routing.oracle.test.ts": "33f6f847332dbc145b9f02e5474a4a9f4b768e067befd3fec52fbaa4563dd0b9",
         "tests/core/resume-history.test.ts": "798d41fbb50f3ce396ff3b83ea1398f0b516e9ac1ee688c1cc5ca6eabe9def23",
         "tests/core/retry-transient-failures.test.ts": "0f96a75846b63eb00e3c482e0e13caeb3d0ec47efe9c031ed79a815737c0dd18",
         "tests/core/sharing-policy.oracle.test.ts": "20b6b342199e49b37cbd765a1ee8300d9d10d3e55d5faf6fb7dc0de54c04a6fd",
@@ -448,6 +449,8 @@
         "tests/fixtures/query-cache.ts": "1b35cbf77c4615316c863f1f0cff58b5622edd3e02530c11a01bab8bc5a7c6fd",
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
         "tests/fixtures/query-owner.ts": "4955739080d11e1bb7185cfa6c571d6aaf777ca55f02ec0237c59743b6ef5e8a",
+        "tests/fixtures/reactivity-routing.ts": "d9cf4e6a4191fb5f9f625172cd774bcf6f4d60eeb88b9a419790c9e0633a1fee",
+        "tests/fixtures/reactivity.ts": "4994da8e87a27568b0c225c042cc82a474c78a389ba9c92c8df4b30a0a24ae1a",
         "tests/fixtures/sensor-report.ts": "36d0536be577de1a7674c4cd4a157786276a4556af9d45e5bc01608734e85d45",
         "tests/fixtures/server-local-authorization.ts": "c39fb60654c4cac581b75fc95e41ff1f8f639fe83793b32bff03277d04a5f0c9",
         "tests/fixtures/slow-cleanup.ts": "6ccea385e71381cdcf01725aabc16910364b95d675ad67c47097110d823237ab",
@@ -616,15 +619,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "d9750900d9c62ae715b09c6b26362319450060c6",
+      "head": "f55c72246bf70b41348cf9da39274714c2fcc184",
       "outcome": "no-change",
-      "reason": "The abort listener now reads the same request reason from the dispatching AbortSignal. Snapshot rollback, delayed notification and retained callback tests verify the existing contract. Verified with 156 timing comparisons, Spock conformance and all quality tasks. No changes to shipped guidance.",
+      "reason": "The new Reactivity key matching and batching oracles, property tests and shared scoped fixtures exercise ADR 0053 without changing the exported bridge. All 50 deterministic checks, 50 property runs, conformance and the full quality gate passed. No shipped guidance changes.",
       "evidence": [
-        "Changed: src/core/stream-snapshot.ts, tests/core/stream-snapshot-rollback.oracle.test.ts, tests/core/stream-snapshot.test.ts, tests/fixtures/async.ts, tests/fixtures/snapshot-rollback.ts, tests/fixtures/stream-snapshot.ts at d9750900d9c62ae715b09c6b26362319450060c6"
+        "Changed: tests/core/reactivity-invalidation-conformance.test.ts, tests/core/reactivity-invalidation.test.ts, tests/core/reactivity-routing.oracle.test.ts, tests/fixtures/reactivity-routing.ts, tests/fixtures/reactivity.ts at f55c72246bf70b41348cf9da39274714c2fcc184"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "89fe96bb5837f58725098d03d557128091631532ac7cc63b85a1affa57070a10",
+      "fingerprint": "34f15055ddff0afb67b05e079c6fefc9b46b409fcc572aed48f49a20ddc5b584",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -1019,8 +1022,9 @@
         "tests/core/query-owner.test.ts": "c75f00c3e973e7663ae016706979ba3a9920354eaf31e04fc6a0bace97aa588b",
         "tests/core/query-prefix-index.test.ts": "a5befb71e10b16c62ce71b280d36dcd990f675442fb7f18ea2fb6cc3f1be2bf0",
         "tests/core/query-usability.test.ts": "a8e68e8ae39e748644327c02107515b75cabb4336a1bc42f8f85d7eca8cf13c2",
-        "tests/core/reactivity-invalidation-conformance.test.ts": "d130d8359fe3c73be057de50b47c5b064231f7bae9f8c9f3a5c8beb87d772480",
-        "tests/core/reactivity-invalidation.test.ts": "e058f6968b75cd027535e5ea7247d6292c28eeba4f9ed3907919fff1038a84da",
+        "tests/core/reactivity-invalidation-conformance.test.ts": "7b40bb4c3b63ed4ecb719066e46cb14eef5003623c09c8932faa10eb8a35dc09",
+        "tests/core/reactivity-invalidation.test.ts": "6879a8f32b1cac327880aecc243a0d294b5361d9de1cceea0e2004ca53e62994",
+        "tests/core/reactivity-routing.oracle.test.ts": "33f6f847332dbc145b9f02e5474a4a9f4b768e067befd3fec52fbaa4563dd0b9",
         "tests/core/resume-history.test.ts": "798d41fbb50f3ce396ff3b83ea1398f0b516e9ac1ee688c1cc5ca6eabe9def23",
         "tests/core/retry-transient-failures.test.ts": "0f96a75846b63eb00e3c482e0e13caeb3d0ec47efe9c031ed79a815737c0dd18",
         "tests/core/sharing-policy.oracle.test.ts": "20b6b342199e49b37cbd765a1ee8300d9d10d3e55d5faf6fb7dc0de54c04a6fd",
@@ -1072,6 +1076,8 @@
         "tests/fixtures/query-cache.ts": "1b35cbf77c4615316c863f1f0cff58b5622edd3e02530c11a01bab8bc5a7c6fd",
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
         "tests/fixtures/query-owner.ts": "4955739080d11e1bb7185cfa6c571d6aaf777ca55f02ec0237c59743b6ef5e8a",
+        "tests/fixtures/reactivity-routing.ts": "d9cf4e6a4191fb5f9f625172cd774bcf6f4d60eeb88b9a419790c9e0633a1fee",
+        "tests/fixtures/reactivity.ts": "4994da8e87a27568b0c225c042cc82a474c78a389ba9c92c8df4b30a0a24ae1a",
         "tests/fixtures/sensor-report.ts": "36d0536be577de1a7674c4cd4a157786276a4556af9d45e5bc01608734e85d45",
         "tests/fixtures/server-local-authorization.ts": "c39fb60654c4cac581b75fc95e41ff1f8f639fe83793b32bff03277d04a5f0c9",
         "tests/fixtures/slow-cleanup.ts": "6ccea385e71381cdcf01725aabc16910364b95d675ad67c47097110d823237ab",
@@ -1240,11 +1246,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "d9750900d9c62ae715b09c6b26362319450060c6",
+      "head": "f55c72246bf70b41348cf9da39274714c2fcc184",
       "outcome": "no-change",
-      "reason": "The abort listener now reads the same request reason from the dispatching AbortSignal. Snapshot rollback, delayed notification and retained callback tests verify the existing contract. Verified with 156 timing comparisons, Spock conformance and all quality tasks. No changes to shipped guidance.",
+      "reason": "The new Reactivity key matching and batching oracles, property tests and shared scoped fixtures exercise ADR 0053 without changing the exported bridge. All 50 deterministic checks, 50 property runs, conformance and the full quality gate passed. No shipped guidance changes.",
       "evidence": [
-        "Changed: src/core/stream-snapshot.ts, tests/core/stream-snapshot-rollback.oracle.test.ts, tests/core/stream-snapshot.test.ts, tests/fixtures/async.ts, tests/fixtures/snapshot-rollback.ts, tests/fixtures/stream-snapshot.ts at d9750900d9c62ae715b09c6b26362319450060c6"
+        "Changed: tests/core/reactivity-invalidation-conformance.test.ts, tests/core/reactivity-invalidation.test.ts, tests/core/reactivity-routing.oracle.test.ts, tests/fixtures/reactivity-routing.ts, tests/fixtures/reactivity.ts at f55c72246bf70b41348cf9da39274714c2fcc184"
       ]
     },
     "source:vite.config.ts": {
