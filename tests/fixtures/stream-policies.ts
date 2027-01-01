@@ -26,10 +26,6 @@ export const rpc = createRpcQueryUtils(group, {
 export const defaults = {
   live: { coalesceMs: 20 },
   streamed: { maxChunks: 2, publicationBatchSize: 2 },
-  decoder: { sseOptions: { maxEventSize: 128 } },
 } as const;
 
-export const configuredRpc = configureUtils(rpc, {
-  live: defaults.live,
-  streamed: defaults.streamed,
-});
+export const configuredRpc = configureUtils(rpc, defaults);

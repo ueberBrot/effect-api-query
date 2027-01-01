@@ -14,8 +14,7 @@ import { createRpcQueryUtils } from "#effect-api-query";
 import { captureFailure } from "../fixtures/async";
 import { fakeFlatClient } from "../fixtures/fake-clients";
 import { checkTrace } from "../fixtures/spec-trace";
-
-type RefetchMode = "reset" | "append" | "replace";
+import { RefetchMode } from "../fixtures/stream-publications";
 
 const historyRpc = RpcGroup.make(
   Rpc.make("history", { success: Schema.Int, stream: true })
@@ -36,7 +35,7 @@ const afterMicrotasks = async (
 };
 
 const recordFetches = Effect.fnUntraced(function* recordFetches(
-  mode: RefetchMode
+  mode: typeof RefetchMode.Type
 ) {
   const queryClient = new QueryClient();
   const trace = createTrace({ data: [], fetched: false });
@@ -167,9 +166,7 @@ const recordFetches = Effect.fnUntraced(function* recordFetches(
   };
 });
 
-const modes = ["reset", "append", "replace"] as const;
-
-describe.each(modes)("refetchMode %s", (mode) => {
+describe.each(RefetchMode.literals)("refetchMode %s", (mode) => {
   describe.each([0, 1, 2, 3, 4])(
     "a value %i microtasks before the cancellation",
     (delay) => {
