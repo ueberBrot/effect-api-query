@@ -183,16 +183,16 @@ export type EntryEncodingServices<Entry> =
       ? Encoding
       : never;
 
-export interface CompiledHydrationCodec {
+export interface CompiledHydrationCodec<Services = unknown> {
   readonly prefix: QueryKey;
   readonly encode: (
     // oxlint-disable-next-line anti-slop/no-unknown-parameters
     data: unknown
-  ) => Effect.Effect<unknown, Schema.SchemaError, unknown>;
+  ) => Effect.Effect<unknown, Schema.SchemaError, Services>;
   readonly decode: (
     // oxlint-disable-next-line anti-slop/no-unknown-parameters
     data: unknown
-  ) => Effect.Effect<unknown, Schema.SchemaError, unknown>;
+  ) => Effect.Effect<unknown, Schema.SchemaError, Services>;
 }
 
 const packageRegistries = new WeakMap<
@@ -200,12 +200,12 @@ const packageRegistries = new WeakMap<
   readonly CompiledHydrationCodec[]
 >();
 
-export const compileHydrationCodec = (
+export const compileHydrationCodec = <Services>(
   prefix: QueryKey,
-  schema: Schema.Codec<unknown, unknown, unknown, unknown>,
+  schema: Schema.Codec<unknown, unknown, Services, Services>,
   // oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns
   postDecode?: (value: unknown) => unknown
-): CompiledHydrationCodec => {
+): CompiledHydrationCodec<Services> => {
   const decode = Schema.decodeUnknownEffect(schema);
 
   return {
@@ -214,15 +214,15 @@ export const compileHydrationCodec = (
     decode:
       postDecode === undefined
         ? decode
-        : (data) =>
-            // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-            Effect.map(decode(data), postDecode),
+        : (data) => Effect.map(decode(data), postDecode),
   };
 };
 
-export const buildHydrationRegistry = (
-  codecs: readonly CompiledHydrationCodec[]
-): HydrationRegistry<unknown, unknown> => {
+type SnapshotQuery = DehydratedState["queries"][number];
+
+export const buildHydrationRegistry = <Services>(
+  codecs: readonly CompiledHydrationCodec<Services>[]
+): HydrationRegistry<Services, Services> => {
   const codecFor = indexQueryPrefixes(
     codecs.map((codec) => [codec.prefix, codec] as const),
     { duplicateError: () => new HydrationCodecError("DuplicateCodec") }
@@ -231,27 +231,31 @@ export const buildHydrationRegistry = (
   const transformQueries = (direction: "encode" | "decode") =>
     // oxlint-disable-next-line unicorn/no-array-for-each
     Effect.forEach(
-      Effect.fnUntraced(function* transformQuery(
-        query: DehydratedState["queries"][number]
-      ) {
+      (
+        query: SnapshotQuery
+      ): Effect.Effect<
+        SnapshotQuery,
+        Schema.SchemaError | HydrationCodecError,
+        Services
+      > => {
         if (query.state.status !== "success" || query.promise !== undefined) {
-          return yield* Effect.fail(new HydrationCodecError("UnsettledQuery"));
+          return Effect.fail(new HydrationCodecError("UnsettledQuery"));
         }
 
         const codec = codecFor(query.queryKey);
 
         if (codec === undefined) {
-          return yield* Effect.fail(new HydrationCodecError("UnknownQuery"));
+          return Effect.fail(new HydrationCodecError("UnknownQuery"));
         }
 
-        // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context
-        const data = yield* codec[direction](query.state.data);
-
-        return { ...query, state: { ...query.state, data } };
-      })
+        return Effect.map(codec[direction](query.state.data), (data) => ({
+          ...query,
+          state: { ...query.state, data },
+        }));
+      }
     );
 
-  const registry: HydrationRegistry<unknown, unknown> = {
+  const registry: HydrationRegistry<Services, Services> = {
     matches: (key) => codecFor(key) !== undefined,
     encodeQueries: transformQueries("encode"),
     decodeQueries: transformQueries("decode"),

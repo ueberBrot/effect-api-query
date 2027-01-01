@@ -2,14 +2,11 @@ import { afterAll, describe, expect, it } from "@effect/vitest";
 import { QueryClient, dehydrate } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Rpc from "effect/rpc/Rpc";
-import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
 import {
   HydrationCodecError,
-  createContractHydrationRegistry,
   createRpcQueryUtils,
   dehydrateQueries,
   hydrateQueries,
@@ -17,25 +14,31 @@ import {
 
 import { captureFailure } from "../fixtures/async";
 import { makeRpcTestClient } from "../fixtures/effect-rpc";
+import {
+  profileGroup as group,
+  makeProfileRegistry,
+  profile,
+  Transfer,
+  expectedTransfer,
+  observeTransfer,
+  snapshotDefaults,
+  seedPausedMutation,
+} from "../fixtures/profile-snapshot";
 import { Profile } from "../types/docs-hydration-rich";
 
-const group = RpcGroup.make(
-  Rpc.make("profile.read", {
-    payload: { id: Schema.Int },
-    success: Profile,
-    error: Schema.String,
-  })
+it.effect.prop(
+  "transfers settled profiles in one step or leaves the browser untouched",
+  Transfer.fields,
+  (scenario) =>
+    Effect.gen(function* transferProfiles() {
+      expect(yield* observeTransfer(scenario)).toStrictEqual(
+        expectedTransfer(scenario)
+      );
+    }),
+  { arbitrary: { runs: 50 } }
 );
 
-const registry = createContractHydrationRegistry(group);
-
-const profile = (id: number) =>
-  new Profile({
-    name: `Ada ${id}`,
-    credits: BigInt(id) * 10n,
-    avatar: new Uint8Array([id, 128, 255]),
-  });
-
+const registry = makeProfileRegistry();
 const scope = Scope.makeUnsafe();
 
 const makeTree = async () => {
@@ -87,7 +90,7 @@ describe("snapshot helpers", () => {
       })
     );
     server.setQueryData(["unregistered"], 1);
-    server.getMutationCache().build(server, {}).state.isPaused = true;
+    seedPausedMutation(server);
 
     const state = await dehydrateQueries(server, registry);
     expect(state.mutations).toStrictEqual([]);
@@ -108,15 +111,10 @@ describe("snapshot helpers", () => {
   it("ignores the QueryClient serializer defaults", async () => {
     const rpc = await makeTree();
 
-    const broken = {
-      dehydrate: { serializeData: () => "serialized" },
-      hydrate: { deserializeData: () => "deserialized" },
-    };
-
-    const server = new QueryClient({ defaultOptions: broken });
+    const server = new QueryClient({ defaultOptions: snapshotDefaults });
     await server.query(rpc.profile.read.queryOptions({ input: { id: 2 } }));
     const state = await dehydrateQueries(server, registry);
-    const browser = new QueryClient({ defaultOptions: broken });
+    const browser = new QueryClient({ defaultOptions: snapshotDefaults });
     await hydrateQueries(browser, registry, structuredClone(state));
 
     const cached = browser.getQueryData(
