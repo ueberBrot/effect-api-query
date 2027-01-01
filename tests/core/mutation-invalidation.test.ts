@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@effect/vitest";
-import { MutationObserver } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 
 import { configureUtils } from "#effect-api-query";
@@ -79,7 +78,7 @@ describe("invalidates", () => {
 
   it.effect("survives callbacks that replace or follow the options", () =>
     Effect.gen(function* keepWithCallbacks() {
-      const { invalidated, queryClient, rpc } = yield* makeMutationApp();
+      const { invalidated, observeRename, rpc } = yield* makeMutationApp();
 
       const configured = configureUtils(rpc.users.rename, {
         mutation: { invalidates: [rpc.audit] },
@@ -87,8 +86,7 @@ describe("invalidates", () => {
 
       const seen: string[] = [];
 
-      const mutation = new MutationObserver(queryClient, {
-        ...configured.mutationOptions(),
+      const mutation = observeRename(configured, {
         onSuccess: ({ name }) => {
           seen.push(name, ...invalidated());
         },
