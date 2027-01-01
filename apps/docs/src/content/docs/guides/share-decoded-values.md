@@ -47,6 +47,8 @@ const plainQueryClient = new QueryClient({
 
 An option on the call wins over `configureUtils`, and `configureUtils` wins over the QueryClient defaults. The QueryClient default applies only to objects and arrays that a query fetches. For `select` results, `setQueryData`, and plain strings or numbers, set the option on the call or with `configureUtils`.
 
+If a `persister` writes a fetched object back to its own key with `setQueryData`, pass the callback to `queryOptions`, `metadataOptions`, `infiniteOptions` or `configureUtils`. Pass `getNextPageParam` to `infiniteOptions`. The builder keeps these manual writes separate from the final fetch, so the QueryClient's sharing function runs once for the fetched result. A callback that you add to the returned options later or supply through QueryClient defaults bypasses this protection.
+
 Turn sharing off in these cases:
 
 - Your code expects a new reference after each refetch. For example, it tells an optimistic object from the one that the server sent. If both are equal, the cache keeps the optimistic object.

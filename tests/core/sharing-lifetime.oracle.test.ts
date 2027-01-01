@@ -1,6 +1,11 @@
 import { oracleProperty } from "@tanstack/oracles";
 import { CancelledError, InfiniteQueryObserver } from "@tanstack/query-core";
-import type { QueryPersister } from "@tanstack/query-core";
+import type {
+  QueryPersister,
+  QueryFunction,
+  QueryKey,
+  QueryFunctionContext,
+} from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 
 import { configureUtils } from "#effect-api-query";
@@ -23,11 +28,19 @@ const paths = [
   "second",
   "abort",
   "cursor",
+  "cursor-write",
+  "cursor-stop",
+  "cursor-throw",
+  "persist-write",
+  "persist-throw",
+  "persist-pages",
+  "persist-cursor",
   "evicted",
   "extend",
   "restored",
   "empty",
   "sparse",
+  "sync",
   "during",
   "nested",
   "object-first",
@@ -48,6 +61,11 @@ const model = ({ path }: History) => {
     "one",
     "all",
     "extend",
+    "cursor-write",
+    "cursor-stop",
+    "persist-write",
+    "persist-pages",
+    "persist-cursor",
     "evicted",
     "during",
     "nested",
@@ -61,11 +79,25 @@ const model = ({ path }: History) => {
   const outcome = cancelled ? "cancel" : "success";
   const calls = successful ? 1 : 0;
 
+  const callback =
+    path.startsWith("cursor-") || path.startsWith("persist-") ? [0] : [];
+
+  if (path === "persist-cursor") {
+    callback.push(0);
+  }
+
   return {
-    outcome: ["second", "cursor", "persister-error"].includes(path)
+    outcome: [
+      "second",
+      "cursor",
+      "persister-error",
+      "persist-throw",
+      "cursor-throw",
+    ].includes(path)
       ? "failure"
       : outcome,
     pending: ["during", "run-twice"].includes(path) ? 0 : undefined,
+    callback,
     published: calls,
     writes: [calls, calls],
     fetching: 0,
@@ -80,6 +112,7 @@ const observe = Effect.fnUntraced(function* observe({ path, scope }: History) {
   const hold = pauseInterceptor();
   let started = 0;
   let calls = 0;
+  const callback: number[] = [];
 
   const sharing = <A>(_: A | undefined, data: A) => {
     calls += 1;
@@ -97,8 +130,32 @@ const observe = Effect.fnUntraced(function* observe({ path, scope }: History) {
     client.setDefaultOptions({ queries: { structuralSharing: sharing } });
   }
 
+  const persist = async <A, K extends QueryKey>(
+    execute: QueryFunction<A, K, unknown>,
+    context: QueryFunctionContext<K>
+  ) => {
+    const firstPage = {
+      ...context,
+      pageParam: 1,
+      direction: "forward",
+    } as const;
+
+    const data = await execute(firstPage);
+
+    callback.push(write());
+
+    if (path === "persist-throw") {
+      throw failure;
+    }
+
+    return data;
+  };
+
   const leaf = configureUtils(get, {
     query: {
+      ...((path === "persist-write" || path === "persist-throw") && {
+        persister: persist,
+      }),
       interceptors: [
         async () => {
           started += 1;
@@ -112,6 +169,9 @@ const observe = Effect.fnUntraced(function* observe({ path, scope }: History) {
       ],
     },
     infinite: {
+      ...((path === "persist-pages" || path === "persist-cursor") && {
+        persister: persist,
+      }),
       interceptors: [
         async ({ context }) => {
           if (context.pageParam === 1) {
@@ -130,16 +190,23 @@ const observe = Effect.fnUntraced(function* observe({ path, scope }: History) {
     },
   });
 
-  const one = leaf.queryOptions({ retry: false });
+  const one = leaf.queryOptions({
+    retry: false,
+    ...(path === "sync" && { persister: () => ({ id: 5 }) }),
+  });
 
   const pages = leaf.infiniteOptions({
     initialPageParam: 1,
     getNextPageParam: () => {
-      if (path === "cursor") {
+      if (path.startsWith("cursor-") || path === "persist-cursor") {
+        callback.push(write());
+      }
+
+      if (path === "cursor" || path === "cursor-throw") {
         throw failure;
       }
 
-      return 2;
+      return path === "cursor-stop" ? null : 2;
     },
     maxPages: path === "evicted" ? 1 : 2,
     retry: false,
@@ -154,11 +221,20 @@ const observe = Effect.fnUntraced(function* observe({ path, scope }: History) {
     "sparse",
   ].includes(path);
 
-  const single = persisted || ["one", "cancel", "direct"].includes(path);
+  const single =
+    persisted ||
+    [
+      "one",
+      "sync",
+      "cancel",
+      "direct",
+      "persist-write",
+      "persist-throw",
+    ].includes(path);
 
   const queryKey = single ? one.queryKey : pages.queryKey;
 
-  const write = () => {
+  const write = (): number => {
     if (single) {
       client.setQueryData(one.queryKey, shared);
     } else {
@@ -251,6 +327,7 @@ const observe = Effect.fnUntraced(function* observe({ path, scope }: History) {
   return {
     outcome: result === failure ? "failure" : outcome,
     pending: early,
+    callback,
     published: calls,
     writes: [write(), write()],
     fetching: client.isFetching(),
@@ -259,12 +336,17 @@ const observe = Effect.fnUntraced(function* observe({ path, scope }: History) {
 
 oracleProperty({
   owns: [
+    "src/core/fetched-policy.ts#availableFetch",
+    "src/core/fetched-policy.ts#guardCursor",
+    "src/core/fetched-policy.ts#guardPersister",
+    "src/core/fetched-policy.ts#protectWrites",
     "src/core/fetched-policy.ts#beginAttempt",
     "src/core/fetched-policy.ts#markFetched",
     "src/core/fetched-policy.ts#pagePolicy",
     "src/core/fetched-policy.ts#ownSlot",
     "src/core/fetched-policy.ts#takeFetchedPolicy",
     "src/core/decoded-sharing.ts#shareFetchedData",
+    "src/core/decoded-sharing.ts#withDecodedSharing",
     "src/core/attempt.ts#queryAttempt",
   ],
   law: {
@@ -272,7 +354,7 @@ oracleProperty({
       "Only publishing a completed fetch uses the QueryClient sharing default. Reusing a response or a page in a manual cache write cannot consume a pending or abandoned result, even after cancellation, failure or eviction.",
     authority: "ADR 0067 and Share Decoded Values, Turn it off.",
     limits:
-      "RPC results, mixed pages, repeated persister calls and direct execution on an idle entry. Reuse an object during a pending read, inside the sharing callback or after settlement.",
+      "RPC results, mixed pages, repeated persister calls and direct execution on an idle entry. Reuse an object during a pending read, inside pagination, persistence and sharing callbacks, or after settlement.",
   },
   histories: { enumerated: histories, states: [...paths, "client", "prefix"] },
   label: ({ path, scope }) => [path, scope].join("-"),
@@ -288,6 +370,11 @@ oracleProperty({
       name: "shared the partial page",
       checkpoint: "pending",
       value: 1,
+    }),
+    corruptObservation(id, "persist-write-client", {
+      name: "applied sharing inside the persister",
+      checkpoint: "callback",
+      value: [1],
     }),
     corruptObservation(id, "evicted-client", {
       name: "skipped the completed fetch",
