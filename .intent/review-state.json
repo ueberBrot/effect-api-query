@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "e8b5dc20f508c4a2d19ae423312b07897d09eeba2cca52be09d0992a244a0376",
+      "fingerprint": "842fec3902408dac2abbbb6f48c82c731ec226235e5cf1be0e2fffdeb3fb3673",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -376,11 +376,12 @@
         "tests/core/decoded-sharing.test.ts": "a1c0892e9bb20883dad262b944b53400b83ba98b18c09df939dd8e16d9873db4",
         "tests/core/effect-scalar-sharing.oracle.test.ts": "2c65794b856a5482d26465e18904c1dac088751d8ae9d71422fad5be0354a605",
         "tests/core/graph-sharing.oracle.test.ts": "d17f195fbb62ad8e7ca21f8c11be9dec223dfaa9cb821f26b3a822e2a1f1b755",
+        "tests/core/hydration-codec.oracle.test.ts": "6ddea1f6561b18538e9a43e39b2734cd88fb78077fb87275bda482e6e7404bd3",
         "tests/core/hydration-schemas.test.ts": "4d9c761854c0113f454fa856d8cc2d45494243b9a44c40191c89f0423f224a3f",
-        "tests/core/hydration-snapshot.oracle.test.ts": "20d63828b7201aea9467d0bae37d704643e417e8929e5ff0815a63956290cabc",
+        "tests/core/hydration-snapshot.oracle.test.ts": "09e2a7475687d81e6e0c128f99ad210754ab9475afb25d934edde88f2f18416e",
         "tests/core/hydration-snapshot.test.ts": "6a9a53d772887f3b7dd93d44b461839c2df74e7ca0529fe2e0cd135ac13bf860",
-        "tests/core/hydration-views.oracle.test.ts": "083e185b15c73af08b3b2cc9e5d3206c61930411d0a8b31d90acf1488eb6d30b",
-        "tests/core/hydration.test.ts": "f16c0ed3ff2abec619ac9a56888221efb8b13aaca9e3c8e9eddd946c1d0fc776",
+        "tests/core/hydration-views.oracle.test.ts": "4e4ed03585a30acb34e04c550d4332851f0ff68db92bcc5506acc3608cfc88cc",
+        "tests/core/hydration.test.ts": "0e176436b8c8d835f744549b825b193984471f0722916f6c348f04675cda6f73",
         "tests/core/interceptor.test.ts": "e82c7f74dd4df6d64b3356833316921da53b73ab0a758e43b720bc0e4bf046fa",
         "tests/core/layer-dispose-drain.test.ts": "0a4abd9ee5232bf6d0559dbe4f7cde3a6c62f51fdafb86fa986eb3b630caecb5",
         "tests/core/layer-dispose.oracle.test.ts": "b6cc215dc5890b6bda2c0bb0120c0d7af0336ccdb3175ff5de7ad8c8abf12bcd",
@@ -458,7 +459,7 @@
         "tests/fixtures/http-client.ts": "d0b42a04470e1211a2c233d002c8fef0da26cbb69db4cba8f8e8d53216b41941",
         "tests/fixtures/http-error-translation.ts": "a947e3b9de7f9e41360b6596f370feb4f7eea8da91184ccc479bdc1471796658",
         "tests/fixtures/hydration-views.ts": "d4b9879927a732e990cb41123c7cd9e6d3a50159e54df6d49cc0357287ed01f9",
-        "tests/fixtures/hydration.ts": "1dc7653f31bb421bbc5f32d7b087a9127d84e18ad795f2349a6f73a180626e68",
+        "tests/fixtures/hydration.ts": "d6083d7ea832e41b0ec1cec0b084f0bd8487c056dcdcd7afd56a4ae43a8236c5",
         "tests/fixtures/in-process-server.ts": "bc00d137a19f4385dd373220482252e36b3d3e96bb309d1a807bd9ae029d15b7",
         "tests/fixtures/labeled-account.ts": "d61acdb1ffd2b97def72bca39108456646c13cc12b846d0d555cc1a71a1990d0",
         "tests/fixtures/layer-rebuild.ts": "7a1a348f4dd1c2325839d90db02642502112c84175e1766a20ae3ee4090ded46",
@@ -472,7 +473,7 @@
         "tests/fixtures/observe-window.ts": "197f512bb2238404042b365f36d9f5a44a1ad3676a202e3e54741574be87a88d",
         "tests/fixtures/optimistic-users.ts": "7c4e3d914b598072aff88726140387b6327d2b58dfdfd1ebd28cf90551422e66",
         "tests/fixtures/oracle-checkpoints.ts": "84ee22fb416e96dfa2b00d047a0bde23302f75d2b2f1804c19739f88f957c85a",
-        "tests/fixtures/profile-snapshot.ts": "cc2585061fb73bc6d480ad37ad76e5a9d6a596f489cb18f923fdb20cc7cd1efc",
+        "tests/fixtures/profile-snapshot.ts": "866f219b621a49122c26d2f03522b2227cb25c07483e19e1bd6d11df315848a4",
         "tests/fixtures/query-attempts.ts": "a4f106ccb73a3f759cac131dc6e444512ef149da22ca238d406be963978df067",
         "tests/fixtures/query-cache.ts": "242cded4b579f05fce80c275594f56767dfd9bd77004c5c3688f338a811d73b9",
         "tests/fixtures/query-effects-cache.ts": "f8c36f7ee5c796fcb1a55d5c34bf907e4e492683cc88fee3deff7db796604643",
@@ -656,15 +657,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "0f515160fcc0f7184202adaf37e16f16fec0dd51",
+      "head": "76bc184ca1ac89964f7c62b8f75502484dc9883c",
       "outcome": "no-change",
-      "reason": "Represent an unbounded custom key by an absent internal limit and verify mixed registries, duplicates and longest matches through hydration. No published behavior, key format, guide or domain map changes. All 4709 quality tests and 216 packaged prefix checks passed, plus mixed-schema and duplicate probes.",
+      "reason": "Tests exercise page and cursor round trips through native, manual and contract registries, invalid entries and error diagnostics. They extract shared callback and profile checks without changing the library or guides. All 4747 quality tests and all 94 hydration mutations passed their checks.",
       "evidence": [
-        "Changed: src/core/key-layout.ts, src/core/query-prefix-index.ts, tests/core/custom-prefix.oracle.test.ts, tests/core/hydration-snapshot.oracle.test.ts, tests/core/hydration.test.ts, tests/core/view-prefix.oracle.test.ts, tests/fixtures/profile-snapshot.ts, tests/fixtures/query-prefix.ts at 0f515160fcc0f7184202adaf37e16f16fec0dd51"
+        "Changed: tests/core/hydration-codec.oracle.test.ts, tests/core/hydration-snapshot.oracle.test.ts, tests/core/hydration-views.oracle.test.ts, tests/core/hydration.test.ts, tests/fixtures/hydration.ts, tests/fixtures/profile-snapshot.ts at 76bc184ca1ac89964f7c62b8f75502484dc9883c"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "5e5e55c91ddd44ee84618825c43f2ee0bc935359f6d0846a882e86d1db838004",
+      "fingerprint": "533cf97157ddf56b6f589abe91f75a39309de379d2dea76b05a0b3f05ce25826",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -1040,11 +1041,12 @@
         "tests/core/decoded-sharing.test.ts": "a1c0892e9bb20883dad262b944b53400b83ba98b18c09df939dd8e16d9873db4",
         "tests/core/effect-scalar-sharing.oracle.test.ts": "2c65794b856a5482d26465e18904c1dac088751d8ae9d71422fad5be0354a605",
         "tests/core/graph-sharing.oracle.test.ts": "d17f195fbb62ad8e7ca21f8c11be9dec223dfaa9cb821f26b3a822e2a1f1b755",
+        "tests/core/hydration-codec.oracle.test.ts": "6ddea1f6561b18538e9a43e39b2734cd88fb78077fb87275bda482e6e7404bd3",
         "tests/core/hydration-schemas.test.ts": "4d9c761854c0113f454fa856d8cc2d45494243b9a44c40191c89f0423f224a3f",
-        "tests/core/hydration-snapshot.oracle.test.ts": "20d63828b7201aea9467d0bae37d704643e417e8929e5ff0815a63956290cabc",
+        "tests/core/hydration-snapshot.oracle.test.ts": "09e2a7475687d81e6e0c128f99ad210754ab9475afb25d934edde88f2f18416e",
         "tests/core/hydration-snapshot.test.ts": "6a9a53d772887f3b7dd93d44b461839c2df74e7ca0529fe2e0cd135ac13bf860",
-        "tests/core/hydration-views.oracle.test.ts": "083e185b15c73af08b3b2cc9e5d3206c61930411d0a8b31d90acf1488eb6d30b",
-        "tests/core/hydration.test.ts": "f16c0ed3ff2abec619ac9a56888221efb8b13aaca9e3c8e9eddd946c1d0fc776",
+        "tests/core/hydration-views.oracle.test.ts": "4e4ed03585a30acb34e04c550d4332851f0ff68db92bcc5506acc3608cfc88cc",
+        "tests/core/hydration.test.ts": "0e176436b8c8d835f744549b825b193984471f0722916f6c348f04675cda6f73",
         "tests/core/interceptor.test.ts": "e82c7f74dd4df6d64b3356833316921da53b73ab0a758e43b720bc0e4bf046fa",
         "tests/core/layer-dispose-drain.test.ts": "0a4abd9ee5232bf6d0559dbe4f7cde3a6c62f51fdafb86fa986eb3b630caecb5",
         "tests/core/layer-dispose.oracle.test.ts": "b6cc215dc5890b6bda2c0bb0120c0d7af0336ccdb3175ff5de7ad8c8abf12bcd",
@@ -1122,7 +1124,7 @@
         "tests/fixtures/http-client.ts": "d0b42a04470e1211a2c233d002c8fef0da26cbb69db4cba8f8e8d53216b41941",
         "tests/fixtures/http-error-translation.ts": "a947e3b9de7f9e41360b6596f370feb4f7eea8da91184ccc479bdc1471796658",
         "tests/fixtures/hydration-views.ts": "d4b9879927a732e990cb41123c7cd9e6d3a50159e54df6d49cc0357287ed01f9",
-        "tests/fixtures/hydration.ts": "1dc7653f31bb421bbc5f32d7b087a9127d84e18ad795f2349a6f73a180626e68",
+        "tests/fixtures/hydration.ts": "d6083d7ea832e41b0ec1cec0b084f0bd8487c056dcdcd7afd56a4ae43a8236c5",
         "tests/fixtures/in-process-server.ts": "bc00d137a19f4385dd373220482252e36b3d3e96bb309d1a807bd9ae029d15b7",
         "tests/fixtures/labeled-account.ts": "d61acdb1ffd2b97def72bca39108456646c13cc12b846d0d555cc1a71a1990d0",
         "tests/fixtures/layer-rebuild.ts": "7a1a348f4dd1c2325839d90db02642502112c84175e1766a20ae3ee4090ded46",
@@ -1136,7 +1138,7 @@
         "tests/fixtures/observe-window.ts": "197f512bb2238404042b365f36d9f5a44a1ad3676a202e3e54741574be87a88d",
         "tests/fixtures/optimistic-users.ts": "7c4e3d914b598072aff88726140387b6327d2b58dfdfd1ebd28cf90551422e66",
         "tests/fixtures/oracle-checkpoints.ts": "84ee22fb416e96dfa2b00d047a0bde23302f75d2b2f1804c19739f88f957c85a",
-        "tests/fixtures/profile-snapshot.ts": "cc2585061fb73bc6d480ad37ad76e5a9d6a596f489cb18f923fdb20cc7cd1efc",
+        "tests/fixtures/profile-snapshot.ts": "866f219b621a49122c26d2f03522b2227cb25c07483e19e1bd6d11df315848a4",
         "tests/fixtures/query-attempts.ts": "a4f106ccb73a3f759cac131dc6e444512ef149da22ca238d406be963978df067",
         "tests/fixtures/query-cache.ts": "242cded4b579f05fce80c275594f56767dfd9bd77004c5c3688f338a811d73b9",
         "tests/fixtures/query-effects-cache.ts": "f8c36f7ee5c796fcb1a55d5c34bf907e4e492683cc88fee3deff7db796604643",
@@ -1320,11 +1322,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "0f515160fcc0f7184202adaf37e16f16fec0dd51",
+      "head": "76bc184ca1ac89964f7c62b8f75502484dc9883c",
       "outcome": "no-change",
-      "reason": "Represent an unbounded custom key by an absent internal limit and verify mixed registries, duplicates and longest matches through hydration. No published behavior, key format, guide or domain map changes. All 4709 quality tests and 216 packaged prefix checks passed, plus mixed-schema and duplicate probes.",
+      "reason": "Tests exercise page and cursor round trips through native, manual and contract registries, invalid entries and error diagnostics. They extract shared callback and profile checks without changing the library or guides. All 4747 quality tests and all 94 hydration mutations passed their checks.",
       "evidence": [
-        "Changed: src/core/key-layout.ts, src/core/query-prefix-index.ts, tests/core/custom-prefix.oracle.test.ts, tests/core/hydration-snapshot.oracle.test.ts, tests/core/hydration.test.ts, tests/core/view-prefix.oracle.test.ts, tests/fixtures/profile-snapshot.ts, tests/fixtures/query-prefix.ts at 0f515160fcc0f7184202adaf37e16f16fec0dd51"
+        "Changed: tests/core/hydration-codec.oracle.test.ts, tests/core/hydration-snapshot.oracle.test.ts, tests/core/hydration-views.oracle.test.ts, tests/core/hydration.test.ts, tests/fixtures/hydration.ts, tests/fixtures/profile-snapshot.ts at 76bc184ca1ac89964f7c62b8f75502484dc9883c"
       ]
     },
     "source:vite.config.ts": {

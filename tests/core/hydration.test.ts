@@ -21,7 +21,6 @@ import {
 } from "#effect-api-query";
 import {
   createHydrationRegistry,
-  hydrationCallbacks,
   infiniteQueryCodec,
   queryViewCodec,
 } from "#effect-api-query/advanced";
@@ -31,7 +30,11 @@ import {
   makeUnusedRpcClient,
 } from "../fixtures/effect-rpc.ts";
 import { makeStubHttpClient } from "../fixtures/http-client";
-import { makeHydrationClients, roundTripJson } from "../fixtures/hydration";
+import {
+  makeHydrationClients,
+  roundTripCallbacks,
+  roundTripJson,
+} from "../fixtures/hydration";
 import {
   customProfileCodec,
   reorderedScope,
@@ -340,24 +343,11 @@ it.effect(
       });
 
       const codec = queryViewCodec(rpc.read, "query", Profile);
-      const { serializeData, deserializeData } = hydrationCallbacks(codec);
       const { server, browser } = yield* makeHydrationClients();
       const key = rpc.read.queryKey({ input: { id: 2 } });
       server.setQueryData(key, profile);
 
-      const snapshot = dehydrate(server, {
-        shouldDehydrateMutation: () => false,
-        shouldDehydrateQuery: (query) =>
-          query.state.status === "success" && codec.matches(query.queryKey),
-        serializeData,
-      });
-
-      const json = JSON.stringify(snapshot);
-      // oxlint-disable-next-line typescript/no-unsafe-assignment
-      const wire: typeof snapshot = JSON.parse(json);
-      hydrate(browser, wire, {
-        defaultOptions: { deserializeData },
-      });
+      roundTripCallbacks(codec, server, browser);
       expect(browser.getQueryData(key)).toBeInstanceOf(Profile);
     })
 );

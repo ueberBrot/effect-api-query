@@ -1,3 +1,4 @@
+import { dehydrate, hydrate } from "@tanstack/query-core";
 import type {
   DehydratedState,
   QueryClient,
@@ -6,7 +7,12 @@ import type {
 import * as Effect from "effect/Effect";
 
 import { dehydrateQueries, hydrateQueries } from "#effect-api-query";
-import type { HydrationRegistry } from "#effect-api-query";
+import type {
+  HydrationCodecError,
+  HydrationCodec,
+  HydrationRegistry,
+} from "#effect-api-query";
+import { hydrationCallbacks } from "#effect-api-query/advanced";
 
 import { makeQueryClient } from "./query-cache";
 
@@ -56,3 +62,31 @@ export const roundTripJson = Effect.fnUntraced(function* roundTripJson(
 
   return wire;
 });
+
+export const roundTripCallbacks = <A, I>(
+  codec: HydrationCodec<A, I>,
+  server: QueryClient,
+  browser: QueryClient
+) => {
+  const { serializeData, deserializeData } = hydrationCallbacks(codec);
+
+  const snapshot = dehydrate(server, {
+    shouldDehydrateMutation: () => false,
+    shouldDehydrateQuery: (query) =>
+      query.state.status === "success" && codec.matches(query.queryKey),
+    serializeData,
+  });
+
+  const wire = parseSnapshot(JSON.stringify(snapshot));
+  hydrate(browser, wire, { defaultOptions: { deserializeData } });
+
+  return wire;
+};
+
+export const registrationFailure = (error: HydrationCodecError) =>
+  error.code === "UnencodableSchema"
+    ? {
+        outcome: error.code,
+        identifiesRegistry: /registr(?:y|ies|ation)/iu.test(error.message),
+      }
+    : { outcome: error.code };
