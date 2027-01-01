@@ -469,7 +469,7 @@ describe("sharing of decoded query data", () => {
       (value) => Predicate.isObject(value) && value["open"] === previous["open"]
     );
 
-    const ordinary = { ...previous };
+    const ordinary = structuredClone(previous);
     expect(cacheTwice(previous, ordinary).data).toBe(ordinary);
   });
 
@@ -509,9 +509,8 @@ describe("sharing of decoded query data", () => {
     "keeps equal JSON values and caches changed ones",
     { previous: Schema.Json, incoming: Schema.Json },
     ({ previous, incoming }) => {
-      expect(cacheTwice(previous, structuredClone(previous)).data).toBe(
-        previous
-      );
+      const cached = structuredClone(previous);
+      expect(cacheTwice(cached, structuredClone(previous)).data).toBe(cached);
       expect(cacheTwice(previous, incoming).data).toStrictEqual(incoming);
     },
     { arbitrary: { runs: 50 } }

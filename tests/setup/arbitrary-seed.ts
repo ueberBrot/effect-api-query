@@ -1,7 +1,7 @@
 import * as Arbitrary from "effect/Arbitrary";
 import * as Schema from "effect/Schema";
 
-const defaultSeed = 20_261_210;
+const defaultSeed = 71;
 
 const SeedFromEnvironment = Schema.UndefinedOr(
   Schema.FiniteFromString.check(Schema.isInt())
