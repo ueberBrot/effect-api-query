@@ -134,12 +134,36 @@ const haveSameItems = (
 const isExactly = <Instance>(
   value: unknown,
   base: new (...args: never[]) => Instance
-): value is Instance =>
-  value instanceof base && Object.getPrototypeOf(value) === base.prototype;
+): value is Instance => Object.getPrototypeOf(value) === base.prototype;
 
-const hasOwnState = (
-  value: Date | ReadonlyMap<unknown, unknown> | ReadonlySet<unknown>
-) => Reflect.ownKeys(value).length > 0;
+type BuiltIn =
+  | Date
+  | URL
+  | Uint8Array
+  | ReadonlyMap<unknown, unknown>
+  | ReadonlySet<unknown>;
+
+const hasExtraFields = (value: BuiltIn, expected = 0) =>
+  Reflect.ownKeys(value).length !== expected;
+
+const maxComparedBytes = 65_536;
+
+const readableBytes = (view: Uint8Array) =>
+  !Object.hasOwn(view, "length") &&
+  (view.length !== 0 ||
+    Result.isSuccess(Result.try(() => Uint8Array.prototype.values.call(view))));
+
+const sameBytes = (previous: Uint8Array, incoming: Uint8Array) =>
+  readableBytes(previous) &&
+  readableBytes(incoming) &&
+  previous.length === incoming.length &&
+  incoming.length <= maxComparedBytes &&
+  Uint8Array.prototype.every.call(
+    previous,
+    (byte, index) => byte === incoming[index]
+  ) &&
+  !hasExtraFields(previous, previous.length) &&
+  !hasExtraFields(incoming, incoming.length);
 
 const sameBuiltIn: SameContent<boolean | undefined> = (
   previous,
@@ -148,24 +172,28 @@ const sameBuiltIn: SameContent<boolean | undefined> = (
 ) => {
   if (isExactly(previous, Date) && isExactly(incoming, Date)) {
     return (
-      Object.is(previous.getTime(), incoming.getTime()) &&
-      !hasOwnState(previous) &&
-      !hasOwnState(incoming)
+      !hasExtraFields(previous) &&
+      !hasExtraFields(incoming) &&
+      Object.is(previous.getTime(), incoming.getTime())
     );
   }
 
   if (isExactly(previous, URL) && isExactly(incoming, URL)) {
-    return previous.href === incoming.href;
+    return (
+      !hasExtraFields(previous) &&
+      !hasExtraFields(incoming) &&
+      previous.href === incoming.href
+    );
   }
 
   if (isExactly(previous, Uint8Array) && isExactly(incoming, Uint8Array)) {
-    return Equal.equals(previous, incoming);
+    return sameBytes(previous, incoming);
   }
 
   return (isExactly(previous, Map) && isExactly(incoming, Map)) ||
     (isExactly(previous, Set) && isExactly(incoming, Set))
-    ? !hasOwnState(previous) &&
-        !hasOwnState(incoming) &&
+    ? !hasExtraFields(previous) &&
+        !hasExtraFields(incoming) &&
         haveSameItems(previous, incoming, walk)
     : undefined;
 };
@@ -202,13 +230,14 @@ const sameData: SameContent<boolean> = (previous, incoming, walk) => {
 };
 
 const isSameObject: SameContent<boolean> = (previous, incoming, walk) =>
-  sameBuiltIn(previous, incoming, walk) ?? sameData(previous, incoming, walk);
+  sameBuiltIn(previous, incoming, walk) ??
+  (Object.getPrototypeOf(previous) === Object.getPrototypeOf(incoming) &&
+    sameData(previous, incoming, walk));
 
 const isSameValue: SameContent<boolean> = (previous, incoming, walk) =>
   Object.is(previous, incoming) ||
   (Predicate.isObjectOrArray(previous) &&
     Predicate.isObjectOrArray(incoming) &&
-    Object.getPrototypeOf(previous) === Object.getPrototypeOf(incoming) &&
     compareOnce(walk, walk.verdicts, previous, incoming, false, isSameObject));
 
 const shareDecodedData: ShareNode = (previous, incoming) => {
