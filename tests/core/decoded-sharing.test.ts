@@ -19,7 +19,7 @@ import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
 
 import { makeRpcTestClient, makeUnusedRpcClient } from "../fixtures/effect-rpc";
 import { Reading, Report } from "../fixtures/sensor-report";
-import { TaggedList } from "../fixtures/tagged-list";
+import { sparseArray, TaggedList } from "../fixtures/tagged-list";
 import { ZonedDate } from "../fixtures/zoned-date";
 import { Weight } from "../types/docs-structural-sharing";
 
@@ -99,13 +99,6 @@ const weights = (first: string) => [
   Option.some(weight("oz")),
   new Map([["today", weight("oz")]]),
 ];
-
-const sparseArray = () => {
-  const list = [5, 1];
-  Reflect.deleteProperty(list, 0);
-
-  return list;
-};
 
 const zoned = (timeZone: string) => DateTime.makeZonedUnsafe(0, { timeZone });
 

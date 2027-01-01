@@ -12,6 +12,7 @@ import * as Schema from "effect/Schema";
 import type { RuntimeOptions } from "./configure";
 import { isDenseArray, shareContainer } from "./container-sharing";
 import type { Container, PlainObject, ShareNode } from "./container-sharing";
+import { findQuery } from "./query-entry";
 
 const maxDepth = 500;
 
@@ -247,26 +248,32 @@ const shareDecodedData: ShareNode = (previous, incoming) => {
   return share(previous, incoming);
 };
 
-const fetchedPolicies = new WeakMap<object, unknown>();
+interface FetchedPolicy {
+  readonly policy: unknown;
+  readonly finish: ((value: unknown) => unknown) | undefined;
+}
 
-/** The sharing function gets no QueryClient, so the attempt records the default for its result. */
+const fetchedPolicies = new WeakMap<object, WeakMap<object, FetchedPolicy>>();
+
 export const markFetched = <Data>(
-  { client, queryKey }: QueryFunctionContext,
-  data: Data
+  context: QueryFunctionContext,
+  data: Data,
+  finish?: (value: unknown) => unknown
 ): Data => {
   if (Predicate.isObjectOrArray(data)) {
-    const { structuralSharing } = {
-      ...client.getDefaultOptions().queries,
-      ...client.getQueryDefaults(queryKey),
-    };
+    const { query, structuralSharing } = findQuery(context);
 
-    fetchedPolicies.set(data, structuralSharing);
+    if (query !== undefined) {
+      const records =
+        fetchedPolicies.get(data) ?? new WeakMap<object, FetchedPolicy>();
+
+      records.set(query.options, { policy: structuralSharing, finish });
+      fetchedPolicies.set(data, records);
+    }
   }
 
   return data;
 };
-
-export const isFetched = (data: RuntimeOptions) => fetchedPolicies.has(data);
 
 /** Skips getters, because Query Core reads nothing when sharing is off. */
 const ownValue = (
@@ -274,8 +281,10 @@ const ownValue = (
   key: PropertyKey
 ): unknown => Object.getOwnPropertyDescriptor(container, key)?.value;
 
-/** Removes the record, because a later write of the same value can be for another QueryClient. */
-const takeFetchedPolicy = (data: unknown): unknown => {
+const takeFetchedPolicy = (
+  options: RuntimeOptions,
+  data: unknown
+): FetchedPolicy | undefined => {
   const ownPages = Predicate.isObject(data)
     ? ownValue(data, "pages")
     : undefined;
@@ -286,12 +295,13 @@ const takeFetchedPolicy = (data: unknown): unknown => {
       )
     : [];
 
-  let policy: unknown;
+  let policy: FetchedPolicy | undefined;
 
   for (const value of [data, ...pages]) {
     if (Predicate.isObjectOrArray(value)) {
-      policy ??= fetchedPolicies.get(value);
-      fetchedPolicies.delete(value);
+      const records = fetchedPolicies.get(value);
+      policy ??= records?.get(options);
+      records?.delete(options);
     }
   }
 
@@ -301,7 +311,7 @@ const takeFetchedPolicy = (data: unknown): unknown => {
 const isShareNode = (policy: unknown): policy is ShareNode =>
   Predicate.isFunction(policy);
 
-export const applySharingPolicy = (
+const applySharingPolicy = (
   policy: unknown,
   previous: unknown,
   incoming: unknown
@@ -315,24 +325,26 @@ export const applySharingPolicy = (
     : shareDecodedData(previous, incoming);
 };
 
-const shareFetchedData: ShareNode = (previous, incoming) =>
-  applySharingPolicy(takeFetchedPolicy(incoming), previous, incoming);
+const shareFetchedData = (options: RuntimeOptions): ShareNode => {
+  const explicit = Object.hasOwn(options, "structuralSharing");
+  const override = options["structuralSharing"];
 
-/** An option on the query wins, but the record must go too. */
-const shareWith =
-  (policy: unknown): ShareNode =>
-  (previous, incoming) => {
-    takeFetchedPolicy(incoming);
+  return function share(this: RuntimeOptions, previous, incoming) {
+    const fetched = takeFetchedPolicy(this, incoming);
 
-    return applySharingPolicy(policy, previous, incoming);
+    const shared = applySharingPolicy(
+      explicit ? override : fetched?.policy,
+      previous,
+      incoming
+    );
+
+    return fetched?.finish ? fetched.finish(shared) : shared;
   };
+};
 
-/** An explicit `true` or `undefined` overrides a QueryClient default, as in Query Core. */
 export const withDecodedSharing = (
   options: RuntimeOptions
 ): RuntimeOptions => ({
   ...options,
-  structuralSharing: Object.hasOwn(options, "structuralSharing")
-    ? shareWith(options["structuralSharing"])
-    : shareFetchedData,
+  structuralSharing: shareFetchedData(options),
 });

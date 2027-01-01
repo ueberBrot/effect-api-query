@@ -18,6 +18,7 @@ import type {
   StreamPreparation,
   StreamQueryOperation,
 } from "./operation";
+import { findQuery } from "./query-entry";
 import { publishStream } from "./stream-publication";
 import { maxTimerDelayMs } from "./timer";
 import type { JsonValue, RunPromiseExit, StreamRefetchMode } from "./types";
@@ -182,12 +183,6 @@ const clearFailures = <Data>(query: Query<Data>) => {
   }
 };
 
-/** Finds the entry that `setQueryData` writes to. */
-const findQuery = <Data>({ client, queryKey }: QueryFunctionContext) =>
-  client
-    .getQueryCache()
-    .get<Data>(client.defaultQueryOptions({ queryKey }).queryHash);
-
 const makeStreamQuery = <E, R>({
   policy,
   operation,
@@ -203,7 +198,7 @@ const makeStreamQuery = <E, R>({
 
   const openQuery = <Data>(context: QueryFunctionContext) => {
     const { client, queryKey } = context;
-    const query = findQuery<Data>(context);
+    const { query } = findQuery<Data>(context);
 
     const [running, ...others] = client
       .getQueryCache()
@@ -239,7 +234,7 @@ const makeStreamQuery = <E, R>({
           return;
         }
 
-        if (findQuery(context) !== query) {
+        if (findQuery(context).query !== query) {
           throw unsupportedHash();
         }
 

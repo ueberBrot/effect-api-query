@@ -27,7 +27,7 @@ Keep guidance within existing library behavior. Preserve application ownership a
 
 Native Intent maintenance detects source changes and records justified outcomes for the owned skill and planning records. Run `intent maintainer check` and report pending work. Finish with the uncached scoped `skills-check` task. Leave unrelated skills unresolved.
 
-Strict compiler fixtures check public declarations and documentation examples. Runtime tests and application examples cover cache views, cancellation, hydration, and ownership. Native builds validate package declarations and exports.
+Strict compiler fixtures with TypeScript 6.0.3 and the pinned Effect-enhanced TSRS compiler check public declarations and documentation examples. Runtime tests and application examples cover cache views, cancellation, hydration, and ownership. Native builds validate package declarations and exports.
 
 The compatibility reference owns the version table. Framework guidance links to it and distinguishes library peers, wrapper framework peers, and exact checked combinations. Native framework consumer fixtures check TypeScript hook inference against a packed package. Framework component compilers and application builds follow their own tooling requirements.
 
@@ -41,7 +41,7 @@ The usability batch reuses the existing executable consumer fixtures:
 | Choose explicit or configured accumulated retention | `tests/types/utility-configuration-contract.ts`, `tests/core/configure-utils.test.ts`, `tests/http/cached-views.test.ts` |
 | Consume public options through native reactive framework hooks | `tests/framework-consumers/`, `tests/types/generic-client-error-contract.tsx`, `scripts/check-framework-consumers.mts` |
 | Infer operation inputs, views, and failures with local policy inference | `tests/types/helper-contract.ts`, `tests/types/docs-policies.ts`, `tests/core/configure-utils-composition.test.ts` |
-| Share decoded values between fetches by default | `tests/types/docs-default-sharing.ts`, `tests/core/decoded-sharing.test.ts` |
+| Share decoded values between fetches by default | `tests/types/docs-default-sharing.ts`, `tests/core/decoded-sharing.test.ts`, `tests/core/sharing-policy.oracle.test.ts`, `tests/core/array-sharing.oracle.test.ts` |
 | Restore a snapshot in React with `HydrateQueries` | `tests/react/hydrate-queries.test.tsx`, `tests/types/docs-nextjs-providers.tsx` |
 | Declare the queries that a mutation invalidates | `tests/core/mutation-invalidation.test.ts`, `tests/types/docs-policies.ts` |
 | Follow a server's `Retry-After` in the HTTP client Layer | `tests/http/retry-after.test.ts`, `tests/types/docs-retry.ts` |

@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 
-import ts from "typescript-5.9";
+import ts from "typescript";
 import { describe, expect, it } from "vite-plus/test";
 
 const syntaxNodes = (
