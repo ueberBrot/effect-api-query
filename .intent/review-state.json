@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "0e319c7a1daa68240c2bf23d37390384b4dd89c8ad024ad731450966b0682477",
+      "fingerprint": "896d70b7fbe0be15e39ff0b2be4e2963a006d96914006f6c536bf3104f370138",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -348,7 +348,7 @@
         "src/http/endpoint.ts": "978f021e24dab8e5f8a7cc507c0d33c0705ee102cc8433fd0fc698d0c77439fc",
         "src/http/errors.ts": "3f29fef05921ba4626981a343032c56b9f8d362a747119f472a5c1fc6de72c66",
         "src/http/key-error.ts": "9579c7e562cbde043aa331241f2a4c49920263c7397c4087dd9236a33791b619",
-        "src/http/operation.ts": "dc4bf942e85f944d686fdddd2832d0109619b19c0ceee45f4373dd50fdc8c70c",
+        "src/http/operation.ts": "b6bf14db8353c20d50ffb68e5e6791f2832b650e80ac6d4888b0ccf32851d4f3",
         "src/http/request.ts": "e0a684c89e92b766ae32c086beb5e44ea84ec796258538ccbcaac2ae4bf86544",
         "src/http/retry-after.ts": "33e479e39dd80658b23162ef792ca5bfb0a75fab8092883db001291d5d947f21",
         "src/http/streamed-query.ts": "785831c68e71c12a006381b52db4dfd512ddc0ad5cbbeb101139156fe2eb2b07",
@@ -461,6 +461,7 @@
         "tests/fixtures/http-authorization.ts": "5a405972b231be8fcff4f0b1270b9d5151990fd754bcba4ae3aa798ddc389b86",
         "tests/fixtures/http-client.ts": "d0b42a04470e1211a2c233d002c8fef0da26cbb69db4cba8f8e8d53216b41941",
         "tests/fixtures/http-error-translation.ts": "a947e3b9de7f9e41360b6596f370feb4f7eea8da91184ccc479bdc1471796658",
+        "tests/fixtures/http-paths.ts": "6a6ce790143b3d2b61b7fa6c4dd16f954ee290466401aab9e7b39006a5b46275",
         "tests/fixtures/hydration-views.ts": "d4b9879927a732e990cb41123c7cd9e6d3a50159e54df6d49cc0357287ed01f9",
         "tests/fixtures/hydration.ts": "d6083d7ea832e41b0ec1cec0b084f0bd8487c056dcdcd7afd56a4ae43a8236c5",
         "tests/fixtures/in-process-server.ts": "bc00d137a19f4385dd373220482252e36b3d3e96bb309d1a807bd9ae029d15b7",
@@ -528,7 +529,7 @@
         "tests/framework-consumers/vue-docs.ts": "0488f2481affda436f2988f51dcf038e99598e4035b4a1ea165c8e421009d324",
         "tests/framework-consumers/vue.ts": "e23859e5fe8f8e24a55d8e782dd2880d1a6d88859bdf40ff7b60e8b0c150ab50",
         "tests/http/cached-views.test.ts": "5f7f5d75a4c1be3fc7cd3d545df83c4f34f93eabf78901bc52bfe5a316110d5e",
-        "tests/http/create-utils.test.ts": "fd6f650326e31c8083c2777bc6e1a916787223356cb0f1ddeeba9921079c61b8",
+        "tests/http/create-utils.test.ts": "2a3af4d714f70c520efb03ccf13cd50452e597c0a11c9b3e4006c36c3770325f",
         "tests/http/execution.test.ts": "6b4e105019b66feb8a7b780b8330c6bf4c3d152486afe31b3c207c26b493d0f2",
         "tests/http/hydration.test.ts": "d789a20facadd3853cd2a33f7dc74a12244f381e63091d16a7ac28b7348e9506",
         "tests/http/live-query.test.ts": "1d831fffc8bb9bcf535d7b5dab557571580a5cde6d186537682dacc8a14854e8",
@@ -543,6 +544,7 @@
         "tests/http/semantic-keys.test.ts": "db5fa67ee13fbcf32b44b363a93508527f1081d56ff54c64dda859d362b4f481",
         "tests/http/structural-sharing.test.ts": "7418f66ffbb99f7b1dbafa979990d5948fe677d45a34fa64cf5e17c96a387a80",
         "tests/http/transport-cancellation.test.ts": "c2b8140faafae214bf881d338adc27176554d99f4d6d0130eb79a2d1beb44208",
+        "tests/http/utility-path.oracle.test.ts": "aeb358df46a01ea87fa4d3f09e4623a60fc7f7c7297298c49d0d7865cbc37ae0",
         "tests/react/hydrate-queries.test.tsx": "80d6a90d020859cf893b73e40b05c714fc941f8843d1c4993389b446e9e2aad5",
         "tests/react/index.test.tsx": "ce12c8d82271cbe3f10da7f5ed88da7001969a6ed22c0f8ca8cec16180457745",
         "tests/rpc/create-utils-configuration.test.ts": "7dd54b04b44cfad79f18481fdf34a3b997ef8034f35581e1ed57bee9e337ff8f",
@@ -667,15 +669,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "f9d26840d674c45f21c339370db9b99141fed006",
+      "head": "1b017bf5e22cec520252a62fc1a3fbc1c42290f0",
       "outcome": "no-change",
-      "reason": "Test-only follow-up to eager path and encoder registration. The unknown HTTP encoder check also requires the offending registration to be identified. All 541 focused checks passed twice and the new assertion detects a missing group name. No published API, behavior or skill changes.",
+      "reason": "A collision diagnostic now has its own path snapshot. This restores eager validation on repeated HTTP factory calls under ADRs 0022 and 0046. The readonly error type and the way consumers declare and call endpoints are unchanged. Both failing orders passed in the packed consumer, along with the parent-first order. No new usage guidance, domain or routing change is needed.",
       "evidence": [
-        "Changed: tests/fixtures/multipart-upload.ts, tests/http/multipart-filter.oracle.test.ts at f9d26840d674c45f21c339370db9b99141fed006"
+        "Changed: src/http/operation.ts, tests/fixtures/http-paths.ts, tests/http/create-utils.test.ts, tests/http/utility-path.oracle.test.ts at 1b017bf5e22cec520252a62fc1a3fbc1c42290f0"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "e6d90d8d59c9f1a44dc4edb3f12edd67462b0e006c5a8b28aabdc3a16e1f3995",
+      "fingerprint": "597f79686b6f5756f15a2e50cdfc6b5540ca586b86f6e93c2ae9a6367142b673",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -1023,7 +1025,7 @@
         "src/http/endpoint.ts": "978f021e24dab8e5f8a7cc507c0d33c0705ee102cc8433fd0fc698d0c77439fc",
         "src/http/errors.ts": "3f29fef05921ba4626981a343032c56b9f8d362a747119f472a5c1fc6de72c66",
         "src/http/key-error.ts": "9579c7e562cbde043aa331241f2a4c49920263c7397c4087dd9236a33791b619",
-        "src/http/operation.ts": "dc4bf942e85f944d686fdddd2832d0109619b19c0ceee45f4373dd50fdc8c70c",
+        "src/http/operation.ts": "b6bf14db8353c20d50ffb68e5e6791f2832b650e80ac6d4888b0ccf32851d4f3",
         "src/http/request.ts": "e0a684c89e92b766ae32c086beb5e44ea84ec796258538ccbcaac2ae4bf86544",
         "src/http/retry-after.ts": "33e479e39dd80658b23162ef792ca5bfb0a75fab8092883db001291d5d947f21",
         "src/http/streamed-query.ts": "785831c68e71c12a006381b52db4dfd512ddc0ad5cbbeb101139156fe2eb2b07",
@@ -1136,6 +1138,7 @@
         "tests/fixtures/http-authorization.ts": "5a405972b231be8fcff4f0b1270b9d5151990fd754bcba4ae3aa798ddc389b86",
         "tests/fixtures/http-client.ts": "d0b42a04470e1211a2c233d002c8fef0da26cbb69db4cba8f8e8d53216b41941",
         "tests/fixtures/http-error-translation.ts": "a947e3b9de7f9e41360b6596f370feb4f7eea8da91184ccc479bdc1471796658",
+        "tests/fixtures/http-paths.ts": "6a6ce790143b3d2b61b7fa6c4dd16f954ee290466401aab9e7b39006a5b46275",
         "tests/fixtures/hydration-views.ts": "d4b9879927a732e990cb41123c7cd9e6d3a50159e54df6d49cc0357287ed01f9",
         "tests/fixtures/hydration.ts": "d6083d7ea832e41b0ec1cec0b084f0bd8487c056dcdcd7afd56a4ae43a8236c5",
         "tests/fixtures/in-process-server.ts": "bc00d137a19f4385dd373220482252e36b3d3e96bb309d1a807bd9ae029d15b7",
@@ -1203,7 +1206,7 @@
         "tests/framework-consumers/vue-docs.ts": "0488f2481affda436f2988f51dcf038e99598e4035b4a1ea165c8e421009d324",
         "tests/framework-consumers/vue.ts": "e23859e5fe8f8e24a55d8e782dd2880d1a6d88859bdf40ff7b60e8b0c150ab50",
         "tests/http/cached-views.test.ts": "5f7f5d75a4c1be3fc7cd3d545df83c4f34f93eabf78901bc52bfe5a316110d5e",
-        "tests/http/create-utils.test.ts": "fd6f650326e31c8083c2777bc6e1a916787223356cb0f1ddeeba9921079c61b8",
+        "tests/http/create-utils.test.ts": "2a3af4d714f70c520efb03ccf13cd50452e597c0a11c9b3e4006c36c3770325f",
         "tests/http/execution.test.ts": "6b4e105019b66feb8a7b780b8330c6bf4c3d152486afe31b3c207c26b493d0f2",
         "tests/http/hydration.test.ts": "d789a20facadd3853cd2a33f7dc74a12244f381e63091d16a7ac28b7348e9506",
         "tests/http/live-query.test.ts": "1d831fffc8bb9bcf535d7b5dab557571580a5cde6d186537682dacc8a14854e8",
@@ -1218,6 +1221,7 @@
         "tests/http/semantic-keys.test.ts": "db5fa67ee13fbcf32b44b363a93508527f1081d56ff54c64dda859d362b4f481",
         "tests/http/structural-sharing.test.ts": "7418f66ffbb99f7b1dbafa979990d5948fe677d45a34fa64cf5e17c96a387a80",
         "tests/http/transport-cancellation.test.ts": "c2b8140faafae214bf881d338adc27176554d99f4d6d0130eb79a2d1beb44208",
+        "tests/http/utility-path.oracle.test.ts": "aeb358df46a01ea87fa4d3f09e4623a60fc7f7c7297298c49d0d7865cbc37ae0",
         "tests/react/hydrate-queries.test.tsx": "80d6a90d020859cf893b73e40b05c714fc941f8843d1c4993389b446e9e2aad5",
         "tests/react/index.test.tsx": "ce12c8d82271cbe3f10da7f5ed88da7001969a6ed22c0f8ca8cec16180457745",
         "tests/rpc/create-utils-configuration.test.ts": "7dd54b04b44cfad79f18481fdf34a3b997ef8034f35581e1ed57bee9e337ff8f",
@@ -1342,11 +1346,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "f9d26840d674c45f21c339370db9b99141fed006",
+      "head": "1b017bf5e22cec520252a62fc1a3fbc1c42290f0",
       "outcome": "no-change",
-      "reason": "Test-only follow-up to eager path and encoder registration. The unknown HTTP encoder check also requires the offending registration to be identified. All 541 focused checks passed twice and the new assertion detects a missing group name. No published API, behavior or skill changes.",
+      "reason": "A collision diagnostic now has its own path snapshot. This restores eager validation on repeated HTTP factory calls under ADRs 0022 and 0046. The readonly error type and the way consumers declare and call endpoints are unchanged. Both failing orders passed in the packed consumer, along with the parent-first order. No new usage guidance, domain or routing change is needed.",
       "evidence": [
-        "Changed: tests/fixtures/multipart-upload.ts, tests/http/multipart-filter.oracle.test.ts at f9d26840d674c45f21c339370db9b99141fed006"
+        "Changed: src/http/operation.ts, tests/fixtures/http-paths.ts, tests/http/create-utils.test.ts, tests/http/utility-path.oracle.test.ts at 1b017bf5e22cec520252a62fc1a3fbc1c42290f0"
       ]
     },
     "source:vite.config.ts": {

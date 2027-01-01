@@ -19,7 +19,6 @@ import {
   configureUtils,
   createContractHydrationRegistry,
   createHttpApiQueryUtils,
-  EffectHttpApiQueryConfigError,
   EffectHttpApiQueryKeyError,
   createRpcQueryUtils,
 } from "#effect-api-query";
@@ -28,6 +27,7 @@ import {
   makeStubHttpClient,
   makeUnusedHttpClient,
 } from "../fixtures/http-client";
+import { collisionFixture, collisions } from "../fixtures/http-paths";
 import { makeUploadLeaf } from "../fixtures/multipart-upload";
 
 const Api = HttpApi.make("test").add(
@@ -582,52 +582,22 @@ describe(createHttpApiQueryUtils, () => {
       ).toThrow(expect.objectContaining({ code: "InvalidEndpointPath" }));
     }
 
-    const topLevel = HttpApiGroup.make("top", { topLevel: true }).add(
-      HttpApiEndpoint.get("users", "/top")
-    );
-
-    const nested = HttpApiGroup.make("users").add(
-      HttpApiEndpoint.get("read", "/users")
-    );
-
-    for (const groups of [
-      [topLevel, nested],
-      [nested, topLevel],
-    ] as const) {
-      const api = HttpApi.make("collision").add(...groups);
-      expect(() =>
-        createHttpApiQueryUtils(api, {
-          client: Effect.runSync(makeUnusedHttpClient(api)),
-          keyPrefix: ["test"],
-        })
-      ).toThrow(
+    for (const conflict of collisions) {
+      const { build, options } = collisionFixture(conflict);
+      expect(build).toThrow(
         expect.objectContaining({
           code: "EndpointPathCollision",
           apiId: "collision",
-          groupId: groups[1].identifier,
-          endpoint: groups[1] === topLevel ? "users" : "read",
+          groupId: conflict.group,
+          endpoint: conflict.endpoint,
+          path: conflict.path,
         })
       );
-      const nullClient = { client: Effect.runSync(makeUnusedHttpClient(api)) };
-      Reflect.set(nullClient, "client", null);
-      expect(() => createHttpApiQueryUtils(api, nullClient)).toThrow(
+      Reflect.set(options, "client", null);
+      expect(build).toThrow(
         expect.objectContaining({ code: "EndpointPathCollision" })
       );
     }
-
-    const duplicate = HttpApi.make("duplicate").add(
-      topLevel,
-      HttpApiGroup.make("another", { topLevel: true }).add(
-        HttpApiEndpoint.get("users", "/another")
-      )
-    );
-
-    expect(() =>
-      createHttpApiQueryUtils(duplicate, {
-        client: Effect.runSync(makeUnusedHttpClient(duplicate)),
-        keyPrefix: ["test"],
-      })
-    ).toThrow(EffectHttpApiQueryConfigError);
   });
 
   it("requires custom keys for multiple payload alternatives and reports encoder failures", () => {
