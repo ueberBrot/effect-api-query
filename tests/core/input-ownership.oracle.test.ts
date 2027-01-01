@@ -113,6 +113,14 @@ const observe = Effect.fnUntraced(function* observe({
     });
 
   const tree = make();
+  const streaming = route === "stream";
+  const raw = "payload";
+
+  const prepare = (from: typeof tree, stream: boolean) =>
+    stream ? prepareInput(from.watch, raw) : prepareInput(from.read, raw);
+
+  const own = prepare(tree, streaming);
+
   let intercepted = 0;
   let invalidations = 0;
 
@@ -133,13 +141,6 @@ const observe = Effect.fnUntraced(function* observe({
     },
   });
 
-  const streaming = route === "stream";
-  const raw = "payload";
-
-  const prepare = (from: typeof tree, stream: boolean) =>
-    stream ? prepareInput(from.watch, raw) : prepareInput(from.read, raw);
-
-  const own = prepare(tree, streaming);
   const copy = { ...own };
 
   const input = {
@@ -246,7 +247,7 @@ oracleProperty({
     authority:
       "ADRs 0010, 0031, 0046, 0050 and 0069, the conditional queries guide and the prepared input reference.",
     limits:
-      "An RPC accepting unknown payloads. Use the same leaf, a sibling, another tree, plain data, a lookalike and skipToken. Observe the client boundary, key encoder, mutation function and second page. Native onMutate precedes the generated function and is outside this check.",
+      "An RPC accepting unknown payloads. Issue a handle before configuring the read leaf. Use that handle, a sibling, another tree, plain data, a lookalike and skipToken. Observe the client boundary, key encoder, mutation function and second page. Native onMutate precedes the generated function and is outside this check.",
   },
   histories: { enumerated: histories, states: [...sources, ...routes] },
   label: ({ route, source }) => [route, source].join("-"),
@@ -353,6 +354,7 @@ const emptyKey = ({ builder, control }: Inputless) =>
 oracleProperty({
   owns: [
     "src/core/prepared-input.ts#prepareInput",
+    "src/core/prepared-input.ts#registerInputOwner",
     "src/core/prepared-input.ts#resolveInput",
     "src/core/key-layout.ts#entryKey",
     "src/core/utility-tree.ts#buildOptions",

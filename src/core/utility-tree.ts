@@ -1,5 +1,6 @@
 import { hashKey, skipToken } from "@tanstack/query-core";
 import type { QueryKey } from "@tanstack/query-core";
+import * as EffectArray from "effect/Array";
 import * as Predicate from "effect/Predicate";
 
 import { mutationAttempt, queryAttempt } from "./attempt";
@@ -622,6 +623,7 @@ const insertLeaf = (
   source: TreeSource
 ) => {
   const { path: segments } = description;
+  const [parents, leafName] = EffectArray.unappend(segments);
   const operationKey = utilityOperationKey(prefix, segments);
 
   const filterPath: FilterPath = {
@@ -632,7 +634,7 @@ const insertLeaf = (
   let branch = tree;
   branch.paths.push(filterPath);
 
-  for (const [index, segment] of segments.slice(0, -1).entries()) {
+  for (const [index, segment] of parents.entries()) {
     let child = branch.children.get(segment);
 
     if (child === undefined) {
@@ -645,18 +647,7 @@ const insertLeaf = (
     branch.paths.push(filterPath);
   }
 
-  const leafName = segments.at(-1);
-
-  if (leafName === undefined) {
-    throw new TypeError("Validated operation paths must have a leaf");
-  }
-
   const leafKey = () => operationKey;
-
-  const inputOwner = description.input && {
-    codec: description.input,
-    encoder: keyEncoder,
-  };
 
   const build = (settings: LeafSettings): RuntimeUtilityNode => {
     const runners = source.leafRunners(settings.owner?.wrapRunner);
@@ -668,9 +659,11 @@ const insertLeaf = (
       };
     }
 
-    if (inputOwner !== undefined) {
-      registerInputOwner(leafKey, inputOwner);
-    }
+    const inputOwner = registerInputOwner(
+      leafKey,
+      description.input,
+      keyEncoder
+    );
 
     const builders =
       description.kind === "Streaming"

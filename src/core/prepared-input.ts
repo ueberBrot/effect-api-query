@@ -27,8 +27,25 @@ export interface ResolvedInput {
 const values = new WeakMap<object, ResolvedInput>();
 const owners = new WeakMap<() => QueryKey, InputOwner>();
 
-export const registerInputOwner = (key: () => QueryKey, owner: InputOwner) => {
+export const registerInputOwner = (
+  key: () => QueryKey,
+  codec: InputCodec | undefined,
+  encoder: RuntimeKeyEncoder | undefined
+): InputOwner | undefined => {
+  if (codec === undefined) {
+    return undefined;
+  }
+
+  const registered = owners.get(key);
+
+  if (registered !== undefined) {
+    return registered;
+  }
+
+  const owner = { codec, encoder };
   owners.set(key, owner);
+
+  return owner;
 };
 
 const registerPreparedInput = <Input>(

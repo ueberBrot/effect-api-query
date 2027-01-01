@@ -1,5 +1,5 @@
 import { canonicalizeArray } from "./canonical-key";
-import type { TreeErrors } from "./operation";
+import type { OperationPath, TreeErrors } from "./operation";
 import type { JsonValue } from "./types";
 
 export interface KeyPrefixInput {
@@ -60,26 +60,25 @@ export type InvalidUtilityPath =
 
 interface PathTrieNode {
   readonly children: Map<string, PathTrieNode>;
-  leaf: boolean;
-  firstDescendant?: readonly string[] | undefined;
+  readonly firstPath: OperationPath;
 }
 
-const createTrieNode = (): PathTrieNode => ({
+const createTrieNode = (firstPath: OperationPath): PathTrieNode => ({
   children: new Map(),
-  leaf: false,
+  firstPath,
 });
 
 export const validateUtilityPaths = <
-  Operation extends { readonly path: readonly string[] },
+  Operation extends { readonly path: OperationPath },
 >(
   operations: readonly Operation[],
   error: (
     operation: Operation,
     kind: InvalidUtilityPath,
-    conflictingPath: readonly string[]
+    conflictingPath: OperationPath
   ) => Error
 ): void => {
-  const root = createTrieNode();
+  const root = new Map<string, PathTrieNode>();
 
   for (const operation of operations) {
     const { path } = operation;
@@ -88,35 +87,25 @@ export const validateUtilityPaths = <
       throw error(operation, "invalid", path);
     }
 
-    let current = root;
+    let level = root;
 
     for (const [index, segment] of path.entries()) {
-      if (current.leaf) {
-        throw error(operation, "parent", path.slice(0, index));
+      let node = level.get(segment);
+
+      if (node === undefined) {
+        node = createTrieNode(path);
+        level.set(segment, node);
+      } else if (index === path.length - 1) {
+        throw error(
+          operation,
+          node.children.size === 0 ? "duplicate" : "descendant",
+          node.firstPath
+        );
+      } else if (node.children.size === 0) {
+        throw error(operation, "parent", node.firstPath);
       }
 
-      let child = current.children.get(segment);
-
-      if (child === undefined) {
-        child = createTrieNode();
-        current.children.set(segment, child);
-      }
-
-      if (index < path.length - 1) {
-        child.firstDescendant ??= path;
-      }
-
-      current = child;
+      level = node.children;
     }
-
-    if (current.leaf) {
-      throw error(operation, "duplicate", path);
-    }
-
-    if (current.firstDescendant !== undefined) {
-      throw error(operation, "descendant", current.firstDescendant);
-    }
-
-    current.leaf = true;
   }
 };
