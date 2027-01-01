@@ -4,10 +4,9 @@ import * as TestClock from "effect/testing/TestClock";
 
 import { observeWindow } from "../fixtures/observe-window";
 import {
-  checkStream,
-  recordStream,
-  streamCalibration,
-} from "../fixtures/stream-oracle";
+  effectChecks,
+  corruptObservation,
+} from "../fixtures/oracle-checkpoints";
 import { expectedWindow, WindowCase } from "../fixtures/stream-window";
 
 const id = "stream-window";
@@ -106,7 +105,6 @@ const corruptions = [
 ] as const;
 
 oracleProperty({
-  id,
   owns: [
     "src/core/streamed-query.ts#makeStreamQuery",
     "src/core/stream-publication.ts#publishStream",
@@ -135,7 +133,11 @@ oracleProperty({
     ],
   },
   label: ({ name, size, ending }) => `${name}-${size}-${ending}`,
-  model: (history) => expectedWindow(history),
+  ...effectChecks(
+    id,
+    (history: (typeof enumerated)[number]) => expectedWindow(history),
+    (history) => observeWindow(history).pipe(Effect.provide(TestClock.layer()))
+  ),
   reached: (history, _, { arrivals, visible, publishedAt }) => {
     const { size, ending, deadline } = history;
     const states: string[] = [ending, size === "latest" ? "live" : "streamed"];
@@ -178,14 +180,7 @@ oracleProperty({
 
     return states;
   },
-  driver: async (history, observe) => {
-    await recordStream(
-      observeWindow(history).pipe(Effect.provide(TestClock.layer())),
-      observe
-    );
-  },
-  check: (_, trace, expected) => checkStream(id, trace, expected),
   calibrations: corruptions.map(({ history, ...corruption }) =>
-    streamCalibration(id, history, corruption)
+    corruptObservation(id, history, corruption)
   ),
 });
