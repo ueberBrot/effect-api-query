@@ -1,10 +1,9 @@
 import { once } from "node:events";
 import { setImmediate } from "node:timers/promises";
 
+import { describe, expect, it } from "@effect/vitest";
 import {
-  MutationCache,
   MutationObserver,
-  QueryCache,
   QueryClient,
   QueryObserver,
 } from "@tanstack/query-core";
@@ -12,7 +11,6 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Stream from "effect/Stream";
-import { describe, expect, it } from "vite-plus/test";
 
 import {
   configureUtils,
@@ -24,66 +22,29 @@ import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 import { captureFailure, gate } from "../fixtures/async";
 import { group, makeClient } from "../fixtures/effect-rpc";
 import { fakeFlatClient } from "../fixtures/fake-clients";
-
-const acquireEmptyOwner = async () =>
-  await acquireQueryOwner(async () => await Promise.resolve(null));
-
-const acquireTransportOwner = async (events: string[]) =>
-  await acquireQueryOwner(
-    async (setup) =>
-      await setup.acquire(
-        () => "transport",
-        () => {
-          events.push("released");
-        }
-      )
-  );
+import {
+  acquireEmptyOwner,
+  observeOwnerCaches,
+  acquireTransportOwner,
+  RetirementCase,
+  observeRetirement,
+  expectedRetirement,
+} from "../fixtures/query-owner";
 
 describe("query owners", () => {
-  it("uses supplied cache callbacks with fresh caches for each owner", async () => {
-    const observed: string[] = [];
-
-    const onSuccess = () => {
-      observed.push("fetched");
-    };
-
-    const caches = {
-      queryCache: new QueryCache({ onSuccess }),
-      mutationCache: new MutationCache(),
-    };
-
-    const old = await acquireQueryOwner(
-      async () => await Promise.resolve("old"),
-      caches
-    );
-
-    const next = await acquireQueryOwner(
-      async () => await Promise.resolve("next"),
-      caches
-    );
-
-    try {
-      old.queryClient.setQueryData(["private"], "old");
-      expect(next.queryClient.getQueryData(["private"])).toBeUndefined();
-      await next.queryClient.query({
-        queryKey: ["private"],
-        queryFn: () => "next",
-      });
-      await old.dispose();
-      expect({
-        value: next.queryClient.getQueryData(["private"]),
-        sharedMutationCache:
-          next.queryClient.getMutationCache() === caches.mutationCache,
-        observed,
-      }).toStrictEqual({
-        value: "next",
-        sharedMutationCache: false,
-        observed: ["fetched"],
-      });
-    } finally {
-      await Promise.all([old.dispose(), next.dispose()]);
-    }
-  });
+  it.effect(
+    "uses supplied cache callbacks with fresh caches for each owner",
+    () =>
+      Effect.gen(function* ownerCaches() {
+        expect(yield* observeOwnerCaches("both")).toStrictEqual({
+          observed: ["fetched", "saved"],
+          isolated: true,
+          previous: undefined,
+          retained: "next",
+          saved: 1,
+        });
+      })
+  );
 
   it("retires once, rejects new work and releases acquired resources but not borrowed ones", async () => {
     const released: string[] = [];
@@ -189,6 +150,18 @@ describe("query owners", () => {
     expect(next.queryClient.getQueryData(["user"])).toBe("new");
     await next.dispose();
   });
+
+  it.effect.prop(
+    "drains accepted work and releases acquired resources in reverse order",
+    RetirementCase.fields,
+    (history) =>
+      Effect.gen(function* retirement() {
+        expect(yield* observeRetirement(history)).toStrictEqual(
+          expectedRetirement(history)
+        );
+      }),
+    { arbitrary: { runs: 50 } }
+  );
 
   it("drains work that synchronously retires its own owner", async () => {
     const finish = gate();

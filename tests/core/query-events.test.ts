@@ -19,9 +19,7 @@ import { directory } from "../../examples/shared/query-effects";
 import { acquireDirectoryEvents } from "../../examples/shared/query-events";
 import { gate } from "../fixtures/async";
 import { makeObjectRpcTestClient } from "../fixtures/effect-rpc";
-
-const acquireEmptyOwner = async () =>
-  await acquireQueryOwner(async () => await Promise.resolve(null));
+import { acquireEmptyOwner } from "../fixtures/query-owner";
 
 describe("owner event consumption", () => {
   it("awaits each handler before pulling another event and preserves handler failure after cleanup", async () => {

@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "5f4869ccb5490582a1569bf7e42a2877b4ddae5bad5865058df21f8ecc64272c",
+      "fingerprint": "7c16c5ab3abb6d8126018d1084a04c84c0169db7f3852b5626d98dbddce86d05",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -314,7 +314,7 @@
         "src/core/key-layout.ts": "b80821879eccf0fc8f80e7cba0518905be59145c8c8547364c566339bc7d5b18",
         "src/core/leaf-recipe.ts": "62170ab0aec1f5141639014b13b893070f94703ce378c1378f6897cfab124f4a",
         "src/core/leaf-types.ts": "c08a5728a0866fe29738f2f2d09b96ada49393c437090a13984b926012003721",
-        "src/core/linked-abort.ts": "5c0b1d5c0055a81e03de07be4f8097ca20241d3753fe8a6ac1f38326355f5011",
+        "src/core/linked-abort.ts": "49433d537c02bd504a6d77751f209e32924f783c7eb14513bab5c5690477f04b",
         "src/core/metadata-query.ts": "bfec1643531431398f7d4657dc112081772397514b176aab7487578f41bccdbb",
         "src/core/mutation-invalidation.ts": "b6a37c5dbc90bcacd4c26c14e8d2d16ff422ce28f39e60fc843674f960885ed5",
         "src/core/operation.ts": "530dffafde4103116db00fbc811938a7b4aaf97cdacd0f4b49301215d55edcf3",
@@ -325,7 +325,7 @@
         "src/core/query-entry.ts": "df6baf150e3145969c49f287b0bdc0d6db61712d70756d0d7d1bf478b48d5ee7",
         "src/core/query-events.ts": "1a7fa4fd774640e5fb1cf7c36862d80faceb0877d51ef0b9677ab9658fc322f5",
         "src/core/query-filter.ts": "28a1e2c5172910e7465f933282fd11dd6720373f0cb204353843bc3eb5cff608",
-        "src/core/query-owner.ts": "33ac48add8a617bb2efb5e7ac7a65c795fcb573e98b1e22a3fd8ac5520f6f18d",
+        "src/core/query-owner.ts": "3b087940f0abacd504b475a0d3dc32abd45c332e96b6a2efa35c690325a3c550",
         "src/core/query-prefix-index.ts": "6bef67d0c499234a445271fc541afd4f7b54ac89ca8e7ecf172301ecd43d8bed",
         "src/core/reactivity-invalidation.ts": "10cd574211ced6b643d6e55c4f11408c46659fc7a1084945edae2b4ae544cdfc",
         "src/core/runtime.ts": "d66896519742605175f74845b00f6e6c3630084f790568d34bd5f794b267b849",
@@ -333,7 +333,7 @@
         "src/core/schema-key.ts": "ea1b50561658c8f347081df4082884818db8fda4d6a44a198cae890698d2df9f",
         "src/core/stream-publication.ts": "477cf7ff14ac6da402c59d76e1edaa53e5e6839675c5e93018e48d90d5f637fd",
         "src/core/stream-recovery.ts": "c422a10de6d9cffdeb6d75bb39f1d820683c5f0eef89194272631ce2cff1b93b",
-        "src/core/stream-snapshot.ts": "2072a66606390403c85608ec3b605a77bf103f8ca530c2be1ceafb5130599075",
+        "src/core/stream-snapshot.ts": "76486f8d63d876673e7174fb9cf074ae1c604e206cb4278af5258316b6e13ff7",
         "src/core/streamed-query.ts": "89aa7b4cc32fd8ba9fa2768e644b38016c3e7e49ab0b2db28cccf4dc32f9d40d",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "4d821a27c4d1758738ff0c886cc114391ec09c5c8dada0f047a73dba6c085e55",
@@ -387,10 +387,12 @@
         "tests/core/mutation-invalidation.test.ts": "ae0a1457430f594f23588f0f161b302609baa892d9ed902e684b54a1fed34c01",
         "tests/core/optimistic-writes-recipe.test.ts": "8067ad0da8fd5b88b0956064b7cf60958b638f77b46c299c37d1e4f1ce765e86",
         "tests/core/query-effects.test.ts": "3f1c3fbdc2c9d3af07de2d524c33eb9d0d40dc8b2fdf40ffe63b3757a72afd38",
-        "tests/core/query-events.test.ts": "051e0bcc5a4ced72ac601b67d464c3c5846d8757b8bce4363ec57ac96f4429e0",
+        "tests/core/query-events.test.ts": "5e013c7bbecf411b310d3f8203fa6adb4b73a945cf302700134cdee4220efa86",
         "tests/core/query-filter.test.ts": "e3b794d607352c71b4e3c9c66f257595bd590a929588831cdf4611b0c02e1e18",
         "tests/core/query-owner-conformance.test.ts": "8dc1223f91ffaa3d9103838b5e4fb5f447235d5a707a96b008bc0659846b2b48",
-        "tests/core/query-owner.test.ts": "1aaf68b647e2358e59f4657f2bf714756716ef9f0f2f0f33c8a2f3612acfc7bc",
+        "tests/core/query-owner-runner.oracle.test.ts": "1c6cf7f39502cb46dc13afcae6274e70aec924ca0084feee4999f49345246100",
+        "tests/core/query-owner.oracle.test.ts": "8a28a62116e3214b4e9b9996655372c80ee961c0bfc854c2b60f31ae2d170b76",
+        "tests/core/query-owner.test.ts": "c75f00c3e973e7663ae016706979ba3a9920354eaf31e04fc6a0bace97aa588b",
         "tests/core/query-prefix-index.test.ts": "a5befb71e10b16c62ce71b280d36dcd990f675442fb7f18ea2fb6cc3f1be2bf0",
         "tests/core/query-usability.test.ts": "a8e68e8ae39e748644327c02107515b75cabb4336a1bc42f8f85d7eca8cf13c2",
         "tests/core/reactivity-invalidation-conformance.test.ts": "d130d8359fe3c73be057de50b47c5b064231f7bae9f8c9f3a5c8beb87d772480",
@@ -440,6 +442,7 @@
         "tests/fixtures/profile-snapshot.ts": "87698ed85717c96abed3287706c51c4ed89cdb847a4f18d544f39a6ebfd54928",
         "tests/fixtures/query-cache.ts": "1b35cbf77c4615316c863f1f0cff58b5622edd3e02530c11a01bab8bc5a7c6fd",
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
+        "tests/fixtures/query-owner.ts": "4955739080d11e1bb7185cfa6c571d6aaf777ca55f02ec0237c59743b6ef5e8a",
         "tests/fixtures/sensor-report.ts": "36d0536be577de1a7674c4cd4a157786276a4556af9d45e5bc01608734e85d45",
         "tests/fixtures/server-local-authorization.ts": "c39fb60654c4cac581b75fc95e41ff1f8f639fe83793b32bff03277d04a5f0c9",
         "tests/fixtures/slow-cleanup.ts": "fb1d1081c39c0833deb32f4be9d9aedd53f90ad7509d7754fa0d0476cb8de5d1",
@@ -603,15 +606,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "385cd2e7c97500f97b598a9c1a165bdd2f94921f",
+      "head": "68e80f73b5f36e5704626ffba2db6ab10f68c725",
       "outcome": "no-change",
-      "reason": "ADR 0060 and ADR 0065 already require disposal to release every Layer resource. Waiting for overlapping releases restores that guarantee. The lifetime, disposal guidance, domain map and skill tree need no revision. Verified the regression with seed 71, 47 Spock models, 64 conformance tests, 120 Oracle checks and all 22 quality steps.",
+      "reason": "ADRs 0040 and 0044 still describe owner retirement and cancellation. The shared cancellation predicate and direct tracking of pending promises preserve the cache workflow guide and planning records. Passed 24 timing comparisons against main, 171 owner checks, 47 models, 64 conformance tests and all 22 quality steps.",
       "evidence": [
-        "Changed: src/core/client-source.ts, tests/core/layer-dispose.oracle.test.ts, tests/core/layer-rebuild-conformance.test.ts, tests/core/layer-rebuild.oracle.test.ts, tests/core/layer-setup.test.ts, tests/fixtures/layer-rebuild.ts at 385cd2e7c97500f97b598a9c1a165bdd2f94921f"
+        "Changed: tests/core/query-owner-runner.oracle.test.ts, tests/core/query-owner.oracle.test.ts, tests/fixtures/query-owner.ts at 68e80f73b5f36e5704626ffba2db6ab10f68c725"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "da9a89c4497015a13266fa0e25a406c1266856e83e054825a0bbfa9d78208ae9",
+      "fingerprint": "cd8771d42b3cbd3cffd186aa6220ba917d256a57c2ae2a1224df09149ec9a830",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -925,7 +928,7 @@
         "src/core/key-layout.ts": "b80821879eccf0fc8f80e7cba0518905be59145c8c8547364c566339bc7d5b18",
         "src/core/leaf-recipe.ts": "62170ab0aec1f5141639014b13b893070f94703ce378c1378f6897cfab124f4a",
         "src/core/leaf-types.ts": "c08a5728a0866fe29738f2f2d09b96ada49393c437090a13984b926012003721",
-        "src/core/linked-abort.ts": "5c0b1d5c0055a81e03de07be4f8097ca20241d3753fe8a6ac1f38326355f5011",
+        "src/core/linked-abort.ts": "49433d537c02bd504a6d77751f209e32924f783c7eb14513bab5c5690477f04b",
         "src/core/metadata-query.ts": "bfec1643531431398f7d4657dc112081772397514b176aab7487578f41bccdbb",
         "src/core/mutation-invalidation.ts": "b6a37c5dbc90bcacd4c26c14e8d2d16ff422ce28f39e60fc843674f960885ed5",
         "src/core/operation.ts": "530dffafde4103116db00fbc811938a7b4aaf97cdacd0f4b49301215d55edcf3",
@@ -936,7 +939,7 @@
         "src/core/query-entry.ts": "df6baf150e3145969c49f287b0bdc0d6db61712d70756d0d7d1bf478b48d5ee7",
         "src/core/query-events.ts": "1a7fa4fd774640e5fb1cf7c36862d80faceb0877d51ef0b9677ab9658fc322f5",
         "src/core/query-filter.ts": "28a1e2c5172910e7465f933282fd11dd6720373f0cb204353843bc3eb5cff608",
-        "src/core/query-owner.ts": "33ac48add8a617bb2efb5e7ac7a65c795fcb573e98b1e22a3fd8ac5520f6f18d",
+        "src/core/query-owner.ts": "3b087940f0abacd504b475a0d3dc32abd45c332e96b6a2efa35c690325a3c550",
         "src/core/query-prefix-index.ts": "6bef67d0c499234a445271fc541afd4f7b54ac89ca8e7ecf172301ecd43d8bed",
         "src/core/reactivity-invalidation.ts": "10cd574211ced6b643d6e55c4f11408c46659fc7a1084945edae2b4ae544cdfc",
         "src/core/runtime.ts": "d66896519742605175f74845b00f6e6c3630084f790568d34bd5f794b267b849",
@@ -944,7 +947,7 @@
         "src/core/schema-key.ts": "ea1b50561658c8f347081df4082884818db8fda4d6a44a198cae890698d2df9f",
         "src/core/stream-publication.ts": "477cf7ff14ac6da402c59d76e1edaa53e5e6839675c5e93018e48d90d5f637fd",
         "src/core/stream-recovery.ts": "c422a10de6d9cffdeb6d75bb39f1d820683c5f0eef89194272631ce2cff1b93b",
-        "src/core/stream-snapshot.ts": "2072a66606390403c85608ec3b605a77bf103f8ca530c2be1ceafb5130599075",
+        "src/core/stream-snapshot.ts": "76486f8d63d876673e7174fb9cf074ae1c604e206cb4278af5258316b6e13ff7",
         "src/core/streamed-query.ts": "89aa7b4cc32fd8ba9fa2768e644b38016c3e7e49ab0b2db28cccf4dc32f9d40d",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "4d821a27c4d1758738ff0c886cc114391ec09c5c8dada0f047a73dba6c085e55",
@@ -998,10 +1001,12 @@
         "tests/core/mutation-invalidation.test.ts": "ae0a1457430f594f23588f0f161b302609baa892d9ed902e684b54a1fed34c01",
         "tests/core/optimistic-writes-recipe.test.ts": "8067ad0da8fd5b88b0956064b7cf60958b638f77b46c299c37d1e4f1ce765e86",
         "tests/core/query-effects.test.ts": "3f1c3fbdc2c9d3af07de2d524c33eb9d0d40dc8b2fdf40ffe63b3757a72afd38",
-        "tests/core/query-events.test.ts": "051e0bcc5a4ced72ac601b67d464c3c5846d8757b8bce4363ec57ac96f4429e0",
+        "tests/core/query-events.test.ts": "5e013c7bbecf411b310d3f8203fa6adb4b73a945cf302700134cdee4220efa86",
         "tests/core/query-filter.test.ts": "e3b794d607352c71b4e3c9c66f257595bd590a929588831cdf4611b0c02e1e18",
         "tests/core/query-owner-conformance.test.ts": "8dc1223f91ffaa3d9103838b5e4fb5f447235d5a707a96b008bc0659846b2b48",
-        "tests/core/query-owner.test.ts": "1aaf68b647e2358e59f4657f2bf714756716ef9f0f2f0f33c8a2f3612acfc7bc",
+        "tests/core/query-owner-runner.oracle.test.ts": "1c6cf7f39502cb46dc13afcae6274e70aec924ca0084feee4999f49345246100",
+        "tests/core/query-owner.oracle.test.ts": "8a28a62116e3214b4e9b9996655372c80ee961c0bfc854c2b60f31ae2d170b76",
+        "tests/core/query-owner.test.ts": "c75f00c3e973e7663ae016706979ba3a9920354eaf31e04fc6a0bace97aa588b",
         "tests/core/query-prefix-index.test.ts": "a5befb71e10b16c62ce71b280d36dcd990f675442fb7f18ea2fb6cc3f1be2bf0",
         "tests/core/query-usability.test.ts": "a8e68e8ae39e748644327c02107515b75cabb4336a1bc42f8f85d7eca8cf13c2",
         "tests/core/reactivity-invalidation-conformance.test.ts": "d130d8359fe3c73be057de50b47c5b064231f7bae9f8c9f3a5c8beb87d772480",
@@ -1051,6 +1056,7 @@
         "tests/fixtures/profile-snapshot.ts": "87698ed85717c96abed3287706c51c4ed89cdb847a4f18d544f39a6ebfd54928",
         "tests/fixtures/query-cache.ts": "1b35cbf77c4615316c863f1f0cff58b5622edd3e02530c11a01bab8bc5a7c6fd",
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
+        "tests/fixtures/query-owner.ts": "4955739080d11e1bb7185cfa6c571d6aaf777ca55f02ec0237c59743b6ef5e8a",
         "tests/fixtures/sensor-report.ts": "36d0536be577de1a7674c4cd4a157786276a4556af9d45e5bc01608734e85d45",
         "tests/fixtures/server-local-authorization.ts": "c39fb60654c4cac581b75fc95e41ff1f8f639fe83793b32bff03277d04a5f0c9",
         "tests/fixtures/slow-cleanup.ts": "fb1d1081c39c0833deb32f4be9d9aedd53f90ad7509d7754fa0d0476cb8de5d1",
@@ -1214,11 +1220,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "385cd2e7c97500f97b598a9c1a165bdd2f94921f",
+      "head": "68e80f73b5f36e5704626ffba2db6ab10f68c725",
       "outcome": "no-change",
-      "reason": "ADR 0060 and ADR 0065 already require disposal to release every Layer resource. Waiting for overlapping releases restores that guarantee. The lifetime, disposal guidance, domain map and skill tree need no revision. Verified the regression with seed 71, 47 Spock models, 64 conformance tests, 120 Oracle checks and all 22 quality steps.",
+      "reason": "ADRs 0040 and 0044 still describe owner retirement and cancellation. The shared cancellation predicate and direct tracking of pending promises preserve the cache workflow guide and planning records. Passed 24 timing comparisons against main, 171 owner checks, 47 models, 64 conformance tests and all 22 quality steps.",
       "evidence": [
-        "Changed: src/core/client-source.ts, tests/core/layer-dispose.oracle.test.ts, tests/core/layer-rebuild-conformance.test.ts, tests/core/layer-rebuild.oracle.test.ts, tests/core/layer-setup.test.ts, tests/fixtures/layer-rebuild.ts at 385cd2e7c97500f97b598a9c1a165bdd2f94921f"
+        "Changed: tests/core/query-owner-runner.oracle.test.ts, tests/core/query-owner.oracle.test.ts, tests/fixtures/query-owner.ts at 68e80f73b5f36e5704626ffba2db6ab10f68c725"
       ]
     },
     "source:vite.config.ts": {

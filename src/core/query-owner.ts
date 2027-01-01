@@ -1,9 +1,4 @@
-import {
-  CancelledError,
-  MutationCache,
-  QueryCache,
-  QueryClient,
-} from "@tanstack/query-core";
+import { MutationCache, QueryCache, QueryClient } from "@tanstack/query-core";
 import type { QueryClientConfig } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
@@ -11,7 +6,7 @@ import * as Exit from "effect/Exit";
 import type { LeafOwner } from "./attempt";
 import { getExecutionCause } from "./declared-error";
 import { mapLeaves } from "./leaf-recipe";
-import { linkRunner } from "./linked-abort";
+import { isQueryCancellation, linkRunner } from "./linked-abort";
 import { resolveRuntime } from "./runtime";
 import type { RunPromiseExit, RuntimeInput } from "./types";
 import type { UtilityNode } from "./utility-node";
@@ -24,33 +19,23 @@ class QueryOwnerRetiredError extends Error {
 }
 
 interface PendingWork {
-  readonly result: Promise<unknown>;
-  cancelled: boolean;
+  result?: Promise<unknown>;
+  rejection?: { readonly error: unknown };
   exitFailure?: Cause.Cause<unknown> | undefined;
 }
 
-const drainAcceptedWork = async (
-  accepted: readonly PendingWork[]
-): Promise<unknown[]> => {
-  const settled = await Promise.allSettled(
-    accepted.map(async ({ result }) => result)
-  );
+const drainAcceptedWork = async (accepted: readonly PendingWork[]) => {
+  await Promise.allSettled(accepted.map(async ({ result }) => result));
 
   const failures = new Set<unknown>();
-  const wrappedCauses = new Set<Cause.Cause<unknown>>();
 
-  for (const [index, work] of accepted.entries()) {
-    const outcome = settled[index];
-
-    if (outcome?.status === "rejected" && !work.cancelled) {
-      failures.add(outcome.reason);
-      const cause = getExecutionCause(outcome.reason);
-
-      if (cause !== undefined) {
-        wrappedCauses.add(cause);
-      }
+  for (const { rejection } of accepted) {
+    if (rejection !== undefined) {
+      failures.add(rejection.error);
     }
   }
+
+  const wrappedCauses = new Set(Array.from(failures, getExecutionCause));
 
   for (const { exitFailure } of accepted) {
     if (exitFailure !== undefined && !wrappedCauses.has(exitFailure)) {
@@ -144,11 +129,12 @@ export const acquireQueryOwner = async <A>(
     mutationCache: new MutationCache({ ...cacheConfig?.mutationCache?.config }),
   });
 
-  let active = true;
   let disposal: Promise<void> | undefined;
 
+  const isActive = () => disposal === undefined;
+
   const assertActive = () => {
-    if (!active) {
+    if (!isActive()) {
       throw new QueryOwnerRetiredError();
     }
   };
@@ -159,45 +145,37 @@ export const acquireQueryOwner = async <A>(
     readFailure?: (value: T) => Cause.Cause<unknown> | undefined
   ): Promise<T> => {
     assertActive();
-    let complete!: (value: T | PromiseLike<T>) => void;
-    // oxlint-disable-next-line anti-slop/no-unknown-parameters
-    let fail!: (error: unknown) => void;
-
-    // oxlint-disable-next-line promise/avoid-new
-    const result = new Promise<T>((resolve, reject) => {
-      complete = resolve;
-      fail = reject;
-    });
-
-    const work: PendingWork = { result, cancelled: false };
+    const work: PendingWork = {};
     pending.add(work);
-    void (async () => {
+
+    const invoke = async () => {
       try {
         const value = await execute();
 
-        if (!active) {
+        if (!isActive()) {
           work.exitFailure = readFailure?.(value);
         }
 
-        complete(value);
+        return value;
       } catch (error) {
-        const cause = getExecutionCause(error);
-
         const refused =
           signal !== undefined && error instanceof QueryOwnerRetiredError;
 
         const interrupted =
-          signal?.aborted === true &&
-          (error instanceof CancelledError ||
-            (error instanceof Error && error.name === "AbortError") ||
-            (cause !== undefined && Cause.hasInterruptsOnly(cause)));
+          signal?.aborted === true && isQueryCancellation(error);
 
-        work.cancelled = refused || interrupted;
-        fail(error);
+        if (!refused && !interrupted) {
+          work.rejection = { error };
+        }
+
+        throw error;
       }
-    })();
+    };
 
     try {
+      const result = invoke();
+      work.result = result;
+
       return await result;
     } finally {
       pending.delete(work);
@@ -238,10 +216,8 @@ export const acquireQueryOwner = async <A>(
     });
   }
 
-  const retire = async () => {
-    active = false;
-    const draining = drainAcceptedWork([...pending]);
-    await Promise.resolve();
+  const retire = async (accepted: readonly PendingWork[]) => {
+    const draining = drainAcceptedWork(accepted);
     const failures: unknown[] = [];
     retiring.abort();
 
@@ -279,16 +255,16 @@ export const acquireQueryOwner = async <A>(
 
   // oxlint-disable-next-line typescript/promise-function-async
   const dispose = () => {
-    disposal ??= retire();
+    disposal ??= Promise.resolve([...pending]).then(retire);
 
     return disposal;
   };
 
   const lifecycle: Omit<QueryOwner<A>, "resources" | "dispose"> = {
     queryClient,
-    isActive: () => active,
+    isActive,
     commit: (update) => {
-      if (active) {
+      if (isActive()) {
         update(queryClient);
       }
     },
