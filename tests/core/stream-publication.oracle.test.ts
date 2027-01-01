@@ -1,10 +1,13 @@
-import { differs, oracleProperty, pass } from "@tanstack/oracles";
-import type { Observation } from "@tanstack/oracles";
-import * as Effect from "effect/Effect";
+import { oracleProperty } from "@tanstack/oracles";
 
 import { observeHistory } from "../fixtures/observe-history";
 import { expectedHistory } from "../fixtures/stream-history";
 import type { HistoryCase } from "../fixtures/stream-history";
+import {
+  checkStream,
+  recordStream,
+  streamCalibration,
+} from "../fixtures/stream-oracle";
 import { RefetchMode } from "../fixtures/stream-publications";
 
 const id = "accumulated-publication";
@@ -143,50 +146,19 @@ oracleProperty({
   model: ({ ending, ...history }) =>
     expectedHistory(history, ending === "cancelOnWrite" ? "cancel" : ending),
   driver: async ({ ending, ...history }, observe) => {
-    try {
-      const actual = await Effect.runPromise(
-        observeHistory(history, ending).pipe(
-          Effect.scoped,
-          Effect.timeout("2 seconds")
-        )
-      );
-
-      observe("visible", actual.visible);
-      observe("publications", actual.publications);
-      observe("cached", actual.cached);
-      observe(
-        "outcome",
-        actual.outcome instanceof Error
-          ? String(actual.outcome)
-          : actual.outcome
-      );
-    } catch (error) {
-      observe("error", String(error));
-    }
+    await recordStream(observeHistory(history, ending), observe);
   },
-  check: (_, trace, expected) =>
-    differs("history", id, trace, [
-      { checkpoint: "visible", value: expected.visible },
-      { checkpoint: "publications", value: expected.publications },
-      { checkpoint: "cached", value: expected.cached },
-      { checkpoint: "outcome", value: expected.outcome },
-    ]) ?? pass,
-  calibrations: corruptions.map(
-    ({ name, refetchMode, ending, checkpoint, value }) => ({
-      name,
-      law: id,
-      history: {
-        enumerated: JSON.stringify({
-          ...batches[0],
-          previous: seeds[0],
-          refetchMode,
-          ending,
-        }),
-      },
-      corrupt: (trace: readonly Observation[]) =>
-        trace.map((step) =>
-          step.checkpoint === checkpoint ? { ...step, value } : step
-        ),
-    })
+  check: (_, trace, expected) => checkStream(id, trace, expected),
+  calibrations: corruptions.map(({ refetchMode, ending, ...corruption }) =>
+    streamCalibration(
+      id,
+      JSON.stringify({
+        ...batches[0],
+        previous: seeds[0],
+        refetchMode,
+        ending,
+      }),
+      corruption
+    )
   ),
 });

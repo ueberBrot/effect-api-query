@@ -20,7 +20,8 @@ export const observeWindow = Effect.fnUntraced(function* observeWindow({
   waits,
   quiet,
   ending,
-}: typeof WindowCase.Type) {
+  cancelOnWrite = false,
+}: typeof WindowCase.Type & { readonly cancelOnWrite?: boolean }) {
   const queue = yield* Queue.unbounded<number, Cause.Done>();
 
   const clock = yield* Clock.Clock;
@@ -54,25 +55,31 @@ export const observeWindow = Effect.fnUntraced(function* observeWindow({
 
   const { publications, stop } = recordPublications(client, () => {
     publishedAt.push(now());
+
+    if (cancelOnWrite) {
+      void cancel();
+    }
   });
 
   try {
+    yield* Queue.offerAll(queue, cancelOnWrite ? [1, 2, 3] : [1]);
     const query = start();
+    visible.push(read());
 
-    for (const [index, delay] of [0, ...waits].entries()) {
+    for (const [index, delay] of waits.entries()) {
       yield* TestClock.adjust(delay);
-      yield* offerAtCurrentTime(queue, index + 1);
+      yield* offerAtCurrentTime(queue, index + 2);
       visible.push(read());
     }
 
     yield* TestClock.adjust(quiet);
     visible.push(read());
 
-    if (ending === "cancel") {
+    if (ending === "cancel" && !cancelOnWrite) {
       yield* Effect.promise(cancel);
     } else if (ending === "failure") {
       yield* Queue.failCause(queue, Cause.die(failure));
-    } else {
+    } else if (ending === "complete") {
       yield* Queue.end(queue);
     }
 
