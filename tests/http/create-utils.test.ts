@@ -28,6 +28,7 @@ import {
   makeStubHttpClient,
   makeUnusedHttpClient,
 } from "../fixtures/http-client";
+import { makeUploadLeaf } from "../fixtures/multipart-upload";
 
 const Api = HttpApi.make("test").add(
   HttpApiGroup.make("users").add(
@@ -262,24 +263,12 @@ describe(createHttpApiQueryUtils, () => {
   });
 
   it("rejects a leaf without queries as an invalidation target", () => {
-    const uploads = HttpApi.make("uploads").add(
-      HttpApiGroup.make("files").add(
-        HttpApiEndpoint.post("upload", "/upload", {
-          payload: Schema.Struct({ file: Schema.String }).pipe(
-            HttpApiSchema.asMultipart()
-          ),
-        })
-      )
-    );
-
-    const { files } = createHttpApiQueryUtils(uploads, {
-      client: Effect.runSync(makeUnusedHttpClient(uploads)),
-    });
+    const leaf = Effect.runSync(makeUploadLeaf);
 
     expect(() =>
-      configureUtils(files.upload, {
+      configureUtils(leaf, {
         // @ts-expect-error A leaf without queries is not a target.
-        mutation: { invalidates: [files.upload] },
+        mutation: { invalidates: [leaf] },
       })
     ).toThrow("invalidates accepts utility trees");
   });
