@@ -1,5 +1,6 @@
 import { setImmediate } from "node:timers/promises";
 
+import { it } from "@effect/vitest";
 import { MutationObserver, QueryClient } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
@@ -13,19 +14,31 @@ import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, vi } from "vite-plus/test";
 
 import {
   configureUtils,
   createHttpApiQueryUtils,
   createRpcQueryUtils,
-  getExecutionCause,
 } from "#effect-api-query";
 
-import { captureFailure, dieDefect, gate } from "../fixtures/async";
+import { captureFailure, gate, pauseInterceptor } from "../fixtures/async";
 import { fetchLayer, serveRpc } from "../fixtures/in-process-server";
 import type { InProcessServer } from "../fixtures/in-process-server";
-import { makeSlowCleanupUtils } from "../fixtures/slow-cleanup";
+import {
+  makeSlowCleanupUtils,
+  ReleaseCase,
+  expectedRelease,
+  observeSharedRelease,
+  startSlowCleanup,
+  disposeWithFakeTimers,
+  resumeAtDeadline,
+  withDisposalClock,
+  isInterrupted,
+  disposedCode,
+  queryViews as views,
+  interruptReport,
+} from "../fixtures/slow-cleanup";
 
 const accountsRpc = RpcGroup.make(
   Rpc.make("accounts.read", {
@@ -124,79 +137,9 @@ const setup = () => {
   return { ...gates, events, rpc: makeUtils(server, events) };
 };
 
-const isInterrupted = async (execution: Promise<unknown>) => {
-  const cause = getExecutionCause(await captureFailure(execution));
-
-  return cause !== undefined && Cause.hasInterruptsOnly(cause);
-};
-
-const views = ["query", "live", "streamed"] as const;
-
-const startSlowCleanup = async (view: (typeof views)[number] | "call") => {
-  const events: string[] = [];
-
-  const { entered, released, http } = makeSlowCleanupUtils((event) => {
-    events.push(event);
-  });
-
-  const { read, watch } = http.reports;
-  const queryClient = new QueryClient();
-
-  const interrupted = isInterrupted(
-    {
-      query: async () =>
-        await queryClient.query(read.queryOptions({ retry: false })),
-      live: async () =>
-        await queryClient.query(watch.liveOptions({ retry: false })),
-      streamed: async () =>
-        await queryClient.query(
-          watch.streamedOptions({ maxChunks: 10, retry: false })
-        ),
-      call: async () => await read.call(),
-    }[view]()
-  );
-
-  await entered.promise;
-
-  return { events, http, interrupted, released };
-};
-
-const disposeWithFakeTimers = async (
-  dispose: () => Promise<void>,
-  limitMs: number,
-  events: readonly string[]
-) => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-
-  try {
-    const disposed = dispose();
-    await vi.advanceTimersByTimeAsync(limitMs - 1);
-    await setImmediate();
-    const before = [...events];
-    await vi.advanceTimersByTimeAsync(1);
-    await setImmediate();
-
-    return { disposed, before, after: [...events] };
-  } finally {
-    vi.useRealTimers();
-  }
-};
-
 const setupIntercepted = async ({ built = true } = {}) => {
   const run = setup();
-  const intercepted = gate();
-  const resumed = gate();
-
-  const pauseThenNext = async <A>({
-    next,
-  }: {
-    readonly next: () => Promise<A>;
-  }) => {
-    intercepted.open();
-    await resumed.promise;
-
-    return await next();
-  };
+  const { intercepted, resumed, pauseThenNext } = pauseInterceptor();
 
   const accounts = configureUtils(run.rpc.accounts, {
     paths: {
@@ -219,12 +162,6 @@ const setupIntercepted = async ({ built = true } = {}) => {
   }
 
   return { ...run, accounts, intercepted, resumed, rename };
-};
-
-const disposedCode = async (execution: Promise<unknown>) => {
-  const defect = dieDefect(await captureFailure(execution));
-
-  return defect instanceof Error && "code" in defect ? defect.code : undefined;
 };
 
 describe("draining dispose", () => {
@@ -251,15 +188,16 @@ describe("draining dispose", () => {
     const renamed = captureFailure(rename.mutate({ id: 7 }));
     await entered.promise;
 
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { disposed } = await withDisposalClock(() => {
+      const pending = (async () => {
+        await rpc.dispose(options);
+        events.push("disposed");
+      })();
 
-    const disposed = (async () => {
-      await rpc.dispose(options);
-      events.push("disposed");
-    })();
+      vi.runAllTimers();
 
-    vi.runAllTimers();
-    vi.useRealTimers();
+      return { disposed: pending };
+    });
 
     await expect(
       disposedCode(rpc.accounts.read.call({ input: { id: 1 } }))
@@ -297,6 +235,18 @@ describe("draining dispose", () => {
         rpc.accounts.rename.call({ input: { id: 11 } })
       ).resolves.toBe(11);
     }
+  );
+
+  it.effect.prop(
+    "shares the Layer release outcome with callers inside and after query interruption",
+    ReleaseCase.fields,
+    (scenario) =>
+      Effect.gen(function* concurrentDispose() {
+        expect(yield* observeSharedRelease(scenario)).toStrictEqual(
+          expectedRelease(scenario)
+        );
+      }),
+    { arbitrary: { runs: 50 } }
   );
 
   it("interrupts a running query", async () => {
@@ -412,18 +362,7 @@ describe("draining dispose", () => {
         }
       );
 
-      const { read, watch } = http.reports;
-      const queryClient = new QueryClient();
-
-      const interrupted = isInterrupted(
-        {
-          query: async () =>
-            await queryClient.query(read.queryOptions({ retry: false })),
-          live: async () =>
-            await queryClient.query(watch.liveOptions({ retry: false })),
-          call: async () => await read.call(),
-        }[kind]()
-      );
+      const interrupted = interruptReport(kind, http);
 
       await entered.promise;
       await setImmediate();
@@ -592,17 +531,8 @@ describe("draining dispose", () => {
     const renamed = disposedCode(rename());
     await intercepted.promise;
     const started = [...events];
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-
-    try {
-      const disposed = rpc.dispose({ timeoutMs: 5 });
-      vi.advanceTimersByTime(5);
-      resumed.open();
-      await expect(renamed).resolves.toBe("UtilsDisposed");
-      await disposed;
-    } finally {
-      vi.useRealTimers();
-    }
+    await resumeAtDeadline(rpc.dispose, 5, resumed.open);
+    await expect(renamed).resolves.toBe("UtilsDisposed");
 
     expect(events).toStrictEqual([...started, "closed"]);
   });
@@ -610,8 +540,7 @@ describe("draining dispose", () => {
   it("closes after a mutation interceptor fails before next", async () => {
     const { events, released, rpc } = setup();
     const refusal = new Error("offline");
-    const intercepted = gate();
-    const resumed = gate();
+    const { intercepted, resumed, pause } = pauseInterceptor();
     released.open();
     await rpc.accounts.rename.call({ input: { id: 1 } });
 
@@ -619,8 +548,7 @@ describe("draining dispose", () => {
       mutation: {
         interceptors: [
           async () => {
-            intercepted.open();
-            await resumed.promise;
+            await pause();
             throw refusal;
           },
         ],

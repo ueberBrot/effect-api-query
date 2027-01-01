@@ -1,8 +1,7 @@
 import * as Context from "effect/Context";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as Latch from "effect/Latch";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Option from "effect/Option";
@@ -156,20 +155,21 @@ const startTimer = (delayMs: number, onEnd: () => void) =>
   delayMs === Number.POSITIVE_INFINITY ? undefined : setTimeout(onEnd, delayMs);
 
 const makeLimit = () => {
-  const reached = Deferred.makeUnsafe<true>();
-
-  const reach = () => {
-    Deferred.doneUnsafe(reached, Exit.succeed(true));
-  };
+  const reached = Latch.makeUnsafe();
 
   return {
-    reach,
+    reach: () => {
+      reached.openUnsafe();
+    },
     settledOrReached: async (executions: Iterable<Promise<unknown>>) => {
-      await Promise.race([
-        Promise.allSettled(executions),
-        Effect.runPromise(Deferred.await(reached)),
-      ]);
-      reach();
+      await Effect.runPromise(
+        Effect.raceFirst(
+          reached.await,
+          Effect.promise(async () => {
+            await Promise.allSettled(executions);
+          })
+        )
+      );
     },
   };
 };
@@ -239,7 +239,6 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
     return generation;
   };
 
-  let disposed = false;
   let refusesHeld = false;
   let disposal: Promise<void> | undefined;
   let current = start();
@@ -254,7 +253,7 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
   const drainingLimit = makeLimit();
 
   const retire = async (failed: Generation<LayerError | MakeError>) => {
-    if (!disposed) {
+    if (disposal === undefined) {
       current = start();
     }
 
@@ -269,8 +268,6 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
   };
 
   const closeAll = async () => {
-    closing.abort();
-    await Promise.resolve();
     const isBuilt = current.isBuilt();
 
     if (isBuilt) {
@@ -307,13 +304,12 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
   const awaitOnDispose = trackedRunner(forcing.signal, draining);
 
   const mutation: LeafRunners["mutation"] = async (attempt) => {
-    if (disposed) {
+    if (disposal !== undefined) {
       return await attempt(awaitOnDispose);
     }
 
-    const settled = Deferred.makeUnsafe<true>();
-    const release = () => Deferred.doneUnsafe(settled, Exit.succeed(true));
-    void track(held, Effect.runPromise(Deferred.await(settled)));
+    const settled = Latch.makeUnsafe();
+    void track(held, Effect.runPromise(settled.await));
 
     try {
       // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- The erased runner accepts every client Effect; the public overloads type its services.
@@ -325,17 +321,17 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
             options
           );
         } finally {
-          release();
+          settled.openUnsafe();
         }
       });
     } finally {
-      release();
+      settled.openUnsafe();
     }
   };
 
   const acquire = HoldingTree.pipe(
     Effect.flatMap((tree) =>
-      (tree === closing.signal ? refusesHeld : disposed)
+      (tree === closing.signal ? refusesHeld : disposal !== undefined)
         ? Effect.die(setup.disposed())
         : current.acquire
     )
@@ -363,8 +359,11 @@ const layerSource = <LayerError, Identifier, Service, MakeError>(
     leafRunners: classifyRunners(interruptOnDispose, awaitOnDispose, mutation),
     dispose: async (options) => {
       const deadlineMs = disposeDeadlineMs(options);
-      disposed = true;
-      disposal ??= closeAll();
+
+      if (disposal === undefined) {
+        disposal = Promise.resolve().then(closeAll);
+        closing.abort();
+      }
 
       const timers = [
         startTimer(
