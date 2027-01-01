@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "d17d1cbc6a8450400dca81e136bc9d4eaa86b7399b1ef7b04486a81a4386c767",
+      "fingerprint": "807c100e5983541f68b170bf29762b5afe5818fd70d6365829a74f1a0289201c",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -363,7 +363,7 @@
         "src/rpc/operation.ts": "db666abc9909a99853b75bd801b7defb341ebe7a3306b8bc87ea89cbd6f541ad",
         "src/rpc/types.ts": "dd2b972cab3c9eb29b4d3229d12f828cb92a96aa8c4a22dcde08ddb87901d119",
         "tests/core/array-sharing.oracle.test.ts": "682a2a6a0e7e1b54140cdaf60085ca26a5ebe740765b7c62c6fba87c5189d082",
-        "tests/core/cache-filter.oracle.test.ts": "3c08fb92597b6d57a042ebc124f093b7c72d9265aa2357fa05ac1e708a9c3849",
+        "tests/core/cache-filter.oracle.test.ts": "0ef4cb3b2c6298caf704dfb5159a2e22ca14b11b4917cdbdc21fc756a45bd9d6",
         "tests/core/cache-recipes.test.ts": "9e49f6aec028038d4ce73f655d6be73dba1666f957dd892da0df3b0d7f0b1b2b",
         "tests/core/configure-utils-composition.test.ts": "64f9ca0706690337c503e3fd1c9f727b3d5f00d28776a2929ff1abac5a6d1b94",
         "tests/core/configure-utils.test.ts": "9ddcdfe2b2ecbbea52e5b4c94829b8d0f4a12d883ff739d91a29d42c0f081e1c",
@@ -384,7 +384,7 @@
         "tests/core/optimistic-writes-recipe.test.ts": "8067ad0da8fd5b88b0956064b7cf60958b638f77b46c299c37d1e4f1ce765e86",
         "tests/core/query-effects.test.ts": "3f1c3fbdc2c9d3af07de2d524c33eb9d0d40dc8b2fdf40ffe63b3757a72afd38",
         "tests/core/query-events.test.ts": "051e0bcc5a4ced72ac601b67d464c3c5846d8757b8bce4363ec57ac96f4429e0",
-        "tests/core/query-filter.test.ts": "57f65abe546f055a596172724c28b6e888122251b0060156e249f06552925ddf",
+        "tests/core/query-filter.test.ts": "e3b794d607352c71b4e3c9c66f257595bd590a929588831cdf4611b0c02e1e18",
         "tests/core/query-owner-conformance.test.ts": "8dc1223f91ffaa3d9103838b5e4fb5f447235d5a707a96b008bc0659846b2b48",
         "tests/core/query-owner.test.ts": "1aaf68b647e2358e59f4657f2bf714756716ef9f0f2f0f33c8a2f3612acfc7bc",
         "tests/core/query-prefix-index.test.ts": "a5befb71e10b16c62ce71b280d36dcd990f675442fb7f18ea2fb6cc3f1be2bf0",
@@ -421,7 +421,8 @@
         "tests/fixtures/labeled-account.ts": "d61acdb1ffd2b97def72bca39108456646c13cc12b846d0d555cc1a71a1990d0",
         "tests/fixtures/next-navigation.ts": "947229a42e4c08539822fc0f4347bdf47623851ae9045b762d5250e4e37d3e5e",
         "tests/fixtures/optimistic-users.ts": "7c4e3d914b598072aff88726140387b6327d2b58dfdfd1ebd28cf90551422e66",
-        "tests/fixtures/query-cache.ts": "4e83b0cc5d692a5367057cb1ab6bed4f17cbc45373cdb50f7d1cbd10bcb0b1c3",
+        "tests/fixtures/query-cache.ts": "d170e88d413bf9c924cdd8aabcaa7ee0c7144d661459b74d1b87c1489c9c285c",
+        "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
         "tests/fixtures/sensor-report.ts": "36d0536be577de1a7674c4cd4a157786276a4556af9d45e5bc01608734e85d45",
         "tests/fixtures/server-local-authorization.ts": "c39fb60654c4cac581b75fc95e41ff1f8f639fe83793b32bff03277d04a5f0c9",
         "tests/fixtures/slow-cleanup.ts": "6937640fb487bddf348bef6866d88cb4c20de06d6825b609675f60399c4265ef",
@@ -581,15 +582,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "3216c623435fb2aeaaf950fc7772d1fd43a2fca9",
+      "head": "b2f807be47ad72e3cd37e0c1398df4d3665121c3",
       "outcome": "no-change",
-      "reason": "The cache workflow already requires complete exact keys, encoded projections and namespace isolation. Checking the stored key on custom hash collisions restores those guarantees without changing the API or recommended usage. The domain map, skill spec, skill tree and cache workflow guidance remain accurate. All 225 cache-filter oracle checks and all 22 quality tasks passed.",
+      "reason": "The RPC oracle and existing filter tests now share the ID encoder and colliding QueryClient fixtures. Complete input, projection and namespace semantics are unchanged by the fixture extraction. The skill, cache workflows, domain map, skill spec and skill tree remain accurate. All 1420 tests and all 22 quality tasks passed.",
       "evidence": [
-        "Changed: src/core/branch-filter.ts, src/core/query-filter.ts, src/core/utility-tree.ts, tests/core/cache-filter.oracle.test.ts at 3216c623435fb2aeaaf950fc7772d1fd43a2fca9"
+        "Changed: tests/core/cache-filter.oracle.test.ts, tests/core/query-filter.test.ts, tests/fixtures/query-cache.ts, tests/fixtures/query-filter.ts at b2f807be47ad72e3cd37e0c1398df4d3665121c3"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "07ed44fd7b4fcf6675305c31da896f8028eb8d472e38d4fef5594fd04649046a",
+      "fingerprint": "89494d4d356d45bec4d1defa4372af795df35afd961b3d1e0ca51ed6172aaf8d",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -952,7 +953,7 @@
         "src/rpc/operation.ts": "db666abc9909a99853b75bd801b7defb341ebe7a3306b8bc87ea89cbd6f541ad",
         "src/rpc/types.ts": "dd2b972cab3c9eb29b4d3229d12f828cb92a96aa8c4a22dcde08ddb87901d119",
         "tests/core/array-sharing.oracle.test.ts": "682a2a6a0e7e1b54140cdaf60085ca26a5ebe740765b7c62c6fba87c5189d082",
-        "tests/core/cache-filter.oracle.test.ts": "3c08fb92597b6d57a042ebc124f093b7c72d9265aa2357fa05ac1e708a9c3849",
+        "tests/core/cache-filter.oracle.test.ts": "0ef4cb3b2c6298caf704dfb5159a2e22ca14b11b4917cdbdc21fc756a45bd9d6",
         "tests/core/cache-recipes.test.ts": "9e49f6aec028038d4ce73f655d6be73dba1666f957dd892da0df3b0d7f0b1b2b",
         "tests/core/configure-utils-composition.test.ts": "64f9ca0706690337c503e3fd1c9f727b3d5f00d28776a2929ff1abac5a6d1b94",
         "tests/core/configure-utils.test.ts": "9ddcdfe2b2ecbbea52e5b4c94829b8d0f4a12d883ff739d91a29d42c0f081e1c",
@@ -973,7 +974,7 @@
         "tests/core/optimistic-writes-recipe.test.ts": "8067ad0da8fd5b88b0956064b7cf60958b638f77b46c299c37d1e4f1ce765e86",
         "tests/core/query-effects.test.ts": "3f1c3fbdc2c9d3af07de2d524c33eb9d0d40dc8b2fdf40ffe63b3757a72afd38",
         "tests/core/query-events.test.ts": "051e0bcc5a4ced72ac601b67d464c3c5846d8757b8bce4363ec57ac96f4429e0",
-        "tests/core/query-filter.test.ts": "57f65abe546f055a596172724c28b6e888122251b0060156e249f06552925ddf",
+        "tests/core/query-filter.test.ts": "e3b794d607352c71b4e3c9c66f257595bd590a929588831cdf4611b0c02e1e18",
         "tests/core/query-owner-conformance.test.ts": "8dc1223f91ffaa3d9103838b5e4fb5f447235d5a707a96b008bc0659846b2b48",
         "tests/core/query-owner.test.ts": "1aaf68b647e2358e59f4657f2bf714756716ef9f0f2f0f33c8a2f3612acfc7bc",
         "tests/core/query-prefix-index.test.ts": "a5befb71e10b16c62ce71b280d36dcd990f675442fb7f18ea2fb6cc3f1be2bf0",
@@ -1010,7 +1011,8 @@
         "tests/fixtures/labeled-account.ts": "d61acdb1ffd2b97def72bca39108456646c13cc12b846d0d555cc1a71a1990d0",
         "tests/fixtures/next-navigation.ts": "947229a42e4c08539822fc0f4347bdf47623851ae9045b762d5250e4e37d3e5e",
         "tests/fixtures/optimistic-users.ts": "7c4e3d914b598072aff88726140387b6327d2b58dfdfd1ebd28cf90551422e66",
-        "tests/fixtures/query-cache.ts": "4e83b0cc5d692a5367057cb1ab6bed4f17cbc45373cdb50f7d1cbd10bcb0b1c3",
+        "tests/fixtures/query-cache.ts": "d170e88d413bf9c924cdd8aabcaa7ee0c7144d661459b74d1b87c1489c9c285c",
+        "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
         "tests/fixtures/sensor-report.ts": "36d0536be577de1a7674c4cd4a157786276a4556af9d45e5bc01608734e85d45",
         "tests/fixtures/server-local-authorization.ts": "c39fb60654c4cac581b75fc95e41ff1f8f639fe83793b32bff03277d04a5f0c9",
         "tests/fixtures/slow-cleanup.ts": "6937640fb487bddf348bef6866d88cb4c20de06d6825b609675f60399c4265ef",
@@ -1170,11 +1172,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "3216c623435fb2aeaaf950fc7772d1fd43a2fca9",
+      "head": "b2f807be47ad72e3cd37e0c1398df4d3665121c3",
       "outcome": "no-change",
-      "reason": "The cache workflow already requires complete exact keys, encoded projections and namespace isolation. Checking the stored key on custom hash collisions restores those guarantees without changing the API or recommended usage. The domain map, skill spec, skill tree and cache workflow guidance remain accurate. All 225 cache-filter oracle checks and all 22 quality tasks passed.",
+      "reason": "The RPC oracle and existing filter tests now share the ID encoder and colliding QueryClient fixtures. Complete input, projection and namespace semantics are unchanged by the fixture extraction. The skill, cache workflows, domain map, skill spec and skill tree remain accurate. All 1420 tests and all 22 quality tasks passed.",
       "evidence": [
-        "Changed: src/core/branch-filter.ts, src/core/query-filter.ts, src/core/utility-tree.ts, tests/core/cache-filter.oracle.test.ts at 3216c623435fb2aeaaf950fc7772d1fd43a2fca9"
+        "Changed: tests/core/cache-filter.oracle.test.ts, tests/core/query-filter.test.ts, tests/fixtures/query-cache.ts, tests/fixtures/query-filter.ts at b2f807be47ad72e3cd37e0c1398df4d3665121c3"
       ]
     },
     "source:vite.config.ts": {

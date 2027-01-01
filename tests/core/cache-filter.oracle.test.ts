@@ -9,6 +9,8 @@ import { createRpcQueryUtils } from "#effect-api-query";
 import { createQueryFilter, prepareInput } from "#effect-api-query/advanced";
 
 import { makeUnusedRpcClient } from "../fixtures/effect-rpc";
+import { makeCollidingQueryClient } from "../fixtures/query-cache";
+import { encodeUserId } from "../fixtures/query-filter";
 
 const group = RpcGroup.make(
   Rpc.make("users.get", {
@@ -118,10 +120,7 @@ const select = (
     view: () => leaf.queryFilter({ ...options, view: "query" }),
     leaf: () => leaf.queryFilter(options),
     projection: () =>
-      createQueryFilter(leaf, "query", (id: number) => ({ id: String(id) }))(
-        input.id,
-        options
-      ),
+      createQueryFilter(leaf, "query", encodeUserId)(input.id, options),
     raw: () => leaf.queryFilter({ ...options, view: "query", input }),
     prepared: () =>
       leaf.queryFilter({
@@ -136,11 +135,10 @@ const driver = (
   history: History,
   observe: (name: string, value: string[] | number[] | string) => void
 ) => {
-  const client = new QueryClient(
+  const client =
     history.stored === undefined
-      ? {}
-      : { defaultOptions: { queries: { queryKeyHashFn: () => "same" } } }
-  );
+      ? new QueryClient()
+      : makeCollidingQueryClient();
 
   try {
     const trees = { west: tree("west"), east: tree("east") };

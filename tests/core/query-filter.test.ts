@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { hashKey, partialMatchKey, QueryClient } from "@tanstack/query-core";
+import { partialMatchKey, QueryClient } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
@@ -19,7 +19,11 @@ import { createQueryFilter } from "#effect-api-query/advanced";
 
 import { makeRpcTestClient, makeUnusedRpcClient } from "../fixtures/effect-rpc";
 import { makeUnusedHttpClient } from "../fixtures/http-client";
-import { makeQueryClient } from "../fixtures/query-cache";
+import {
+  makeCollidingQueryClient,
+  makeQueryClient,
+} from "../fixtures/query-cache";
+import { encodeUserId } from "../fixtures/query-filter";
 
 const ReadLocalized = Rpc.make("read", {
   payload: {
@@ -32,10 +36,6 @@ const ReadLocalized = Rpc.make("read", {
 });
 
 const localizedGroup = RpcGroup.make(ReadLocalized);
-
-const encodeUserId = (id: number) => ({
-  id: Schema.encodeSync(Schema.FiniteFromString)(id),
-});
 
 const localizedKeys = createRpcQueryUtils(localizedGroup, {
   client: makeUnusedRpcClient(localizedGroup),
@@ -433,11 +433,7 @@ describe("query filters", () => {
       keyPrefix: ["archived"],
     });
 
-    const client = new QueryClient({
-      defaultOptions: {
-        queries: { queryKeyHashFn: ([, adapter]) => hashKey([adapter]) },
-      },
-    });
+    const client = makeCollidingQueryClient();
 
     try {
       client.setQueryData(foreign.users.read.queryKey(), "archived");

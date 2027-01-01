@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/query-core";
+import { hashKey, QueryClient } from "@tanstack/query-core";
 import type {
   QueryClientConfig,
   QueryFunction,
@@ -9,6 +9,13 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 
 import { captureFailure } from "./async";
+
+export const makeCollidingQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: { queryKeyHashFn: ([, adapter]) => hashKey([adapter]) },
+    },
+  });
 
 export const makeQueryClient = (config?: QueryClientConfig) =>
   Effect.acquireRelease(
