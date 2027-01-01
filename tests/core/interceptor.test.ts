@@ -1,9 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  MutationObserver,
-  QueryClient,
-  QueryObserver,
-} from "@tanstack/query-core";
+import { MutationObserver, QueryObserver } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -16,43 +12,19 @@ import {
   skipToken,
 } from "#effect-api-query";
 
-import { gate, nextTurn } from "../fixtures/async";
+import { pauseInterceptor, nextTurn } from "../fixtures/async";
 import { makeRpcTestClient, makeWatchUtils } from "../fixtures/effect-rpc";
+import { makeReadApp } from "../fixtures/query-attempts";
 import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache";
 
 it.effect(
   "runs query interceptors for native retry attempts without changing keys or skipToken",
   () =>
     Effect.gen(function* interceptsRetryAttempts() {
-      const group = RpcGroup.make(
-        Rpc.make("read", {
-          payload: { id: Schema.Int },
-          success: Schema.Int,
-          error: Schema.Literal("busy"),
-        })
-      );
-
-      let attempts = 0;
-
-      const client = yield* makeRpcTestClient(group, {
-        read: ({ id }) =>
-          Effect.suspend(() => {
-            attempts += 1;
-
-            return attempts === 1
-              ? Effect.fail("busy" as const)
-              : Effect.succeed(id);
-          }),
-      });
-
-      const rpc = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["interceptors"],
-      });
-
+      const { get } = yield* makeReadApp(true);
       const events: string[] = [];
 
-      const read = configureUtils(rpc.read, {
+      const read = configureUtils(get, {
         query: {
           interceptors: [
             async ({ context, next }) => {
@@ -72,14 +44,13 @@ it.effect(
       expect(skipped.queryFn).toBe(skipToken);
       const options = read({ input: { id: 42 }, retry: 1, retryDelay: 0 });
       expect(options.queryKey).toStrictEqual(
-        rpc.read.queryKey({ input: { id: 42 } })
+        get.queryKey({ input: { id: 42 } })
       );
-      const queryClient = new QueryClient();
+      const queryClient = yield* makeQueryClient();
       expect(
         yield* Effect.promise(async () => await queryClient.query(options))
-      ).toBe(42);
+      ).toStrictEqual({ id: 42, locale: "en", name: "Ada" });
       expect(events).toStrictEqual(["start", "finish", "start", "finish"]);
-      queryClient.clear();
     })
 );
 
@@ -112,7 +83,7 @@ it.effect(
         keyPrefix: ["interceptors"],
       });
 
-      const queryClient = new QueryClient();
+      const queryClient = yield* makeQueryClient();
       const events: string[] = [];
       yield* Effect.promise(
         async () =>
@@ -161,7 +132,6 @@ it.effect(
             )
         )
       ).toBe(2);
-      queryClient.clear();
     })
 );
 
@@ -210,7 +180,7 @@ it.effect(
         },
       }).mutationOptions;
 
-      const queryClient = new QueryClient();
+      const queryClient = yield* makeQueryClient();
 
       const observer = new MutationObserver(
         queryClient,
@@ -231,7 +201,6 @@ it.effect(
         contexts: [true, false],
         writes: 2,
       });
-      queryClient.clear();
     })
 );
 
@@ -282,8 +251,12 @@ describe.each(streamViews)("a $view interceptor that waits", ({ view }) => {
     source: Stream.Stream<number>,
     gatedAttempt: number
   ) {
-    const entered = gate();
-    const released = gate();
+    const {
+      intercepted: entered,
+      resumed: released,
+      pause,
+    } = pauseInterceptor();
+
     let attempts = 0;
     let opened = 0;
 
@@ -305,8 +278,7 @@ describe.each(streamViews)("a $view interceptor that waits", ({ view }) => {
       attempts += 1;
 
       if (attempts === gatedAttempt) {
-        entered.open();
-        await released.promise;
+        await pause();
       }
 
       return await next();
