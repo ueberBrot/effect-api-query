@@ -15,8 +15,7 @@ import {
 } from "#effect-api-query/advanced";
 
 import { makeStubHttpClient } from "../fixtures/http-client";
-import { roundTripJson } from "../fixtures/hydration";
-import { makeQueryClient } from "../fixtures/query-cache";
+import { makeHydrationClients, roundTripJson } from "../fixtures/hydration";
 import { Profile } from "../types/docs-hydration-rich.ts";
 import {
   ArchivedProfile,
@@ -93,8 +92,7 @@ describe.each([
 
       const { read, watch } = createHttpApiQueryUtils(api, { client }).profiles;
       const history = watch.streamedOptions({ maxChunks: "unbounded" });
-      const server = yield* makeQueryClient();
-      const browser = yield* makeQueryClient();
+      const { server, browser } = yield* makeHydrationClients();
 
       yield* Effect.promise(async () => {
         await server.query(read.queryOptions());

@@ -29,7 +29,7 @@ import {
 } from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "../fixtures/effect-rpc.ts";
-import { roundTripJson } from "../fixtures/hydration.ts";
+import { makeHydrationClients, roundTripJson } from "../fixtures/hydration.ts";
 import { makeControlledUserWrites } from "../fixtures/optimistic-users.ts";
 import { makeQueryClient } from "../fixtures/query-cache";
 import { makeUserEventConsumer } from "../fixtures/user-events.ts";
@@ -288,8 +288,7 @@ describe("cache recipes", () => {
 
         const { rpc, history, infinite, latest } = createViews(client);
         const browserViews = createViews(browserClient);
-        const server = yield* makeQueryClient();
-        const browser = yield* makeQueryClient();
+        const { server, browser } = yield* makeHydrationClients();
         yield* Effect.promise(async () => await server.query(history));
         yield* Effect.promise(async () => await server.infiniteQuery(infinite));
         expect(
