@@ -362,6 +362,13 @@ skills:
         source: src/core/configure-utils.ts
         priority: HIGH
         status: active
+      - mistake: Send a prepared input or skipToken as a mutation variable
+        mechanism: Native onMutate precedes the generated input check.
+        wrong_pattern: Pass a conditional query input directly to mutate.
+        correct_pattern: Check for raw input before calling mutate.
+        source: src/core/attempt.ts
+        priority: HIGH
+        status: active
       - mistake: Mutate or transfer a prepared input
         mechanism: Prepared input retains mutable values and a leaf owner.
         wrong_pattern: Reuse a handle after changing nested request values or replacing the utility tree.

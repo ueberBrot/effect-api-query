@@ -25,7 +25,7 @@ See [type inference](https://ueberbrot.github.io/effect-api-query/reference/type
 
 ## Conditional reads with React Query
 
-If required input is missing, use `input: skipToken`. If input is valid and the query should run only on manual refetch, use `enabled: false`.
+If required input is missing, pass `input: skipToken` directly to query options. Keep it out of `call`, `effect`, `toStream`, and page mapper results. If input is valid and the query should run only on manual refetch, use `enabled: false`.
 
 Builders encode the key at the call. Input that a payload class or Schema check rejects throws `EffectRpcQueryKeyError` or `EffectHttpApiQueryKeyError` during render, so the error reaches the error boundary instead of `query.error`. Pass `skipToken` until user input is valid.
 
@@ -223,9 +223,9 @@ See [RPC builders](https://ueberbrot.github.io/effect-api-query/reference/genera
 
 ## Prepare a reused input
 
-For a reused input, call `prepareInput(leaf, input)` from `@ueberbrot/effect-api-query/advanced`. Pass the handle to the same leaf's query keys or ordinary, metadata, live, and streamed options. For HTTP, supply decoded request parts. Keep retained inputs unchanged. Build a fresh handle if request values change. Infinite page input functions return input values; a returned handle throws a `TypeError`.
+Call `prepareInput(leaf, input)` from `@ueberbrot/effect-api-query/advanced` once per input. Pass the handle to the same leaf or a configured copy for keys, `queryOptions`, `metadataOptions`, `liveOptions`, `streamedOptions`, or direct execution. Keep retained values unchanged. Other leaves and trees reject the handle. Use hydration codecs to transfer data.
 
-Configured copies of a leaf share its handle owner. Other leaves and utility trees reject the handle. Mutations and infinite page mappers take payload constructor input (RPC) or HTTP request input, not a handle. `InferInput` describes that input, not the handle. Use hydration codecs to transfer data.
+Use the raw `InferInput` value for `prepareInput`, page mapper results, and mutation variables. That means payload constructor input for RPC or decoded request parts for HTTP. A handle or `skipToken` in those positions raises a `TypeError`. Check variables before calling `mutate` because TanStack runs `onMutate` before the generated mutation function checks them.
 
 ## Consume events without cache history
 

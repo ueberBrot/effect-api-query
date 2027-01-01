@@ -47,16 +47,28 @@ const registerPreparedInput = <Input>(
   return token;
 };
 
-export const isPreparedInput = (
-  value: ResolvedInput["input"]
-): value is PreparedInput<unknown> =>
-  Predicate.isObject(value) && values.has(value);
+const lookupInput = (value: ResolvedInput["input"]) => {
+  if (value === skipToken) {
+    throw new TypeError("skipToken is only supported by query options");
+  }
+
+  return Predicate.isObject(value) ? values.get(value) : undefined;
+};
+
+export const assertRawInput = (
+  value: ResolvedInput["input"],
+  message: string
+) => {
+  if (lookupInput(value) !== undefined) {
+    throw new TypeError(message);
+  }
+};
 
 export const readPreparedInput = (
   owner: InputOwner | undefined,
   value: ResolvedInput["input"]
 ) => {
-  const prepared = Predicate.isObject(value) ? values.get(value) : undefined;
+  const prepared = lookupInput(value);
 
   if (prepared !== undefined && prepared.owner !== owner) {
     throw new TypeError("Prepared input belongs to another utility leaf");
@@ -69,10 +81,6 @@ const prepareValue = (
   owner: InputOwner,
   value: ResolvedInput["input"]
 ): PreparedValue => {
-  if (value === skipToken) {
-    throw new TypeError("skipToken is only supported by query options");
-  }
-
   const { codec, encoder } = owner;
   const input = codec.construct(value);
 
@@ -118,6 +126,11 @@ export const prepareInput = <Leaf extends { readonly key: () => QueryKey }>(
       "Prepared inputs require a generated input-bearing query leaf"
     );
   }
+
+  assertRawInput(
+    input,
+    "prepareInput requires a raw input, not a prepared token"
+  );
 
   return registerPreparedInput(prepareValue(owner, input));
 };

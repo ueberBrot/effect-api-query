@@ -14,6 +14,7 @@ import type { QueryView } from "./inference";
 import { markFetchedMetadata } from "./metadata-query";
 import { invalidateTargets } from "./mutation-invalidation";
 import type { RuntimeInvalidation } from "./mutation-invalidation";
+import { assertRawInput } from "./prepared-input";
 import type { RunPromiseExit } from "./types";
 
 /** Tracks the attempts that a query owner accepts, and refuses them after it retires. */
@@ -137,8 +138,13 @@ export const mutationAttempt = (
     invalidates = scope.invalidates ?? invalidates;
   }
 
-  return async (input, context) =>
-    await hold(async (runner) => {
+  return async (input, context) => {
+    assertRawInput(
+      input,
+      "Prepared inputs cannot be used as mutation variables"
+    );
+
+    return await hold(async (runner) => {
       const run = intercept(interceptors, { input, context }, async () =>
         execute(input, runner)
       );
@@ -153,4 +159,5 @@ export const mutationAttempt = (
         return data;
       }, owner);
     });
+  };
 };

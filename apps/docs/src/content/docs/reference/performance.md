@@ -26,6 +26,6 @@ const options = rpc.users.get.queryOptions({
 });
 ```
 
-`prepareInput` runs payload construction, encoding, and copying once. For HTTP, pass decoded request parts. Pass the handle to exact keys and to `queryOptions`, `metadataOptions`, `liveOptions`, `streamedOptions`, or `infiniteKey`. Infinite page mappers and mutations take raw input.
+`prepareInput` runs payload construction, encoding, and copying once. For HTTP, pass decoded request parts. Pass the handle to exact keys and to `queryOptions`, `metadataOptions`, `liveOptions`, `streamedOptions`, or `infiniteKey`. Use the original input for mutations and infinite page mappers. Passing a handle to either of them or back to `prepareInput` raises a `TypeError`, even if the payload schema accepts any value.
 
 A prepared handle works only with the leaf that created it and with configured copies of that leaf. Other leaves and utility trees reject it before execution. Keep retained input values unchanged, including nested objects and arrays. When parameters change, build new input and call `prepareInput` again.
