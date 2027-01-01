@@ -17,17 +17,20 @@ import * as Stream from "effect/Stream";
 
 import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
 
-import { makeRpcTestClient, makeUnusedRpcClient } from "../fixtures/effect-rpc";
+import {
+  cacheTwice,
+  sparseArray,
+  TaggedList,
+} from "../fixtures/decoded-sharing";
+import { makeRpcTestClient } from "../fixtures/effect-rpc";
 import { Reading, Report } from "../fixtures/sensor-report";
-import { sparseArray, TaggedList } from "../fixtures/tagged-list";
 import { ZonedDate } from "../fixtures/zoned-date";
 import { Weight } from "../types/docs-structural-sharing";
 
 const group = RpcGroup.make(
   Rpc.make("report", { success: Report }),
   Rpc.make("page", { payload: { cursor: Schema.Int }, success: Report }),
-  Rpc.make("watch", { success: Report, stream: true }),
-  Rpc.make("anything", { success: Schema.Any })
+  Rpc.make("watch", { success: Report, stream: true })
 );
 
 const report = (revision: number, secondValue = 2) => ({
@@ -47,6 +50,12 @@ const report = (revision: number, secondValue = 2) => ({
   ),
 });
 
+const reportPages = {
+  input: (cursor: number) => ({ cursor }),
+  initialPageParam: 0,
+  getNextPageParam: () => null,
+};
+
 const makeReports = Effect.fnUntraced(function* makeReports(
   read: () => typeof Report.Type
 ) {
@@ -54,25 +63,10 @@ const makeReports = Effect.fnUntraced(function* makeReports(
     report: () => Effect.sync(read),
     page: () => Effect.sync(read),
     watch: () => Stream.fromEffect(Effect.sync(read)),
-    anything: () => Effect.void,
   });
 
   return createRpcQueryUtils(group, { client });
 });
-
-const { anything } = createRpcQueryUtils(group, {
-  client: makeUnusedRpcClient(group),
-});
-
-const cacheTwice = <Data>(previous: Data, incoming: Data) => {
-  const queryClient = new QueryClient();
-  const options = anything.queryOptions();
-  const query = queryClient.getQueryCache().build(queryClient, options);
-  query.setData(previous);
-  query.setData(incoming);
-
-  return query.state;
-};
 
 class Counter {
   readonly label = "count";
@@ -173,11 +167,7 @@ describe("sharing of decoded query data", () => {
       const rpc = yield* makeReports(() => report(1));
       const queryClient = new QueryClient();
 
-      const pages = rpc.page.infiniteOptions({
-        input: (cursor: number) => ({ cursor }),
-        initialPageParam: 0,
-        getNextPageParam: () => null,
-      });
+      const pages = rpc.page.infiniteOptions(reportPages);
 
       const live = rpc.watch.liveOptions();
 
@@ -242,11 +232,7 @@ describe("sharing of decoded query data", () => {
               queryClient.clear();
             }
 
-            const pages = base.page.infiniteOptions({
-              input: (cursor: number) => ({ cursor }),
-              initialPageParam: 0,
-              getNextPageParam: () => null,
-            });
+            const pages = base.page.infiniteOptions(reportPages);
 
             const seenPages = new Set<unknown>();
 

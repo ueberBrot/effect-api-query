@@ -1,20 +1,12 @@
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
-import { QueryClient } from "@tanstack/query-core";
-import * as Rpc from "effect/rpc/Rpc";
-import * as RpcGroup from "effect/rpc/RpcGroup";
-import * as Schema from "effect/Schema";
 
-import { createRpcQueryUtils } from "#effect-api-query";
-
-import { makeUnusedRpcClient } from "../fixtures/effect-rpc";
-import { sparseArray, TaggedList } from "../fixtures/tagged-list";
+import {
+  cacheTwice,
+  sparseArray,
+  TaggedList,
+} from "../fixtures/decoded-sharing";
 
 const revision = Symbol("revision");
-const group = RpcGroup.make(Rpc.make("list", { success: Schema.Unknown }));
-
-const { list } = createRpcQueryUtils(group, {
-  client: makeUnusedRpcClient(group),
-});
 
 const arrays = {
   dense: () => [1],
@@ -56,9 +48,6 @@ oracleProperty({
   reached: ({ kind }) => [kind],
   model: ({ kind }) => kind === "dense" || kind === "empty",
   driver: ({ kind, nested }, observe) => {
-    const client = new QueryClient();
-    const query = client.getQueryCache().build(client, list.queryOptions());
-
     const response = (value: number) => {
       const items = arrays[kind](value);
 
@@ -68,14 +57,11 @@ oracleProperty({
     try {
       const previous = response(1);
       const incoming = response(2);
-      query.setData(previous);
-      query.setData(incoming);
-      observe("reference", query.state.data === previous);
-      observe("incoming", query.state.data === incoming);
+      const { data } = cacheTwice(previous, incoming);
+      observe("reference", data === previous);
+      observe("incoming", data === incoming);
     } catch (error) {
       observe("error", String(error));
-    } finally {
-      client.clear();
     }
   },
   check: (_, trace, reused) =>

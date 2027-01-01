@@ -17,10 +17,7 @@ const plain = createRpcQueryUtils(watchGroup, {
 
 const inputless = plain.watch;
 
-const configured = configureUtils(plain, {
-  live: defaults.live,
-  streamed: defaults.streamed,
-}).watch;
+const configured = configureUtils(plain, defaults).watch;
 
 const news = { channel: "news" } as const;
 const inputs = [news, { ...news, locale: "en" }, { channel: "audit" }] as const;

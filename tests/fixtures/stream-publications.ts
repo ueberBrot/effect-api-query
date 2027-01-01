@@ -1,4 +1,11 @@
 import type { QueryClient } from "@tanstack/query-core";
+import * as Schema from "effect/Schema";
+
+export const RefetchMode = Schema.Literals(["reset", "append", "replace"]);
+
+export const StreamSize = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: 8 })
+);
 
 export const recordPublications = (queryClient: QueryClient) => {
   const publications: unknown[] = [];

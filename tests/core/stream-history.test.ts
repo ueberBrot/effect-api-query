@@ -13,7 +13,11 @@ import { createHttpApiQueryUtils } from "#effect-api-query";
 import { makeWatchUtils } from "../fixtures/effect-rpc";
 import { makeStubHttpClient } from "../fixtures/http-client";
 import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache";
-import { recordPublications } from "../fixtures/stream-publications";
+import {
+  StreamSize,
+  RefetchMode,
+  recordPublications,
+} from "../fixtures/stream-publications";
 
 const api = HttpApi.make("histories").add(
   HttpApiGroup.make("events", { topLevel: true }).add(
@@ -23,7 +27,6 @@ const api = HttpApi.make("histories").add(
   )
 );
 
-const Size = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 }));
 const History = Schema.Array(Schema.Int.check(Schema.isGreaterThan(0)));
 
 it.effect.prop(
@@ -32,11 +35,11 @@ it.effect.prop(
     previous: Schema.UndefinedOr(History),
     values: History,
     maxChunks: Schema.Union([
-      Size,
+      StreamSize,
       Schema.Literals(["unbounded", Number.MAX_SAFE_INTEGER]),
     ]),
-    refetchMode: Schema.Literals(["reset", "append", "replace"]),
-    publicationBatchSize: Size,
+    refetchMode: RefetchMode,
+    publicationBatchSize: StreamSize,
   },
   ({ previous, values, maxChunks, refetchMode, publicationBatchSize }) =>
     Effect.gen(function* boundsHistories() {

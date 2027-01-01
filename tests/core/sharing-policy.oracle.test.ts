@@ -1,16 +1,12 @@
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
 import * as Effect from "effect/Effect";
-import * as Rpc from "effect/rpc/Rpc";
-import * as RpcGroup from "effect/rpc/RpcGroup";
-import * as Schema from "effect/Schema";
 
-import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
+import { configureUtils } from "#effect-api-query";
 
-import { makeRpcTestClient } from "../fixtures/effect-rpc";
+import type { SharedResponse } from "../fixtures/decoded-sharing";
+import { makeRead } from "../fixtures/decoded-sharing";
 import { makeQueryClient } from "../fixtures/query-cache";
-
-const group = RpcGroup.make(Rpc.make("read", { success: Schema.Unknown }));
 
 type Policy = boolean | "callback";
 
@@ -85,7 +81,7 @@ const model = ({ first, second }: History) => [
 const request = Effect.fnUntraced(function* request(
   settings: Settings,
   owner: string,
-  incoming: readonly number[] | { id: number } | Date
+  incoming: SharedResponse
 ) {
   let calls = 0;
 
@@ -100,11 +96,7 @@ const request = Effect.fnUntraced(function* request(
 
   const client = yield* makeQueryClient();
 
-  const rpc = yield* makeRpcTestClient(group, {
-    read: () => Effect.succeed(incoming),
-  });
-
-  const { read } = createRpcQueryUtils(group, { client: rpc });
+  const read = yield* makeRead(incoming);
 
   const previous = client.setQueryData(
     read.queryKey(),
@@ -316,13 +308,8 @@ oracleProperty({
             defaultOptions: { queries: { structuralSharing: () => null } },
           });
 
-          const rpc = yield* makeRpcTestClient(group, {
-            read: () => Effect.succeed(response),
-          });
-
-          const options = createRpcQueryUtils(group, {
-            client: rpc,
-          }).read.queryOptions();
+          const read = yield* makeRead(response);
+          const options = read.queryOptions();
 
           const { queryKey } = options;
           yield* Effect.promise(async () => {

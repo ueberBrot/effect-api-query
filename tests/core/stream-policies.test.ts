@@ -24,6 +24,7 @@ import {
   configuredRpc,
   defaults,
 } from "../fixtures/stream-policies";
+import { RefetchMode } from "../fixtures/stream-publications";
 
 const api = HttpApi.make("policies").add(
   HttpApiGroup.make("events", { topLevel: true }).add(
@@ -45,7 +46,7 @@ const LivePolicy = Schema.Struct({ coalesceMs: Deadline });
 
 const StreamedPolicy = Schema.Struct({
   maxChunks: Schema.Literals([2, 3, "unbounded"]),
-  refetchMode: Schema.optional(Schema.Literals(["reset", "append", "replace"])),
+  refetchMode: Schema.optional(RefetchMode),
   publicationBatchSize: Schema.optional(Schema.Literals([1, 2])),
   publicationMaxWaitMs: Deadline,
 });
@@ -146,11 +147,12 @@ const skippedEntries = [
   ],
 ] as const;
 
+const decoderDefaults = { sseOptions: { maxEventSize: 128 } } as const;
+
 const configuredHttp = configureUtils(http, {
-  live: defaults.live,
-  streamed: defaults.streamed,
+  ...defaults,
   paths: {
-    watch: { live: defaults.decoder, streamed: defaults.decoder },
+    watch: { live: decoderDefaults, streamed: decoderDefaults },
   },
 });
 
@@ -282,7 +284,7 @@ describe("stream policies", () => {
       const selectedPolicy = policiesByView({
         live: { ...defaults.live, ...live },
         streamed: { ...defaults.streamed, ...streamed },
-        decoder: { ...defaults.decoder, ...decoder },
+        decoder: { ...decoderDefaults, ...decoder },
       });
 
       const rpcInput = input && { input };
