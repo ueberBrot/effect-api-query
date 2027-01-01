@@ -12,7 +12,7 @@ const at = <Item>(item: Item, nested: boolean) =>
 export const referenceChecks = <History extends { readonly nested: boolean }>(
   id: string,
   reuse: (history: History) => boolean,
-  value: (history: History, revision: 1 | 2) => object
+  value: (history: History, revision: 1 | 2) => object | null
 ) =>
   effectChecks(
     id,
@@ -61,6 +61,9 @@ export const withPrototype = <Value extends object>(
 
   return value;
 };
+
+export const asSubclass = <Value extends object>(value: Value) =>
+  withPrototype(value, withPrototype({}, Reflect.getPrototypeOf(value)));
 
 const states = [
   "same",
@@ -115,9 +118,7 @@ const withState = <Value extends object>(
     }
 
     case "subclass": {
-      return n === 1
-        ? item
-        : withPrototype(item, withPrototype({}, Reflect.getPrototypeOf(item)));
+      return n === 1 ? item : asSubclass(item);
     }
 
     case "previous-getter":

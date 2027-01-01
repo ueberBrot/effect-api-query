@@ -20,55 +20,12 @@ import { protectWrites, takeFetchedPolicy } from "./fetched-policy";
 
 const maxDepth = 500;
 
-/**
- * Past this depth, each pair of objects is compared once. Without the records, objects that are
- * reused or that refer to each other multiply the work at each level. Ordinary data rarely gets this
- * deep, so it does not pay for them.
- */
-const recordedDepth = 12;
-
-type Comparisons<Outcome> = Map<Container, Map<Container, Outcome>>;
-
 interface Walk {
   depth: number;
-  readonly verdicts: Comparisons<boolean>;
-  readonly shared: Comparisons<unknown>;
+  readonly selected: Map<Container, Container | null>;
+  readonly visited: Container[];
+  readonly retained: Map<Container, boolean>;
 }
-
-/** While a pair is being compared, the record holds `pending`, which ends a cycle. */
-const compareOnce = <Outcome>(
-  walk: Walk,
-  comparisons: Comparisons<Outcome>,
-  previous: Container,
-  incoming: Container,
-  pending: Outcome,
-  compare: (previous: Container, incoming: Container, walk: Walk) => Outcome
-): Outcome => {
-  if (walk.depth > maxDepth) {
-    return pending;
-  }
-
-  const records =
-    walk.depth > recordedDepth
-      ? (comparisons.get(incoming) ?? new Map<Container, Outcome>())
-      : undefined;
-
-  if (records?.has(previous) === true) {
-    return records.get(previous) ?? pending;
-  }
-
-  if (records !== undefined) {
-    comparisons.set(incoming, records);
-    records.set(previous, pending);
-  }
-
-  walk.depth += 1;
-  const outcome = compare(previous, incoming, walk);
-  walk.depth -= 1;
-  records?.set(previous, outcome);
-
-  return outcome;
-};
 
 const dataFields = (...keys: readonly string[]) => {
   const fields = new Set<PropertyKey>(keys);
@@ -134,7 +91,7 @@ const sameEffectScalar = (
 /** Their properties hold all of their state, so `Equal.equals` has nothing to add. */
 const isTransparent = Predicate.or(Option.isOption, Result.isResult);
 
-const isPlainObject = (value: PlainObject) => {
+const isPlainObject = (value: Container) => {
   const prototype: unknown = Object.getPrototypeOf(value);
 
   return prototype === Object.prototype || prototype === null;
@@ -188,9 +145,10 @@ const haveSameItems = (
 
 /** A subclass can add state that the comparison of its base class ignores. */
 const isExactly = <Instance>(
-  value: unknown,
+  value: Container,
   base: new (...args: never[]) => Instance
-): value is Instance => Object.getPrototypeOf(value) === base.prototype;
+): value is Container & Instance =>
+  Object.getPrototypeOf(value) === base.prototype;
 
 type BuiltIn =
   | Date
@@ -206,6 +164,7 @@ const maxComparedBytes = 65_536;
 
 const readableBytes = (view: Uint8Array) =>
   !Object.hasOwn(view, "length") &&
+  view.length <= maxComparedBytes &&
   (view.length !== 0 ||
     Result.isSuccess(Result.try(() => Uint8Array.prototype.values.call(view))));
 
@@ -213,7 +172,6 @@ const sameBytes = (previous: Uint8Array, incoming: Uint8Array) =>
   readableBytes(previous) &&
   readableBytes(incoming) &&
   previous.length === incoming.length &&
-  incoming.length <= maxComparedBytes &&
   Uint8Array.prototype.every.call(
     previous,
     (byte, index) => byte === incoming[index]
@@ -302,51 +260,173 @@ const sameData: SameContent<boolean> = (previous, incoming, walk) => {
   );
 };
 
-const isSameObject: SameContent<boolean> = (previous, incoming, walk) =>
-  sameBuiltIn(previous, incoming, walk) ??
-  (Object.getPrototypeOf(previous) === Object.getPrototypeOf(incoming) &&
-    sameData(previous, incoming, walk));
+const selectValue = (
+  previous: Container,
+  incoming: Container,
+  walk: Walk,
+  share?: ShareNode
+): Container | undefined => {
+  const samePrototype =
+    Object.getPrototypeOf(previous) === Object.getPrototypeOf(incoming);
+
+  if (
+    share !== undefined &&
+    (Array.isArray(incoming) || isPlainObject(incoming))
+  ) {
+    return samePrototype
+      ? shareContainer(previous, incoming, share)
+      : undefined;
+  }
+
+  const same =
+    sameBuiltIn(previous, incoming, walk) ??
+    (samePrototype && sameData(previous, incoming, walk));
+
+  return same ? previous : undefined;
+};
+
+const compareOnce = (
+  walk: Walk,
+  previous: unknown,
+  incoming: Container,
+  share?: ShareNode
+): Container | undefined => {
+  const known = walk.selected.get(incoming);
+
+  if (known !== undefined) {
+    return known ?? undefined;
+  }
+
+  if (!Predicate.isObjectOrArray(previous) || walk.depth > maxDepth) {
+    return undefined;
+  }
+
+  if (previous === incoming) {
+    walk.retained.set(incoming, true);
+
+    return previous;
+  }
+
+  const start = walk.visited.length;
+  walk.visited.push(incoming);
+  walk.selected.set(incoming, null);
+
+  walk.depth += 1;
+  const result = selectValue(previous, incoming, walk, share);
+  walk.depth -= 1;
+
+  if (result === undefined) {
+    for (const item of walk.visited.splice(start)) {
+      walk.selected.delete(item);
+    }
+  } else {
+    walk.selected.set(incoming, result);
+  }
+
+  return result;
+};
 
 const isSameValue: SameContent<boolean, unknown> = (previous, incoming, walk) =>
-  Object.is(previous, incoming) ||
-  (Predicate.isObjectOrArray(previous) &&
-    Predicate.isObjectOrArray(incoming) &&
-    compareOnce(walk, walk.verdicts, previous, incoming, false, isSameObject));
+  Predicate.isObjectOrArray(previous) && Predicate.isObjectOrArray(incoming)
+    ? compareOnce(walk, previous, incoming) === previous
+    : Object.is(previous, incoming);
 
-const shareDecodedData: ShareNode = (previous, incoming) => {
-  const walk: Walk = { depth: 0, verdicts: new Map(), shared: new Map() };
+const visitLinks = (value: Container, visit: (item: unknown) => void) => {
+  if (ArrayBuffer.isView(value)) {
+    return (
+      isExactly(value, Uint8Array) &&
+      readableBytes(value) &&
+      !hasExtraFields(value, value.length)
+    );
+  }
 
-  const shareChildren = (oldValue: Container, newValue: Container) =>
-    shareContainer(oldValue, newValue, share);
+  if (value instanceof Map) {
+    for (const [key, item] of Map.prototype.entries.call(value)) {
+      visit(key);
+      visit(item);
+    }
+  } else if (value instanceof Set) {
+    for (const item of Set.prototype.values.call(value)) {
+      visit(item);
+    }
+  }
 
-  const share: ShareNode = (oldValue, newValue) => {
-    if (Object.is(oldValue, newValue)) {
-      return oldValue;
+  for (const key of Reflect.ownKeys(value)) {
+    visit(ownDataProperty(value, key)?.value);
+  }
+
+  return true;
+};
+
+const resolveLinks = (
+  { retained, selected }: Walk,
+  candidate: Container,
+  incoming: Container
+) => {
+  const used = new Set(selected.values());
+
+  if (used.size !== selected.size) {
+    return incoming;
+  }
+
+  const visit = (item: unknown) => {
+    if (Predicate.isObjectOrArray(item)) {
+      retained.set(item, false);
+    }
+  };
+
+  for (const [value, identical] of retained) {
+    const replacement = selected.get(value);
+
+    if (replacement === undefined ? used.has(value) : replacement !== value) {
+      return incoming;
     }
 
-    if (
-      !Predicate.isObjectOrArray(oldValue) ||
-      !Predicate.isObjectOrArray(newValue) ||
-      Object.getPrototypeOf(oldValue) !== Object.getPrototypeOf(newValue)
-    ) {
+    const inspected = Result.try(() => visitLinks(value, visit));
+
+    if (!Result.getOrElse(inspected, () => identical)) {
+      return incoming;
+    }
+  }
+
+  return candidate;
+};
+
+const shareDecodedData: ShareNode = (previous, incoming) => {
+  if (!Predicate.isObjectOrArray(incoming)) {
+    return incoming;
+  }
+
+  const walk: Walk = {
+    depth: 0,
+    selected: new Map(),
+    visited: [],
+    retained: new Map(),
+  };
+
+  const share: ShareNode = (oldValue, newValue) => {
+    if (!Predicate.isObjectOrArray(newValue)) {
       return newValue;
     }
 
-    if (Array.isArray(newValue) || isPlainObject(newValue)) {
-      return compareOnce(
-        walk,
-        walk.shared,
-        oldValue,
-        newValue,
-        newValue,
-        shareChildren
-      );
+    const result = compareOnce(walk, oldValue, newValue, share);
+
+    if (result !== undefined) {
+      return result;
     }
 
-    return isSameValue(oldValue, newValue, walk) ? oldValue : newValue;
+    walk.retained.set(newValue, false);
+
+    return newValue;
   };
 
-  return share(previous, incoming);
+  const result = compareOnce(walk, previous, incoming, share);
+
+  if (result === undefined || result === incoming) {
+    return result ?? incoming;
+  }
+
+  return resolveLinks(walk, result, incoming);
 };
 
 const isShareNode = (policy: unknown): policy is ShareNode =>

@@ -108,6 +108,17 @@ const reusedPairs = (levels: number) => {
   return pair;
 };
 
+const RowIds = Schema.NonEmptyArray(
+  Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3 }))
+).check(Schema.isMaxLength(12));
+
+const indexRows = (ids: typeof RowIds.Type) => {
+  const entries = Array.from({ length: 4 }, () => ({ name: "row" }));
+  const rows = ids.map((id) => entries[id]);
+
+  return { rows, lookup: new Map([[rows[0], "first"]]) };
+};
+
 const byStatus = (...statuses: readonly string[]) => {
   const groups = Object.fromEntries(
     statuses.map((status) => [status, [{ status }]])
@@ -492,8 +503,33 @@ describe("sharing of decoded query data", () => {
 
   it("stops at cyclic data", () => {
     const incoming = cyclicList();
-    expect(cacheTwice(cyclicList(), incoming).data).toBeDefined();
+    expect(cacheTwice(cyclicList(), incoming).data).toBe(incoming);
   });
+
+  it.prop(
+    "preserves the identities of equal rows used as lookup keys",
+    { previous: RowIds, incoming: RowIds },
+    ({ previous, incoming }) => {
+      const { data } = cacheTwice(indexRows(previous), indexRows(incoming));
+
+      if (
+        !Predicate.isObject(data) ||
+        !Array.isArray(data["rows"]) ||
+        !(data["lookup"] instanceof Map)
+      ) {
+        throw new TypeError("Missing indexed rows");
+      }
+
+      const lookup: ReadonlyMap<unknown, unknown> = data["lookup"];
+      const rows: readonly unknown[] = data["rows"];
+
+      expect(rows.map((row) => lookup.has(row))).toStrictEqual(
+        incoming.map((id) => id === incoming[0])
+      );
+      expect(new Set(rows).size).toBe(new Set(incoming).size);
+    },
+    { arbitrary: { runs: 50 } }
+  );
 
   it.prop(
     "shares frozen decimal amounts without normalizing their source",

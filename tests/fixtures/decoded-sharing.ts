@@ -62,6 +62,15 @@ export const sparseArray = () => {
   return list;
 };
 
+export const opaqueChild = new Proxy(
+  {},
+  {
+    ownKeys() {
+      throw new Error("Cannot enumerate this record");
+    },
+  }
+);
+
 export const unreadable: PropertyDescriptor = {
   get: () => {
     throw new Error("The getter was read");
