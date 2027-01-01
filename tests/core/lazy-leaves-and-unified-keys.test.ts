@@ -19,7 +19,7 @@ import {
 } from "#effect-api-query";
 import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
 
-import { makeUnusedRpcClient } from "../fixtures/effect-rpc";
+import { looseContract, makeUnusedRpcClient } from "../fixtures/effect-rpc";
 import { makeUnusedHttpClient } from "../fixtures/http-client";
 
 const rpcContract = RpcGroup.make(
@@ -179,10 +179,6 @@ describe("unified { input, ... } *Key builders", () => {
   });
 
   it("rejects skipToken before custom key encoders run", () => {
-    const looseContract = RpcGroup.make(
-      Rpc.make("read", { payload: Schema.Unknown, success: Schema.String })
-    );
-
     const loose = createRpcQueryUtils(looseContract, {
       client: makeUnusedRpcClient(looseContract),
       keyEncoders: { read: () => "encoded" },

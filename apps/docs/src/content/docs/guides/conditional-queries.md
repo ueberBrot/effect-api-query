@@ -66,6 +66,10 @@ rpcQuery.events.watch.liveOptions({
 });
 ```
 
+Use `skipToken` only as the top-level `input` of query options. A page mapper must return a real request for every page. `call`, `effect`, and `toStream` reject `skipToken` too.
+
+For a write, check the input before calling `mutate`. TanStack runs `onMutate` before the generated mutation function can reject a token. The rejection prevents the request and automatic invalidation. Your optimistic update may still need a rollback.
+
 Skipped streams still validate retention, refetch mode, and HTTP SSE decoder options. The builder removes `refetchMode` from the options it returns. For infinite queries, pass the page mapper or sentinel in `input`. Supply `initialPageParam` and `getNextPageParam` in both cases.
 
 Supply valid input before calling `refetch()` because a skipped query has no query function. If the request is complete and you want to run it manually, use `enabled: false`.

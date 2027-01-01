@@ -10,7 +10,7 @@ One `effect-api-query` skill covers the library. Its activation description supp
 | --- | --- |
 | RPC | Layer-owned and ready-client setup, merged contracts, payload construction, canonical identity |
 | HTTP | Layer-owned and ready-client setup, client security with a declared client error for signed-out users, decoded requests, SSE and NDJSON, multipart mutations, metadata |
-| Query patterns | Inference, skipping, pages, stream view choice, staleTime on stream views, publication batches, recovery and tracing |
+| Query patterns | Inference, skipping, prepared input ownership, pages, stream view choice, staleTime on stream views, publication batches, recovery and tracing |
 | Cache workflows | Typed policies, interceptors, partial filters, declared-error reads, transient-only retries, `Retry-After`, declared invalidation, default sharing of decoded values and links between records, one-entity optimistic writes with mutation scope, overlapping writes, Effect cache operations, Reactivity invalidation, Layer-owned tree switches, owners, and scoped event consumption |
 | Hydration and SSR | Snapshots, contract-derived registries and their prefix matching, Promise snapshot helpers, typed view overrides, per-request server trees, preparation and cleanup |
 | Frameworks and hosts | Native providers without a library provider, optional React owner context, Next.js App Router, Suspense, Vite hot-reload disposal, test seams, reactive accessors, declared peers and checked combinations, transports and hosts |
@@ -38,6 +38,7 @@ The usability batch reuses the existing executable consumer fixtures:
 | Task | Checks |
 | --- | --- |
 | Configure tree, branch, and leaf policies with local inference | `tests/types/utility-configuration-contract.ts`, `tests/types/rpc-large-contract.ts`, `tests/core/configure-utils.test.ts`, `tests/core/configure-utils-composition.test.ts` |
+| Keep query tokens out of mutation variables, direct calls with missing input, and page results | `tests/core/input-ownership.oracle.test.ts`, `tests/types/query-usability-contract.ts` |
 | Choose explicit or configured accumulated retention | `tests/types/utility-configuration-contract.ts`, `tests/core/configure-utils.test.ts`, `tests/http/cached-views.test.ts` |
 | Consume public options through native reactive framework hooks | `tests/framework-consumers/`, `tests/types/generic-client-error-contract.tsx`, `scripts/check-framework-consumers.mts` |
 | Infer operation inputs, views, and failures with local policy inference | `tests/types/helper-contract.ts`, `tests/types/docs-policies.ts`, `tests/core/configure-utils-composition.test.ts` |

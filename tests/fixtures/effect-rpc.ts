@@ -85,6 +85,15 @@ export const makeClient = (overrides: Partial<GroupHandlers> = {}) =>
 export const makeObjectClient = (overrides: Partial<GroupHandlers> = {}) =>
   makeObjectRpcTestClient(group, { ...handlers, ...overrides });
 
+export const looseContract = RpcGroup.make(
+  Rpc.make("read", { payload: Schema.Unknown, success: Schema.String }),
+  Rpc.make("watch", {
+    payload: Schema.Unknown,
+    success: Schema.String,
+    stream: true,
+  })
+);
+
 export const watchGroup = RpcGroup.make(
   Rpc.make("watch", { success: Schema.Int, stream: true })
 );
