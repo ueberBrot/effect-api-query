@@ -1,4 +1,9 @@
-import { hashKey, QueryClient } from "@tanstack/query-core";
+import {
+  hashKey,
+  noop,
+  QueryClient,
+  QueryObserver,
+} from "@tanstack/query-core";
 import type {
   QueryClientConfig,
   QueryFunction,
@@ -8,7 +13,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 
-import { captureFailure } from "./async";
+import { captureFailure, gate } from "./async";
 
 export const prefixedHash = (prefix: string) => (key: QueryKey) =>
   `${prefix}:${JSON.stringify(key)}`;
@@ -82,3 +87,29 @@ export const waitForQueryState = Effect.fnUntraced(function* waitForQueryState(
   observe();
   yield* Deferred.await(ready).pipe(Effect.timeout("5 seconds"));
 }, Effect.scoped);
+
+export const startSharedFetch = (client: QueryClient, queryKey: QueryKey) => {
+  const finish = gate();
+  let signal: AbortSignal | undefined;
+
+  const running = captureFailure(
+    client.query({
+      queryKey,
+      queryFn: async (ctx) => {
+        ({ signal } = ctx);
+        await finish.promise;
+
+        return 5;
+      },
+    })
+  );
+
+  return {
+    running,
+    complete: finish.open,
+    cancelled: () => signal?.aborted === true,
+  };
+};
+
+export const observeIdleEntry = (client: QueryClient, queryKey: QueryKey) =>
+  new QueryObserver(client, { queryKey, enabled: false }).subscribe(noop);

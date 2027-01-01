@@ -4,7 +4,15 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 
-import { holdRefetch, makeReactivityTest } from "../fixtures/reactivity";
+import {
+  holdRefetch,
+  makeReactivityTest,
+  startFlush,
+} from "../fixtures/reactivity";
+import {
+  observeRefetches,
+  expectedRefetches,
+} from "../fixtures/reactivity-refetch";
 import {
   expectedRouting,
   makeRoutingTest,
@@ -138,6 +146,22 @@ it.effect.prop(
 );
 
 it.effect(
+  "keeps flush pending for a sibling after the first refetch rejects",
+  () =>
+    Effect.gen(function* verifyRefetchWait() {
+      const pass = {
+        selection: "prefix",
+        errors: "inherit",
+        last: "success",
+      } as const;
+
+      expect(yield* observeRefetches(pass)).toStrictEqual(
+        expectedRefetches(pass)
+      );
+    })
+);
+
+it.effect(
   "reports native refetch failures using default and per-binding options during mutations",
   () =>
     Effect.gen(function* verifyErrorReporting() {
@@ -266,13 +290,9 @@ it.effect(
       yield* refetch.started;
       expect(yield* Deferred.await(reported)).toBe(failure);
 
-      const firstWaiter = yield* Effect.forkChild(bridge.flush, {
-        startImmediately: true,
-      });
+      const firstWaiter = yield* startFlush(bridge.flush);
 
-      const secondWaiter = yield* Effect.forkChild(bridge.flush, {
-        startImmediately: true,
-      });
+      const secondWaiter = yield* startFlush(bridge.flush);
 
       reactivity.invalidateUnsafe({ groups: [1] });
       reactivity.invalidateUnsafe({ groups: [2] });
@@ -369,9 +389,7 @@ it.effect(
       reactivity.invalidateUnsafe(["users:1"]);
       yield* refetch.started;
 
-      const waiter = yield* Effect.forkChild(bridge.flush, {
-        startImmediately: true,
-      });
+      const waiter = yield* startFlush(bridge.flush);
 
       reactivity.invalidateUnsafe(["groups"]);
 

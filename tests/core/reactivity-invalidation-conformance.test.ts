@@ -1,15 +1,14 @@
-import { setImmediate } from "node:timers/promises";
-
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { createTrace } from "vitest-spock";
 
-import { holdRefetch, makeReactivityTest } from "../fixtures/reactivity";
+import {
+  holdRefetch,
+  makeReactivityTest,
+  nextTurn,
+  startFlush,
+} from "../fixtures/reactivity";
 import { checkTrace } from "../fixtures/spec-trace";
-
-const nextTurn = Effect.promise(async () => {
-  await setImmediate();
-});
 
 const recordBridge = Effect.fnUntraced(function* recordBridge() {
   const { queryClient, reactivity, bind, listeners, close } =
@@ -71,7 +70,7 @@ const recordBridge = Effect.fnUntraced(function* recordBridge() {
           })
         ),
         Effect.andThen(onReturn),
-        Effect.forkChild({ startImmediately: true })
+        startFlush
       ),
     close: Effect.suspend(() => {
       trace.step("close");

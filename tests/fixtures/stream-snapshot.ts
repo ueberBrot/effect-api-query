@@ -1,6 +1,6 @@
 import { setImmediate } from "node:timers/promises";
 
-import { noop, QueryClient, QueryObserver } from "@tanstack/query-core";
+import { noop, QueryClient } from "@tanstack/query-core";
 import type { QueryKey } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as Rpc from "effect/rpc/Rpc";
@@ -11,9 +11,14 @@ import * as Stream from "effect/Stream";
 import { createRpcQueryUtils } from "#effect-api-query";
 import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 
-import { captureFailure, gate, recordUnhandledRejections } from "./async";
+import { captureFailure, recordUnhandledRejections } from "./async";
 import { makeRpcTestClient } from "./effect-rpc";
-import { makeQueryClient, prefixedHash } from "./query-cache";
+import {
+  makeQueryClient,
+  prefixedHash,
+  startSharedFetch,
+  observeIdleEntry,
+} from "./query-cache";
 
 export const makePreviouslyHashedClient = () =>
   new QueryClient({
@@ -142,32 +147,6 @@ export const observeSelection = ({
       executions,
     };
   });
-
-export const startSharedFetch = (client: QueryClient, queryKey: QueryKey) => {
-  const finish = gate();
-  let signal: AbortSignal | undefined;
-
-  const running = captureFailure(
-    client.query({
-      queryKey,
-      queryFn: async (ctx) => {
-        ({ signal } = ctx);
-        await finish.promise;
-
-        return 5;
-      },
-    })
-  );
-
-  return {
-    running,
-    complete: finish.open,
-    cancelled: () => signal?.aborted === true,
-  };
-};
-
-export const observeIdleEntry = (client: QueryClient, queryKey: QueryKey) =>
-  new QueryObserver(client, { queryKey, enabled: false }).subscribe(noop);
 
 export const acquisitionFailure = (error: Error) => {
   if (error.message.includes("idle query without observers")) {
