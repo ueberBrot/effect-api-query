@@ -1,3 +1,4 @@
+import { hashKey } from "@tanstack/query-core";
 import type { InvalidateQueryFilters, QueryKey } from "@tanstack/query-core";
 
 import { canonicalize } from "./canonical-key";
@@ -13,6 +14,17 @@ export type QueryFilterOptions = Omit<InvalidateQueryFilters, "queryKey"> & {
 
 export type QueryFilter = InvalidateQueryFilters & {
   readonly queryKey: QueryKey;
+};
+
+export const withExactKey = (filter: QueryFilter): QueryFilter => {
+  if (filter.exact === true) {
+    const { predicate, queryKey } = filter;
+    const expected = hashKey(queryKey);
+    filter.predicate = (query) =>
+      hashKey(query.queryKey) === expected && (predicate?.(query) ?? true);
+  }
+
+  return filter;
 };
 
 export type BranchQueryFilterOptions = QueryFilterOptions & {
@@ -61,8 +73,9 @@ export const createQueryFilter = <
 ): ((input: Input, options?: QueryFilterOptions) => QueryFilter) => {
   const prefix = viewPrefix(leaf, view);
 
-  return (input, options) => ({
-    ...options,
-    queryKey: entryKey(prefix, [canonicalize(encode(input))], []),
-  });
+  return (input, options) =>
+    withExactKey({
+      ...options,
+      queryKey: entryKey(prefix, [canonicalize(encode(input))], []),
+    });
 };
