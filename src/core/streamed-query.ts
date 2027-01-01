@@ -183,6 +183,24 @@ const clearFailures = <Data>(query: Query<Data>) => {
   }
 };
 
+const appendHistory = (
+  history: readonly unknown[],
+  values: readonly unknown[],
+  maxChunks: number
+): readonly unknown[] => {
+  const end = history.length + values.length;
+  const chunks: unknown[] = [];
+  chunks.length = Math.min(maxChunks, end);
+  const start = end - chunks.length;
+
+  for (let index = start; index < end; index += 1) {
+    chunks[index - start] =
+      index < history.length ? history[index] : values[index - history.length];
+  }
+
+  return chunks;
+};
+
 const makeStreamQuery = <E, R>({
   policy,
   operation,
@@ -344,11 +362,7 @@ const makeStreamQuery = <E, R>({
                 const history = restarting ? [] : previous;
                 restarting = false;
 
-                const chunks = [...history, ...values];
-
-                return chunks.length > maxChunks
-                  ? chunks.slice(-maxChunks)
-                  : chunks;
+                return appendHistory(history, values, maxChunks);
               });
             }
           )
@@ -393,7 +407,7 @@ export const prepareStreamFilter = <Options extends object>(
   defaults: RuntimeOptions | undefined,
   operation: StreamQueryOperation
 ): {
-  readonly identity: readonly JsonValue[] | undefined;
+  readonly identity?: readonly JsonValue[];
   readonly options: Options;
 } =>
   policyFields.some((key) => Object.hasOwn(options, key))
@@ -405,4 +419,4 @@ export const prepareStreamFilter = <Options extends object>(
         ).identity,
         options: omitStreamPolicy(options),
       }
-    : { identity: undefined, options };
+    : { options };

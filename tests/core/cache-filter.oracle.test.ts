@@ -149,7 +149,7 @@ const checks = (id: string, enumerated: History[]) =>
 
       return (options) => select(rpc, history, options);
     },
-    (history) => history.stored !== undefined
+    { collides: (history) => history.stored !== undefined }
   );
 
 const limits =

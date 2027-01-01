@@ -15,15 +15,25 @@ export const filterChecks = <History extends { exact: boolean }>(
     history: History,
     seed: (key: QueryKey, label: string) => void
   ) => (options: FilterOptions) => QueryFilters,
-  collides: (history: History) => boolean = () => false
+  {
+    collides,
+    nativePrefix,
+  }: {
+    collides?: (history: History) => boolean;
+    nativePrefix?: (history: History) => boolean;
+  } = {}
 ) => {
   const driver = (
     history: History,
-    observe: (name: string, value: string[] | number[] | string) => void
+    observe: (
+      name: string,
+      value: string[] | number[] | string | boolean
+    ) => void
   ) => {
-    const client = collides(history)
-      ? makeCollidingQueryClient()
-      : new QueryClient();
+    const client =
+      collides?.(history) === true
+        ? makeCollidingQueryClient()
+        : new QueryClient();
 
     try {
       const { exact } = history;
@@ -32,20 +42,27 @@ export const filterChecks = <History extends { exact: boolean }>(
         client.setQueryData(key, label);
       });
 
+      const filter = select({ exact });
       observe(
         "matches",
-        client.getQueriesData(select({ exact })).map(([, data]) => String(data))
+        client.getQueriesData(filter).map(([, data]) => String(data))
       );
       let calls = 0;
 
-      const veto = select({
-        exact,
-        predicate: () => {
-          calls += 1;
+      const predicate = () => {
+        calls += 1;
 
-          return false;
-        },
-      });
+        return false;
+      };
+
+      const veto = select({ exact, predicate });
+
+      if (nativePrefix !== undefined) {
+        observe(
+          "native prefix",
+          filter.predicate === undefined && veto.predicate === predicate
+        );
+      }
 
       const remaining = client.getQueriesData(veto).length;
       observe("veto", [calls, remaining]);
@@ -63,9 +80,16 @@ export const filterChecks = <History extends { exact: boolean }>(
     histories: { enumerated, states: ["exact", "prefix"] },
     label: (history: History) => JSON.stringify(history),
     reached: ({ exact }: History) => [exact ? "exact" : "prefix"],
-    check: (_: History, trace: readonly Observation[], expected: string[]) =>
+    check: (
+      history: History,
+      trace: readonly Observation[],
+      expected: string[]
+    ) =>
       differs("matches", id, trace, [
         { checkpoint: "matches", value: expected },
+        ...(nativePrefix === undefined
+          ? []
+          : [{ checkpoint: "native prefix", value: nativePrefix(history) }]),
         { checkpoint: "veto", value: [expected.length, 0] },
       ]) ?? pass,
     calibrations: [

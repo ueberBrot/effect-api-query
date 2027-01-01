@@ -148,6 +148,10 @@ oracleProperty({
           ? configured.queryFilter(options)
           : configuredRpc.watch.queryFilter({ ...options, ...input });
       };
+    },
+    {
+      nativePrefix: ({ selector, scope, exact }) =>
+        !exact && scope !== "news" && selector.policy === "any",
     }
   ),
   owns: [
@@ -156,9 +160,9 @@ oracleProperty({
   ],
   law: {
     statement:
-      "For every stream filter, match the complete selected policy across eligible inputs. Exact filters require the entire key, including an empty live policy when applicable.",
+      "For every stream filter, match the complete selected policy across eligible inputs. Exact filters require the entire key, including an empty live policy when applicable. A plain view prefix preserves the native predicate unchanged.",
     authority:
-      "ADR 0054 and tests/core/stream-policies.test.ts, configured policy with overrides",
+      "ADRs 0051 and 0054 and tests/core/stream-policies.test.ts, configured policy with overrides",
     limits:
       "RPC live and accumulated keys, skipped and inputless streams, configured retention, batching and refetch overrides.",
   },

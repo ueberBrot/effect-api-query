@@ -139,7 +139,7 @@ const createLeafFilter =
             queries[view]?.policy,
             view
           )
-        : { identity: undefined, options: filterOptions };
+        : { options: filterOptions };
 
     let queryKey: readonly JsonValue[] = prefix;
 
