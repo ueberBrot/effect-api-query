@@ -29,7 +29,9 @@ The cache keeps an old value only if the new one has the same class and the same
 | `DateTime`, `Duration`, `BigDecimal` | The value, the name of the time zone, and the scale are equal |
 | `Option`, `Result`, and other values that implement Effect's `Equal` | All own properties are equal and `Equal.equals` returns true |
 
-Adding a property to a `Date`, `URL`, `Uint8Array`, `Map`, or `Set` makes the cache use the incoming value. This includes non-enumerable fields and symbols. To check a byte view for extra properties, JavaScript enumerates one key per byte. Above 64 KiB the cache takes the new view without that allocation, even if the bytes match. If the server assigns a new revision whenever any field changes, a [custom comparison](#use-your-own-comparison) can compare revisions instead.
+Adding a property to a `Date`, `URL`, `Uint8Array`, `Map`, `Set`, `DateTime`, `Duration`, or `BigDecimal` makes the cache use the incoming value. This includes non-enumerable fields and symbols. You can freeze a decoded `BigDecimal`. The cache compares its coefficient and scale directly, so a refetch never needs to write a normalized value to it.
+
+To check a byte view for extra properties, JavaScript enumerates one key per byte. Above 64 KiB the cache takes the new view without that allocation, even if the bytes match. If the server assigns a new revision whenever any field changes, a [custom comparison](#use-your-own-comparison) can compare revisions instead.
 
 The cache replaces every other value, because the comparison cannot see all of its state. Examples are `HashMap`, `HashSet`, `URLSearchParams`, `Headers`, `Redacted`, subclasses of `Date` or `Map`, and other classes that neither come from `Schema.Class` nor implement `Equal`. It also cannot see [private fields](#compare-private-fields) of a `Schema.Class`.
 

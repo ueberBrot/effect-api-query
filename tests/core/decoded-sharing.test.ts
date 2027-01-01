@@ -17,6 +17,7 @@ import * as Stream from "effect/Stream";
 
 import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
 
+import { DecodedRecord } from "../fixtures/decoded-record";
 import {
   cacheTwice,
   sparseArray,
@@ -506,6 +507,35 @@ describe("sharing of decoded query data", () => {
     const incoming = cycle();
     expect(cacheTwice(cycle(), incoming).data).toBeDefined();
   });
+
+  it.prop(
+    "shares frozen decimal amounts without normalizing their source",
+    {
+      value: Schema.BigInt,
+      scale: Schema.Int.check(Schema.isBetween({ minimum: -8, maximum: 8 })),
+    },
+    ({ value, scale }) => {
+      const sample = () => {
+        const amount = Object.freeze(BigDecimal.make(value, scale));
+
+        return [
+          amount,
+          { amount },
+          new Set([amount]),
+          Option.some(amount),
+          new DecodedRecord({ value: amount }),
+        ];
+      };
+
+      const previous = sample();
+      const incoming = sample();
+
+      for (const [index, item] of previous.entries()) {
+        expect(cacheTwice(item, incoming[index]).data).toBe(item);
+      }
+    },
+    { arbitrary: { runs: 50 } }
+  );
 
   it.prop(
     "keeps the cached report for an equal response and otherwise caches the response",

@@ -1,7 +1,7 @@
 import { oracleProperty } from "@tanstack/oracles";
 
 import { corruptObservation } from "../fixtures/oracle-checkpoints";
-import { byPlacement, referenceChecks } from "../fixtures/sharing-oracle";
+import { fieldChecks, referenceChecks } from "../fixtures/sharing-oracle";
 
 const id = "built-in-state";
 const types = ["date", "url", "bytes", "map", "set"] as const;
@@ -26,83 +26,6 @@ const access = {
   set: "size",
 };
 
-const states = [
-  "same",
-  "changed",
-  "own",
-  "hidden",
-  "symbol",
-  "added",
-  "removed",
-  "getter",
-  "previous-getter",
-  "subclass",
-] as const;
-
-const histories = byPlacement(types).flatMap((entry) =>
-  states.map((state) => ({ ...entry, state }))
-);
-
-type History = (typeof histories)[number];
-
-const revision = Symbol("revision");
-
-const response = ({ kind, state }: History, n: 1 | 2) => {
-  const item = native[kind](state === "changed" ? n : 1);
-
-  switch (state) {
-    case "same":
-    case "changed": {
-      return item;
-    }
-
-    case "own": {
-      return Object.assign(item, { revision: n });
-    }
-
-    case "hidden": {
-      return Object.defineProperty(item, "revision", { value: n });
-    }
-
-    case "symbol": {
-      return Object.assign(item, { [revision]: n });
-    }
-
-    case "added":
-    case "removed": {
-      return (state === "added") === (n === 2)
-        ? Object.assign(item, { revision: n })
-        : item;
-    }
-
-    case "subclass": {
-      if (n === 2) {
-        const prototype = {};
-        Object.setPrototypeOf(prototype, Reflect.getPrototypeOf(item));
-
-        Object.setPrototypeOf(item, prototype);
-      }
-
-      return item;
-    }
-
-    case "previous-getter":
-    case "getter": {
-      return (state === "getter") === (n === 1)
-        ? item
-        : Object.defineProperty(item, access[kind], {
-            get: () => {
-              throw new Error("read an application accessor");
-            },
-          });
-    }
-
-    default: {
-      throw new Error("Unexpected state");
-    }
-  }
-};
-
 oracleProperty({
   owns: [
     "src/core/decoded-sharing.ts#sameBuiltIn",
@@ -118,18 +41,7 @@ oracleProperty({
     limits:
       "Two writes to a generated query. Dates, URLs, bytes, maps and sets with an extra string or symbol property or a shadowed native member.",
   },
-  histories: {
-    enumerated: histories,
-    states: [...types, ...states, "nested", "root"],
-  },
-  label: ({ kind, state, nested }) =>
-    [kind, state, nested ? "nested" : "root"].join("-"),
-  reached: ({ kind, state, nested }) => [
-    kind,
-    state,
-    nested ? "nested" : "root",
-  ],
-  ...referenceChecks(id, ({ state }: History) => state === "same", response),
+  ...fieldChecks(id, types, native, access),
   calibrations: [
     corruptObservation(id, "url-symbol-root", {
       name: "kept an old symbol field",

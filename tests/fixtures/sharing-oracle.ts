@@ -30,3 +30,122 @@ export const referenceChecks = <History extends { readonly nested: boolean }>(
         return { reference: data === previous, incoming: data === incoming };
       })
   );
+
+const states = [
+  "same",
+  "changed",
+  "own",
+  "hidden",
+  "symbol",
+  "added",
+  "removed",
+  "getter",
+  "previous-getter",
+  "subclass",
+] as const;
+
+interface FieldHistory<Kind extends string> {
+  readonly kind: Kind;
+  readonly state: (typeof states)[number];
+  readonly nested: boolean;
+}
+
+const revision = Symbol("revision");
+
+const withState = <Value extends object>(
+  item: Value,
+  state: FieldHistory<string>["state"],
+  access: string,
+  n: 1 | 2
+) => {
+  switch (state) {
+    case "same":
+    case "changed": {
+      return item;
+    }
+
+    case "own": {
+      return Object.assign(item, { revision: n });
+    }
+
+    case "hidden": {
+      return Object.defineProperty(item, "revision", { value: n });
+    }
+
+    case "symbol": {
+      return Object.assign(item, { [revision]: n });
+    }
+
+    case "added":
+    case "removed": {
+      return (state === "added") === (n === 2)
+        ? Object.assign(item, { revision: n })
+        : item;
+    }
+
+    case "subclass": {
+      if (n === 2) {
+        const prototype = {};
+        Object.setPrototypeOf(prototype, Reflect.getPrototypeOf(item));
+
+        Object.setPrototypeOf(item, prototype);
+      }
+
+      return item;
+    }
+
+    case "previous-getter":
+    case "getter": {
+      return (state === "getter") === (n === 1)
+        ? item
+        : Object.defineProperty(item, access, {
+            get: () => {
+              throw new Error("read an application accessor");
+            },
+          });
+    }
+
+    default: {
+      throw new Error("Unexpected state");
+    }
+  }
+};
+
+export const fieldChecks = <Kind extends string>(
+  id: string,
+  types: readonly Kind[],
+  native: Record<Kind, (n: number) => object>,
+  access: Record<Kind, string>
+) => {
+  const histories = byPlacement(types).flatMap((entry) =>
+    states.map((state) => ({ ...entry, state }))
+  );
+
+  type History = FieldHistory<Kind>;
+
+  const reached = ({ kind, state, nested }: History) => [
+    kind,
+    state,
+    nested ? "nested" : "root",
+  ];
+
+  return {
+    histories: {
+      enumerated: histories,
+      states: [...types, ...states, "nested", "root"],
+    },
+    label: (history: History) => reached(history).join("-"),
+    reached,
+    ...referenceChecks(
+      id,
+      ({ state }: History) => state === "same",
+      ({ kind, state }, n) =>
+        withState(
+          native[kind](state === "changed" ? n : 1),
+          state,
+          access[kind],
+          n
+        )
+    ),
+  };
+};
