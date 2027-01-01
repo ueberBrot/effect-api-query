@@ -46,7 +46,9 @@ type Selection =
   | "prepared"
   | "projection"
   | "root"
+  | "root-view"
   | "branch"
+  | "branch-view"
   | "leaf"
   | "view";
 
@@ -66,9 +68,11 @@ const histories = (selections: Selection[], targets = entries): History[] =>
     )
   );
 
+const westernId: Entry[] = [{ region: "west", input: { id: 1 } }];
+
 const collisions = histories(
   ["raw", "projection", "root", "branch", "leaf", "view"],
-  [{ region: "west", input: { id: 1 } }]
+  westernId
 ).flatMap((history) => entries.map((stored) => ({ ...history, stored })));
 
 const label = ({ region, input }: Entry) => region + JSON.stringify(input);
@@ -87,6 +91,8 @@ const model = (history: History) => {
 
       if (
         selection === "root" ||
+        selection === "root-view" ||
+        selection === "branch-view" ||
         selection === "branch" ||
         selection === "leaf" ||
         selection === "view"
@@ -114,6 +120,8 @@ const select = (
 
   return {
     root: () => rpc.queryFilter(options),
+    "root-view": () => rpc.queryFilter({ ...options, view: "query" }),
+    "branch-view": () => rpc.users.queryFilter({ ...options, view: "query" }),
     branch: () => rpc.users.queryFilter(options),
     view: () => leaf.queryFilter({ ...options, view: "query" }),
     leaf: () => leaf.queryFilter(options),
@@ -189,5 +197,19 @@ oracleProperty({
     authority:
       "ADR 0059 and tests/core/query-filter.test.ts, checks the actual namespace",
     limits,
+  },
+});
+
+oracleProperty({
+  ...checks("scope-view", histories(["root-view", "branch-view"], westernId)),
+  owns: ["src/core/branch-filter.ts#matcherFor"],
+  work: { ratio: 1.01 },
+  law: {
+    statement:
+      "Selecting a query view at the root or its branch matches all and only its own inputs. Repeating a filter reuses its view selection, with the latest caller predicate in effect.",
+    authority:
+      "ADR 0051 on selecting views without instantiating the tree and ADR 0059 on namespaces.",
+    limits:
+      "The branch and root for the western region see a cache containing both regions. A repeated selection with a veto must reuse the view matcher within a one percent work allowance.",
   },
 });

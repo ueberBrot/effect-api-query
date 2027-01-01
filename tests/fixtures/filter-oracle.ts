@@ -7,6 +7,33 @@ import { makeCollidingQueryClient } from "./query-cache";
 
 export type FilterOptions = Pick<QueryFilters, "exact" | "predicate">;
 
+export const observeFilter = (
+  client: QueryClient,
+  select: (options: FilterOptions) => QueryFilters,
+  exact: boolean
+) => {
+  const filter = select({ exact });
+  const matches = client.getQueriesData(filter).map(([, data]) => String(data));
+  let calls = 0;
+
+  const predicate = () => {
+    calls += 1;
+
+    return false;
+  };
+
+  const veto = select({ exact, predicate });
+  const remaining = client.getQueriesData(veto).length;
+
+  return {
+    branch: filter.queryKey,
+    matches,
+    nativePrefix:
+      filter.predicate === undefined && veto.predicate === predicate,
+    veto: [calls, remaining],
+  };
+};
+
 export const filterChecks = <History extends { exact: boolean }>(
   id: string,
   enumerated: History[],
@@ -39,33 +66,17 @@ export const filterChecks = <History extends { exact: boolean }>(
       const { exact } = history;
 
       const select = setup(history, (key, label) => {
-        client.setQueryData(key, label);
+        client.setQueryData(key, label, { updatedAt: 1 });
       });
 
-      const filter = select({ exact });
-      observe(
-        "matches",
-        client.getQueriesData(filter).map(([, data]) => String(data))
-      );
-      let calls = 0;
-
-      const predicate = () => {
-        calls += 1;
-
-        return false;
-      };
-
-      const veto = select({ exact, predicate });
+      const result = observeFilter(client, select, exact);
+      observe("matches", result.matches);
 
       if (nativePrefix !== undefined) {
-        observe(
-          "native prefix",
-          filter.predicate === undefined && veto.predicate === predicate
-        );
+        observe("native prefix", result.nativePrefix);
       }
 
-      const remaining = client.getQueriesData(veto).length;
-      observe("veto", [calls, remaining]);
+      observe("veto", result.veto);
     } catch (error) {
       observe("error", String(error));
     } finally {

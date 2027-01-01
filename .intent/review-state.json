@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "878e8da87ad71fc318718aa53efa9868de50295ebf1134c35b7d58023d2365ca",
+      "fingerprint": "1a61cec52fb0295e26cb734aefc3319644a1634aaa284c9d048764a9cdcbf33c",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -365,7 +365,7 @@
         "src/rpc/types.ts": "dd2b972cab3c9eb29b4d3229d12f828cb92a96aa8c4a22dcde08ddb87901d119",
         "tests/core/array-sharing.oracle.test.ts": "a8a0c028c6b7905262be33204e924689ecf804c97d9d064d5776ba85e742b8d7",
         "tests/core/builtin-sharing.oracle.test.ts": "ca386d6a000d66a2fb2adcec85b72e6fe65c60a1a46c42bb09f896c66b7ef573",
-        "tests/core/cache-filter.oracle.test.ts": "1d4a98986e4ccf72b6c74d77ea6580043f90c9ad4829c9eb4495faac49280987",
+        "tests/core/cache-filter.oracle.test.ts": "b479c49fde117be625fe99812dfacdb9043d0537cdf2ab0f5b241ff2a7dd5e38",
         "tests/core/cache-recipes.test.ts": "d4c12ef2a4967412852d537ea05fe269c5e18b4f88879ef5b075dda39aa71770",
         "tests/core/configure-utils-composition.test.ts": "64f9ca0706690337c503e3fd1c9f727b3d5f00d28776a2929ff1abac5a6d1b94",
         "tests/core/configure-utils.test.ts": "9ddcdfe2b2ecbbea52e5b4c94829b8d0f4a12d883ff739d91a29d42c0f081e1c",
@@ -407,7 +407,7 @@
         "tests/core/query-owner-runner.oracle.test.ts": "1c6cf7f39502cb46dc13afcae6274e70aec924ca0084feee4999f49345246100",
         "tests/core/query-owner.oracle.test.ts": "8a28a62116e3214b4e9b9996655372c80ee961c0bfc854c2b60f31ae2d170b76",
         "tests/core/query-owner.test.ts": "c75f00c3e973e7663ae016706979ba3a9920354eaf31e04fc6a0bace97aa588b",
-        "tests/core/query-prefix-index.test.ts": "a5befb71e10b16c62ce71b280d36dcd990f675442fb7f18ea2fb6cc3f1be2bf0",
+        "tests/core/query-prefix-index.test.ts": "50fbfffb505a1118ae053fb2d546517d13ad8aff1e048dd8b7f8640c84a2adb9",
         "tests/core/query-usability.test.ts": "a8e68e8ae39e748644327c02107515b75cabb4336a1bc42f8f85d7eca8cf13c2",
         "tests/core/reactivity-invalidation-conformance.test.ts": "e55a9f7f5ee6f67434c989a89cb275318243e770f2079549c2e1f01fc05580b1",
         "tests/core/reactivity-invalidation.test.ts": "f50bd71f144570eb4136d3a979510ca3759577605577346dcbb434176a523e14",
@@ -444,13 +444,14 @@
         "tests/core/stream-window.oracle.test.ts": "5f18ca63fc4c57a492386aba3fbb9a0883f225f546bb12e674a2e32c32dfb80b",
         "tests/core/streamed-query-stale-time.test.ts": "e634299c1909035456528c76d9f9efa2f437076b175c87903e0ca29b900d4fea",
         "tests/core/to-stream.test.ts": "b78c81aacd4e5a205be48568f68a9ab23ff303e25ae6086e49ac4859b937e83b",
+        "tests/core/view-prefix.oracle.test.ts": "3258d6b5500a329e501c906851d71838a585bb4849fb019ee699548020ee9c2a",
         "tests/fixtures/async.ts": "41cfa42ff32e6a08975a8aaae71bd6d63591aa24413f963d5dab36743ad7bd04",
         "tests/fixtures/decoded-record.ts": "3b7c79aaadfeccb55dee6f3f5f2c4dae7977eb6a7e59bee00350db7d37a20afd",
         "tests/fixtures/decoded-sharing.ts": "71e3affaa748e0030cb890cfd6165285ce63755dd073c57d6ae21f764d4cc68c",
         "tests/fixtures/docs-websocket-use.ts": "1c0778c113eeaf4a451c14814533f4e00077287ba76befb535ccd05b39b0fc2c",
         "tests/fixtures/effect-rpc.ts": "bb439ade18a7ba2dc8db17482da2fe61fd17982d2f06454b7609a0edd74512ab",
         "tests/fixtures/fake-clients.ts": "2df8a29d065a471983a1682d95c0f3d3d7660adb74929d29522201a41e057dd1",
-        "tests/fixtures/filter-oracle.ts": "29fb630ef4af4c70619fb6330b23425ffa491fe696e8646395f7144911305a26",
+        "tests/fixtures/filter-oracle.ts": "d0448a9309e0b9549010d61392dcab15445347bb2ec470ad2990f7507c6874ea",
         "tests/fixtures/git-environment.ts": "7c46e0aeb0f95e3a4442bf48d24fb4c84266a22c093f1772b5733ee520d95dd0",
         "tests/fixtures/http-authorization.ts": "5a405972b231be8fcff4f0b1270b9d5151990fd754bcba4ae3aa798ddc389b86",
         "tests/fixtures/http-client.ts": "d0b42a04470e1211a2c233d002c8fef0da26cbb69db4cba8f8e8d53216b41941",
@@ -477,6 +478,7 @@
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
         "tests/fixtures/query-operation.ts": "16871c24d16f7def960ad1b4ded1c4cd8c71694898cb1e99b7980421c9c73ff1",
         "tests/fixtures/query-owner.ts": "4955739080d11e1bb7185cfa6c571d6aaf777ca55f02ec0237c59743b6ef5e8a",
+        "tests/fixtures/query-prefix.ts": "034b20d1408e7d0b19c6a289ae51f60260b26dd2a5fa189e70dfc5643d10acf7",
         "tests/fixtures/query-waiters.ts": "d075d6063730d64a26028b0107e1d70d3221ad2e62ffdea139e8db944e2c6f26",
         "tests/fixtures/reactivity-failures.ts": "cad1da6788d9eea42c0ffced4a0281acf12a85da8bde779c7b170b3561678f05",
         "tests/fixtures/reactivity-passes.ts": "a5ba33c033472bba3b712aa4a45e7dd28057a94dd98f495f79cca5f403f548de",
@@ -653,15 +655,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "a008502410f53aa8344a8db1536ec95ea11fe102",
-      "outcome": "updated",
-      "reason": "The cache workflow and sharing guide now explain Map and Set membership, repeated objects, cycles and when the whole incoming value is needed. The domain map and planning record point to the new link and comparison limit oracles. The existing skill tree already covers cache workflows. Seed 71, all 471 assigned comparison mutations, the 4539-test quality gate, conformance and the 57-page docs build passed.",
+      "head": "0f3764004ec2ddc0eb50faac1262de645fe7cb88",
+      "outcome": "no-change",
+      "reason": "These tests compare branch filters, generated prefixes and hydration registrations for the five views in ADR 0059. They reuse the existing filter driver and the view limits from the property tests. The public API, examples, domain map and shipped guidance stay current. All 4639 quality tests passed.",
       "evidence": [
-        "Changed: apps/docs/src/content/docs/guides/share-decoded-values.md, skills/effect-api-query/references/cache-workflows.md, src/core/container-sharing.ts, src/core/decoded-sharing.ts, tests/core/decoded-sharing.test.ts, tests/core/graph-sharing.oracle.test.ts, tests/core/record-sharing.oracle.test.ts, tests/core/sharing-limits.oracle.test.ts, tests/fixtures/decoded-sharing.ts, tests/fixtures/sharing-oracle.ts at a008502410f53aa8344a8db1536ec95ea11fe102"
+        "Changed: tests/core/cache-filter.oracle.test.ts, tests/core/query-prefix-index.test.ts, tests/core/view-prefix.oracle.test.ts, tests/fixtures/filter-oracle.ts, tests/fixtures/query-prefix.ts at 0f3764004ec2ddc0eb50faac1262de645fe7cb88"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "f6c46dd0d08e355ed0c5ba3bbe83fa562eb72b9ba70478b4d0f7ad7407ec0057",
+      "fingerprint": "5addf5cdb9a99ea7dce3beabf6537825d02aca6368f41e669751ba214f3ef506",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -1026,7 +1028,7 @@
         "src/rpc/types.ts": "dd2b972cab3c9eb29b4d3229d12f828cb92a96aa8c4a22dcde08ddb87901d119",
         "tests/core/array-sharing.oracle.test.ts": "a8a0c028c6b7905262be33204e924689ecf804c97d9d064d5776ba85e742b8d7",
         "tests/core/builtin-sharing.oracle.test.ts": "ca386d6a000d66a2fb2adcec85b72e6fe65c60a1a46c42bb09f896c66b7ef573",
-        "tests/core/cache-filter.oracle.test.ts": "1d4a98986e4ccf72b6c74d77ea6580043f90c9ad4829c9eb4495faac49280987",
+        "tests/core/cache-filter.oracle.test.ts": "b479c49fde117be625fe99812dfacdb9043d0537cdf2ab0f5b241ff2a7dd5e38",
         "tests/core/cache-recipes.test.ts": "d4c12ef2a4967412852d537ea05fe269c5e18b4f88879ef5b075dda39aa71770",
         "tests/core/configure-utils-composition.test.ts": "64f9ca0706690337c503e3fd1c9f727b3d5f00d28776a2929ff1abac5a6d1b94",
         "tests/core/configure-utils.test.ts": "9ddcdfe2b2ecbbea52e5b4c94829b8d0f4a12d883ff739d91a29d42c0f081e1c",
@@ -1068,7 +1070,7 @@
         "tests/core/query-owner-runner.oracle.test.ts": "1c6cf7f39502cb46dc13afcae6274e70aec924ca0084feee4999f49345246100",
         "tests/core/query-owner.oracle.test.ts": "8a28a62116e3214b4e9b9996655372c80ee961c0bfc854c2b60f31ae2d170b76",
         "tests/core/query-owner.test.ts": "c75f00c3e973e7663ae016706979ba3a9920354eaf31e04fc6a0bace97aa588b",
-        "tests/core/query-prefix-index.test.ts": "a5befb71e10b16c62ce71b280d36dcd990f675442fb7f18ea2fb6cc3f1be2bf0",
+        "tests/core/query-prefix-index.test.ts": "50fbfffb505a1118ae053fb2d546517d13ad8aff1e048dd8b7f8640c84a2adb9",
         "tests/core/query-usability.test.ts": "a8e68e8ae39e748644327c02107515b75cabb4336a1bc42f8f85d7eca8cf13c2",
         "tests/core/reactivity-invalidation-conformance.test.ts": "e55a9f7f5ee6f67434c989a89cb275318243e770f2079549c2e1f01fc05580b1",
         "tests/core/reactivity-invalidation.test.ts": "f50bd71f144570eb4136d3a979510ca3759577605577346dcbb434176a523e14",
@@ -1105,13 +1107,14 @@
         "tests/core/stream-window.oracle.test.ts": "5f18ca63fc4c57a492386aba3fbb9a0883f225f546bb12e674a2e32c32dfb80b",
         "tests/core/streamed-query-stale-time.test.ts": "e634299c1909035456528c76d9f9efa2f437076b175c87903e0ca29b900d4fea",
         "tests/core/to-stream.test.ts": "b78c81aacd4e5a205be48568f68a9ab23ff303e25ae6086e49ac4859b937e83b",
+        "tests/core/view-prefix.oracle.test.ts": "3258d6b5500a329e501c906851d71838a585bb4849fb019ee699548020ee9c2a",
         "tests/fixtures/async.ts": "41cfa42ff32e6a08975a8aaae71bd6d63591aa24413f963d5dab36743ad7bd04",
         "tests/fixtures/decoded-record.ts": "3b7c79aaadfeccb55dee6f3f5f2c4dae7977eb6a7e59bee00350db7d37a20afd",
         "tests/fixtures/decoded-sharing.ts": "71e3affaa748e0030cb890cfd6165285ce63755dd073c57d6ae21f764d4cc68c",
         "tests/fixtures/docs-websocket-use.ts": "1c0778c113eeaf4a451c14814533f4e00077287ba76befb535ccd05b39b0fc2c",
         "tests/fixtures/effect-rpc.ts": "bb439ade18a7ba2dc8db17482da2fe61fd17982d2f06454b7609a0edd74512ab",
         "tests/fixtures/fake-clients.ts": "2df8a29d065a471983a1682d95c0f3d3d7660adb74929d29522201a41e057dd1",
-        "tests/fixtures/filter-oracle.ts": "29fb630ef4af4c70619fb6330b23425ffa491fe696e8646395f7144911305a26",
+        "tests/fixtures/filter-oracle.ts": "d0448a9309e0b9549010d61392dcab15445347bb2ec470ad2990f7507c6874ea",
         "tests/fixtures/git-environment.ts": "7c46e0aeb0f95e3a4442bf48d24fb4c84266a22c093f1772b5733ee520d95dd0",
         "tests/fixtures/http-authorization.ts": "5a405972b231be8fcff4f0b1270b9d5151990fd754bcba4ae3aa798ddc389b86",
         "tests/fixtures/http-client.ts": "d0b42a04470e1211a2c233d002c8fef0da26cbb69db4cba8f8e8d53216b41941",
@@ -1138,6 +1141,7 @@
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
         "tests/fixtures/query-operation.ts": "16871c24d16f7def960ad1b4ded1c4cd8c71694898cb1e99b7980421c9c73ff1",
         "tests/fixtures/query-owner.ts": "4955739080d11e1bb7185cfa6c571d6aaf777ca55f02ec0237c59743b6ef5e8a",
+        "tests/fixtures/query-prefix.ts": "034b20d1408e7d0b19c6a289ae51f60260b26dd2a5fa189e70dfc5643d10acf7",
         "tests/fixtures/query-waiters.ts": "d075d6063730d64a26028b0107e1d70d3221ad2e62ffdea139e8db944e2c6f26",
         "tests/fixtures/reactivity-failures.ts": "cad1da6788d9eea42c0ffced4a0281acf12a85da8bde779c7b170b3561678f05",
         "tests/fixtures/reactivity-passes.ts": "a5ba33c033472bba3b712aa4a45e7dd28057a94dd98f495f79cca5f403f548de",
@@ -1314,11 +1318,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "a008502410f53aa8344a8db1536ec95ea11fe102",
-      "outcome": "updated",
-      "reason": "The cache workflow and sharing guide now explain Map and Set membership, repeated objects, cycles and when the whole incoming value is needed. The domain map and planning record point to the new link and comparison limit oracles. The existing skill tree already covers cache workflows. Seed 71, all 471 assigned comparison mutations, the 4539-test quality gate, conformance and the 57-page docs build passed.",
+      "head": "0f3764004ec2ddc0eb50faac1262de645fe7cb88",
+      "outcome": "no-change",
+      "reason": "These tests compare branch filters, generated prefixes and hydration registrations for the five views in ADR 0059. They reuse the existing filter driver and the view limits from the property tests. The public API, examples, domain map and shipped guidance stay current. All 4639 quality tests passed.",
       "evidence": [
-        "Changed: _artifacts/domain_map.yaml, _artifacts/skill_spec.md, apps/docs/src/content/docs/guides/share-decoded-values.md, skills/effect-api-query/references/cache-workflows.md, src/core/container-sharing.ts, src/core/decoded-sharing.ts, tests/core/decoded-sharing.test.ts, tests/core/graph-sharing.oracle.test.ts, tests/core/record-sharing.oracle.test.ts, tests/core/sharing-limits.oracle.test.ts, tests/fixtures/decoded-sharing.ts, tests/fixtures/sharing-oracle.ts at a008502410f53aa8344a8db1536ec95ea11fe102"
+        "Changed: tests/core/cache-filter.oracle.test.ts, tests/core/query-prefix-index.test.ts, tests/core/view-prefix.oracle.test.ts, tests/fixtures/filter-oracle.ts, tests/fixtures/query-prefix.ts at 0f3764004ec2ddc0eb50faac1262de645fe7cb88"
       ]
     },
     "source:vite.config.ts": {
