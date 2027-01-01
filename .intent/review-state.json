@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "f1d7e68048af327a25eb3bdcb9fe5782b46e25cdd1d245b05d485ac3f40a524f",
+      "fingerprint": "63f2e6fa24b87f69262fce2186957936d7fd2ae02a8d6415c2eb6396a915415a",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -375,7 +375,7 @@
         "tests/core/hydration-snapshot.test.ts": "6a9a53d772887f3b7dd93d44b461839c2df74e7ca0529fe2e0cd135ac13bf860",
         "tests/core/hydration-views.oracle.test.ts": "083e185b15c73af08b3b2cc9e5d3206c61930411d0a8b31d90acf1488eb6d30b",
         "tests/core/hydration.test.ts": "da028f407aaace28e2e1997229adfa60f29edb5621b866b9a91812060506bd3e",
-        "tests/core/interceptor.test.ts": "3b21afbc35c2301a93998cd96e4b23c263c2d0fc1b2c865bd9a12feef636c8c5",
+        "tests/core/interceptor.test.ts": "e82c7f74dd4df6d64b3356833316921da53b73ab0a758e43b720bc0e4bf046fa",
         "tests/core/layer-dispose-drain.test.ts": "0a4abd9ee5232bf6d0559dbe4f7cde3a6c62f51fdafb86fa986eb3b630caecb5",
         "tests/core/layer-dispose.oracle.test.ts": "b6cc215dc5890b6bda2c0bb0120c0d7af0336ccdb3175ff5de7ad8c8abf12bcd",
         "tests/core/layer-rebuild-conformance.test.ts": "9a530025bfa5cbbbb49fddaf3eeceec44fa63b3504f0bd1b965f7eee31256c7c",
@@ -389,6 +389,7 @@
         "tests/core/mutation-streams.oracle.test.ts": "37713ebc684d0828119a3f5ca049f09502e9b1d89659a0aad5f527704c850b01",
         "tests/core/mutation-targets.oracle.test.ts": "d07ca00aff76acc027d9ea27f69f109edd04d1f516de5f6e1715e527a97754f5",
         "tests/core/optimistic-writes-recipe.test.ts": "8067ad0da8fd5b88b0956064b7cf60958b638f77b46c299c37d1e4f1ce765e86",
+        "tests/core/query-attempts.oracle.test.ts": "b41388ab92d8c4c5401cd56ff6dc8a6c92ecf86535ff4dd6266bed21ed17908b",
         "tests/core/query-effects.test.ts": "3f1c3fbdc2c9d3af07de2d524c33eb9d0d40dc8b2fdf40ffe63b3757a72afd38",
         "tests/core/query-events.test.ts": "5e013c7bbecf411b310d3f8203fa6adb4b73a945cf302700134cdee4220efa86",
         "tests/core/query-filter.test.ts": "e3b794d607352c71b4e3c9c66f257595bd590a929588831cdf4611b0c02e1e18",
@@ -455,6 +456,7 @@
         "tests/fixtures/optimistic-users.ts": "7c4e3d914b598072aff88726140387b6327d2b58dfdfd1ebd28cf90551422e66",
         "tests/fixtures/oracle-checkpoints.ts": "84ee22fb416e96dfa2b00d047a0bde23302f75d2b2f1804c19739f88f957c85a",
         "tests/fixtures/profile-snapshot.ts": "87698ed85717c96abed3287706c51c4ed89cdb847a4f18d544f39a6ebfd54928",
+        "tests/fixtures/query-attempts.ts": "a4f106ccb73a3f759cac131dc6e444512ef149da22ca238d406be963978df067",
         "tests/fixtures/query-cache.ts": "260d59b82409bd03c501e03303cad9c1f1e9b2e0fd1b5f1e80581bf0c82fd734",
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
         "tests/fixtures/query-owner.ts": "4955739080d11e1bb7185cfa6c571d6aaf777ca55f02ec0237c59743b6ef5e8a",
@@ -631,15 +633,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "c381056dc91fc7ad23a68ef33c710632f502f3ab",
+      "head": "002b677069cf77f3f1c787a9e0e50548f6d7af18",
       "outcome": "no-change",
-      "reason": "The new mutation stream histories start a real observer or an imperative query and check the existing refetch and disposal rules of ADRs 0037 and 0069. The test fixtures share an event loop turn and scoped RPC counters. The library API and all usage instructions are unchanged.",
+      "reason": "The RPC attempt tests exercise the documented native key, skip, interception, retry and cancellation contract. The shared retry fixture only runs in tests. No library, API or guidance change.",
       "evidence": [
-        "Changed: tests/core/interceptor.test.ts, tests/core/mutation-invalidation.test.ts, tests/core/mutation-streams.oracle.test.ts, tests/core/reactivity-refetch.oracle.test.ts, tests/fixtures/async.ts, tests/fixtures/mutation-invalidation.ts, tests/fixtures/mutation-streams.ts, tests/fixtures/reactivity-passes.ts, tests/fixtures/reactivity-refetch.ts, tests/fixtures/reactivity.ts at c381056dc91fc7ad23a68ef33c710632f502f3ab"
+        "Changed: tests/core/interceptor.test.ts, tests/core/query-attempts.oracle.test.ts, tests/fixtures/query-attempts.ts at 002b677069cf77f3f1c787a9e0e50548f6d7af18"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "de97a3e8e5a31a4ab334083eb79a30cb6205327e12a0ac9d02ed19bc6362728b",
+      "fingerprint": "f12efef7566d8268dc04a23927bf4a60c53673d1fdac813973f0f5de4d2972be",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -1014,7 +1016,7 @@
         "tests/core/hydration-snapshot.test.ts": "6a9a53d772887f3b7dd93d44b461839c2df74e7ca0529fe2e0cd135ac13bf860",
         "tests/core/hydration-views.oracle.test.ts": "083e185b15c73af08b3b2cc9e5d3206c61930411d0a8b31d90acf1488eb6d30b",
         "tests/core/hydration.test.ts": "da028f407aaace28e2e1997229adfa60f29edb5621b866b9a91812060506bd3e",
-        "tests/core/interceptor.test.ts": "3b21afbc35c2301a93998cd96e4b23c263c2d0fc1b2c865bd9a12feef636c8c5",
+        "tests/core/interceptor.test.ts": "e82c7f74dd4df6d64b3356833316921da53b73ab0a758e43b720bc0e4bf046fa",
         "tests/core/layer-dispose-drain.test.ts": "0a4abd9ee5232bf6d0559dbe4f7cde3a6c62f51fdafb86fa986eb3b630caecb5",
         "tests/core/layer-dispose.oracle.test.ts": "b6cc215dc5890b6bda2c0bb0120c0d7af0336ccdb3175ff5de7ad8c8abf12bcd",
         "tests/core/layer-rebuild-conformance.test.ts": "9a530025bfa5cbbbb49fddaf3eeceec44fa63b3504f0bd1b965f7eee31256c7c",
@@ -1028,6 +1030,7 @@
         "tests/core/mutation-streams.oracle.test.ts": "37713ebc684d0828119a3f5ca049f09502e9b1d89659a0aad5f527704c850b01",
         "tests/core/mutation-targets.oracle.test.ts": "d07ca00aff76acc027d9ea27f69f109edd04d1f516de5f6e1715e527a97754f5",
         "tests/core/optimistic-writes-recipe.test.ts": "8067ad0da8fd5b88b0956064b7cf60958b638f77b46c299c37d1e4f1ce765e86",
+        "tests/core/query-attempts.oracle.test.ts": "b41388ab92d8c4c5401cd56ff6dc8a6c92ecf86535ff4dd6266bed21ed17908b",
         "tests/core/query-effects.test.ts": "3f1c3fbdc2c9d3af07de2d524c33eb9d0d40dc8b2fdf40ffe63b3757a72afd38",
         "tests/core/query-events.test.ts": "5e013c7bbecf411b310d3f8203fa6adb4b73a945cf302700134cdee4220efa86",
         "tests/core/query-filter.test.ts": "e3b794d607352c71b4e3c9c66f257595bd590a929588831cdf4611b0c02e1e18",
@@ -1094,6 +1097,7 @@
         "tests/fixtures/optimistic-users.ts": "7c4e3d914b598072aff88726140387b6327d2b58dfdfd1ebd28cf90551422e66",
         "tests/fixtures/oracle-checkpoints.ts": "84ee22fb416e96dfa2b00d047a0bde23302f75d2b2f1804c19739f88f957c85a",
         "tests/fixtures/profile-snapshot.ts": "87698ed85717c96abed3287706c51c4ed89cdb847a4f18d544f39a6ebfd54928",
+        "tests/fixtures/query-attempts.ts": "a4f106ccb73a3f759cac131dc6e444512ef149da22ca238d406be963978df067",
         "tests/fixtures/query-cache.ts": "260d59b82409bd03c501e03303cad9c1f1e9b2e0fd1b5f1e80581bf0c82fd734",
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
         "tests/fixtures/query-owner.ts": "4955739080d11e1bb7185cfa6c571d6aaf777ca55f02ec0237c59743b6ef5e8a",
@@ -1270,11 +1274,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "c381056dc91fc7ad23a68ef33c710632f502f3ab",
+      "head": "002b677069cf77f3f1c787a9e0e50548f6d7af18",
       "outcome": "no-change",
-      "reason": "The new mutation stream histories start a real observer or an imperative query and check the existing refetch and disposal rules of ADRs 0037 and 0069. The test fixtures share an event loop turn and scoped RPC counters. The library API and all usage instructions are unchanged.",
+      "reason": "The RPC attempt tests exercise the documented native key, skip, interception, retry and cancellation contract. The shared retry fixture only runs in tests. No library, API or guidance change.",
       "evidence": [
-        "Changed: tests/core/interceptor.test.ts, tests/core/mutation-invalidation.test.ts, tests/core/mutation-streams.oracle.test.ts, tests/core/reactivity-refetch.oracle.test.ts, tests/fixtures/async.ts, tests/fixtures/mutation-invalidation.ts, tests/fixtures/mutation-streams.ts, tests/fixtures/reactivity-passes.ts, tests/fixtures/reactivity-refetch.ts, tests/fixtures/reactivity.ts at c381056dc91fc7ad23a68ef33c710632f502f3ab"
+        "Changed: tests/core/interceptor.test.ts, tests/core/query-attempts.oracle.test.ts, tests/fixtures/query-attempts.ts at 002b677069cf77f3f1c787a9e0e50548f6d7af18"
       ]
     },
     "source:vite.config.ts": {
