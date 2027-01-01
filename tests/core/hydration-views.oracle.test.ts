@@ -98,6 +98,7 @@ const cases = globals.flatMap((global) =>
 
 oracleProperty({
   owns: [
+    "src/core/hydration.ts#compileHydrationCodec",
     "src/core/contract-hydration.ts#makeAllowedHeadersCodec",
     "src/core/contract-hydration.ts#makeMetadataCodec",
     "src/core/contract-hydration.ts#deriveHttpMetadataCodec",

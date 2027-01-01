@@ -89,10 +89,28 @@ const profiles = (entries: (typeof Transfer.Type)["entries"]) => {
   }));
 };
 
-const profileFields = ({ name, credits, avatar }: Profile) => ({
+export const profileFields = ({ name, credits, avatar }: Profile) => ({
   name,
   credits,
   avatar: [...avatar],
+});
+
+export const restoredProfile = (value: Profile) => {
+  if (!(value instanceof Profile) || !(value.avatar instanceof Uint8Array)) {
+    throw new TypeError("Expected a restored Profile with binary avatar");
+  }
+
+  return profileFields(value);
+};
+
+export const profileWire = ({
+  name,
+  credits,
+  avatar,
+}: ReturnType<typeof profileFields>) => ({
+  name,
+  credits: String(credits),
+  avatar: Buffer.from(avatar).toString("base64"),
 });
 
 export const expectedTransfer = ({ entries, fault }: typeof Transfer.Type) => {
@@ -110,11 +128,7 @@ export const expectedTransfer = ({ entries, fault }: typeof Transfer.Type) => {
 
   return {
     mutations: 0,
-    wire: ready.map(({ name, credits, avatar }) => ({
-      name,
-      credits: String(credits),
-      avatar: Buffer.from(avatar).toString("base64"),
-    })),
+    wire: ready.map(profileWire),
     outcome,
     cached: fault === "none" ? ready : [profileFields(profile(99))],
     size: fault === "none" ? ready.length : 1,
@@ -198,11 +212,7 @@ export const observeTransfer = Effect.fnUntraced(function* observeTransfer({
       return [];
     }
 
-    if (!(value instanceof Profile) || !(value.avatar instanceof Uint8Array)) {
-      throw new TypeError("Expected a restored Profile with binary avatar");
-    }
-
-    return [profileFields(value)];
+    return [restoredProfile(value)];
   });
 
   let outcome = "ok";

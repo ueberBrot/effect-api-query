@@ -8,6 +8,7 @@ import {
 } from "#effect-api-query/advanced";
 
 import { makeUnusedRpcClient } from "../fixtures/effect-rpc";
+import { registrationFailure } from "../fixtures/hydration";
 import {
   corruptObservation,
   effectChecks,
@@ -166,14 +167,7 @@ const inspectRegistration = (entries: Sources) =>
       };
     } catch (error) {
       if (error instanceof HydrationCodecError) {
-        return error.code === "UnencodableSchema"
-          ? {
-              outcome: error.code,
-              identifiesRegistry: /registr(?:y|ies|ation)/iu.test(
-                error.message
-              ),
-            }
-          : { outcome: error.code };
+        return registrationFailure(error);
       }
 
       throw error;
