@@ -35,6 +35,11 @@ import { acquireQueryOwner } from "#effect-api-query/advanced";
 
 import { captureFailure, dieDefect, gate } from "../fixtures/async";
 import { fetchLayer, serveRpc } from "../fixtures/in-process-server";
+import {
+  expectedReleases,
+  observeReleases,
+  RebuildCase,
+} from "../fixtures/layer-rebuild";
 import { AccountApi, Auth } from "../types/docs-account-contract.ts";
 
 const Missing = Schema.TaggedStruct("Missing", { id: Schema.Int });
@@ -336,6 +341,18 @@ describe("Layer-owned utility trees", () => {
       expect(defect).toHaveProperty("code", "UtilsDisposed");
     }
   });
+
+  it.effect.prop(
+    "waits for every overlapping build release before reporting the first failure",
+    RebuildCase.fields,
+    (scenario) =>
+      Effect.gen(function* overlappingReleases() {
+        expect(yield* observeReleases(scenario)).toStrictEqual(
+          expectedReleases(scenario)
+        );
+      }),
+    { arbitrary: { runs: 50 } }
+  );
 
   it("rebuilds the HTTP Layer after a failed build", async () => {
     await using server = makeServer();

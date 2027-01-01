@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "9afe419e3710877f5ba5e9fa3ba4516ffb24d7fff1e2b40895712f1663743b1f",
+      "fingerprint": "5f4869ccb5490582a1569bf7e42a2877b4ddae5bad5865058df21f8ecc64272c",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -299,7 +299,7 @@
         "src/core/branch-filter.ts": "79f5f84fadd0bed51117f1cb12bb50ac9b5b32e5e37bd5aa3ce9f2d07bf2e571",
         "src/core/cached-data-codec.ts": "760ad6c4222a4e5e555da0e4e19c3bfed1c745b37ed0ad7fa2efb8348266aeae",
         "src/core/canonical-key.ts": "c4ed73f0c513d76bd0bedda55ba17d38e4637948fceb731019cfb9742486e365",
-        "src/core/client-source.ts": "97d5218614b37ede6349b8fc21569f384a4fd25e540e19265ab44533553dc4af",
+        "src/core/client-source.ts": "a5d132237e5926e37b81ba7a4b3c09257082980f934d8c1e9344c4302ac1df9d",
         "src/core/configure-utils.ts": "949282eb94a1dc93cd56bb9e214b039b902c68cb644c4a7c2ae42fa6f4f1a805",
         "src/core/configure.ts": "c12c5dba7f1768fbf5890c55c4a528fa6628816a162387574463e46d0f1b70a6",
         "src/core/container-sharing.ts": "45ae657caf546a9e7187f94c679e86963de537ba9e1820fbd9d88906f380fe02",
@@ -377,9 +377,10 @@
         "tests/core/hydration.test.ts": "da028f407aaace28e2e1997229adfa60f29edb5621b866b9a91812060506bd3e",
         "tests/core/interceptor.test.ts": "3dca32a642be9447032326ac1e6483768275cde0daa71ffc327ec1ddff907717",
         "tests/core/layer-dispose-drain.test.ts": "fbe6ef25da964928756624b0355a270be3edcacee09938f1e3734fa06e6da408",
-        "tests/core/layer-dispose.oracle.test.ts": "b0330d9a790df1c1b18abbb89efce92b8006531321f12c75fc2b05180812bf94",
-        "tests/core/layer-rebuild-conformance.test.ts": "165bb0a64d56a42365677a73d30728e6fb510a93beddb238058b987603b1ce0a",
-        "tests/core/layer-setup.test.ts": "de5fcbf958ff5868d66bb7ce92945b0efeab26eb29a74e32e9a68ad5e7b30cc0",
+        "tests/core/layer-dispose.oracle.test.ts": "5a98e256fc309a3a651fb0baebe5ad26b7e7dd6f6d978c896ce56fce873877f0",
+        "tests/core/layer-rebuild-conformance.test.ts": "9a530025bfa5cbbbb49fddaf3eeceec44fa63b3504f0bd1b965f7eee31256c7c",
+        "tests/core/layer-rebuild.oracle.test.ts": "274a09cc5002acd318f690fc989c8fcee7791f930d0c06fad2e35bb66d39179c",
+        "tests/core/layer-setup.test.ts": "479af81885d28e74844d219abceccf83fc1554e3c58c173cc1715ecdec770702",
         "tests/core/lazy-leaves-and-unified-keys.test.ts": "3c8e2c8714b997530d0830dac0572234e5fe0d41e9113754aafc906b73588604",
         "tests/core/live-query-commands.test.ts": "3d597db41430a446ce997752a006b459452d8fa288497b1a94d05d320efb7807",
         "tests/core/metadata-sharing.oracle.test.ts": "ca1d0ff1a8e54a91ea50053b54f8dc08d087400b1372180bd7d60006e66d2700",
@@ -430,6 +431,7 @@
         "tests/fixtures/hydration.ts": "1dc7653f31bb421bbc5f32d7b087a9127d84e18ad795f2349a6f73a180626e68",
         "tests/fixtures/in-process-server.ts": "bc00d137a19f4385dd373220482252e36b3d3e96bb309d1a807bd9ae029d15b7",
         "tests/fixtures/labeled-account.ts": "d61acdb1ffd2b97def72bca39108456646c13cc12b846d0d555cc1a71a1990d0",
+        "tests/fixtures/layer-rebuild.ts": "7a1a348f4dd1c2325839d90db02642502112c84175e1766a20ae3ee4090ded46",
         "tests/fixtures/next-navigation.ts": "947229a42e4c08539822fc0f4347bdf47623851ae9045b762d5250e4e37d3e5e",
         "tests/fixtures/observe-history.ts": "804a6e5db0aa3c2916c2503dafe09850d0528af649401b5f689a2238d59df452",
         "tests/fixtures/observe-window.ts": "197f512bb2238404042b365f36d9f5a44a1ad3676a202e3e54741574be87a88d",
@@ -601,15 +603,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "1adfc52f162491f601573cb4b41f2d141e16615f",
+      "head": "385cd2e7c97500f97b598a9c1a165bdd2f94921f",
       "outcome": "no-change",
-      "reason": "The Layer guidance already promises one disposal outcome for every caller. The implementation now reserves that outcome before interrupting a query as required by ADRs 0060 and 0065. The planning record, domain map and skill tree still describe the supported lifetime. Seed 71 reproduced the defect before the fix. All 47 models, 64 conformance tests and 22 quality steps passed.",
+      "reason": "ADR 0060 and ADR 0065 already require disposal to release every Layer resource. Waiting for overlapping releases restores that guarantee. The lifetime, disposal guidance, domain map and skill tree need no revision. Verified the regression with seed 71, 47 Spock models, 64 conformance tests, 120 Oracle checks and all 22 quality steps.",
       "evidence": [
-        "Changed: src/core/client-source.ts, tests/core/layer-dispose-drain.test.ts, tests/core/layer-dispose.oracle.test.ts, tests/fixtures/async.ts, tests/fixtures/slow-cleanup.ts at 1adfc52f162491f601573cb4b41f2d141e16615f"
+        "Changed: src/core/client-source.ts, tests/core/layer-dispose.oracle.test.ts, tests/core/layer-rebuild-conformance.test.ts, tests/core/layer-rebuild.oracle.test.ts, tests/core/layer-setup.test.ts, tests/fixtures/layer-rebuild.ts at 385cd2e7c97500f97b598a9c1a165bdd2f94921f"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "53856df6008b19020db0078ab4f1b8dd7d0c6acb5c18546d05e594950560edc6",
+      "fingerprint": "da9a89c4497015a13266fa0e25a406c1266856e83e054825a0bbfa9d78208ae9",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -908,7 +910,7 @@
         "src/core/branch-filter.ts": "79f5f84fadd0bed51117f1cb12bb50ac9b5b32e5e37bd5aa3ce9f2d07bf2e571",
         "src/core/cached-data-codec.ts": "760ad6c4222a4e5e555da0e4e19c3bfed1c745b37ed0ad7fa2efb8348266aeae",
         "src/core/canonical-key.ts": "c4ed73f0c513d76bd0bedda55ba17d38e4637948fceb731019cfb9742486e365",
-        "src/core/client-source.ts": "97d5218614b37ede6349b8fc21569f384a4fd25e540e19265ab44533553dc4af",
+        "src/core/client-source.ts": "a5d132237e5926e37b81ba7a4b3c09257082980f934d8c1e9344c4302ac1df9d",
         "src/core/configure-utils.ts": "949282eb94a1dc93cd56bb9e214b039b902c68cb644c4a7c2ae42fa6f4f1a805",
         "src/core/configure.ts": "c12c5dba7f1768fbf5890c55c4a528fa6628816a162387574463e46d0f1b70a6",
         "src/core/container-sharing.ts": "45ae657caf546a9e7187f94c679e86963de537ba9e1820fbd9d88906f380fe02",
@@ -986,9 +988,10 @@
         "tests/core/hydration.test.ts": "da028f407aaace28e2e1997229adfa60f29edb5621b866b9a91812060506bd3e",
         "tests/core/interceptor.test.ts": "3dca32a642be9447032326ac1e6483768275cde0daa71ffc327ec1ddff907717",
         "tests/core/layer-dispose-drain.test.ts": "fbe6ef25da964928756624b0355a270be3edcacee09938f1e3734fa06e6da408",
-        "tests/core/layer-dispose.oracle.test.ts": "b0330d9a790df1c1b18abbb89efce92b8006531321f12c75fc2b05180812bf94",
-        "tests/core/layer-rebuild-conformance.test.ts": "165bb0a64d56a42365677a73d30728e6fb510a93beddb238058b987603b1ce0a",
-        "tests/core/layer-setup.test.ts": "de5fcbf958ff5868d66bb7ce92945b0efeab26eb29a74e32e9a68ad5e7b30cc0",
+        "tests/core/layer-dispose.oracle.test.ts": "5a98e256fc309a3a651fb0baebe5ad26b7e7dd6f6d978c896ce56fce873877f0",
+        "tests/core/layer-rebuild-conformance.test.ts": "9a530025bfa5cbbbb49fddaf3eeceec44fa63b3504f0bd1b965f7eee31256c7c",
+        "tests/core/layer-rebuild.oracle.test.ts": "274a09cc5002acd318f690fc989c8fcee7791f930d0c06fad2e35bb66d39179c",
+        "tests/core/layer-setup.test.ts": "479af81885d28e74844d219abceccf83fc1554e3c58c173cc1715ecdec770702",
         "tests/core/lazy-leaves-and-unified-keys.test.ts": "3c8e2c8714b997530d0830dac0572234e5fe0d41e9113754aafc906b73588604",
         "tests/core/live-query-commands.test.ts": "3d597db41430a446ce997752a006b459452d8fa288497b1a94d05d320efb7807",
         "tests/core/metadata-sharing.oracle.test.ts": "ca1d0ff1a8e54a91ea50053b54f8dc08d087400b1372180bd7d60006e66d2700",
@@ -1039,6 +1042,7 @@
         "tests/fixtures/hydration.ts": "1dc7653f31bb421bbc5f32d7b087a9127d84e18ad795f2349a6f73a180626e68",
         "tests/fixtures/in-process-server.ts": "bc00d137a19f4385dd373220482252e36b3d3e96bb309d1a807bd9ae029d15b7",
         "tests/fixtures/labeled-account.ts": "d61acdb1ffd2b97def72bca39108456646c13cc12b846d0d555cc1a71a1990d0",
+        "tests/fixtures/layer-rebuild.ts": "7a1a348f4dd1c2325839d90db02642502112c84175e1766a20ae3ee4090ded46",
         "tests/fixtures/next-navigation.ts": "947229a42e4c08539822fc0f4347bdf47623851ae9045b762d5250e4e37d3e5e",
         "tests/fixtures/observe-history.ts": "804a6e5db0aa3c2916c2503dafe09850d0528af649401b5f689a2238d59df452",
         "tests/fixtures/observe-window.ts": "197f512bb2238404042b365f36d9f5a44a1ad3676a202e3e54741574be87a88d",
@@ -1210,11 +1214,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "1adfc52f162491f601573cb4b41f2d141e16615f",
+      "head": "385cd2e7c97500f97b598a9c1a165bdd2f94921f",
       "outcome": "no-change",
-      "reason": "The Layer guidance already promises one disposal outcome for every caller. The implementation now reserves that outcome before interrupting a query as required by ADRs 0060 and 0065. The planning record, domain map and skill tree still describe the supported lifetime. Seed 71 reproduced the defect before the fix. All 47 models, 64 conformance tests and 22 quality steps passed.",
+      "reason": "ADR 0060 and ADR 0065 already require disposal to release every Layer resource. Waiting for overlapping releases restores that guarantee. The lifetime, disposal guidance, domain map and skill tree need no revision. Verified the regression with seed 71, 47 Spock models, 64 conformance tests, 120 Oracle checks and all 22 quality steps.",
       "evidence": [
-        "Changed: src/core/client-source.ts, tests/core/layer-dispose-drain.test.ts, tests/core/layer-dispose.oracle.test.ts, tests/fixtures/async.ts, tests/fixtures/slow-cleanup.ts at 1adfc52f162491f601573cb4b41f2d141e16615f"
+        "Changed: src/core/client-source.ts, tests/core/layer-dispose.oracle.test.ts, tests/core/layer-rebuild-conformance.test.ts, tests/core/layer-rebuild.oracle.test.ts, tests/core/layer-setup.test.ts, tests/fixtures/layer-rebuild.ts at 385cd2e7c97500f97b598a9c1a165bdd2f94921f"
       ]
     },
     "source:vite.config.ts": {
