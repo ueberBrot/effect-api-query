@@ -5,6 +5,8 @@ import { configureUtils } from "#effect-api-query";
 
 import { captureFailure, captureUnhandledRejection } from "../fixtures/async";
 import { makeMutationApp, rename } from "../fixtures/mutation-invalidation";
+import { expectedStream, observeStream } from "../fixtures/mutation-streams";
+import type { StreamHistory } from "../fixtures/mutation-streams";
 import {
   expectedTargets,
   observeTargets,
@@ -116,28 +118,17 @@ describe("invalidates", () => {
     })
   );
 
-  it.effect("finishes while an invalidated live query keeps streaming", () =>
+  it.effect("finishes while an observed live query reconnects", () =>
     Effect.gen(function* finishWithLiveQuery() {
-      const { queryClient, rpc, observeRename } = yield* makeMutationApp();
+      const history: StreamHistory = {
+        view: "live",
+        subscription: "observer",
+        selection: "branch",
+      };
 
-      const configured = configureUtils(rpc.users.rename, {
-        mutation: { invalidates: [rpc.users] },
-      });
-
-      const live = rpc.users.watch.liveOptions();
-      const watching = captureFailure(queryClient.query(live));
-
-      const mutation = observeRename(configured);
-
-      const result = yield* Effect.promise(
-        async () => await mutation.mutate(rename)
+      expect(yield* observeStream(history)).toStrictEqual(
+        expectedStream(history)
       );
-
-      expect(result.name).toBe("Lovelace");
-      yield* Effect.promise(async () => {
-        await queryClient.cancelQueries(live);
-        await watching;
-      });
     })
   );
 

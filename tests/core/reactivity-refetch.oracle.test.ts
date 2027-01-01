@@ -3,6 +3,7 @@ import { noop, onlineManager, QueryObserver } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as Record from "effect/Record";
 
+import { nextTurn } from "../fixtures/async";
 import {
   corruptObservation,
   effectChecks,
@@ -11,7 +12,6 @@ import { startSharedFetch, observeIdleEntry } from "../fixtures/query-cache";
 import {
   holdRefetch,
   makeReactivityTest,
-  nextTurn,
   startFlush,
 } from "../fixtures/reactivity";
 import {
