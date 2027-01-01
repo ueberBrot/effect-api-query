@@ -10,6 +10,18 @@ import * as Exit from "effect/Exit";
 
 import { captureFailure } from "./async";
 
+export const prefixedHash = (prefix: string) => (key: QueryKey) =>
+  `${prefix}:${JSON.stringify(key)}`;
+
+export const useQueryHash = (client: QueryClient, prefix: string) => {
+  const defaults = client.getDefaultOptions();
+
+  client.setDefaultOptions({
+    ...defaults,
+    queries: { ...defaults.queries, queryKeyHashFn: prefixedHash(prefix) },
+  });
+};
+
 export const makeCollidingQueryClient = () =>
   new QueryClient({
     defaultOptions: {

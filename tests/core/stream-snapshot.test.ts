@@ -29,7 +29,7 @@ import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 import { captureFailure, gate } from "../fixtures/async.ts";
 import { group, makeWatchUtils, watchGroup } from "../fixtures/effect-rpc.ts";
 import { fakeFlatClient } from "../fixtures/fake-clients.ts";
-import { makeQueryClient } from "../fixtures/query-cache.ts";
+import { prefixedHash, makeQueryClient } from "../fixtures/query-cache.ts";
 import { releaseDefects } from "../fixtures/stream-finalizers";
 
 const makePreviouslyHashedClient = () =>
@@ -37,7 +37,7 @@ const makePreviouslyHashedClient = () =>
     defaultOptions: {
       queries: {
         retry: false,
-        queryKeyHashFn: (key) => `old:${JSON.stringify(key)}`,
+        queryKeyHashFn: prefixedHash("old"),
       },
     },
   });
@@ -45,7 +45,7 @@ const makePreviouslyHashedClient = () =>
 const changeHashing = (queryClient: QueryClient, prefix: QueryKey) => {
   queryClient.setQueryDefaults(prefix, {
     retry: false,
-    queryKeyHashFn: (key) => `new:${JSON.stringify(key)}`,
+    queryKeyHashFn: prefixedHash("new"),
   });
 };
 
