@@ -28,6 +28,7 @@ import {
 import type { JsonValue } from "#effect-api-query";
 
 import { makeUnusedHttpClient } from "../fixtures/http-client";
+import { upload } from "../fixtures/multipart-upload";
 
 const expectMissingEncoder = (contract: HttpApi.Constraint) => {
   expect(() =>
@@ -697,11 +698,7 @@ describe("HTTP semantic keys", () => {
           payload: [Schema.String, Schema.Finite],
         }),
         HttpApiEndpoint.get("ping", "/ping"),
-        HttpApiEndpoint.post("upload", "/upload", {
-          payload: Schema.Struct({ file: Schema.String }).pipe(
-            HttpApiSchema.asMultipart()
-          ),
-        })
+        upload
       )
     );
 
