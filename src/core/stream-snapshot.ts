@@ -10,6 +10,7 @@ import type {
 } from "@tanstack/query-core";
 import * as Function from "effect/Function";
 import * as Predicate from "effect/Predicate";
+import * as Result from "effect/Result";
 
 import { isQueryCancellation } from "./linked-abort";
 import { maxTimerDelayMs } from "./timer";
@@ -90,16 +91,20 @@ export const fetchStreamSnapshot = async <
 
   const existing = cache.get(queryHash);
 
-  let selected: { readonly from: TQueryFnData; readonly to: TData } | undefined;
+  let selected:
+    | {
+        readonly from: TQueryFnData;
+        readonly result: Result.Result<TData, unknown>;
+      }
+    | undefined;
 
-  /** The fetch and the read of its publication both apply `select`, to the same data. */
   const selectOnce = select && {
     select: (data: TQueryFnData): TData => {
-      if (selected?.from !== data) {
-        selected = { from: data, to: select(data) };
+      if (selected === undefined || !Object.is(selected.from, data)) {
+        selected = { from: data, result: Result.try(() => select(data)) };
       }
 
-      return selected.to;
+      return Result.getOrThrow(selected.result);
     },
   };
 
