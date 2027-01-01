@@ -3,13 +3,10 @@ import * as Function from "effect/Function";
 import * as Iterable from "effect/Iterable";
 import * as Schema from "effect/Schema";
 
-import {
-  queryEffects,
-  QueryClientService,
-  QueryClientOperationError,
-} from "#effect-api-query/advanced";
+import { queryEffects, QueryClientService } from "#effect-api-query/advanced";
 
 import { makeHydrationClients } from "./hydration";
+import { operationOutcome } from "./query-operation";
 
 export const CacheAction = Schema.Literals([
   "native",
@@ -196,16 +193,7 @@ const applyChange = Effect.fnUntraced(function* applyChange(
           ? Effect.asVoid(queryEffects.setData<number>(queryKey, fail, stamp))
           : queryEffects.invalidate({ predicate: fail });
 
-      const result = yield* Effect.result(operation);
-
-      if (result._tag === "Success") {
-        return result.success;
-      }
-
-      return result.failure instanceof QueryClientOperationError &&
-        result.failure.cause === failed
-        ? "rejected"
-        : "unexpected";
+      return yield* operationOutcome(operation, failed);
     }
 
     case "stale": {
