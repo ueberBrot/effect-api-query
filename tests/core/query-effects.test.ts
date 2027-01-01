@@ -1,9 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import {
-  CancelledError,
-  QueryClient,
-  QueryObserver,
-} from "@tanstack/query-core";
+import { CancelledError, QueryObserver } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -32,12 +28,27 @@ import {
   watchGroup,
 } from "../fixtures/effect-rpc";
 import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache";
+import {
+  CacheHistory,
+  expectedCache,
+  observeCache,
+} from "../fixtures/query-effects-cache";
+
+it.effect.prop(
+  "keeps native and Effect cache reads aligned after each write, failed update and filter",
+  { steps: CacheHistory },
+  ({ steps }) =>
+    Effect.gen(function* checkCache() {
+      expect(yield* observeCache(steps)).toStrictEqual(expectedCache(steps));
+    }),
+  { arbitrary: { runs: 50 } }
+);
 
 it.effect(
   "shares queried data with direct QueryClient consumers and typed updates",
   () =>
     Effect.gen(function* sharesQueriedData() {
-      const client = new QueryClient();
+      const client = yield* makeQueryClient();
 
       const options = {
         queryKey: ["bridge"],
@@ -60,7 +71,6 @@ it.effect(
       yield* program.pipe(Effect.provideService(QueryClientService, client));
       expect(client.getQueryData(options.queryKey)).toBe(43);
       expect(client.getQueryState(options.queryKey)?.isInvalidated).toBe(true);
-      client.clear();
     })
 );
 
@@ -68,7 +78,7 @@ it.effect(
   "interrupts one waiter without cancelling shared fetching or an observer",
   () =>
     Effect.gen(function* interruptsOneWaiter() {
-      const client = new QueryClient();
+      const client = yield* makeQueryClient();
       const started = yield* Deferred.make<boolean>();
       const release = yield* Deferred.make<number>();
       const group = RpcGroup.make(Rpc.make("read", { success: Schema.Int }));
@@ -120,7 +130,6 @@ it.effect(
       expect(client.getQueryData(options.queryKey)).toBe(17);
       expect(executions).toBe(1);
       unsubscribe();
-      client.clear();
     })
 );
 
@@ -138,7 +147,7 @@ it.effect(
 
       const run = Effect.runPromiseExitWith(yield* Effect.context());
       let observedCause: unknown;
-      const client = new QueryClient();
+      const client = yield* makeQueryClient();
 
       const utils = createRpcQueryUtils(group, {
         client: ready,
@@ -190,8 +199,6 @@ it.effect(
 
       expect(runnerFailure).toBeInstanceOf(QueryClientOperationError);
       expect(runnerFailure.cause).toBe(rejection);
-
-      client.clear();
     })
 );
 
@@ -199,7 +206,7 @@ it.effect(
   "supports Effect.catchTag, direct yielding, Error prototype, and exact cause preservation for QueryClientOperationError",
   () =>
     Effect.gen(function* taggedErrorBehavior() {
-      const client = new QueryClient();
+      const client = yield* makeQueryClient();
       const rejection = new Error("native query rejection");
 
       const caught = yield* queryEffects
@@ -253,8 +260,6 @@ it.effect(
         message: "QueryClient operation failed",
         cause: falsyCause,
       });
-
-      client.clear();
     })
 );
 
@@ -280,7 +285,7 @@ it.effect(
         "users.read": ({ id }) => Effect.succeed({ id, name: "Ada" }),
       });
 
-      const client = new QueryClient();
+      const client = yield* makeQueryClient();
       const application = directoryEffects(ready, client);
       expect(yield* application.renameFromEvent(1, "Grace")).toStrictEqual({
         id: 1,
@@ -302,7 +307,6 @@ it.effect(
       reactivity.invalidateUnsafe(["users:1"]);
       yield* bridge.flush;
       expect(client.getQueryState(key)?.isInvalidated).toBe(true);
-      client.clear();
     })
 );
 
@@ -337,7 +341,7 @@ it.effect("keeps a renamed user when an older refetch is still in flight", () =>
 
 it.effect("does not mutate caller-supplied query options in place", () =>
   Effect.gen(function* preservesCallerOptions() {
-    const client = new QueryClient();
+    const client = yield* makeQueryClient();
 
     const rawWithDefaults = {
       queryKey: ["immutable-defaulted"] as const,
@@ -355,13 +359,12 @@ it.effect("does not mutate caller-supplied query options in place", () =>
       .pipe(Effect.provideService(QueryClientService, client));
 
     expect(defaultedResult).toBe(22);
-    client.clear();
   })
 );
 
 it.effect("selects fresh and static results while caching decoded data", () =>
   Effect.gen(function* cacheReuseSemantics() {
-    const client = new QueryClient();
+    const client = yield* makeQueryClient();
     const queryKey = ["cache-reuse"] as const;
     let executions = 0;
 
@@ -388,13 +391,12 @@ it.effect("selects fresh and static results while caching decoded data", () =>
       );
     }).pipe(Effect.provideService(QueryClientService, client));
     expect(client.getQueryData(queryKey)).toBe(2);
-    client.clear();
   })
 );
 
 it.effect("selects multiple pages from frozen infinite options", () =>
   Effect.gen(function* frozenInfinite() {
-    const client = new QueryClient();
+    const client = yield* makeQueryClient();
     const queryKey = ["frozen-infinite"] as const;
 
     const options = Object.freeze({
@@ -416,7 +418,6 @@ it.effect("selects multiple pages from frozen infinite options", () =>
       pages: ["a", "ab"],
       pageParams: ["a", "ab"],
     });
-    client.clear();
   })
 );
 
@@ -424,7 +425,7 @@ it.effect(
   "warms caches from frozen options and swallows prefetch failures",
   () =>
     Effect.gen(function* warmsCaches() {
-      const client = new QueryClient();
+      const client = yield* makeQueryClient();
       const failure = new Error("unavailable");
 
       const failing = {
@@ -466,7 +467,6 @@ it.effect(
       });
       expect(client.getQueryState(failing.queryKey)?.error).toBe(failure);
       expect(client.getQueryState(["failing-infinite"])?.error).toBe(failure);
-      client.clear();
     })
 );
 
@@ -525,7 +525,7 @@ for (const operation of ["invalidate", "refetch", "reset"] as const) {
     `interrupts the ${operation} waiter while active refetch completes`,
     () =>
       Effect.gen(function* interruptRefetchWaiter() {
-        const client = new QueryClient();
+        const client = yield* makeQueryClient();
         const queryKey = [operation] as const;
         const started = yield* Deferred.make<boolean>();
         const release = yield* Deferred.make<number>();
@@ -565,7 +565,6 @@ for (const operation of ["invalidate", "refetch", "reset"] as const) {
           }).pipe(Effect.provideService(QueryClientService, client));
         } finally {
           stop();
-          client.clear();
         }
       })
   );

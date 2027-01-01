@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "ffb1d5b9c3b6933d8730a19c91c17761349f3a39009d3901309aa97bdf7b3da9",
+      "fingerprint": "d190deef7302c89a3b4fc86d7c9f3b46fd1e20a14b452384c9e8ac8ee0291211",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -390,7 +390,8 @@
         "tests/core/mutation-targets.oracle.test.ts": "d07ca00aff76acc027d9ea27f69f109edd04d1f516de5f6e1715e527a97754f5",
         "tests/core/optimistic-writes-recipe.test.ts": "8067ad0da8fd5b88b0956064b7cf60958b638f77b46c299c37d1e4f1ce765e86",
         "tests/core/query-attempts.oracle.test.ts": "b41388ab92d8c4c5401cd56ff6dc8a6c92ecf86535ff4dd6266bed21ed17908b",
-        "tests/core/query-effects.test.ts": "3f1c3fbdc2c9d3af07de2d524c33eb9d0d40dc8b2fdf40ffe63b3757a72afd38",
+        "tests/core/query-effects-cache.oracle.test.ts": "fcbf20bbe2dc0dcd256bbd32ddf7d5283656f0517adb81997ce586e693335787",
+        "tests/core/query-effects.test.ts": "ab960edb93c1cbd55546d159a87d4746b364bd53dae726bb8ebd06a430a8d73d",
         "tests/core/query-events.test.ts": "5e013c7bbecf411b310d3f8203fa6adb4b73a945cf302700134cdee4220efa86",
         "tests/core/query-filter.test.ts": "e3b794d607352c71b4e3c9c66f257595bd590a929588831cdf4611b0c02e1e18",
         "tests/core/query-owner-conformance.test.ts": "8dc1223f91ffaa3d9103838b5e4fb5f447235d5a707a96b008bc0659846b2b48",
@@ -459,6 +460,7 @@
         "tests/fixtures/profile-snapshot.ts": "87698ed85717c96abed3287706c51c4ed89cdb847a4f18d544f39a6ebfd54928",
         "tests/fixtures/query-attempts.ts": "a4f106ccb73a3f759cac131dc6e444512ef149da22ca238d406be963978df067",
         "tests/fixtures/query-cache.ts": "260d59b82409bd03c501e03303cad9c1f1e9b2e0fd1b5f1e80581bf0c82fd734",
+        "tests/fixtures/query-effects-cache.ts": "863a09a861786100256475e97b14004c9e655c6a69f197175dc7a47c8a7d1847",
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
         "tests/fixtures/query-owner.ts": "4955739080d11e1bb7185cfa6c571d6aaf777ca55f02ec0237c59743b6ef5e8a",
         "tests/fixtures/reactivity-failures.ts": "cad1da6788d9eea42c0ffced4a0281acf12a85da8bde779c7b170b3561678f05",
@@ -635,15 +637,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "d1b68f6804fdb97c168720c4dfe73d82b527bf6e",
+      "head": "ca20dba4c07de1c9b80f4408ba4d843f2c417954",
       "outcome": "no-change",
-      "reason": "The metadata API and the planning map already describe frozen metadata with data, status and raw headers. This fix restores the same contract for inherited and hidden fields from interceptors and sharing callbacks. Scoped metadata, structural sharing, hydration and conformance tests pass. No new option or consumer action is required.",
+      "reason": "Only cache-operation tests change. The new histories cover native and Effect reads and writes, inactive filters, failures and selection of the supplied client under ADR 0052. The shared fixture and the seeded property keep the same API and usage guidance.",
       "evidence": [
-        "Changed: src/core/metadata-query.ts, tests/fixtures/metadata.ts, tests/http/metadata-options.test.ts, tests/http/metadata.oracle.test.ts at d1b68f6804fdb97c168720c4dfe73d82b527bf6e"
+        "Changed: tests/core/query-effects-cache.oracle.test.ts, tests/core/query-effects.test.ts, tests/fixtures/query-effects-cache.ts at ca20dba4c07de1c9b80f4408ba4d843f2c417954"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "5a83cad0151308725f065c0d961d43ed677128c49758f450cf0cb9e38a55bda7",
+      "fingerprint": "8c85b4eeb2e4de7f497ee2036f7421069eece8ea4d8490e0e4c022769f23d7a7",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -1033,7 +1035,8 @@
         "tests/core/mutation-targets.oracle.test.ts": "d07ca00aff76acc027d9ea27f69f109edd04d1f516de5f6e1715e527a97754f5",
         "tests/core/optimistic-writes-recipe.test.ts": "8067ad0da8fd5b88b0956064b7cf60958b638f77b46c299c37d1e4f1ce765e86",
         "tests/core/query-attempts.oracle.test.ts": "b41388ab92d8c4c5401cd56ff6dc8a6c92ecf86535ff4dd6266bed21ed17908b",
-        "tests/core/query-effects.test.ts": "3f1c3fbdc2c9d3af07de2d524c33eb9d0d40dc8b2fdf40ffe63b3757a72afd38",
+        "tests/core/query-effects-cache.oracle.test.ts": "fcbf20bbe2dc0dcd256bbd32ddf7d5283656f0517adb81997ce586e693335787",
+        "tests/core/query-effects.test.ts": "ab960edb93c1cbd55546d159a87d4746b364bd53dae726bb8ebd06a430a8d73d",
         "tests/core/query-events.test.ts": "5e013c7bbecf411b310d3f8203fa6adb4b73a945cf302700134cdee4220efa86",
         "tests/core/query-filter.test.ts": "e3b794d607352c71b4e3c9c66f257595bd590a929588831cdf4611b0c02e1e18",
         "tests/core/query-owner-conformance.test.ts": "8dc1223f91ffaa3d9103838b5e4fb5f447235d5a707a96b008bc0659846b2b48",
@@ -1102,6 +1105,7 @@
         "tests/fixtures/profile-snapshot.ts": "87698ed85717c96abed3287706c51c4ed89cdb847a4f18d544f39a6ebfd54928",
         "tests/fixtures/query-attempts.ts": "a4f106ccb73a3f759cac131dc6e444512ef149da22ca238d406be963978df067",
         "tests/fixtures/query-cache.ts": "260d59b82409bd03c501e03303cad9c1f1e9b2e0fd1b5f1e80581bf0c82fd734",
+        "tests/fixtures/query-effects-cache.ts": "863a09a861786100256475e97b14004c9e655c6a69f197175dc7a47c8a7d1847",
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
         "tests/fixtures/query-owner.ts": "4955739080d11e1bb7185cfa6c571d6aaf777ca55f02ec0237c59743b6ef5e8a",
         "tests/fixtures/reactivity-failures.ts": "cad1da6788d9eea42c0ffced4a0281acf12a85da8bde779c7b170b3561678f05",
@@ -1278,11 +1282,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "d1b68f6804fdb97c168720c4dfe73d82b527bf6e",
+      "head": "ca20dba4c07de1c9b80f4408ba4d843f2c417954",
       "outcome": "no-change",
-      "reason": "The metadata API and the planning map already describe frozen metadata with data, status and raw headers. This fix restores the same contract for inherited and hidden fields from interceptors and sharing callbacks. Scoped metadata, structural sharing, hydration and conformance tests pass. No new option or consumer action is required.",
+      "reason": "Only cache-operation tests change. The new histories cover native and Effect reads and writes, inactive filters, failures and selection of the supplied client under ADR 0052. The shared fixture and the seeded property keep the same API and usage guidance.",
       "evidence": [
-        "Changed: src/core/metadata-query.ts, tests/fixtures/metadata.ts, tests/http/metadata-options.test.ts, tests/http/metadata.oracle.test.ts at d1b68f6804fdb97c168720c4dfe73d82b527bf6e"
+        "Changed: tests/core/query-effects-cache.oracle.test.ts, tests/core/query-effects.test.ts, tests/fixtures/query-effects-cache.ts at ca20dba4c07de1c9b80f4408ba4d843f2c417954"
       ]
     },
     "source:vite.config.ts": {
