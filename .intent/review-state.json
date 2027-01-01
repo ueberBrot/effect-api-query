@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "d6f6d09e2ae6afc0aa7ba1b66dc48107dbc54a7150ca32471f908324e9959e0a",
+      "fingerprint": "8d4b650498fd5eff1468f152c3304d3098e6c3c1205cc73798353bf8d002a87e",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -295,7 +295,7 @@
         "skills/effect-api-query/references/query-patterns.md": "77a69816d4a2a1cc8d1b5169f3bf0629001954af653ecced3bdfa9190a17cc3f",
         "skills/effect-api-query/references/rpc.md": "6bda66d90f36d09314da2e8a7577806156604002e7dd253ec38c742830398280",
         "src/advanced.ts": "8519b03dbfce386e6a595420a483971f6ab844db5f7d6dfdbd9b9d4d95c9393a",
-        "src/core/attempt.ts": "a4cd6edd27f192644d26b7325b68b7b3a538d8dee13d2dc2b38f1668f2e1a3a8",
+        "src/core/attempt.ts": "1398db7403a1969dd0c9ad8fadc4bf7e3b07e8d8de74c7bff5456f3bdcc0a151",
         "src/core/branch-filter.ts": "79f5f84fadd0bed51117f1cb12bb50ac9b5b32e5e37bd5aa3ce9f2d07bf2e571",
         "src/core/cached-data-codec.ts": "760ad6c4222a4e5e555da0e4e19c3bfed1c745b37ed0ad7fa2efb8348266aeae",
         "src/core/canonical-key.ts": "c4ed73f0c513d76bd0bedda55ba17d38e4637948fceb731019cfb9742486e365",
@@ -306,7 +306,8 @@
         "src/core/contract-hydration-types.ts": "17e647e45f4a24a9e75971a4d11b1d884945cab5c2c9f4df6618a50e79e6f05f",
         "src/core/contract-hydration.ts": "2b8cab61bd09fb66cc58c9736c1374349775a916fee7ba1289d9c7ed4a936215",
         "src/core/declared-error.ts": "d0d6c93e830f8bb3ba3752d26ff9d321c1193d90b43480e75b527876dcd91445",
-        "src/core/decoded-sharing.ts": "71e5e6dc965f08450f6f2753d7d27b3e64825068cd3f55309eed6a09c7a9f3d6",
+        "src/core/decoded-sharing.ts": "840e8a3f3c7f9c0e73cecb2db278eb30f5f1881b0a5c74b8583a9fa021ffd9ea",
+        "src/core/fetched-policy.ts": "89a3d0439d2c0ea1dcf179c7746e01c91e55fafafffd5a0043d446e48186a067",
         "src/core/hydration-snapshot.ts": "f77f70d094256a0a20b5f000714e729b2869c296b3a006a3daaef2c33c61e711",
         "src/core/hydration.ts": "5d9b72559e7fee43ef8fb3e78b93d5936f553f7ad88fba194dc0137912e938e6",
         "src/core/inference.ts": "867b6ca2213717943babb71475ed76924c61652d24ace0167d7ac8f4199ba5f3",
@@ -315,7 +316,7 @@
         "src/core/leaf-recipe.ts": "62170ab0aec1f5141639014b13b893070f94703ce378c1378f6897cfab124f4a",
         "src/core/leaf-types.ts": "c08a5728a0866fe29738f2f2d09b96ada49393c437090a13984b926012003721",
         "src/core/linked-abort.ts": "49433d537c02bd504a6d77751f209e32924f783c7eb14513bab5c5690477f04b",
-        "src/core/metadata-query.ts": "a027686ab5696e5ed5af2306a2a491dd7f5e659365894d7a6a84bfbe22bbcb39",
+        "src/core/metadata-query.ts": "7c7084ea054392148ea8dc90e60baea7115daba49c5b27905e7d4813dae54e66",
         "src/core/mutation-invalidation.ts": "b6a37c5dbc90bcacd4c26c14e8d2d16ff422ce28f39e60fc843674f960885ed5",
         "src/core/operation.ts": "530dffafde4103116db00fbc811938a7b4aaf97cdacd0f4b49301215d55edcf3",
         "src/core/policy.ts": "e212dff1eea54b6a9717c6752d231a227da4dfe03c49884d0ab8edd83817bd4a",
@@ -334,7 +335,7 @@
         "src/core/stream-publication.ts": "477cf7ff14ac6da402c59d76e1edaa53e5e6839675c5e93018e48d90d5f637fd",
         "src/core/stream-recovery.ts": "c422a10de6d9cffdeb6d75bb39f1d820683c5f0eef89194272631ce2cff1b93b",
         "src/core/stream-snapshot.ts": "a365bc2190a7a809c41d8cc8d3d1ba6f3001c9c52ca6b039b664c2233092194c",
-        "src/core/streamed-query.ts": "89aa7b4cc32fd8ba9fa2768e644b38016c3e7e49ab0b2db28cccf4dc32f9d40d",
+        "src/core/streamed-query.ts": "f2421b9e77b9d5b2a567a152f697d582b4e707d33209f31d8f4604010242e86c",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "4d821a27c4d1758738ff0c886cc114391ec09c5c8dada0f047a73dba6c085e55",
         "src/core/utility-node.ts": "54dbf9050fc125aab59a1b44cea9d910edcd7c8d2d1c32fa5abdaa1a50b9b9fb",
@@ -383,7 +384,7 @@
         "tests/core/layer-setup.test.ts": "479af81885d28e74844d219abceccf83fc1554e3c58c173cc1715ecdec770702",
         "tests/core/lazy-leaves-and-unified-keys.test.ts": "3c8e2c8714b997530d0830dac0572234e5fe0d41e9113754aafc906b73588604",
         "tests/core/live-query-commands.test.ts": "3d597db41430a446ce997752a006b459452d8fa288497b1a94d05d320efb7807",
-        "tests/core/metadata-sharing.oracle.test.ts": "ca1d0ff1a8e54a91ea50053b54f8dc08d087400b1372180bd7d60006e66d2700",
+        "tests/core/metadata-sharing.oracle.test.ts": "6ec27be05aeb57aacc38d57483673c1bd2288895d1a15e302107962fe9090462",
         "tests/core/mutation-execution.oracle.test.ts": "46c048600594de7e42c86854640702e39c9f020171f7941ba03f0999fa887243",
         "tests/core/mutation-invalidation.test.ts": "92c1fbe49e15794a9b4b808f35ec5edf824173f78996cd2e2b2b1ddb1e9e85c3",
         "tests/core/mutation-streams.oracle.test.ts": "37713ebc684d0828119a3f5ca049f09502e9b1d89659a0aad5f527704c850b01",
@@ -408,7 +409,8 @@
         "tests/core/reactivity-routing.oracle.test.ts": "13c05e165b4f44bf213351880ca28cc98dce54af0394344d5eb3426417ec87c4",
         "tests/core/resume-history.test.ts": "798d41fbb50f3ce396ff3b83ea1398f0b516e9ac1ee688c1cc5ca6eabe9def23",
         "tests/core/retry-transient-failures.test.ts": "0f96a75846b63eb00e3c482e0e13caeb3d0ec47efe9c031ed79a815737c0dd18",
-        "tests/core/sharing-policy.oracle.test.ts": "20b6b342199e49b37cbd765a1ee8300d9d10d3e55d5faf6fb7dc0de54c04a6fd",
+        "tests/core/sharing-lifetime.oracle.test.ts": "9b26afd6f3f83e3eec10f551bc7c496ede5bf1d911a623eb107c8c88eedfa03e",
+        "tests/core/sharing-policy.oracle.test.ts": "885d73a4572e98e72ce96998e5cebd9a3723c6824b3a30d3b5b8dcfaac03c7e0",
         "tests/core/spec-conformance.test.ts": "112bd73fb1a25fa03cdd34f8e9af48cd8b31829583e3ae6faddaccb977d98c1c",
         "tests/core/stream-entry.oracle.test.ts": "398fd32f011a560b65b05bdbd975be5ac56e54b7a1574b8511c46b0f31177f48",
         "tests/core/stream-history.test.ts": "a71bda1f8cb97a3e76ce2659a759036f5df3fd69840d8ba27f72c1f9952bee3c",
@@ -639,15 +641,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "37ad3b7a319fb6b69de10051fac84aa1ee64cd11",
+      "head": "3ac05e084aee7228b9d2882beb5da2f2b39fca8d",
       "outcome": "no-change",
-      "reason": "Tests exercise the documented queryEffects freshness, selection, pagination, errors and prefetch behavior under ADR 0052. The helper checks the exact native failure. No library or guidance change.",
+      "reason": "ADR 0067 already limits client sharing defaults to fetched objects. The new internal module follows active fetch promises and weakly references native queries. It fixes cancelled requests and abandoned pages without a new public workflow. Regression histories, a retention probe and the conformance suite confirm the existing guidance.",
       "evidence": [
-        "Changed: tests/core/query-effects-fetch.oracle.test.ts, tests/fixtures/query-effects-cache.ts, tests/fixtures/query-operation.ts at 37ad3b7a319fb6b69de10051fac84aa1ee64cd11"
+        "Changed: src/core/attempt.ts, src/core/decoded-sharing.ts, src/core/fetched-policy.ts, src/core/metadata-query.ts, src/core/streamed-query.ts, tests/core/metadata-sharing.oracle.test.ts, tests/core/sharing-lifetime.oracle.test.ts, tests/core/sharing-policy.oracle.test.ts at 3ac05e084aee7228b9d2882beb5da2f2b39fca8d"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "a15eef3263d9131a5dc7d66f1865af384c3863d34af791cb8851c806f1fe1f1c",
+      "fingerprint": "877e6106c49f0d4463e6856229186334a4a8b26f9eae614e2a31229593e3065b",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -942,7 +944,7 @@
         "skills/effect-api-query/references/query-patterns.md": "77a69816d4a2a1cc8d1b5169f3bf0629001954af653ecced3bdfa9190a17cc3f",
         "skills/effect-api-query/references/rpc.md": "6bda66d90f36d09314da2e8a7577806156604002e7dd253ec38c742830398280",
         "src/advanced.ts": "8519b03dbfce386e6a595420a483971f6ab844db5f7d6dfdbd9b9d4d95c9393a",
-        "src/core/attempt.ts": "a4cd6edd27f192644d26b7325b68b7b3a538d8dee13d2dc2b38f1668f2e1a3a8",
+        "src/core/attempt.ts": "1398db7403a1969dd0c9ad8fadc4bf7e3b07e8d8de74c7bff5456f3bdcc0a151",
         "src/core/branch-filter.ts": "79f5f84fadd0bed51117f1cb12bb50ac9b5b32e5e37bd5aa3ce9f2d07bf2e571",
         "src/core/cached-data-codec.ts": "760ad6c4222a4e5e555da0e4e19c3bfed1c745b37ed0ad7fa2efb8348266aeae",
         "src/core/canonical-key.ts": "c4ed73f0c513d76bd0bedda55ba17d38e4637948fceb731019cfb9742486e365",
@@ -953,7 +955,8 @@
         "src/core/contract-hydration-types.ts": "17e647e45f4a24a9e75971a4d11b1d884945cab5c2c9f4df6618a50e79e6f05f",
         "src/core/contract-hydration.ts": "2b8cab61bd09fb66cc58c9736c1374349775a916fee7ba1289d9c7ed4a936215",
         "src/core/declared-error.ts": "d0d6c93e830f8bb3ba3752d26ff9d321c1193d90b43480e75b527876dcd91445",
-        "src/core/decoded-sharing.ts": "71e5e6dc965f08450f6f2753d7d27b3e64825068cd3f55309eed6a09c7a9f3d6",
+        "src/core/decoded-sharing.ts": "840e8a3f3c7f9c0e73cecb2db278eb30f5f1881b0a5c74b8583a9fa021ffd9ea",
+        "src/core/fetched-policy.ts": "89a3d0439d2c0ea1dcf179c7746e01c91e55fafafffd5a0043d446e48186a067",
         "src/core/hydration-snapshot.ts": "f77f70d094256a0a20b5f000714e729b2869c296b3a006a3daaef2c33c61e711",
         "src/core/hydration.ts": "5d9b72559e7fee43ef8fb3e78b93d5936f553f7ad88fba194dc0137912e938e6",
         "src/core/inference.ts": "867b6ca2213717943babb71475ed76924c61652d24ace0167d7ac8f4199ba5f3",
@@ -962,7 +965,7 @@
         "src/core/leaf-recipe.ts": "62170ab0aec1f5141639014b13b893070f94703ce378c1378f6897cfab124f4a",
         "src/core/leaf-types.ts": "c08a5728a0866fe29738f2f2d09b96ada49393c437090a13984b926012003721",
         "src/core/linked-abort.ts": "49433d537c02bd504a6d77751f209e32924f783c7eb14513bab5c5690477f04b",
-        "src/core/metadata-query.ts": "a027686ab5696e5ed5af2306a2a491dd7f5e659365894d7a6a84bfbe22bbcb39",
+        "src/core/metadata-query.ts": "7c7084ea054392148ea8dc90e60baea7115daba49c5b27905e7d4813dae54e66",
         "src/core/mutation-invalidation.ts": "b6a37c5dbc90bcacd4c26c14e8d2d16ff422ce28f39e60fc843674f960885ed5",
         "src/core/operation.ts": "530dffafde4103116db00fbc811938a7b4aaf97cdacd0f4b49301215d55edcf3",
         "src/core/policy.ts": "e212dff1eea54b6a9717c6752d231a227da4dfe03c49884d0ab8edd83817bd4a",
@@ -981,7 +984,7 @@
         "src/core/stream-publication.ts": "477cf7ff14ac6da402c59d76e1edaa53e5e6839675c5e93018e48d90d5f637fd",
         "src/core/stream-recovery.ts": "c422a10de6d9cffdeb6d75bb39f1d820683c5f0eef89194272631ce2cff1b93b",
         "src/core/stream-snapshot.ts": "a365bc2190a7a809c41d8cc8d3d1ba6f3001c9c52ca6b039b664c2233092194c",
-        "src/core/streamed-query.ts": "89aa7b4cc32fd8ba9fa2768e644b38016c3e7e49ab0b2db28cccf4dc32f9d40d",
+        "src/core/streamed-query.ts": "f2421b9e77b9d5b2a567a152f697d582b4e707d33209f31d8f4604010242e86c",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "4d821a27c4d1758738ff0c886cc114391ec09c5c8dada0f047a73dba6c085e55",
         "src/core/utility-node.ts": "54dbf9050fc125aab59a1b44cea9d910edcd7c8d2d1c32fa5abdaa1a50b9b9fb",
@@ -1030,7 +1033,7 @@
         "tests/core/layer-setup.test.ts": "479af81885d28e74844d219abceccf83fc1554e3c58c173cc1715ecdec770702",
         "tests/core/lazy-leaves-and-unified-keys.test.ts": "3c8e2c8714b997530d0830dac0572234e5fe0d41e9113754aafc906b73588604",
         "tests/core/live-query-commands.test.ts": "3d597db41430a446ce997752a006b459452d8fa288497b1a94d05d320efb7807",
-        "tests/core/metadata-sharing.oracle.test.ts": "ca1d0ff1a8e54a91ea50053b54f8dc08d087400b1372180bd7d60006e66d2700",
+        "tests/core/metadata-sharing.oracle.test.ts": "6ec27be05aeb57aacc38d57483673c1bd2288895d1a15e302107962fe9090462",
         "tests/core/mutation-execution.oracle.test.ts": "46c048600594de7e42c86854640702e39c9f020171f7941ba03f0999fa887243",
         "tests/core/mutation-invalidation.test.ts": "92c1fbe49e15794a9b4b808f35ec5edf824173f78996cd2e2b2b1ddb1e9e85c3",
         "tests/core/mutation-streams.oracle.test.ts": "37713ebc684d0828119a3f5ca049f09502e9b1d89659a0aad5f527704c850b01",
@@ -1055,7 +1058,8 @@
         "tests/core/reactivity-routing.oracle.test.ts": "13c05e165b4f44bf213351880ca28cc98dce54af0394344d5eb3426417ec87c4",
         "tests/core/resume-history.test.ts": "798d41fbb50f3ce396ff3b83ea1398f0b516e9ac1ee688c1cc5ca6eabe9def23",
         "tests/core/retry-transient-failures.test.ts": "0f96a75846b63eb00e3c482e0e13caeb3d0ec47efe9c031ed79a815737c0dd18",
-        "tests/core/sharing-policy.oracle.test.ts": "20b6b342199e49b37cbd765a1ee8300d9d10d3e55d5faf6fb7dc0de54c04a6fd",
+        "tests/core/sharing-lifetime.oracle.test.ts": "9b26afd6f3f83e3eec10f551bc7c496ede5bf1d911a623eb107c8c88eedfa03e",
+        "tests/core/sharing-policy.oracle.test.ts": "885d73a4572e98e72ce96998e5cebd9a3723c6824b3a30d3b5b8dcfaac03c7e0",
         "tests/core/spec-conformance.test.ts": "112bd73fb1a25fa03cdd34f8e9af48cd8b31829583e3ae6faddaccb977d98c1c",
         "tests/core/stream-entry.oracle.test.ts": "398fd32f011a560b65b05bdbd975be5ac56e54b7a1574b8511c46b0f31177f48",
         "tests/core/stream-history.test.ts": "a71bda1f8cb97a3e76ce2659a759036f5df3fd69840d8ba27f72c1f9952bee3c",
@@ -1286,11 +1290,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "37ad3b7a319fb6b69de10051fac84aa1ee64cd11",
+      "head": "3ac05e084aee7228b9d2882beb5da2f2b39fca8d",
       "outcome": "no-change",
-      "reason": "Tests exercise the documented queryEffects freshness, selection, pagination, errors and prefetch behavior under ADR 0052. The helper checks the exact native failure. No library or guidance change.",
+      "reason": "ADR 0067 already limits client sharing defaults to fetched objects. The new internal module follows active fetch promises and weakly references native queries. It fixes cancelled requests and abandoned pages without a new public workflow. Regression histories, a retention probe and the conformance suite confirm the existing guidance.",
       "evidence": [
-        "Changed: tests/core/query-effects-fetch.oracle.test.ts, tests/fixtures/query-effects-cache.ts, tests/fixtures/query-operation.ts at 37ad3b7a319fb6b69de10051fac84aa1ee64cd11"
+        "Changed: src/core/attempt.ts, src/core/decoded-sharing.ts, src/core/fetched-policy.ts, src/core/metadata-query.ts, src/core/streamed-query.ts, tests/core/metadata-sharing.oracle.test.ts, tests/core/sharing-lifetime.oracle.test.ts, tests/core/sharing-policy.oracle.test.ts at 3ac05e084aee7228b9d2882beb5da2f2b39fca8d"
       ]
     },
     "source:vite.config.ts": {

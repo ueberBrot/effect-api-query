@@ -221,7 +221,7 @@ const callback: Settings = { client: "callback" };
 oracleProperty({
   ...checks("client-isolation", pairs(callback, callback), ["B", "A"]),
   owns: [
-    "src/core/decoded-sharing.ts#markFetched",
+    "src/core/fetched-policy.ts#markFetched",
     "src/core/decoded-sharing.ts#shareFetchedData",
   ],
   law: {
@@ -285,7 +285,7 @@ oracleProperty({
 
 oracleProperty({
   id: "uncached-response",
-  owns: ["src/core/decoded-sharing.ts#markFetched"],
+  owns: ["src/core/fetched-policy.ts#markFetched"],
   law: {
     statement:
       "For every successful read, queryFn returns the decoded value even without a cache entry. A client callback cannot replace a primitive.",

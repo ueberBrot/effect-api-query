@@ -1,4 +1,3 @@
-import type { QueryFunctionContext } from "@tanstack/query-core";
 import * as BigDecimal from "effect/BigDecimal";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -12,7 +11,7 @@ import * as Schema from "effect/Schema";
 import type { RuntimeOptions } from "./configure";
 import { isDenseArray, shareContainer } from "./container-sharing";
 import type { Container, PlainObject, ShareNode } from "./container-sharing";
-import { findQuery } from "./query-entry";
+import { takeFetchedPolicy } from "./fetched-policy";
 
 const maxDepth = 500;
 
@@ -248,66 +247,6 @@ const shareDecodedData: ShareNode = (previous, incoming) => {
   return share(previous, incoming);
 };
 
-interface FetchedPolicy {
-  readonly policy: unknown;
-  readonly finish: ((value: unknown) => unknown) | undefined;
-}
-
-const fetchedPolicies = new WeakMap<object, WeakMap<object, FetchedPolicy>>();
-
-export const markFetched = <Data>(
-  context: QueryFunctionContext,
-  data: Data,
-  finish?: (value: unknown) => unknown
-): Data => {
-  if (Predicate.isObjectOrArray(data)) {
-    const { query, structuralSharing } = findQuery(context);
-
-    if (query !== undefined) {
-      const records =
-        fetchedPolicies.get(data) ?? new WeakMap<object, FetchedPolicy>();
-
-      records.set(query.options, { policy: structuralSharing, finish });
-      fetchedPolicies.set(data, records);
-    }
-  }
-
-  return data;
-};
-
-/** Skips getters, because Query Core reads nothing when sharing is off. */
-const ownValue = (
-  container: RuntimeOptions | readonly unknown[],
-  key: PropertyKey
-): unknown => Object.getOwnPropertyDescriptor(container, key)?.value;
-
-const takeFetchedPolicy = (
-  options: RuntimeOptions,
-  data: unknown
-): FetchedPolicy | undefined => {
-  const ownPages = Predicate.isObject(data)
-    ? ownValue(data, "pages")
-    : undefined;
-
-  const pages = Array.isArray(ownPages)
-    ? Array.from({ length: ownPages.length }, (_, index) =>
-        ownValue(ownPages, index)
-      )
-    : [];
-
-  let policy: FetchedPolicy | undefined;
-
-  for (const value of [data, ...pages]) {
-    if (Predicate.isObjectOrArray(value)) {
-      const records = fetchedPolicies.get(value);
-      policy ??= records?.get(options);
-      records?.delete(options);
-    }
-  }
-
-  return policy;
-};
-
 const isShareNode = (policy: unknown): policy is ShareNode =>
   Predicate.isFunction(policy);
 
@@ -330,7 +269,9 @@ const shareFetchedData = (options: RuntimeOptions): ShareNode => {
   const override = options["structuralSharing"];
 
   return function share(this: RuntimeOptions, previous, incoming) {
-    const fetched = takeFetchedPolicy(this, incoming);
+    const fetched = Predicate.isObjectOrArray(incoming)
+      ? takeFetchedPolicy(this, incoming)
+      : undefined;
 
     const shared = applySharingPolicy(
       explicit ? override : fetched?.policy,
