@@ -1,21 +1,16 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { QueryKey } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Stream from "effect/Stream";
 
-import {
-  configureUtils,
-  createRpcQueryUtils,
-  getExecutionCause,
-} from "#effect-api-query";
+import { configureUtils, getExecutionCause } from "#effect-api-query";
 
 import { captureFailure, gate } from "../fixtures/async";
-import { makeWatchUtils, watchGroup } from "../fixtures/effect-rpc";
-import { fakeFlatClient } from "../fixtures/fake-clients";
-import { makeQueryClient } from "../fixtures/query-cache";
+import { makeWatchUtils } from "../fixtures/effect-rpc";
+import { makeQueryClient, useQueryHash } from "../fixtures/query-cache";
+import { makeStreamRun } from "../fixtures/stream-run";
 
 describe("the cache entry of a stream fetch", () => {
   describe.each([
@@ -87,12 +82,7 @@ describe("the cache entry of a stream fetch", () => {
           throw new TypeError("Expected a cached stream");
         }
 
-        queryClient.setDefaultOptions({
-          queries: {
-            retry: false,
-            queryKeyHashFn: (key: QueryKey) => `new:${JSON.stringify(key)}`,
-          },
-        });
+        useQueryHash(queryClient, "new");
 
         const refetchOld = Effect.promise(
           async () => await captureFailure(old.fetch())
@@ -150,12 +140,7 @@ describe("the cache entry of a stream fetch", () => {
         yield* Effect.promise(async () => await queryClient.query(options));
         const [old] = queryClient.getQueryCache().getAll();
 
-        queryClient.setDefaultOptions({
-          queries: {
-            retry: false,
-            queryKeyHashFn: (key: QueryKey) => `new:${JSON.stringify(key)}`,
-          },
-        });
+        useQueryHash(queryClient, "new");
 
         const current = queryClient.query(reuse ? options : makeOptions());
         yield* Deferred.await(started);
@@ -197,27 +182,19 @@ describe("the cache entry of a stream fetch", () => {
       const cache = queryClient.getQueryCache();
       const options = watch.streamedOptions({ maxChunks: "unbounded" });
 
-      const useHash = (name: string) => {
-        queryClient.setDefaultOptions({
-          queries: {
-            queryKeyHashFn: (key: QueryKey) => name + JSON.stringify(key),
-          },
-        });
-      };
-
       const fetch = Effect.promise(
         async () => await queryClient.query(options)
       );
 
-      useHash("first:");
+      useQueryHash(queryClient, "first");
       yield* fetch;
-      useHash("second:");
+      useQueryHash(queryClient, "second");
       yield* fetch;
       const [first, second] = cache.getAll();
 
       const running = captureFailure(Promise.resolve(second?.fetch()));
       yield* Deferred.await(started);
-      useHash("first:");
+      useQueryHash(queryClient, "first");
 
       expect(
         yield* Effect.promise(
@@ -269,11 +246,7 @@ describe("the cache entry of a stream fetch", () => {
 
       const first = fetch();
       yield* Deferred.await(published);
-      queryClient.setDefaultOptions({
-        queries: {
-          queryKeyHashFn: (key: QueryKey) => `new:${JSON.stringify(key)}`,
-        },
-      });
+      useQueryHash(queryClient, "new");
       expect(yield* Effect.promise(fetch)).toStrictEqual([2]);
       yield* Deferred.succeed(release, true);
       expect(
@@ -320,42 +293,40 @@ describe("the cache entry of a stream fetch", () => {
     Effect.gen(function* cancelSynchronousSource() {
       let pulled = 0;
 
-      const { watch } = createRpcQueryUtils(watchGroup, {
-        client: fakeFlatClient(watchGroup, () =>
-          Stream.range(1, 1000).pipe(
-            Stream.rechunk(1),
-            Stream.tap((value) =>
-              Effect.sync(() => {
-                pulled = value;
-              })
-            )
+      const { watch, client: queryClient } = yield* makeStreamRun(
+        Stream.range(1, 1000).pipe(
+          Stream.rechunk(1),
+          Stream.tap((value) =>
+            Effect.sync(() => {
+              pulled = value;
+            })
           )
-        ),
-      });
+        )
+      );
 
-      const queryClient = yield* makeQueryClient();
-
-      queryClient.getQueryCache().subscribe(({ query }) => {
+      const stop = queryClient.getQueryCache().subscribe(({ query }) => {
         if (query.state.data === 3) {
           void queryClient.cancelQueries();
         }
       });
-      yield* Effect.promise(
-        async () => await captureFailure(queryClient.query(watch.liveOptions()))
-      );
-      expect(pulled).toBe(3);
+
+      try {
+        yield* Effect.promise(
+          async () =>
+            await captureFailure(queryClient.query(watch.liveOptions()))
+        );
+        expect(pulled).toBe(3);
+      } finally {
+        stop();
+      }
     })
   );
 
   it.effect("reports a failed write together with a failed cleanup", () =>
     Effect.gen(function* failWriteAndCleanup() {
-      const { watch } = createRpcQueryUtils(watchGroup, {
-        client: fakeFlatClient(watchGroup, () =>
-          Stream.make(1, 2).pipe(Stream.ensuring(Effect.die("cleanup")))
-        ),
-      });
-
-      const queryClient = yield* makeQueryClient();
+      const { watch, client: queryClient } = yield* makeStreamRun(
+        Stream.make(1, 2).pipe(Stream.ensuring(Effect.die("cleanup")))
+      );
 
       const error = yield* Effect.promise(
         async () =>

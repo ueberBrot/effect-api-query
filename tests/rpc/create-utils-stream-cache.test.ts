@@ -11,7 +11,11 @@ import { expect } from "vite-plus/test";
 import { createRpcQueryUtils } from "#effect-api-query";
 
 import { makeRpcTestClient, makeWatchUtils } from "../fixtures/effect-rpc.ts";
-import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache.ts";
+import {
+  prefixedHash,
+  makeQueryClient,
+  waitForQueryState,
+} from "../fixtures/query-cache.ts";
 
 it.effect(
   "normalizes live emissions while preserving accumulated undefined elements",
@@ -111,7 +115,7 @@ it.effect(
       const queryClient = new QueryClient({
         defaultOptions: {
           queries: {
-            queryKeyHashFn: (key) => `global:${JSON.stringify(key)}`,
+            queryKeyHashFn: prefixedHash("global"),
             retry: false,
             staleTime: Infinity,
           },
@@ -119,7 +123,7 @@ it.effect(
       });
 
       queryClient.setQueryDefaults(rpc.key(), {
-        queryKeyHashFn: (key) => `prefix:${JSON.stringify(key)}`,
+        queryKeyHashFn: prefixedHash("prefix"),
       });
 
       const options = rpc.watch.liveOptions();
