@@ -38,6 +38,7 @@ import {
   resolveInput,
 } from "./prepared-input";
 import type { InputOwner } from "./prepared-input";
+import { withExactKey } from "./query-filter";
 import type { QueryFilter, QueryFilterOptions } from "./query-filter";
 import { executeBuffered } from "./runtime";
 import { prepareStream, prepareStreamFilter } from "./streamed-query";
@@ -71,10 +72,10 @@ const matchLeafSegments = (
 ): QueryFilter => {
   if (filter.exact === true) {
     if (!inputless && !hasInput && identity !== undefined) {
-      filter.predicate = () => false;
+      return { ...filter, predicate: () => false };
     }
 
-    return filter;
+    return withExactKey(filter);
   }
 
   const { input: inputIndex, policy: identityIndex } = entrySlotIndexes(
@@ -118,7 +119,7 @@ const createLeafFilter =
         throw new TypeError("queryFilter input requires a view");
       }
 
-      return { ...filterOptions, queryKey: operationKey };
+      return withExactKey({ ...filterOptions, queryKey: operationKey });
     }
 
     const prefix = viewKey(operationKey, view);

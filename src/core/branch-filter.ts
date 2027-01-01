@@ -3,6 +3,7 @@ import * as Predicate from "effect/Predicate";
 
 import type { QueryView } from "./inference";
 import { viewKey } from "./key-layout";
+import { withExactKey } from "./query-filter";
 import type {
   BranchQueryFilter,
   BranchQueryFilterOptions,
@@ -56,11 +57,11 @@ export const createBranchFilter = (
         ? (key: QueryKey) => hasFixedQueryPrefix(key, queryKey)
         : matcherFor(view);
 
-    return {
+    return withExactKey({
       ...options,
       queryKey,
       predicate: (query) =>
         matches(query.queryKey) === true && (predicate?.(query) ?? true),
-    };
+    });
   };
 };
