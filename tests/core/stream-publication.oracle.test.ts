@@ -1,11 +1,15 @@
 import { oracleProperty } from "@tanstack/oracles";
 
-import { observeHistory } from "../fixtures/observe-history";
+import { observeHistory, observeRetention } from "../fixtures/observe-history";
 import {
   effectChecks,
   corruptObservation,
 } from "../fixtures/oracle-checkpoints";
-import { expectedHistory } from "../fixtures/stream-history";
+import {
+  expectedHistory,
+  expectedRetention,
+  Retention,
+} from "../fixtures/stream-history";
 import type { HistoryCase } from "../fixtures/stream-history";
 import { RefetchMode } from "../fixtures/stream-publications";
 
@@ -94,6 +98,7 @@ const corruptions = [
 oracleProperty({
   owns: [
     "src/core/streamed-query.ts#makeStreamQuery",
+    "src/core/streamed-query.ts#appendHistory",
     "src/core/stream-publication.ts#publishStream",
   ],
   law: {
@@ -159,4 +164,41 @@ oracleProperty({
       corruption
     )
   ),
+});
+
+const retention = "bounded-history-copy";
+
+const kinds = Retention.fields.seed.literals;
+
+const copies = [1, 2, 3, 4].flatMap((maxChunks) =>
+  kinds.map((seed) => ({ maxChunks, extra: 2, incoming: 8, seed }))
+);
+
+oracleProperty({
+  owns: ["src/core/streamed-query.ts#appendHistory"],
+  law: {
+    statement:
+      "Append only copies prior elements that fit next to the new value. Retained holes become own undefined elements. The seed stays intact and its constructor is not called.",
+    authority:
+      "ADRs 0032 and 0037, the sparse seed regression in tests/rpc/create-utils-streaming.test.ts and tests/core/stream-history.test.ts.",
+    limits:
+      "One new value, structural sharing off, a sparse two-slot seed or an oversized plain or subclassed array with tracked indexed reads.",
+  },
+  histories: {
+    enumerated: copies,
+    states: [...kinds, "keep", "discard"],
+  },
+  label: ({ maxChunks, seed }) => `${maxChunks}-${seed}`,
+  reached: ({ maxChunks, seed }) => [
+    seed,
+    maxChunks === 1 ? "discard" : "keep",
+  ],
+  ...effectChecks(retention, expectedRetention, observeRetention),
+  calibrations: [
+    corruptObservation(retention, "3-sparse", {
+      name: "a retained hole stayed absent",
+      checkpoint: "slots",
+      value: ["1", "2"],
+    }),
+  ],
 });

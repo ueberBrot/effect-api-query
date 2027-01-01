@@ -12,9 +12,14 @@ import { createHttpApiQueryUtils } from "#effect-api-query";
 
 import { makeWatchUtils } from "../fixtures/effect-rpc";
 import { makeStubHttpClient } from "../fixtures/http-client";
-import { observeHistory } from "../fixtures/observe-history";
+import { observeHistory, observeRetention } from "../fixtures/observe-history";
 import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache";
-import { HistoryCase, expectedHistory } from "../fixtures/stream-history";
+import {
+  HistoryCase,
+  expectedHistory,
+  Retention,
+  expectedRetention,
+} from "../fixtures/stream-history";
 import { recordPublications } from "../fixtures/stream-publications";
 import {
   RefetchCase,
@@ -28,6 +33,18 @@ const api = HttpApi.make("histories").add(
       success: HttpApiSchema.StreamSse({ data: Schema.Int }),
     })
   )
+);
+
+it.effect.prop(
+  "reads only retained entries and materializes sparse seeds when appending",
+  Retention.fields,
+  (history) =>
+    Effect.gen(function* boundedAppend() {
+      expect(yield* observeRetention(history)).toStrictEqual(
+        expectedRetention(history)
+      );
+    }),
+  { arbitrary: { runs: 50 } }
 );
 
 it.effect.prop(
