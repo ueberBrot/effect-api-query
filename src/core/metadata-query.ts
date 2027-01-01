@@ -4,51 +4,60 @@ import * as Predicate from "effect/Predicate";
 import type { RuntimeOptions } from "./configure";
 import { markFetched } from "./decoded-sharing";
 
-const isEnumerableDataProperty = (descriptor?: PropertyDescriptor) =>
-  descriptor?.enumerable === true && Object.hasOwn(descriptor, "value");
+const fields = ["data", "status", "headers"] as const;
 
-const hasPlainSnapshotProperties = (descriptors: PropertyDescriptorMap) =>
-  Object.values(descriptors).every(isEnumerableDataProperty);
+const isEnumerableDataProperty = (descriptor: PropertyDescriptor) =>
+  descriptor.enumerable === true && Object.hasOwn(descriptor, "value");
+
+const hasPlainSnapshotProperties = (value: RuntimeOptions) =>
+  Object.isFrozen(value) &&
+  Object.values(Object.getOwnPropertyDescriptors(value)).every(
+    isEnumerableDataProperty
+  );
+
+const headersToCopy = (headers: RuntimeOptions[string]) =>
+  Predicate.isObject(headers) &&
+  (Object.getPrototypeOf(headers) !== Object.prototype ||
+    !hasPlainSnapshotProperties(headers))
+    ? headers
+    : undefined;
+
+const ownEnvelope = <Data extends RuntimeOptions>(data: Data) => {
+  const copy = { ...data };
+  const envelope: RuntimeOptions = copy;
+
+  for (const name of fields) {
+    if (!Object.hasOwn(copy, name) && name in data) {
+      envelope[name] = data[name];
+    }
+  }
+
+  const headers = headersToCopy(envelope["headers"]);
+
+  if (headers !== undefined) {
+    envelope["headers"] = Object.freeze({ ...headers });
+  }
+
+  return Object.freeze(copy);
+};
 
 export const freezeMetadata = <Data>(data: Data): Data => {
   if (!Predicate.isObject(data)) {
     return data;
   }
 
-  const { headers } = data;
+  if (
+    hasPlainSnapshotProperties(data) &&
+    fields.every((name) => Object.hasOwn(data, name)) &&
+    headersToCopy(data["headers"]) === undefined
+  ) {
+    return data;
+  }
 
-  const snapshot =
-    Predicate.isObject(headers) &&
-    (!Object.isFrozen(headers) ||
-      Object.getPrototypeOf(headers) !== Object.prototype ||
-      !hasPlainSnapshotProperties(Object.getOwnPropertyDescriptors(headers)))
-      ? Object.freeze({ ...headers })
-      : headers;
-
-  return Object.isFrozen(data) &&
-    snapshot === headers &&
-    hasPlainSnapshotProperties(Object.getOwnPropertyDescriptors(data))
-    ? data
-    : Object.freeze({ ...data, headers: snapshot });
-};
-
-const ownEnvelope = (data: RuntimeOptions): RuntimeOptions => {
-  const inherited = ["data", "status", "headers"].filter(
-    (name) => !Object.hasOwn(data, name) && name in data
-  );
-
-  return inherited.length === 0
-    ? data
-    : {
-        ...data,
-        ...Object.fromEntries(inherited.map((name) => [name, data[name]])),
-      };
+  return ownEnvelope(data);
 };
 
 export const markFetchedMetadata = (
   context: QueryFunctionContext,
   data: unknown
-) =>
-  Predicate.isObject(data)
-    ? markFetched(context, freezeMetadata(ownEnvelope(data)), freezeMetadata)
-    : data;
+) => markFetched(context, freezeMetadata(data), freezeMetadata);

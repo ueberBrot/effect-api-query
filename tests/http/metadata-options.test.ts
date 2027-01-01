@@ -1,36 +1,25 @@
 import { it } from "@effect/vitest";
-import {
-  dehydrate,
-  hydrate,
-  QueryClient,
-  QueryObserver,
-} from "@tanstack/query-core";
+import { dehydrate, hydrate, QueryObserver } from "@tanstack/query-core";
 import type { QueryOptions } from "@tanstack/query-core";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
-import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
-import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as HttpStatus from "effect/http/HttpStatus";
 import * as Predicate from "effect/Predicate";
-import * as Schema from "effect/Schema";
 import { describe, expect } from "vite-plus/test";
 
 import { configureUtils, createHttpApiQueryUtils } from "#effect-api-query";
 
 import { makeStubHttpClient } from "../fixtures/http-client";
+import {
+  documentsApi as api,
+  makeDocumentRead,
+  inheritedMetadata,
+  indirectHeaders,
+} from "../fixtures/metadata";
 import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache.ts";
-
-const api = HttpApi.make("metadata-options").add(
-  HttpApiGroup.make("documents").add(
-    HttpApiEndpoint.get("read", "/document", {
-      success: Schema.Struct({ title: Schema.String }),
-    })
-  )
-);
 
 describe.each([
   "non-enumerable",
@@ -163,38 +152,42 @@ describe.each([
   );
 });
 
+const trackSharing = (headers?: { etag: string }) => {
+  let count = 0;
+
+  const sharing: Exclude<
+    QueryOptions["structuralSharing"],
+    boolean | undefined
+  > = (_previous, data) => {
+    count += 1;
+
+    if (!Predicate.isObject(data)) {
+      throw new TypeError("Expected metadata");
+    }
+
+    return { ...data, status: 211, ...(headers !== undefined && { headers }) };
+  };
+
+  return { sharing, calls: () => count };
+};
+
+const makeSharedDocument = Effect.fnUntraced(function* makeSharedDocument() {
+  const { read } = yield* makeDocumentRead();
+  const { sharing, calls } = trackSharing();
+
+  const queryClient = yield* makeQueryClient({
+    defaultOptions: { queries: { structuralSharing: sharing } },
+  });
+
+  return { read, queryClient, calls };
+});
+
 it.effect(
   "keeps initial, hydrated, manual and selected metadata data application-owned",
   () =>
     Effect.gen(function* preserveApplicationOwnedMetadata() {
-      const client = yield* makeStubHttpClient(api, () =>
-        Response.json({ title: "fetched" }, { headers: { etag: "server" } })
-      );
-
-      const http = createHttpApiQueryUtils(api, {
-        client,
-        keyPrefix: ["ownership"],
-      });
-
-      let inheritedCalls = 0;
-
-      const queryClient = new QueryClient({
-        defaultOptions: {
-          queries: {
-            structuralSharing: (_previous, data) => {
-              inheritedCalls += 1;
-
-              if (!Predicate.isObject(data)) {
-                throw new TypeError("Expected metadata");
-              }
-
-              return { ...data, status: 211 };
-            },
-          },
-        },
-      });
-
-      const hydratedClient = new QueryClient();
+      const { read, queryClient, calls } = yield* makeSharedDocument();
+      const hydratedClient = yield* makeQueryClient();
 
       const initialData = {
         data: { title: "initial" },
@@ -204,7 +197,7 @@ it.effect(
 
       const observer = new QueryObserver(
         queryClient,
-        http.documents.read.metadataOptions({
+        read.metadataOptions({
           initialData,
           staleTime: Infinity,
           select: ({ data }) => ({ title: data.title }),
@@ -217,7 +210,7 @@ it.effect(
         expect({
           initialFrozen: Object.isFrozen(initialData),
           selectedFrozen: Object.isFrozen(observer.getCurrentResult().data),
-          inheritedCalls,
+          inheritedCalls: calls(),
         }).toStrictEqual({
           initialFrozen: false,
           selectedFrozen: false,
@@ -225,10 +218,9 @@ it.effect(
         });
         yield* Effect.promise(async () => await observer.refetch());
         expect({
-          status: queryClient.getQueryData(http.documents.read.metadataKey())
-            ?.status,
+          status: queryClient.getQueryData(read.metadataKey())?.status,
           selectedFrozen: Object.isFrozen(observer.getCurrentResult().data),
-          inheritedCalls,
+          inheritedCalls: calls(),
         }).toStrictEqual({
           status: 211,
           selectedFrozen: false,
@@ -241,11 +233,9 @@ it.effect(
           headers: { etag: "manual" },
         };
 
-        queryClient.setQueryData(http.documents.read.metadataKey(), manual);
+        queryClient.setQueryData(read.metadataKey(), manual);
 
-        const cached = queryClient.getQueryData(
-          http.documents.read.metadataKey()
-        );
+        const cached = queryClient.getQueryData(read.metadataKey());
 
         expect({
           status: cached?.status,
@@ -261,14 +251,12 @@ it.effect(
         hydrate(hydratedClient, dehydrate(queryClient));
         expect({
           hydratedFrozen: Object.isFrozen(
-            hydratedClient.getQueryData(http.documents.read.metadataKey())
+            hydratedClient.getQueryData(read.metadataKey())
           ),
-          inheritedCalls,
+          inheritedCalls: calls(),
         }).toStrictEqual({ hydratedFrozen: false, inheritedCalls: 1 });
       } finally {
         stop();
-        queryClient.clear();
-        hydratedClient.clear();
       }
     })
 );
@@ -281,20 +269,7 @@ describe.each(["global", "prefix", "local"] as const)(
         const started = yield* Deferred.make<boolean>();
         const release = yield* Deferred.make<boolean>();
         let requests = 0;
-        let sharingCalls = 0;
-
-        const sharing: Exclude<
-          QueryOptions["structuralSharing"],
-          boolean | undefined
-        > = (_previous, data) => {
-          sharingCalls += 1;
-
-          if (!Predicate.isObject(data)) {
-            throw new TypeError("Expected metadata");
-          }
-
-          return { ...data, status: 211, headers: { etag: "selected" } };
-        };
+        const { sharing, calls } = trackSharing({ etag: "selected" });
 
         const client = yield* HttpApiClient.makeWith(api, {
           baseUrl: "https://example.test",
@@ -326,7 +301,7 @@ describe.each(["global", "prefix", "local"] as const)(
 
         const http = makeTree();
 
-        const queryClient = new QueryClient({
+        const queryClient = yield* makeQueryClient({
           defaultOptions: {
             queries: {
               retry: false,
@@ -378,7 +353,7 @@ describe.each(["global", "prefix", "local"] as const)(
           expect({
             cachedFrozen: Object.isFrozen(cached),
             headersFrozen: Object.isFrozen(cached?.headers),
-            sharingCalls,
+            sharingCalls: calls(),
             requests,
           }).toStrictEqual({
             cachedFrozen: true,
@@ -388,7 +363,6 @@ describe.each(["global", "prefix", "local"] as const)(
           });
         } finally {
           stop();
-          queryClient.clear();
         }
       })
     );
@@ -405,49 +379,14 @@ describe.each([
   ({ mode, source }) => {
     it.effect("freezes imperative and cached results with their policy", () =>
       Effect.gen(function* retainInterceptedMetadataPolicy() {
-        const client = yield* makeStubHttpClient(api, () =>
-          Response.json({ title: "fetched" })
-        );
-
-        const http = createHttpApiQueryUtils(api, {
-          client,
-          keyPrefix: ["intercepted-metadata"],
-        });
-
-        let sharingCalls = 0;
-
-        const queryClient = yield* makeQueryClient({
-          defaultOptions: {
-            queries: {
-              structuralSharing: (_previous, data) => {
-                sharingCalls += 1;
-
-                if (!Predicate.isObject(data)) {
-                  throw new TypeError("Expected metadata");
-                }
-
-                return { ...data, status: 211 };
-              },
-            },
-          },
-        });
+        const { read: leaf, queryClient, calls } = yield* makeSharedDocument();
 
         const sourceHeaders = { etag: "intercepted" };
-        let headers = sourceHeaders;
 
-        if (source === "getter") {
-          headers = Object.freeze({
-            get etag() {
-              return sourceHeaders.etag;
-            },
-          });
-        } else if (source === "hidden getter") {
-          headers = Object.freeze(
-            Object.defineProperty({ ...sourceHeaders }, "extra", {
-              get: () => sourceHeaders.etag,
-            })
-          );
-        }
+        const headers =
+          source === "getter" || source === "hidden getter"
+            ? indirectHeaders(sourceHeaders, source)
+            : sourceHeaders;
 
         const data = { title: mode };
 
@@ -457,23 +396,10 @@ describe.each([
           headers,
         };
 
-        class MetadataFallback {
-          readonly #envelope = envelope;
-          get data() {
-            return this.#envelope.data;
-          }
-          get status() {
-            return this.#envelope.status;
-          }
-          get headers() {
-            return this.#envelope.headers;
-          }
-        }
-
         const replacement =
-          source === "class" ? new MetadataFallback() : envelope;
+          source === "class" ? inheritedMetadata(envelope) : envelope;
 
-        const read = configureUtils(http.documents.read, {
+        const read = configureUtils(leaf, {
           metadata: {
             interceptors: [
               async ({ next }) =>
@@ -508,9 +434,7 @@ describe.each([
         sourceHeaders.etag = "changed";
         expect(result.headers).toStrictEqual({ etag: "intercepted" });
 
-        const fetched = queryClient.getQueryData(
-          http.documents.read.metadataKey()
-        );
+        const fetched = queryClient.getQueryData(leaf.metadataKey());
 
         expect({
           status: fetched?.status,
@@ -518,7 +442,7 @@ describe.each([
           etag: fetched?.headers["etag"],
           extra: fetched?.headers["extra"],
           imperativeExtra: result.headers["extra"],
-          sharingCalls,
+          sharingCalls: calls(),
           envelopeFrozen: Object.isFrozen(fetched),
           headersFrozen: Object.isFrozen(fetched?.headers),
         }).toStrictEqual({
@@ -531,15 +455,15 @@ describe.each([
           envelopeFrozen: true,
           headersFrozen: true,
         });
-        queryClient.setQueryData(http.documents.read.metadataKey(), {
+        queryClient.setQueryData(leaf.metadataKey(), {
           data: { title: "manual" },
           status: HttpStatus.fromLiteral("MultiStatus"),
           headers: {},
         });
         expect({
-          sharingCalls,
+          sharingCalls: calls(),
           cachedFrozen: Object.isFrozen(
-            queryClient.getQueryData(http.documents.read.metadataKey())
+            queryClient.getQueryData(leaf.metadataKey())
           ),
         }).toStrictEqual({ sharingCalls: 1, cachedFrozen: false });
       })
