@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "63f2e6fa24b87f69262fce2186957936d7fd2ae02a8d6415c2eb6396a915415a",
+      "fingerprint": "ffb1d5b9c3b6933d8730a19c91c17761349f3a39009d3901309aa97bdf7b3da9",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -315,7 +315,7 @@
         "src/core/leaf-recipe.ts": "62170ab0aec1f5141639014b13b893070f94703ce378c1378f6897cfab124f4a",
         "src/core/leaf-types.ts": "c08a5728a0866fe29738f2f2d09b96ada49393c437090a13984b926012003721",
         "src/core/linked-abort.ts": "49433d537c02bd504a6d77751f209e32924f783c7eb14513bab5c5690477f04b",
-        "src/core/metadata-query.ts": "bfec1643531431398f7d4657dc112081772397514b176aab7487578f41bccdbb",
+        "src/core/metadata-query.ts": "a027686ab5696e5ed5af2306a2a491dd7f5e659365894d7a6a84bfbe22bbcb39",
         "src/core/mutation-invalidation.ts": "b6a37c5dbc90bcacd4c26c14e8d2d16ff422ce28f39e60fc843674f960885ed5",
         "src/core/operation.ts": "530dffafde4103116db00fbc811938a7b4aaf97cdacd0f4b49301215d55edcf3",
         "src/core/policy.ts": "e212dff1eea54b6a9717c6752d231a227da4dfe03c49884d0ab8edd83817bd4a",
@@ -446,6 +446,7 @@
         "tests/fixtures/in-process-server.ts": "bc00d137a19f4385dd373220482252e36b3d3e96bb309d1a807bd9ae029d15b7",
         "tests/fixtures/labeled-account.ts": "d61acdb1ffd2b97def72bca39108456646c13cc12b846d0d555cc1a71a1990d0",
         "tests/fixtures/layer-rebuild.ts": "7a1a348f4dd1c2325839d90db02642502112c84175e1766a20ae3ee4090ded46",
+        "tests/fixtures/metadata.ts": "24a0fbb075036d86bf297c0578c50dd691e18bd85ce251ace283490f340cabb0",
         "tests/fixtures/multipart-upload.ts": "c0dd49c5f02f4c75645fd96ac0e3fedb39ccafc8823bc6af68c892c338b7800f",
         "tests/fixtures/mutation-invalidation.ts": "b84bc8e2c5a763f447b597fb5ac8f4acfbaf23aef9df71493d1c4fcafb797276",
         "tests/fixtures/mutation-streams.ts": "3161d28c88818b01b999d4a6fcf2c6c26973cd4e4980287eb97cf215d9a8aacc",
@@ -502,7 +503,8 @@
         "tests/http/execution.test.ts": "6b4e105019b66feb8a7b780b8330c6bf4c3d152486afe31b3c207c26b493d0f2",
         "tests/http/hydration.test.ts": "d789a20facadd3853cd2a33f7dc74a12244f381e63091d16a7ac28b7348e9506",
         "tests/http/live-query.test.ts": "1d831fffc8bb9bcf535d7b5dab557571580a5cde6d186537682dacc8a14854e8",
-        "tests/http/metadata-options.test.ts": "536cc2bff9a10c1f286b325d1a9c043462a4ae03c3b97208cb338a0ded4b3a0e",
+        "tests/http/metadata-options.test.ts": "1671163e2a1c630097b5f153f9bf832364814baae3436e13366b3ef359dc61cc",
+        "tests/http/metadata.oracle.test.ts": "bc53fda8c194704f44d3d4db62ae17df5e997a4139615e668ac77bc224b7ec01",
         "tests/http/multipart.test.ts": "4352fe5e0b9c18f839614863576d4edcbac79c031fcc8e1e2554cd63bc81242c",
         "tests/http/ndjson-query.test.ts": "1160dbc76f38cdce750131ba16ad118fdaad63827fa24ceda75a9dc106fd633e",
         "tests/http/query-options.test.ts": "9187c9a9f8810323a16a2c5ca5aca8f4d9d0bdd2b6936243097fb6531144d8a1",
@@ -633,15 +635,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "002b677069cf77f3f1c787a9e0e50548f6d7af18",
+      "head": "d1b68f6804fdb97c168720c4dfe73d82b527bf6e",
       "outcome": "no-change",
-      "reason": "The RPC attempt tests exercise the documented native key, skip, interception, retry and cancellation contract. The shared retry fixture only runs in tests. No library, API or guidance change.",
+      "reason": "The metadata API and the planning map already describe frozen metadata with data, status and raw headers. This fix restores the same contract for inherited and hidden fields from interceptors and sharing callbacks. Scoped metadata, structural sharing, hydration and conformance tests pass. No new option or consumer action is required.",
       "evidence": [
-        "Changed: tests/core/interceptor.test.ts, tests/core/query-attempts.oracle.test.ts, tests/fixtures/query-attempts.ts at 002b677069cf77f3f1c787a9e0e50548f6d7af18"
+        "Changed: src/core/metadata-query.ts, tests/fixtures/metadata.ts, tests/http/metadata-options.test.ts, tests/http/metadata.oracle.test.ts at d1b68f6804fdb97c168720c4dfe73d82b527bf6e"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "f12efef7566d8268dc04a23927bf4a60c53673d1fdac813973f0f5de4d2972be",
+      "fingerprint": "5a83cad0151308725f065c0d961d43ed677128c49758f450cf0cb9e38a55bda7",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -956,7 +958,7 @@
         "src/core/leaf-recipe.ts": "62170ab0aec1f5141639014b13b893070f94703ce378c1378f6897cfab124f4a",
         "src/core/leaf-types.ts": "c08a5728a0866fe29738f2f2d09b96ada49393c437090a13984b926012003721",
         "src/core/linked-abort.ts": "49433d537c02bd504a6d77751f209e32924f783c7eb14513bab5c5690477f04b",
-        "src/core/metadata-query.ts": "bfec1643531431398f7d4657dc112081772397514b176aab7487578f41bccdbb",
+        "src/core/metadata-query.ts": "a027686ab5696e5ed5af2306a2a491dd7f5e659365894d7a6a84bfbe22bbcb39",
         "src/core/mutation-invalidation.ts": "b6a37c5dbc90bcacd4c26c14e8d2d16ff422ce28f39e60fc843674f960885ed5",
         "src/core/operation.ts": "530dffafde4103116db00fbc811938a7b4aaf97cdacd0f4b49301215d55edcf3",
         "src/core/policy.ts": "e212dff1eea54b6a9717c6752d231a227da4dfe03c49884d0ab8edd83817bd4a",
@@ -1087,6 +1089,7 @@
         "tests/fixtures/in-process-server.ts": "bc00d137a19f4385dd373220482252e36b3d3e96bb309d1a807bd9ae029d15b7",
         "tests/fixtures/labeled-account.ts": "d61acdb1ffd2b97def72bca39108456646c13cc12b846d0d555cc1a71a1990d0",
         "tests/fixtures/layer-rebuild.ts": "7a1a348f4dd1c2325839d90db02642502112c84175e1766a20ae3ee4090ded46",
+        "tests/fixtures/metadata.ts": "24a0fbb075036d86bf297c0578c50dd691e18bd85ce251ace283490f340cabb0",
         "tests/fixtures/multipart-upload.ts": "c0dd49c5f02f4c75645fd96ac0e3fedb39ccafc8823bc6af68c892c338b7800f",
         "tests/fixtures/mutation-invalidation.ts": "b84bc8e2c5a763f447b597fb5ac8f4acfbaf23aef9df71493d1c4fcafb797276",
         "tests/fixtures/mutation-streams.ts": "3161d28c88818b01b999d4a6fcf2c6c26973cd4e4980287eb97cf215d9a8aacc",
@@ -1143,7 +1146,8 @@
         "tests/http/execution.test.ts": "6b4e105019b66feb8a7b780b8330c6bf4c3d152486afe31b3c207c26b493d0f2",
         "tests/http/hydration.test.ts": "d789a20facadd3853cd2a33f7dc74a12244f381e63091d16a7ac28b7348e9506",
         "tests/http/live-query.test.ts": "1d831fffc8bb9bcf535d7b5dab557571580a5cde6d186537682dacc8a14854e8",
-        "tests/http/metadata-options.test.ts": "536cc2bff9a10c1f286b325d1a9c043462a4ae03c3b97208cb338a0ded4b3a0e",
+        "tests/http/metadata-options.test.ts": "1671163e2a1c630097b5f153f9bf832364814baae3436e13366b3ef359dc61cc",
+        "tests/http/metadata.oracle.test.ts": "bc53fda8c194704f44d3d4db62ae17df5e997a4139615e668ac77bc224b7ec01",
         "tests/http/multipart.test.ts": "4352fe5e0b9c18f839614863576d4edcbac79c031fcc8e1e2554cd63bc81242c",
         "tests/http/ndjson-query.test.ts": "1160dbc76f38cdce750131ba16ad118fdaad63827fa24ceda75a9dc106fd633e",
         "tests/http/query-options.test.ts": "9187c9a9f8810323a16a2c5ca5aca8f4d9d0bdd2b6936243097fb6531144d8a1",
@@ -1274,11 +1278,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "002b677069cf77f3f1c787a9e0e50548f6d7af18",
+      "head": "d1b68f6804fdb97c168720c4dfe73d82b527bf6e",
       "outcome": "no-change",
-      "reason": "The RPC attempt tests exercise the documented native key, skip, interception, retry and cancellation contract. The shared retry fixture only runs in tests. No library, API or guidance change.",
+      "reason": "The metadata API and the planning map already describe frozen metadata with data, status and raw headers. This fix restores the same contract for inherited and hidden fields from interceptors and sharing callbacks. Scoped metadata, structural sharing, hydration and conformance tests pass. No new option or consumer action is required.",
       "evidence": [
-        "Changed: tests/core/interceptor.test.ts, tests/core/query-attempts.oracle.test.ts, tests/fixtures/query-attempts.ts at 002b677069cf77f3f1c787a9e0e50548f6d7af18"
+        "Changed: src/core/metadata-query.ts, tests/fixtures/metadata.ts, tests/http/metadata-options.test.ts, tests/http/metadata.oracle.test.ts at d1b68f6804fdb97c168720c4dfe73d82b527bf6e"
       ]
     },
     "source:vite.config.ts": {
