@@ -27,14 +27,20 @@ const group = RpcGroup.make(
 export const rename = { id: 1, name: "Lovelace" };
 
 export const makeMutationApp = Effect.fnUntraced(function* makeMutationApp() {
+  let requests = 0;
+
   const client = yield* makeRpcTestClient(group, {
     "users.get": ({ id }) => Effect.succeed({ id, name: "Ada" }),
     "users.watch": () =>
       Stream.concat(Stream.succeed({ id: 1, name: "Ada" }), Stream.never),
     "users.rename": ({ id, name }) =>
-      name === "taken"
-        ? Effect.fail("name-taken" as const)
-        : Effect.succeed({ id, name }),
+      Effect.suspend(() => {
+        requests += 1;
+
+        return name === "taken"
+          ? Effect.fail("name-taken" as const)
+          : Effect.succeed({ id, name });
+      }),
     "audit.list": () => Effect.succeed([]),
   });
 
@@ -58,14 +64,21 @@ export const makeMutationApp = Effect.fnUntraced(function* makeMutationApp() {
       )
       .map(([name]) => name);
 
-  const observeRename = (leaf: typeof rpc.users.rename) =>
-    new MutationObserver(queryClient, leaf.mutationOptions());
+  const observeRename = (
+    leaf: typeof rpc.users.rename,
+    callbacks?: Pick<ReturnType<typeof leaf.mutationOptions>, "onSuccess">
+  ) =>
+    new MutationObserver(queryClient, {
+      ...leaf.mutationOptions(),
+      ...callbacks,
+    });
 
   const mutate = (leaf: typeof rpc.users.rename, input = rename) =>
     Effect.promise(async () => await observeRename(leaf).mutate(input));
 
   return {
     invalidated,
+    requests: () => requests,
     queryClient,
     rpc,
     observeRename,
