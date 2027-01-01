@@ -16,13 +16,15 @@ import {
   indexQueryPrefixes,
 } from "#effect-api-query/core/query-prefix-index";
 
+import { trailingSlots, View } from "../fixtures/query-prefix";
+
 const GeneratedView = Schema.Struct({
   keyPrefix: Schema.Literals(["first", "second"]),
   adapter: Schema.Literals(["rpc", "http"]),
   path: Schema.NonEmptyArray(Schema.Literals(["users", "read"])).check(
     Schema.isMaxLength(2)
   ),
-  view: Schema.Literals(["query", "metadata", "infinite", "live", "streamed"]),
+  view: View,
 });
 
 const Segment = Schema.Union([
@@ -38,14 +40,6 @@ const Lookup = {
   other: AnyPrefix,
   position: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3 })),
   slots: Schema.Array(Segment).check(Schema.isMaxLength(3)),
-};
-
-const trailingSlots = {
-  query: 1,
-  metadata: 1,
-  infinite: 1,
-  live: 2,
-  streamed: 2,
 };
 
 interface Entry {
