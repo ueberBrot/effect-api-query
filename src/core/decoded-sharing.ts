@@ -65,24 +65,74 @@ const compareOnce = <Outcome>(
   return outcome;
 };
 
-const zoneName = (value: unknown) =>
-  DateTime.isDateTime(value) && DateTime.isZoned(value)
-    ? DateTime.zoneToString(value.zone)
-    : undefined;
+type EffectScalar =
+  | BigDecimal.BigDecimal
+  | DateTime.DateTime
+  | Duration.Duration;
 
-/** `Equal.equals` ignores the name of a time zone and the scale of a decimal. */
+const dataFields = (...keys: readonly string[]) => {
+  const fields = new Set<PropertyKey>(keys);
+
+  return (value: EffectScalar) =>
+    Reflect.ownKeys(value).every((key) => {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+
+      return (
+        fields.has(key) &&
+        descriptor !== undefined &&
+        Object.hasOwn(descriptor, "value")
+      );
+    });
+};
+
+const plainDecimal = dataFields("value", "scale", "normalized");
+
+const plainDuration = dataFields("value");
+const plainUtc = dataFields("epochMilliseconds", "partsUtc");
+
+const plainZoned = dataFields(
+  "epochMilliseconds",
+  "partsUtc",
+  "zone",
+  "adjustedEpochMilliseconds",
+  "partsAdjusted"
+);
+
+const plainDateTime = (value: DateTime.DateTime) =>
+  !Object.hasOwn(value, "_tag") &&
+  (DateTime.isZoned(value) ? plainZoned(value) : plainUtc(value));
+
+const zoneName = (value: DateTime.DateTime) =>
+  DateTime.isZoned(value) ? DateTime.zoneToString(value.zone) : undefined;
+
 const sameEffectScalar = (
   previous: unknown,
   incoming: unknown
 ): boolean | undefined => {
-  if (BigDecimal.isBigDecimal(previous) && BigDecimal.isBigDecimal(incoming)) {
+  if (BigDecimal.isBigDecimal(incoming)) {
     return (
-      previous.scale === incoming.scale && Equal.equals(previous, incoming)
+      BigDecimal.isBigDecimal(previous) &&
+      plainDecimal(previous) &&
+      plainDecimal(incoming) &&
+      previous.scale === incoming.scale &&
+      previous.value === incoming.value
     );
   }
 
-  return DateTime.isDateTime(incoming) || Duration.isDuration(incoming)
-    ? zoneName(previous) === zoneName(incoming) &&
+  if (Duration.isDuration(incoming)) {
+    return (
+      Duration.isDuration(previous) &&
+      plainDuration(previous) &&
+      plainDuration(incoming) &&
+      Duration.equals(previous, incoming)
+    );
+  }
+
+  return DateTime.isDateTime(incoming)
+    ? DateTime.isDateTime(previous) &&
+        plainDateTime(previous) &&
+        plainDateTime(incoming) &&
+        zoneName(previous) === zoneName(incoming) &&
         Equal.equals(previous, incoming)
     : undefined;
 };
