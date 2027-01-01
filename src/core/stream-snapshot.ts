@@ -57,7 +57,9 @@ export type StreamSnapshotQueryOptions<
 };
 
 const assertIdle = (
-  query: Pick<Query, "getObserversCount" | "state"> | undefined
+  query:
+    | Pick<Query<unknown, unknown>, "getObserversCount" | "state">
+    | undefined
 ): void => {
   if (
     query !== undefined &&
@@ -123,9 +125,11 @@ export const fetchStreamSnapshot = async <
   assertIdle(existing);
   existing?.invalidate();
 
+  const freshOptions = { ...options, queryHash, initialDataUpdatedAt: 0 };
+
   const query = cache.build<TQueryFnData, TError, TQueryFnData, TQueryKey>(
     queryClient,
-    { ...options, queryHash, initialDataUpdatedAt: 0 }
+    freshOptions
   );
 
   signal?.throwIfAborted();
@@ -134,7 +138,7 @@ export const fetchStreamSnapshot = async <
     queryHash
   );
 
-  assertIdle(cache.get(queryHash));
+  assertIdle(current);
 
   if (current !== query) {
     throw new Error("Stream snapshots require a query that stays cached");
@@ -312,11 +316,9 @@ export const fetchStreamSnapshot = async <
 
   try {
     const fetching = queryClient.query({
-      ...options,
+      ...freshOptions,
       ...selectOnce,
-      queryHash,
       staleTime: 0,
-      initialDataUpdatedAt: 0,
       queryFn: capture,
       ...(persist !== undefined && { persister: persist }),
     });

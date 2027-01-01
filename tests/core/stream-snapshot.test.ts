@@ -10,11 +10,7 @@ import {
   QueryClient,
   QueryObserver,
 } from "@tanstack/query-core";
-import type {
-  QueryFunction,
-  QueryFunctionContext,
-  QueryKey,
-} from "@tanstack/query-core";
+import type { QueryFunction, QueryFunctionContext } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -29,30 +25,16 @@ import { fetchStreamSnapshot } from "#effect-api-query/advanced";
 import { captureFailure, gate } from "../fixtures/async.ts";
 import { group, makeWatchUtils, watchGroup } from "../fixtures/effect-rpc.ts";
 import { fakeFlatClient } from "../fixtures/fake-clients.ts";
-import { prefixedHash, makeQueryClient } from "../fixtures/query-cache.ts";
+import { makeQueryClient } from "../fixtures/query-cache.ts";
 import { releaseDefects } from "../fixtures/stream-finalizers";
 import {
   expectedSelection,
+  makePreviouslyHashedClient,
+  changeHashing,
+  observeAcquisition,
   observeSelection,
   SnapshotSelection,
 } from "../fixtures/stream-snapshot";
-
-const makePreviouslyHashedClient = () =>
-  new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false,
-        queryKeyHashFn: prefixedHash("old"),
-      },
-    },
-  });
-
-const changeHashing = (queryClient: QueryClient, prefix: QueryKey) => {
-  queryClient.setQueryDefaults(prefix, {
-    retry: false,
-    queryKeyHashFn: prefixedHash("new"),
-  });
-};
 
 const runDirectly = async (
   run: QueryFunction<number, string[]>,
@@ -614,42 +596,11 @@ describe("stream snapshots", () => {
     { name: "its own invalidation", seeded: true },
     { name: "the creation of its query", seeded: false },
   ])("handles an abort during $name", async ({ seeded }) => {
-    const queryClient = new QueryClient();
-    const queryKey = ["aborted-invalidation"];
-    const controller = new AbortController();
-    const reason = new Error("left the page");
-    const unhandled = vi.fn<(error: Error) => void>();
+    const result = await Effect.runPromise(
+      observeAcquisition({ seeded, action: "abort" }).pipe(Effect.scoped)
+    );
 
-    if (seeded) {
-      queryClient.setQueryData(queryKey, 1);
-    }
-
-    const stop = queryClient.getQueryCache().subscribe((event) => {
-      if (
-        event.type === "added" ||
-        (event.type === "updated" && event.action.type === "invalidate")
-      ) {
-        controller.abort(reason);
-      }
-    });
-
-    process.on("unhandledRejection", unhandled);
-
-    try {
-      await expect(
-        fetchStreamSnapshot(
-          queryClient,
-          { queryKey, queryFn: () => 2 },
-          { signal: controller.signal }
-        )
-      ).rejects.toBe(reason);
-      await setImmediate();
-      expect(unhandled).not.toHaveBeenCalled();
-    } finally {
-      process.off("unhandledRejection", unhandled);
-      stop();
-      queryClient.clear();
-    }
+    expect(result).toMatchObject({ result: "abort", calls: 0, unhandled: 0 });
   });
 
   it.effect("lets the captured query refetch without an observer", () =>
@@ -767,93 +718,32 @@ describe("stream snapshots", () => {
       })
     );
 
-    it.effect("refuses a query that its own invalidation refetches", () =>
-      Effect.gen(function* refetchesOnInvalidation() {
-        const queryClient = yield* makeQueryClient();
-        const { queryFn, release, signals } = makeRuns();
-        queryClient.setQueryData(queryKey, 0);
-        let fetched: Promise<number> | undefined;
+    test.each([true, false])(
+      "leaves a subscriber fetch alone during acquisition (seeded %s)",
+      async (seeded) => {
+        const result = await Effect.runPromise(
+          observeAcquisition({ seeded, action: "fetch" }).pipe(Effect.scoped)
+        );
 
-        const stop = queryClient.getQueryCache().subscribe((event) => {
-          if (event.type === "updated" && event.action.type === "invalidate") {
-            fetched = queryClient.query({
-              queryKey,
-              queryFn: async ({ signal }) => {
-                signals.push(signal);
-                await release.promise;
-
-                return 5;
-              },
-            });
-          }
+        expect(result).toMatchObject({
+          result: "busy",
+          calls: 0,
+          other: 5,
+          cancelled: false,
         });
-
-        yield* Effect.promise(async () => {
-          await expect(
-            fetchStreamSnapshot(queryClient, { queryKey, queryFn })
-          ).rejects.toThrow("idle query without observers");
-          release.open();
-          await expect(fetched).resolves.toBe(5);
-        });
-        stop();
-        expect(signals.map((signal) => signal.aborted)).toStrictEqual([false]);
-      })
-    );
-
-    it.effect(
-      "refuses a query that a subscriber fetches when it is added",
-      () =>
-        Effect.gen(function* fetchesOnAdded() {
-          const queryClient = yield* makeQueryClient();
-          const release = gate();
-          const queryFn = vi.fn<() => number>(() => 1);
-          let fetched: Promise<number> | undefined;
-
-          const stop = queryClient.getQueryCache().subscribe((event) => {
-            if (event.type === "added") {
-              fetched = queryClient.query({
-                queryKey,
-                queryFn: async () => {
-                  await release.promise;
-
-                  return 5;
-                },
-              });
-            }
-          });
-
-          yield* Effect.promise(async () => {
-            await expect(
-              fetchStreamSnapshot(queryClient, { queryKey, queryFn })
-            ).rejects.toThrow("idle query without observers");
-            release.open();
-            await expect(fetched).resolves.toBe(5);
-          });
-          stop();
-          expect(queryFn).not.toHaveBeenCalled();
-        })
+      }
     );
 
     it.effect(
       "refuses a query that a subscriber removes when it is added",
       () =>
         Effect.gen(function* removesOnAdded() {
-          const queryClient = yield* makeQueryClient();
-          const queryFn = vi.fn<() => number>(() => 1);
-
-          const stop = queryClient.getQueryCache().subscribe((event) => {
-            if (event.type === "added") {
-              queryClient.removeQueries({ queryKey });
-            }
+          const result = yield* observeAcquisition({
+            seeded: false,
+            action: "remove",
           });
 
-          yield* Effect.promise(async () => {
-            await expect(
-              fetchStreamSnapshot(queryClient, { queryKey, queryFn })
-            ).rejects.toThrow("a query that stays cached");
-          });
-          stop();
-          expect(queryFn).not.toHaveBeenCalled();
+          expect(result).toMatchObject({ result: "removed", calls: 0 });
         })
     );
 
