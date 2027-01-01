@@ -10,8 +10,9 @@ import * as Effect from "effect/Effect";
 
 import { configureUtils } from "#effect-api-query";
 
+import { sparseArray } from "../fixtures/array-values";
 import { captureFailure, nextTurn, pauseInterceptor } from "../fixtures/async";
-import { makeRead, sparseArray } from "../fixtures/decoded-sharing";
+import { makeRead } from "../fixtures/decoded-sharing";
 import {
   corruptObservation,
   effectChecks,

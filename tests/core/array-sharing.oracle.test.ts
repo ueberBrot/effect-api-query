@@ -1,6 +1,7 @@
 import { oracleProperty } from "@tanstack/oracles";
 
-import { sparseArray, TaggedList } from "../fixtures/decoded-sharing";
+import { sparseArray } from "../fixtures/array-values";
+import { TaggedList } from "../fixtures/decoded-sharing";
 import { corruptObservation } from "../fixtures/oracle-checkpoints";
 import { placedChecks } from "../fixtures/sharing-oracle";
 

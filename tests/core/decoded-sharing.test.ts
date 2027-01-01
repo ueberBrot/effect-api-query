@@ -17,11 +17,10 @@ import * as Stream from "effect/Stream";
 
 import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
 
+import { sparseArray, cyclicList } from "../fixtures/array-values";
 import { DecodedRecord } from "../fixtures/decoded-record";
 import {
   cacheTwice,
-  cyclicList,
-  sparseArray,
   TaggedList,
   unreadable,
   weight,
