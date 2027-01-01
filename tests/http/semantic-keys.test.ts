@@ -28,7 +28,7 @@ import {
 import type { JsonValue } from "#effect-api-query";
 
 import { makeUnusedHttpClient } from "../fixtures/http-client";
-import { upload } from "../fixtures/multipart-upload";
+import { encoderApi } from "../fixtures/multipart-upload";
 
 const expectMissingEncoder = (contract: HttpApi.Constraint) => {
   expect(() =>
@@ -692,16 +692,7 @@ describe("HTTP semantic keys", () => {
   });
 
   it("validates the declaration-based encoder map atomically, including empty unknown groups", () => {
-    const contract = HttpApi.make("maps").add(
-      HttpApiGroup.make("forms.v1", { topLevel: true }).add(
-        HttpApiEndpoint.post("save.one", "/save", {
-          payload: [Schema.String, Schema.Finite],
-        }),
-        HttpApiEndpoint.get("ping", "/ping"),
-        upload
-      )
-    );
-
+    const contract = encoderApi;
     let encoded = false;
 
     const encode = () => {

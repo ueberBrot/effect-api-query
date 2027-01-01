@@ -6,7 +6,6 @@ import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
-import * as Predicate from "effect/Predicate";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
@@ -17,10 +16,12 @@ import {
   createRpcQueryUtils,
   skipToken,
 } from "#effect-api-query";
-import { acquireQueryOwner, prepareInput } from "#effect-api-query/advanced";
+import { prepareInput } from "#effect-api-query/advanced";
 
 import { looseContract, makeUnusedRpcClient } from "../fixtures/effect-rpc";
 import { makeUnusedHttpClient } from "../fixtures/http-client";
+import { acquireEmptyOwner } from "../fixtures/query-owner";
+import { isLazyLeafProperty } from "../fixtures/utility-descriptors";
 
 const rpcContract = RpcGroup.make(
   Rpc.make("users.get", {
@@ -88,20 +89,6 @@ const unusedHttpClient = Effect.runSync(makeUnusedHttpClient(httpContract));
 const http = createHttpApiQueryUtils(httpContract, {
   client: unusedHttpClient,
 });
-
-const isLazyLeafProperty = (
-  target: { readonly key: () => readonly unknown[] },
-  key: string
-): boolean => {
-  const descriptor = Object.getOwnPropertyDescriptor(target, key);
-
-  if (descriptor?.enumerable !== true || descriptor.configurable !== false) {
-    return false;
-  }
-
-  // oxlint-disable-next-line typescript/unbound-method
-  return Predicate.isFunction(descriptor.get);
-};
 
 describe("unified { input, ... } *Key builders", () => {
   it.prop(
@@ -265,10 +252,7 @@ describe("lazy-memoized frozen leaves", () => {
           },
         });
 
-        const owner = yield* Effect.promise(
-          async () =>
-            await acquireQueryOwner(async () => await Promise.resolve({}))
-        );
+        const owner = yield* Effect.promise(acquireEmptyOwner);
 
         try {
           const tracked = owner.trackUtils(configured);

@@ -225,6 +225,9 @@ oracleProperty({
     "src/core/key-layout.ts#httpKeyNamespace",
     "src/core/key-layout.ts#rpcKeyNamespace",
     "src/core/utility-tree.ts#operationViews",
+    "src/core/utility-tree.ts#buildBranch",
+    "src/core/utility-tree.ts#insertLeaf",
+    "src/core/utility-tree.ts#build",
   ],
   law: {
     statement:

@@ -9,7 +9,7 @@ import { createHttpApiQueryUtils } from "#effect-api-query";
 
 import { makeUnusedHttpClient } from "./http-client";
 
-export const upload = HttpApiEndpoint.post("upload", "/upload", {
+const upload = HttpApiEndpoint.post("upload", "/upload", {
   payload: Schema.Struct({ file: Schema.String }).pipe(
     HttpApiSchema.asMultipart()
   ),
@@ -30,3 +30,15 @@ export const makeUploadTree = Effect.map(
 export const makeUploadLeaf = makeUploadTree.pipe(
   Effect.map((tree) => tree.files.upload)
 );
+
+export const encoderApi = HttpApi.make("maps")
+  .add(
+    HttpApiGroup.make("forms.v1", { topLevel: true }).add(
+      HttpApiEndpoint.post("save.one", "/save", {
+        payload: [Schema.String, Schema.Finite],
+      }),
+      HttpApiEndpoint.get("ping", "/ping"),
+      upload
+    )
+  )
+  .add(HttpApiGroup.make("files").add(upload));

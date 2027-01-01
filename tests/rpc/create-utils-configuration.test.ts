@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -16,32 +15,14 @@ import type {
 
 import { captureThrown } from "../fixtures/async";
 import { group, makeUnusedRpcClient } from "../fixtures/effect-rpc";
+import {
+  configureTags,
+  duplicateRequestGroup,
+  redactedGroup,
+  invalidSegments,
+} from "../fixtures/rpc-configuration";
 
 const DecodingService = Context.Service<object>("DecodingService");
-
-const invalidSegments = [
-  "",
-  "__proto__",
-  "call",
-  "constructor",
-  "effect",
-  "infiniteKey",
-  "infiniteOptions",
-  "key",
-  "liveKey",
-  "liveOptions",
-  "metadataKey",
-  "metadataOptions",
-  "mutationKey",
-  "mutationOptions",
-  "prototype",
-  "queryFilter",
-  "queryKey",
-  "queryOptions",
-  "streamedKey",
-  "streamedOptions",
-  "toStream",
-];
 
 const Segment = Schema.Literals(["users", "read", "Key", "toString"]);
 const Segments = Schema.Array(Segment).check(Schema.isMaxLength(2));
@@ -54,17 +35,6 @@ const Paths = Schema.NonEmptyArray(Path).check(
 );
 
 const contains = (parent: string, tag: string) => tag.startsWith(`${parent}.`);
-
-const configure = (tags: readonly string[]) => () => {
-  const tagGroup = RpcGroup.make(
-    ...tags.map((tag) => Rpc.make(tag, { success: Schema.Void }))
-  );
-
-  return createRpcQueryUtils(tagGroup, {
-    client: makeUnusedRpcClient(tagGroup),
-    keyPrefix: ["app"],
-  });
-};
 
 describe("createRpcQueryUtils configuration", () => {
   it("rejects a key prefix when a getter removes a later enumerated property", () => {
@@ -158,7 +128,7 @@ describe("createRpcQueryUtils configuration", () => {
       for (const segment of invalidSegments) {
         const rpcTag = [...before, segment, ...after].join(".");
 
-        expect(configure([rpcTag])).toThrow(
+        expect(configureTags([rpcTag])).toThrow(
           expect.objectContaining<Partial<EffectRpcQueryConfigError>>({
             _tag: "EffectRpcQueryConfigError",
             code: "InvalidRpcPath",
@@ -186,9 +156,9 @@ describe("createRpcQueryUtils configuration", () => {
       });
 
       if (collision === undefined) {
-        expect(configure(tags)).not.toThrow();
+        expect(configureTags(tags)).not.toThrow();
       } else {
-        expect(configure(tags)).toThrow(
+        expect(configureTags(tags)).toThrow(
           expect.objectContaining<Partial<EffectRpcQueryConfigError>>({
             _tag: "EffectRpcQueryConfigError",
             code: "RpcPathCollision",
@@ -200,23 +170,7 @@ describe("createRpcQueryUtils configuration", () => {
   );
 
   it("rejects duplicate projected paths retained under different request-map keys", () => {
-    const First = Rpc.make("duplicates.read", {
-      success: Schema.Literal("first"),
-    });
-
-    const Duplicate = Rpc.make("duplicates.read", {
-      success: Schema.Literal("second"),
-    });
-
-    const duplicateGroup = RpcGroup.make(First);
-    const { requests } = duplicateGroup;
-
-    if (!Predicate.isMap(requests)) {
-      throw new TypeError("Expected a mutable RPC request map");
-    }
-
-    requests.set("duplicate-map-key", Duplicate);
-
+    const duplicateGroup = duplicateRequestGroup();
     expect(() =>
       createRpcQueryUtils(duplicateGroup, {
         client: makeUnusedRpcClient(duplicateGroup),
@@ -381,19 +335,12 @@ describe("createRpcQueryUtils configuration", () => {
   });
 
   it("requires a custom key encoder for explicitly redacted payloads", () => {
-    const Secret = Rpc.make("secrets.read", {
-      payload: { secret: Schema.Redacted(Schema.String) },
-      success: Schema.String,
-    });
-
-    const secretGroup = RpcGroup.make(Secret);
-
     type SecretOptions = CreateRpcQueryUtilsOptions<
-      typeof secretGroup,
+      typeof redactedGroup,
       readonly ["app"]
     >;
 
-    const client = makeUnusedRpcClient(secretGroup);
+    const client = makeUnusedRpcClient(redactedGroup);
 
     // @ts-expect-error Runtime validation requires an encoder for redacted payloads.
     const unsafeOptions: SecretOptions = {
@@ -401,7 +348,7 @@ describe("createRpcQueryUtils configuration", () => {
       keyPrefix: ["app"] as const,
     };
 
-    expect(() => createRpcQueryUtils(secretGroup, unsafeOptions)).toThrow(
+    expect(() => createRpcQueryUtils(redactedGroup, unsafeOptions)).toThrow(
       expect.objectContaining<Partial<EffectRpcQueryConfigError>>({
         _tag: "EffectRpcQueryConfigError",
         code: "MissingKeyEncoder",
@@ -411,7 +358,7 @@ describe("createRpcQueryUtils configuration", () => {
 
     let receivedRedacted = false;
 
-    const utils = createRpcQueryUtils(secretGroup, {
+    const utils = createRpcQueryUtils(redactedGroup, {
       client,
       keyEncoders: {
         "secrets.read": (payload) => {

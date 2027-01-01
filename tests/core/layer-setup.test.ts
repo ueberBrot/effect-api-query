@@ -11,15 +11,12 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as Rpc from "effect/rpc/Rpc";
-import * as RpcClient from "effect/rpc/RpcClient";
 import * as RpcGroup from "effect/rpc/RpcGroup";
-import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
@@ -40,6 +37,7 @@ import {
   observeReleases,
   RebuildCase,
 } from "../fixtures/layer-rebuild";
+import { unusedLayer } from "../fixtures/rpc-configuration";
 import { AccountApi, Auth } from "../types/docs-account-contract.ts";
 
 const Missing = Schema.TaggedStruct("Missing", { id: Schema.Int });
@@ -90,10 +88,6 @@ const makeServer = () =>
   serveRpc(usersRpc, rpcHandlers, {
     routes: HttpApiBuilder.layer(usersApi).pipe(Layer.provide(httpHandlers)),
   });
-
-const unusedLayer = RpcClient.layerProtocolHttp({
-  url: "http://test.local/rpc",
-}).pipe(Layer.provide([RpcSerialization.layerJson, FetchHttpClient.layer]));
 
 const recordResource = (events: string[]) =>
   Effect.acquireRelease(
