@@ -6,6 +6,7 @@ import * as Schema from "effect/Schema";
 
 import { createRpcQueryUtils } from "#effect-api-query";
 
+import { Weight } from "../types/docs-structural-sharing";
 import { makeUnusedRpcClient, makeRpcTestClient } from "./effect-rpc";
 
 const group = RpcGroup.make(Rpc.make("read", { success: Schema.Unknown }));
@@ -57,6 +58,21 @@ export class TaggedList extends Array<number> {
 export const sparseArray = () => {
   const list = [5, 1];
   Reflect.deleteProperty(list, 0);
+
+  return list;
+};
+
+export const unreadable: PropertyDescriptor = {
+  get: () => {
+    throw new Error("The getter was read");
+  },
+};
+
+export const weight = (unit: string) => new Weight({ grams: 5 }).shownIn(unit);
+
+export const cyclicList = () => {
+  const list: unknown[] = [];
+  list.push(list);
 
   return list;
 };

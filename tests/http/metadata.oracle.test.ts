@@ -234,7 +234,7 @@ const observeMetadata = Effect.fnUntraced(function* observeMetadata({
 oracleProperty({
   owns: [
     "src/core/metadata-query.ts#freezeMetadata",
-    "src/core/metadata-query.ts#isEnumerableDataProperty",
+    "src/core/container-sharing.ts#isEnumerableDataProperty",
     "src/core/metadata-query.ts#hasPlainSnapshotProperties",
     "src/core/metadata-query.ts#ownEnvelope",
     "src/core/metadata-query.ts#headersToCopy",

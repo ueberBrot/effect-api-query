@@ -11,6 +11,7 @@ import * as Predicate from "effect/Predicate";
 import { isCallback } from "./configure";
 import type { RuntimeOptions } from "./configure";
 import type { Container } from "./container-sharing";
+import { ownDataProperty } from "./container-sharing";
 import { findQuery } from "./query-entry";
 
 export interface FetchedPolicy {
@@ -122,18 +123,11 @@ export const markFetched = <Data>(
   return data;
 };
 
-/** Skips getters, because Query Core reads nothing when sharing is off. */
-const ownSlot = (
-  container: Container,
-  key: PropertyKey
-): { readonly value?: unknown } | undefined =>
-  Object.getOwnPropertyDescriptor(container, key);
-
 const pagePolicy = (
   records: WeakMap<object, FetchedPolicy>,
   data: Container
 ): FetchedPolicy | undefined => {
-  const pages = ownSlot(data, "pages")?.value;
+  const pages = ownDataProperty(data, "pages")?.value;
 
   if (!Array.isArray(pages)) {
     return undefined;
@@ -141,7 +135,7 @@ const pagePolicy = (
 
   const values = Function.pipe(
     Array.prototype.keys.call(pages),
-    Iterable.map((index) => ownSlot(pages, index)?.value),
+    Iterable.map((index) => ownDataProperty(pages, index)?.value),
     Iterable.filter(Predicate.isObjectOrArray)
   );
 

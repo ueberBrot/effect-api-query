@@ -1,9 +1,9 @@
 import * as Effect from "effect/Effect";
 
-import { cacheTwice } from "./decoded-sharing";
+import { cacheTwice, unreadable } from "./decoded-sharing";
 import { effectChecks } from "./oracle-checkpoints";
 
-export const byPlacement = <Kind extends string>(kinds: readonly Kind[]) =>
+const byPlacement = <Kind extends string>(kinds: readonly Kind[]) =>
   kinds.flatMap((kind) => [false, true].map((nested) => ({ kind, nested })));
 
 const at = <Item>(item: Item, nested: boolean) =>
@@ -30,6 +30,37 @@ export const referenceChecks = <History extends { readonly nested: boolean }>(
         return { reference: data === previous, incoming: data === incoming };
       })
   );
+
+export const placedChecks = <Kind extends string>(
+  id: string,
+  kinds: readonly Kind[],
+  equivalent: readonly NoInfer<Kind>[],
+  samples: Record<Kind, (n: 1 | 2) => object>
+) => {
+  const histories = byPlacement(kinds);
+
+  type History = (typeof histories)[number];
+
+  return {
+    histories: { enumerated: histories, states: kinds },
+    label: ({ kind, nested }: History) => (nested ? `set-${kind}` : kind),
+    reached: ({ kind }: History) => [kind],
+    ...referenceChecks<History>(
+      id,
+      ({ kind }) => equivalent.includes(kind),
+      ({ kind }, n) => samples[kind](n)
+    ),
+  };
+};
+
+export const withPrototype = <Value extends object>(
+  value: Value,
+  prototype: ReturnType<typeof Reflect.getPrototypeOf>
+) => {
+  Object.setPrototypeOf(value, prototype);
+
+  return value;
+};
 
 const states = [
   "same",
@@ -84,25 +115,16 @@ const withState = <Value extends object>(
     }
 
     case "subclass": {
-      if (n === 2) {
-        const prototype = {};
-        Object.setPrototypeOf(prototype, Reflect.getPrototypeOf(item));
-
-        Object.setPrototypeOf(item, prototype);
-      }
-
-      return item;
+      return n === 1
+        ? item
+        : withPrototype(item, withPrototype({}, Reflect.getPrototypeOf(item)));
     }
 
     case "previous-getter":
     case "getter": {
       return (state === "getter") === (n === 1)
         ? item
-        : Object.defineProperty(item, access, {
-            get: () => {
-              throw new Error("read an application accessor");
-            },
-          });
+        : Object.defineProperty(item, access, unreadable);
     }
 
     default: {

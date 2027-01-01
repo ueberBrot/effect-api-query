@@ -25,6 +25,7 @@ const nativeField = {
 
 const owns = [
   "src/core/decoded-sharing.ts#sameEffectScalar",
+  "src/core/decoded-sharing.ts#sameData",
   "src/core/decoded-sharing.ts#zoneName",
   "src/core/decoded-sharing.ts#dataFields",
   "src/core/decoded-sharing.ts#plainDateTime",

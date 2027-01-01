@@ -2,17 +2,15 @@ import type { QueryFunctionContext } from "@tanstack/query-core";
 import * as Predicate from "effect/Predicate";
 
 import type { RuntimeOptions } from "./configure";
+import { isEnumerableDataProperty } from "./container-sharing";
 import { markFetched } from "./fetched-policy";
 
 const fields = ["data", "status", "headers"] as const;
 
-const isEnumerableDataProperty = (descriptor: PropertyDescriptor) =>
-  descriptor.enumerable === true && Object.hasOwn(descriptor, "value");
-
 const hasPlainSnapshotProperties = (value: RuntimeOptions) =>
   Object.isFrozen(value) &&
-  Object.values(Object.getOwnPropertyDescriptors(value)).every(
-    isEnumerableDataProperty
+  Object.getOwnPropertyNames(value).every((key) =>
+    isEnumerableDataProperty(value, key)
   );
 
 const headersToCopy = (headers: RuntimeOptions[string]) =>

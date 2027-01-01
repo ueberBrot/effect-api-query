@@ -26,7 +26,7 @@ skills:
       - Immutable captured input and nontransferable prepared-input ownership
       - HTTP decoded requests, SSE and NDJSON, multipart mutations, metadata, and omitted streaming uploads or upgrades
       - Inferred operation types, tree/branch/leaf policy configuration, execution interception, native defaults, and view filters
-      - Share decoded values without modifying immutable responses
+      - Reuse decoded data without invoking application accessors
       - Mutation policies that declare the queries they invalidate
       - An HTTP client Layer plugin that follows Retry-After for HttpApi and RPC over HTTP
       - Test seams with seeded data, a replaced fetch, or an in-memory client

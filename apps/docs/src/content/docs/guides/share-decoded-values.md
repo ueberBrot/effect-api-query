@@ -29,6 +29,8 @@ The cache keeps an old value only if the new one has the same class and the same
 | `DateTime`, `Duration`, `BigDecimal` | The value, the name of the time zone, and the scale are equal |
 | `Option`, `Result`, and other values that implement Effect's `Equal` | All own properties are equal and `Equal.equals` returns true |
 
+If an incoming array or record has an own getter or setter, the cache takes that value without calling the accessor. If only the old value has an accessor, the cache can still reuse equal siblings. For example, a getter for the old `status` does not prevent sharing the `data` field. When only some entries change, the cache preserves ordinary fields named `constructor` or `__proto__` as data.
+
 Adding a property to a `Date`, `URL`, `Uint8Array`, `Map`, `Set`, `DateTime`, `Duration`, or `BigDecimal` makes the cache use the incoming value. This includes non-enumerable fields and symbols. You can freeze a decoded `BigDecimal`. The cache compares its coefficient and scale directly, so a refetch never needs to write a normalized value to it.
 
 To check a byte view for extra properties, JavaScript enumerates one key per byte. Above 64 KiB the cache takes the new view without that allocation, even if the bytes match. If the server assigns a new revision whenever any field changes, a [custom comparison](#use-your-own-comparison) can compare revisions instead.
