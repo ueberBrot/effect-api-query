@@ -65,6 +65,23 @@ export const invalidTimeouts = [
   { name: "string", value: "10" },
 ];
 
+export const recordUnhandledRejections = () => {
+  let count = 0;
+
+  const receive = () => {
+    count += 1;
+  };
+
+  process.on("unhandledRejection", receive);
+
+  return {
+    count: () => count,
+    stop: () => {
+      process.off("unhandledRejection", receive);
+    },
+  };
+};
+
 export const gate = () => {
   let open!: () => void;
 

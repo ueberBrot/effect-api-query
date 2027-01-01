@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "3cfda0ab056fd627ced8e92e119acf958d0fd6dbd4aaa1b1572b8fe4819c4432",
+      "fingerprint": "b4b46fa8183d91bf226e2597f3922062161927d63291d7bf2098c660fc7a345a",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -333,7 +333,7 @@
         "src/core/schema-key.ts": "ea1b50561658c8f347081df4082884818db8fda4d6a44a198cae890698d2df9f",
         "src/core/stream-publication.ts": "477cf7ff14ac6da402c59d76e1edaa53e5e6839675c5e93018e48d90d5f637fd",
         "src/core/stream-recovery.ts": "c422a10de6d9cffdeb6d75bb39f1d820683c5f0eef89194272631ce2cff1b93b",
-        "src/core/stream-snapshot.ts": "0dbd3163cbb4173200a507c660b75ad3fabbedbc28b4a9f6bb68401707fd5b2b",
+        "src/core/stream-snapshot.ts": "a365bc2190a7a809c41d8cc8d3d1ba6f3001c9c52ca6b039b664c2233092194c",
         "src/core/streamed-query.ts": "89aa7b4cc32fd8ba9fa2768e644b38016c3e7e49ab0b2db28cccf4dc32f9d40d",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "4d821a27c4d1758738ff0c886cc114391ec09c5c8dada0f047a73dba6c085e55",
@@ -417,13 +417,14 @@
         "tests/core/stream-snapshot-conformance.test.ts": "6e48f8414640af5bf8d0a2599af157e425b86d92b94d1bc7b9dc40b2e8864fd0",
         "tests/core/stream-snapshot-entry.oracle.test.ts": "8857ceaafbe5622ef4ff7dbc5bd909ab86e0f5469ffde0aa0cf04cdaf2a93b13",
         "tests/core/stream-snapshot-refetch.oracle.test.ts": "65e53851bdbcd1d590332205d63b334708fec5572fb1faed1726e32a17a6bb9f",
+        "tests/core/stream-snapshot-rollback.oracle.test.ts": "de5e5868b4d97a70b27e4bcba2fc69fb149042fda608f8a3ebc9fbfc1498530b",
         "tests/core/stream-snapshot-settlement.oracle.test.ts": "94ff548e703c12a51ca001e6b6f64d1eb5dac648821d996d262394cbfc7b2e39",
         "tests/core/stream-snapshot.oracle.test.ts": "ff4dc983fc625f5c87c96ffb49c84b83a5861667d1cad2168c8b46e77d5bcaee",
-        "tests/core/stream-snapshot.test.ts": "133263ca311f31cdcda589cd71352afbd3b2ecf621b7098ede71625db638843a",
+        "tests/core/stream-snapshot.test.ts": "0a48bcf15e4b20e489f13aaa50471aa071919cbcd87545b56f249d13d25933a1",
         "tests/core/stream-window.oracle.test.ts": "5f18ca63fc4c57a492386aba3fbb9a0883f225f546bb12e674a2e32c32dfb80b",
         "tests/core/streamed-query-stale-time.test.ts": "e634299c1909035456528c76d9f9efa2f437076b175c87903e0ca29b900d4fea",
         "tests/core/to-stream.test.ts": "b78c81aacd4e5a205be48568f68a9ab23ff303e25ae6086e49ac4859b937e83b",
-        "tests/fixtures/async.ts": "596666af7a3efa926d60515d3827d3b293e2d59b540113143d453419e9703521",
+        "tests/fixtures/async.ts": "17a725e63f0728d551d8e1ae43cc84e554a5de8fe78d3de17fdd6599471b44c6",
         "tests/fixtures/decoded-sharing.ts": "96fae07241448a0b4c979f6ce0efb28e00911773540c942b0e5bd79033b9e364",
         "tests/fixtures/docs-websocket-use.ts": "1c0778c113eeaf4a451c14814533f4e00077287ba76befb535ccd05b39b0fc2c",
         "tests/fixtures/effect-rpc.ts": "bb439ade18a7ba2dc8db17482da2fe61fd17982d2f06454b7609a0edd74512ab",
@@ -451,6 +452,7 @@
         "tests/fixtures/server-local-authorization.ts": "c39fb60654c4cac581b75fc95e41ff1f8f639fe83793b32bff03277d04a5f0c9",
         "tests/fixtures/slow-cleanup.ts": "6ccea385e71381cdcf01725aabc16910364b95d675ad67c47097110d823237ab",
         "tests/fixtures/snapshot-refetch.ts": "6c949c2adebfbbe7ba3f89eb5d49d1ac143e2700adf4e99d32d24f50b101aa21",
+        "tests/fixtures/snapshot-rollback.ts": "4cd3676fc72143e276b3f7a3d0eb3b9d01a5e40ddc4d8352e92e29b413422bc7",
         "tests/fixtures/snapshot-run.ts": "a2e6ed0e6f719f92aa57061a2f7d002e03262d959e88f5ffd24acb4c4f18f3f3",
         "tests/fixtures/socket-client.ts": "ae7c13d4ffee613df2b9736a509f76c4b66a3c18093e3a22d41dbbb660a14cd4",
         "tests/fixtures/spec-trace.ts": "e18ebd96f47f4e0be058ad1e8f7a89cd5590e9f95d7cf77adaa05808220dbae5",
@@ -460,7 +462,7 @@
         "tests/fixtures/stream-publications.ts": "8a5f5ee7e94b9a4078abf8db95fa0b3c13f06077e91adfedc5392eb9f6751935",
         "tests/fixtures/stream-refetch.ts": "fb5d52e0908a87caf5729cf38ffb46620fab8256390f1216be197fe380201551",
         "tests/fixtures/stream-run.ts": "e2b514107cbcb93aefe4cd66213040a18b06194ee3fda730a93caaf9d0eca0a0",
-        "tests/fixtures/stream-snapshot.ts": "5198da6f1bbdd3a47e09c7a144ff023b26873273fb45c7036f5970c1498b60c8",
+        "tests/fixtures/stream-snapshot.ts": "9981c5a60828a6d52e235409651414af6826a3d890bae34a0542b0594f682bde",
         "tests/fixtures/stream-window.ts": "e882a099db874550cb38f1de7f251e126b466a736b44cdc1605003a815e21f68",
         "tests/fixtures/timers.ts": "e80d2cf45631759419a5e02d4ed15e8f1312d532437c7a81bdfd042be81c2e00",
         "tests/fixtures/user-events.ts": "d7a9089e4e2bca805dad96194c984508c8ac071b6e2132dcf396788d7f34a4e8",
@@ -614,15 +616,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "7739789c4cd70dd1411956357f8f947e5c55cb54",
+      "head": "d9750900d9c62ae715b09c6b26362319450060c6",
       "outcome": "no-change",
-      "reason": "Close a persister attempt as soon as it returns or rejects while preserving accepted work. This implements the existing snapshot late-start rule and leaves documented use unchanged. Verified by 207 deterministic checks, Spock conformance, 156 timing comparisons and the quality gate.",
+      "reason": "The abort listener now reads the same request reason from the dispatching AbortSignal. Snapshot rollback, delayed notification and retained callback tests verify the existing contract. Verified with 156 timing comparisons, Spock conformance and all quality tasks. No changes to shipped guidance.",
       "evidence": [
-        "Changed: src/core/stream-snapshot.ts, tests/core/stream-snapshot-conformance.test.ts, tests/core/stream-snapshot-refetch.oracle.test.ts, tests/core/stream-snapshot-settlement.oracle.test.ts, tests/fixtures/snapshot-refetch.ts, tests/fixtures/snapshot-run.ts at 7739789c4cd70dd1411956357f8f947e5c55cb54"
+        "Changed: src/core/stream-snapshot.ts, tests/core/stream-snapshot-rollback.oracle.test.ts, tests/core/stream-snapshot.test.ts, tests/fixtures/async.ts, tests/fixtures/snapshot-rollback.ts, tests/fixtures/stream-snapshot.ts at d9750900d9c62ae715b09c6b26362319450060c6"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "f261c22742818a769387c39ac2c4119a75fa2b555a03851ac12e008e44102b26",
+      "fingerprint": "89fe96bb5837f58725098d03d557128091631532ac7cc63b85a1affa57070a10",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -955,7 +957,7 @@
         "src/core/schema-key.ts": "ea1b50561658c8f347081df4082884818db8fda4d6a44a198cae890698d2df9f",
         "src/core/stream-publication.ts": "477cf7ff14ac6da402c59d76e1edaa53e5e6839675c5e93018e48d90d5f637fd",
         "src/core/stream-recovery.ts": "c422a10de6d9cffdeb6d75bb39f1d820683c5f0eef89194272631ce2cff1b93b",
-        "src/core/stream-snapshot.ts": "0dbd3163cbb4173200a507c660b75ad3fabbedbc28b4a9f6bb68401707fd5b2b",
+        "src/core/stream-snapshot.ts": "a365bc2190a7a809c41d8cc8d3d1ba6f3001c9c52ca6b039b664c2233092194c",
         "src/core/streamed-query.ts": "89aa7b4cc32fd8ba9fa2768e644b38016c3e7e49ab0b2db28cccf4dc32f9d40d",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "4d821a27c4d1758738ff0c886cc114391ec09c5c8dada0f047a73dba6c085e55",
@@ -1039,13 +1041,14 @@
         "tests/core/stream-snapshot-conformance.test.ts": "6e48f8414640af5bf8d0a2599af157e425b86d92b94d1bc7b9dc40b2e8864fd0",
         "tests/core/stream-snapshot-entry.oracle.test.ts": "8857ceaafbe5622ef4ff7dbc5bd909ab86e0f5469ffde0aa0cf04cdaf2a93b13",
         "tests/core/stream-snapshot-refetch.oracle.test.ts": "65e53851bdbcd1d590332205d63b334708fec5572fb1faed1726e32a17a6bb9f",
+        "tests/core/stream-snapshot-rollback.oracle.test.ts": "de5e5868b4d97a70b27e4bcba2fc69fb149042fda608f8a3ebc9fbfc1498530b",
         "tests/core/stream-snapshot-settlement.oracle.test.ts": "94ff548e703c12a51ca001e6b6f64d1eb5dac648821d996d262394cbfc7b2e39",
         "tests/core/stream-snapshot.oracle.test.ts": "ff4dc983fc625f5c87c96ffb49c84b83a5861667d1cad2168c8b46e77d5bcaee",
-        "tests/core/stream-snapshot.test.ts": "133263ca311f31cdcda589cd71352afbd3b2ecf621b7098ede71625db638843a",
+        "tests/core/stream-snapshot.test.ts": "0a48bcf15e4b20e489f13aaa50471aa071919cbcd87545b56f249d13d25933a1",
         "tests/core/stream-window.oracle.test.ts": "5f18ca63fc4c57a492386aba3fbb9a0883f225f546bb12e674a2e32c32dfb80b",
         "tests/core/streamed-query-stale-time.test.ts": "e634299c1909035456528c76d9f9efa2f437076b175c87903e0ca29b900d4fea",
         "tests/core/to-stream.test.ts": "b78c81aacd4e5a205be48568f68a9ab23ff303e25ae6086e49ac4859b937e83b",
-        "tests/fixtures/async.ts": "596666af7a3efa926d60515d3827d3b293e2d59b540113143d453419e9703521",
+        "tests/fixtures/async.ts": "17a725e63f0728d551d8e1ae43cc84e554a5de8fe78d3de17fdd6599471b44c6",
         "tests/fixtures/decoded-sharing.ts": "96fae07241448a0b4c979f6ce0efb28e00911773540c942b0e5bd79033b9e364",
         "tests/fixtures/docs-websocket-use.ts": "1c0778c113eeaf4a451c14814533f4e00077287ba76befb535ccd05b39b0fc2c",
         "tests/fixtures/effect-rpc.ts": "bb439ade18a7ba2dc8db17482da2fe61fd17982d2f06454b7609a0edd74512ab",
@@ -1073,6 +1076,7 @@
         "tests/fixtures/server-local-authorization.ts": "c39fb60654c4cac581b75fc95e41ff1f8f639fe83793b32bff03277d04a5f0c9",
         "tests/fixtures/slow-cleanup.ts": "6ccea385e71381cdcf01725aabc16910364b95d675ad67c47097110d823237ab",
         "tests/fixtures/snapshot-refetch.ts": "6c949c2adebfbbe7ba3f89eb5d49d1ac143e2700adf4e99d32d24f50b101aa21",
+        "tests/fixtures/snapshot-rollback.ts": "4cd3676fc72143e276b3f7a3d0eb3b9d01a5e40ddc4d8352e92e29b413422bc7",
         "tests/fixtures/snapshot-run.ts": "a2e6ed0e6f719f92aa57061a2f7d002e03262d959e88f5ffd24acb4c4f18f3f3",
         "tests/fixtures/socket-client.ts": "ae7c13d4ffee613df2b9736a509f76c4b66a3c18093e3a22d41dbbb660a14cd4",
         "tests/fixtures/spec-trace.ts": "e18ebd96f47f4e0be058ad1e8f7a89cd5590e9f95d7cf77adaa05808220dbae5",
@@ -1082,7 +1086,7 @@
         "tests/fixtures/stream-publications.ts": "8a5f5ee7e94b9a4078abf8db95fa0b3c13f06077e91adfedc5392eb9f6751935",
         "tests/fixtures/stream-refetch.ts": "fb5d52e0908a87caf5729cf38ffb46620fab8256390f1216be197fe380201551",
         "tests/fixtures/stream-run.ts": "e2b514107cbcb93aefe4cd66213040a18b06194ee3fda730a93caaf9d0eca0a0",
-        "tests/fixtures/stream-snapshot.ts": "5198da6f1bbdd3a47e09c7a144ff023b26873273fb45c7036f5970c1498b60c8",
+        "tests/fixtures/stream-snapshot.ts": "9981c5a60828a6d52e235409651414af6826a3d890bae34a0542b0594f682bde",
         "tests/fixtures/stream-window.ts": "e882a099db874550cb38f1de7f251e126b466a736b44cdc1605003a815e21f68",
         "tests/fixtures/timers.ts": "e80d2cf45631759419a5e02d4ed15e8f1312d532437c7a81bdfd042be81c2e00",
         "tests/fixtures/user-events.ts": "d7a9089e4e2bca805dad96194c984508c8ac071b6e2132dcf396788d7f34a4e8",
@@ -1236,11 +1240,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "7739789c4cd70dd1411956357f8f947e5c55cb54",
+      "head": "d9750900d9c62ae715b09c6b26362319450060c6",
       "outcome": "no-change",
-      "reason": "Close a persister attempt as soon as it returns or rejects while preserving accepted work. This implements the existing snapshot late-start rule and leaves documented use unchanged. Verified by 207 deterministic checks, Spock conformance, 156 timing comparisons and the quality gate.",
+      "reason": "The abort listener now reads the same request reason from the dispatching AbortSignal. Snapshot rollback, delayed notification and retained callback tests verify the existing contract. Verified with 156 timing comparisons, Spock conformance and all quality tasks. No changes to shipped guidance.",
       "evidence": [
-        "Changed: src/core/stream-snapshot.ts, tests/core/stream-snapshot-conformance.test.ts, tests/core/stream-snapshot-refetch.oracle.test.ts, tests/core/stream-snapshot-settlement.oracle.test.ts, tests/fixtures/snapshot-refetch.ts, tests/fixtures/snapshot-run.ts at 7739789c4cd70dd1411956357f8f947e5c55cb54"
+        "Changed: src/core/stream-snapshot.ts, tests/core/stream-snapshot-rollback.oracle.test.ts, tests/core/stream-snapshot.test.ts, tests/fixtures/async.ts, tests/fixtures/snapshot-rollback.ts, tests/fixtures/stream-snapshot.ts at d9750900d9c62ae715b09c6b26362319450060c6"
       ]
     },
     "source:vite.config.ts": {

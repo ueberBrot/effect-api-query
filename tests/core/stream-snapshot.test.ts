@@ -29,6 +29,13 @@ import {
   onQueryResult,
   runDirectly,
 } from "../fixtures/snapshot-refetch";
+import {
+  expectedRollback,
+  observeNestedSnapshot,
+  observeRollback,
+  SnapshotRollback,
+  snapshotPredecessors,
+} from "../fixtures/snapshot-rollback";
 import { releaseDefects } from "../fixtures/stream-finalizers";
 import {
   expectedSelection,
@@ -710,45 +717,28 @@ describe("stream snapshots", () => {
       })
     );
 
-    describe.each([
-      { name: "failure", first: Stream.die(new Error("stream failed")) },
-      { name: "success", first: Stream.make(1) },
-    ])("a snapshot that a subscriber starts on a $name", ({ first }) => {
-      it.effect("returns its own value", () =>
-        Effect.gen(function* capturesAfterFetch() {
-          const queryClient = yield* makeQueryClient();
-          let runs = 0;
-
-          const rpc = yield* makeWatchUtils(
-            () =>
-              Stream.suspend(() => {
-                runs += 1;
-
-                return runs === 1
-                  ? first
-                  : Stream.make(runs).pipe(Stream.concat(Stream.never));
-              }),
-            ["nested-snapshot"]
+    it.effect.prop(
+      "distinguishes a reset rollback from a new publication",
+      SnapshotRollback.fields,
+      (sample) =>
+        Effect.gen(function* rollsBack() {
+          expect(yield* observeRollback(sample)).toStrictEqual(
+            expectedRollback(sample)
           );
+        }),
+      { arbitrary: { runs: 50 } }
+    );
 
-          const options = rpc.watch.liveOptions({ retry: false });
-          let snapshot: Promise<number> | undefined;
+    test.each(snapshotPredecessors)(
+      "returns its own value when a subscriber starts a snapshot on %s",
+      async (first) => {
+        const result = await Effect.runPromise(
+          observeNestedSnapshot(first).pipe(Effect.scoped)
+        );
 
-          const stop = onQueryResult(queryClient.getQueryCache(), () => {
-            if (queryClient.isFetching() === 0) {
-              snapshot ??= fetchStreamSnapshot(queryClient, options);
-            }
-          });
-
-          yield* Effect.promise(async () => {
-            await queryClient.query(options).catch(noop);
-            await expect(snapshot).resolves.toBe(2);
-          });
-          stop();
-          expect(queryClient.isFetching()).toBe(0);
-        })
-      );
-    });
+        expect(result).toMatchObject({ waiting: 1, result: 2, idle: true });
+      }
+    );
 
     it.effect("ignores the publication of a refetch after its own fetch", () =>
       Effect.gen(function* publishesAfterEnd() {

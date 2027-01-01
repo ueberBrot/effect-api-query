@@ -313,9 +313,9 @@ export const fetchStreamSnapshot = async <
     await cancellation;
   };
 
-  const onAbort = () => {
+  const onAbort = function onAbort(this: AbortSignal) {
     closed = true;
-    abandon(signal?.reason);
+    abandon(this.reason);
   };
 
   signal?.addEventListener("abort", onAbort, { once: true });
