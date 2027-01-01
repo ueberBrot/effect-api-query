@@ -225,6 +225,7 @@ export const observeReplacement = ({
 
 export const failurePoints = [
   "retry",
+  "retry-query",
   "fallback",
   "handler",
   "abort",
@@ -249,14 +250,21 @@ export const observeFailure = (point: FailurePoint) => {
   return Effect.flatMap(makeQueryClient({ queryCache }), (client) =>
     Effect.promise(async () => {
       const queryKey = ["snapshot-failure"];
+      const retry = point === "retry" || point === "retry-query";
       let attempts = 0;
+      let previous: (() => Promise<number>) | undefined;
+      let refused = false;
 
       const result = await captureFailure(
         fetchStreamSnapshot(client, {
           queryKey,
-          retry: point === "retry" ? 1 : false,
+          retry: retry ? 1 : false,
           retryDelay: 0,
           queryFn: ({ signal }): number => {
+            if (attempts > 1) {
+              return 2;
+            }
+
             if (
               point === "abort" ||
               point === "cancel" ||
@@ -277,6 +285,18 @@ export const observeFailure = (point: FailurePoint) => {
           },
           persister: async (run, ctx) => {
             attempts += 1;
+
+            if (point === "retry-query") {
+              if (previous) {
+                const late = await captureFailure(previous());
+                refused =
+                  late instanceof CancelledError && late.revert === true;
+
+                return await run(ctx);
+              }
+
+              previous = async () => await run(ctx);
+            }
 
             if (attempts > 1) {
               return 8;
@@ -300,6 +320,7 @@ export const observeFailure = (point: FailurePoint) => {
       return {
         result: result === handler ? "handler" : outcome,
         attempts,
+        refused,
         status: queryCache.find({ queryKey })?.state.status,
       };
     })

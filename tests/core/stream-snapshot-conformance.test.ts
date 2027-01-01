@@ -48,6 +48,14 @@ const runs: readonly {
   { name: "a restored value", turns: [["restore"], ["start"]] },
   { name: "a failed persister", turns: [["lose"], ["start"]] },
   {
+    name: "a persister starting as the cache accepts its restored value",
+    turns: [["start_on_settle", "restore"]],
+  },
+  {
+    name: "a persister starting as the cache records its error",
+    turns: [["start_on_settle", "lose"]],
+  },
+  {
     name: "a publication just before the timeout and the abort",
     turns: [["start"], ["publish", "time_out", "abort"], ["clean"]],
   },

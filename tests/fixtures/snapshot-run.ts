@@ -1,7 +1,7 @@
 import { getEventListeners } from "node:events";
 import { setImmediate } from "node:timers/promises";
 
-import { CancelledError, QueryClient } from "@tanstack/query-core";
+import { CancelledError, QueryCache, QueryClient } from "@tanstack/query-core";
 import type {
   QueryFunctionContext,
   QueryPersister,
@@ -19,6 +19,7 @@ import { withFakeTimers } from "./timers";
 
 export type SnapshotEvent =
   | "start"
+  | "start_on_settle"
   | "restore"
   | "lose"
   | "publish"
@@ -58,14 +59,23 @@ const readOutcome = async (snapshot: Promise<string>) => {
 };
 
 const recordSnapshot = (independent: boolean) => {
+  const persister = gate();
+  let startOnSettle = false;
+
   const queryClient = new QueryClient({
+    queryCache: new QueryCache({
+      onSettled: () => {
+        if (startOnSettle) {
+          persister.open();
+        }
+      },
+    }),
     defaultOptions: { queries: { gcTime: Infinity, retry: false } },
   });
 
   queryClient.setQueryData(queryKey, "old");
 
   const controller = new AbortController();
-  const persister = gate();
   const restored = Deferred.makeUnsafe<string, Error>();
   const ending = Deferred.makeUnsafe<string, Error>();
   const cleanup = Deferred.makeUnsafe<string, Error>();
@@ -141,6 +151,9 @@ const recordSnapshot = (independent: boolean) => {
 
   const events: Record<SnapshotEvent, () => void> = {
     start: persister.open,
+    start_on_settle: () => {
+      startOnSettle = true;
+    },
     restore: () => {
       trace.step("restore", [false]);
       Deferred.doneUnsafe(restored, Exit.succeed("new"));

@@ -28,6 +28,8 @@ const outcome = {
 
 const owned = [
   "src/core/stream-snapshot.ts#fetchStreamSnapshot",
+  "src/core/stream-snapshot.ts#cancelled",
+  "src/core/stream-snapshot.ts#run",
   "src/core/stream-snapshot.ts#onAbort",
   "src/core/stream-snapshot.ts#onCancelled",
   "src/core/stream-snapshot.ts#capturePublication",
@@ -171,10 +173,7 @@ const deferred = "snapshot-persister-late-start";
 const endings = ["abort", "cancel", "time_out", "restore", "lose"] as const;
 
 const starts = endings.flatMap((decision) =>
-  (decision === "restore" || decision === "lose"
-    ? [false]
-    : [true, false]
-  ).flatMap((sameTurn) =>
+  [true, false].flatMap((sameTurn) =>
     [false, true].map((independent) => ({ decision, sameTurn, independent }))
   )
 );
@@ -189,8 +188,14 @@ const lateStates = ({ decision, sameTurn, independent }: Delayed) => [
 
 const inspectLate = ({ decision, sameTurn, independent }: Delayed) =>
   Effect.promise(async () => {
+    const onSettlement = decision === "restore" || decision === "lose";
+
+    const immediate = onSettlement
+      ? (["start_on_settle", decision] as const)
+      : ([decision, "start"] as const);
+
     const { last } = await replaySnapshot(
-      sameTurn ? [[decision, "start"]] : [[decision], ["start"]],
+      sameTurn ? [immediate] : [[decision], ["start"]],
       independent
     );
 
@@ -205,7 +210,7 @@ oracleProperty({
     authority:
       "spec/stream_snapshot.spock on late starts and existing persister regressions.",
     limits:
-      "One withheld invocation with the native signal or an independent signal. Release it immediately on cancellation, abort or timeout, or in a later turn after these events, restoration or failure.",
+      "One withheld invocation with the native signal or an independent signal. Release it immediately on cancellation, abort or timeout, from the cache settlement callback on restoration or failure, or in a later turn.",
   },
   histories: {
     enumerated: starts,
