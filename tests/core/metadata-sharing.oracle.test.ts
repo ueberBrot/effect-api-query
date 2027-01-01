@@ -25,7 +25,7 @@ const snapshot = () => ({
 oracleProperty({
   id: "metadata-sharing",
   owns: [
-    "src/core/decoded-sharing.ts#markFetched",
+    "src/core/fetched-policy.ts#markFetched",
     "src/core/decoded-sharing.ts#shareFetchedData",
   ],
   law: {

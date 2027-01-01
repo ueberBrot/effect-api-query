@@ -2,7 +2,7 @@ import type { QueryFunctionContext } from "@tanstack/query-core";
 import * as Predicate from "effect/Predicate";
 
 import type { RuntimeOptions } from "./configure";
-import { markFetched } from "./decoded-sharing";
+import { markFetched } from "./fetched-policy";
 
 const fields = ["data", "status", "headers"] as const;
 

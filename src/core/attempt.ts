@@ -9,7 +9,7 @@ import type {
   RuntimeOptions,
   RuntimeViewConfiguration,
 } from "./configure";
-import { markFetched } from "./decoded-sharing";
+import { beginAttempt, markFetched } from "./fetched-policy";
 import type { QueryView } from "./inference";
 import { markFetchedMetadata } from "./metadata-query";
 import { invalidateTargets } from "./mutation-invalidation";
@@ -102,6 +102,8 @@ export const queryAttempt =
   ): QueryFunction =>
   async (context) => {
     const { signal } = context;
+
+    beginAttempt(signal);
 
     const run = intercept(
       queries[view]?.interceptors ?? [],

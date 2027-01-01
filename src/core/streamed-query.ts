@@ -10,7 +10,7 @@ import * as Predicate from "effect/Predicate";
 import * as Stream from "effect/Stream";
 
 import type { RuntimeOptions } from "./configure";
-import { markFetched } from "./decoded-sharing";
+import { markFetched } from "./fetched-policy";
 import { linkRunner } from "./linked-abort";
 import type {
   OperationErrors,
