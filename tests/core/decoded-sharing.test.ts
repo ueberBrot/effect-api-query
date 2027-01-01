@@ -20,14 +20,16 @@ import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
 import { DecodedRecord } from "../fixtures/decoded-record";
 import {
   cacheTwice,
+  cyclicList,
   sparseArray,
   TaggedList,
+  unreadable,
+  weight,
 } from "../fixtures/decoded-sharing";
 import { makeRpcTestClient } from "../fixtures/effect-rpc";
 import { makeQueryClient } from "../fixtures/query-cache";
 import { Reading, Report } from "../fixtures/sensor-report";
 import { ZonedDate } from "../fixtures/zoned-date";
-import { Weight } from "../types/docs-structural-sharing";
 
 const group = RpcGroup.make(
   Rpc.make("report", { success: Report }),
@@ -88,8 +90,6 @@ const withHidden = (hidden: number) =>
 
 const hiddenTag = Symbol("tag");
 
-const weight = (unit: string) => new Weight({ grams: 5 }).shownIn(unit);
-
 const weights = (first: string) => [
   weight(first),
   Option.some(weight("oz")),
@@ -129,21 +129,8 @@ const ReportJson = Schema.toCodecJson(Report);
 const decodeAgain = (value: typeof Report.Type) =>
   Schema.decodeSync(ReportJson)(Schema.encodeSync(ReportJson)(value));
 
-const cycle = () => {
-  const list: unknown[] = [];
-  list.push(list);
-
-  return list;
-};
-
 const keepIncoming = <Data>(_previous: Data | undefined, incoming: Data) =>
   incoming;
-
-const unreadable: PropertyDescriptor = {
-  get: () => {
-    throw new Error("The getter was read");
-  },
-};
 
 describe("sharing of decoded query data", () => {
   it.effect("replaces only the values that changed", () =>
@@ -504,8 +491,8 @@ describe("sharing of decoded query data", () => {
   });
 
   it("stops at cyclic data", () => {
-    const incoming = cycle();
-    expect(cacheTwice(cycle(), incoming).data).toBeDefined();
+    const incoming = cyclicList();
+    expect(cacheTwice(cyclicList(), incoming).data).toBeDefined();
   });
 
   it.prop(

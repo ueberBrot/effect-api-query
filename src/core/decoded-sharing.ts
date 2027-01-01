@@ -2,6 +2,7 @@ import * as BigDecimal from "effect/BigDecimal";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";
+import * as Hash from "effect/Hash";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Redacted from "effect/Redacted";
@@ -9,7 +10,11 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import type { RuntimeOptions } from "./configure";
-import { isDenseArray, shareContainer } from "./container-sharing";
+import {
+  isDenseArray,
+  shareContainer,
+  ownDataProperty,
+} from "./container-sharing";
 import type { Container, PlainObject, ShareNode } from "./container-sharing";
 import { protectWrites, takeFetchedPolicy } from "./fetched-policy";
 
@@ -65,24 +70,13 @@ const compareOnce = <Outcome>(
   return outcome;
 };
 
-type EffectScalar =
-  | BigDecimal.BigDecimal
-  | DateTime.DateTime
-  | Duration.Duration;
-
 const dataFields = (...keys: readonly string[]) => {
   const fields = new Set<PropertyKey>(keys);
 
-  return (value: EffectScalar) =>
-    Reflect.ownKeys(value).every((key) => {
-      const descriptor = Object.getOwnPropertyDescriptor(value, key);
-
-      return (
-        fields.has(key) &&
-        descriptor !== undefined &&
-        Object.hasOwn(descriptor, "value")
-      );
-    });
+  return (value: PlainObject) =>
+    Reflect.ownKeys(value).every(
+      (key) => fields.has(key) && ownDataProperty(value, key) !== undefined
+    );
 };
 
 const plainDecimal = dataFields("value", "scale", "normalized");
@@ -98,7 +92,7 @@ const plainZoned = dataFields(
   "partsAdjusted"
 );
 
-const plainDateTime = (value: DateTime.DateTime) =>
+const plainDateTime = (value: DateTime.DateTime & PlainObject) =>
   !Object.hasOwn(value, "_tag") &&
   (DateTime.isZoned(value) ? plainZoned(value) : plainUtc(value));
 
@@ -106,8 +100,8 @@ const zoneName = (value: DateTime.DateTime) =>
   DateTime.isZoned(value) ? DateTime.zoneToString(value.zone) : undefined;
 
 const sameEffectScalar = (
-  previous: unknown,
-  incoming: unknown
+  previous: PlainObject,
+  incoming: PlainObject
 ): boolean | undefined => {
   if (BigDecimal.isBigDecimal(incoming)) {
     return (
@@ -146,12 +140,18 @@ const isPlainObject = (value: PlainObject) => {
   return prototype === Object.prototype || prototype === null;
 };
 
-const isSchemaInstance = (value: PlainObject) =>
-  Schema.isSchema(value.constructor);
+const isSchemaInstance = (value: PlainObject) => {
+  const prototype = Reflect.getPrototypeOf(value);
 
-type SameContent<Outcome> = (
-  previous: unknown,
-  incoming: unknown,
+  return (
+    Predicate.isObject(prototype) &&
+    Schema.isSchema(ownDataProperty(prototype, "constructor")?.value)
+  );
+};
+
+type SameContent<Outcome, Value = Container> = (
+  previous: Value,
+  incoming: Value,
   walk: Walk
 ) => Outcome;
 
@@ -164,11 +164,17 @@ const haveSameProperties = (
 
   return (
     keys.length === Reflect.ownKeys(previous).length &&
-    keys.every(
-      (key) =>
-        Object.hasOwn(previous, key) &&
-        isSameValue(previous[key], incoming[key], walk)
-    )
+    keys.every((key) => {
+      const old = ownDataProperty(previous, key);
+      const next = ownDataProperty(incoming, key);
+
+      return (
+        old !== undefined &&
+        next !== undefined &&
+        old.enumerable === next.enumerable &&
+        isSameValue(old.value, next.value, walk)
+      );
+    })
   );
 };
 
@@ -248,11 +254,25 @@ const sameBuiltIn: SameContent<boolean | undefined> = (
     : undefined;
 };
 
+const hasDataMethod = (
+  value: PlainObject,
+  key: typeof Equal.symbol | typeof Hash.symbol
+) => {
+  let owner: unknown = value;
+
+  while (Predicate.isObject(owner) && !Object.hasOwn(owner, key)) {
+    owner = Reflect.getPrototypeOf(owner);
+  }
+
+  return (
+    Predicate.isObject(owner) &&
+    Predicate.isFunction(ownDataProperty(owner, key)?.value)
+  );
+};
+
 const sameData: SameContent<boolean> = (previous, incoming, walk) => {
   if (!Predicate.isObject(previous) || !Predicate.isObject(incoming)) {
     return (
-      Array.isArray(previous) &&
-      Array.isArray(incoming) &&
       isDenseArray(previous) &&
       isDenseArray(incoming) &&
       previous.length === incoming.length &&
@@ -266,10 +286,13 @@ const sameData: SameContent<boolean> = (previous, incoming, walk) => {
     return sameScalar;
   }
 
-  if (Equal.isEqual(incoming) && !Redacted.isRedacted(incoming)) {
+  if (Equal.symbol in incoming && !Redacted.isRedacted(incoming)) {
     return (
       haveSameProperties(previous, incoming, walk) &&
-      (isTransparent(incoming) || Equal.equals(previous, incoming))
+      (isTransparent(incoming) ||
+        (hasDataMethod(incoming, Equal.symbol) &&
+          hasDataMethod(incoming, Hash.symbol) &&
+          Equal.equals(previous, incoming)))
     );
   }
 
@@ -284,7 +307,7 @@ const isSameObject: SameContent<boolean> = (previous, incoming, walk) =>
   (Object.getPrototypeOf(previous) === Object.getPrototypeOf(incoming) &&
     sameData(previous, incoming, walk));
 
-const isSameValue: SameContent<boolean> = (previous, incoming, walk) =>
+const isSameValue: SameContent<boolean, unknown> = (previous, incoming, walk) =>
   Object.is(previous, incoming) ||
   (Predicate.isObjectOrArray(previous) &&
     Predicate.isObjectOrArray(incoming) &&

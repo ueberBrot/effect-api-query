@@ -2,7 +2,7 @@ import { oracleProperty } from "@tanstack/oracles";
 
 import { sparseArray, TaggedList } from "../fixtures/decoded-sharing";
 import { corruptObservation } from "../fixtures/oracle-checkpoints";
-import { byPlacement, referenceChecks } from "../fixtures/sharing-oracle";
+import { placedChecks } from "../fixtures/sharing-oracle";
 
 const id = "array-state";
 const revisionKey = Symbol("revision");
@@ -27,10 +27,13 @@ const kinds = [
   "hole",
 ] as const;
 
-const histories = byPlacement(kinds);
-
 oracleProperty({
-  owns: ["src/core/container-sharing.ts#isDenseArray"],
+  owns: [
+    "src/core/container-sharing.ts#isDenseArray",
+    "src/core/container-sharing.ts#plainKeys",
+    "src/core/container-sharing.ts#shareContainer",
+    "src/core/decoded-sharing.ts#sameData",
+  ],
   law: {
     statement:
       "For every equal dense list reuse the cached reference. For every changed own property or private tag replace the list and its enclosing Set.",
@@ -39,14 +42,7 @@ oracleProperty({
     limits:
       "Two writes to a generated RPC query, directly or inside a Set. Extra properties vary independently of the indexed values.",
   },
-  histories: { enumerated: histories, states: kinds },
-  label: ({ kind, nested }) => (nested ? `set-${kind}` : kind),
-  reached: ({ kind }) => [kind],
-  ...referenceChecks<(typeof histories)[number]>(
-    id,
-    ({ kind }) => kind === "dense" || kind === "empty",
-    ({ kind }, revision) => arrays[kind](revision)
-  ),
+  ...placedChecks(id, kinds, ["dense", "empty"], arrays),
   calibrations: [
     corruptObservation(id, "empty", {
       name: "discard an equal list",

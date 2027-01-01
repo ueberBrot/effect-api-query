@@ -343,7 +343,7 @@ oracleProperty({
     "src/core/fetched-policy.ts#beginAttempt",
     "src/core/fetched-policy.ts#markFetched",
     "src/core/fetched-policy.ts#pagePolicy",
-    "src/core/fetched-policy.ts#ownSlot",
+    "src/core/container-sharing.ts#ownDataProperty",
     "src/core/fetched-policy.ts#takeFetchedPolicy",
     "src/core/decoded-sharing.ts#shareFetchedData",
     "src/core/decoded-sharing.ts#withDecodedSharing",

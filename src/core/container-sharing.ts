@@ -6,153 +6,133 @@ export interface PlainObject {
 
 export type Container = PlainObject | readonly unknown[];
 
-export const isDenseArray = (value: readonly unknown[]): boolean => {
+export const ownDataProperty = (
+  owner: Container,
+  key: PropertyKey
+): { readonly value?: unknown; readonly enumerable?: boolean } | undefined => {
+  const descriptor = Object.getOwnPropertyDescriptor(owner, key);
+
+  return descriptor?.writable === undefined ? undefined : descriptor;
+};
+
+export const isEnumerableDataProperty = (owner: Container, key: PropertyKey) =>
+  ownDataProperty(owner, key)?.enumerable === true;
+
+export type ShareNode = (previous: unknown, incoming: unknown) => unknown;
+
+interface Copy {
+  readonly values: Container;
+  readonly append: (key: string, value: unknown) => void;
+}
+
+const plainKeys = (value: Container): readonly string[] | undefined => {
   const keys = Reflect.ownKeys(value);
 
-  return (
-    Object.getPrototypeOf(value) === Array.prototype &&
-    keys.length === value.length + 1 &&
-    keys.at(-1) === "length"
-  );
+  if (
+    Array.isArray(value) &&
+    (Object.getPrototypeOf(value) !== Array.prototype ||
+      keys.pop() !== "length" ||
+      keys.length !== value.length)
+  ) {
+    return undefined;
+  }
+
+  return keys.every((key): key is string => typeof key === "string")
+    ? keys
+    : undefined;
 };
 
-const plainKeys = (value: PlainObject): readonly string[] | undefined => {
-  const keys = Object.keys(value);
+export const isDenseArray = (value: Container): value is readonly unknown[] =>
+  Array.isArray(value) &&
+  plainKeys(value)?.every((key) => isEnumerableDataProperty(value, key)) ===
+    true;
 
-  return Reflect.ownKeys(value).length === keys.length ? keys : undefined;
-};
+const copyPrefix = (
+  source: Container,
+  keys: readonly string[],
+  end: number
+): Copy => {
+  if (!Predicate.isObject(source)) {
+    const values = source.slice(0, end);
 
-const setOwnDataProperty = (
-  target: Record<string, unknown>,
-  key: string,
-  value: unknown
-): void => {
-  if (key in target) {
-    Object.defineProperty(target, key, {
+    return {
+      values,
+      append: (_key, value) => {
+        values.push(value);
+      },
+    };
+  }
+
+  const values: Record<string, unknown> = {};
+
+  const append = (key: string, value: unknown) => {
+    Object.defineProperty(values, key, {
       configurable: true,
       enumerable: true,
       value,
       writable: true,
     });
-  } else {
-    target[key] = value;
+  };
+
+  if (Reflect.getPrototypeOf(source) === null) {
+    Object.setPrototypeOf(values, null);
   }
+
+  for (const key of keys.slice(0, end)) {
+    append(key, source[key]);
+  }
+
+  return { values, append };
 };
 
-export type ShareNode = (previous: unknown, incoming: unknown) => unknown;
-
-const shareArray = (
-  previous: Container,
-  incoming: readonly unknown[],
-  share: ShareNode
-): unknown => {
-  if (
-    !isDenseArray(incoming) ||
-    !Array.isArray(previous) ||
-    !isDenseArray(previous)
-  ) {
-    return incoming;
-  }
-
-  const previousArray: readonly unknown[] = previous;
-  const { length } = incoming;
-  let sameAsPrevious: boolean = previousArray.length === length;
-  let sameAsIncoming = true;
-  let values: unknown[] | undefined;
-
-  for (let index = 0; index < length; index += 1) {
-    const next: unknown = incoming[index];
-    const prev: unknown = previousArray[index];
-    const shared = share(prev, next);
-
-    if (values === undefined) {
-      const matchesPrevious: boolean =
-        sameAsPrevious && Object.is(shared, prev);
-
-      const matchesIncoming: boolean =
-        sameAsIncoming && Object.is(shared, next);
-
-      if (!matchesPrevious && !matchesIncoming) {
-        values = (sameAsPrevious ? previousArray : incoming).slice(0, index);
-        values.push(shared);
-      }
-
-      sameAsPrevious = matchesPrevious;
-      sameAsIncoming = matchesIncoming;
-    } else {
-      values.push(shared);
-    }
-  }
-
-  return values ?? (sameAsPrevious ? previousArray : incoming);
-};
-
-const sharePlainObject = (
-  previous: Container,
-  incoming: PlainObject,
-  share: ShareNode
-): unknown => {
-  const keys = plainKeys(incoming);
-
-  if (keys === undefined || !Predicate.isObject(previous)) {
-    return incoming;
-  }
-
-  const oldKeys = plainKeys(previous);
-
-  if (oldKeys === undefined) {
-    return incoming;
-  }
-
-  let sameAsPrevious: boolean = keys.length === oldKeys.length;
-  let sameAsIncoming = true;
-  let values: Record<string, unknown> | undefined;
-
-  for (const key of keys) {
-    const hasPrevious = Object.hasOwn(previous, key);
-    const prev = hasPrevious ? previous[key] : undefined;
-    const next = incoming[key];
-    const shared = share(prev, next);
-
-    if (values === undefined) {
-      const matchesPrevious: boolean =
-        sameAsPrevious && hasPrevious && Object.is(shared, prev);
-
-      const matchesIncoming: boolean =
-        sameAsIncoming && Object.is(shared, next);
-
-      if (!matchesPrevious && !matchesIncoming) {
-        values = {};
-
-        if (Object.getPrototypeOf(incoming) === null) {
-          Object.setPrototypeOf(values, null);
-        }
-
-        const source = sameAsPrevious ? previous : incoming;
-
-        for (const priorKey of keys.slice(0, keys.indexOf(key))) {
-          setOwnDataProperty(values, priorKey, source[priorKey]);
-        }
-
-        setOwnDataProperty(values, key, shared);
-      }
-
-      sameAsPrevious = matchesPrevious;
-      sameAsIncoming = matchesIncoming;
-    } else {
-      setOwnDataProperty(values, key, shared);
-    }
-  }
-
-  return values ?? (sameAsPrevious ? previous : incoming);
-};
-
-/** Shares the children of two arrays or plain objects with the same prototype. */
 export const shareContainer = (
   previous: Container,
   incoming: Container,
   share: ShareNode
-): unknown =>
-  Predicate.isObject(incoming)
-    ? sharePlainObject(previous, incoming, share)
-    : shareArray(previous, incoming, share);
+): unknown => {
+  if (Array.isArray(previous) !== Array.isArray(incoming)) {
+    return incoming;
+  }
+
+  const keys = plainKeys(incoming);
+
+  if (keys === undefined) {
+    return incoming;
+  }
+
+  let sameAsPrevious: boolean = keys.length === plainKeys(previous)?.length;
+  let sameAsIncoming = true;
+  let copy: Copy | undefined;
+
+  for (const [index, key] of keys.entries()) {
+    const next = ownDataProperty(incoming, key);
+
+    if (next?.enumerable !== true) {
+      return incoming;
+    }
+
+    const prev = ownDataProperty(previous, key);
+    const shared = share(prev?.value, next.value);
+
+    if (copy === undefined) {
+      const matchesPrevious: boolean =
+        sameAsPrevious &&
+        prev?.enumerable === true &&
+        Object.is(shared, prev.value);
+
+      const matchesIncoming: boolean =
+        sameAsIncoming && Object.is(shared, next.value);
+
+      if (!matchesPrevious && !matchesIncoming) {
+        copy = copyPrefix(sameAsPrevious ? previous : incoming, keys, index);
+      }
+
+      sameAsPrevious = matchesPrevious;
+      sameAsIncoming = matchesIncoming;
+    }
+
+    copy?.append(key, shared);
+  }
+
+  return copy?.values ?? (sameAsPrevious ? previous : incoming);
+};
