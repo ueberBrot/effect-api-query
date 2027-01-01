@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "bbb74d586db5e903c91465eca43c92e6ef3b26dce29f5dc7415f6cd2a46ae22d",
+      "fingerprint": "dc5d565726773002f251daf325cdd403dbc024607566f83edcb1f1c770eac8e9",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -308,7 +308,7 @@
         "src/core/declared-error.ts": "d0d6c93e830f8bb3ba3752d26ff9d321c1193d90b43480e75b527876dcd91445",
         "src/core/decoded-sharing.ts": "71e5e6dc965f08450f6f2753d7d27b3e64825068cd3f55309eed6a09c7a9f3d6",
         "src/core/hydration-snapshot.ts": "f77f70d094256a0a20b5f000714e729b2869c296b3a006a3daaef2c33c61e711",
-        "src/core/hydration.ts": "fa8021ba102fae38bdbb60eb117e6ae020e44418b46b116606a4d5bba3aad14e",
+        "src/core/hydration.ts": "5d9b72559e7fee43ef8fb3e78b93d5936f553f7ad88fba194dc0137912e938e6",
         "src/core/inference.ts": "867b6ca2213717943babb71475ed76924c61652d24ace0167d7ac8f4199ba5f3",
         "src/core/interceptor.ts": "1bc8566c5669e1e797e8293b441a6ed175252a29c6eaa42999690cb835a5347f",
         "src/core/key-layout.ts": "b80821879eccf0fc8f80e7cba0518905be59145c8c8547364c566339bc7d5b18",
@@ -371,7 +371,8 @@
         "tests/core/contract-reuse.test.ts": "b7a7588371c478383ec356c9fed4396d3d3ae64d0249edf5cb0403cb4fea0d4f",
         "tests/core/decoded-sharing.test.ts": "bacfa1e3d5afc75a2e0227e3d691bf0b903a65ebac2498d900d5d8192940b4d3",
         "tests/core/hydration-schemas.test.ts": "b3c78fdfb3599b01d72b0565f2d8adc5d80306e124729972eaa5a82464ffb7a9",
-        "tests/core/hydration-snapshot.test.ts": "f51976e508d909dee2b98bfe9acdee830eec24e39838ffffdf4aadf9d2087817",
+        "tests/core/hydration-snapshot.oracle.test.ts": "3f30ca54211e494a1692b688f922458f84e1a33388373bfdb4df8a29f3dee095",
+        "tests/core/hydration-snapshot.test.ts": "6a9a53d772887f3b7dd93d44b461839c2df74e7ca0529fe2e0cd135ac13bf860",
         "tests/core/hydration.test.ts": "2f7927cd75ec120a3035ce066e35609bed56d9b9dcd275cc8c47269a6cb6e25a",
         "tests/core/interceptor.test.ts": "3dca32a642be9447032326ac1e6483768275cde0daa71ffc327ec1ddff907717",
         "tests/core/layer-dispose-drain.test.ts": "35acf250b02d56c1386ea6319ab97aa2f40e513618b7f14070649421134d9b70",
@@ -423,7 +424,7 @@
         "tests/fixtures/http-authorization.ts": "5a405972b231be8fcff4f0b1270b9d5151990fd754bcba4ae3aa798ddc389b86",
         "tests/fixtures/http-client.ts": "d0b42a04470e1211a2c233d002c8fef0da26cbb69db4cba8f8e8d53216b41941",
         "tests/fixtures/http-error-translation.ts": "a947e3b9de7f9e41360b6596f370feb4f7eea8da91184ccc479bdc1471796658",
-        "tests/fixtures/hydration.ts": "fb21bd8a03ffc37ac17ee8f79f97b1140e9e5d75f6930b4f4ebf8614227ca1d9",
+        "tests/fixtures/hydration.ts": "bcc1379876d55829505f128cb2c9b4a55f6344c872bd019a30b65eb0188f0534",
         "tests/fixtures/in-process-server.ts": "bc00d137a19f4385dd373220482252e36b3d3e96bb309d1a807bd9ae029d15b7",
         "tests/fixtures/labeled-account.ts": "d61acdb1ffd2b97def72bca39108456646c13cc12b846d0d555cc1a71a1990d0",
         "tests/fixtures/next-navigation.ts": "947229a42e4c08539822fc0f4347bdf47623851ae9045b762d5250e4e37d3e5e",
@@ -431,6 +432,7 @@
         "tests/fixtures/observe-window.ts": "197f512bb2238404042b365f36d9f5a44a1ad3676a202e3e54741574be87a88d",
         "tests/fixtures/optimistic-users.ts": "7c4e3d914b598072aff88726140387b6327d2b58dfdfd1ebd28cf90551422e66",
         "tests/fixtures/oracle-checkpoints.ts": "84ee22fb416e96dfa2b00d047a0bde23302f75d2b2f1804c19739f88f957c85a",
+        "tests/fixtures/profile-snapshot.ts": "b49d3b94fd7a6c3468cfd21fc997f377d207230f7d19ecc5cffcc7811372513c",
         "tests/fixtures/query-cache.ts": "1b35cbf77c4615316c863f1f0cff58b5622edd3e02530c11a01bab8bc5a7c6fd",
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
         "tests/fixtures/sensor-report.ts": "36d0536be577de1a7674c4cd4a157786276a4556af9d45e5bc01608734e85d45",
@@ -596,15 +598,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "0dda3cd5afb1f06332bd2c1b1bf48ba1031ca81f",
+      "head": "bc81b4ce938fd86e526cf3a095fd29bb3b2fe4a2",
       "outcome": "no-change",
-      "reason": "Indexed retention keeps the previous data shape for frozen, sparse and subclassed seeds without reading discarded values. The removed optional filter field is internal. The domain map, skill spec, skill tree, query-patterns and cache-workflows still describe the same public usage. All 22 quality steps, 47 models, 64 conformance tests and 1,085 oracle checks passed.",
+      "reason": "ADRs 0047 and 0062 already define registry composition and all-or-nothing decoding. The internal Effect map preserves both directions and their errors. The existing hydration guide, skill tree and domain map cover this workflow. All 73 oracle checks and 22 quality steps passed.",
       "evidence": [
-        "Changed: src/core/streamed-query.ts, tests/core/stream-publication.oracle.test.ts, tests/fixtures/observe-history.ts, tests/fixtures/stream-history.ts at 0dda3cd5afb1f06332bd2c1b1bf48ba1031ca81f"
+        "Changed: src/core/hydration.ts, tests/core/hydration-snapshot.oracle.test.ts, tests/core/hydration-snapshot.test.ts, tests/fixtures/hydration.ts, tests/fixtures/profile-snapshot.ts at bc81b4ce938fd86e526cf3a095fd29bb3b2fe4a2"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "8a2436785dbf0c4189332f867fec26b7f688914ba483343402c53a4db4df6394",
+      "fingerprint": "938500227c622d9804466f50c63deed6c86eaa05e40694dfc082fb6e5e6e25ac",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -912,7 +914,7 @@
         "src/core/declared-error.ts": "d0d6c93e830f8bb3ba3752d26ff9d321c1193d90b43480e75b527876dcd91445",
         "src/core/decoded-sharing.ts": "71e5e6dc965f08450f6f2753d7d27b3e64825068cd3f55309eed6a09c7a9f3d6",
         "src/core/hydration-snapshot.ts": "f77f70d094256a0a20b5f000714e729b2869c296b3a006a3daaef2c33c61e711",
-        "src/core/hydration.ts": "fa8021ba102fae38bdbb60eb117e6ae020e44418b46b116606a4d5bba3aad14e",
+        "src/core/hydration.ts": "5d9b72559e7fee43ef8fb3e78b93d5936f553f7ad88fba194dc0137912e938e6",
         "src/core/inference.ts": "867b6ca2213717943babb71475ed76924c61652d24ace0167d7ac8f4199ba5f3",
         "src/core/interceptor.ts": "1bc8566c5669e1e797e8293b441a6ed175252a29c6eaa42999690cb835a5347f",
         "src/core/key-layout.ts": "b80821879eccf0fc8f80e7cba0518905be59145c8c8547364c566339bc7d5b18",
@@ -975,7 +977,8 @@
         "tests/core/contract-reuse.test.ts": "b7a7588371c478383ec356c9fed4396d3d3ae64d0249edf5cb0403cb4fea0d4f",
         "tests/core/decoded-sharing.test.ts": "bacfa1e3d5afc75a2e0227e3d691bf0b903a65ebac2498d900d5d8192940b4d3",
         "tests/core/hydration-schemas.test.ts": "b3c78fdfb3599b01d72b0565f2d8adc5d80306e124729972eaa5a82464ffb7a9",
-        "tests/core/hydration-snapshot.test.ts": "f51976e508d909dee2b98bfe9acdee830eec24e39838ffffdf4aadf9d2087817",
+        "tests/core/hydration-snapshot.oracle.test.ts": "3f30ca54211e494a1692b688f922458f84e1a33388373bfdb4df8a29f3dee095",
+        "tests/core/hydration-snapshot.test.ts": "6a9a53d772887f3b7dd93d44b461839c2df74e7ca0529fe2e0cd135ac13bf860",
         "tests/core/hydration.test.ts": "2f7927cd75ec120a3035ce066e35609bed56d9b9dcd275cc8c47269a6cb6e25a",
         "tests/core/interceptor.test.ts": "3dca32a642be9447032326ac1e6483768275cde0daa71ffc327ec1ddff907717",
         "tests/core/layer-dispose-drain.test.ts": "35acf250b02d56c1386ea6319ab97aa2f40e513618b7f14070649421134d9b70",
@@ -1027,7 +1030,7 @@
         "tests/fixtures/http-authorization.ts": "5a405972b231be8fcff4f0b1270b9d5151990fd754bcba4ae3aa798ddc389b86",
         "tests/fixtures/http-client.ts": "d0b42a04470e1211a2c233d002c8fef0da26cbb69db4cba8f8e8d53216b41941",
         "tests/fixtures/http-error-translation.ts": "a947e3b9de7f9e41360b6596f370feb4f7eea8da91184ccc479bdc1471796658",
-        "tests/fixtures/hydration.ts": "fb21bd8a03ffc37ac17ee8f79f97b1140e9e5d75f6930b4f4ebf8614227ca1d9",
+        "tests/fixtures/hydration.ts": "bcc1379876d55829505f128cb2c9b4a55f6344c872bd019a30b65eb0188f0534",
         "tests/fixtures/in-process-server.ts": "bc00d137a19f4385dd373220482252e36b3d3e96bb309d1a807bd9ae029d15b7",
         "tests/fixtures/labeled-account.ts": "d61acdb1ffd2b97def72bca39108456646c13cc12b846d0d555cc1a71a1990d0",
         "tests/fixtures/next-navigation.ts": "947229a42e4c08539822fc0f4347bdf47623851ae9045b762d5250e4e37d3e5e",
@@ -1035,6 +1038,7 @@
         "tests/fixtures/observe-window.ts": "197f512bb2238404042b365f36d9f5a44a1ad3676a202e3e54741574be87a88d",
         "tests/fixtures/optimistic-users.ts": "7c4e3d914b598072aff88726140387b6327d2b58dfdfd1ebd28cf90551422e66",
         "tests/fixtures/oracle-checkpoints.ts": "84ee22fb416e96dfa2b00d047a0bde23302f75d2b2f1804c19739f88f957c85a",
+        "tests/fixtures/profile-snapshot.ts": "b49d3b94fd7a6c3468cfd21fc997f377d207230f7d19ecc5cffcc7811372513c",
         "tests/fixtures/query-cache.ts": "1b35cbf77c4615316c863f1f0cff58b5622edd3e02530c11a01bab8bc5a7c6fd",
         "tests/fixtures/query-filter.ts": "2bb6223c64dfc52ba3217c56fe8d27aabf8b37e961baad4eeaa340dffe8072d1",
         "tests/fixtures/sensor-report.ts": "36d0536be577de1a7674c4cd4a157786276a4556af9d45e5bc01608734e85d45",
@@ -1200,11 +1204,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "0dda3cd5afb1f06332bd2c1b1bf48ba1031ca81f",
+      "head": "bc81b4ce938fd86e526cf3a095fd29bb3b2fe4a2",
       "outcome": "no-change",
-      "reason": "Indexed retention keeps the previous data shape for frozen, sparse and subclassed seeds without reading discarded values. The removed optional filter field is internal. The domain map, skill spec, skill tree, query-patterns and cache-workflows still describe the same public usage. All 22 quality steps, 47 models, 64 conformance tests and 1,085 oracle checks passed.",
+      "reason": "ADRs 0047 and 0062 already define registry composition and all-or-nothing decoding. The internal Effect map preserves both directions and their errors. The existing hydration guide, skill tree and domain map cover this workflow. All 73 oracle checks and 22 quality steps passed.",
       "evidence": [
-        "Changed: src/core/streamed-query.ts, tests/core/stream-publication.oracle.test.ts, tests/fixtures/observe-history.ts, tests/fixtures/stream-history.ts at 0dda3cd5afb1f06332bd2c1b1bf48ba1031ca81f"
+        "Changed: src/core/hydration.ts, tests/core/hydration-snapshot.oracle.test.ts, tests/core/hydration-snapshot.test.ts, tests/fixtures/hydration.ts, tests/fixtures/profile-snapshot.ts at bc81b4ce938fd86e526cf3a095fd29bb3b2fe4a2"
       ]
     },
     "source:vite.config.ts": {

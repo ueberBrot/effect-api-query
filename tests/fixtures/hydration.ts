@@ -11,16 +11,23 @@ export const parseSnapshot = (json: string) => {
   return wire;
 };
 
-export const roundTripJson = Effect.fnUntraced(function* roundTripJson(
+export const encodeSnapshot = Effect.fnUntraced(function* encodeSnapshot(
   registry: HydrationRegistry,
-  server: QueryClient,
-  browser: QueryClient
+  server: QueryClient
 ) {
   const snapshot = yield* Effect.promise(
     async () => await dehydrateQueries(server, registry)
   );
 
-  const wire = parseSnapshot(JSON.stringify(snapshot));
+  return parseSnapshot(JSON.stringify(snapshot));
+});
+
+export const roundTripJson = Effect.fnUntraced(function* roundTripJson(
+  registry: HydrationRegistry,
+  server: QueryClient,
+  browser: QueryClient
+) {
+  const wire = yield* encodeSnapshot(registry, server);
   yield* Effect.promise(async () => {
     await hydrateQueries(browser, registry, wire);
   });
