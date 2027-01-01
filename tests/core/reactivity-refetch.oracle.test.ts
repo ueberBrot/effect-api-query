@@ -1,5 +1,5 @@
 import { oracleProperty } from "@tanstack/oracles";
-import { noop, onlineManager, QueryObserver } from "@tanstack/query-core";
+import { noop, onlineManager } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as Record from "effect/Record";
 
@@ -8,12 +8,13 @@ import {
   corruptObservation,
   effectChecks,
 } from "../fixtures/oracle-checkpoints";
-import { startSharedFetch, observeIdleEntry } from "../fixtures/query-cache";
 import {
   holdRefetch,
-  makeReactivityTest,
-  startFlush,
-} from "../fixtures/reactivity";
+  startSharedFetch,
+  observeActiveEntry,
+  observeIdleEntry,
+} from "../fixtures/query-cache";
+import { makeReactivityTest, startFlush } from "../fixtures/reactivity";
 import {
   Errors,
   expectedRefetches,
@@ -247,12 +248,7 @@ const observeTargeting = Effect.fnUntraced(function* observeTargeting(
     queryClient.setQueryData(queryKey, 1);
   }
 
-  yield* Effect.acquireRelease(
-    Effect.sync(() =>
-      new QueryObserver(queryClient, { queryKey: active }).subscribe(noop)
-    ),
-    (stop) => Effect.sync(stop)
-  );
+  yield* observeActiveEntry(queryClient, active);
   const filter = { ...policies[policy].filter };
 
   if (policy === "none") {

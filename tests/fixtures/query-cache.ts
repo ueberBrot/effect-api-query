@@ -12,6 +12,7 @@ import type {
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Latch from "effect/Latch";
 
 import { captureFailure, gate } from "./async";
 
@@ -113,3 +114,56 @@ export const startSharedFetch = (client: QueryClient, queryKey: QueryKey) => {
 
 export const observeIdleEntry = (client: QueryClient, queryKey: QueryKey) =>
   new QueryObserver(client, { queryKey, enabled: false }).subscribe(noop);
+
+export const observeActiveEntry = Effect.fnUntraced(
+  function* observeActiveEntry(client: QueryClient, queryKey: QueryKey) {
+    const observer = new QueryObserver(client, {
+      queryKey,
+      staleTime: Infinity,
+    });
+
+    yield* Effect.acquireRelease(
+      Effect.sync(() => observer.subscribe(noop)),
+      (stop) => Effect.sync(stop)
+    );
+
+    return observer;
+  }
+);
+
+export const holdRefetch = (
+  client: QueryClient,
+  queryKey: QueryKey,
+  hooks?: { readonly start: () => void; readonly finish: () => void }
+) => {
+  const started = Latch.makeUnsafe();
+  let active: AbortSignal | undefined;
+  let starts = 0;
+  const release = Deferred.makeUnsafe<number, Error>();
+
+  client.setQueryDefaults(queryKey, {
+    retry: false,
+    queryFn: async ({ signal }) => {
+      active = signal;
+      starts += 1;
+      hooks?.start();
+      started.openUnsafe();
+
+      try {
+        return await Effect.runPromise(Deferred.await(release), { signal });
+      } finally {
+        hooks?.finish();
+      }
+    },
+  });
+  client.setQueryData(queryKey, 1);
+
+  return {
+    queryKey,
+    started: started.await,
+    calls: () => starts,
+    cancelled: () => active?.aborted === true,
+    finish: Deferred.succeed(release, 2).pipe(Effect.asVoid),
+    fail: (error: Error) => Deferred.fail(release, error).pipe(Effect.asVoid),
+  };
+};

@@ -3,7 +3,8 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { nextTurn } from "./async";
-import { holdRefetch, makeReactivityTest, startFlush } from "./reactivity";
+import { holdRefetch } from "./query-cache";
+import { makeReactivityTest, startFlush } from "./reactivity";
 
 export const Selection = Schema.Literals([
   "prefix",

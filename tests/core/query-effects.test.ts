@@ -27,12 +27,23 @@ import {
   makeRpcTestClient,
   watchGroup,
 } from "../fixtures/effect-rpc";
-import { makeQueryClient, waitForQueryState } from "../fixtures/query-cache";
+import {
+  holdRefetch,
+  observeActiveEntry,
+  makeQueryClient,
+  waitForQueryState,
+} from "../fixtures/query-cache";
 import {
   CacheHistory,
   expectedCache,
   observeCache,
 } from "../fixtures/query-effects-cache";
+import { withQueryClient } from "../fixtures/query-operation";
+import {
+  WaitHistory,
+  expectedWaiters,
+  observeWaiters,
+} from "../fixtures/query-waiters";
 
 it.effect.prop(
   "keeps native and Effect cache reads aligned after each write, failed update and filter",
@@ -525,50 +536,40 @@ for (const operation of ["invalidate", "refetch", "reset"] as const) {
     `interrupts the ${operation} waiter while active refetch completes`,
     () =>
       Effect.gen(function* interruptRefetchWaiter() {
-        const client = yield* makeQueryClient();
+        const client = yield* QueryClientService;
         const queryKey = [operation] as const;
-        const started = yield* Deferred.make<boolean>();
-        const release = yield* Deferred.make<number>();
-        const run = Effect.runPromiseWith(yield* Effect.context());
+        const held = holdRefetch(client, queryKey);
+        const observer = yield* observeActiveEntry(client, queryKey);
 
-        const observer = new QueryObserver(client, {
-          queryKey,
-          initialData: 1,
-          staleTime: Infinity,
-          queryFn: async ({ signal }) =>
-            await run(
-              Deferred.succeed(started, true).pipe(
-                Effect.andThen(Deferred.await(release))
-              ),
-              { signal }
-            ),
-        });
+        const waiter = yield* Effect.forkChild(
+          queryEffects[operation]({ queryKey })
+        );
 
-        const stop = observer.subscribe(() => {});
-
-        try {
-          yield* Effect.gen(function* refetch() {
-            const waiter = yield* Effect.forkChild(
-              queryEffects[operation]({ queryKey })
-            );
-
-            yield* Deferred.await(started);
-            yield* Fiber.interrupt(waiter);
-            expect(yield* queryEffects.isFetching({ queryKey })).toBe(1);
-            yield* Deferred.succeed(release, 2);
-            yield* waitForQueryState(
-              client,
-              () => observer.getCurrentResult().data === 2
-            );
-            expect(yield* queryEffects.isFetching({ queryKey })).toBe(0);
-            expect((yield* queryEffects.getState(queryKey))?.data).toBe(2);
-          }).pipe(Effect.provideService(QueryClientService, client));
-        } finally {
-          stop();
-        }
-      })
+        yield* held.started;
+        yield* Fiber.interrupt(waiter);
+        expect(yield* queryEffects.isFetching({ queryKey })).toBe(1);
+        yield* held.finish;
+        yield* waitForQueryState(
+          client,
+          () => observer.getCurrentResult().data === 2
+        );
+        expect(yield* queryEffects.isFetching({ queryKey })).toBe(0);
+        expect((yield* queryEffects.getState(queryKey))?.data).toBe(2);
+      }).pipe(withQueryClient)
   );
 }
+
+it.effect.prop(
+  "shares one request across interrupted readers and preserves the sibling key",
+  { history: WaitHistory },
+  ({ history }) =>
+    Effect.gen(function* checkWaiters() {
+      expect(yield* observeWaiters(history)).toStrictEqual(
+        expectedWaiters(history)
+      );
+    }),
+  { arbitrary: { runs: 50 } }
+);
 
 it.effect("cancels and removes only the matching cache entry", () =>
   Effect.gen(function* cancelAndRemove() {

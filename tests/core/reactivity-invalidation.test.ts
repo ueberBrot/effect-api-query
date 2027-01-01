@@ -4,11 +4,8 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 
-import {
-  holdRefetch,
-  makeReactivityTest,
-  startFlush,
-} from "../fixtures/reactivity";
+import { holdRefetch } from "../fixtures/query-cache";
+import { makeReactivityTest, startFlush } from "../fixtures/reactivity";
 import {
   expectedFailure,
   observeFailure,
