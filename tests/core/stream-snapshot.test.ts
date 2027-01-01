@@ -3,14 +3,11 @@ import { setImmediate } from "node:timers/promises";
 
 import { it } from "@effect/vitest";
 import {
-  CancelledError,
   noop,
-  onlineManager,
   QueryCache,
   QueryClient,
   QueryObserver,
 } from "@tanstack/query-core";
-import type { QueryFunction, QueryFunctionContext } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -26,6 +23,12 @@ import { captureFailure, gate } from "../fixtures/async.ts";
 import { group, makeWatchUtils, watchGroup } from "../fixtures/effect-rpc.ts";
 import { fakeFlatClient } from "../fixtures/fake-clients.ts";
 import { makeQueryClient } from "../fixtures/query-cache.ts";
+import {
+  observeFailure,
+  observeReplacement,
+  onQueryResult,
+  runDirectly,
+} from "../fixtures/snapshot-refetch";
 import { releaseDefects } from "../fixtures/stream-finalizers";
 import {
   expectedSelection,
@@ -35,33 +38,6 @@ import {
   observeSelection,
   SnapshotSelection,
 } from "../fixtures/stream-snapshot";
-
-const runDirectly = async (
-  run: QueryFunction<number, string[]>,
-  context: QueryFunctionContext<string[]>
-) => await run(context);
-
-const makeRuns = () => {
-  const started = gate();
-  const release = gate();
-  const signals: AbortSignal[] = [];
-
-  const queryFn = async ({ signal }: { readonly signal: AbortSignal }) => {
-    signals.push(signal);
-    const run = signals.length;
-
-    if (run === 1) {
-      started.open();
-      await Effect.runPromise(Effect.never, { signal }).catch(noop);
-    } else {
-      await release.promise;
-    }
-
-    return run;
-  };
-
-  return { queryFn, release, signals, started };
-};
 
 const refetchAfterSnapshot = (
   trigger: "callback" | "subscriber",
@@ -100,22 +76,16 @@ const refetchAfterSnapshot = (
       }
     };
 
-    const queryClient: QueryClient = new QueryClient({
+    const queryClient: QueryClient = yield* makeQueryClient({
       queryCache: new QueryCache(
         trigger === "callback" ? { onSettled: refetch } : {}
       ),
     });
 
-    if (trigger === "subscriber") {
-      queryClient.getQueryCache().subscribe((event) => {
-        if (
-          event.type === "updated" &&
-          (event.action.type === "success" || event.action.type === "error")
-        ) {
-          refetch();
-        }
-      });
-    }
+    const stop =
+      trigger === "subscriber"
+        ? onQueryResult(queryClient.getQueryCache(), refetch)
+        : noop;
 
     return yield* Effect.promise(async () => {
       await fetchStreamSnapshot(queryClient, options).catch(noop);
@@ -123,7 +93,7 @@ const refetchAfterSnapshot = (
       await refetched;
 
       return queryClient.getQueryState(options.queryKey);
-    });
+    }).pipe(Effect.ensuring(Effect.sync(stop)));
   });
 
 const makeOpenHistory = (keyPrefix: KeyPrefix) => {
@@ -635,23 +605,16 @@ describe("stream snapshots", () => {
     { name: "ends empty", first: Stream.empty },
     { name: "fails", first: Stream.die(new Error("stream failed")) },
   ])("a refetch as soon as the stream $name", ({ first }) => {
-    it.effect("keeps running when a cache callback starts it", () =>
-      Effect.gen(function* refetchesFromCallback() {
-        expect(yield* refetchAfterSnapshot("callback", first)).toMatchObject({
-          data: [2],
-          fetchStatus: "idle",
-        });
-      })
-    );
-
-    it.effect("keeps running when an earlier subscriber starts it", () =>
-      Effect.gen(function* refetchesFromSubscriber() {
-        expect(yield* refetchAfterSnapshot("subscriber", first)).toMatchObject({
-          data: [2],
-          fetchStatus: "idle",
-        });
-      })
-    );
+    for (const trigger of ["callback", "subscriber"] as const) {
+      it.effect(`keeps running when the ${trigger} starts it`, () =>
+        Effect.gen(function* refetchesFromCache() {
+          expect(yield* refetchAfterSnapshot(trigger, first)).toMatchObject({
+            data: [2],
+            fetchStatus: "idle",
+          });
+        })
+      );
+    }
   });
 
   it.effect(
@@ -667,55 +630,28 @@ describe("stream snapshots", () => {
   describe("a fetch that the snapshot does not own", () => {
     const queryKey = ["owned-snapshot"];
 
-    it.effect("keeps a refetch that follows a cancellation", () =>
-      Effect.gen(function* refetchesAfterCancellation() {
-        const { queryFn, release, signals, started } = makeRuns();
-        const queryClient = yield* makeQueryClient();
-        queryClient.setQueryData(queryKey, 0);
+    test.each([
+      { event: "cancel", persisted: false, expected: "cancelled" },
+      { event: "remove", persisted: false, expected: "cancelled" },
+      { event: "publish", persisted: false, expected: 1 },
+      { event: "publish", persisted: true, expected: 1 },
+    ] as const)(
+      "keeps a replacement after $event (persisted $persisted)",
+      async ({ event, persisted, expected }) => {
+        const result = await Effect.runPromise(
+          observeReplacement({ event, persisted, selected: false }).pipe(
+            Effect.scoped
+          )
+        );
 
-        yield* Effect.promise(async () => {
-          const outcome = captureFailure(
-            fetchStreamSnapshot(queryClient, { queryKey, queryFn })
-          );
-
-          await started.promise;
-          void queryClient.cancelQueries({ queryKey });
-          const refetched = queryClient.refetchQueries({ queryKey });
-          await expect(outcome).resolves.toBeInstanceOf(CancelledError);
-          release.open();
-          await refetched;
+        expect(result).toMatchObject({
+          result: expected,
+          beforeRelease: { settled: true, status: "fetching" },
+          interrupted: [true, false],
+          next: event === "remove" ? 2 : undefined,
+          data: 2,
         });
-
-        expect({
-          aborted: signals.map((signal) => signal.aborted),
-          data: queryClient.getQueryData(queryKey),
-        }).toStrictEqual({ aborted: [true, false], data: 2 });
-      })
-    );
-
-    it.effect("keeps a new query after the captured one is removed", () =>
-      Effect.gen(function* fetchesAfterRemoval() {
-        const { queryFn, release, signals, started } = makeRuns();
-        const queryClient = yield* makeQueryClient();
-
-        yield* Effect.promise(async () => {
-          const outcome = captureFailure(
-            fetchStreamSnapshot(queryClient, { queryKey, queryFn })
-          );
-
-          await started.promise;
-          queryClient.removeQueries({ queryKey });
-          const fetched = queryClient.query({ queryKey, queryFn });
-          await expect(outcome).resolves.toBeInstanceOf(CancelledError);
-          release.open();
-          await expect(fetched).resolves.toBe(2);
-        });
-
-        expect(signals.map((signal) => signal.aborted)).toStrictEqual([
-          true,
-          false,
-        ]);
-      })
+      }
     );
 
     test.each([true, false])(
@@ -798,12 +734,8 @@ describe("stream snapshots", () => {
           const options = rpc.watch.liveOptions({ retry: false });
           let snapshot: Promise<number> | undefined;
 
-          const stop = queryClient.getQueryCache().subscribe((event) => {
-            if (
-              event.type === "updated" &&
-              ["error", "success"].includes(event.action.type) &&
-              queryClient.isFetching() === 0
-            ) {
+          const stop = onQueryResult(queryClient.getQueryCache(), () => {
+            if (queryClient.isFetching() === 0) {
               snapshot ??= fetchStreamSnapshot(queryClient, options);
             }
           });
@@ -905,31 +837,19 @@ describe("stream snapshots", () => {
 
     it.effect("leaves a refetch that replaces its paused fetch alone", () =>
       Effect.gen(function* replacesPausedFetch() {
-        const queryClient = yield* makeQueryClient();
-        queryClient.setQueryData(queryKey, 0);
-        onlineManager.setOnline(false);
+        const result = yield* observeReplacement({
+          event: "paused",
+          persisted: false,
+          selected: false,
+        });
 
-        yield* Effect.promise(async () => {
-          const outcome = captureFailure(
-            fetchStreamSnapshot(queryClient, { queryKey, queryFn: () => 1 })
-          );
-
-          const refetched = queryClient
-            .getQueryCache()
-            .find({ queryKey })
-            ?.fetch(undefined, { cancelRefetch: true });
-
-          await expect(outcome).resolves.toBeInstanceOf(CancelledError);
-          onlineManager.setOnline(true);
-          queryClient.getQueryCache().onOnline();
-          await expect(refetched).resolves.toBe(1);
-        }).pipe(
-          Effect.ensuring(
-            Effect.sync(() => {
-              onlineManager.setOnline(true);
-            })
-          )
-        );
+        expect(result).toMatchObject({
+          result: "cancelled",
+          beforeRelease: { settled: true, status: "paused" },
+          interrupted: [false],
+          next: 2,
+          data: 2,
+        });
       })
     );
   });
@@ -959,53 +879,15 @@ describe("stream snapshots", () => {
     })
   );
 
-  it.effect("returns restored data after a failed attempt", () =>
-    Effect.gen(function* restoresOnRetry() {
-      const queryClient = yield* makeQueryClient();
-      let attempts = 0;
+  test.each(["retry", "fallback"] as const)(
+    "returns the restored value on %s after a failed attempt",
+    async (point) => {
+      const result = await Effect.runPromise(
+        observeFailure(point).pipe(Effect.scoped)
+      );
 
-      yield* Effect.promise(async () => {
-        await expect(
-          fetchStreamSnapshot(queryClient, {
-            queryKey: ["retried-persister"],
-            retry: 1,
-            retryDelay: 0,
-            queryFn: (): number => {
-              throw new Error("first attempt failed");
-            },
-            persister: async (run, context) => {
-              attempts += 1;
-
-              return attempts === 1 ? await run(context) : 8;
-            },
-          })
-        ).resolves.toBe(8);
-      });
-    })
-  );
-
-  it.effect("returns data that a persister falls back to", () =>
-    Effect.gen(function* fallsBack() {
-      const queryClient = yield* makeQueryClient();
-
-      yield* Effect.promise(async () => {
-        await expect(
-          fetchStreamSnapshot(queryClient, {
-            queryKey: ["fallback-persister"],
-            queryFn: (): number => {
-              throw new Error("offline");
-            },
-            persister: async (run, context) => {
-              try {
-                return await run(context);
-              } catch {
-                return 8;
-              }
-            },
-          })
-        ).resolves.toBe(8);
-      });
-    })
+      expect(result).toMatchObject({ result: 8, status: "success" });
+    }
   );
 
   it.effect("gives the query its own options back", () =>
@@ -1107,54 +989,6 @@ describe("stream snapshots", () => {
       }).pipe(Effect.ensuring(Effect.sync(hold.open)));
     })
   );
-
-  describe.each([
-    { name: "without a persister", persisted: {} },
-    { name: "through a persister", persisted: { persister: runDirectly } },
-  ])("a refetch during a synchronous value $name", ({ persisted }) => {
-    it.effect("keeps running", () =>
-      Effect.gen(function* refetchesDuringPublication() {
-        const queryClient = yield* makeQueryClient();
-        const queryKey = ["synchronous-value"];
-        const signals: AbortSignal[] = [];
-        const release = gate();
-        let refetched: Promise<void> | undefined;
-
-        const stop = queryClient.getQueryCache().subscribe((event) => {
-          if (event.type === "updated" && event.action.type === "success") {
-            refetched ??= queryClient.refetchQueries({ queryKey });
-          }
-        });
-
-        yield* Effect.promise(async () => {
-          await expect(
-            fetchStreamSnapshot(queryClient, {
-              ...persisted,
-              queryKey,
-              queryFn: async ({ signal }) => {
-                signals.push(signal);
-
-                if (signals.length === 1) {
-                  queryClient.setQueryData(queryKey, 1);
-                } else {
-                  await release.promise;
-                }
-
-                return signals.length;
-              },
-            })
-          ).resolves.toBe(1);
-          release.open();
-          await refetched;
-        });
-        stop();
-        expect({
-          aborted: signals.map((signal) => signal.aborted),
-          data: queryClient.getQueryData(queryKey),
-        }).toStrictEqual({ aborted: [true, false], data: 2 });
-      })
-    );
-  });
 
   it.effect("applies select once to a publication", () =>
     Effect.gen(function* selectsOnce() {
