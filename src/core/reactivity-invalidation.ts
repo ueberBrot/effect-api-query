@@ -1,6 +1,9 @@
+import { matchQuery, notifyManager } from "@tanstack/query-core";
 import type {
   InvalidateOptions,
   InvalidateQueryFilters,
+  Query,
+  QueryClient,
 } from "@tanstack/query-core";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
@@ -12,8 +15,7 @@ import type * as Reactivity from "effect/reactivity/Reactivity";
 import * as Record from "effect/Record";
 import type * as Scope from "effect/Scope";
 
-import { queryEffects } from "./query-effects";
-import type { QueryClientService } from "./query-effects";
+import { QueryClientService } from "./query-effects";
 
 /** Maps Effect Reactivity keys to explicit TanStack Query filters. */
 export interface ReactivityInvalidationBinding {
@@ -40,6 +42,66 @@ const definedKeys = (
   Arr.isArray<typeof keys>(keys)
     ? keys
     : Function.pipe(keys, Record.filter(Predicate.isNotUndefined));
+
+const invalidateQueries = async (
+  client: QueryClient,
+  filter: InvalidateQueryFilters,
+  options: InvalidateOptions | undefined,
+  started: Promise<unknown>[]
+) => {
+  const { refetchType } = filter;
+
+  if (options?.throwOnError !== true || refetchType === "none") {
+    await client.invalidateQueries(filter, options);
+
+    return;
+  }
+
+  const matches = new Map<Query, Query["promise"]>();
+
+  const requests = notifyManager.batch(() => {
+    const stale = client.invalidateQueries(
+      {
+        refetchType: "none",
+        predicate: (query) => matchQuery(filter, query),
+      },
+      options
+    );
+
+    const refetch = { ...filter, type: refetchType ?? filter.type ?? "active" };
+
+    const fetching = client.refetchQueries(
+      {
+        predicate: (query) => {
+          const selected = matchQuery(refetch, query);
+
+          if (selected) {
+            matches.set(query, query.promise);
+          }
+
+          return selected;
+        },
+      },
+      options
+    );
+
+    return [stale, fetching];
+  });
+
+  for (const [query, previous] of matches) {
+    const current = query.promise;
+
+    if (
+      current &&
+      current !== previous &&
+      query.state.fetchStatus !== "paused"
+    ) {
+      started.push(current);
+    }
+  }
+
+  await Promise.all(requests);
+};
 
 const reportFailure = (
   onError: ((error: unknown) => void | PromiseLike<void>) | undefined,
@@ -90,14 +152,25 @@ export const bindReactivityInvalidation: (
       filter: InvalidateQueryFilters,
       invalidateOptions: InvalidateOptions | undefined
     ): Effect.Effect<void, never, QueryClientService> =>
-      Effect.try(isActive).pipe(
-        Effect.flatMap((active) =>
-          active
-            ? queryEffects.invalidate(filter, invalidateOptions)
-            : Effect.void
-        ),
-        Effect.catch(({ cause }) => reportFailure(onError, cause))
-      );
+      QueryClientService.use((client) => {
+        const started: Promise<unknown>[] = [];
+
+        return Effect.tryPromise(async () => {
+          if (isActive()) {
+            await invalidateQueries(client, filter, invalidateOptions, started);
+          }
+        }).pipe(
+          Effect.catch(({ cause }) =>
+            reportFailure(onError, cause).pipe(
+              Effect.andThen(
+                Effect.promise(async () => {
+                  await Promise.allSettled(started);
+                })
+              )
+            )
+          )
+        );
+      });
 
     const runPass = (
       batch: readonly ReactivityInvalidationBinding[]

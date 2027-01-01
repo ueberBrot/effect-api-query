@@ -11,12 +11,15 @@ import {
   corruptObservation,
   effectChecks,
 } from "../fixtures/oracle-checkpoints";
-import { makeQueryClient, prefixedHash } from "../fixtures/query-cache";
+import {
+  makeQueryClient,
+  prefixedHash,
+  startSharedFetch,
+  observeIdleEntry,
+} from "../fixtures/query-cache";
 import {
   acquisitionFailure,
   observeAcquisition,
-  startSharedFetch,
-  observeIdleEntry,
   makePreviouslyHashedClient,
   changeHashing,
 } from "../fixtures/stream-snapshot";

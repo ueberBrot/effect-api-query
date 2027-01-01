@@ -1,3 +1,5 @@
+import { setImmediate } from "node:timers/promises";
+
 import type { QueryClient, QueryKey } from "@tanstack/query-core";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -12,6 +14,13 @@ import {
 } from "#effect-api-query/advanced";
 
 import { makeQueryClient } from "./query-cache";
+
+export const nextTurn = Effect.promise(async () => {
+  await setImmediate();
+});
+
+export const startFlush = (flush: Effect.Effect<void>) =>
+  Effect.forkChild(flush, { startImmediately: true });
 
 export const makeReactivityTest = Effect.fnUntraced(
   function* makeReactivityTest() {
