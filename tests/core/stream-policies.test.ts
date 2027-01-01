@@ -6,35 +6,24 @@ import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
-import * as Rpc from "effect/rpc/Rpc";
-import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
 
 import {
   configureUtils,
   createHttpApiQueryUtils,
-  createRpcQueryUtils,
   EffectHttpApiQueryConfigError,
   EffectRpcQueryConfigError,
   skipToken,
 } from "#effect-api-query";
 import { prepareInput } from "#effect-api-query/advanced";
 
-import { makeUnusedRpcClient } from "../fixtures/effect-rpc";
 import { makeUnusedHttpClient } from "../fixtures/http-client";
-
-const Input = Schema.Struct({
-  channel: Schema.Literals(["news", "audit"]),
-  locale: Schema.optionalKey(Schema.Literal("en")),
-});
-
-const group = RpcGroup.make(
-  Rpc.make("watch", {
-    payload: Input,
-    success: Schema.Int,
-    stream: true,
-  })
-);
+import {
+  Input,
+  rpc,
+  configuredRpc,
+  defaults,
+} from "../fixtures/stream-policies";
 
 const api = HttpApi.make("policies").add(
   HttpApiGroup.make("events", { topLevel: true }).add(
@@ -44,8 +33,6 @@ const api = HttpApi.make("policies").add(
     })
   )
 );
-
-const rpc = createRpcQueryUtils(group, { client: makeUnusedRpcClient(group) });
 
 const http = createHttpApiQueryUtils(api, {
   client: Effect.runSync(makeUnusedHttpClient(api)),
@@ -158,17 +145,6 @@ const skippedEntries = [
     "httpStreamed",
   ],
 ] as const;
-
-const defaults = {
-  live: { coalesceMs: 20 },
-  streamed: { maxChunks: 2, publicationBatchSize: 2 },
-  decoder: { sseOptions: { maxEventSize: 128 } },
-} as const;
-
-const configuredRpc = configureUtils(rpc, {
-  live: defaults.live,
-  streamed: defaults.streamed,
-});
 
 const configuredHttp = configureUtils(http, {
   live: defaults.live,
