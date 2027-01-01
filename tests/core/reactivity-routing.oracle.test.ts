@@ -30,7 +30,8 @@ oracleProperty({
   owns: [
     "src/core/reactivity-invalidation.ts#definedKeys",
     "src/core/reactivity-invalidation.ts#bindReactivityInvalidation",
-    "src/core/reactivity-invalidation.ts#runPass",
+    "src/core/reactivity-invalidation.ts#runBinding",
+    "src/core/reactivity-invalidation.ts#runConcurrently",
     "src/core/reactivity-invalidation.ts#enqueue",
     "src/core/reactivity-invalidation.ts#invalidateFilter",
   ],
