@@ -257,8 +257,8 @@ oracleProperty({
   ],
 });
 
-const branchInput = "branch-filter-arguments";
-const candidates = ["root", "branch"] as const;
+const filterInput = "filter-arguments";
+const candidates = ["root", "branch", "leaf", "inputless"] as const;
 const supplied = ["absent", "undefined", "value"] as const;
 
 const calls = candidates.flatMap((target) =>
@@ -267,19 +267,25 @@ const calls = candidates.flatMap((target) =>
 
 type Call = (typeof calls)[number];
 
-const callBranch = Effect.fnUntraced(function* callBranch({
+const callFilter = Effect.fnUntraced(function* callFilter({
   target,
   input,
 }: Call) {
   const { profileTree } = yield* loadProfiles;
-  const node = target === "root" ? profileTree : profileTree.profile;
+  const { inputlessStreams } = yield* loadStreams;
   const options = { exact: false };
 
   if (input !== "absent") {
     Reflect.set(options, "input", input === "value" ? { id: 1 } : undefined);
   }
 
-  const call = () => node.queryFilter(options);
+  const call = {
+    root: () => profileTree.queryFilter(options),
+    branch: () => profileTree.profile.queryFilter(options),
+    leaf: () => profileTree.profile.read.queryFilter(options),
+    inputless: () =>
+      inputlessStreams.watch.queryFilter({ ...options, view: "live" }),
+  }[target];
 
   if (input === "value") {
     return { outcome: captureThrown(TypeError, call).message };
@@ -289,30 +295,57 @@ const callBranch = Effect.fnUntraced(function* callBranch({
 });
 
 oracleProperty({
-  owns: ["src/core/branch-filter.ts#createBranchFilter"],
+  owns: [
+    "src/core/branch-filter.ts#createBranchFilter",
+    "src/core/utility-tree.ts#createLeafFilter",
+  ],
   law: {
     statement:
-      "A root or branch cannot take a concrete input. An absent or undefined input still returns the node key.",
+      "A concrete filter input requires an input-bearing leaf and a view. An omitted or undefined input still selects the original root, branch, unqualified leaf or inputless view.",
     authority:
       "ADR 0051 and query-filter.test.ts, rejects an input that cannot narrow the filter.",
     limits:
-      "Call a profile root and its only branch from JavaScript without relying on TypeScript argument checks.",
+      "Call a profile root, its branch and leaf, and an inputless live view from JavaScript without relying on TypeScript argument checks.",
   },
   histories: { enumerated: calls, states: [...candidates, ...supplied] },
   label: ({ target, input }) => [target, input].join("-"),
   reached: ({ target, input }) => [target, input],
   ...effectChecks(
-    branchInput,
-    ({ target, input }: Call) => ({
-      outcome:
-        input === "value"
-          ? "queryFilter input requires a leaf"
-          : prefixFor("query").slice(0, target === "root" ? 2 : 3),
-    }),
-    callBranch
+    filterInput,
+    ({ target, input }: Call) => {
+      const prefix = prefixFor("query");
+
+      const prefixByTarget = {
+        root: prefix.slice(0, 2),
+        branch: prefix.slice(0, 3),
+        leaf: prefix.slice(0, -1),
+        inputless: [
+          'effect-api-query:v2:["inputless"]',
+          "rpc",
+          "watch",
+          null,
+          "live",
+        ],
+      };
+
+      const required = {
+        root: "a leaf",
+        branch: "a leaf",
+        leaf: "a view",
+        inputless: "an operation with input",
+      };
+
+      return {
+        outcome:
+          input === "value"
+            ? `queryFilter input requires ${required[target]}`
+            : prefixByTarget[target],
+      };
+    },
+    callFilter
   ),
   calibrations: [
-    corruptObservation(branchInput, "root-value", {
+    corruptObservation(filterInput, "root-value", {
       name: "silently accepted an input",
       checkpoint: "outcome",
       value: "ok",

@@ -165,7 +165,10 @@ const limits =
 
 oracleProperty({
   ...checks("complete-input", histories(["raw", "prepared"])),
-  owns: ["src/core/utility-tree.ts#matchLeafSegments"],
+  owns: [
+    "src/core/utility-tree.ts#matchLeafSegments",
+    "src/core/utility-tree.ts#createLeafFilter",
+  ],
   law: {
     statement:
       "For every raw or prepared input select only the same canonical input, including the absence of a locale.",

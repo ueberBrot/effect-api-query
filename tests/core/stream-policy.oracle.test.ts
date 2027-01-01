@@ -1,23 +1,18 @@
 import { oracleProperty } from "@tanstack/oracles";
 
-import {
-  configureUtils,
-  createRpcQueryUtils,
-  skipToken,
-} from "#effect-api-query";
+import { configureUtils, skipToken } from "#effect-api-query";
 
-import { makeUnusedRpcClient, watchGroup } from "../fixtures/effect-rpc";
 import { filterChecks } from "../fixtures/filter-oracle";
-import { configuredRpc, defaults, rpc } from "../fixtures/stream-policies";
+import {
+  configuredRpc,
+  defaults,
+  rpc,
+  inputlessStreams,
+} from "../fixtures/stream-policies";
 
-const plain = createRpcQueryUtils(watchGroup, {
-  client: makeUnusedRpcClient(watchGroup),
-  keyPrefix: ["inputless"],
-});
+const inputless = inputlessStreams.watch;
 
-const inputless = plain.watch;
-
-const configured = configureUtils(plain, defaults).watch;
+const configured = configureUtils(inputlessStreams, defaults).watch;
 
 const news = { channel: "news" } as const;
 const inputs = [news, { ...news, locale: "en" }, { channel: "audit" }] as const;
@@ -46,7 +41,7 @@ const streamed = [
   { name: "all", options: { maxChunks: "unbounded", publicationBatchSize: 2 } },
 ] as const;
 
-const selectors = [
+const inherited = [
   { policy: "any", options: { view: "live" } },
   { policy: "instant", options: { view: "live", coalesceMs: undefined } },
   { policy: "slower", options: { view: "live", coalesceMs: 50 } },
@@ -63,6 +58,28 @@ const selectors = [
   },
   { policy: "all", options: { view: "streamed", maxChunks: "unbounded" } },
 ] as const;
+
+const standalone = [
+  { policy: "any", options: { view: "live" } },
+  { policy: "slow", options: { view: "live", coalesceMs: 20 } },
+  { policy: "any", options: { view: "streamed" } },
+  { policy: "single", options: { view: "streamed", maxChunks: 2 } },
+  {
+    policy: "timed",
+    options: {
+      view: "streamed",
+      maxChunks: 2,
+      refetchMode: "reset",
+      publicationBatchSize: 2,
+      publicationMaxWaitMs: 20,
+    },
+  },
+] as const;
+
+const selectors = [
+  ...inherited.map((choice) => ({ ...choice, configured: true as const })),
+  ...standalone.map((choice) => ({ ...choice, configured: false as const })),
+];
 
 const scopes = ["all", "news", "inputless"] as const;
 
@@ -140,13 +157,17 @@ oracleProperty({
       }
 
       return (native) => {
-        const input = scope === "news" ? { input: news } : {};
+        if (scope === "inputless") {
+          return selector.configured
+            ? configured.queryFilter({ ...native, ...selector.options })
+            : inputless.queryFilter({ ...native, ...selector.options });
+        }
 
-        const options = { ...native, ...selector.options };
+        const filter = scope === "news" ? { ...native, input: news } : native;
 
-        return scope === "inputless"
-          ? configured.queryFilter(options)
-          : configuredRpc.watch.queryFilter({ ...options, ...input });
+        return selector.configured
+          ? configuredRpc.watch.queryFilter({ ...filter, ...selector.options })
+          : watch.queryFilter({ ...filter, ...selector.options });
       };
     },
     {
@@ -156,6 +177,7 @@ oracleProperty({
   ),
   owns: [
     "src/core/utility-tree.ts#matchLeafSegments",
+    "src/core/utility-tree.ts#createLeafFilter",
     "src/core/streamed-query.ts#prepareStreamFilter",
   ],
   law: {
@@ -164,6 +186,6 @@ oracleProperty({
     authority:
       "ADRs 0051 and 0054 and tests/core/stream-policies.test.ts, configured policy with overrides",
     limits:
-      "RPC live and accumulated keys, skipped and inputless streams, configured retention, batching and refetch overrides.",
+      "RPC live and accumulated keys, skipped and inputless streams, plain and configured retention, batching and refetch overrides.",
   },
 });

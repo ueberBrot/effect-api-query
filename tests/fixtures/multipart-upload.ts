@@ -15,11 +15,18 @@ export const upload = HttpApiEndpoint.post("upload", "/upload", {
   ),
 });
 
-const uploads = HttpApi.make("uploads").add(
-  HttpApiGroup.make("files").add(upload)
+export const uploads = HttpApi.make("uploads").add(
+  HttpApiGroup.make("files").add(
+    upload,
+    HttpApiEndpoint.get("list", "/list", { success: Schema.String })
+  )
 );
 
-export const makeUploadLeaf = Effect.map(
+export const makeUploadTree = Effect.map(
   makeUnusedHttpClient(uploads),
-  (client) => createHttpApiQueryUtils(uploads, { client }).files.upload
+  (client) => createHttpApiQueryUtils(uploads, { client })
+);
+
+export const makeUploadLeaf = makeUploadTree.pipe(
+  Effect.map((tree) => tree.files.upload)
 );

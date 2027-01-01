@@ -7,6 +7,11 @@ import { makeCollidingQueryClient } from "./query-cache";
 
 export type FilterOptions = Pick<QueryFilters, "exact" | "predicate">;
 
+export const seedFilterEntry =
+  (client: QueryClient) => (key: QueryKey, label: string) => {
+    client.setQueryData(key, label, { updatedAt: 1 });
+  };
+
 export const observeFilter = (
   client: QueryClient,
   select: (options: FilterOptions) => QueryFilters,
@@ -65,9 +70,7 @@ export const filterChecks = <History extends { exact: boolean }>(
     try {
       const { exact } = history;
 
-      const select = setup(history, (key, label) => {
-        client.setQueryData(key, label, { updatedAt: 1 });
-      });
+      const select = setup(history, seedFilterEntry(client));
 
       const result = observeFilter(client, select, exact);
       observe("matches", result.matches);
