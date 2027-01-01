@@ -11,8 +11,7 @@ import {
 } from "#effect-api-query";
 
 import { makeUnusedRpcClient } from "../fixtures/effect-rpc";
-import { roundTripJson } from "../fixtures/hydration";
-import { makeQueryClient } from "../fixtures/query-cache";
+import { makeHydrationClients, roundTripJson } from "../fixtures/hydration";
 
 type ValueCodec = Schema.Codec<unknown>;
 
@@ -104,8 +103,7 @@ it.effect.prop(
       const group = RpcGroup.make(Rpc.make("read", { success }));
       const client = makeUnusedRpcClient(group);
       const key = createRpcQueryUtils(group, { client }).read.queryKey();
-      const server = yield* makeQueryClient();
-      const browser = yield* makeQueryClient();
+      const { server, browser } = yield* makeHydrationClients();
       server.setQueryData(key, cached);
       yield* roundTripJson(
         createContractHydrationRegistry(group),

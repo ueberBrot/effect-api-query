@@ -45,7 +45,21 @@ import {
   makeStubHttpClient,
   makeUnusedHttpClient,
 } from "../fixtures/http-client.ts";
-import { parseSnapshot, roundTripJson } from "../fixtures/hydration.ts";
+import {
+  Member,
+  unionGroup,
+  expectedUnionViews,
+  observeUnionViews,
+  metadataApi,
+  MetadataCase,
+  expectedMetadata,
+  observeMetadata,
+} from "../fixtures/hydration-views";
+import {
+  makeHydrationClients,
+  parseSnapshot,
+  roundTripJson,
+} from "../fixtures/hydration.ts";
 import { LabeledAccount } from "../fixtures/labeled-account.ts";
 import { makeQueryClient } from "../fixtures/query-cache";
 import { Profile } from "../types/docs-hydration-rich.ts";
@@ -74,8 +88,7 @@ const restoreQueries = Effect.fnUntraced(function* restoreQueries(
   registry: HydrationRegistry,
   entries: readonly (readonly [QueryKey, unknown])[]
 ) {
-  const server = yield* makeQueryClient();
-  const browser = yield* makeQueryClient();
+  const { server, browser } = yield* makeHydrationClients();
 
   for (const [key, data] of entries) {
     server.setQueryData(key, data);
@@ -114,8 +127,6 @@ const ServiceString = Schema.String.pipe(
   Schema.middlewareDecoding((decode) => DecodeSvc.pipe(Effect.andThen(decode)))
 );
 
-const Member = Schema.Union([Schema.BigInt, Schema.String]);
-
 const Nested = Schema.Struct({
   optional: Schema.optionalKey(Member),
   values: Schema.Array(Member),
@@ -129,12 +140,6 @@ const nestedGroup = RpcGroup.make(Rpc.make("read", { success: Nested }));
 const viaJson = (value: Schema.Json) =>
   Schema.decodeSync(Schema.fromJsonString(Schema.Json))(JSON.stringify(value));
 
-const RpcMember = Schema.Union([
-  ...Member.members,
-  Schema.Undefined,
-  Schema.Null,
-]);
-
 const TransformedMember = Member.pipe(
   Schema.decodeTo(
     Schema.Struct({ value: Member }),
@@ -143,11 +148,6 @@ const TransformedMember = Member.pipe(
       encode: ({ value }) => value,
     })
   )
-);
-
-const unionGroup = RpcGroup.make(
-  Rpc.make("read", { success: RpcMember }),
-  Rpc.make("watch", { success: RpcMember, stream: true })
 );
 
 const unionApi = HttpApi.make("unions").add(
@@ -170,10 +170,6 @@ const unionApi = HttpApi.make("unions").add(
     })
   )
 );
-
-const unionRpc = createRpcQueryUtils(unionGroup, {
-  client: makeUnusedRpcClient(unionGroup),
-});
 
 const unionHttp = createHttpApiQueryUtils(unionApi, {
   client: Effect.runSync(makeUnusedHttpClient(unionApi)),
@@ -334,8 +330,7 @@ describe("createContractHydrationRegistry — RPC contracts", () => {
           },
         });
 
-        const server = yield* makeQueryClient();
-        const browser = yield* makeQueryClient();
+        const { server, browser } = yield* makeHydrationClients();
 
         const readOpts = rpc.users.read.queryOptions({
           input: { id: 1 },
@@ -461,21 +456,17 @@ it.effect.prop(
     Effect.gen(function* restoresUnionMembers() {
       const members = [count, String(count), text];
       const policy = { maxChunks: "unbounded" } as const;
-      const { read, watch } = unionRpc;
       const { single, multiple, ndjson, wrapped, transformed } = unionHttp;
 
       const withHeaders = (body: typeof Member.Type) =>
         HttpApiSchema.withHeaders({ body, headers: { "x-stream-id": text } });
 
-      for (const member of [...members, undefined, null]) {
-        const entries = [
-          [read.queryKey(), member],
-          [watch.liveKey(), member],
-          [watch.streamedKey(policy), [...members, undefined, null]],
-        ] as const;
+      const earlier = [...members, undefined, null];
 
-        expect(yield* restoreQueries(unionRegistry, entries)).toStrictEqual(
-          entries.map(([, data]) => data)
+      for (const last of earlier) {
+        const history = { earlier, last };
+        expect(yield* observeUnionViews(history, unionRegistry)).toStrictEqual(
+          expectedUnionViews(history)
         );
       }
 
@@ -532,8 +523,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
         const { read } = createHttpApiQueryUtils(api, { client }).values;
         const query = read.queryOptions();
         const metadata = read.metadataOptions();
-        const server = yield* makeQueryClient();
-        const browser = yield* makeQueryClient();
+        const { server, browser } = yield* makeHydrationClients();
 
         const queryData = yield* Effect.promise(
           async () => await server.query(query)
@@ -782,8 +772,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           paths: { ping: { infinite: { pageParam: Schema.Int } } },
         });
 
-        const server = yield* makeQueryClient();
-        const browser = yield* makeQueryClient();
+        const { server, browser } = yield* makeHydrationClients();
         const pingPages = { pages: [null], pageParams: [1] };
         server.setQueryData(http.ping.infiniteKey(), pingPages);
         yield* Effect.promise(async () => {
@@ -932,8 +921,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
 
         const registry = createContractHydrationRegistry(api);
 
-        const server = yield* makeQueryClient();
-        const browser = yield* makeQueryClient();
+        const { server, browser } = yield* makeHydrationClients();
 
         const sseDataStreamKey = http.streams.sseData.streamedKey({
           maxChunks: "unbounded",
@@ -1041,8 +1029,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           },
         });
 
-        const server = yield* makeQueryClient();
-        const browser = yield* makeQueryClient();
+        const { server, browser } = yield* makeHydrationClients();
         const metaKey = http.items.get.metadataKey();
         const infKey = http.items.get.infiniteKey();
         server.setQueryData(metaKey, {
@@ -1151,8 +1138,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           },
         });
 
-        const server = yield* makeQueryClient();
-        const browser = yield* makeQueryClient();
+        const { server, browser } = yield* makeHydrationClients();
 
         const queryResult = yield* Effect.promise(
           async () => await server.query(http.items.synthesized.queryOptions())
@@ -1306,16 +1292,23 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
     })
   );
 
+  it.effect.prop(
+    "applies metadata allowances independently when sending and restoring headers",
+    MetadataCase.fields,
+    (scenario) =>
+      Effect.gen(function* transferHeaders() {
+        expect(yield* observeMetadata(scenario)).toStrictEqual(
+          expectedMetadata(scenario)
+        );
+      }),
+    { arbitrary: { runs: 50 } }
+  );
+
   it.effect(
     "omits HTTP metadata by default and filters raw headers to the explicit allowlist",
     () =>
       Effect.gen(function* enforcesMetadataHeaderAllowlist() {
-        const api = HttpApi.make("meta-headers").add(
-          HttpApiGroup.make("docs").add(
-            HttpApiEndpoint.get("read", "/doc", { success: Schema.String }),
-            HttpApiEndpoint.get("other", "/other", { success: Schema.String })
-          )
-        );
+        const api = metadataApi;
 
         const client = yield* makeStubHttpClient(api, () =>
           Response.json("doc-body", {
@@ -1336,8 +1329,7 @@ describe("createContractHydrationRegistry — HTTP contracts", () => {
           paths: { "docs.other": { metadata: false } },
         });
 
-        const server = yield* makeQueryClient();
-        const browser = yield* makeQueryClient();
+        const { server, browser } = yield* makeHydrationClients();
         yield* Effect.promise(
           async () => await server.query(http.docs.read.metadataOptions())
         );
@@ -2501,8 +2493,7 @@ describe("composable createHydrationRegistry", () => {
           customCodec,
         ]);
 
-        const server = yield* makeQueryClient();
-        const browser = yield* makeQueryClient();
+        const { server, browser } = yield* makeHydrationClients();
         server.setQueryData(rpcUtils.users.read.queryKey(), profile);
         server.setQueryData(itemKey, "svc-item");
         server.setQueryData(extraUtils.extra.read.queryKey(), "extra-val");

@@ -15,8 +15,7 @@ import { createHydrationRegistry } from "#effect-api-query/advanced";
 import { Profile } from "../types/docs-hydration-rich";
 import { captureFailure } from "./async";
 import { makeUnusedRpcClient } from "./effect-rpc";
-import { encodeSnapshot } from "./hydration";
-import { makeQueryClient } from "./query-cache";
+import { makeHydrationClients, encodeSnapshot } from "./hydration";
 
 export const profileGroup = RpcGroup.make(
   Rpc.make("profile.read", {
@@ -114,8 +113,9 @@ export const observeTransfer = Effect.fnUntraced(function* observeTransfer({
   entries,
   fault,
 }: typeof Transfer.Type) {
-  const server = yield* makeQueryClient({ defaultOptions: snapshotDefaults });
-  const browser = yield* makeQueryClient({ defaultOptions: snapshotDefaults });
+  const { server, browser } = yield* makeHydrationClients({
+    defaultOptions: snapshotDefaults,
+  });
 
   seedPausedMutation(server);
 

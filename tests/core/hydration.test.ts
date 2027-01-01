@@ -31,7 +31,7 @@ import {
   makeUnusedRpcClient,
 } from "../fixtures/effect-rpc.ts";
 import { makeStubHttpClient } from "../fixtures/http-client";
-import { roundTripJson } from "../fixtures/hydration";
+import { makeHydrationClients, roundTripJson } from "../fixtures/hydration";
 import { makeQueryClient } from "../fixtures/query-cache";
 import { Profile } from "../types/docs-hydration-rich.ts";
 import { Cursor, HistoryElement } from "../types/docs-hydration-views.ts";
@@ -157,8 +157,7 @@ it.effect.prop(
   },
   ({ profile: generated, history, id }) =>
     Effect.gen(function* roundTripsGeneratedData() {
-      const server = yield* makeQueryClient();
-      const browser = yield* makeQueryClient();
+      const { server, browser } = yield* makeHydrationClients();
       const profileKey = propertyRpc.read.queryKey({ input: { id } });
       server.setQueryData(profileKey, generated);
       server.setQueryData(propertyHistoryKey, history);
@@ -192,8 +191,7 @@ it.effect(
         queryViewCodec(rpc.watch, "live", Schema.NullOr(Profile)),
       ]);
 
-      const server = yield* makeQueryClient();
-      const browser = yield* makeQueryClient();
+      const { server, browser } = yield* makeHydrationClients();
 
       const ordinary = rpc.read.queryOptions({
         input: { id: 1 },
@@ -315,8 +313,7 @@ it.effect(
       );
 
       const registry = createHydrationRegistry([codec]);
-      const server = yield* makeQueryClient();
-      const browser = yield* makeQueryClient();
+      const { server, browser } = yield* makeHydrationClients();
       const options = http.profiles.read.metadataOptions();
       yield* Effect.promise(async () => await server.query(options));
       yield* roundTripJson(registry, server, browser);
@@ -346,8 +343,7 @@ it.effect(
 
       const codec = queryViewCodec(rpc.read, "query", Profile);
       const { serializeData, deserializeData } = hydrationCallbacks(codec);
-      const server = yield* makeQueryClient();
-      const browser = yield* makeQueryClient();
+      const { server, browser } = yield* makeHydrationClients();
       const key = rpc.read.queryKey({ input: { id: 2 } });
       server.setQueryData(key, profile);
 
@@ -394,8 +390,7 @@ it.effect(
         queryViewCodec(rpc.read, "query", preparedProfile),
       ]);
 
-      const server = yield* makeQueryClient();
-      const browser = yield* makeQueryClient();
+      const { server, browser } = yield* makeHydrationClients();
       const firstKey = rpc.read.queryKey({ input: { id: 1 } });
       server.setQueryData(firstKey, profile);
       server.setQueryData(rpc.read.queryKey({ input: { id: 2 } }), profile);
