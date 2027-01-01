@@ -163,8 +163,6 @@ export const fetchStreamSnapshot = async <
     abandon = reject;
   });
 
-  decision.catch(Function.constVoid);
-
   /**
    * The snapshot owns one fetch of one query, until that fetch ends or the application cancels,
    * replaces, or removes it. A later fetch belongs to the application.
@@ -250,7 +248,11 @@ export const fetchStreamSnapshot = async <
         async (own) =>
           await track({
             ...own,
-            signal: AbortSignal.any([own.signal, abandoned.signal]),
+            signal: AbortSignal.any([
+              context.signal,
+              own.signal,
+              abandoned.signal,
+            ]),
           }),
         context,
         persisted
@@ -329,6 +331,7 @@ export const fetchStreamSnapshot = async <
     result = await (captured ?? fetching);
   } finally {
     closed = true;
+    decide();
     stop();
     clearTimeout(timer);
     signal?.removeEventListener("abort", onAbort);

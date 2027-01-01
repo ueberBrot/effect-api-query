@@ -17,6 +17,7 @@ import { vi } from "vite-plus/test";
 import { createHttpApiQueryUtils, getExecutionCause } from "#effect-api-query";
 
 import { gate, captureFailure, dieDefect } from "./async";
+import { withFakeTimers } from "./timers";
 
 const reportsApi = HttpApi.make("slow-cleanup").add(
   HttpApiGroup.make("reports").add(
@@ -151,22 +152,12 @@ export const startSlowCleanup = async (view: Execution) => {
   return { events, http, interrupted, released };
 };
 
-export const withDisposalClock = async <A>(run: () => Promise<A> | A) => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-
-  try {
-    return await run();
-  } finally {
-    vi.useRealTimers();
-  }
-};
-
 export const resumeAtDeadline = async (
   dispose: (options: { timeoutMs: number }) => Promise<void>,
   timeoutMs: number,
   resume: () => void
 ) => {
-  await withDisposalClock(async () => {
+  await withFakeTimers(async () => {
     const closing = dispose({ timeoutMs });
     vi.advanceTimersByTime(timeoutMs);
     resume();
@@ -179,7 +170,7 @@ export const disposeWithFakeTimers = async (
   limitMs: number,
   events: readonly string[]
 ) =>
-  await withDisposalClock(async () => {
+  await withFakeTimers(async () => {
     const disposed = dispose();
     await vi.advanceTimersByTimeAsync(limitMs - 1);
     await setImmediate();
