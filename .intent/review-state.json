@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "66b538316c3c7d5b3381e66196aaea4537d091b586b7b3e5da3a6eb591eeae1a",
+      "fingerprint": "599feacd571874a4d0b7b8645db0455cb5bc9e03d1984310eb0a525b140f8170",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -41,7 +41,7 @@
         "apps/docs/src/content/docs/guides/refresh-from-events.md": "4f77bd5fc7d8e8dae139c850b5e4c395caab6d1aa9a2e8ef85eecc4301c19ca9",
         "apps/docs/src/content/docs/guides/retry-queries.md": "4e1b9f182fd2ce1bc23c9b48b85162b75a64f4c19d793931169d2ad2fb99e558",
         "apps/docs/src/content/docs/guides/scoped-event-cache.md": "86fa3b685a153d7461cbf3501e7291a0b8a4eab42a6dfad8f22cbe77d869af5f",
-        "apps/docs/src/content/docs/guides/share-decoded-values.md": "11e1c7c3f971b61d785916856a35b9af8ba2e14b2564f0ac5aaa949720858e51",
+        "apps/docs/src/content/docs/guides/share-decoded-values.md": "549ffb06b9e6f35ae8f913cc2cf4ff533d82601fa8f9777b6f60c04cd7c65ca8",
         "apps/docs/src/content/docs/guides/solid-query.md": "aae05b05605b92d0dc9e3994905a613c7f47af4e7b1871da0f9320974cfcea86",
         "apps/docs/src/content/docs/guides/stream-snapshots.md": "02582e19ac7431649edcc89ea16bcbeeae92c705afad7c798072968c3624aa3a",
         "apps/docs/src/content/docs/guides/streaming.md": "5c296d2e43085bc49e9cef3bb0e5ebc61b7a58cbd50c16d9961d6ccb25817624",
@@ -288,7 +288,7 @@
         "scripts/version-packages.mts": "0303aa0fc40664ca0ceb42c7b617373f2ad5b1c11f137a0ff4a3d64240aca359",
         "skills/effect-api-query/SKILL.md": "3ddecdaaec4d4c6c8a23f86db9ce74ec0c95cc9c47d290cee7e5dd1fbf66f684",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
-        "skills/effect-api-query/references/cache-workflows.md": "e2835066124b26812c52e6805ab4a0510cda611c815d1df1fb6505f90290e350",
+        "skills/effect-api-query/references/cache-workflows.md": "4934e12deb0f401830edbd2cd816834e14d75c3c62ac31dd94f01084e986e968",
         "skills/effect-api-query/references/frameworks-and-hosts.md": "94e7662abc679f8ae00a1006fd287ec4bb6cd6889079ccd2cb0ac4f1e633afb8",
         "skills/effect-api-query/references/http.md": "1b44ad6790d821b05004464a91ce55fc5b931d44c47592c5b7f848710412960c",
         "skills/effect-api-query/references/hydration-and-ssr.md": "ad3c3ea677422ba652cfa3cd52e73e1573e62f6d2511e73ca119351763d91e67",
@@ -306,7 +306,7 @@
         "src/core/contract-hydration-types.ts": "17e647e45f4a24a9e75971a4d11b1d884945cab5c2c9f4df6618a50e79e6f05f",
         "src/core/contract-hydration.ts": "2b8cab61bd09fb66cc58c9736c1374349775a916fee7ba1289d9c7ed4a936215",
         "src/core/declared-error.ts": "d0d6c93e830f8bb3ba3752d26ff9d321c1193d90b43480e75b527876dcd91445",
-        "src/core/decoded-sharing.ts": "8e49350a40d5729dd4b7d02908f13a38bb6233816bb2f434b056439d1bdc403c",
+        "src/core/decoded-sharing.ts": "b9ac6f4362e1b96a6e765b22b6e2c05b08d5d966c2f151ff8fa4b5c089567926",
         "src/core/fetched-policy.ts": "e1dfa24701cd445bcb593ae1efe84193a74666e7ddadb19ad192a542d51a62e4",
         "src/core/hydration-snapshot.ts": "f77f70d094256a0a20b5f000714e729b2869c296b3a006a3daaef2c33c61e711",
         "src/core/hydration.ts": "5d9b72559e7fee43ef8fb3e78b93d5936f553f7ad88fba194dc0137912e938e6",
@@ -363,7 +363,8 @@
         "src/rpc/key-error.ts": "8a8391999cb748424bdcb7d231c8c95f6aa6b5f0a76c457a6755d7fa75d38b57",
         "src/rpc/operation.ts": "db666abc9909a99853b75bd801b7defb341ebe7a3306b8bc87ea89cbd6f541ad",
         "src/rpc/types.ts": "dd2b972cab3c9eb29b4d3229d12f828cb92a96aa8c4a22dcde08ddb87901d119",
-        "tests/core/array-sharing.oracle.test.ts": "affb84b9db5b962a50072f1b55e067b626ce37fd50fe873cae7877c9b430d6f4",
+        "tests/core/array-sharing.oracle.test.ts": "ac25746afc9a9f6ee59ff99a8d8ec615d57ab08ab280f326f361c0d8325d327a",
+        "tests/core/builtin-sharing.oracle.test.ts": "7e64ce5c66268c33f5134f78e732cdadacb9edd5d3f150e7dcdfed005472eb63",
         "tests/core/cache-filter.oracle.test.ts": "1d4a98986e4ccf72b6c74d77ea6580043f90c9ad4829c9eb4495faac49280987",
         "tests/core/cache-recipes.test.ts": "d4c12ef2a4967412852d537ea05fe269c5e18b4f88879ef5b075dda39aa71770",
         "tests/core/configure-utils-composition.test.ts": "64f9ca0706690337c503e3fd1c9f727b3d5f00d28776a2929ff1abac5a6d1b94",
@@ -478,6 +479,7 @@
         "tests/fixtures/reactivity.ts": "906dd00a336e1f2d915c49d0baa8fc409131fb520a4cce2b37de183cdcb9b6ea",
         "tests/fixtures/sensor-report.ts": "36d0536be577de1a7674c4cd4a157786276a4556af9d45e5bc01608734e85d45",
         "tests/fixtures/server-local-authorization.ts": "c39fb60654c4cac581b75fc95e41ff1f8f639fe83793b32bff03277d04a5f0c9",
+        "tests/fixtures/sharing-oracle.ts": "888dbd74a749fb5635b71973abb3ed635a430fdc1547138443aeea77f1f7d0ee",
         "tests/fixtures/slow-cleanup.ts": "6ccea385e71381cdcf01725aabc16910364b95d675ad67c47097110d823237ab",
         "tests/fixtures/snapshot-refetch.ts": "6c949c2adebfbbe7ba3f89eb5d49d1ac143e2700adf4e99d32d24f50b101aa21",
         "tests/fixtures/snapshot-rollback.ts": "4cd3676fc72143e276b3f7a3d0eb3b9d01a5e40ddc4d8352e92e29b413422bc7",
@@ -645,20 +647,20 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "85b088994c237d97ea8d46deb26cc5608832f2b0",
-      "outcome": "no-change",
-      "reason": "ADR 0052 already covers the supplied client, cancellation ownership and cache lifetime. The tests now exercise both caller and fiber signals, cached and fresh snapshots and loading the advanced API with nested providers. All 60 query-effects mutants and 183 deterministic checks passed, along with quality and the existing cleanup regressions. No API or guidance change.",
+      "head": "9b100c6926180d2a477769e46fe6822c21bd0e07",
+      "outcome": "updated",
+      "reason": "Documented conservative reuse for custom fields, disconnected byte buffers and byte views above 64 KiB in the cache guide, reference, domain map and test plan. Existing skill-tree sources cover this change. The original package failed seven packed RPC checks. The repaired package passes them, including transferred buffers and a 4 MiB view. All 26 failing histories now pass along with 210 assigned mutations, conformance, quality and docs.",
       "evidence": [
-        "Changed: tests/core/query-effects-cache.oracle.test.ts, tests/core/query-effects-fetch.oracle.test.ts, tests/core/query-effects-service.oracle.test.ts, tests/core/query-effects-snapshot.oracle.test.ts, tests/core/query-effects-waiters.oracle.test.ts, tests/core/query-effects.test.ts, tests/fixtures/query-operation.ts, tests/fixtures/query-waiters.ts at 85b088994c237d97ea8d46deb26cc5608832f2b0"
+        "Changed: apps/docs/src/content/docs/guides/share-decoded-values.md, skills/effect-api-query/references/cache-workflows.md, src/core/decoded-sharing.ts, tests/core/array-sharing.oracle.test.ts, tests/core/builtin-sharing.oracle.test.ts, tests/fixtures/sharing-oracle.ts at 9b100c6926180d2a477769e46fe6822c21bd0e07"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "fce3031b41c266dd1e876fff52fdc26dd270a4c85cac8be8d40c8db43863950c",
+      "fingerprint": "85b4a38faed25526c78d761307e2d56c4d77e0c719733f363441dbe38f0f3fef",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
-        "_artifacts/domain_map.yaml": "4ce7f52eacf7bf3d175ca5f00fcf946f766e2b8f2fb8c3d827bd5ffe93b99d3a",
-        "_artifacts/skill_spec.md": "95103ad80490880e7bb24126aa97cd1a0be05283979a056e3c11f399e2158edd",
+        "_artifacts/domain_map.yaml": "f4fc2591dfc5febba42af9c15ad314c6eb63c9e228c8f07dc992c0bd311ff793",
+        "_artifacts/skill_spec.md": "e277769621248fd59f62d543661251e1043d6264a0ffc28d3dbf8a9f74e51b5f",
         "_artifacts/skill_tree.yaml": "5248dc660896820946164cf6980fd473de02f5d442a3dbb25de7c65122cbb4ba",
         "apps/docs/astro.config.mts": "f6aaaa7ab250f4bc01eb6b4f646004382361eab082f5cac5da8f6cf5faa8bdd9",
         "apps/docs/src/content/docs/concepts/client-lifecycle.md": "59303e363e0203901fa9f232d2732e33c76dc6d6619172da5942066d6cd16d01",
@@ -694,7 +696,7 @@
         "apps/docs/src/content/docs/guides/refresh-from-events.md": "4f77bd5fc7d8e8dae139c850b5e4c395caab6d1aa9a2e8ef85eecc4301c19ca9",
         "apps/docs/src/content/docs/guides/retry-queries.md": "4e1b9f182fd2ce1bc23c9b48b85162b75a64f4c19d793931169d2ad2fb99e558",
         "apps/docs/src/content/docs/guides/scoped-event-cache.md": "86fa3b685a153d7461cbf3501e7291a0b8a4eab42a6dfad8f22cbe77d869af5f",
-        "apps/docs/src/content/docs/guides/share-decoded-values.md": "11e1c7c3f971b61d785916856a35b9af8ba2e14b2564f0ac5aaa949720858e51",
+        "apps/docs/src/content/docs/guides/share-decoded-values.md": "549ffb06b9e6f35ae8f913cc2cf4ff533d82601fa8f9777b6f60c04cd7c65ca8",
         "apps/docs/src/content/docs/guides/solid-query.md": "aae05b05605b92d0dc9e3994905a613c7f47af4e7b1871da0f9320974cfcea86",
         "apps/docs/src/content/docs/guides/stream-snapshots.md": "02582e19ac7431649edcc89ea16bcbeeae92c705afad7c798072968c3624aa3a",
         "apps/docs/src/content/docs/guides/streaming.md": "5c296d2e43085bc49e9cef3bb0e5ebc61b7a58cbd50c16d9961d6ccb25817624",
@@ -941,7 +943,7 @@
         "scripts/version-packages.mts": "0303aa0fc40664ca0ceb42c7b617373f2ad5b1c11f137a0ff4a3d64240aca359",
         "skills/effect-api-query/SKILL.md": "3ddecdaaec4d4c6c8a23f86db9ce74ec0c95cc9c47d290cee7e5dd1fbf66f684",
         "skills/effect-api-query/agents/openai.yaml": "1b845c2a43d803f4ed115ad48e1478a24cc0bee5bbe9703f9300284999d7c4a5",
-        "skills/effect-api-query/references/cache-workflows.md": "e2835066124b26812c52e6805ab4a0510cda611c815d1df1fb6505f90290e350",
+        "skills/effect-api-query/references/cache-workflows.md": "4934e12deb0f401830edbd2cd816834e14d75c3c62ac31dd94f01084e986e968",
         "skills/effect-api-query/references/frameworks-and-hosts.md": "94e7662abc679f8ae00a1006fd287ec4bb6cd6889079ccd2cb0ac4f1e633afb8",
         "skills/effect-api-query/references/http.md": "1b44ad6790d821b05004464a91ce55fc5b931d44c47592c5b7f848710412960c",
         "skills/effect-api-query/references/hydration-and-ssr.md": "ad3c3ea677422ba652cfa3cd52e73e1573e62f6d2511e73ca119351763d91e67",
@@ -959,7 +961,7 @@
         "src/core/contract-hydration-types.ts": "17e647e45f4a24a9e75971a4d11b1d884945cab5c2c9f4df6618a50e79e6f05f",
         "src/core/contract-hydration.ts": "2b8cab61bd09fb66cc58c9736c1374349775a916fee7ba1289d9c7ed4a936215",
         "src/core/declared-error.ts": "d0d6c93e830f8bb3ba3752d26ff9d321c1193d90b43480e75b527876dcd91445",
-        "src/core/decoded-sharing.ts": "8e49350a40d5729dd4b7d02908f13a38bb6233816bb2f434b056439d1bdc403c",
+        "src/core/decoded-sharing.ts": "b9ac6f4362e1b96a6e765b22b6e2c05b08d5d966c2f151ff8fa4b5c089567926",
         "src/core/fetched-policy.ts": "e1dfa24701cd445bcb593ae1efe84193a74666e7ddadb19ad192a542d51a62e4",
         "src/core/hydration-snapshot.ts": "f77f70d094256a0a20b5f000714e729b2869c296b3a006a3daaef2c33c61e711",
         "src/core/hydration.ts": "5d9b72559e7fee43ef8fb3e78b93d5936f553f7ad88fba194dc0137912e938e6",
@@ -1016,7 +1018,8 @@
         "src/rpc/key-error.ts": "8a8391999cb748424bdcb7d231c8c95f6aa6b5f0a76c457a6755d7fa75d38b57",
         "src/rpc/operation.ts": "db666abc9909a99853b75bd801b7defb341ebe7a3306b8bc87ea89cbd6f541ad",
         "src/rpc/types.ts": "dd2b972cab3c9eb29b4d3229d12f828cb92a96aa8c4a22dcde08ddb87901d119",
-        "tests/core/array-sharing.oracle.test.ts": "affb84b9db5b962a50072f1b55e067b626ce37fd50fe873cae7877c9b430d6f4",
+        "tests/core/array-sharing.oracle.test.ts": "ac25746afc9a9f6ee59ff99a8d8ec615d57ab08ab280f326f361c0d8325d327a",
+        "tests/core/builtin-sharing.oracle.test.ts": "7e64ce5c66268c33f5134f78e732cdadacb9edd5d3f150e7dcdfed005472eb63",
         "tests/core/cache-filter.oracle.test.ts": "1d4a98986e4ccf72b6c74d77ea6580043f90c9ad4829c9eb4495faac49280987",
         "tests/core/cache-recipes.test.ts": "d4c12ef2a4967412852d537ea05fe269c5e18b4f88879ef5b075dda39aa71770",
         "tests/core/configure-utils-composition.test.ts": "64f9ca0706690337c503e3fd1c9f727b3d5f00d28776a2929ff1abac5a6d1b94",
@@ -1131,6 +1134,7 @@
         "tests/fixtures/reactivity.ts": "906dd00a336e1f2d915c49d0baa8fc409131fb520a4cce2b37de183cdcb9b6ea",
         "tests/fixtures/sensor-report.ts": "36d0536be577de1a7674c4cd4a157786276a4556af9d45e5bc01608734e85d45",
         "tests/fixtures/server-local-authorization.ts": "c39fb60654c4cac581b75fc95e41ff1f8f639fe83793b32bff03277d04a5f0c9",
+        "tests/fixtures/sharing-oracle.ts": "888dbd74a749fb5635b71973abb3ed635a430fdc1547138443aeea77f1f7d0ee",
         "tests/fixtures/slow-cleanup.ts": "6ccea385e71381cdcf01725aabc16910364b95d675ad67c47097110d823237ab",
         "tests/fixtures/snapshot-refetch.ts": "6c949c2adebfbbe7ba3f89eb5d49d1ac143e2700adf4e99d32d24f50b101aa21",
         "tests/fixtures/snapshot-rollback.ts": "4cd3676fc72143e276b3f7a3d0eb3b9d01a5e40ddc4d8352e92e29b413422bc7",
@@ -1298,11 +1302,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "85b088994c237d97ea8d46deb26cc5608832f2b0",
-      "outcome": "no-change",
-      "reason": "ADR 0052 already covers the supplied client, cancellation ownership and cache lifetime. The tests now exercise both caller and fiber signals, cached and fresh snapshots and loading the advanced API with nested providers. All 60 query-effects mutants and 183 deterministic checks passed, along with quality and the existing cleanup regressions. No API or guidance change.",
+      "head": "9b100c6926180d2a477769e46fe6822c21bd0e07",
+      "outcome": "updated",
+      "reason": "Documented conservative reuse for custom fields, disconnected byte buffers and byte views above 64 KiB in the cache guide, reference, domain map and test plan. Existing skill-tree sources cover this change. The original package failed seven packed RPC checks. The repaired package passes them, including transferred buffers and a 4 MiB view. All 26 failing histories now pass along with 210 assigned mutations, conformance, quality and docs.",
       "evidence": [
-        "Changed: tests/core/query-effects-cache.oracle.test.ts, tests/core/query-effects-fetch.oracle.test.ts, tests/core/query-effects-service.oracle.test.ts, tests/core/query-effects-snapshot.oracle.test.ts, tests/core/query-effects-waiters.oracle.test.ts, tests/core/query-effects.test.ts, tests/fixtures/query-operation.ts, tests/fixtures/query-waiters.ts at 85b088994c237d97ea8d46deb26cc5608832f2b0"
+        "Changed: _artifacts/domain_map.yaml, _artifacts/skill_spec.md, apps/docs/src/content/docs/guides/share-decoded-values.md, skills/effect-api-query/references/cache-workflows.md, src/core/decoded-sharing.ts, tests/core/array-sharing.oracle.test.ts, tests/core/builtin-sharing.oracle.test.ts, tests/fixtures/sharing-oracle.ts at 9b100c6926180d2a477769e46fe6822c21bd0e07"
       ]
     },
     "source:vite.config.ts": {
