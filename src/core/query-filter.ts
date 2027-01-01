@@ -76,6 +76,6 @@ export const createQueryFilter = <
   return (input, options) =>
     withExactKey({
       ...options,
-      queryKey: entryKey(prefix, [canonicalize(encode(input))], []),
+      queryKey: entryKey(prefix, canonicalize(encode(input)), []),
     });
 };

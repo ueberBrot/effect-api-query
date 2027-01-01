@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "148ac0ce3f171e08a87b2951da61261bc0c40423e7f7aea4d65fd3ab8ec65c1d",
+      "fingerprint": "1c74668cebac0f991e84a088d4af47e34619db91401b6cb7147982e3a5a23535",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -312,7 +312,7 @@
         "src/core/hydration.ts": "5d9b72559e7fee43ef8fb3e78b93d5936f553f7ad88fba194dc0137912e938e6",
         "src/core/inference.ts": "867b6ca2213717943babb71475ed76924c61652d24ace0167d7ac8f4199ba5f3",
         "src/core/interceptor.ts": "1bc8566c5669e1e797e8293b441a6ed175252a29c6eaa42999690cb835a5347f",
-        "src/core/key-layout.ts": "6789af0cc8976bb6c2a75dc298f89f60706ce998c844f73ef8c2ac66262eb050",
+        "src/core/key-layout.ts": "e506e9d7df95c24b7dee6e42d347b09572156b60a6d4f4cad1d7d5442f0b4910",
         "src/core/leaf-recipe.ts": "62170ab0aec1f5141639014b13b893070f94703ce378c1378f6897cfab124f4a",
         "src/core/leaf-types.ts": "c08a5728a0866fe29738f2f2d09b96ada49393c437090a13984b926012003721",
         "src/core/linked-abort.ts": "49433d537c02bd504a6d77751f209e32924f783c7eb14513bab5c5690477f04b",
@@ -320,12 +320,12 @@
         "src/core/mutation-invalidation.ts": "b6a37c5dbc90bcacd4c26c14e8d2d16ff422ce28f39e60fc843674f960885ed5",
         "src/core/operation.ts": "530dffafde4103116db00fbc811938a7b4aaf97cdacd0f4b49301215d55edcf3",
         "src/core/policy.ts": "e212dff1eea54b6a9717c6752d231a227da4dfe03c49884d0ab8edd83817bd4a",
-        "src/core/prepared-input.ts": "d9a0b5605c3e506afd3175dd0f0fafd9d1e2fddd2a4f302b71ac7f8f7bfb5d38",
+        "src/core/prepared-input.ts": "1e13dd106ca524d8e40b00f33fcc77bffea987dd71c2e34dd45a7680928f7c5e",
         "src/core/query-client-operation-error.ts": "d0b5ca5c4a20098a0e691147e11262f7e0b26bd48b19210fd6b4b5986a845c1a",
         "src/core/query-effects.ts": "a6ac0d93a5b4596d0a918b01cd574ec8dbeb794540f1cfe9bde6d3f591911495",
         "src/core/query-entry.ts": "df6baf150e3145969c49f287b0bdc0d6db61712d70756d0d7d1bf478b48d5ee7",
         "src/core/query-events.ts": "1a7fa4fd774640e5fb1cf7c36862d80faceb0877d51ef0b9677ab9658fc322f5",
-        "src/core/query-filter.ts": "28a1e2c5172910e7465f933282fd11dd6720373f0cb204353843bc3eb5cff608",
+        "src/core/query-filter.ts": "a0cbd248ba2b990a4215456fa134ed39a675c5afca4b87e9bc4efebae4e178ea",
         "src/core/query-owner.ts": "3b087940f0abacd504b475a0d3dc32abd45c332e96b6a2efa35c690325a3c550",
         "src/core/query-prefix-index.ts": "799e561271a8283295f7483fd8e9a4b318ca465e3bb74ca3d59345942546b5d1",
         "src/core/reactivity-invalidation.ts": "bda7659b6fd2bfaec845d321d84b5748108e848c3e56d88a3aedf430def13dae",
@@ -340,7 +340,7 @@
         "src/core/types.ts": "4d821a27c4d1758738ff0c886cc114391ec09c5c8dada0f047a73dba6c085e55",
         "src/core/utility-node.ts": "54dbf9050fc125aab59a1b44cea9d910edcd7c8d2d1c32fa5abdaa1a50b9b9fb",
         "src/core/utility-path.ts": "ff78ab43c878d7d6801a27fa424d826fbe34c67f8e7197e6f6de3a321eafedbf",
-        "src/core/utility-tree.ts": "639bfc559f4271c2ca0c4bbbe21b3b1392b6ccf9d943a3cfb8be909a894c7cc8",
+        "src/core/utility-tree.ts": "55e965926de9c8bd1c11f4c0f8bb82d917db8dce4e3b86badbfd9cb1f21bc975",
         "src/http/config-error.ts": "4c1c031ff5e6149126eff1d3047b1338d6d3db7ab5fc2fdce55dd66d5865eb87",
         "src/http/contract.ts": "7711e992935681154e4190c7171a711061091dc413cb5ef27d4feb9004160723",
         "src/http/create-utils.ts": "8051c5dacc25dd80b720ab4722e32ac19a97532aff52f43ebc61ebd2701970b2",
@@ -383,7 +383,7 @@
         "tests/core/hydration-snapshot.test.ts": "6a9a53d772887f3b7dd93d44b461839c2df74e7ca0529fe2e0cd135ac13bf860",
         "tests/core/hydration-views.oracle.test.ts": "4e4ed03585a30acb34e04c550d4332851f0ff68db92bcc5506acc3608cfc88cc",
         "tests/core/hydration.test.ts": "0e176436b8c8d835f744549b825b193984471f0722916f6c348f04675cda6f73",
-        "tests/core/input-ownership.oracle.test.ts": "0b8313782c78afafc945e284cdd160739fadc3dd7c45bb52057915709d93be26",
+        "tests/core/input-ownership.oracle.test.ts": "6f4d12e1a2b2f1d184c582c4a18b4d0d64a82fb6994076154613e07a623b79a8",
         "tests/core/interceptor.test.ts": "e82c7f74dd4df6d64b3356833316921da53b73ab0a758e43b720bc0e4bf046fa",
         "tests/core/layer-dispose-drain.test.ts": "0a4abd9ee5232bf6d0559dbe4f7cde3a6c62f51fdafb86fa986eb3b630caecb5",
         "tests/core/layer-dispose.oracle.test.ts": "b6cc215dc5890b6bda2c0bb0120c0d7af0336ccdb3175ff5de7ad8c8abf12bcd",
@@ -664,15 +664,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "313e0c76091b18ab939c4c9da8dfe89dd821502c",
+      "head": "6e54df0fee154404ccac1ea8576d4aef4e7595d7",
       "outcome": "no-change",
-      "reason": "The oracle now catches only builder errors so that it cannot interpret an observation error as a rejected projection. The 179 checks cover existing canonical JSON and failure guarantees. No shipped guidance changed.",
+      "reason": "Inputless options now have explicit coverage at the builder. ResolvedInput is still exported only by its internal module, with no additional package entry. The existing key guidance applies. Verified all 117 frozen key comparisons in a packed consumer and the repository Fallow checks.",
       "evidence": [
-        "Changed: tests/core/canonical-key.oracle.test.ts at 313e0c76091b18ab939c4c9da8dfe89dd821502c"
+        "Changed: src/core/prepared-input.ts, tests/core/input-ownership.oracle.test.ts at 6e54df0fee154404ccac1ea8576d4aef4e7595d7"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "0b02e62e34813aa9805731c59af4636d8efaf345c0ba9791e90f5be2d8aa3385",
+      "fingerprint": "b994f8c9f0f0a9f2b971404055c1be25627124bcab22c2d935dc38214080731f",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -984,7 +984,7 @@
         "src/core/hydration.ts": "5d9b72559e7fee43ef8fb3e78b93d5936f553f7ad88fba194dc0137912e938e6",
         "src/core/inference.ts": "867b6ca2213717943babb71475ed76924c61652d24ace0167d7ac8f4199ba5f3",
         "src/core/interceptor.ts": "1bc8566c5669e1e797e8293b441a6ed175252a29c6eaa42999690cb835a5347f",
-        "src/core/key-layout.ts": "6789af0cc8976bb6c2a75dc298f89f60706ce998c844f73ef8c2ac66262eb050",
+        "src/core/key-layout.ts": "e506e9d7df95c24b7dee6e42d347b09572156b60a6d4f4cad1d7d5442f0b4910",
         "src/core/leaf-recipe.ts": "62170ab0aec1f5141639014b13b893070f94703ce378c1378f6897cfab124f4a",
         "src/core/leaf-types.ts": "c08a5728a0866fe29738f2f2d09b96ada49393c437090a13984b926012003721",
         "src/core/linked-abort.ts": "49433d537c02bd504a6d77751f209e32924f783c7eb14513bab5c5690477f04b",
@@ -992,12 +992,12 @@
         "src/core/mutation-invalidation.ts": "b6a37c5dbc90bcacd4c26c14e8d2d16ff422ce28f39e60fc843674f960885ed5",
         "src/core/operation.ts": "530dffafde4103116db00fbc811938a7b4aaf97cdacd0f4b49301215d55edcf3",
         "src/core/policy.ts": "e212dff1eea54b6a9717c6752d231a227da4dfe03c49884d0ab8edd83817bd4a",
-        "src/core/prepared-input.ts": "d9a0b5605c3e506afd3175dd0f0fafd9d1e2fddd2a4f302b71ac7f8f7bfb5d38",
+        "src/core/prepared-input.ts": "1e13dd106ca524d8e40b00f33fcc77bffea987dd71c2e34dd45a7680928f7c5e",
         "src/core/query-client-operation-error.ts": "d0b5ca5c4a20098a0e691147e11262f7e0b26bd48b19210fd6b4b5986a845c1a",
         "src/core/query-effects.ts": "a6ac0d93a5b4596d0a918b01cd574ec8dbeb794540f1cfe9bde6d3f591911495",
         "src/core/query-entry.ts": "df6baf150e3145969c49f287b0bdc0d6db61712d70756d0d7d1bf478b48d5ee7",
         "src/core/query-events.ts": "1a7fa4fd774640e5fb1cf7c36862d80faceb0877d51ef0b9677ab9658fc322f5",
-        "src/core/query-filter.ts": "28a1e2c5172910e7465f933282fd11dd6720373f0cb204353843bc3eb5cff608",
+        "src/core/query-filter.ts": "a0cbd248ba2b990a4215456fa134ed39a675c5afca4b87e9bc4efebae4e178ea",
         "src/core/query-owner.ts": "3b087940f0abacd504b475a0d3dc32abd45c332e96b6a2efa35c690325a3c550",
         "src/core/query-prefix-index.ts": "799e561271a8283295f7483fd8e9a4b318ca465e3bb74ca3d59345942546b5d1",
         "src/core/reactivity-invalidation.ts": "bda7659b6fd2bfaec845d321d84b5748108e848c3e56d88a3aedf430def13dae",
@@ -1012,7 +1012,7 @@
         "src/core/types.ts": "4d821a27c4d1758738ff0c886cc114391ec09c5c8dada0f047a73dba6c085e55",
         "src/core/utility-node.ts": "54dbf9050fc125aab59a1b44cea9d910edcd7c8d2d1c32fa5abdaa1a50b9b9fb",
         "src/core/utility-path.ts": "ff78ab43c878d7d6801a27fa424d826fbe34c67f8e7197e6f6de3a321eafedbf",
-        "src/core/utility-tree.ts": "639bfc559f4271c2ca0c4bbbe21b3b1392b6ccf9d943a3cfb8be909a894c7cc8",
+        "src/core/utility-tree.ts": "55e965926de9c8bd1c11f4c0f8bb82d917db8dce4e3b86badbfd9cb1f21bc975",
         "src/http/config-error.ts": "4c1c031ff5e6149126eff1d3047b1338d6d3db7ab5fc2fdce55dd66d5865eb87",
         "src/http/contract.ts": "7711e992935681154e4190c7171a711061091dc413cb5ef27d4feb9004160723",
         "src/http/create-utils.ts": "8051c5dacc25dd80b720ab4722e32ac19a97532aff52f43ebc61ebd2701970b2",
@@ -1055,7 +1055,7 @@
         "tests/core/hydration-snapshot.test.ts": "6a9a53d772887f3b7dd93d44b461839c2df74e7ca0529fe2e0cd135ac13bf860",
         "tests/core/hydration-views.oracle.test.ts": "4e4ed03585a30acb34e04c550d4332851f0ff68db92bcc5506acc3608cfc88cc",
         "tests/core/hydration.test.ts": "0e176436b8c8d835f744549b825b193984471f0722916f6c348f04675cda6f73",
-        "tests/core/input-ownership.oracle.test.ts": "0b8313782c78afafc945e284cdd160739fadc3dd7c45bb52057915709d93be26",
+        "tests/core/input-ownership.oracle.test.ts": "6f4d12e1a2b2f1d184c582c4a18b4d0d64a82fb6994076154613e07a623b79a8",
         "tests/core/interceptor.test.ts": "e82c7f74dd4df6d64b3356833316921da53b73ab0a758e43b720bc0e4bf046fa",
         "tests/core/layer-dispose-drain.test.ts": "0a4abd9ee5232bf6d0559dbe4f7cde3a6c62f51fdafb86fa986eb3b630caecb5",
         "tests/core/layer-dispose.oracle.test.ts": "b6cc215dc5890b6bda2c0bb0120c0d7af0336ccdb3175ff5de7ad8c8abf12bcd",
@@ -1336,11 +1336,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "313e0c76091b18ab939c4c9da8dfe89dd821502c",
+      "head": "6e54df0fee154404ccac1ea8576d4aef4e7595d7",
       "outcome": "no-change",
-      "reason": "The oracle now catches only builder errors so that it cannot interpret an observation error as a rejected projection. The 179 checks cover existing canonical JSON and failure guarantees. No shipped guidance changed.",
+      "reason": "Inputless options now have explicit coverage at the builder. ResolvedInput is still exported only by its internal module, with no additional package entry. The existing key guidance applies. Verified all 117 frozen key comparisons in a packed consumer and the repository Fallow checks.",
       "evidence": [
-        "Changed: tests/core/canonical-key.oracle.test.ts at 313e0c76091b18ab939c4c9da8dfe89dd821502c"
+        "Changed: src/core/prepared-input.ts, tests/core/input-ownership.oracle.test.ts at 6e54df0fee154404ccac1ea8576d4aef4e7595d7"
       ]
     },
     "source:vite.config.ts": {

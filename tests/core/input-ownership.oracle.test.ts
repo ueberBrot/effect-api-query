@@ -355,6 +355,7 @@ oracleProperty({
     "src/core/prepared-input.ts#prepareInput",
     "src/core/prepared-input.ts#resolveInput",
     "src/core/key-layout.ts#entryKey",
+    "src/core/utility-tree.ts#buildOptions",
     "src/core/utility-tree.ts#createKeyBuilder",
     "src/core/utility-tree.ts#infiniteOptions",
   ],

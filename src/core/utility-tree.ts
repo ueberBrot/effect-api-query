@@ -144,7 +144,7 @@ const createLeafFilter =
     let queryKey: readonly JsonValue[] = prefix;
 
     if (hasInput || (inputless && identity)) {
-      const { slot } = resolveInput(owner, input);
+      const slot = resolveInput(owner, input)?.slot;
       queryKey = entryKey(prefix, slot, identity ?? []);
     }
 
@@ -200,7 +200,7 @@ const createKeyBuilder =
 
     const { input, ...options } = { ...argument };
 
-    const { slot } = resolveInput(owner, input);
+    const slot = resolveInput(owner, input)?.slot;
 
     return entryKey(operationKey, slot, prepareIdentity?.(options) ?? []);
   };
@@ -241,8 +241,12 @@ const createQueryBuilders = (
 
     return {
       ...prepared.options,
-      queryFn: queryAttempt(settings, view, prepared.makeQuery(resolved.input)),
-      queryKey: entryKey(operationKey, resolved.slot, prepared.identity),
+      queryFn: queryAttempt(
+        settings,
+        view,
+        prepared.makeQuery(resolved?.input)
+      ),
+      queryKey: entryKey(operationKey, resolved?.slot, prepared.identity),
     };
   };
 
@@ -302,7 +306,7 @@ const createInfiniteBuilders = (
       return pageInput;
     };
 
-    const { slot } = resolveInput(owner, pageInputFor(initialPageParam));
+    const slot = resolveInput(owner, pageInputFor(initialPageParam))?.slot;
 
     return {
       ...withDecodedSharing(options),
