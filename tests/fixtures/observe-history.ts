@@ -3,7 +3,7 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 
-import { createRpcQueryUtils } from "#effect-api-query";
+import { createRpcQueryUtils, getExecutionCause } from "#effect-api-query";
 import type { RunPromiseExit } from "#effect-api-query";
 
 import { captureFailure, dieDefect } from "./async";
@@ -15,28 +15,40 @@ import { recordPublications } from "./stream-publications";
 
 export const observeHistory = Effect.fnUntraced(function* observeHistory(
   { previous, values, ...policy }: typeof HistoryCase.Type,
-  ending: HistoryEnding
+  ending: HistoryEnding | "cancelOnWrite"
 ) {
   const client = yield* makeQueryClient();
   const failure = new Error("stream ended early");
   const visible: (readonly number[] | undefined)[] = [];
   const iterator = values.values();
 
+  const read = () => {
+    visible.push(client.getQueryData(options.queryKey));
+  };
+
+  const cancel = () => {
+    void client.cancelQueries(
+      { queryKey: options.queryKey },
+      { revert: false }
+    );
+  };
+
   const source: Stream.Stream<number> = Stream.fromPull(
     Effect.succeed(
       Effect.gen(function* next() {
-        visible.push(client.getQueryData(options.queryKey));
+        read();
         const step = iterator.next();
 
         if (step.done !== true) {
           return [step.value] as const;
         }
 
+        if (ending === "interrupt") {
+          return yield* Effect.interrupt;
+        }
+
         if (ending === "cancel") {
-          void client.cancelQueries(
-            { queryKey: options.queryKey },
-            { revert: false }
-          );
+          cancel();
 
           return yield* Effect.never;
         }
@@ -67,7 +79,12 @@ export const observeHistory = Effect.fnUntraced(function* observeHistory(
     client.setQueryData(options.queryKey, previous);
   }
 
-  const { publications, stop } = recordPublications(client);
+  const { publications, stop } = recordPublications(client, () => {
+    if (ending === "cancelOnWrite" && visible.length === values.length) {
+      read();
+      cancel();
+    }
+  });
 
   try {
     const result = yield* Effect.promise(async () => {
@@ -77,10 +94,13 @@ export const observeHistory = Effect.fnUntraced(function* observeHistory(
       return settled;
     });
 
+    const cause = getExecutionCause(result);
     let outcome = result;
 
     if (result instanceof CancelledError) {
       outcome = "cancel";
+    } else if (cause !== undefined && Cause.hasInterruptsOnly(cause)) {
+      outcome = "interrupt";
     } else if (dieDefect(result) === failure) {
       outcome = "failure";
     }

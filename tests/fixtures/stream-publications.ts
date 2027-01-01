@@ -7,7 +7,10 @@ export const StreamSize = Schema.Int.check(
   Schema.isBetween({ minimum: 1, maximum: 8 })
 );
 
-export const recordPublications = (queryClient: QueryClient) => {
+export const recordPublications = (
+  queryClient: QueryClient,
+  onPublication?: () => void
+) => {
   const publications: unknown[] = [];
 
   const stop = queryClient.getQueryCache().subscribe((event) => {
@@ -17,6 +20,7 @@ export const recordPublications = (queryClient: QueryClient) => {
       event.action.manual === true
     ) {
       publications.push(event.query.state.data);
+      onPublication?.();
     }
   });
 

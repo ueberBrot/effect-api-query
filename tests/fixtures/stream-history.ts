@@ -15,7 +15,7 @@ export const HistoryCase = Schema.Struct({
   publicationBatchSize: StreamSize,
 });
 
-export type HistoryEnding = "complete" | "failure" | "cancel";
+export type HistoryEnding = "complete" | "failure" | "cancel" | "interrupt";
 
 export const expectedHistory = (
   {
@@ -51,7 +51,9 @@ export const expectedHistory = (
   const partial =
     values.length > 0 && (values.length - 1) % publicationBatchSize !== 0;
 
-  if (replacing ? ending === "complete" : partial && ending !== "cancel") {
+  const flush = ending === "complete" || ending === "failure";
+
+  if (replacing ? ending === "complete" : partial && flush) {
     publications.push(after(values.length));
   }
 
