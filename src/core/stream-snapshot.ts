@@ -8,11 +8,10 @@ import type {
   QueryFunctionContext,
   QueryKey,
 } from "@tanstack/query-core";
-import * as Cause from "effect/Cause";
 import * as Function from "effect/Function";
 import * as Predicate from "effect/Predicate";
 
-import { getExecutionCause } from "./declared-error";
+import { isQueryCancellation } from "./linked-abort";
 import { maxTimerDelayMs } from "./timer";
 
 export interface StreamSnapshotOptions {
@@ -213,14 +212,7 @@ export const fetchStreamSnapshot = async <
     try {
       return await options.queryFn(context);
     } catch (error) {
-      const cause = getExecutionCause(error);
-
-      const interrupted =
-        error instanceof CancelledError ||
-        (error instanceof Error && error.name === "AbortError") ||
-        (cause !== undefined && Cause.hasInterruptsOnly(cause));
-
-      if (context.signal.aborted && !interrupted) {
+      if (context.signal.aborted && !isQueryCancellation(error)) {
         failure = { error };
       }
 
