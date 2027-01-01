@@ -1,72 +1,16 @@
 import { expect, it } from "@effect/vitest";
-import { MutationObserver, QueryClient, skipToken } from "@tanstack/query-core";
+import { MutationObserver, skipToken } from "@tanstack/query-core";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import type * as Headers from "effect/http/Headers";
-import * as Rpc from "effect/rpc/Rpc";
-import * as RpcGroup from "effect/rpc/RpcGroup";
-import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 
-import { createRpcQueryUtils } from "#effect-api-query";
-import type { UnaryRpcOptions, StreamingRpcOptions } from "#effect-api-query";
-
-import { makeRpcTestClient } from "../fixtures/effect-rpc";
-
-const group = RpcGroup.make(
-  Rpc.make("read", { payload: { page: Schema.Int }, success: Schema.String }),
-  Rpc.make("watch", {
-    payload: { page: Schema.Int },
-    success: Schema.String,
-    stream: true,
-  })
-);
-
-class RequestId extends Context.Service<RequestId, string>()(
-  "RequestOptionsTest/RequestId"
-) {}
-
-const makeExecutionFixture = Effect.fnUntraced(
-  function* makeRequestExecutionFixture() {
-    const readyClient = yield* makeRpcTestClient(group, {
-      read: (
-        { page }: { readonly page: number },
-        { headers }: { readonly headers: Headers.Headers }
-      ) => Effect.succeed(`${headers["x-request-id"]}:${page}`),
-      watch: (
-        _payload: { readonly page: number },
-        { headers }: { readonly headers: Headers.Headers }
-      ) => Stream.succeed(headers["x-request-id"] ?? "missing"),
-    });
-
-    const rpcOptions = {
-      context: Context.make(RequestId, "local-context"),
-      headers: { "x-request-id": "pages" },
-    } satisfies UnaryRpcOptions;
-
-    const requests: unknown[] = [];
-
-    const client: typeof readyClient = (tag, payload, options) => {
-      requests.push(options);
-
-      return readyClient(tag, payload, options);
-    };
-
-    const utils = createRpcQueryUtils(group, {
-      client,
-      keyPrefix: ["requests"],
-    });
-
-    return { queryClient: new QueryClient(), requests, rpcOptions, utils };
-  }
-);
+import { makeRequestFixture, RequestId } from "../fixtures/rpc-requests";
 
 it.effect(
   "forwards request options on query executions and consumes them before returning options",
   () =>
     Effect.gen(function* forwardQueryRequestOptions() {
       const { queryClient, requests, rpcOptions, utils } =
-        yield* makeExecutionFixture();
+        yield* makeRequestFixture();
 
       const options = utils.read.queryOptions({
         input: { page: 0 },
@@ -89,7 +33,7 @@ it.effect(
 it.effect("forwards static request options to every infinite page", () =>
   Effect.gen(function* forwardInfinitePageRequestOptions() {
     const { queryClient, requests, rpcOptions, utils } =
-      yield* makeExecutionFixture();
+      yield* makeRequestFixture();
 
     const infinite = utils.read.infiniteOptions({
       input: (page: number) => ({ page }),
@@ -112,7 +56,7 @@ it.effect("forwards static request options to every infinite page", () =>
 it.effect("forwards static request options to every mutation", () =>
   Effect.gen(function* forwardMutationRequestOptions() {
     const { queryClient, requests, rpcOptions, utils } =
-      yield* makeExecutionFixture();
+      yield* makeRequestFixture();
 
     const mutation = utils.read.mutationOptions({ rpcOptions });
     const observer = new MutationObserver(queryClient, mutation);
@@ -130,7 +74,7 @@ it.effect("forwards static request options to every mutation", () =>
 
 it.effect("forwards request options on direct RPC execution", () =>
   Effect.gen(function* forwardDirectRequestOptions() {
-    const { rpcOptions, utils } = yield* makeExecutionFixture();
+    const { rpcOptions, utils } = yield* makeRequestFixture();
     const options = { input: { page: 7 }, rpcOptions };
     expect(
       yield* Effect.promise(async () => await utils.read.call(options))
@@ -141,13 +85,8 @@ it.effect("forwards request options on direct RPC execution", () =>
 
 it.effect("forwards static request options to both stream views", () =>
   Effect.gen(function* forwardStreamRequestOptions() {
-    const { queryClient, requests, rpcOptions, utils } =
-      yield* makeExecutionFixture();
-
-    const streamOptions = {
-      ...rpcOptions,
-      streamBufferSize: 3,
-    } satisfies StreamingRpcOptions;
+    const { queryClient, requests, streamOptions, utils } =
+      yield* makeRequestFixture();
 
     const streamed = utils.watch.streamedOptions({
       maxChunks: "unbounded",
@@ -176,10 +115,8 @@ it.effect("forwards static request options to both stream views", () =>
 
 it.effect("consumes request options when skipping every query view", () =>
   Effect.gen(function* consumeSkippedRequestOptions() {
-    const { queryClient, requests, rpcOptions, utils } =
-      yield* makeExecutionFixture();
-
-    const streamOptions = { ...rpcOptions, streamBufferSize: 3 };
+    const { queryClient, requests, rpcOptions, streamOptions, utils } =
+      yield* makeRequestFixture();
 
     const skipped = [
       utils.read.queryOptions({ input: skipToken, rpcOptions }),

@@ -62,6 +62,22 @@ export const makeRpcTestClient = Effect.fn("TestRpc.makeRpcTestClient")(
   }
 );
 
+export const recordRpcClient = <Rpcs extends Rpc.Any>(
+  ready: RpcClient.RpcClient.Flat<Rpcs>
+) => {
+  const requests: unknown[] = [];
+  const payloads: unknown[] = [];
+
+  const client: typeof ready = (tag, payload, options) => {
+    requests.push(options);
+    payloads.push(payload);
+
+    return ready(tag, payload, options);
+  };
+
+  return { client, requests, payloads };
+};
+
 export const makeObjectRpcTestClient = Effect.fn(
   "TestRpc.makeObjectRpcTestClient"
 )(function* makeObjectRpcTestClient<

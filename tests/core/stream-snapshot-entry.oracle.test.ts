@@ -13,7 +13,7 @@ import {
 } from "../fixtures/oracle-checkpoints";
 import {
   makeQueryClient,
-  prefixedHash,
+  hashOverrides,
   startSharedFetch,
   observeIdleEntry,
 } from "../fixtures/query-cache";
@@ -34,14 +34,7 @@ const invalidDeadlines = [
 ];
 
 const overrides = [
-  { name: "hash", field: "queryHash", value: "override" },
-  {
-    name: "hash-function",
-    field: "queryKeyHashFn",
-    value: prefixedHash("override"),
-  },
-  { name: "undefined-hash", field: "queryHash", value: undefined },
-  { name: "undefined-function", field: "queryKeyHashFn", value: undefined },
+  ...hashOverrides,
   { name: "not-callable", field: "queryFn", value: skipToken },
   { name: "missing", field: "queryFn", value: undefined },
 ];

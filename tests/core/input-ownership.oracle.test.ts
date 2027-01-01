@@ -17,6 +17,7 @@ import {
   makeUnusedRpcClient,
   looseContract,
   makeRpcTestClient,
+  recordRpcClient,
 } from "../fixtures/effect-rpc";
 import {
   corruptObservation,
@@ -90,18 +91,12 @@ const observe = Effect.fnUntraced(function* observe({
     defaultOptions: { queries: { retry: false } },
   });
 
-  const requests: unknown[] = [];
-
   const ready = yield* makeRpcTestClient(looseContract, {
     read: () => Effect.succeed("done"),
     watch: () => Stream.succeed("done"),
   });
 
-  const client: typeof ready = (tag, payload, options) => {
-    requests.push(payload);
-
-    return ready(tag, payload, options);
-  };
+  const { client, payloads: requests } = recordRpcClient(ready);
 
   let encodings = 0;
 
