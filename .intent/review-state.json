@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "7c16c5ab3abb6d8126018d1084a04c84c0169db7f3852b5626d98dbddce86d05",
+      "fingerprint": "9f395bf59ad257b73045a48def540a11d6f739536dd662fa5d0974b916e374ff",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -333,7 +333,7 @@
         "src/core/schema-key.ts": "ea1b50561658c8f347081df4082884818db8fda4d6a44a198cae890698d2df9f",
         "src/core/stream-publication.ts": "477cf7ff14ac6da402c59d76e1edaa53e5e6839675c5e93018e48d90d5f637fd",
         "src/core/stream-recovery.ts": "c422a10de6d9cffdeb6d75bb39f1d820683c5f0eef89194272631ce2cff1b93b",
-        "src/core/stream-snapshot.ts": "76486f8d63d876673e7174fb9cf074ae1c604e206cb4278af5258316b6e13ff7",
+        "src/core/stream-snapshot.ts": "0bb31dba7261a523bf863a83fb0f901de639b4fab18888fe74c10b4545dc4db7",
         "src/core/streamed-query.ts": "89aa7b4cc32fd8ba9fa2768e644b38016c3e7e49ab0b2db28cccf4dc32f9d40d",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "4d821a27c4d1758738ff0c886cc114391ec09c5c8dada0f047a73dba6c085e55",
@@ -415,7 +415,8 @@
         "tests/core/stream-recovery.test.ts": "c4c0cefcb06a127da16c4fcd89cca47783829ebaa33026416b9749e2ea5a19f9",
         "tests/core/stream-refetch-conformance.test.ts": "1777b538c635416a2a3fcfadb2df0be67c4953f271afa3da8972703e938427bb",
         "tests/core/stream-snapshot-conformance.test.ts": "c16693d5e6981735e04d9c47cc73cf4579d2e5ee8562e076c60ad39a29a832da",
-        "tests/core/stream-snapshot.test.ts": "721cae0c09f80ce4a629f3133139f25ae9e1535b26df4f74ac575952b0c026fd",
+        "tests/core/stream-snapshot.oracle.test.ts": "ff4dc983fc625f5c87c96ffb49c84b83a5861667d1cad2168c8b46e77d5bcaee",
+        "tests/core/stream-snapshot.test.ts": "e1270b77e08e48fb232e321730c56420b1e15a804c1afde407c27e38593f5b84",
         "tests/core/stream-window.oracle.test.ts": "5f18ca63fc4c57a492386aba3fbb9a0883f225f546bb12e674a2e32c32dfb80b",
         "tests/core/streamed-query-stale-time.test.ts": "e634299c1909035456528c76d9f9efa2f437076b175c87903e0ca29b900d4fea",
         "tests/core/to-stream.test.ts": "b78c81aacd4e5a205be48568f68a9ab23ff303e25ae6086e49ac4859b937e83b",
@@ -454,6 +455,7 @@
         "tests/fixtures/stream-publications.ts": "8a5f5ee7e94b9a4078abf8db95fa0b3c13f06077e91adfedc5392eb9f6751935",
         "tests/fixtures/stream-refetch.ts": "fb5d52e0908a87caf5729cf38ffb46620fab8256390f1216be197fe380201551",
         "tests/fixtures/stream-run.ts": "e2b514107cbcb93aefe4cd66213040a18b06194ee3fda730a93caaf9d0eca0a0",
+        "tests/fixtures/stream-snapshot.ts": "fe7ea59b680b56f6a89f5cdf92e1479eb89cc6275dc1fdad3c2e2f1e1f2eb4d4",
         "tests/fixtures/stream-window.ts": "e882a099db874550cb38f1de7f251e126b466a736b44cdc1605003a815e21f68",
         "tests/fixtures/user-events.ts": "d7a9089e4e2bca805dad96194c984508c8ac071b6e2132dcf396788d7f34a4e8",
         "tests/fixtures/websocket-server.ts": "fd9ec5e1bfd90be4ea89017cf5e334c0f97373cfc6c7e94cfbfad64cbdd79235",
@@ -606,15 +608,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "68e80f73b5f36e5704626ffba2db6ab10f68c725",
+      "head": "a218dfd8d41a07e34f34a75cf33c837ea831decc",
       "outcome": "no-change",
-      "reason": "ADRs 0040 and 0044 still describe owner retirement and cancellation. The shared cancellation predicate and direct tracking of pending promises preserve the cache workflow guide and planning records. Passed 24 timing comparisons against main, 171 owner checks, 47 models, 64 conformance tests and all 22 quality steps.",
+      "reason": "The hydration and SSR reference and planning records already specify native selection of the captured value without changing cached data. The fix preserves a thrown error and handles NaN once per captured publication. Eight failures now pass across 36 histories, along with the seed 71 property, 64 conformance tests and all 22 quality steps.",
       "evidence": [
-        "Changed: tests/core/query-owner-runner.oracle.test.ts, tests/core/query-owner.oracle.test.ts, tests/fixtures/query-owner.ts at 68e80f73b5f36e5704626ffba2db6ab10f68c725"
+        "Changed: src/core/stream-snapshot.ts, tests/core/stream-snapshot.oracle.test.ts, tests/core/stream-snapshot.test.ts, tests/fixtures/stream-snapshot.ts at a218dfd8d41a07e34f34a75cf33c837ea831decc"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "cd8771d42b3cbd3cffd186aa6220ba917d256a57c2ae2a1224df09149ec9a830",
+      "fingerprint": "1e4119072d008baa921fe47c0318c0d1ab9c9670180ba067c0181c98483a6a41",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -947,7 +949,7 @@
         "src/core/schema-key.ts": "ea1b50561658c8f347081df4082884818db8fda4d6a44a198cae890698d2df9f",
         "src/core/stream-publication.ts": "477cf7ff14ac6da402c59d76e1edaa53e5e6839675c5e93018e48d90d5f637fd",
         "src/core/stream-recovery.ts": "c422a10de6d9cffdeb6d75bb39f1d820683c5f0eef89194272631ce2cff1b93b",
-        "src/core/stream-snapshot.ts": "76486f8d63d876673e7174fb9cf074ae1c604e206cb4278af5258316b6e13ff7",
+        "src/core/stream-snapshot.ts": "0bb31dba7261a523bf863a83fb0f901de639b4fab18888fe74c10b4545dc4db7",
         "src/core/streamed-query.ts": "89aa7b4cc32fd8ba9fa2768e644b38016c3e7e49ab0b2db28cccf4dc32f9d40d",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "4d821a27c4d1758738ff0c886cc114391ec09c5c8dada0f047a73dba6c085e55",
@@ -1029,7 +1031,8 @@
         "tests/core/stream-recovery.test.ts": "c4c0cefcb06a127da16c4fcd89cca47783829ebaa33026416b9749e2ea5a19f9",
         "tests/core/stream-refetch-conformance.test.ts": "1777b538c635416a2a3fcfadb2df0be67c4953f271afa3da8972703e938427bb",
         "tests/core/stream-snapshot-conformance.test.ts": "c16693d5e6981735e04d9c47cc73cf4579d2e5ee8562e076c60ad39a29a832da",
-        "tests/core/stream-snapshot.test.ts": "721cae0c09f80ce4a629f3133139f25ae9e1535b26df4f74ac575952b0c026fd",
+        "tests/core/stream-snapshot.oracle.test.ts": "ff4dc983fc625f5c87c96ffb49c84b83a5861667d1cad2168c8b46e77d5bcaee",
+        "tests/core/stream-snapshot.test.ts": "e1270b77e08e48fb232e321730c56420b1e15a804c1afde407c27e38593f5b84",
         "tests/core/stream-window.oracle.test.ts": "5f18ca63fc4c57a492386aba3fbb9a0883f225f546bb12e674a2e32c32dfb80b",
         "tests/core/streamed-query-stale-time.test.ts": "e634299c1909035456528c76d9f9efa2f437076b175c87903e0ca29b900d4fea",
         "tests/core/to-stream.test.ts": "b78c81aacd4e5a205be48568f68a9ab23ff303e25ae6086e49ac4859b937e83b",
@@ -1068,6 +1071,7 @@
         "tests/fixtures/stream-publications.ts": "8a5f5ee7e94b9a4078abf8db95fa0b3c13f06077e91adfedc5392eb9f6751935",
         "tests/fixtures/stream-refetch.ts": "fb5d52e0908a87caf5729cf38ffb46620fab8256390f1216be197fe380201551",
         "tests/fixtures/stream-run.ts": "e2b514107cbcb93aefe4cd66213040a18b06194ee3fda730a93caaf9d0eca0a0",
+        "tests/fixtures/stream-snapshot.ts": "fe7ea59b680b56f6a89f5cdf92e1479eb89cc6275dc1fdad3c2e2f1e1f2eb4d4",
         "tests/fixtures/stream-window.ts": "e882a099db874550cb38f1de7f251e126b466a736b44cdc1605003a815e21f68",
         "tests/fixtures/user-events.ts": "d7a9089e4e2bca805dad96194c984508c8ac071b6e2132dcf396788d7f34a4e8",
         "tests/fixtures/websocket-server.ts": "fd9ec5e1bfd90be4ea89017cf5e334c0f97373cfc6c7e94cfbfad64cbdd79235",
@@ -1220,11 +1224,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "68e80f73b5f36e5704626ffba2db6ab10f68c725",
+      "head": "a218dfd8d41a07e34f34a75cf33c837ea831decc",
       "outcome": "no-change",
-      "reason": "ADRs 0040 and 0044 still describe owner retirement and cancellation. The shared cancellation predicate and direct tracking of pending promises preserve the cache workflow guide and planning records. Passed 24 timing comparisons against main, 171 owner checks, 47 models, 64 conformance tests and all 22 quality steps.",
+      "reason": "The hydration and SSR reference and planning records already specify native selection of the captured value without changing cached data. The fix preserves a thrown error and handles NaN once per captured publication. Eight failures now pass across 36 histories, along with the seed 71 property, 64 conformance tests and all 22 quality steps.",
       "evidence": [
-        "Changed: tests/core/query-owner-runner.oracle.test.ts, tests/core/query-owner.oracle.test.ts, tests/fixtures/query-owner.ts at 68e80f73b5f36e5704626ffba2db6ab10f68c725"
+        "Changed: src/core/stream-snapshot.ts, tests/core/stream-snapshot.oracle.test.ts, tests/core/stream-snapshot.test.ts, tests/fixtures/stream-snapshot.ts at a218dfd8d41a07e34f34a75cf33c837ea831decc"
       ]
     },
     "source:vite.config.ts": {

@@ -31,6 +31,11 @@ import { group, makeWatchUtils, watchGroup } from "../fixtures/effect-rpc.ts";
 import { fakeFlatClient } from "../fixtures/fake-clients.ts";
 import { prefixedHash, makeQueryClient } from "../fixtures/query-cache.ts";
 import { releaseDefects } from "../fixtures/stream-finalizers";
+import {
+  expectedSelection,
+  observeSelection,
+  SnapshotSelection,
+} from "../fixtures/stream-snapshot";
 
 const makePreviouslyHashedClient = () =>
   new QueryClient({
@@ -1283,6 +1288,18 @@ describe("stream snapshots", () => {
       });
       expect(select).toHaveBeenCalledOnce();
     })
+  );
+
+  it.effect.prop(
+    "preserves the first selection result and the unselected cache entry",
+    SnapshotSelection.fields,
+    (sample) =>
+      Effect.gen(function* selectsOnce() {
+        expect(yield* observeSelection(sample)).toStrictEqual(
+          expectedSelection(sample)
+        );
+      }),
+    { arbitrary: { runs: 50 } }
   );
 
   it.effect("lets the query refetch while the capture still cleans up", () =>
