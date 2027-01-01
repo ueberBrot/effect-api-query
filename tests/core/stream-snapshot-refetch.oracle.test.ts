@@ -117,7 +117,7 @@ oracleProperty({
   ],
   law: {
     statement:
-      "A recovered attempt cannot override restoration. Normal query errors follow Query Core, including its error callback. During cleanup, an interruption preserves the publication and a different failure overrides it.",
+      "A recovered attempt cannot override restoration. Only the new attempt can start work on retry. Normal query errors follow Query Core, including its error callback. During cleanup, an interruption preserves the publication and a different failure overrides it.",
     authority:
       "The error and cancellation outcomes in the advanced helper reference, spec/stream_snapshot.spock and the existing persister regressions.",
     limits:
@@ -131,13 +131,15 @@ oracleProperty({
     (point: FailurePoint) => ({
       result: {
         retry: 8,
+        "retry-query": 2,
         fallback: 8,
         handler: "handler",
         cancel: 1,
         abort: 1,
         cleanup: "failure",
       }[point],
-      attempts: point === "retry" ? 2 : 1,
+      attempts: point === "retry" || point === "retry-query" ? 2 : 1,
+      refused: point === "retry-query",
       status: point === "handler" ? "error" : "success",
     }),
     observeFailure

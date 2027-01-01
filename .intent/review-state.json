@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "1c7c14c6758fceb477422bbf49013624c7d991f907657ea056d20bfd669f0aac",
+      "fingerprint": "3cfda0ab056fd627ced8e92e119acf958d0fd6dbd4aaa1b1572b8fe4819c4432",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -333,7 +333,7 @@
         "src/core/schema-key.ts": "ea1b50561658c8f347081df4082884818db8fda4d6a44a198cae890698d2df9f",
         "src/core/stream-publication.ts": "477cf7ff14ac6da402c59d76e1edaa53e5e6839675c5e93018e48d90d5f637fd",
         "src/core/stream-recovery.ts": "c422a10de6d9cffdeb6d75bb39f1d820683c5f0eef89194272631ce2cff1b93b",
-        "src/core/stream-snapshot.ts": "3ab77bbaa6794e7f197c40acb48e5149eee7dd0bef826ec15b8dc2e5d42261ae",
+        "src/core/stream-snapshot.ts": "0dbd3163cbb4173200a507c660b75ad3fabbedbc28b4a9f6bb68401707fd5b2b",
         "src/core/streamed-query.ts": "89aa7b4cc32fd8ba9fa2768e644b38016c3e7e49ab0b2db28cccf4dc32f9d40d",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "4d821a27c4d1758738ff0c886cc114391ec09c5c8dada0f047a73dba6c085e55",
@@ -414,10 +414,10 @@
         "tests/core/stream-query-entry.test.ts": "782dcd0c917b90262b04867729aba4a4f2151806d527e442b6da62b786fd72e9",
         "tests/core/stream-recovery.test.ts": "c4c0cefcb06a127da16c4fcd89cca47783829ebaa33026416b9749e2ea5a19f9",
         "tests/core/stream-refetch-conformance.test.ts": "1777b538c635416a2a3fcfadb2df0be67c4953f271afa3da8972703e938427bb",
-        "tests/core/stream-snapshot-conformance.test.ts": "9db46fa0d64e70c7e1bfb6bea24b4e64dc94a2d4d780593be54f03211a30ac84",
+        "tests/core/stream-snapshot-conformance.test.ts": "6e48f8414640af5bf8d0a2599af157e425b86d92b94d1bc7b9dc40b2e8864fd0",
         "tests/core/stream-snapshot-entry.oracle.test.ts": "8857ceaafbe5622ef4ff7dbc5bd909ab86e0f5469ffde0aa0cf04cdaf2a93b13",
-        "tests/core/stream-snapshot-refetch.oracle.test.ts": "f36a4e65f8735e0dcbf3fafdab90fca54d3076141e71c670b8b2a71ef01f124e",
-        "tests/core/stream-snapshot-settlement.oracle.test.ts": "c92e9f8dccc749fd5e34b0da4f13b4d2cd77e2f892ed721cd1f381a4fbef4f3d",
+        "tests/core/stream-snapshot-refetch.oracle.test.ts": "65e53851bdbcd1d590332205d63b334708fec5572fb1faed1726e32a17a6bb9f",
+        "tests/core/stream-snapshot-settlement.oracle.test.ts": "94ff548e703c12a51ca001e6b6f64d1eb5dac648821d996d262394cbfc7b2e39",
         "tests/core/stream-snapshot.oracle.test.ts": "ff4dc983fc625f5c87c96ffb49c84b83a5861667d1cad2168c8b46e77d5bcaee",
         "tests/core/stream-snapshot.test.ts": "133263ca311f31cdcda589cd71352afbd3b2ecf621b7098ede71625db638843a",
         "tests/core/stream-window.oracle.test.ts": "5f18ca63fc4c57a492386aba3fbb9a0883f225f546bb12e674a2e32c32dfb80b",
@@ -450,8 +450,8 @@
         "tests/fixtures/sensor-report.ts": "36d0536be577de1a7674c4cd4a157786276a4556af9d45e5bc01608734e85d45",
         "tests/fixtures/server-local-authorization.ts": "c39fb60654c4cac581b75fc95e41ff1f8f639fe83793b32bff03277d04a5f0c9",
         "tests/fixtures/slow-cleanup.ts": "6ccea385e71381cdcf01725aabc16910364b95d675ad67c47097110d823237ab",
-        "tests/fixtures/snapshot-refetch.ts": "7449cf5eabe8050e56fc9212cfca09546671bf41ffe79053680e3ab138acdf54",
-        "tests/fixtures/snapshot-run.ts": "9ebbbe459f7a5a6bd936a9535e7be1a3388ca97196d20b7db1d234023b2fe4fc",
+        "tests/fixtures/snapshot-refetch.ts": "6c949c2adebfbbe7ba3f89eb5d49d1ac143e2700adf4e99d32d24f50b101aa21",
+        "tests/fixtures/snapshot-run.ts": "a2e6ed0e6f719f92aa57061a2f7d002e03262d959e88f5ffd24acb4c4f18f3f3",
         "tests/fixtures/socket-client.ts": "ae7c13d4ffee613df2b9736a509f76c4b66a3c18093e3a22d41dbbb660a14cd4",
         "tests/fixtures/spec-trace.ts": "e18ebd96f47f4e0be058ad1e8f7a89cd5590e9f95d7cf77adaa05808220dbae5",
         "tests/fixtures/stream-finalizers.ts": "02bca6123b7945a22a475c4df5fc8a7a00d027162781aa69b8123373fa71cf77",
@@ -614,15 +614,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "acf55aa4559b92bdf4ea75b321ebbaaf28648f7e",
+      "head": "7739789c4cd70dd1411956357f8f947e5c55cb54",
       "outcome": "no-change",
-      "reason": "Shared test fixtures now cover replacement during offline pauses, callback restoration, retries and fallback through the existing Query Core ownership contract. Verified 202 deterministic snapshot checks and the full quality gate. No public behavior or guidance changes.",
+      "reason": "Close a persister attempt as soon as it returns or rejects while preserving accepted work. This implements the existing snapshot late-start rule and leaves documented use unchanged. Verified by 207 deterministic checks, Spock conformance, 156 timing comparisons and the quality gate.",
       "evidence": [
-        "Changed: tests/core/stream-snapshot-refetch.oracle.test.ts, tests/core/stream-snapshot.test.ts, tests/fixtures/snapshot-refetch.ts at acf55aa4559b92bdf4ea75b321ebbaaf28648f7e"
+        "Changed: src/core/stream-snapshot.ts, tests/core/stream-snapshot-conformance.test.ts, tests/core/stream-snapshot-refetch.oracle.test.ts, tests/core/stream-snapshot-settlement.oracle.test.ts, tests/fixtures/snapshot-refetch.ts, tests/fixtures/snapshot-run.ts at 7739789c4cd70dd1411956357f8f947e5c55cb54"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "3a5f9cdcb4bc8246af7dac7dccd700d2320df38609c66adea355369b944eed6f",
+      "fingerprint": "f261c22742818a769387c39ac2c4119a75fa2b555a03851ac12e008e44102b26",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -955,7 +955,7 @@
         "src/core/schema-key.ts": "ea1b50561658c8f347081df4082884818db8fda4d6a44a198cae890698d2df9f",
         "src/core/stream-publication.ts": "477cf7ff14ac6da402c59d76e1edaa53e5e6839675c5e93018e48d90d5f637fd",
         "src/core/stream-recovery.ts": "c422a10de6d9cffdeb6d75bb39f1d820683c5f0eef89194272631ce2cff1b93b",
-        "src/core/stream-snapshot.ts": "3ab77bbaa6794e7f197c40acb48e5149eee7dd0bef826ec15b8dc2e5d42261ae",
+        "src/core/stream-snapshot.ts": "0dbd3163cbb4173200a507c660b75ad3fabbedbc28b4a9f6bb68401707fd5b2b",
         "src/core/streamed-query.ts": "89aa7b4cc32fd8ba9fa2768e644b38016c3e7e49ab0b2db28cccf4dc32f9d40d",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "4d821a27c4d1758738ff0c886cc114391ec09c5c8dada0f047a73dba6c085e55",
@@ -1036,10 +1036,10 @@
         "tests/core/stream-query-entry.test.ts": "782dcd0c917b90262b04867729aba4a4f2151806d527e442b6da62b786fd72e9",
         "tests/core/stream-recovery.test.ts": "c4c0cefcb06a127da16c4fcd89cca47783829ebaa33026416b9749e2ea5a19f9",
         "tests/core/stream-refetch-conformance.test.ts": "1777b538c635416a2a3fcfadb2df0be67c4953f271afa3da8972703e938427bb",
-        "tests/core/stream-snapshot-conformance.test.ts": "9db46fa0d64e70c7e1bfb6bea24b4e64dc94a2d4d780593be54f03211a30ac84",
+        "tests/core/stream-snapshot-conformance.test.ts": "6e48f8414640af5bf8d0a2599af157e425b86d92b94d1bc7b9dc40b2e8864fd0",
         "tests/core/stream-snapshot-entry.oracle.test.ts": "8857ceaafbe5622ef4ff7dbc5bd909ab86e0f5469ffde0aa0cf04cdaf2a93b13",
-        "tests/core/stream-snapshot-refetch.oracle.test.ts": "f36a4e65f8735e0dcbf3fafdab90fca54d3076141e71c670b8b2a71ef01f124e",
-        "tests/core/stream-snapshot-settlement.oracle.test.ts": "c92e9f8dccc749fd5e34b0da4f13b4d2cd77e2f892ed721cd1f381a4fbef4f3d",
+        "tests/core/stream-snapshot-refetch.oracle.test.ts": "65e53851bdbcd1d590332205d63b334708fec5572fb1faed1726e32a17a6bb9f",
+        "tests/core/stream-snapshot-settlement.oracle.test.ts": "94ff548e703c12a51ca001e6b6f64d1eb5dac648821d996d262394cbfc7b2e39",
         "tests/core/stream-snapshot.oracle.test.ts": "ff4dc983fc625f5c87c96ffb49c84b83a5861667d1cad2168c8b46e77d5bcaee",
         "tests/core/stream-snapshot.test.ts": "133263ca311f31cdcda589cd71352afbd3b2ecf621b7098ede71625db638843a",
         "tests/core/stream-window.oracle.test.ts": "5f18ca63fc4c57a492386aba3fbb9a0883f225f546bb12e674a2e32c32dfb80b",
@@ -1072,8 +1072,8 @@
         "tests/fixtures/sensor-report.ts": "36d0536be577de1a7674c4cd4a157786276a4556af9d45e5bc01608734e85d45",
         "tests/fixtures/server-local-authorization.ts": "c39fb60654c4cac581b75fc95e41ff1f8f639fe83793b32bff03277d04a5f0c9",
         "tests/fixtures/slow-cleanup.ts": "6ccea385e71381cdcf01725aabc16910364b95d675ad67c47097110d823237ab",
-        "tests/fixtures/snapshot-refetch.ts": "7449cf5eabe8050e56fc9212cfca09546671bf41ffe79053680e3ab138acdf54",
-        "tests/fixtures/snapshot-run.ts": "9ebbbe459f7a5a6bd936a9535e7be1a3388ca97196d20b7db1d234023b2fe4fc",
+        "tests/fixtures/snapshot-refetch.ts": "6c949c2adebfbbe7ba3f89eb5d49d1ac143e2700adf4e99d32d24f50b101aa21",
+        "tests/fixtures/snapshot-run.ts": "a2e6ed0e6f719f92aa57061a2f7d002e03262d959e88f5ffd24acb4c4f18f3f3",
         "tests/fixtures/socket-client.ts": "ae7c13d4ffee613df2b9736a509f76c4b66a3c18093e3a22d41dbbb660a14cd4",
         "tests/fixtures/spec-trace.ts": "e18ebd96f47f4e0be058ad1e8f7a89cd5590e9f95d7cf77adaa05808220dbae5",
         "tests/fixtures/stream-finalizers.ts": "02bca6123b7945a22a475c4df5fc8a7a00d027162781aa69b8123373fa71cf77",
@@ -1236,11 +1236,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "acf55aa4559b92bdf4ea75b321ebbaaf28648f7e",
+      "head": "7739789c4cd70dd1411956357f8f947e5c55cb54",
       "outcome": "no-change",
-      "reason": "Shared test fixtures now cover replacement during offline pauses, callback restoration, retries and fallback through the existing Query Core ownership contract. Verified 202 deterministic snapshot checks and the full quality gate. No public behavior or guidance changes.",
+      "reason": "Close a persister attempt as soon as it returns or rejects while preserving accepted work. This implements the existing snapshot late-start rule and leaves documented use unchanged. Verified by 207 deterministic checks, Spock conformance, 156 timing comparisons and the quality gate.",
       "evidence": [
-        "Changed: tests/core/stream-snapshot-refetch.oracle.test.ts, tests/core/stream-snapshot.test.ts, tests/fixtures/snapshot-refetch.ts at acf55aa4559b92bdf4ea75b321ebbaaf28648f7e"
+        "Changed: src/core/stream-snapshot.ts, tests/core/stream-snapshot-conformance.test.ts, tests/core/stream-snapshot-refetch.oracle.test.ts, tests/core/stream-snapshot-settlement.oracle.test.ts, tests/fixtures/snapshot-refetch.ts, tests/fixtures/snapshot-run.ts at 7739789c4cd70dd1411956357f8f947e5c55cb54"
       ]
     },
     "source:vite.config.ts": {

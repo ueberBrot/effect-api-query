@@ -69,6 +69,8 @@ const assertIdle = (
   }
 };
 
+const cancelled = () => new CancelledError({ revert: true });
+
 export const fetchStreamSnapshot = async <
   TQueryFnData,
   TError = DefaultError,
@@ -188,7 +190,7 @@ export const fetchStreamSnapshot = async <
       capturePublication();
     }
 
-    abandon(new CancelledError({ revert: true }));
+    abandon(cancelled());
   };
 
   const watchPausedFetch = async () => {
@@ -213,7 +215,7 @@ export const fetchStreamSnapshot = async <
 
   const execute = async (context: QueryFunctionContext<TQueryKey>) => {
     if (closed || context.signal.aborted) {
-      throw new CancelledError({ revert: true });
+      throw cancelled();
     }
 
     try {
@@ -244,19 +246,28 @@ export const fetchStreamSnapshot = async <
         return await persister(options.queryFn, context, persisted);
       }
 
-      return await persister(
-        async (own) =>
-          await track({
-            ...own,
-            signal: AbortSignal.any([
-              context.signal,
-              own.signal,
-              abandoned.signal,
-            ]),
-          }),
-        context,
-        persisted
-      );
+      let accepting = true;
+
+      const run: QueryFunction<TQueryFnData, TQueryKey> = async (own) => {
+        if (!accepting) {
+          throw cancelled();
+        }
+
+        return await track({
+          ...own,
+          signal: AbortSignal.any([
+            context.signal,
+            own.signal,
+            abandoned.signal,
+          ]),
+        });
+      };
+
+      try {
+        return await persister(run, context, persisted);
+      } finally {
+        accepting = false;
+      }
     });
 
   /** Lets the query drop everything that this capture keeps in memory. */
