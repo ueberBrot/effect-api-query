@@ -26,7 +26,7 @@ export const hasFixedQueryPrefix = (
 export const compileQueryPrefix = (prefix: QueryKey) => {
   const maxLength = generatedViewKeyLimit(prefix);
 
-  if (Number.isFinite(maxLength)) {
+  if (maxLength !== undefined) {
     return (key: QueryKey): boolean =>
       key.length <= maxLength && hasFixedQueryPrefix(key, prefix);
   }
@@ -77,13 +77,13 @@ export const indexQueryPrefixes = <Value>(
   entries: readonly (readonly [QueryKey, Value])[],
   options: QueryPrefixIndexOptions = {}
 ) => {
-  const prefixes = entries.map(([prefix, value]) => ({
-    prefix,
-    value,
-    maxLength: generatedViewKeyLimit(prefix),
-  }));
+  const prefixes = entries.map(([prefix, value]) => {
+    const maxLength = generatedViewKeyLimit(prefix);
 
-  if (prefixes.some(({ maxLength }) => !Number.isFinite(maxLength))) {
+    return maxLength === undefined ? undefined : { prefix, value, maxLength };
+  });
+
+  if (!prefixes.every((entry) => entry !== undefined)) {
     return indexHashedPrefixes(entries, options);
   }
 

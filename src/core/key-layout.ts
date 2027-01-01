@@ -99,7 +99,7 @@ export const entrySlotIndexes = (view: QueryKey, inputless: boolean) => ({
   policy: inputless ? view.length : view.length + 1,
 });
 
-export const generatedViewKeyLimit = (prefix: QueryKey): number => {
+export const generatedViewKeyLimit = (prefix: QueryKey): number | undefined => {
   const [namespace, adapter] = prefix;
   const slots = trailingSlots.get(prefix.at(-1));
 
@@ -111,7 +111,7 @@ export const generatedViewKeyLimit = (prefix: QueryKey): number => {
     prefix.at(-2) !== null ||
     !prefix.slice(0, -2).every(Predicate.isString)
   ) {
-    return Number.POSITIVE_INFINITY;
+    return undefined;
   }
 
   return prefix.length + slots;

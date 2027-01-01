@@ -17,7 +17,12 @@ import {
 } from "../fixtures/oracle-checkpoints";
 import type { profileTree as ProfileTree } from "../fixtures/profile-snapshot";
 import { makeQueryClient } from "../fixtures/query-cache";
-import { trailingSlots, View } from "../fixtures/query-prefix";
+import {
+  trailingSlots,
+  View,
+  namespace,
+  loadProfiles,
+} from "../fixtures/query-prefix";
 import { Profile } from "../types/docs-hydration-rich";
 
 const layout = "generated-view-keys";
@@ -44,8 +49,6 @@ const histories = View.literals.flatMap((view) => [
 ]);
 
 type History = (typeof histories)[number];
-
-const namespace = "effect-api-query:v2:[]";
 
 const prefixFor = (view: typeof View.Type) => {
   switch (view) {
@@ -116,10 +119,6 @@ const metadata = Schema.Struct({
   headers: Schema.Record(Schema.String, Schema.String),
 });
 
-const loadProfiles = Effect.promise(
-  async () => await import("../fixtures/profile-snapshot")
-);
-
 const loadStreams = Effect.promise(
   async () => await import("../fixtures/stream-policies")
 );
@@ -173,22 +172,19 @@ const route = Effect.fnUntraced(function* route(
 const openView = Effect.fnUntraced(function* openView(view: typeof View.Type) {
   const {
     profileTree: { profile },
+    customProfileCodec,
   } = yield* loadProfiles;
 
   const { node, codec } = yield* route(view, profile);
 
-  return { node, codec, profile, client: yield* makeQueryClient() };
+  return { node, codec, customProfileCodec, client: yield* makeQueryClient() };
 });
 
 const inspect = Effect.fnUntraced(function* inspect(history: History) {
   const { view } = history;
-  const { node, codec, profile, client } = yield* openView(view);
+  const { node, codec, customProfileCodec, client } = yield* openView(view);
 
-  const custom = queryViewCodec(
-    { ...profile.read, key: () => ["app", { id: 1, region: "eu" }] },
-    "query",
-    Profile
-  );
+  const custom = customProfileCodec();
 
   const key = candidate(history);
   client.setQueryData(key, "present");

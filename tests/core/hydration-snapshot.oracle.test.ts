@@ -13,6 +13,8 @@ import {
   effectChecks,
 } from "../fixtures/oracle-checkpoints";
 import {
+  customProfileCodec,
+  reorderedScope,
   expectedTransfer,
   profileGroup,
   makeProfileRegistry,
@@ -70,7 +72,15 @@ oracleProperty({
 });
 
 const composition = "profile-registry";
-const sources = ["derived", "manual", "tenant", "copy"] as const;
+
+const sources = [
+  "derived",
+  "manual",
+  "tenant",
+  "copy",
+  "custom",
+  "reordered",
+] as const;
 
 type Sources = readonly (typeof sources)[number][];
 
@@ -87,9 +97,16 @@ const expectedRegistration = (entries: Sources) => {
     return { outcome: "UnencodableSchema", identifiesRegistry: true };
   }
 
-  const namespaces = new Set(
-    entries.map((source) => (source === "tenant" ? "tenant" : "default"))
-  );
+  const groups = {
+    tenant: "tenant",
+    manual: "default",
+    derived: "default",
+    custom: "custom",
+    reordered: "custom",
+    copy: "invalid",
+  };
+
+  const namespaces = new Set(entries.map((source) => groups[source]));
 
   if (entries.length !== namespaces.size) {
     return { outcome: "DuplicateCodec" };
@@ -97,8 +114,13 @@ const expectedRegistration = (entries: Sources) => {
 
   return {
     outcome: "registered",
-    matches: [namespaces.has("default"), namespaces.has("tenant"), false],
-    manual: [true, false, false],
+    matches: [
+      namespaces.has("default"),
+      namespaces.has("tenant"),
+      false,
+      namespaces.has("custom"),
+    ],
+    manual: [true, false, false, false],
   };
 };
 
@@ -119,6 +141,8 @@ const inspectRegistration = (entries: Sources) =>
       manual,
       tenant: queryViewCodec(tenant, "query", Profile),
       copy: { ...derived },
+      custom: customProfileCodec(),
+      reordered: createHydrationRegistry([customProfileCodec(reorderedScope)]),
     };
 
     const input = { id: 1 };
@@ -127,6 +151,7 @@ const inspectRegistration = (entries: Sources) =>
       leaf.queryKey({ input }),
       tenant.queryKey({ input }),
       [...leaf.queryKey({ input }), "extra"],
+      [...reorderedScope, "query", input],
     ];
 
     try {
@@ -157,6 +182,7 @@ const inspectRegistration = (entries: Sources) =>
 
 oracleProperty({
   owns: [
+    "src/core/query-prefix-index.ts#indexHashedPrefixes",
     "src/core/hydration.ts#makeCodec",
     "src/core/hydration.ts#queryViewCodec",
     "src/core/hydration.ts#createHydrationRegistry",
@@ -164,16 +190,21 @@ oracleProperty({
   ],
   law: {
     statement:
-      "One codec per namespace, path and view. A derived registry and its manual equivalent conflict in either order. Rejection of a structural copy identifies the invalid registration. A separate tenant remains independent.",
+      "One codec per namespace, path and view. A derived registry and its manual equivalent conflict in either order. Rejection of a structural copy identifies the invalid registration. A separate tenant remains independent. Custom prefixes with reordered object fields still conflict across nested registries.",
     authority: "ADR 0047 decisions 4 and 5 and the query key layout.",
     limits:
-      "All sequences of up to two package registries, manual profile codecs, prefixed codecs and unregistered structural copies. Inspect matches for both namespaces and a key with excess segments.",
+      "All sequences of up to two package registries, manual profile codecs, prefixed and custom codecs and unregistered structural copies. Inspect matches for all namespaces and a key with excess segments.",
   },
   histories: { enumerated: compositions, states: [...sources] },
   label: (entries) => entries.join("-") || "empty",
   reached: (entries) => [...entries],
   ...effectChecks(composition, expectedRegistration, inspectRegistration),
   calibrations: [
+    corruptObservation(composition, "reordered-custom", {
+      name: "ignored a duplicate with reordered fields",
+      checkpoint: "outcome",
+      value: "registered",
+    }),
     corruptObservation(composition, "manual-derived", {
       name: "accepted duplicate registration",
       checkpoint: "outcome",
