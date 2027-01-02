@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "062886aa79a7eb505c65e3127a0178257eb7274759921ea8892cda47ca3a97e8",
+      "fingerprint": "173dd8d8ff4b2bbab3a55213b88f930d9fba9dd722d598efada90c68f81cac2e",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -335,7 +335,7 @@
         "src/core/stream-publication.ts": "477cf7ff14ac6da402c59d76e1edaa53e5e6839675c5e93018e48d90d5f637fd",
         "src/core/stream-recovery.ts": "c422a10de6d9cffdeb6d75bb39f1d820683c5f0eef89194272631ce2cff1b93b",
         "src/core/stream-snapshot.ts": "a365bc2190a7a809c41d8cc8d3d1ba6f3001c9c52ca6b039b664c2233092194c",
-        "src/core/streamed-query.ts": "f2421b9e77b9d5b2a567a152f697d582b4e707d33209f31d8f4604010242e86c",
+        "src/core/streamed-query.ts": "790e8a8b4888b790d2cb6149818ed2225cc9bb29610f91935403de1283b7723f",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "4d821a27c4d1758738ff0c886cc114391ec09c5c8dada0f047a73dba6c085e55",
         "src/core/utility-node.ts": "54dbf9050fc125aab59a1b44cea9d910edcd7c8d2d1c32fa5abdaa1a50b9b9fb",
@@ -669,15 +669,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "725cbcfe01ab6e5acab84a4ab69b288272d2637f",
+      "head": "0764c99ce26a40ae80d116063bda867d83b2b7ca",
       "outcome": "no-change",
-      "reason": "Test-only changes share range checks across the existing Effect property and enumerated edge cases. The new checks exercise documented timer bounds, retention, SSE identity, scoped defaults, error views and retry notifications under ADRs 0024, 0032, 0037, 0039 and 0054. All 1,249 checks passed twice with no nondeterminism. No change to package usage or skill routing.",
+      "reason": "The internal stream policy now supplies the live or streamed name for dispatch and execution errors. Duplicate policy-field processing is removed and undefined deadlines pass through the same return. The installed package passed 52 numeric checks, both error views, three key comparisons and two configuration rejections before and after. No public option, supported value, error contract or guidance changed under ADRs 0032, 0037 and 0039.",
       "evidence": [
-        "Changed: tests/core/stream-entry.oracle.test.ts, tests/core/stream-lifecycle.oracle.test.ts, tests/core/stream-policies.test.ts, tests/core/stream-policy.oracle.test.ts, tests/core/stream-publication.oracle.test.ts, tests/core/stream-window.oracle.test.ts, tests/fixtures/stream-policies.ts at 725cbcfe01ab6e5acab84a4ab69b288272d2637f"
+        "Changed: src/core/streamed-query.ts at 0764c99ce26a40ae80d116063bda867d83b2b7ca"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "3b36121ca70f758af65534b7443ec86cd6f0e87ae07bf32399fc98dd1eee488e",
+      "fingerprint": "e4a5e574bfee248d002b410714627d9e8720190990c234d35e36d52331be2c5c",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -1012,7 +1012,7 @@
         "src/core/stream-publication.ts": "477cf7ff14ac6da402c59d76e1edaa53e5e6839675c5e93018e48d90d5f637fd",
         "src/core/stream-recovery.ts": "c422a10de6d9cffdeb6d75bb39f1d820683c5f0eef89194272631ce2cff1b93b",
         "src/core/stream-snapshot.ts": "a365bc2190a7a809c41d8cc8d3d1ba6f3001c9c52ca6b039b664c2233092194c",
-        "src/core/streamed-query.ts": "f2421b9e77b9d5b2a567a152f697d582b4e707d33209f31d8f4604010242e86c",
+        "src/core/streamed-query.ts": "790e8a8b4888b790d2cb6149818ed2225cc9bb29610f91935403de1283b7723f",
         "src/core/timer.ts": "358e121ddf37e40077ae0bb8e9fdaf5992e05ebbd29c693ba4bd5310ae26e388",
         "src/core/types.ts": "4d821a27c4d1758738ff0c886cc114391ec09c5c8dada0f047a73dba6c085e55",
         "src/core/utility-node.ts": "54dbf9050fc125aab59a1b44cea9d910edcd7c8d2d1c32fa5abdaa1a50b9b9fb",
@@ -1346,11 +1346,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "725cbcfe01ab6e5acab84a4ab69b288272d2637f",
+      "head": "0764c99ce26a40ae80d116063bda867d83b2b7ca",
       "outcome": "no-change",
-      "reason": "Test-only changes share range checks across the existing Effect property and enumerated edge cases. The new checks exercise documented timer bounds, retention, SSE identity, scoped defaults, error views and retry notifications under ADRs 0024, 0032, 0037, 0039 and 0054. All 1,249 checks passed twice with no nondeterminism. No change to package usage or skill routing.",
+      "reason": "The internal stream policy now supplies the live or streamed name for dispatch and execution errors. Duplicate policy-field processing is removed and undefined deadlines pass through the same return. The installed package passed 52 numeric checks, both error views, three key comparisons and two configuration rejections before and after. No public option, supported value, error contract or guidance changed under ADRs 0032, 0037 and 0039.",
       "evidence": [
-        "Changed: tests/core/stream-entry.oracle.test.ts, tests/core/stream-lifecycle.oracle.test.ts, tests/core/stream-policies.test.ts, tests/core/stream-policy.oracle.test.ts, tests/core/stream-publication.oracle.test.ts, tests/core/stream-window.oracle.test.ts, tests/fixtures/stream-policies.ts at 725cbcfe01ab6e5acab84a4ab69b288272d2637f"
+        "Changed: src/core/streamed-query.ts at 0764c99ce26a40ae80d116063bda867d83b2b7ca"
       ]
     },
     "source:vite.config.ts": {
