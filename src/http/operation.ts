@@ -288,7 +288,7 @@ const httpTreeErrors = (api: HttpApi.Top): TreeErrors<HttpOperation> => ({
     new EffectHttpApiQueryConfigError(
       "EndpointPathCollision",
       `HTTP endpoint ${id} ${relation} utility path ${JSON.stringify(path)}`,
-      { ...identity, path }
+      { ...identity, path: [...path] }
     ),
   unknownEncoder: (id, operation) =>
     new EffectHttpApiQueryConfigError(
