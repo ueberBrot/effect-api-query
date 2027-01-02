@@ -99,9 +99,7 @@ const observeRunner = ({ policy, caller, fail }: Plan) =>
     );
 
     const work = run(
-      Effect.promise(async () => {
-        await complete.promise;
-      }).pipe(Effect.ensuring(release.cleanup)),
+      complete.await.pipe(Effect.ensuring(release.cleanup)),
       caller === "absent" ? undefined : { signal: controller.signal }
     );
 

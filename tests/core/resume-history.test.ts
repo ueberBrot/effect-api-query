@@ -1,4 +1,5 @@
 import { QueryClient, QueryObserver } from "@tanstack/query-core";
+import * as Effect from "effect/Effect";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
@@ -8,6 +9,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { createRpcQueryUtils } from "#effect-api-query";
 
 import { serveRpc } from "../fixtures/in-process-server";
+import { waitForQueryState } from "../fixtures/query-cache";
 
 const chat = RpcGroup.make(
   Rpc.make("chat.watch", {
@@ -66,16 +68,30 @@ describe("resumed stream history", () => {
     const ids = () =>
       queryClient.getQueryData(start.queryKey)?.map(({ id }) => id);
 
-    try {
-      const stop = new QueryObserver(queryClient, options).subscribe(() => {});
-      await expect.poll(ids).toStrictEqual([3, 4, 5, 6, 7, 8]);
-      stop();
+    const observeUntil = async (last: number) => {
+      const observer = new QueryObserver(queryClient, options);
+      const stop = observer.subscribe(() => {});
+      const initial = observer.getCurrentResult().data;
 
-      const remounted = new QueryObserver(queryClient, options);
-      const stopAgain = remounted.subscribe(() => {});
-      expect(remounted.getCurrentResult().data).toHaveLength(6);
-      await expect.poll(ids).toStrictEqual([5, 6, 7, 8, 9, 10]);
-      stopAgain();
+      try {
+        await Effect.runPromise(
+          waitForQueryState(queryClient, () => ids()?.at(-1) === last)
+        );
+
+        return { initial, history: ids() };
+      } finally {
+        stop();
+      }
+    };
+
+    try {
+      const first = await observeUntil(8);
+      expect(first.history).toStrictEqual([3, 4, 5, 6, 7, 8]);
+      const remounted = await observeUntil(10);
+      expect(remounted.initial?.map(({ id }) => id)).toStrictEqual(
+        first.history
+      );
+      expect(remounted.history).toStrictEqual([5, 6, 7, 8, 9, 10]);
 
       expect(cursors).toStrictEqual([0, 2, 4, 6, 8]);
       expect(queryClient.getQueryCache().getAll()).toHaveLength(1);

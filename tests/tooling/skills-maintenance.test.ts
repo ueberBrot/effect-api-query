@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import nodePath from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
@@ -8,6 +8,9 @@ import {
   attempt,
   fixtureGitEnvironment,
   makeGitSandbox,
+  fixturePath,
+  stubCommand,
+  write,
 } from "../fixtures/git-environment";
 
 const workflow = ".github/workflows/ci.yml";
@@ -27,7 +30,6 @@ const {
   git,
   intent,
   read,
-  write,
   copy,
   addSkill,
   commit,
@@ -37,14 +39,8 @@ const {
 } = makeGitSandbox("skills-maintenance", environment());
 
 const reviewArguments = async (cwd: string, env: NodeJS.ProcessEnv = {}) => {
-  const bin = nodePath.join(cwd, ".git/test-bin");
   const calls = nodePath.join(cwd, ".git/vp-calls");
-  mkdirSync(bin, { recursive: true });
-  writeFileSync(
-    nodePath.join(bin, "vp"),
-    '#!/bin/sh\nprintf "%s\\n" "$*" >> "$VP_CALLS"\n',
-    { mode: 0o755 }
-  );
+  stubCommand(cwd, "vp", 'printf "%s\\n" "$*" >> "$VP_CALLS"');
   rmSync(calls, { force: true });
 
   const { status, stderr } = await attempt(
@@ -53,7 +49,7 @@ const reviewArguments = async (cwd: string, env: NodeJS.ProcessEnv = {}) => {
     ["scripts/check-skills.sh"],
     environment({
       ...env,
-      PATH: `${bin}${nodePath.delimiter}${process.env["PATH"] ?? ""}`,
+      PATH: fixturePath(cwd),
       VP_CALLS: calls,
     })
   );
@@ -86,7 +82,6 @@ const prePush = [
 describe.concurrent("Intent maintenance validation", () => {
   beforeAll(async () => {
     await init();
-    await git(fixture, "config", "core.hooksPath", "/dev/null");
     write(
       fixture,
       "package.json",

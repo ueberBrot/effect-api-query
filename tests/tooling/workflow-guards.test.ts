@@ -8,17 +8,22 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import * as Predicate from "effect/Predicate";
-import { describe, expect, it } from "vite-plus/test";
+import { beforeAll, describe, expect, it } from "vite-plus/test";
 
 import manifest from "../../package.json" with { type: "json" };
-import { fixtureGitEnvironment } from "../fixtures/git-environment";
 import {
+  fixtureGitEnvironment,
+  fixturePath,
+  stubCommand,
+  write,
+} from "../fixtures/git-environment";
+import {
+  expression,
   readWorkflow,
   workflowSteps,
   workflowValue,
@@ -65,11 +70,6 @@ const git = (cwd: string, ...args: string[]) =>
     env: fixtureGitEnvironment(),
   }).trim();
 
-const write = (cwd: string, file: string, content = "fixture\n") => {
-  mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
-  writeFileSync(path.join(cwd, file), content);
-};
-
 const save = (cwd: string) => {
   git(cwd, "add", ".");
   git(cwd, "-c", "core.hooksPath=/dev/null", "commit", "-qm", "Fixture");
@@ -77,37 +77,9 @@ const save = (cwd: string) => {
   return git(cwd, "rev-parse", "HEAD");
 };
 
-const withRepository = (run: (cwd: string, base: string) => void) => {
-  const cwd = mkdtempSync(path.join(tmpdir(), "workflow-guards-"));
-
-  try {
-    git(cwd, "init", "-q", "--initial-branch=main");
-    git(cwd, "config", "user.name", "Fixture");
-    git(cwd, "config", "user.email", "fixture@example.invalid");
-    write(cwd, "README.md");
-    const base = save(cwd);
-    git(cwd, "update-ref", "refs/remotes/origin/main", base);
-    write(
-      cwd,
-      ".git/bin/gh",
-      '#!/bin/sh\nprintf "%s\\n" "$@" > "$GH_ARGS"\nprintf "%s\\n" "$GH_RESPONSE"\n'
-    );
-    write(
-      cwd,
-      ".git/bin/vp",
-      '#!/bin/sh\nprintf "%s\\n" "$*" >> "$WORKFLOW_LOG"\n'
-    );
-    chmodSync(path.join(cwd, ".git/bin/gh"), 0o755);
-    chmodSync(path.join(cwd, ".git/bin/vp"), 0o755);
-    run(cwd, base);
-  } finally {
-    rmSync(cwd, { recursive: true, force: true });
-  }
-};
-
 const fixtureCommandEnvironment = (cwd: string) => ({
   ...fixtureGitEnvironment(),
-  PATH: `${path.join(cwd, ".git/bin")}${path.delimiter}${process.env["PATH"] ?? ""}`,
+  PATH: fixturePath(cwd),
   WORKFLOW_LOG: path.join(cwd, ".git/checks"),
 });
 
@@ -149,19 +121,56 @@ const push = (
   );
 
 describe("repository workflow guards", () => {
+  let template: string;
+  let revision: string;
+
+  beforeAll(() => {
+    template = mkdtempSync(path.join(tmpdir(), "workflow-base-"));
+    git(template, "init", "-q", "--initial-branch=main");
+    write(template, "README.md");
+    revision = save(template);
+    git(template, "update-ref", "refs/remotes/origin/main", revision);
+    stubCommand(
+      template,
+      "gh",
+      'printf "%s\\n" "$@" > "$GH_ARGS"\nprintf "%s\\n" "$GH_RESPONSE"'
+    );
+    stubCommand(template, "vp", 'printf "%s\\n" "$*" >> "$WORKFLOW_LOG"');
+
+    return () => {
+      rmSync(template, { recursive: true, force: true });
+    };
+  });
+
+  const withRepository = (run: (cwd: string, base: string) => void) => {
+    const cwd = mkdtempSync(path.join(tmpdir(), "workflow-guards-"));
+
+    try {
+      cpSync(template, cwd, { recursive: true });
+      run(cwd, revision);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  };
+
   it("pins the Playwright image to the package version and a digest", () => {
     const workflow = readWorkflow("ci");
 
-    const image = workflowValue(workflow, [
-      "jobs",
-      "browser",
-      "container",
-      "image",
-    ]);
+    const job = ["jobs", "browser"];
+    const matrix = [...job, "strategy", "matrix"];
+    const include = [...matrix, "include"];
+    const image = workflowValue(workflow, [...include, "0", "image"]);
 
     const reference =
       /^mcr\.microsoft\.com\/playwright:v(?<version>[^\s-]+)-noble@sha256:[\da-f]{64}$/u;
 
+    expect(workflowValue(workflow, [...job, "container", "image"])).toBe(
+      expression("matrix.image || ''")
+    );
+    expect(workflowValue(workflow, matrix)).not.toHaveProperty("image");
+    expect(workflowValue(workflow, include)).toStrictEqual([
+      { browser: "webkit", image },
+    ]);
     expect(
       Predicate.isString(image)
         ? reference.exec(image)?.groups?.["version"]
@@ -169,48 +178,53 @@ describe("repository workflow guards", () => {
     ).toBe(manifest.devDependencies["@playwright/test"]);
   });
 
-  it.each([
-    { state: "the newest run", pages: [[7], [6]], newer: "" },
-    { state: "a run before two others", pages: [[9, 8], [7]], newer: "9 8" },
-    { state: "newer runs on two pages", pages: [[9], [8]], newer: "9 8" },
-  ])("lists the newer release runs of $state", ({ pages, newer }) => {
+  it("allows only the newest release run across all pages to publish", () => {
     const steps = workflowSteps(readWorkflow("release"), "version");
     const step = steps.find((candidate) => candidate.get("id") === "newer");
     const command = step?.get("run");
 
     withRepository((cwd) => {
-      write(
+      stubCommand(
         cwd,
-        ".git/bin/gh",
-        '#!/bin/sh\n[ "$2" = --paginate ] && printf "%s" "$GH_RESPONSE" | jq -r "$5"\n'
+        "gh",
+        '[ "$2" = --paginate ] && printf "%s" "$GH_RESPONSE" | jq -r "$5"'
       );
 
-      const result = spawnSync(
-        "bash",
-        ["-eo", "pipefail", "-c", Predicate.isString(command) ? command : ""],
-        {
-          cwd,
-          encoding: "utf-8",
-          env: {
-            ...fixtureCommandEnvironment(cwd),
-            GH_RESPONSE: pages
-              .map((page) =>
-                JSON.stringify({
-                  workflow_runs: page.map((run) => ({ run_number: run })),
-                })
-              )
-              .join("\n"),
-            GITHUB_OUTPUT: path.join(cwd, ".git/output"),
-            GITHUB_REPOSITORY: destination,
-            GITHUB_RUN_NUMBER: "7",
-          },
-        }
-      );
+      const newer = (pages: number[][]) => {
+        const output = path.join(cwd, ".git/output");
+        rmSync(output, { force: true });
 
-      expect(result.stderr).toBe("");
-      expect(readFileSync(path.join(cwd, ".git/output"), "utf-8")).toBe(
-        `newer=${newer}\n`
-      );
+        const result = spawnSync(
+          "bash",
+          ["-eo", "pipefail", "-c", Predicate.isString(command) ? command : ""],
+          {
+            cwd,
+            encoding: "utf-8",
+            env: {
+              ...fixtureCommandEnvironment(cwd),
+              GH_RESPONSE: pages
+                .map((page) =>
+                  JSON.stringify({
+                    workflow_runs: page.map((run) => ({ run_number: run })),
+                  })
+                )
+                .join("\n"),
+              GITHUB_OUTPUT: output,
+              GITHUB_REPOSITORY: destination,
+              GITHUB_RUN_NUMBER: "7",
+            },
+          }
+        );
+
+        expect(result.stderr).toBe("");
+        expect(result.status).toBe(0);
+
+        return readFileSync(output, "utf-8");
+      };
+
+      expect(newer([[7], [6]])).toBe("newer=\n");
+      expect(newer([[9, 8], [7]])).toBe("newer=9 8\n");
+      expect(newer([[9], [8]])).toBe("newer=9 8\n");
     });
     expect(
       steps
@@ -280,11 +294,10 @@ describe("repository workflow guards", () => {
     ({ content }) => {
       withRepository((cwd) => {
         write(cwd, "app.ts", content);
-        write(
+        stubCommand(
           cwd,
-          ".git/bin/vp",
-          `#!/bin/sh
-case "$(cat app.ts) $*" in
+          "vp",
+          `case "$(cat app.ts) $*" in
   "broken "* | "unformatted run check") exit 1 ;;
 esac
 printf broken > app.ts
@@ -299,10 +312,10 @@ printf broken > app.ts
   it("checks again when a file changed before the check read it", () => {
     withRepository((cwd) => {
       write(cwd, "app.ts", "broken");
-      write(
+      stubCommand(
         cwd,
-        ".git/bin/vp",
-        "#!/bin/sh\n[ -e .git/seen ] && exit 1\ntouch .git/seen\nprintf clean > app.ts\n"
+        "vp",
+        "[ -e .git/seen ] && exit 1\ntouch .git/seen\nprintf clean > app.ts\n"
       );
 
       expect(runStopHook(cwd)).toBe(0);
@@ -311,24 +324,18 @@ printf broken > app.ts
     });
   });
 
-  it("checks although another hook holds a lock on its index", () => {
+  it.each([
+    { obstacle: "a locked index", file: ".git/check-changes-index.lock" },
+    { obstacle: "an unreadable file", file: "unreadable.txt" },
+  ])("runs the hook again after an edit with $obstacle", ({ file }) => {
     withRepository((cwd) => {
       write(cwd, "app.ts", "clean");
-      write(cwd, ".git/bin/vp", '#!/bin/sh\n[ "$(cat app.ts)" = clean ]\n');
-      write(cwd, ".git/check-changes-index.lock");
+      stubCommand(cwd, "vp", '[ "$(cat app.ts)" = clean ]');
+      write(cwd, file);
 
-      expect(runStopHook(cwd)).toBe(0);
-      write(cwd, "app.ts", "broken");
-      expect(runStopHook(cwd)).toBe(2);
-    });
-  });
-
-  it("checks every turn when Git cannot read a file", () => {
-    withRepository((cwd) => {
-      write(cwd, "app.ts", "clean");
-      write(cwd, "unreadable.txt");
-      chmodSync(path.join(cwd, "unreadable.txt"), 0o000);
-      write(cwd, ".git/bin/vp", '#!/bin/sh\n[ "$(cat app.ts)" = clean ]\n');
+      if (file === "unreadable.txt") {
+        chmodSync(path.join(cwd, file), 0o000);
+      }
 
       expect(runStopHook(cwd)).toBe(0);
       write(cwd, "app.ts", "broken");

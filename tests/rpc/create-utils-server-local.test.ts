@@ -1,3 +1,4 @@
+import { describe, expect, it } from "@effect/vitest";
 import { CancelledError, QueryClient } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -10,23 +11,30 @@ import * as RpcClient from "effect/rpc/RpcClient";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-import { describe, expect, it } from "vite-plus/test";
 
 import { createRpcQueryUtils, isEffectRpcQueryError } from "#effect-api-query";
 
 import { makeServerLocalRpcClient } from "../../examples/server/src/server-local-rpc.ts";
 import { captureFailure } from "../fixtures/async.ts";
+import { makeQueryClient } from "../fixtures/query-cache.ts";
 import { Authorization } from "../fixtures/server-local-authorization";
 
 const RequestOwner = Context.Service<{ readonly name: string }>(
   "effect-api-query/tests/ServerLocalRequestOwner"
 );
 
-describe("server-local ready-client construction", () => {
-  it("executes a production decoded-message client", async () => {
-    const scope = Scope.makeUnsafe();
+const localClient = Effect.fnUntraced(function* localClient<
+  Rpcs extends Rpc.Any,
+>(group: RpcGroup.RpcGroup<Rpcs>) {
+  const client = yield* makeServerLocalRpcClient(group);
+  const queryClient = yield* makeQueryClient();
 
-    try {
+  return { queryClient, connection: { client, keyPrefix: ["local"] as const } };
+});
+
+describe("server-local ready-client construction", () => {
+  it.live("executes a production decoded-message client", () =>
+    Effect.gen(function* readProfile() {
       class Profile extends Schema.Class<
         Profile,
         { readonly brand: unique symbol }
@@ -53,29 +61,22 @@ describe("server-local ready-client construction", () => {
         "profiles.read": ({ name }) => Effect.succeed(new Profile({ name })),
       });
 
-      const client = await Effect.runPromise(
-        makeServerLocalRpcClient(group).pipe(
-          Effect.provide(handlers),
-          Scope.provide(scope)
-        )
+      const { queryClient, connection } = yield* localClient(group).pipe(
+        Effect.provide(handlers)
       );
 
-      const queryClient = new QueryClient();
+      const utils = createRpcQueryUtils(group, connection);
 
-      const utils = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["local"],
-      });
-
-      const profile = await queryClient.query(
-        utils.profiles.read.queryOptions({ input: {} })
+      const profile = yield* Effect.promise(
+        async () =>
+          await queryClient.query(
+            utils.profiles.read.queryOptions({ input: {} })
+          )
       );
 
       expect(profile.greeting()).toBe("Hello, Ada");
-    } finally {
-      await Effect.runPromise(Scope.close(scope, Exit.void));
-    }
-  });
+    })
+  );
 
   it("isolates server-owned services and authenticated headers between concurrent local request scopes", async () => {
     const Read = Rpc.make("owner.read", { success: Schema.String }).middleware(
@@ -106,67 +107,64 @@ describe("server-local ready-client construction", () => {
     const firstScope = Scope.makeUnsafe();
     const secondScope = Scope.makeUnsafe();
 
+    const openRequest = async (
+      scope: Scope.Scope,
+      name: string,
+      caller: string
+    ) => {
+      const client = await Effect.runPromise(
+        makeServerLocalRpcClient(group).pipe(
+          Effect.provide(Layer.mergeAll(handlers, authorization)),
+          Effect.provideService(RequestOwner, { name }),
+          Scope.provide(scope)
+        )
+      );
+
+      const utils = createRpcQueryUtils(group, {
+        client,
+        keyPrefix: ["local", name],
+        runtime: async (effect, options) =>
+          await Effect.runPromiseExit(
+            RpcClient.withHeaders(effect, { "x-owner": name }).pipe(
+              Effect.provideService(RequestOwner, { name: caller })
+            ),
+            options
+          ),
+      });
+
+      return { client, queryClient: new QueryClient(), utils };
+    };
+
     try {
-      const first = await Effect.runPromise(
-        makeServerLocalRpcClient(group).pipe(
-          Effect.provide(Layer.mergeAll(handlers, authorization)),
-          Effect.provideService(RequestOwner, { name: "first-owner" }),
-          Scope.provide(firstScope)
-        )
+      const first = await openRequest(
+        firstScope,
+        "first-owner",
+        "second-owner"
       );
 
-      const second = await Effect.runPromise(
-        makeServerLocalRpcClient(group).pipe(
-          Effect.provide(Layer.mergeAll(handlers, authorization)),
-          Effect.provideService(RequestOwner, { name: "second-owner" }),
-          Scope.provide(secondScope)
-        )
+      const second = await openRequest(
+        secondScope,
+        "second-owner",
+        "first-owner"
       );
-
-      const firstQueryClient = new QueryClient();
-      const secondQueryClient = new QueryClient();
-
-      const firstUtils = createRpcQueryUtils(group, {
-        client: first,
-        keyPrefix: ["local", "first-owner"],
-        runtime: async (effect, options) =>
-          await Effect.runPromiseExit(
-            RpcClient.withHeaders(effect, { "x-owner": "first-owner" }).pipe(
-              Effect.provideService(RequestOwner, { name: "second-owner" })
-            ),
-            options
-          ),
-      });
-
-      const secondUtils = createRpcQueryUtils(group, {
-        client: second,
-        keyPrefix: ["local", "second-owner"],
-        runtime: async (effect, options) =>
-          await Effect.runPromiseExit(
-            RpcClient.withHeaders(effect, { "x-owner": "second-owner" }).pipe(
-              Effect.provideService(RequestOwner, { name: "first-owner" })
-            ),
-            options
-          ),
-      });
 
       await expect(
         Promise.all([
-          firstQueryClient.query(firstUtils.owner.read.queryOptions()),
-          secondQueryClient.query(secondUtils.owner.read.queryOptions()),
+          first.queryClient.query(first.utils.owner.read.queryOptions()),
+          second.queryClient.query(second.utils.owner.read.queryOptions()),
         ])
       ).resolves.toStrictEqual(["first-owner", "second-owner"]);
       expect(
-        secondQueryClient.getQueryData(
-          firstUtils.owner.read.queryOptions().queryKey
+        second.queryClient.getQueryData(
+          first.utils.owner.read.queryOptions().queryKey
         )
       ).toBeUndefined();
       await expect(
         Promise.all([
-          Effect.runPromise(Effect.flip(first["owner.read"](undefined))),
+          Effect.runPromise(Effect.flip(first.client["owner.read"](undefined))),
           Effect.runPromise(
             Effect.flip(
-              first["owner.read"](undefined, {
+              first.client["owner.read"](undefined, {
                 headers: { "x-owner": "second-owner" },
               })
             )
@@ -177,7 +175,7 @@ describe("server-local ready-client construction", () => {
       await Effect.runPromise(Scope.close(firstScope, Exit.void));
 
       const disposed = await Effect.runPromiseExit(
-        first["owner.read"](undefined, {
+        first.client["owner.read"](undefined, {
           headers: { "x-owner": "first-owner" },
         })
       );
@@ -187,7 +185,7 @@ describe("server-local ready-client construction", () => {
       ).toBe(true);
       await expect(
         Effect.runPromise(
-          second["owner.read"](undefined, {
+          second.client["owner.read"](undefined, {
             headers: { "x-owner": "second-owner" },
           })
         )
@@ -200,103 +198,90 @@ describe("server-local ready-client construction", () => {
     }
   });
 
-  it("keeps a declared failure, a defect and an interruption in the local query Cause", async () => {
-    const Fail = Rpc.make("diagnostics.fail", {
-      success: Schema.String,
-      error: Schema.Literal("declared-failure"),
-    });
+  it.live(
+    "keeps a declared failure, a defect and an interruption in the local query Cause",
+    () =>
+      Effect.gen(function* observeCause() {
+        const Fail = Rpc.make("diagnostics.fail", {
+          success: Schema.String,
+          error: Schema.Literal("declared-failure"),
+        });
 
-    const group = RpcGroup.make(Fail);
+        const group = RpcGroup.make(Fail);
 
-    const cause = Cause.combine(
-      Cause.fail("declared-failure" as const),
-      Cause.combine(Cause.die("fatal defect"), Cause.interrupt(123))
-    );
+        const cause = Cause.combine(
+          Cause.fail("declared-failure" as const),
+          Cause.combine(Cause.die("fatal defect"), Cause.interrupt(123))
+        );
 
-    const scope = Scope.makeUnsafe();
-
-    try {
-      const client = await Effect.runPromise(
-        makeServerLocalRpcClient(group).pipe(
+        const { queryClient, connection } = yield* localClient(group).pipe(
           Effect.provide(
             group.toLayer({
               "diagnostics.fail": () => Effect.failCause(cause),
             })
-          ),
-          Scope.provide(scope)
-        )
-      );
+          )
+        );
 
-      const utils = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["local"],
-      });
+        const utils = createRpcQueryUtils(group, connection);
 
-      const error = await captureFailure(
-        new QueryClient().query(utils.diagnostics.fail.queryOptions())
-      );
+        const error = yield* Effect.promise(
+          async () =>
+            await captureFailure(
+              queryClient.query(utils.diagnostics.fail.queryOptions())
+            )
+        );
 
-      if (!isEffectRpcQueryError(error)) {
-        throw new Error("Expected a query execution error");
-      }
+        if (!isEffectRpcQueryError(error)) {
+          throw new Error("Expected a query execution error");
+        }
 
-      expect(error.cause.reasons.map((reason) => reason._tag)).toStrictEqual([
-        "Fail",
-        "Die",
-        "Interrupt",
-      ]);
-      expect(Cause.interruptors(error.cause)).toStrictEqual(new Set([123]));
-    } finally {
-      await Effect.runPromise(Scope.close(scope, Exit.void));
-    }
-  });
+        expect(error.cause.reasons.map((reason) => reason._tag)).toStrictEqual([
+          "Fail",
+          "Die",
+          "Interrupt",
+        ]);
+        expect(Cause.interruptors(error.cause)).toStrictEqual(new Set([123]));
+      })
+  );
 
-  it("delivers query cancellation to a local handler and releases its request-owned resource", async () => {
-    const started = Deferred.makeUnsafe<boolean>();
-    const released = Deferred.makeUnsafe<boolean>();
-    const Wait = Rpc.make("diagnostics.wait", { success: Schema.String });
-    const group = RpcGroup.make(Wait);
-    const scope = Scope.makeUnsafe();
+  it.live(
+    "delivers query cancellation to a local handler and releases its request-owned resource",
+    () =>
+      Effect.gen(function* cancelLocalRead() {
+        const started = yield* Deferred.make<boolean>();
+        const released = yield* Deferred.make<boolean>();
 
-    try {
-      const client = await Effect.runPromise(
-        makeServerLocalRpcClient(group).pipe(
+        const group = RpcGroup.make(
+          Rpc.make("diagnostics.wait", { success: Schema.String })
+        );
+
+        const { queryClient, connection } = yield* localClient(group).pipe(
           Effect.provide(
             group.toLayer({
-              "diagnostics.wait": Effect.fnUntraced(
-                function* waitForLocalCancellation() {
-                  yield* Effect.acquireRelease(
-                    Deferred.succeed(started, true),
-                    () => Deferred.succeed(released, true)
-                  );
-
-                  return yield* Effect.never;
-                }
-              ),
+              "diagnostics.wait": () =>
+                Effect.acquireRelease(Deferred.succeed(started, true), () =>
+                  Deferred.succeed(released, true)
+                ).pipe(Effect.andThen(Effect.never)),
             })
-          ),
-          Scope.provide(scope)
-        )
-      );
+          )
+        );
 
-      const queryClient = new QueryClient();
+        const utils = createRpcQueryUtils(group, connection);
+        const options = utils.diagnostics.wait.queryOptions();
+        const failure = captureFailure(queryClient.query(options));
+        yield* Deferred.await(started);
 
-      const utils = createRpcQueryUtils(group, {
-        client,
-        keyPrefix: ["local"],
-      });
+        const error = yield* Effect.promise(async () => {
+          await queryClient.cancelQueries({
+            queryKey: options.queryKey,
+            exact: true,
+          });
 
-      const options = utils.diagnostics.wait.queryOptions();
-      const failure = captureFailure(queryClient.query(options));
-      await Effect.runPromise(Deferred.await(started));
-      await queryClient.cancelQueries({
-        queryKey: options.queryKey,
-        exact: true,
-      });
-      await expect(failure).resolves.toBeInstanceOf(CancelledError);
-      await Effect.runPromise(Deferred.await(released));
-    } finally {
-      await Effect.runPromise(Scope.close(scope, Exit.void));
-    }
-  });
+          return await failure;
+        });
+
+        expect(error).toBeInstanceOf(CancelledError);
+        yield* Deferred.await(released);
+      })
+  );
 });

@@ -15,12 +15,14 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { createTrace } from "vitest-spock";
+import type { Trace } from "vitest-spock";
 
 import { configureUtils, createRpcQueryUtils } from "#effect-api-query";
 import { publishStream } from "#effect-api-query/core/stream-publication";
 
 import { captureFailure, dieDefect, gate } from "../fixtures/async";
 import { serveRpc } from "../fixtures/in-process-server";
+import type { InProcessServer } from "../fixtures/in-process-server";
 import { makeSlowCleanupUtils } from "../fixtures/slow-cleanup";
 import { checkTrace } from "../fixtures/spec-trace";
 import { withFakeTimers } from "../fixtures/timers";
@@ -31,6 +33,19 @@ const accountsRpc = RpcGroup.make(
   Rpc.make("accounts.read", { success: Schema.Int }),
   Rpc.make("accounts.rename", { success: Schema.Int })
 );
+
+const tracedAccounts = (server: InProcessServer, trace: Trace) =>
+  createRpcQueryUtils(accountsRpc, {
+    layer: Layer.merge(
+      server.rpc,
+      Layer.effectDiscard(
+        Effect.acquireRelease(
+          Effect.sync(() => trace.step("build", { runtime: "Open" })),
+          () => Effect.sync(() => trace.step("close", { runtime: "Closed" }))
+        )
+      )
+    ),
+  });
 
 const terminate = (step: "end" | "fail" | "interrupt") => {
   if (step === "end") {
@@ -140,11 +155,7 @@ describe("specs in spec/", () => {
             Effect.sync(reading.open).pipe(Effect.andThen(Effect.never)),
           "accounts.rename": () =>
             Effect.sync(renaming.open).pipe(
-              Effect.andThen(
-                Effect.promise(async () => {
-                  await release.promise;
-                })
-              ),
+              Effect.andThen(release.await),
               Effect.map(() => {
                 trace.step("finish_drained", ["mutation"], {
                   "drained[mutation]": "Finished",
@@ -161,18 +172,7 @@ describe("specs in spec/", () => {
         })
       );
 
-      const rpc = createRpcQueryUtils(accountsRpc, {
-        layer: Layer.merge(
-          server.rpc,
-          Layer.effectDiscard(
-            Effect.acquireRelease(
-              Effect.sync(() => trace.step("build", { runtime: "Open" })),
-              () =>
-                Effect.sync(() => trace.step("close", { runtime: "Closed" }))
-            )
-          )
-        ),
-      });
+      const rpc = tracedAccounts(server, trace);
 
       trace.step("start_interrupted", ["query"]);
 
@@ -241,18 +241,7 @@ describe("specs in spec/", () => {
         })
       );
 
-      const rpc = createRpcQueryUtils(accountsRpc, {
-        layer: Layer.merge(
-          server.rpc,
-          Layer.effectDiscard(
-            Effect.acquireRelease(
-              Effect.sync(() => trace.step("build", { runtime: "Open" })),
-              () =>
-                Effect.sync(() => trace.step("close", { runtime: "Closed" }))
-            )
-          )
-        ),
-      });
+      const rpc = tracedAccounts(server, trace);
 
       const accounts = configureUtils(rpc.accounts, {
         mutation: {

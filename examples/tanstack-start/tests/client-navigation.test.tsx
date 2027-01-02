@@ -60,9 +60,7 @@ describe("TanStack Start client navigation", () => {
       router.history.push("/missing");
       await router.load();
     });
-    await expect(
-      screen.findByRole("heading", { name: "Page not found" })
-    ).resolves.toBeDefined();
+    await screen.findByRole("heading", { name: "Page not found" });
   });
 
   it("reloads the home loader while both stream views remain mounted", async () => {

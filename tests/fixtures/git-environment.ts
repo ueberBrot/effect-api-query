@@ -23,12 +23,29 @@ const repositoryVariables = new Set(
     .split(/\s+/u)
 );
 
-export const fixtureGitEnvironment = () =>
-  Object.fromEntries(
+export const fixtureGitEnvironment = (): NodeJS.ProcessEnv => ({
+  ...Object.fromEntries(
     Object.entries(process.env).filter(
       ([name]) => !repositoryVariables.has(name)
     )
-  );
+  ),
+  GIT_AUTHOR_NAME: "Fixture",
+  GIT_AUTHOR_EMAIL: "fixture@example.invalid",
+  GIT_COMMITTER_NAME: "Fixture",
+  GIT_COMMITTER_EMAIL: "fixture@example.invalid",
+});
+
+const bin = (cwd: string) => nodePath.join(cwd, ".git/bin");
+
+export const fixturePath = (cwd: string) =>
+  `${bin(cwd)}${nodePath.delimiter}${process.env["PATH"] ?? ""}`;
+
+export const stubCommand = (cwd: string, name: string, script: string) => {
+  mkdirSync(bin(cwd), { recursive: true });
+  writeFileSync(nodePath.join(bin(cwd), name), `#!/bin/sh\n${script}\n`, {
+    mode: 0o755,
+  });
+};
 
 const repository = nodePath.resolve(import.meta.dirname, "../..");
 const nodeModules = nodePath.join(repository, "node_modules");
@@ -69,7 +86,7 @@ const linkNodeModules = (sourceDir: string, targetDir: string) => {
   }
 };
 
-const write = (cwd: string, file: string, content: string) => {
+export const write = (cwd: string, file: string, content = "fixture\n") => {
   const path = nodePath.join(cwd, file);
   mkdirSync(nodePath.dirname(path), { recursive: true });
   writeFileSync(path, content);
@@ -84,8 +101,18 @@ export const makeGitSandbox = (
 ) => {
   const fixture = mkdtempSync(nodePath.join(tmpdir(), `${name}-`));
 
-  const run = async (cwd: string, command: string, args: string[]) => {
-    const { status, stdout, stderr } = await attempt(cwd, command, args, env);
+  const run = async (
+    cwd: string,
+    command: string,
+    args: string[],
+    environment = env
+  ) => {
+    const { status, stdout, stderr } = await attempt(
+      cwd,
+      command,
+      args,
+      environment
+    );
 
     if (status !== 0) {
       throw new Error(
@@ -99,22 +126,15 @@ export const makeGitSandbox = (
   const git = async (cwd: string, ...args: string[]) =>
     await run(cwd, "git", args);
 
-  const configureIdentity = async (cwd: string) => {
-    await git(cwd, "config", "user.name", "Fixture");
-    await git(cwd, "config", "user.email", "fixture@example.invalid");
-  };
-
   const intent = async (cwd: string, ...args: string[]) =>
     await run(cwd, "vp", ["exec", "intent", "maintainer", ...args]);
 
   return {
-    repository,
     fixture,
     run,
     git,
     intent,
     read,
-    write,
     copy: (files: readonly string[]) => {
       for (const file of files) {
         cpSync(nodePath.join(repository, file), nodePath.join(fixture, file));
@@ -172,7 +192,7 @@ export const makeGitSandbox = (
     },
     init: async () => {
       await git(fixture, "init", "--initial-branch=main");
-      await configureIdentity(fixture);
+      await git(fixture, "config", "core.hooksPath", "/dev/null");
       linkNodeModules(nodeModules, nodePath.join(fixture, "node_modules"));
       write(fixture, ".gitignore", "node_modules/\n.vite/\n");
     },
@@ -181,7 +201,6 @@ export const makeGitSandbox = (
 
       try {
         await git(cwd, "clone", "--shared", fixture, ".");
-        await configureIdentity(cwd);
         linkNodeModules(nodeModules, nodePath.join(cwd, "node_modules"));
         await test(cwd);
       } finally {

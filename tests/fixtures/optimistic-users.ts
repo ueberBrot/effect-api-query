@@ -41,22 +41,32 @@ interface ListRequest {
   readonly succeed: (users: readonly User[]) => Promise<void>;
 }
 
+export interface CommandHandlers {
+  readonly start?: (input: CommandPayload) => Effect.Effect<CommandStatus>;
+  readonly reserve?: () => Effect.Effect<void>;
+  readonly status: (input: {
+    readonly operationId: string;
+  }) => Effect.Effect<CommandStatus | null, "operation-not-found">;
+}
+
+export const completedCommand = (operationId: string, steps: number) =>
+  new CommandStatus({
+    operationId,
+    state: "completed",
+    completedSteps: steps,
+    totalSteps: steps,
+  });
+
 export const makeControlledUserWrites = Effect.fnUntraced(
   function* makeControlledUserWrites(
     cacheConfig?: QueryClientConfig,
-    commandHandlers?: {
-      readonly start?: (input: CommandPayload) => Effect.Effect<CommandStatus>;
-      readonly reserve?: () => Effect.Effect<void>;
-      readonly status: (input: {
-        readonly operationId: string;
-      }) => Effect.Effect<CommandStatus | null, "operation-not-found">;
-    }
+    commandHandlers?: CommandHandlers
   ) {
     const lifecycle = yield* Effect.promise(
       async () =>
         await acquireQueryOwner(
           async () => await Promise.resolve(null),
-          cacheConfig
+          cacheConfig ?? { defaultOptions: { queries: { retry: false } } }
         )
     );
 
@@ -185,14 +195,7 @@ export const makeControlledUserWrites = Effect.fnUntraced(
           "commands.start":
             commandHandlers?.start ??
             (({ operationId, steps }) =>
-              Effect.succeed(
-                new CommandStatus({
-                  operationId,
-                  totalSteps: steps,
-                  completedSteps: steps,
-                  state: "completed",
-                })
-              )),
+              Effect.succeed(completedCommand(operationId, steps))),
           "commands.status":
             commandHandlers?.status ?? (() => Effect.succeed(null)),
           "commands.reserve": commandHandlers?.reserve ?? (() => Effect.void),

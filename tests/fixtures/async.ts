@@ -2,6 +2,7 @@ import { once } from "node:events";
 import { setImmediate } from "node:timers/promises";
 
 import * as Effect from "effect/Effect";
+import * as Latch from "effect/Latch";
 
 import { getExecutionCause } from "#effect-api-query";
 
@@ -90,14 +91,29 @@ export const nextTurn = Effect.promise(async () => {
 });
 
 export const gate = () => {
-  let open!: () => void;
+  const latch = Latch.makeUnsafe();
+  let pending: Promise<void> | undefined;
+  let notify: (() => void) | undefined;
 
-  // oxlint-disable-next-line promise/avoid-new
-  const promise = new Promise<void>((resolve) => {
-    open = resolve;
-  });
+  return {
+    await: latch.await,
+    get promise() {
+      // oxlint-disable-next-line promise/avoid-new
+      pending ??= new Promise<void>((resolve) => {
+        if (latch.isOpen()) {
+          resolve();
+        } else {
+          notify = resolve;
+        }
+      });
 
-  return { promise, open };
+      return pending;
+    },
+    open: () => {
+      notify?.();
+      latch.openUnsafe();
+    },
+  };
 };
 
 export const pauseInterceptor = () => {

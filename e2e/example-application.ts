@@ -121,6 +121,14 @@ export const isHttpRequest = (
   request.method() === method &&
   new URL(request.url()).pathname === `/api${pathname}`;
 
+export const runHttpStreams = async (page: Page) => {
+  await page.getByRole("button", { name: "Start streams" }).click();
+  await expect(
+    page.getByText("Latest update: 8", { exact: true })
+  ).toBeVisible();
+  await expect(page.getByText("Streams idle", { exact: true })).toBeVisible();
+};
+
 export const enableDemoWrites = async (page: Page, writeToken: string) => {
   await page.getByText("Demo write access", { exact: true }).click();
   await page.getByLabel("Write token").fill(writeToken);

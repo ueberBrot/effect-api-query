@@ -1,12 +1,12 @@
 import { setImmediate } from "node:timers/promises";
 
+import { describe, expect, it } from "@effect/vitest";
 import { noop, QueryObserver } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Stream from "effect/Stream";
-import { describe, expect, it } from "vite-plus/test";
 
 import {
   acquireQueryOwner,
@@ -17,8 +17,13 @@ import {
 
 import { directory } from "../../examples/shared/query-effects";
 import { acquireDirectoryEvents } from "../../examples/shared/query-events";
+import type {
+  DirectoryConnection,
+  DirectoryEvent,
+} from "../../examples/shared/query-events";
 import { gate } from "../fixtures/async";
 import { makeObjectRpcTestClient } from "../fixtures/effect-rpc";
+import { waitForQueryState } from "../fixtures/query-cache";
 import { acquireEmptyOwner } from "../fixtures/query-owner";
 
 describe("owner event consumption", () => {
@@ -51,9 +56,7 @@ describe("owner event consumption", () => {
         onEvent: () =>
           Effect.gen(function* onEvent() {
             entered.open();
-            yield* Effect.promise(async () => {
-              await resume.promise;
-            });
+            yield* resume.await;
 
             return yield* Effect.fail("handler failed");
           }),
@@ -242,180 +245,145 @@ describe("owner event consumption", () => {
     );
   });
 
-  it.each(["event", "snapshot"] as const)(
-    "keeps the %s when an older read of the same user is still in flight",
-    async (origin) => {
-      const reading = gate();
-      const respond = gate();
+  const pendingDirectoryRead = Effect.fnUntraced(function* pendingDirectoryRead(
+    event: DirectoryEvent | undefined,
+    refresh: DirectoryConnection["refresh"]
+  ) {
+    const reading = gate();
+    const respond = gate();
+    let reads = 0;
 
-      await Effect.runPromise(
-        Effect.scoped(
-          Effect.gen(function* overlappingRead() {
-            const client = yield* makeObjectRpcTestClient(directory, {
-              "users.read": ({ id }) =>
-                Effect.promise(async () => {
-                  reading.open();
-                  await respond.promise;
+    const client = yield* makeObjectRpcTestClient(directory, {
+      "users.read": ({ id }) =>
+        Effect.suspend(() => {
+          reads += 1;
 
-                  return { id, name: "old" };
-                }),
-            });
+          if (reads > 1) {
+            return Effect.succeed({ id, name: "new" });
+          }
 
-            yield* Effect.promise(async () => {
-              const { owner, completion } = await acquireDirectoryEvents(
-                async () =>
-                  await Promise.resolve({
-                    client,
-                    connect: (cursor) =>
-                      Stream.fromEffect(
-                        Effect.promise(async () => {
-                          await reading.promise;
-                        })
-                      ).pipe(
-                        Stream.flatMap(() => {
-                          if (origin === "event") {
-                            return Stream.succeed({
-                              position: "1",
-                              id: 1,
-                              name: "renamed",
-                            });
-                          }
+          reading.open();
 
-                          return cursor === "0"
-                            ? Stream.fail("expired" as const)
-                            : Stream.empty;
-                        })
-                      ),
-                    refresh: Effect.succeed({
-                      cursor: "1",
-                      users: [{ id: 1, name: "renamed" }],
-                    }),
-                    close: async () => {
-                      await Promise.resolve();
-                    },
-                  })
+          return Effect.as(respond.await, { id, name: "old" });
+        }),
+    });
+
+    const connect: DirectoryConnection["connect"] = (cursor) =>
+      Stream.fromEffect(reading.await).pipe(
+        Stream.flatMap(() => {
+          if (event !== undefined) {
+            return Stream.succeed(event);
+          }
+
+          return cursor === "0"
+            ? Stream.fail("expired" as const)
+            : Stream.empty;
+        })
+      );
+
+    const { owner, completion } = yield* Effect.acquireRelease(
+      Effect.promise(
+        async () =>
+          await acquireDirectoryEvents(
+            async () =>
+              await Promise.resolve({
+                client,
+                connect,
+                refresh,
+                close: async () => {
+                  await Promise.resolve();
+                },
+              })
+          )
+      ),
+      ({ owner: current }) =>
+        Effect.promise(async () => {
+          respond.open();
+          await current.dispose();
+        })
+    );
+
+    const options = owner.resources.rpc.users.read.queryOptions({
+      input: { id: 1 },
+      staleTime: 60_000,
+    });
+
+    const finish = Effect.promise(async () => {
+      await completion;
+      respond.open();
+    });
+
+    return { queryClient: owner.queryClient, options, finish };
+  });
+
+  for (const origin of ["event", "snapshot"]) {
+    it.live(
+      `keeps the ${origin} when an older read of the same user is still in flight`,
+      () =>
+        Effect.gen(function* overlappingRead() {
+          const user = { id: 1, name: "renamed" };
+
+          const { queryClient, options, finish } = yield* pendingDirectoryRead(
+            origin === "event" ? { position: "1", ...user } : undefined,
+            Effect.succeed({ cursor: "1", users: [{ ...user }] })
+          );
+
+          const read = queryClient.query(options);
+          yield* finish;
+          yield* Effect.promise(async () => await read);
+          expect(queryClient.getQueryState(options.queryKey)).toMatchObject({
+            data: user,
+            isInvalidated: true,
+          });
+        })
+    );
+  }
+
+  for (const origin of ["a gap", "an expired replay"]) {
+    for (const mounted of [true, false]) {
+      it.live(
+        `drops a read that started before ${origin} (mounted: ${String(mounted)})`,
+        () =>
+          Effect.gen(function* gapDuringRead() {
+            const { queryClient, options, finish } =
+              yield* pendingDirectoryRead(
+                origin === "a gap"
+                  ? { position: "2", id: 2, name: "Grace" }
+                  : undefined,
+                Effect.succeed({ cursor: "2", users: [] })
               );
 
-              const options = owner.resources.rpc.users.read.queryOptions({
-                input: { id: 1 },
-                staleTime: 60_000,
+            const state = () => queryClient.getQueryState(options.queryKey);
+
+            if (mounted) {
+              const unsubscribe = new QueryObserver(
+                queryClient,
+                options
+              ).subscribe(noop);
+
+              yield* Effect.addFinalizer(() => Effect.sync(unsubscribe));
+              yield* finish;
+              yield* waitForQueryState(
+                queryClient,
+                () => state()?.fetchStatus === "idle"
+              );
+              expect(state()).toMatchObject({
+                data: { id: 1, name: "new" },
+                fetchStatus: "idle",
               });
-
-              const read = owner.queryClient.query(options);
-              await completion;
-              respond.open();
-              await read;
-
-              expect(
-                owner.queryClient.getQueryState(options.queryKey)
-              ).toMatchObject({
-                data: { id: 1, name: "renamed" },
+            } else {
+              const read = queryClient.query(options).catch(noop);
+              yield* finish;
+              yield* Effect.promise(async () => await read);
+              expect(state()).toMatchObject({
+                data: undefined,
                 isInvalidated: true,
               });
-              await owner.dispose();
-            });
+            }
           })
-        )
       );
     }
-  );
-
-  it.each([
-    { origin: "a gap", mounted: true },
-    { origin: "a gap", mounted: false },
-    { origin: "an expired replay", mounted: true },
-    { origin: "an expired replay", mounted: false },
-  ])(
-    "drops a read that started before $origin (mounted: $mounted)",
-    async ({ origin, mounted }) => {
-      const reading = gate();
-      const respond = gate();
-      let reads = 0;
-
-      await Effect.runPromise(
-        Effect.scoped(
-          Effect.gen(function* gapDuringRead() {
-            const client = yield* makeObjectRpcTestClient(directory, {
-              "users.read": ({ id }) =>
-                Effect.promise(async () => {
-                  reads += 1;
-
-                  if (reads > 1) {
-                    return { id, name: "new" };
-                  }
-
-                  reading.open();
-                  await respond.promise;
-
-                  return { id, name: "old" };
-                }),
-            });
-
-            yield* Effect.promise(async () => {
-              const { owner, completion } = await acquireDirectoryEvents(
-                async () =>
-                  await Promise.resolve({
-                    client,
-                    connect: (cursor) =>
-                      Stream.fromEffect(
-                        Effect.promise(async () => {
-                          await reading.promise;
-                        })
-                      ).pipe(
-                        Stream.flatMap(() => {
-                          if (origin === "a gap") {
-                            return Stream.succeed({
-                              position: "2",
-                              id: 2,
-                              name: "Grace",
-                            });
-                          }
-
-                          return cursor === "0"
-                            ? Stream.fail("expired" as const)
-                            : Stream.empty;
-                        })
-                      ),
-                    refresh: Effect.succeed({ cursor: "2", users: [] }),
-                    close: async () => {
-                      await Promise.resolve();
-                    },
-                  })
-              );
-
-              const { queryClient } = owner;
-
-              const options = owner.resources.rpc.users.read.queryOptions({
-                input: { id: 1 },
-                staleTime: 60_000,
-              });
-
-              const observer = new QueryObserver(queryClient, options);
-              const unsubscribe = mounted ? observer.subscribe(noop) : noop;
-
-              const read = mounted
-                ? undefined
-                : queryClient.query(options).catch(noop);
-
-              await completion;
-              respond.open();
-              await read;
-
-              await expect
-                .poll(() => queryClient.getQueryState(options.queryKey))
-                .toMatchObject(
-                  mounted
-                    ? { data: { id: 1, name: "new" }, fetchStatus: "idle" }
-                    : { data: undefined, isInvalidated: true }
-                );
-              unsubscribe();
-              await owner.dispose();
-            });
-          })
-        )
-      );
-    }
-  );
+  }
 
   it("delivers the next event while a refetch after a gap is still running", async () => {
     const loaded = gate();

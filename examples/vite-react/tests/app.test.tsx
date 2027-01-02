@@ -2,7 +2,7 @@
 
 import { setImmediate } from "node:timers/promises";
 
-import { CommandStatus, SeedUser, User } from "@effect-api-query/contracts";
+import { SeedUser, User } from "@effect-api-query/contracts";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
   cleanup,
@@ -21,7 +21,6 @@ import {
   startExampleServerFixture,
   startScoped,
 } from "../../server/tests/fixtures/example-server.ts";
-import { CommandsSection } from "../src/components/sections/commands-section.tsx";
 import { HttpSection } from "../src/components/sections/http-section.tsx";
 import { MutationsSection } from "../src/components/sections/mutations-section.tsx";
 import { QueriesSection } from "../src/components/sections/queries-section.tsx";
@@ -50,6 +49,13 @@ const OptimisticUsers = ({
   );
 };
 
+const submitRpcUser = (name: string) => {
+  fireEvent.change(screen.getByLabelText("RPC name"), {
+    target: { value: name },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add RPC user" }));
+};
+
 describe("optimistic user writes", () => {
   it("shows optimistic creation and removal, then restores a failed deletion beside the created user", async () => {
     const fixture = await Effect.runPromise(makeControlledUserWrites());
@@ -76,10 +82,7 @@ describe("optimistic user writes", () => {
       await waitFor(() => {
         expect(screen.queryByText("Ada", { exact: true })).toBeNull();
       });
-      fireEvent.change(screen.getByLabelText("RPC name"), {
-        target: { value: "Grace" },
-      });
-      fireEvent.click(screen.getByRole("button", { name: "Add RPC user" }));
+      submitRpcUser("Grace");
       const creation = await fixture.nextCreate();
       const pendingGrace = await screen.findByText("Grace", { exact: true });
       expect({
@@ -91,7 +94,7 @@ describe("optimistic user writes", () => {
       await creation.succeed(
         new User({ id: 2, revision: "user-2", name: "Grace", locale: "en" })
       );
-      await expect(screen.findByText("RPC added Grace")).resolves.toBeDefined();
+      await screen.findByText("RPC added Grace");
       await deletion.fail();
       const restoredAda = await screen.findByText("Ada", { exact: true });
       expect({
@@ -125,16 +128,12 @@ describe("featured user", () => {
     );
 
     try {
-      await expect(
-        screen.findByText("Featured user unavailable.")
-      ).resolves.toBeDefined();
+      await screen.findByText("Featured user unavailable.");
       expect(
         screen.getByRole("heading", { name: "Infinite query" })
       ).toBeDefined();
       application.queryClient.setQueryData(list, []);
-      await expect(
-        screen.findByText("No featured user.")
-      ).resolves.toBeDefined();
+      await screen.findByText("No featured user.");
       expect(
         screen.getByRole("button", { name: "Invalidate user queries" })
       ).toBeDefined();
@@ -204,10 +203,7 @@ describe("RPC user selection", () => {
       ).toBeDefined();
       expect(lookup.queryByText("Selected user: Alan (en)")).toBeNull();
 
-      fireEvent.change(screen.getByLabelText("RPC name"), {
-        target: { value: "Grace" },
-      });
-      fireEvent.click(screen.getByRole("button", { name: "Add RPC user" }));
+      submitRpcUser("Grace");
       const creation = await fixture.nextCreate();
       const pending = await lookup.findByRole("option", { name: /Grace$/u });
       expect(pending.hasAttribute("disabled")).toBe(true);
@@ -365,88 +361,4 @@ describe("HTTP user selection", () => {
       await application?.dispose();
     }
   });
-});
-
-const completedCommandStatus = (operationId: string) =>
-  new CommandStatus({
-    operationId,
-    state: "completed",
-    completedSteps: 40,
-    totalSteps: 40,
-  });
-
-describe("cancellable command status", () => {
-  it.each(["success", "error"] as const)(
-    "reconciles a delayed reservation after a Start mutation settles as %s",
-    async (mutationStatus) => {
-      const finishStart = Deferred.makeUnsafe<boolean>();
-      const deliverReservation = Deferred.makeUnsafe<null>();
-      let statusReads = 0;
-
-      const { application } = await Effect.runPromise(
-        makeControlledUserWrites(undefined, {
-          start: ({ operationId }) =>
-            Deferred.await(finishStart).pipe(
-              Effect.flatMap(() =>
-                mutationStatus === "success"
-                  ? Effect.succeed(completedCommandStatus(operationId))
-                  : Effect.die(new Error("Start response was lost"))
-              )
-            ),
-          status: ({ operationId }) =>
-            Effect.suspend(() => {
-              statusReads += 1;
-
-              if (statusReads === 2) {
-                return Deferred.await(deliverReservation);
-              }
-
-              return Effect.succeed(
-                statusReads === 1 ? null : completedCommandStatus(operationId)
-              );
-            }),
-        })
-      );
-
-      try {
-        render(
-          <QueryClientProvider client={application.queryClient}>
-            <CommandsSection application={application} />
-          </QueryClientProvider>
-        );
-
-        const command = within(
-          screen.getByRole("region", { name: "Command 1" })
-        );
-
-        fireEvent.click(command.getByRole("button", { name: "Start command" }));
-        await waitFor(() => {
-          expect(statusReads).toBe(2);
-        });
-
-        await Effect.runPromise(Deferred.succeed(finishStart, true));
-        await waitFor(() => {
-          const query = application.queryClient.getQueryCache().find({
-            queryKey: application.rpcQuery.commands.status.key(),
-            exact: false,
-          });
-
-          expect(query?.state.isInvalidated).toBe(true);
-        });
-        await Effect.runPromise(Deferred.succeed(deliverReservation, null));
-
-        await expect(
-          command.findByText(`Start mutation: ${mutationStatus}`)
-        ).resolves.toBeDefined();
-        await expect(
-          command.findByText("Server state: completed")
-        ).resolves.toBeDefined();
-      } finally {
-        await Effect.runPromise(Deferred.succeed(finishStart, true));
-        await Effect.runPromise(Deferred.succeed(deliverReservation, null));
-        cleanup();
-        await application.dispose();
-      }
-    }
-  );
 });

@@ -20,7 +20,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
-import { startExampleServerFixture } from "./fixtures/example-server.ts";
+import { startDirectoryClients } from "./fixtures/example-server.ts";
 import { openOperationSession } from "./fixtures/operation-session.ts";
 
 describe("example HTTP API", () => {
@@ -85,12 +85,7 @@ describe("example HTTP API", () => {
 
   it.effect("rejects a previous record revision through both transports", () =>
     Effect.gen(function* rejectStaleDirectoryDeletion() {
-      const { server, seed, writeToken } = yield* startExampleServerFixture();
-      const rpc = yield* makeExampleRpcClient(server.rpcUrl);
-
-      const http = yield* HttpApiClient.make(exampleHttpApi, {
-        baseUrl: server.url,
-      }).pipe(Effect.provide(FetchHttpClient.layer));
+      const { rpc, http, seed, writeToken } = yield* startDirectoryClients();
 
       const headers = { authorization: `Bearer ${writeToken}` };
       const users = [new SeedUser({ name: "Grace Hopper" })];

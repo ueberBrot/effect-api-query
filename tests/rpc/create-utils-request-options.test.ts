@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import { makeRequestFixture, RequestId } from "../fixtures/rpc-requests";
 
 it.effect(
-  "forwards request options on query executions and consumes them before returning options",
+  "reuses request options across query refetches and direct RPC calls",
   () =>
     Effect.gen(function* forwardQueryRequestOptions() {
       const { queryClient, requests, rpcOptions, utils } =
@@ -18,13 +18,32 @@ it.effect(
         staleTime: 0,
       });
 
-      expect(
-        yield* Effect.promise(async () => await queryClient.query(options))
-      ).toBe("pages:0");
-      expect(
-        yield* Effect.promise(async () => await queryClient.query(options))
-      ).toBe("pages:0");
-      expect(requests).toStrictEqual([rpcOptions, rpcOptions]);
+      const query = Effect.promise(
+        async () => await queryClient.query(options)
+      );
+
+      expect([yield* query, yield* query]).toStrictEqual([
+        "pages:0",
+        "pages:0",
+      ]);
+
+      const direct = { input: { page: 7 }, rpcOptions };
+
+      const call = yield* Effect.promise(
+        async () => await utils.read.call(direct)
+      );
+
+      expect([call, yield* utils.read.effect(direct)]).toStrictEqual([
+        "pages:7",
+        "pages:7",
+      ]);
+
+      expect(requests).toStrictEqual([
+        rpcOptions,
+        rpcOptions,
+        rpcOptions,
+        rpcOptions,
+      ]);
       expect(options).not.toHaveProperty("rpcOptions");
       expect(rpcOptions.headers).toStrictEqual({ "x-request-id": "pages" });
     })
@@ -69,17 +88,6 @@ it.effect("forwards static request options to every mutation", () =>
     expect(requests).toStrictEqual([rpcOptions, rpcOptions]);
     expect(mutation).not.toHaveProperty("rpcOptions");
     expect(Context.get(rpcOptions.context, RequestId)).toBe("local-context");
-  })
-);
-
-it.effect("forwards request options on direct RPC execution", () =>
-  Effect.gen(function* forwardDirectRequestOptions() {
-    const { rpcOptions, utils } = yield* makeRequestFixture();
-    const options = { input: { page: 7 }, rpcOptions };
-    expect(
-      yield* Effect.promise(async () => await utils.read.call(options))
-    ).toBe("pages:7");
-    expect(yield* utils.read.effect(options)).toBe("pages:7");
   })
 );
 
@@ -143,6 +151,6 @@ it.effect("consumes request options when skipping every query view", () =>
       async () =>
         await queryClient.query(utils.read.queryOptions({ input: { page: 9 } }))
     );
-    expect(requests.at(-1)).toBeUndefined();
+    expect(requests).toStrictEqual([undefined]);
   })
 );

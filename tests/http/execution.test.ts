@@ -226,38 +226,27 @@ describe("HTTP execution", () => {
 
     const receivers: Receiver[] = [];
 
+    const read = function read<Mode extends HttpApiEndpoint.ClientResponseMode>(
+      this: Receiver,
+      request: {
+        readonly params: { readonly id: string };
+        readonly responseMode?: Mode;
+      }
+    ) {
+      receivers.push(this);
+
+      return this.delegate<Mode>(request);
+    };
+
     const grouped = {
       delegate: readyClient.grouped.read,
-      read: Object.assign(
-        function read<Mode extends HttpApiEndpoint.ClientResponseMode>(
-          this: Receiver,
-          request: {
-            readonly params: { readonly id: string };
-            readonly responseMode?: Mode;
-          }
-        ) {
-          receivers.push(this);
-
-          return this.delegate<Mode>(request);
-        },
-        { call: "wrapper metadata" }
-      ),
+      read: Object.assign(read, { call: "wrapper metadata" }),
     };
 
     const client = {
       grouped,
       delegate: readyClient.readRoot,
-      readRoot<Mode extends HttpApiEndpoint.ClientResponseMode>(
-        this: Receiver,
-        request: {
-          readonly params: { readonly id: string };
-          readonly responseMode?: Mode;
-        }
-      ) {
-        receivers.push(this);
-
-        return this.delegate<Mode>(request);
-      },
+      readRoot: read,
     } satisfies HttpApiClient.ForApi<typeof api> & Receiver;
 
     const utils = createHttpApiQueryUtils(api, { client, keyPrefix: ["test"] });

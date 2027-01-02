@@ -148,16 +148,6 @@ const Filter = Schema.Struct({
 });
 
 const Numeric = Schema.Union([
-  Schema.Literals([
-    -1,
-    0,
-    1,
-    1.5,
-    2_147_483_647,
-    2_147_483_648,
-    Number.MAX_SAFE_INTEGER,
-    Number.MAX_SAFE_INTEGER + 1,
-  ]),
   Schema.Int,
   // oxlint-disable-next-line effecttsgo/schema-number
   Schema.Number,

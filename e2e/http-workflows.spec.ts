@@ -4,6 +4,7 @@ import * as HttpStatus from "effect/http/HttpStatus";
 import {
   enableDemoWrites,
   everyBrowser,
+  runHttpStreams,
   startExampleTest as test,
 } from "./example-application.ts";
 
@@ -91,13 +92,7 @@ for (const format of ["sse", "ndjson"]) {
     async ({ exampleUrl, page }) => {
       await page.goto(`${exampleUrl}/workflows?example=streams`);
       await page.getByLabel("HTTP stream format").selectOption(format);
-      await page.getByRole("button", { name: "Start streams" }).click();
-      await expect(
-        page.getByText("Latest update: 8", { exact: true })
-      ).toBeVisible();
-      await expect(
-        page.getByText("Streams idle", { exact: true })
-      ).toBeVisible();
+      await runHttpStreams(page);
       await expect(
         page
           .getByRole("list", { name: "Retained HTTP history" })

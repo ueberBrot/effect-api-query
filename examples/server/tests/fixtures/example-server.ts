@@ -1,9 +1,13 @@
 import { randomUUID } from "node:crypto";
 
+import { exampleHttpApi } from "@effect-api-query/contracts";
+import { makeExampleRpcClient } from "@effect-api-query/contracts/client";
 import { startExampleRpcServer } from "@effect-api-query/server";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as HttpApiClient from "effect/http-api/HttpApiClient";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
 
@@ -29,6 +33,19 @@ export const startExampleServerFixture = Effect.fn("startExampleServerFixture")(
       writeToken,
       seed: users.seed,
     };
+  }
+);
+
+export const startDirectoryClients = Effect.fnUntraced(
+  function* startDirectoryClients() {
+    const fixture = yield* startExampleServerFixture();
+    const rpc = yield* makeExampleRpcClient(fixture.server.rpcUrl);
+
+    const http = yield* HttpApiClient.make(exampleHttpApi, {
+      baseUrl: fixture.server.url,
+    }).pipe(Effect.provide(FetchHttpClient.layer));
+
+    return { ...fixture, rpc, http };
   }
 );
 

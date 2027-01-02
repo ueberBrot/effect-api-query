@@ -14,6 +14,7 @@ import * as Scope from "effect/Scope";
 import { Suspense } from "react";
 import { describe, expect, it } from "vite-plus/test";
 
+import { gate } from "../../../tests/fixtures/async.ts";
 import { makeRpcTestClient } from "../../../tests/fixtures/effect-rpc.ts";
 import {
   failureMessage,
@@ -79,9 +80,7 @@ describe("Suspense recovery recipe", () => {
       );
       state.unavailable = false;
       fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-      await expect(
-        screen.findByRole("heading", { name: "Ada" })
-      ).resolves.toBeDefined();
+      await screen.findByRole("heading", { name: "Ada" });
       expect(screen.queryByRole("alert")).toBeNull();
     });
   });
@@ -90,9 +89,7 @@ describe("Suspense recovery recipe", () => {
     const state = { unavailable: false };
     await withUsers(controlledRead(state), async (rpc, queryClient) => {
       renderUser(rpc, queryClient);
-      await expect(
-        screen.findByRole("heading", { name: "Ada" })
-      ).resolves.toBeDefined();
+      await screen.findByRole("heading", { name: "Ada" });
       state.unavailable = true;
       fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
       await expect(screen.findByRole("alert")).resolves.toHaveProperty(
@@ -111,14 +108,17 @@ describe("Suspense recovery recipe", () => {
 
   it("starts independent queries before either Suspense request completes", async () => {
     const started = new Set<number>();
+    const bothStarted = gate();
     await withUsers(
       (id) =>
         Effect.gen(function* resolveIndependentSuspenseQueries() {
           started.add(id);
 
-          while (started.size < 2) {
-            yield* Effect.yieldNow;
+          if (started.size === 2) {
+            bothStarted.open();
           }
+
+          yield* bothStarted.await;
 
           return { id, name: id === 1 ? "Ada" : "Grace" };
         }),
@@ -130,7 +130,8 @@ describe("Suspense recovery recipe", () => {
             </Suspense>
           </QueryClientProvider>
         );
-        await expect(screen.findByText("Ada and Grace")).resolves.toBeDefined();
+        await screen.findByText("Ada and Grace");
+        expect(started).toStrictEqual(new Set([1, 2]));
       }
     );
   });

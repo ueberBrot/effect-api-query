@@ -1,5 +1,5 @@
 import { getDeclaredError } from "@ueberbrot/effect-api-query";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { http } from "./docs-http-token.ts";
 import { http as tracedHttp } from "./docs-request-tracing.ts";
@@ -21,6 +21,10 @@ beforeEach(() => {
       ? new Response()
       : new Response("<h1>Bad gateway</h1>", { status: 502 });
   });
+});
+
+afterAll(async () => {
+  await Promise.all([http.dispose(), rpc.dispose(), quickStartRpc.dispose()]);
 });
 
 afterEach(() => {

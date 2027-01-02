@@ -10,7 +10,14 @@ import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
 import { StrictMode, Suspense } from "react";
 import { renderToString } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import {
+  afterEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vite-plus/test";
 
 import {
   createContractHydrationRegistry,
@@ -48,8 +55,17 @@ const rpc = createRpcQueryUtils(group, { client: makeUnusedRpcClient(group) });
 
 const accountOptions = rpc.account.queryOptions({ staleTime: Infinity });
 
+const createClient = () => {
+  const client = new QueryClient();
+  onTestFinished(() => {
+    client.clear();
+  });
+
+  return client;
+};
+
 const snapshotOf = async (credits: bigint, updatedAt = 1) => {
-  const server = new QueryClient();
+  const server = createClient();
 
   server.setQueryData(
     accountOptions.queryKey,
@@ -96,13 +112,13 @@ describe(HydrateQueries, () => {
       </StrictMode>
     );
 
-    expect(renderToString(app(new QueryClient()))).toBe("<p>Ada: 42</p>");
-    render(app(new QueryClient()));
+    expect(renderToString(app(createClient()))).toBe("<p>Ada: 42</p>");
+    render(app(createClient()));
     expect(screen.getByText("Ada: 42")).toBeDefined();
   });
 
   it("hydrates the QueryClient from its prop and accepts a missing snapshot", async () => {
-    const queryClient = new QueryClient();
+    const queryClient = createClient();
 
     const app = (state: DehydratedState | null) => (
       <HydrateQueries
@@ -124,7 +140,7 @@ describe(HydrateQueries, () => {
   });
 
   it("replaces cached data only with a newer snapshot", async () => {
-    const queryClient = new QueryClient();
+    const queryClient = createClient();
 
     const app = (state: DehydratedState) => (
       <QueryClientProvider client={queryClient}>
@@ -138,12 +154,12 @@ describe(HydrateQueries, () => {
     rerender(app(await snapshotOf(10n, 1)));
     expect(screen.getByText("Ada: 42")).toBeDefined();
     rerender(app(await snapshotOf(99n, 3)));
-    await expect(screen.findByText("Ada: 100")).resolves.toBeDefined();
+    await screen.findByText("Ada: 100");
   });
 
   it("suspends while an asynchronous codec decodes", async () => {
     const state = await snapshotOf(41n);
-    const queryClient = new QueryClient();
+    const queryClient = createClient();
     const showFallback = vi.fn<() => string>(() => "Decoding");
     const Fallback = () => <p>{showFallback()}</p>;
 
@@ -168,7 +184,7 @@ describe(HydrateQueries, () => {
       .spyOn(console, "error")
       .mockImplementation(() => {});
 
-    const queryClient = new QueryClient();
+    const queryClient = createClient();
     const state = await withoutCredits();
     expect(() =>
       render(
@@ -199,7 +215,7 @@ describe(HydrateQueries, () => {
     expect(() =>
       renderToString(
         <react18.HydrateQueries
-          queryClient={new QueryClient()}
+          queryClient={createClient()}
           registry={slowRegistry}
           state={state}
         />
