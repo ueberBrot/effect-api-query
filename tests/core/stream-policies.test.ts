@@ -1,45 +1,23 @@
 import { describe, expect, it } from "@effect/vitest";
 import { hashKey, QueryClient } from "@tanstack/query-core";
 import type { Query, QueryKey } from "@tanstack/query-core";
-import * as Effect from "effect/Effect";
-import * as HttpApi from "effect/http-api/HttpApi";
-import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
-import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
-import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
 import * as Schema from "effect/Schema";
 
-import {
-  configureUtils,
-  createHttpApiQueryUtils,
-  EffectHttpApiQueryConfigError,
-  EffectRpcQueryConfigError,
-  skipToken,
-} from "#effect-api-query";
+import { configureUtils, skipToken } from "#effect-api-query";
 import { prepareInput } from "#effect-api-query/advanced";
 
-import { makeUnusedHttpClient } from "../fixtures/http-client";
 import {
   Input,
+  defaultMaxEventSize,
+  http,
+  rejectionsOf,
+  expectedRejections,
   rpc,
-  configuredRpc,
+  makeConfiguredRpc,
   defaults,
 } from "../fixtures/stream-policies";
 import { RefetchMode } from "../fixtures/stream-publications";
 
-const api = HttpApi.make("policies").add(
-  HttpApiGroup.make("events", { topLevel: true }).add(
-    HttpApiEndpoint.get("watch", "/watch", {
-      query: Input,
-      success: HttpApiSchema.StreamSse({ data: Schema.Int }),
-    })
-  )
-);
-
-const http = createHttpApiQueryUtils(api, {
-  client: Effect.runSync(makeUnusedHttpClient(api)),
-});
-
-const defaultMaxEventSize = 10 * 1024 * 1024;
 const Deadline = Schema.optional(Schema.Literals([20, 50]));
 
 const LivePolicy = Schema.Struct({ coalesceMs: Deadline });
@@ -149,6 +127,8 @@ const skippedEntries = [
 
 const decoderDefaults = { sseOptions: { maxEventSize: 128 } } as const;
 
+const configuredRpc = makeConfiguredRpc();
+
 const configuredHttp = configureUtils(http, {
   ...defaults,
   paths: {
@@ -183,66 +163,7 @@ const Numeric = Schema.Union([
   Schema.Number,
 ]);
 
-const rejection = (prepare: () => object) => {
-  try {
-    prepare();
-
-    return "accepted";
-  } catch (error) {
-    if (error instanceof EffectRpcQueryConfigError) {
-      return `${error.code} for ${error.rpcTag}`;
-    }
-
-    if (error instanceof EffectHttpApiQueryConfigError) {
-      return `${error.code} for ${error.endpoint}`;
-    }
-
-    if (error instanceof RangeError) {
-      return error.message.split(" ")[0];
-    }
-
-    throw error;
-  }
-};
-
-const rejectionsOf = (value: number) => {
-  const rpcBase = { input: { channel: "news" } } as const;
-  const httpBase = { input: { query: { channel: "news" } } } as const;
-  const skipped = { input: skipToken } as const;
-  const all = { maxChunks: "unbounded" } as const;
-  const { liveKey, liveOptions, streamedKey, streamedOptions } = rpc.watch;
-  const request = http.watch;
-
-  return {
-    maxChunks: [
-      () => streamedKey({ ...rpcBase, maxChunks: value }),
-      () => streamedOptions({ ...rpcBase, maxChunks: value }),
-      () => streamedOptions({ ...skipped, maxChunks: value }),
-      () => request.streamedKey({ ...httpBase, maxChunks: value }),
-      () => request.streamedOptions({ ...httpBase, maxChunks: value }),
-      () => request.streamedOptions({ ...skipped, maxChunks: value }),
-    ].map(rejection),
-    publicationBatchSize: [
-      () => streamedKey({ ...rpcBase, ...all, publicationBatchSize: value }),
-      () =>
-        streamedOptions({ ...rpcBase, ...all, publicationBatchSize: value }),
-    ].map(rejection),
-    publicationMaxWaitMs: [
-      () => streamedKey({ ...rpcBase, ...all, publicationMaxWaitMs: value }),
-      () =>
-        streamedOptions({ ...rpcBase, ...all, publicationMaxWaitMs: value }),
-    ].map(rejection),
-    coalesceMs: [
-      () => liveKey({ ...rpcBase, coalesceMs: value }),
-      () => liveOptions({ ...rpcBase, coalesceMs: value }),
-    ].map(rejection),
-  };
-};
-
 const isNews = (key: QueryKey) => hashKey(key).includes("news");
-
-const twice = (accepted: boolean, name: string) =>
-  Array.from({ length: 2 }, () => (accepted ? "accepted" : name));
 
 describe("stream policies", () => {
   it.prop(
@@ -381,17 +302,7 @@ describe("stream policies", () => {
     "accepts numeric policies exactly in their documented integer ranges",
     { value: Numeric },
     ({ value }) => {
-      const isSize = Number.isSafeInteger(value) && value > 0;
-      const isDelay = isSize && value <= 2_147_483_647;
-
-      expect(rejectionsOf(value)).toStrictEqual({
-        maxChunks: Array.from({ length: 6 }, () =>
-          isSize ? "accepted" : "InvalidMaxChunks for watch"
-        ),
-        publicationBatchSize: twice(isSize, "publicationBatchSize"),
-        publicationMaxWaitMs: twice(isDelay, "publicationMaxWaitMs"),
-        coalesceMs: twice(isDelay, "coalesceMs"),
-      });
+      expect(rejectionsOf(value)).toStrictEqual(expectedRejections(value));
     }
   );
 });

@@ -107,6 +107,9 @@ const corruptions = [
 oracleProperty({
   owns: [
     "src/core/streamed-query.ts#makeStreamQuery",
+    "src/core/streamed-query.ts#prepareStream",
+    "src/core/streamed-query.ts#prepareAccumulatedPolicy",
+    "src/core/streamed-query.ts#prepareLivePolicy",
     "src/core/stream-publication.ts#publishStream",
   ],
   law: {

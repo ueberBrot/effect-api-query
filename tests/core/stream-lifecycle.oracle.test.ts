@@ -98,14 +98,27 @@ const observeSnapshot = Effect.fnUntraced(function* observeSnapshot({
     client.setQueryData(options.queryKey, 9);
   }
 
+  let clears = 0;
+
+  const stop = client.getQueryCache().subscribe((event) => {
+    if (
+      event.type === "updated" &&
+      event.action.type === "setState" &&
+      event.query.state.fetchStatus === "fetching" &&
+      event.action.state.fetchFailureCount === 0
+    ) {
+      clears += 1;
+    }
+  });
+
   const result = yield* Effect.promise(
     async () => await observeExecution(client, options)
-  );
+  ).pipe(Effect.ensuring(Effect.sync(stop)));
 
   const outcome =
     result instanceof EffectRpcQueryEmptyStreamError ? result._tag : result;
 
-  return { outcome, cached: client.getQueryData(options.queryKey) };
+  return { outcome, cached: client.getQueryData(options.queryKey), clears };
 });
 
 const expectedSnapshot = ({ ending, seeded }: Snapshot) => {
@@ -116,14 +129,15 @@ const expectedSnapshot = ({ ending, seeded }: Snapshot) => {
     outcome:
       ending === "empty" ? "EffectRpcQueryEmptyStreamError" : (cached ?? null),
     cached,
+    clears: 0,
   };
 };
 
 oracleProperty({
-  owns,
+  owns: [...owns, "src/core/streamed-query.ts#clearFailures"],
   law: {
     statement:
-      "An empty live stream fails while retaining the snapshot. An explicit undefined snapshot publishes null. Cancellation before emission preserves the cache and the underlying execution returns its last snapshot or null.",
+      "An empty live stream fails while retaining the snapshot. An explicit undefined snapshot publishes null. A healthy publication sends no failure reset. Cancellation before emission preserves the cache and the underlying execution returns its last snapshot or null.",
     authority: "ADR 0037, ADR 0072 and the live stream glossary.",
     limits:
       "Cold and seeded RPC live views with zero or one emission. Observe the query function before Query Core applies cancellation.",
@@ -203,7 +217,7 @@ const observeRetry = Effect.fnUntraced(function* observeRetry({
     if (recovered) {
       cleared.push({
         data: query.read(),
-        reason: client.getQueryState(query.queryKey)?.fetchFailureReason,
+        reasonCleared: event.query.state.fetchFailureReason === null,
       });
 
       if (stop === "cancelOnClear") {
@@ -241,7 +255,8 @@ const expectedRetry = ({ view, stop }: Retry) => {
 
   return {
     attempts: 2,
-    cleared: stop === "cancelBefore" ? [] : [{ data: before, reason: null }],
+    cleared:
+      stop === "cancelBefore" ? [] : [{ data: before, reasonCleared: true }],
     publications: stop === "continue" ? [success] : [],
     outcome: stop === "cancelBefore" ? "cancel" : cached,
     cached,
@@ -249,7 +264,7 @@ const expectedRetry = ({ view, stop }: Retry) => {
 };
 
 oracleProperty({
-  owns,
+  owns: [...owns, "src/core/streamed-query.ts#clearFailures"],
   law: {
     statement:
       "On retry, clear the prior failure before publishing. A cancelled attempt may neither clear the failure nor publish. Cancellation with rollback from the clear notification must restore the seed without a later publication.",
