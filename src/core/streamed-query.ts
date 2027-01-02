@@ -25,13 +25,13 @@ import type { JsonValue, RunPromiseExit, StreamRefetchMode } from "./types";
 
 type StreamQueryPolicy =
   | {
-      readonly _tag: "Accumulated";
+      readonly operation: "streamed";
       readonly maxChunks: number;
       readonly refetchMode: StreamRefetchMode;
       readonly publicationBatchSize: number;
       readonly publicationMaxWaitMs: number | undefined;
     }
-  | { readonly _tag: "Live"; readonly coalesceMs: number | undefined };
+  | { readonly operation: "live"; readonly coalesceMs: number | undefined };
 
 interface PreparedStreamPolicy {
   readonly policy: StreamQueryPolicy;
@@ -49,11 +49,10 @@ const deadlineOption = (
 ): number | undefined => {
   const value = options[name];
 
-  if (value === undefined) {
-    return value;
-  }
-
-  if (!isPositiveSafeInteger(value) || value > maxTimerDelayMs) {
+  if (
+    value !== undefined &&
+    (!isPositiveSafeInteger(value) || value > maxTimerDelayMs)
+  ) {
     throw new RangeError(
       `${name} must be an integer from 1 to ${maxTimerDelayMs}`
     );
@@ -73,7 +72,7 @@ const viewPolicyFields = {
   ],
 };
 
-const policyFields = [...viewPolicyFields.live, ...viewPolicyFields.streamed];
+const policyFields = [...new Set(Object.values(viewPolicyFields).flat())];
 
 export const isStreamPolicyOption = (
   view: StreamQueryOperation,
@@ -96,7 +95,7 @@ const prepareLivePolicy = (options: RuntimeOptions): PreparedStreamPolicy => {
   const coalesceMs = deadlineOption(options, "coalesceMs");
 
   return {
-    policy: { _tag: "Live", coalesceMs },
+    policy: { operation: "live", coalesceMs },
     history: coalesceMs === undefined ? undefined : { coalesceMs },
   };
 };
@@ -139,7 +138,7 @@ const prepareAccumulatedPolicy = (
 
   return {
     policy: {
-      _tag: "Accumulated",
+      operation: "streamed",
       maxChunks: maxChunks === "unbounded" ? Infinity : maxChunks,
       refetchMode,
       publicationBatchSize,
@@ -162,7 +161,6 @@ const prepareAccumulatedPolicy = (
 
 interface MakeStreamQueryOptions<E, R> {
   readonly policy: StreamQueryPolicy;
-  readonly operation: StreamQueryOperation;
   readonly source: Stream.Stream<unknown, E, R>;
   readonly errors: OperationErrors;
   readonly runPromiseExit: RunPromiseExit<R>;
@@ -203,7 +201,6 @@ const appendHistory = (
 
 const makeStreamQuery = <E, R>({
   policy,
-  operation,
   source,
   errors,
   runPromiseExit,
@@ -274,7 +271,7 @@ const makeStreamQuery = <E, R>({
 
     if (failed) {
       throw errors.execution(
-        operation,
+        policy.operation,
         failedWrite.signal.aborted
           ? Cause.combine(Cause.die(writeError), exit.cause)
           : exit.cause
@@ -286,7 +283,7 @@ const makeStreamQuery = <E, R>({
     }
   };
 
-  if (policy._tag === "Live") {
+  if (policy.operation === "live") {
     const { coalesceMs } = policy;
 
     return async (context) => {
@@ -393,7 +390,6 @@ export const prepareStream = (
     makeQuery: (input, runPromiseExit, requestOptions) =>
       makeStreamQuery({
         policy,
-        operation,
         source: source.open(input, requestOptions),
         errors,
         runPromiseExit,
