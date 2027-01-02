@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "eac8df883b7fbc3f6d8140007c063d5b35559616c06d97b4bc4e57215d9b2aad",
+      "fingerprint": "51fc3a420191cd1a2bd3a8f377d03435cbf4288029efb00f383f93fad3f88020",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -22,7 +22,7 @@
         "apps/docs/src/content/docs/guides/cache-filters.md": "db71679485f380c2d9829858a20e58c23dca7dd97240456bb695730ca778be2d",
         "apps/docs/src/content/docs/guides/cancellation.md": "3b95bd45258aa0fae2b80678025411c6358f6522bc5bd2d9daac17ee7211b2cd",
         "apps/docs/src/content/docs/guides/choose-stream-history.md": "0db75e062cc1a4117c31acb51e094e6fed84acb7508998a25eae1d04359f4d66",
-        "apps/docs/src/content/docs/guides/conditional-queries.md": "5da2e94a932e202c3f9ea7a2072d507abce0cf8fb3ff1ebb180f1915e8c5b8f0",
+        "apps/docs/src/content/docs/guides/conditional-queries.md": "fad3e7eb2f97d69fb613f8286732afabfb58f6e2e5e1d3efa661edaa22d93fcd",
         "apps/docs/src/content/docs/guides/custom-key-encoders.md": "1faa621e2d8b4dd3e507cace0c4328bfbbc1efa3add621a59c8ec5f2f3055856",
         "apps/docs/src/content/docs/guides/handle-failures.md": "7a5829c3fd77ef7e50b29fc4827d3fd39dd994bd3f6f7e3f83751c1c31de75fc",
         "apps/docs/src/content/docs/guides/http-metadata.md": "e07f1aab249005e6c4008c47ee90f0c73590513610cde475348fb5a98deb7147",
@@ -41,7 +41,7 @@
         "apps/docs/src/content/docs/guides/refresh-from-events.md": "4f77bd5fc7d8e8dae139c850b5e4c395caab6d1aa9a2e8ef85eecc4301c19ca9",
         "apps/docs/src/content/docs/guides/retry-queries.md": "4e1b9f182fd2ce1bc23c9b48b85162b75a64f4c19d793931169d2ad2fb99e558",
         "apps/docs/src/content/docs/guides/scoped-event-cache.md": "86fa3b685a153d7461cbf3501e7291a0b8a4eab42a6dfad8f22cbe77d869af5f",
-        "apps/docs/src/content/docs/guides/share-decoded-values.md": "bfbe5e34e9af960e5d7666ada81fb155f7813a7f08413594c1747708801078d3",
+        "apps/docs/src/content/docs/guides/share-decoded-values.md": "15e1870f8f92aeddbb0e5c5c10653f174c45c192dd9f023336cc822ae3b1baf7",
         "apps/docs/src/content/docs/guides/solid-query.md": "aae05b05605b92d0dc9e3994905a613c7f47af4e7b1871da0f9320974cfcea86",
         "apps/docs/src/content/docs/guides/stream-snapshots.md": "02582e19ac7431649edcc89ea16bcbeeae92c705afad7c798072968c3624aa3a",
         "apps/docs/src/content/docs/guides/streaming.md": "5c296d2e43085bc49e9cef3bb0e5ebc61b7a58cbd50c16d9961d6ccb25817624",
@@ -61,7 +61,7 @@
         "apps/docs/src/content/docs/reference/generated-builders.md": "6d9d0da3401b5b4bd09cb40c0d234cdcdd4b92b27191ea8e46f0a630613859a2",
         "apps/docs/src/content/docs/reference/http-builders.md": "c0fbc14d6b6f11ec9db9e82b923bd641392a373fba21f9307b35f8d888ec8548",
         "apps/docs/src/content/docs/reference/http-factory.md": "ae3bd1ae79b500c010f75afcda500cae14a6d82359426b4bc06a8903cc1698c2",
-        "apps/docs/src/content/docs/reference/performance.md": "25a1d7e1eeb548897db59da00584449b6dd0cec5c1a2713ef6b0d3279241fc3f",
+        "apps/docs/src/content/docs/reference/performance.md": "a71676cc65d97b0bbb976d7a2ef817d05d0352f5cbfa5181a534851ddf040d82",
         "apps/docs/src/content/docs/reference/public-exports.md": "a1a3eea05e880436ec09bb202cf9f840895ff910012c1fba45a8fd19aeff661c",
         "apps/docs/src/content/docs/reference/type-inference.md": "7f6cc17b92d85f7fdfd8c06ab011e15e54b25307e3b95ef584411996df1083bf",
         "docs/adr/0001-target-effect-4-release-candidate.md": "f8152332adf7278911e3b4e119d6079a444b01db840f225b62b1a05cd5ecf4f2",
@@ -669,15 +669,15 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "7295c32575fe4bf12e3b5ef65044abf2077ab5f9",
+      "head": "9af160dc3f595b9234c81ba958f8c6118079d993",
       "outcome": "no-change",
-      "reason": "Only the location of a shared client fixture and its imports changed. The scoped Effect check now detects a missing service at load time. All 739 focused checks passed twice. No consumer instructions or planning entries change.",
+      "reason": "The three developer pages retain the same API behavior, identifiers, links and examples in fewer words. Query patterns and cache workflows already cover these choices. The domain map, plan and skill tree still match. All 37 example checks and the 57-page docs build passed.",
       "evidence": [
-        "Changed: tests/core/cache-recipes.test.ts, tests/core/contract-hydration.test.ts, tests/core/custom-prefix.oracle.test.ts, tests/core/hydration-codec.oracle.test.ts, tests/core/hydration-schemas.test.ts, tests/core/hydration-views.oracle.test.ts, tests/core/hydration.test.ts, tests/core/query-effects-service.oracle.test.ts, tests/fixtures/hydration-views.ts, tests/fixtures/hydration.ts, tests/fixtures/profile-snapshot.ts, tests/fixtures/query-cache.ts, tests/fixtures/query-effects-cache.ts, tests/http/hydration.test.ts at 7295c32575fe4bf12e3b5ef65044abf2077ab5f9"
+        "Changed: apps/docs/src/content/docs/guides/conditional-queries.md, apps/docs/src/content/docs/guides/share-decoded-values.md, apps/docs/src/content/docs/reference/performance.md at 9af160dc3f595b9234c81ba958f8c6118079d993"
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "67cd6637aae9a5655892cc8a980ffac736773cd501ab98eeff4b7e94c75b1237",
+      "fingerprint": "03f168dfc1e442ac4f5655c74e3deb01f4cb40349311aca76cc56766e38c5ba0",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -699,7 +699,7 @@
         "apps/docs/src/content/docs/guides/cache-filters.md": "db71679485f380c2d9829858a20e58c23dca7dd97240456bb695730ca778be2d",
         "apps/docs/src/content/docs/guides/cancellation.md": "3b95bd45258aa0fae2b80678025411c6358f6522bc5bd2d9daac17ee7211b2cd",
         "apps/docs/src/content/docs/guides/choose-stream-history.md": "0db75e062cc1a4117c31acb51e094e6fed84acb7508998a25eae1d04359f4d66",
-        "apps/docs/src/content/docs/guides/conditional-queries.md": "5da2e94a932e202c3f9ea7a2072d507abce0cf8fb3ff1ebb180f1915e8c5b8f0",
+        "apps/docs/src/content/docs/guides/conditional-queries.md": "fad3e7eb2f97d69fb613f8286732afabfb58f6e2e5e1d3efa661edaa22d93fcd",
         "apps/docs/src/content/docs/guides/custom-key-encoders.md": "1faa621e2d8b4dd3e507cace0c4328bfbbc1efa3add621a59c8ec5f2f3055856",
         "apps/docs/src/content/docs/guides/handle-failures.md": "7a5829c3fd77ef7e50b29fc4827d3fd39dd994bd3f6f7e3f83751c1c31de75fc",
         "apps/docs/src/content/docs/guides/http-metadata.md": "e07f1aab249005e6c4008c47ee90f0c73590513610cde475348fb5a98deb7147",
@@ -718,7 +718,7 @@
         "apps/docs/src/content/docs/guides/refresh-from-events.md": "4f77bd5fc7d8e8dae139c850b5e4c395caab6d1aa9a2e8ef85eecc4301c19ca9",
         "apps/docs/src/content/docs/guides/retry-queries.md": "4e1b9f182fd2ce1bc23c9b48b85162b75a64f4c19d793931169d2ad2fb99e558",
         "apps/docs/src/content/docs/guides/scoped-event-cache.md": "86fa3b685a153d7461cbf3501e7291a0b8a4eab42a6dfad8f22cbe77d869af5f",
-        "apps/docs/src/content/docs/guides/share-decoded-values.md": "bfbe5e34e9af960e5d7666ada81fb155f7813a7f08413594c1747708801078d3",
+        "apps/docs/src/content/docs/guides/share-decoded-values.md": "15e1870f8f92aeddbb0e5c5c10653f174c45c192dd9f023336cc822ae3b1baf7",
         "apps/docs/src/content/docs/guides/solid-query.md": "aae05b05605b92d0dc9e3994905a613c7f47af4e7b1871da0f9320974cfcea86",
         "apps/docs/src/content/docs/guides/stream-snapshots.md": "02582e19ac7431649edcc89ea16bcbeeae92c705afad7c798072968c3624aa3a",
         "apps/docs/src/content/docs/guides/streaming.md": "5c296d2e43085bc49e9cef3bb0e5ebc61b7a58cbd50c16d9961d6ccb25817624",
@@ -738,7 +738,7 @@
         "apps/docs/src/content/docs/reference/generated-builders.md": "6d9d0da3401b5b4bd09cb40c0d234cdcdd4b92b27191ea8e46f0a630613859a2",
         "apps/docs/src/content/docs/reference/http-builders.md": "c0fbc14d6b6f11ec9db9e82b923bd641392a373fba21f9307b35f8d888ec8548",
         "apps/docs/src/content/docs/reference/http-factory.md": "ae3bd1ae79b500c010f75afcda500cae14a6d82359426b4bc06a8903cc1698c2",
-        "apps/docs/src/content/docs/reference/performance.md": "25a1d7e1eeb548897db59da00584449b6dd0cec5c1a2713ef6b0d3279241fc3f",
+        "apps/docs/src/content/docs/reference/performance.md": "a71676cc65d97b0bbb976d7a2ef817d05d0352f5cbfa5181a534851ddf040d82",
         "apps/docs/src/content/docs/reference/public-exports.md": "a1a3eea05e880436ec09bb202cf9f840895ff910012c1fba45a8fd19aeff661c",
         "apps/docs/src/content/docs/reference/type-inference.md": "7f6cc17b92d85f7fdfd8c06ab011e15e54b25307e3b95ef584411996df1083bf",
         "docs/adr/0001-target-effect-4-release-candidate.md": "f8152332adf7278911e3b4e119d6079a444b01db840f225b62b1a05cd5ecf4f2",
@@ -1346,11 +1346,11 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "7295c32575fe4bf12e3b5ef65044abf2077ab5f9",
+      "head": "9af160dc3f595b9234c81ba958f8c6118079d993",
       "outcome": "no-change",
-      "reason": "Only the location of a shared client fixture and its imports changed. The scoped Effect check now detects a missing service at load time. All 739 focused checks passed twice. No consumer instructions or planning entries change.",
+      "reason": "The three developer pages retain the same API behavior, identifiers, links and examples in fewer words. Query patterns and cache workflows already cover these choices. The domain map, plan and skill tree still match. All 37 example checks and the 57-page docs build passed.",
       "evidence": [
-        "Changed: tests/core/cache-recipes.test.ts, tests/core/contract-hydration.test.ts, tests/core/custom-prefix.oracle.test.ts, tests/core/hydration-codec.oracle.test.ts, tests/core/hydration-schemas.test.ts, tests/core/hydration-views.oracle.test.ts, tests/core/hydration.test.ts, tests/core/query-effects-service.oracle.test.ts, tests/fixtures/hydration-views.ts, tests/fixtures/hydration.ts, tests/fixtures/profile-snapshot.ts, tests/fixtures/query-cache.ts, tests/fixtures/query-effects-cache.ts, tests/http/hydration.test.ts at 7295c32575fe4bf12e3b5ef65044abf2077ab5f9"
+        "Changed: apps/docs/src/content/docs/guides/conditional-queries.md, apps/docs/src/content/docs/guides/share-decoded-values.md, apps/docs/src/content/docs/reference/performance.md at 9af160dc3f595b9234c81ba958f8c6118079d993"
       ]
     },
     "source:vite.config.ts": {

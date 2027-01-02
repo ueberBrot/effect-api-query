@@ -16,7 +16,7 @@ const after = queryClient.getQueryData(options.queryKey);
 
 If one record changes, the cache replaces that record and the containers around it. Arrays compare by position, so a record that moves to another index gets a new reference.
 
-If a response uses the same object twice, the cached result keeps that link. For example, when `response.row` is a key in `response.prices`, a refetch preserves the result of `prices.has(row)`. If the service later returns two distinct objects with equal fields, the lookup now misses. The cache can take the whole incoming response to keep these identities or a cycle intact.
+If `response.row` is a key in `response.prices`, the cache preserves that link. After a refetch, `prices.has(row)` still distinguishes that row from a copy with identical fields.
 
 ## Know what is compared
 
@@ -31,13 +31,13 @@ The cache keeps an old value only if the new one has the same class and the same
 | `DateTime`, `Duration`, `BigDecimal` | The value, the name of the time zone, and the scale are equal |
 | `Option`, `Result`, and other values that implement Effect's `Equal` | All own properties are equal and `Equal.equals` returns true |
 
-If an incoming array or record has an own getter or setter, the cache takes that value without calling the accessor. If only the old value has an accessor, the cache can still reuse equal siblings. For example, a getter for the old `status` does not prevent sharing the `data` field. When only some entries change, the cache preserves ordinary fields named `constructor` or `__proto__` as data.
+The cache takes a new array or record as is if it defines a getter or setter. It never calls that accessor. If only the old `status` has a getter, the cache can still reuse `data`. The cache treats `constructor` and `__proto__` as data fields.
 
-Adding a property to a `Date`, `URL`, `Uint8Array`, `Map`, `Set`, `DateTime`, `Duration`, or `BigDecimal` makes the cache use the incoming value. This includes non-enumerable fields and symbols. You can freeze a decoded `BigDecimal`. The cache compares its coefficient and scale directly, so a refetch never needs to write a normalized value to it.
+Extra properties prevent reuse of `Date`, `URL`, `Uint8Array`, `Map`, `Set`, `DateTime`, `Duration`, and `BigDecimal` values. This includes symbols and non-enumerable fields. Frozen `BigDecimal` values work because the cache compares the coefficient and scale without changing them.
 
-To check a byte view for extra properties, JavaScript enumerates one key per byte. Above 64 KiB the cache takes the new view without that allocation, even if the bytes match. If the server assigns a new revision whenever any field changes, a [custom comparison](#use-your-own-comparison) can compare revisions instead.
+Above 64 KiB, the cache takes the new byte view to avoid listing one key per byte. If a server revision covers every field, you can [compare revisions](#use-your-own-comparison) instead.
 
-The comparison can inspect the root and up to 500 nested object levels. Beyond that it takes the incoming branch. When combining old and new fields, it checks own data fields and entries of maps and sets for links. If a new branch contains a byte view too large to inspect, the cache can take the whole response. Put links in data fields when you need them to survive a refetch. Getters and private fields can hide links.
+The cache compares up to 500 levels below the root, then takes the new branch. For cycles or large byte views, it can keep the whole response to preserve links. Store links in data fields, map entries, or set members. Getters and private fields can hide them.
 
 The cache replaces every other value, because the comparison cannot see all of its state. Examples are `HashMap`, `HashSet`, `URLSearchParams`, `Headers`, `Redacted`, subclasses of `Date` or `Map`, and other classes that neither come from `Schema.Class` nor implement `Equal`. It also cannot see [private fields](#compare-private-fields) of a `Schema.Class`.
 
@@ -57,7 +57,7 @@ const plainQueryClient = new QueryClient({
 
 An option on the call wins over `configureUtils`, and `configureUtils` wins over the QueryClient defaults. The QueryClient default applies only to objects and arrays that a query fetches. For `select` results, `setQueryData`, and plain strings or numbers, set the option on the call or with `configureUtils`.
 
-If a `persister` writes a fetched object back to its own key with `setQueryData`, pass the callback to `queryOptions`, `metadataOptions`, `infiniteOptions` or `configureUtils`. Pass `getNextPageParam` to `infiniteOptions`. The builder keeps these manual writes separate from the final fetch, so the QueryClient's sharing function runs once for the fetched result. A callback that you add to the returned options later or supply through QueryClient defaults bypasses this protection.
+If a `persister` calls `setQueryData` with the fetched object and key, pass it to `queryOptions`, `metadataOptions`, `infiniteOptions`, or `configureUtils`. Pass `getNextPageParam` to `infiniteOptions`. This reserves the QueryClient's sharing function for the completed fetch. If you add either callback later or through QueryClient defaults, the manual write can trigger the function first.
 
 Turn sharing off in these cases:
 
