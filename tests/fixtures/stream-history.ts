@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { sparseArray } from "./decoded-sharing";
+import { sparseArray } from "./array-values";
 import { RefetchMode, StreamSize } from "./stream-publications";
 
 const History = Schema.Array(Schema.Int.check(Schema.isGreaterThan(0)));

@@ -5,7 +5,6 @@ import * as Predicate from "effect/Predicate";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Schema from "effect/Schema";
-import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import {
   createContractHydrationRegistry,
@@ -17,6 +16,13 @@ import { createQueryFilter, viewPrefix } from "#effect-api-query/advanced";
 
 import { captureThrown } from "../fixtures/async";
 import { GetUser, group, makeUnusedRpcClient } from "../fixtures/effect-rpc";
+import {
+  invalidKeyValues,
+  encodingFailure,
+  keyErrors,
+  isJson,
+  isCanonical,
+} from "../fixtures/key-values";
 
 const ReadJson = Rpc.make("json.read", { payload: { value: Schema.Json } });
 const jsonGroup = RpcGroup.make(ReadJson);
@@ -97,20 +103,6 @@ const reverseKeys = (value: JsonValue): JsonValue => {
 
   return value;
 };
-
-const isCanonical = (value: JsonValue): boolean => {
-  if (Array.isArray(value)) {
-    return Object.isFrozen(value) && value.every(isCanonical);
-  }
-
-  if (Predicate.isObject(value)) {
-    return Object.isFrozen(value) && Object.values(value).every(isCanonical);
-  }
-
-  return !Object.is(value, -0);
-};
-
-const isJson = Schema.is(Schema.Json);
 
 const hashes = (...keys: readonly (readonly unknown[])[]) =>
   new Set(keys.map((key) => hashKey(key)));
@@ -434,40 +426,14 @@ describe("createRpcQueryUtils semantic keys", () => {
 
     const invalidGroup = RpcGroup.make(Invalid);
 
-    interface Cycle {
-      self?: Cycle;
-    }
-
-    const cycle: Cycle = {};
-    cycle.self = cycle;
-    const sparse = ["removed", "present"];
-    Reflect.deleteProperty(sparse, "0");
-    const inheritedSparse = ["removed", "present"];
-    Reflect.deleteProperty(inheritedSparse, "0");
-    const inheritedArrayPrototype = { 0: "inherited" };
-    Object.setPrototypeOf(inheritedArrayPrototype, Array.prototype);
-    Object.setPrototypeOf(inheritedSparse, inheritedArrayPrototype);
-
-    const invalidValues: readonly unknown[] = [
-      Number.NaN,
-      Number.POSITIVE_INFINITY,
-      Number.NEGATIVE_INFINITY,
-      1n,
-      Symbol("invalid"),
-      () => {},
-      sparse,
-      inheritedSparse,
-      cycle,
-      new Date(0),
-      new Map(),
-    ];
-
     const utils = createRpcQueryUtils(invalidGroup, {
       client: makeUnusedRpcClient(invalidGroup),
       keyPrefix: ["app"] as const,
     });
 
-    for (const invalidValue of invalidValues) {
+    for (const make of Object.values(invalidKeyValues)) {
+      const invalidValue = make();
+
       const error = captureThrown(EffectRpcQueryKeyError, () =>
         utils.invalid.read.queryKey({ input: { value: invalidValue } })
       );
@@ -486,32 +452,8 @@ describe("createRpcQueryUtils semantic keys", () => {
   });
 
   it("classifies construction and encoding failures without retaining payload values", () => {
-    const Construction = Rpc.make("errors.construction", {
-      payload: { secret: Schema.Literal("expected") },
-    });
-
-    const encodingFailure = new Error("encoding failed");
-
-    const FailingEncoding = Schema.String.pipe(
-      Schema.decodeTo(
-        Schema.String,
-        SchemaTransformation.transform<string, string>({
-          decode: (value) => value,
-          encode: () => {
-            throw encodingFailure;
-          },
-        })
-      )
-    );
-
-    const Encoding = Rpc.make("errors.encoding", {
-      payload: FailingEncoding,
-    });
-
-    const errors = RpcGroup.make(Construction, Encoding);
-
-    const utils = createRpcQueryUtils(errors, {
-      client: makeUnusedRpcClient(errors),
+    const utils = createRpcQueryUtils(keyErrors, {
+      client: makeUnusedRpcClient(keyErrors),
       keyPrefix: ["app"] as const,
     });
 

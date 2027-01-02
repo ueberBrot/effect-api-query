@@ -6,13 +6,9 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 
+import { cyclicList } from "../fixtures/array-values";
 import { DecodedRecord } from "../fixtures/decoded-record";
-import {
-  weight,
-  cyclicList,
-  unreadable,
-  opaqueChild,
-} from "../fixtures/decoded-sharing";
+import { weight, unreadable, opaqueChild } from "../fixtures/decoded-sharing";
 import { corruptObservation } from "../fixtures/oracle-checkpoints";
 import {
   fieldChecks,
