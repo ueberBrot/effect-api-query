@@ -10,6 +10,7 @@ import { isCallback } from "../core/configure";
 import { freezeMetadata } from "../core/metadata-query";
 import type {
   MutationOperation,
+  OperationPath,
   StreamingOperation,
   TreeErrors,
   UnaryOperation,
@@ -46,7 +47,7 @@ export interface CompiledHttpOperations {
 interface HttpEndpointDescription {
   readonly identity: HttpApiEndpointIdentity;
   readonly topLevel: boolean;
-  readonly path: readonly string[];
+  readonly path: OperationPath;
   readonly request: HttpRequestDescription;
 }
 

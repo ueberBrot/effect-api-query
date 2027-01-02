@@ -1,10 +1,13 @@
 import * as Predicate from "effect/Predicate";
 import * as Rpc from "effect/rpc/Rpc";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
+import * as EffectString from "effect/String";
+
+import type { OperationPath } from "../core/operation";
 
 export interface RpcContractOperation {
   readonly tag: string;
-  readonly path: readonly string[];
+  readonly path: OperationPath;
   readonly rpc: Rpc.AnyWithProps;
 }
 
@@ -21,5 +24,5 @@ export const rpcContractOperations = (
       throw new TypeError("Expected an Effect RPC declaration");
     }
 
-    return { tag: rpc._tag, path: rpc._tag.split("."), rpc };
+    return { tag: rpc._tag, path: EffectString.split(rpc._tag, "."), rpc };
   });

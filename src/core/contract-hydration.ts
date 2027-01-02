@@ -43,6 +43,7 @@ import {
   viewKey,
 } from "./key-layout";
 import { freezeMetadata } from "./metadata-query";
+import type { OperationPath } from "./operation";
 import {
   assertJsonEncodable,
   deriveJsonCodec,
@@ -373,10 +374,7 @@ const deriveHttpStreamCodec = (
 };
 
 const validateSegments = (
-  operations: readonly {
-    readonly name: string;
-    readonly path: readonly string[];
-  }[]
+  operations: readonly ContractRegistryOperation[]
 ): void => {
   const messages = {
     invalid: "cannot be projected into a hydration key",
@@ -640,7 +638,7 @@ const rpcCodecDerivations = (
 
 interface ContractRegistryOperation {
   readonly name: string;
-  readonly path: readonly string[];
+  readonly path: OperationPath;
   readonly derive: CodecDerivations;
 }
 

@@ -1,4 +1,5 @@
 import type { QueryFunction } from "@tanstack/query-core";
+import type * as EffectArray from "effect/Array";
 import type * as Cause from "effect/Cause";
 import type * as Effect from "effect/Effect";
 import type * as Stream from "effect/Stream";
@@ -36,9 +37,11 @@ export interface InputCodec {
   ) => Error;
 }
 
+export type OperationPath = EffectArray.NonEmptyReadonlyArray<string>;
+
 export interface OperationIdentity {
   readonly id: string;
-  readonly path: readonly string[];
+  readonly path: OperationPath;
   readonly errors: OperationErrors;
 
   readonly takeOptions: (options: RuntimeOptions) => unknown;
