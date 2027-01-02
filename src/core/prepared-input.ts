@@ -19,16 +19,12 @@ export interface InputOwner {
 }
 
 export interface ResolvedInput {
-  readonly input: unknown;
-  readonly slot: readonly [] | readonly [JsonValue];
-}
-
-interface PreparedValue extends ResolvedInput {
   readonly owner: InputOwner;
-  readonly slot: readonly [JsonValue];
+  readonly input: unknown;
+  readonly slot: JsonValue;
 }
 
-const values = new WeakMap<object, PreparedValue>();
+const values = new WeakMap<object, ResolvedInput>();
 const owners = new WeakMap<() => QueryKey, InputOwner>();
 
 export const registerInputOwner = (key: () => QueryKey, owner: InputOwner) => {
@@ -36,7 +32,7 @@ export const registerInputOwner = (key: () => QueryKey, owner: InputOwner) => {
 };
 
 const registerPreparedInput = <Input>(
-  value: PreparedValue
+  value: ResolvedInput
 ): PreparedInput<Input> => {
   const token = Object.freeze({
     "~effect-api-query/PreparedInput": Object.freeze({}),
@@ -80,7 +76,7 @@ export const readPreparedInput = (
 const prepareValue = (
   owner: InputOwner,
   value: ResolvedInput["input"]
-): PreparedValue => {
+): ResolvedInput => {
   const { codec, encoder } = owner;
   const input = codec.construct(value);
 
@@ -91,12 +87,12 @@ const prepareValue = (
     const encoded = (encoder ?? codec.encode)(input);
     step = "InvalidKeyValue";
 
-    const keyValue =
+    const slot =
       encoder === undefined
         ? canonicalizeOmittingUndefined(encoded)
         : canonicalize(encoded);
 
-    return { owner, input, slot: [keyValue] };
+    return { owner, input, slot };
   } catch (error) {
     throw codec.failure(step, error);
   }
@@ -106,11 +102,11 @@ const prepareValue = (
 export const resolveInput = (
   owner: InputOwner | undefined,
   value: ResolvedInput["input"]
-): ResolvedInput => {
+): ResolvedInput | undefined => {
   const prepared = readPreparedInput(owner, value);
 
   return owner === undefined
-    ? { input: undefined, slot: [] }
+    ? undefined
     : (prepared ?? prepareValue(owner, value));
 };
 
