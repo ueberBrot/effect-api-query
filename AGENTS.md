@@ -20,6 +20,10 @@ Before creating tracked documentation or reports, follow [file placement](docs/a
 
 Before writing or changing `it.prop` or `it.effect.prop` tests, read [property tests](docs/agents/property-tests.md).
 
+### Oracle tests
+
+Read [oracle tests](docs/agents/property-tests.md#oracle-tests) before exploring a contract with Oracles or working on an oracle and the production code in its `owns` list.
+
 ### Protocol specs
 
 `spec/*.spock` models `dispose` and rebuilds of Layer-owned trees, query owners, Reactivity invalidation, and stream publication, refetches, and snapshots. Read `vp exec spock skill` before changing a spec. After changing a protocol or its code, run `vp run spec` and `vp test run tests/core/*conformance.test.ts`, which checks real runs against the models. When they disagree, find out whether the code or the spec is wrong. Relax an invariant only when the decision behind it changed.

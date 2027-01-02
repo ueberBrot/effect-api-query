@@ -5786,15 +5786,15 @@
       ]
     },
     "source:docs/agents/property-tests.md": {
-      "fingerprint": "fa63dd1ef4d912947bdfaa4f5c809456fc2d21f110d22cde2151b3d1e8320519",
+      "fingerprint": "e9492bd2dcaf25c928d1de280fe57fdefe2cf44796cfdbba247e8b240ecedfd9",
       "snapshot": {
-        "docs/agents/property-tests.md": "5410200ff7024c21fcf5f702091355ed3a819c4b77deb9281a8f7fa373faf218"
+        "docs/agents/property-tests.md": "1762eed3d8ea4fa90a6504f5102665248383314470da983afece2576c68f3e86"
       },
-      "head": "3b6b8d51e9514ff440d2446eae6e8e50e52559f3",
-      "outcome": "out-of-scope",
-      "reason": "Contributor guidance for property test placement; it changes no library behavior or shipped guidance.",
+      "head": "7295c32575fe4bf12e3b5ef65044abf2077ab5f9",
+      "outcome": "no-change",
+      "reason": "This contributor workflow covers repository oracle checks and links to the four installed skills. All four resolve. It leaves the shipped API, usage and consumer skill unchanged.",
       "evidence": [
-        "vp test --run: 92 files, 1218 tests passed (examples included); vp run check, effect-check, api-types, framework-types (TS 7 tsrs and TS 5.9), fallow, docs-check (35 excerpt tests), effect-compatibility (29 files, 543 tests), toolchain-check and skills-check passed; intent validate skills passed. tests/core/retry-transient-failures.test.ts failed before the timeout fix (1 call instead of 4) and passes after; tests/http/create-utils.test.ts failed before the path-error ordering fix and passes after. Fresh consumer-agent discovery was not run in this task."
+        "Changed: docs/agents/property-tests.md at 7295c32575fe4bf12e3b5ef65044abf2077ab5f9"
       ]
     },
     "source:.changeset/stop-http-streams-on-dispose.md": {
