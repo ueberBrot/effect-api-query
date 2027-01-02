@@ -55,13 +55,9 @@ import {
   expectedMetadata,
   observeMetadata,
 } from "../fixtures/hydration-views";
-import {
-  makeHydrationClients,
-  parseSnapshot,
-  roundTripJson,
-} from "../fixtures/hydration.ts";
+import { parseSnapshot, roundTripJson } from "../fixtures/hydration.ts";
 import { LabeledAccount } from "../fixtures/labeled-account.ts";
-import { makeQueryClient } from "../fixtures/query-cache";
+import { makeHydrationClients, makeQueryClient } from "../fixtures/query-cache";
 import { Profile } from "../types/docs-hydration-rich.ts";
 import { Cursor } from "../types/docs-hydration-views.ts";
 

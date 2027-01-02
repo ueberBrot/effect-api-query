@@ -18,7 +18,8 @@ import {
 import { Profile } from "../types/docs-hydration-rich";
 import { captureFailure } from "./async";
 import { makeUnusedRpcClient } from "./effect-rpc";
-import { makeHydrationClients, encodeSnapshot } from "./hydration";
+import { encodeSnapshot } from "./hydration";
+import { makeHydrationClients } from "./query-cache";
 
 export const profileGroup = RpcGroup.make(
   Rpc.make("profile.read", {

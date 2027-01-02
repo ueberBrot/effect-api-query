@@ -3,11 +3,11 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Latch from "effect/Latch";
 
-import { makeHydrationClients } from "../fixtures/hydration";
 import {
   corruptObservation,
   effectChecks,
 } from "../fixtures/oracle-checkpoints";
+import { makeHydrationClients } from "../fixtures/query-cache";
 
 const id = "query-effects-service";
 const owners = ["server", "browser"] as const;

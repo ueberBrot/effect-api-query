@@ -17,12 +17,8 @@ import type { HydrationRegistry } from "#effect-api-query";
 
 import { makeRpcTestClient } from "./effect-rpc";
 import { makeUnusedHttpClient } from "./http-client";
-import {
-  restoreSnapshot,
-  makeHydrationClients,
-  encodeSnapshot,
-  roundTripJson,
-} from "./hydration";
+import { restoreSnapshot, encodeSnapshot, roundTripJson } from "./hydration";
+import { makeHydrationClients } from "./query-cache";
 
 export const Member = Schema.Union([Schema.BigInt, Schema.String]);
 

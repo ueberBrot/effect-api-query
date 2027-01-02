@@ -30,16 +30,12 @@ import {
   makeUnusedRpcClient,
 } from "../fixtures/effect-rpc.ts";
 import { makeStubHttpClient } from "../fixtures/http-client";
-import {
-  makeHydrationClients,
-  roundTripCallbacks,
-  roundTripJson,
-} from "../fixtures/hydration";
+import { roundTripCallbacks, roundTripJson } from "../fixtures/hydration";
 import {
   customProfileCodec,
   reorderedScope,
 } from "../fixtures/profile-snapshot";
-import { makeQueryClient } from "../fixtures/query-cache";
+import { makeHydrationClients, makeQueryClient } from "../fixtures/query-cache";
 import { Profile } from "../types/docs-hydration-rich.ts";
 import { Cursor, HistoryElement } from "../types/docs-hydration-views.ts";
 

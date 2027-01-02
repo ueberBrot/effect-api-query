@@ -29,9 +29,9 @@ import {
 } from "#effect-api-query/advanced";
 
 import { makeRpcTestClient } from "../fixtures/effect-rpc.ts";
-import { makeHydrationClients, roundTripJson } from "../fixtures/hydration.ts";
+import { roundTripJson } from "../fixtures/hydration.ts";
 import { makeControlledUserWrites } from "../fixtures/optimistic-users.ts";
-import { makeQueryClient } from "../fixtures/query-cache";
+import { makeHydrationClients, makeQueryClient } from "../fixtures/query-cache";
 import { makeUserEventConsumer } from "../fixtures/user-events.ts";
 import { Profile } from "../types/docs-hydration-rich.ts";
 import {
