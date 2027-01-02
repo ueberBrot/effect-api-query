@@ -6,6 +6,7 @@ import * as Stream from "effect/Stream";
 import {
   EffectRpcQueryConfigError,
   getExecutionCause,
+  isEffectRpcQueryError,
 } from "#effect-api-query";
 
 import { captureFailure, gate } from "../fixtures/async";
@@ -187,6 +188,7 @@ const expectedWrite = ({ view, at, cleanupFails }: Write) => ({
   pulls: at,
   closes: 1,
   cached: at === 1 ? undefined : data(view, 1),
+  operation: cleanupFails ? view : null,
   failure: cleanupFails ? ["write", "cleanup"] : "write",
 });
 
@@ -260,15 +262,21 @@ const observeWrite = Effect.fnUntraced(function* observeWrite({
     pulls,
     closes,
     cached: client.getQueryData(queryKey),
+    operation: isEffectRpcQueryError(result) ? result.operation : null,
     failure: result === failure ? "write" : reasons,
   };
 });
 
 oracleProperty({
-  owns,
+  owns: [
+    ...owns,
+    "src/core/streamed-query.ts#makeQuery",
+    "src/core/streamed-query.ts#prepareLivePolicy",
+    "src/core/streamed-query.ts#prepareAccumulatedPolicy",
+  ],
   law: {
     statement:
-      "A failed cache publication stops the source, closes it once and leaves the previous value intact. The original write error is rethrown. When cleanup also fails, the execution cause preserves both defects in order.",
+      "A failed cache publication stops the source, closes it once and leaves the previous value intact. The original write error is rethrown. When cleanup also fails, the RPC error identifies its view and its cause preserves both defects in order.",
     authority: "ADRs 0037 and 0072, publication and cleanup failures.",
     limits:
       "Synchronous RPC emissions. A native sharing callback rejects the first or second write. Ignore internal interruption reasons when comparing defects.",
