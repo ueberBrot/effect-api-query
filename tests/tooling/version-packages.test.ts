@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 
@@ -13,9 +13,16 @@ import {
   attempt,
   fixtureGitEnvironment,
   makeGitSandbox,
+  fixturePath,
+  stubCommand,
+  write,
 } from "../fixtures/git-environment";
 
-const fixtureEnv = { ...fixtureGitEnvironment(), GITHUB_ACTIONS: "true" };
+const fixtureEnv = {
+  ...fixtureGitEnvironment(),
+  GITHUB_ACTIONS: "true",
+  FIXTURE_EDIT: "",
+};
 
 const {
   fixture,
@@ -23,7 +30,6 @@ const {
   git,
   intent,
   read,
-  write,
   copy,
   addSkill,
   commit,
@@ -41,31 +47,6 @@ const recordUnchangedReview = async (cwd: string, reason: string) => {
 const version = async (cwd: string, env: NodeJS.ProcessEnv = fixtureEnv) =>
   await attempt(cwd, "node", ["scripts/version-packages.mts"], env);
 
-const withCommand = async (
-  cwd: string,
-  command: "git" | "vp",
-  script: string
-) => {
-  const bin = nodePath.join(cwd, ".git", "test-bin");
-  mkdirSync(bin, { recursive: true });
-  writeFileSync(nodePath.join(bin, command), `#!/bin/sh\n${script}\n`, {
-    mode: 0o755,
-  });
-
-  const executable = await run(cwd, "sh", [
-    "-c",
-    'command -v "$1"',
-    "sh",
-    command,
-  ]);
-
-  return {
-    ...fixtureEnv,
-    PATH: `${bin}${nodePath.delimiter}${process.env["PATH"] ?? ""}`,
-    FIXTURE_COMMAND: executable.trim(),
-  };
-};
-
 describe.concurrent("Changesets Intent review integration", () => {
   beforeAll(async () => {
     await init();
@@ -82,17 +63,37 @@ describe.concurrent("Changesets Intent review integration", () => {
         scripts: { "version-packages": manifest.scripts["version-packages"] },
       })
     );
-    mkdirSync(nodePath.join(fixture, ".changeset"));
     write(
       fixture,
       ".changeset/config.json",
       JSON.stringify({
         baseBranch: "main",
-        changelog: ["@changesets/cli/changelog", {}],
+        changelog: ["./changelog.mjs", {}],
       })
     );
-    mkdirSync(nodePath.join(fixture, "scripts/lib"), { recursive: true });
 
+    write(
+      fixture,
+      ".changeset/changelog.mjs",
+      `import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import changelog from "@changesets/cli/changelog";
+
+export default {
+  ...changelog,
+  getReleaseLine(...args) {
+    const file = process.env.FIXTURE_EDIT;
+    if (file === "package.json") {
+      const manifest = JSON.parse(readFileSync(file, "utf-8"));
+      manifest.exports = "./src/index.ts";
+      writeFileSync(file, JSON.stringify(manifest));
+    } else if (file) {
+      appendFileSync(file, "\\n// Unexpected generated edit.\\n");
+    }
+    return changelog.getReleaseLine(...args);
+  },
+};
+`
+    );
     copy([
       "scripts/version-packages.mts",
       "scripts/check-changesets.mts",
@@ -100,7 +101,6 @@ describe.concurrent("Changesets Intent review integration", () => {
       "scripts/lib/versioning-checkout.mts",
     ]);
     await addSkill("release-fixture", "package.json", "src/*.ts");
-    await git(fixture, "config", "core.hooksPath", "/dev/null");
     write(
       fixture,
       ".changeset/release-fixture.md",
@@ -123,9 +123,17 @@ describe.concurrent("Changesets Intent review integration", () => {
 
   afterAll(dispose);
 
-  it("records the generated release and its Intent review", async () => {
+  it("records the release and review in the current checkout despite inherited Git variables", async () => {
     await withCheckout(async (cwd) => {
-      await run(cwd, "vp", ["run", "version-packages"]);
+      await run(cwd, "vp", ["run", "version-packages"], {
+        ...fixtureEnv,
+        GIT_DIR: nodePath.join(cwd, ".git/unrelated-repository"),
+        GIT_WORK_TREE: fixture,
+        GIT_INDEX_FILE: nodePath.join(cwd, ".git/unrelated-index"),
+        GIT_LITERAL_PATHSPECS: "1",
+      });
+
+      await expect(git(fixture, "status", "--porcelain")).resolves.toBe("");
       expect(JSON.parse(read(cwd, "package.json"))).toMatchObject({
         version: "0.2.0",
       });
@@ -178,24 +186,6 @@ describe.concurrent("Changesets Intent review integration", () => {
     30_000
   );
 
-  it("ignores inherited Git variables", async () => {
-    await withCheckout(async (cwd) => {
-      const result = await version(cwd, {
-        ...fixtureEnv,
-        GIT_DIR: nodePath.join(fixture, ".git"),
-        GIT_WORK_TREE: fixture,
-        GIT_INDEX_FILE: nodePath.join(fixture, ".git/index"),
-        GIT_LITERAL_PATHSPECS: "1",
-      });
-
-      expect(result.status).toBe(0);
-      expect(JSON.parse(read(cwd, "package.json"))).toMatchObject({
-        version: "0.2.0",
-      });
-      await expect(git(fixture, "status", "--porcelain")).resolves.toBe("");
-    });
-  }, 30_000);
-
   it("handles a release diff and a review report larger than the process buffers", async () => {
     await withCheckout(async (cwd) => {
       const path = ".changeset/release-fixture.md";
@@ -222,19 +212,23 @@ describe.concurrent("Changesets Intent review integration", () => {
 
   it("rejects a failed Git diff even when it produced patch bytes", async () => {
     await withCheckout(async (cwd) => {
-      const env = await withCommand(
+      const gitPath = await run(cwd, "sh", ["-c", "command -v git"]);
+      stubCommand(
         cwd,
         "git",
-        `
-if [ "$1" = diff ] && [ "$4" = --binary ]; then
-  "$FIXTURE_COMMAND" "$@" || exit "$?"
+        `if [ "$1" = diff ] && [ "$4" = --binary ]; then
+  "$FIXTURE_GIT" "$@" || exit "$?"
   exit 23
 fi
-exec "$FIXTURE_COMMAND" "$@"
-`
+exec "$FIXTURE_GIT" "$@"`
       );
 
-      const result = await version(cwd, env);
+      const result = await version(cwd, {
+        ...fixtureEnv,
+        PATH: fixturePath(cwd),
+        FIXTURE_GIT: gitPath.trim(),
+      });
+
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("git diff failed (exit 23)");
     });
@@ -263,43 +257,13 @@ exec "$FIXTURE_COMMAND" "$@"
     "refuses an unexpected generated edit to %s before recording outcomes",
     async (file, refusal) => {
       await withCheckout(async (cwd) => {
-        write(
-          cwd,
-          ".changeset/config.json",
-          JSON.stringify({
-            baseBranch: "main",
-            changelog: ["./changelog.mjs", {}],
-          })
-        );
-        write(
-          cwd,
-          ".changeset/changelog.mjs",
-          `
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
-export default {
-  getReleaseLine() {
-    const file = ${JSON.stringify(file)};
-    if (file === "package.json") {
-      const manifest = JSON.parse(readFileSync(file, "utf-8"));
-      manifest.exports = "./src/index.ts";
-      writeFileSync(file, JSON.stringify(manifest));
-    } else {
-      appendFileSync(file, "\\n// Unexpected generated edit.\\n");
-    }
-    return "Generated fixture release.";
-  },
-  getDependencyReleaseLine() { return ""; },
-};
-`
-        );
-        await run(cwd, "vp", ["fmt"]);
-        await commit(cwd);
-        await recordUnchangedReview(
-          cwd,
-          "The fixture changelog injects an edit to test the release guard; consumer guidance is unchanged."
-        );
         const before = read(cwd, ".intent/review-state.json");
-        const result = await version(cwd);
+
+        const result = await version(cwd, {
+          ...fixtureEnv,
+          FIXTURE_EDIT: file,
+        });
+
         expect(result.status).not.toBe(0);
         expect(read(cwd, ".intent/review-state.json")).toBe(before);
         expect(result.stderr).toContain(refusal);
@@ -313,10 +277,9 @@ const checkSummary = async (file: string, summary: string) => {
   const cwd = mkdtempSync(nodePath.join(tmpdir(), "check-changesets-"));
 
   try {
-    const path = nodePath.join(cwd, ".changeset", file);
-    mkdirSync(nodePath.dirname(path), { recursive: true });
-    writeFileSync(
-      path,
+    write(
+      cwd,
+      nodePath.join(".changeset", file),
       `---\n"release-fixture": minor\n---\n\nPublish the change.\n\n${summary}\n`
     );
     write(cwd, ".changeset/README.md", "Commit: example only\n");
@@ -328,10 +291,10 @@ const checkSummary = async (file: string, summary: string) => {
 
 describe("Changeset commit directives", () => {
   it.each([
-    ["fixture.md", "Commit: main~1"],
-    ["pre/bad.md", "  COMMIT:\nabcdef1"],
-    ["fixture.md", "PR: #12 commit: not-a-sha"],
-  ])("rejects a malformed directive in %s", async (file, directive) => {
+    ["revision syntax", "fixture.md", "Commit: main~1"],
+    ["a line break", "pre/bad.md", "  COMMIT:\nabcdef1"],
+    ["a non-hex value", "fixture.md", "PR: #12 commit: not-a-sha"],
+  ])("rejects %s in a commit directive", async (_reason, file, directive) => {
     await expect(checkSummary(file, directive)).rejects.toThrow(
       `.changeset/${file}: invalid commit directive`
     );

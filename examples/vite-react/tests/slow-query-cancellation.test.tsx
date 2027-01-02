@@ -117,6 +117,28 @@ const makeApplication = ({
   return { application, operations, statusSignals };
 };
 
+const startDuringStatusRead = async (
+  options: Parameters<typeof makeApplication>[0],
+  transport?: Transport
+) => {
+  const fixture = makeApplication(options);
+
+  const hook = renderHook(() =>
+    useSlowQueryCancellation(fixture.application, transport)
+  );
+
+  let starting: Promise<void> | undefined;
+
+  act(() => {
+    starting = hook.result.current.start();
+  });
+  await waitFor(() => {
+    expect(fixture.statusSignals).toHaveLength(1);
+  });
+
+  return { ...fixture, hook, starting };
+};
+
 describe("shared slow-query cancellation lifetime", () => {
   afterEach(cleanup);
 
@@ -317,22 +339,9 @@ describe("shared slow-query cancellation lifetime", () => {
   });
 
   it("unmounting during the first http status request stops the request and interrupts the slow query", async () => {
-    const { application, operations, statusSignals } = makeApplication({
-      readStatus: () => Effect.never,
-    });
+    const { application, operations, statusSignals, hook, starting } =
+      await startDuringStatusRead({ readStatus: () => Effect.never }, "http");
 
-    const hook = renderHook(() =>
-      useSlowQueryCancellation(application, "http")
-    );
-
-    let starting: Promise<void> | undefined;
-
-    act(() => {
-      starting = hook.result.current.start();
-    });
-    await waitFor(() => {
-      expect(statusSignals).toHaveLength(1);
-    });
     hook.unmount();
     await starting;
     expect(statusSignals[0]?.aborted).toBe(true);
@@ -346,20 +355,12 @@ describe("shared slow-query cancellation lifetime", () => {
     let active = true;
     const release = Deferred.makeUnsafe<DiagnosticOperationStatus>();
 
-    const { application, operations, statusSignals } = makeApplication({
-      isActive: () => active,
-      readStatus: () => Deferred.await(release),
-    });
+    const { operations, statusSignals, hook, starting } =
+      await startDuringStatusRead({
+        isActive: () => active,
+        readStatus: () => Deferred.await(release),
+      });
 
-    const hook = renderHook(() => useSlowQueryCancellation(application));
-    let starting: Promise<void> | undefined;
-
-    act(() => {
-      starting = hook.result.current.start();
-    });
-    await waitFor(() => {
-      expect(statusSignals).toHaveLength(1);
-    });
     active = false;
     await act(async () => {
       await Effect.runPromise(

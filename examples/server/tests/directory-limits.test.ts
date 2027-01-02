@@ -1,15 +1,13 @@
-import { directoryLimits, exampleHttpApi } from "@effect-api-query/contracts";
-import { makeExampleRpcClient } from "@effect-api-query/contracts/client";
+import { directoryLimits } from "@effect-api-query/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpStatus from "effect/http/HttpStatus";
 import * as TestClock from "effect/testing/TestClock";
 
 import { makeUsers } from "../src/users.ts";
-import { startExampleServerFixture } from "./fixtures/example-server.ts";
+import { startDirectoryClients } from "./fixtures/example-server.ts";
 
 const longestUser = {
   name: "n".repeat(directoryLimits.nameLength),
@@ -84,12 +82,7 @@ describe("example directory limits", () => {
 
   it.effect("shares the last write slot across RPC and HTTP", () =>
     Effect.gen(function* shareWriteCapacity() {
-      const { server, seed, writeToken } = yield* startExampleServerFixture();
-      const rpc = yield* makeExampleRpcClient(server.rpcUrl);
-
-      const http = yield* HttpApiClient.make(exampleHttpApi, {
-        baseUrl: server.url,
-      }).pipe(Effect.provide(FetchHttpClient.layer));
+      const { rpc, http, seed, writeToken } = yield* startDirectoryClients();
 
       const seeded = yield* seed({
         users: Array.from(
@@ -168,12 +161,7 @@ describe("example directory limits", () => {
 
   it.effect("rejects oversized fields through RPC and HTTP contracts", () =>
     Effect.gen(function* validateContractInputs() {
-      const { server } = yield* startExampleServerFixture();
-      const rpc = yield* makeExampleRpcClient(server.rpcUrl);
-
-      const http = yield* HttpApiClient.make(exampleHttpApi, {
-        baseUrl: server.url,
-      }).pipe(Effect.provide(FetchHttpClient.layer));
+      const { server, rpc, http } = yield* startDirectoryClients();
 
       for (const invalid of invalidUsers) {
         expect(

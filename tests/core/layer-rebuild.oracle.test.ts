@@ -124,11 +124,10 @@ const observeBuild = ({ ending, abort }: Attempt) =>
 
     const http = makeStatusTree({
       missingClient: ending === "missing",
-      acquire: Effect.promise(async () => {
+      acquire: Effect.sync(() => {
         builds += 1;
         opening.open();
-        await ready.promise;
-      }),
+      }).pipe(Effect.andThen(ready.await)),
       ready: (build) => {
         if (
           build === 0 &&

@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { fileURLToPath } from "node:url";
 
+import * as Effect from "effect/Effect";
 import { createServer, createServerModuleRunner } from "vite-plus";
 import type { Plugin } from "vite-plus";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
+import { gate } from "../../../tests/fixtures/async";
 import type * as ServerHost from "../src/lib/server-host.ts";
 
 const webHandler = "@effect-api-query/server/web-handler";
@@ -13,7 +15,7 @@ const hostModule = `
 import * as Effect from "effect/Effect";
 
 export const makeExampleHost = () =>
-  Effect.acquireRelease(Effect.succeed({}), () =>
+  Effect.acquireRelease(Effect.sync(globalThis.onExampleHostOpened), () =>
     Effect.sync(globalThis.onExampleHostClosed)
   );
 `;
@@ -26,8 +28,11 @@ const replaceHost: Plugin = {
 };
 
 describe("example host", () => {
-  it("closes when the dev server reloads", async () => {
-    const onClosed = vi.fn<() => void>();
+  it("starts once on demand and closes when the dev server reloads", async () => {
+    const onOpened = vi.fn<() => object>(() => ({}));
+    vi.stubGlobal("onExampleHostOpened", onOpened);
+    const closed = gate();
+    const onClosed = vi.fn<() => void>(closed.open);
     vi.stubGlobal("onExampleHostClosed", onClosed);
 
     const server = await createServer({
@@ -51,13 +56,20 @@ describe("example host", () => {
       "/src/lib/server-host.ts"
     );
 
-    await getExampleHost();
+    expect(onOpened).not.toHaveBeenCalled();
+
+    const [first, second] = await Promise.all([
+      getExampleHost(),
+      getExampleHost(),
+    ]);
+
+    expect(first).toBe(second);
+    expect(onOpened).toHaveBeenCalledOnce();
     expect(onClosed).not.toHaveBeenCalled();
 
     ssr.hot.send({ type: "full-reload" });
 
-    await vi.waitFor(() => {
-      expect(onClosed).toHaveBeenCalledOnce();
-    });
+    await Effect.runPromise(closed.await.pipe(Effect.timeout("2 seconds")));
+    expect(onClosed).toHaveBeenCalledOnce();
   });
 });

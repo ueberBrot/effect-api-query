@@ -59,31 +59,36 @@ const sse = (body: string, headers = {}) =>
     headers: { "content-type": "text/event-stream", ...headers },
   });
 
+const cacheHistory = Effect.gen(function* cacheHistory() {
+  const client = yield* makeStubHttpClient(api, () =>
+    sse("data: 1\n\ndata: null\n\n", { "x-version": "4" })
+  );
+
+  const http = createHttpApiQueryUtils(api, {
+    client,
+    keyPrefix: ["views"],
+  });
+
+  const queryClient = yield* makeQueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+
+  const history = yield* Effect.promise(
+    async () =>
+      await queryClient.query(
+        http.items.watch.streamedOptions({ maxChunks: "unbounded" })
+      )
+  );
+
+  return { http, queryClient, history };
+});
+
 it.effect(
   "caches decoded SSE views and preserves declared header wrappers",
   () =>
     Effect.gen(function* cacheDecodedSseViews() {
-      const client = yield* makeStubHttpClient(api, () =>
-        sse("data: 1\n\ndata: null\n\n", { "x-version": "4" })
-      );
-
-      const http = createHttpApiQueryUtils(api, {
-        client,
-        keyPrefix: ["views"],
-      });
-
-      const queryClient = yield* makeQueryClient({
-        defaultOptions: { queries: { retry: false } },
-      });
-
-      expect(
-        yield* Effect.promise(
-          async () =>
-            await queryClient.query(
-              http.items.watch.streamedOptions({ maxChunks: "unbounded" })
-            )
-        )
-      ).toStrictEqual([1, undefined]);
+      const { http, queryClient, history } = yield* cacheHistory;
+      expect(history).toStrictEqual([1, undefined]);
       expect(
         yield* Effect.promise(
           async () => await queryClient.query(http.items.watch.liveOptions())
@@ -307,25 +312,7 @@ it.effect(
   "preserves cached HTTP history when another decoder policy fails",
   () =>
     Effect.gen(function* preserveHistoryAfterDecoderFailure() {
-      const client = yield* makeStubHttpClient(api, () =>
-        sse("data: 1\n\ndata: null\n\n", { "x-version": "4" })
-      );
-
-      const http = createHttpApiQueryUtils(api, {
-        client,
-        keyPrefix: ["views"],
-      });
-
-      const queryClient = yield* makeQueryClient({
-        defaultOptions: { queries: { retry: false } },
-      });
-
-      yield* Effect.promise(
-        async () =>
-          await queryClient.query(
-            http.items.watch.streamedOptions({ maxChunks: "unbounded" })
-          )
-      );
+      const { http, queryClient } = yield* cacheHistory;
 
       const decoderClient = yield* makeStubHttpClient(
         api,

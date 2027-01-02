@@ -446,10 +446,28 @@ it.effect(
         const leafKey =
           adapter === "rpc" ? rpc.users.read.key() : http.users.read.key();
 
+        const rpcInput = { input: { id: 1 } };
+        const httpInput = { input: { params: { id: 1 } } };
+
         const key =
           adapter === "rpc"
-            ? rpc.users.read.queryKey({ input: { id: 1 } })
-            : http.users.read.queryKey({ input: { params: { id: 1 } } });
+            ? rpc.users.read.queryKey(rpcInput)
+            : http.users.read.queryKey(httpInput);
+
+        const query = (policy?: { staleTime: number; retry: boolean }) =>
+          Effect.promise(async () =>
+            adapter === "rpc"
+              ? await queryClient.query(
+                  rpc.users.read.queryOptions({ ...rpcInput, ...policy })
+                )
+              : await queryClient.query(
+                  http.users.read.queryOptions({ ...httpInput, ...policy })
+                )
+          );
+
+        const defaults = () =>
+          queryClient.getQueryCache().find({ queryKey: key, exact: true })
+            ?.options;
 
         queryClient.setQueryDefaults(rootKey, {
           staleTime: 60_000,
@@ -459,68 +477,21 @@ it.effect(
         queryClient.setQueryDefaults([...leafKey, "query"], {
           staleTime: 120_000,
         });
-        expect(
-          yield* Effect.promise(async () =>
-            adapter === "rpc"
-              ? await queryClient.query(
-                  rpc.users.read.queryOptions({ input: { id: 1 } })
-                )
-              : await queryClient.query(
-                  http.users.read.queryOptions({
-                    input: { params: { id: 1 } },
-                  })
-                )
-          )
-        ).toBe("server");
-        expect(
-          queryClient.getQueryCache().find({ queryKey: key, exact: true })
-            ?.options
-        ).toMatchObject({
+        expect(yield* query()).toBe("server");
+        expect(defaults()).toMatchObject({
           staleTime: 120_000,
           gcTime: 600_000,
           retry: 2,
         });
         queryClient.setQueryData(key, "native");
 
-        const cached = yield* Effect.promise(async () =>
-          adapter === "rpc"
-            ? await queryClient.query(
-                rpc.users.read.queryOptions({ input: { id: 1 } })
-              )
-            : await queryClient.query(
-                http.users.read.queryOptions({
-                  input: { params: { id: 1 } },
-                })
-              )
-        );
-
-        expect({ data: cached, calls: calls[adapter] }).toStrictEqual({
+        expect({ data: yield* query(), calls: calls[adapter] }).toStrictEqual({
           data: "native",
           calls: 1,
         });
-        expect(
-          yield* Effect.promise(async () =>
-            adapter === "rpc"
-              ? await queryClient.query(
-                  rpc.users.read.queryOptions({
-                    input: { id: 1 },
-                    staleTime: 0,
-                    retry: false,
-                  })
-                )
-              : await queryClient.query(
-                  http.users.read.queryOptions({
-                    input: { params: { id: 1 } },
-                    staleTime: 0,
-                    retry: false,
-                  })
-                )
-          )
-        ).toBe("server");
+        expect(yield* query({ staleTime: 0, retry: false })).toBe("server");
         expect({
-          options: queryClient
-            .getQueryCache()
-            .find({ queryKey: key, exact: true })?.options,
+          options: defaults(),
           calls: calls[adapter],
           data: queryClient.getQueryData(key),
           entries: queryClient.getQueryCache().getAll().length,

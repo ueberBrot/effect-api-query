@@ -1845,6 +1845,17 @@ const observedString = (encode: (value: string) => string) =>
     )
   );
 
+const restoreTree = <Tree, Encoded>(
+  schema: Schema.Codec<Tree, Encoded>,
+  tree: Tree
+) =>
+  restoreQueries(
+    createContractHydrationRegistry(
+      RpcGroup.make(Rpc.make("read", { success: schema }))
+    ),
+    [[rpcKey("read"), tree]]
+  );
+
 it.effect("encodes each value of a recursive union once per level", () =>
   Effect.gen(function* encodesRecursiveUnion() {
     interface Branch {
@@ -1872,13 +1883,7 @@ it.effect("encodes each value of a recursive union once per level", () =>
       tree = { children: [tree], type: "c" };
     }
 
-    const registry = createContractHydrationRegistry(
-      RpcGroup.make(Rpc.make("read", { success: TreeSchema }))
-    );
-
-    expect(
-      yield* restoreQueries(registry, [[rpcKey("read"), tree]])
-    ).toStrictEqual([tree]);
+    expect(yield* restoreTree(TreeSchema, tree)).toStrictEqual([tree]);
     expect(encode).toHaveBeenCalledOnce();
   })
 );
@@ -1911,13 +1916,7 @@ it.effect("encodes a recursive union with a class once per level", () =>
       tree = { child: tree, owner: labeledAccount };
     }
 
-    const registry = createContractHydrationRegistry(
-      RpcGroup.make(Rpc.make("read", { success: TreeSchema }))
-    );
-
-    expect(
-      yield* restoreQueries(registry, [[rpcKey("read"), tree]])
-    ).toStrictEqual([tree]);
+    expect(yield* restoreTree(TreeSchema, tree)).toStrictEqual([tree]);
     expect(encode).toHaveBeenCalledOnce();
   })
 );
@@ -1994,9 +1993,12 @@ describe("eager validation & HydrationCodecError", () => {
   });
 
   it.each([
-    Schema.MacKey(Mac.hmacSha256),
-    Schema.Struct({ key: Schema.MacKey(Mac.hmacSha256) }),
-  ])("rejects crypto keys, which Effect never writes as JSON", (success) => {
+    { location: "the root", success: Schema.MacKey(Mac.hmacSha256) },
+    {
+      location: "a field",
+      success: Schema.Struct({ key: Schema.MacKey(Mac.hmacSha256) }),
+    },
+  ])("rejects a crypto key at $location of a JSON response", ({ success }) => {
     const group = RpcGroup.make(Rpc.make("read", { success }));
 
     expect(() => createContractHydrationRegistry(group)).toThrow(
@@ -2084,9 +2086,12 @@ describe("eager validation & HydrationCodecError", () => {
       })
   );
 
-  it.each([Schema.Unknown, Schema.ObjectKeyword])(
-    "rejects an optional property with an implicit JSON fallback",
-    (fallback) => {
+  it.each([
+    { name: "Unknown", fallback: Schema.Unknown },
+    { name: "ObjectKeyword", fallback: Schema.ObjectKeyword },
+  ])(
+    "rejects an implicit JSON fallback for an optional $name property",
+    ({ fallback }) => {
       const group = RpcGroup.make(
         Rpc.make("read", {
           success: Schema.Struct({ value: Schema.optionalKey(fallback) }),

@@ -71,6 +71,34 @@ const makeReports = Effect.fnUntraced(function* makeReports(
   return createRpcQueryUtils(group, { client });
 });
 
+const makeReportRefetch = Effect.fnUntraced(function* makeReportRefetch() {
+  let reads = 0;
+
+  const rpc = yield* makeReports(() => {
+    reads += 1;
+
+    return report(1);
+  });
+
+  const queryClient = yield* makeQueryClient({
+    defaultOptions: { queries: { structuralSharing: false } },
+  });
+
+  const refetch = (options: ReturnType<typeof rpc.report.queryOptions>) =>
+    Effect.promise(async () => {
+      const previous = reads;
+      await queryClient.query(options);
+      const first = queryClient.getQueryData(options.queryKey);
+      await queryClient.query(options);
+      const second = queryClient.getQueryData(options.queryKey);
+      queryClient.clear();
+
+      return { first, second, reads: reads - previous };
+    });
+
+  return { rpc, queryClient, refetch };
+});
+
 class Counter {
   readonly label = "count";
   readonly #count: number;
@@ -356,46 +384,37 @@ describe("sharing of decoded query data", () => {
 
   it.effect("lets a call turn sharing on over a QueryClient default", () =>
     Effect.gen(function* overrideClientDefault() {
-      const rpc = yield* makeReports(() => report(1));
-
-      const queryClient = new QueryClient({
-        defaultOptions: { queries: { structuralSharing: false } },
-      });
+      const { rpc, refetch } = yield* makeReportRefetch();
 
       for (const options of [
         rpc.report.queryOptions({ structuralSharing: true }),
         // @ts-expect-error Only code without exactOptionalPropertyTypes can pass undefined.
         rpc.report.queryOptions({ structuralSharing: undefined }),
       ]) {
-        yield* Effect.promise(async () => await queryClient.query(options));
-        const first = queryClient.getQueryData(options.queryKey);
-        yield* Effect.promise(async () => await queryClient.query(options));
+        const { first, second, reads } = yield* refetch(options);
+        expect(reads).toBe(2);
         expect(first).toBeDefined();
-        expect(queryClient.getQueryData(options.queryKey)).toBe(first);
-        queryClient.clear();
+        expect(second).toBe(first);
       }
     })
   );
 
   it.effect("lets a key default hide a QueryClient default", () =>
     Effect.gen(function* hideClientDefault() {
-      const rpc = yield* makeReports(() => report(1));
-
-      const queryClient = new QueryClient({
-        defaultOptions: { queries: { structuralSharing: false } },
-      });
+      const { rpc, queryClient, refetch } = yield* makeReportRefetch();
 
       // @ts-expect-error Only code without exactOptionalPropertyTypes can pass undefined.
       queryClient.setQueryDefaults(rpc.report.key(), {
         structuralSharing: undefined,
       });
-      const options = rpc.report.queryOptions();
-      yield* Effect.promise(async () => await queryClient.query(options));
-      const first = queryClient.getQueryData(options.queryKey);
-      yield* Effect.promise(async () => await queryClient.query(options));
+
+      const { first, second, reads } = yield* refetch(
+        rpc.report.queryOptions()
+      );
+
+      expect(reads).toBe(2);
       expect(first).toBeDefined();
-      expect(queryClient.getQueryData(options.queryKey)).toBe(first);
-      queryClient.clear();
+      expect(second).toBe(first);
     })
   );
 

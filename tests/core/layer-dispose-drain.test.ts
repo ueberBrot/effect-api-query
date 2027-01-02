@@ -63,13 +63,14 @@ const makeServer = ({ entered, released }: Gates, events: string[]) =>
       "accounts.read": () =>
         Effect.sync(entered.open).pipe(Effect.andThen(Effect.never)),
       "accounts.rename": ({ id }) =>
-        Effect.promise(async () => {
-          entered.open();
-          await released.promise;
-          events.push("renamed");
+        Effect.sync(entered.open).pipe(
+          Effect.andThen(released.await),
+          Effect.map(() => {
+            events.push("renamed");
 
-          return id;
-        }),
+            return id;
+          })
+        ),
       "accounts.watch": () =>
         Stream.concat(
           Stream.make(1),
@@ -234,6 +235,8 @@ describe("draining dispose", () => {
       await expect(
         rpc.accounts.rename.call({ input: { id: 11 } })
       ).resolves.toBe(11);
+      await rpc.dispose();
+      expect(events).toStrictEqual(["renamed", "closed"]);
     }
   );
 

@@ -312,9 +312,7 @@ describe.each(streamViews)("a $view interceptor that waits", ({ view }) => {
         yield* setup(Stream.concat(Stream.make(1), Stream.never), 1);
 
       const unsubscribe = subscribe();
-      yield* Effect.promise(async () => {
-        await entered.promise;
-      });
+      yield* entered.await;
       unsubscribe();
       released.open();
       yield* nextTurn;
@@ -337,9 +335,7 @@ describe.each(streamViews)("a $view interceptor that waits", ({ view }) => {
       const isIdle = () => queryClient.isFetching() === 0;
       yield* waitForQueryState(queryClient, isIdle);
       void queryClient.invalidateQueries();
-      yield* Effect.promise(async () => {
-        await entered.promise;
-      });
+      yield* entered.await;
       void queryClient.invalidateQueries();
       yield* waitForQueryState(queryClient, isIdle);
       released.open();

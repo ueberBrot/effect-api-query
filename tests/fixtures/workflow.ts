@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { isAlias, isMap, isNode, isSeq, parseDocument } from "yaml";
 
+export const expression = (body: string) => `\${{ ${body} }}`;
+
 export const readWorkflow = (name: "ci" | "deploy-docs" | "release") => {
   const workflow = parseDocument(
     readFileSync(

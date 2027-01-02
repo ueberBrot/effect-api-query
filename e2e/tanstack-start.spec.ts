@@ -10,6 +10,7 @@ import {
   everyBrowser,
   isHttpRequest,
   prepareExampleApplication,
+  runHttpStreams,
   startExampleTest as test,
   recordsRpc,
 } from "./example-application.ts";
@@ -72,26 +73,17 @@ test(
   { tag: everyBrowser },
   async ({ exampleUrl, page }) => {
     await page.goto(`${exampleUrl}/workflows?example=streams`);
-    const start = page.getByRole("button", { name: "Start streams" });
-    await start.click();
-    await expect(
-      page.getByText("Latest update: 8", { exact: true })
-    ).toBeVisible();
-    await expect(page.getByText("Streams idle", { exact: true })).toBeVisible();
+    await runHttpStreams(page);
     await simulateBackForwardCacheRestore(page);
 
     await page.getByLabel("HTTP stream format").selectOption("ndjson");
-    await start.click();
-    await expect(
-      page.getByText("Latest update: 8", { exact: true })
-    ).toBeVisible();
-    await expect(page.getByText("Streams idle", { exact: true })).toBeVisible();
+    await runHttpStreams(page);
 
     const started = page.waitForRequest((request) =>
       isHttpRequest(request, "GET", "/workflows/ndjson")
     );
 
-    await start.click();
+    await page.getByRole("button", { name: "Start streams" }).click();
     const request = await started;
     await expectRequestAbortedOnDeparture(page, request);
   }

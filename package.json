@@ -117,5 +117,14 @@
       "optional": true
     }
   },
-  "packageManager": "pnpm@12.26.0"
+  "packageManager": "pnpm@12.26.0",
+  "intent": {
+    "skills": [
+      "@tanstack/*",
+      "workspace:@ueberbrot/effect-api-query",
+      "fallow",
+      "get-tsconfig",
+      "ultracite"
+    ]
+  }
 }

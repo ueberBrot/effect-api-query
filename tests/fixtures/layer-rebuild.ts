@@ -144,9 +144,7 @@ export const observeReleases = Effect.fnUntraced(function* observeReleases({
         client.query(http.status.read.queryOptions({ retry: false }))
       )
     );
-    yield* Effect.promise(async () => {
-      await closing.promise;
-    });
+    yield* closing.await;
   }
 
   const dispose = async () => {

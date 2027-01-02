@@ -1,5 +1,7 @@
 ## Agent skills
 
+Before editing files for a substantial task, run `vp exec intent list` from the workspace root, then use `vp exec intent load <package>#<skill>` to read and follow the most specific matching skills.
+
 ### Shipped library skill
 
 When changing public behavior, usage documentation, or shipped guidance, run `vp exec intent meta generate-skill` and follow the installed maintenance procedure. Read the shared [planning record](_artifacts/skill_spec.md); maintain its domain map and skill tree alongside the affected guidance. Run `vp exec intent maintainer sync`, review actual source changes with `vp exec intent maintainer review --json`, and record justified outcomes for the owned skill, planning, and source items after task checks. Leave unrelated skills unresolved. Run `vp exec intent maintainer check`, report pending work, and finish with `vp run skills-check`.

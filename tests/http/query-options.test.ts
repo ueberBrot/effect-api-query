@@ -21,45 +21,63 @@ const Page = Schema.Struct({
   next: Schema.NullOr(Schema.Finite),
 });
 
+const PageQuery = Schema.Struct({
+  cursor: Schema.FiniteFromString,
+  filter: Schema.String,
+});
+
 const Api = HttpApi.make("pages").add(
   HttpApiGroup.make("users").add(
     HttpApiEndpoint.get("list", "/users", {
-      query: { cursor: Schema.FiniteFromString, filter: Schema.String },
+      query: PageQuery,
       success: Page,
       error: Schema.String,
     })
   )
 );
 
+type ListPages = (
+  query: typeof PageQuery.Type
+) => Effect.Effect<typeof Page.Type, string>;
+
+const makePageClient = (list: ListPages) => {
+  const handlers = HttpApiBuilder.group(Api, "users", (group) =>
+    group.handle("list", ({ query }) => list(query))
+  );
+
+  return HttpApiTest.groups(Api, ["users"]).pipe(
+    Effect.provide(Layer.merge(handlers, HttpServer.layerServices))
+  );
+};
+
+const makePageQueries = Effect.fnUntraced(function* makePageQueries(
+  list: ListPages
+) {
+  const client = yield* makePageClient(list);
+
+  const queryClient = yield* makeQueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+
+  const utils = createHttpApiQueryUtils(Api, { client, keyPrefix: ["test"] });
+
+  return { queryClient, utils };
+});
+
 describe("HTTP query options", () => {
   it.effect(
     "maps HTTP page requests, partitions stable filters, and refetches through native invalidation",
     () =>
       Effect.gen(function* mapsPageRequests() {
-        const requests: { cursor: number; filter: string }[] = [];
+        const requests: (typeof PageQuery.Type)[] = [];
 
-        const handlers = HttpApiBuilder.group(Api, "users", (group) =>
-          group.handle("list", ({ query }) => {
-            requests.push(query);
+        const { queryClient, utils } = yield* makePageQueries((query) => {
+          requests.push(query);
 
-            return Effect.succeed({
-              items: [`${query.filter}:${query.cursor}`],
-              next: query.cursor < 1 ? query.cursor + 1 : null,
-            });
-          })
-        );
-
-        const client = yield* HttpApiTest.groups(Api, ["users"]).pipe(
-          Effect.provide(Layer.mergeAll(handlers, HttpServer.layerServices))
-        );
-
-        const utils = createHttpApiQueryUtils(Api, {
-          client,
-          keyPrefix: ["test"],
-        });
-
-        const queryClient = yield* makeQueryClient({
-          defaultOptions: { queries: { retry: false } },
+          return Effect.succeed({
+            items: [`${query.filter}:${query.cursor}`],
+            next: query.cursor < 1 ? query.cursor + 1 : null,
+          });
         });
 
         const options = utils.users.list.infiniteOptions({
@@ -130,26 +148,11 @@ describe("HTTP query options", () => {
       `preserves cached HTTP pages after a later ${failure} failure`,
       () =>
         Effect.gen(function* preservesCachedPages() {
-          const handlers = HttpApiBuilder.group(Api, "users", (group) =>
-            group.handle("list", ({ query }) =>
-              query.cursor === 0
-                ? Effect.succeed({ items: ["first"], next: 1 })
-                : Effect.fail("page unavailable")
-            )
+          const { queryClient, utils } = yield* makePageQueries(({ cursor }) =>
+            cursor === 0
+              ? Effect.succeed({ items: ["first"], next: 1 })
+              : Effect.fail("page unavailable")
           );
-
-          const client = yield* HttpApiTest.groups(Api, ["users"]).pipe(
-            Effect.provide(Layer.mergeAll(handlers, HttpServer.layerServices))
-          );
-
-          const utils = createHttpApiQueryUtils(Api, {
-            client,
-            keyPrefix: ["test"],
-          });
-
-          const queryClient = yield* makeQueryClient({
-            defaultOptions: { queries: { retry: false } },
-          });
 
           const options = utils.users.list.infiniteOptions({
             initialPageParam: 0,
@@ -212,17 +215,11 @@ describe("HTTP query options", () => {
         let requests = 0;
         let encodings = 0;
 
-        const handlers = HttpApiBuilder.group(Api, "users", (group) =>
-          group.handle("list", () => {
-            requests += 1;
+        const client = yield* makePageClient(() => {
+          requests += 1;
 
-            return Effect.succeed({ items: [], next: null });
-          })
-        );
-
-        const client = yield* HttpApiTest.groups(Api, ["users"]).pipe(
-          Effect.provide(Layer.mergeAll(handlers, HttpServer.layerServices))
-        );
+          return Effect.succeed({ items: [], next: null });
+        });
 
         const utils = createHttpApiQueryUtils(Api, {
           client,

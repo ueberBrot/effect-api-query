@@ -20,7 +20,9 @@ import type {
   DocsReleaseAdapters,
   RunCommand,
 } from "../../scripts/resolve-docs-release.mts";
+import { fixtureGitEnvironment } from "../fixtures/git-environment";
 import {
+  expression,
   readWorkflow,
   workflowSteps,
   workflowValue,
@@ -417,7 +419,8 @@ describe("manual documentation revision", () => {
 describe("first-parent merge graph enforcement", () => {
   it("accepts a release tag on main and rejects one on an intermediate PR commit", async () => {
     const cwd = mkdtempSync(nodePath.join(tmpdir(), "docs-git-graph-"));
-    const git = (...args: string[]) => capture("git", args, { cwd });
+    const env = fixtureGitEnvironment();
+    const git = (...args: string[]) => capture("git", args, { cwd, env });
 
     const commit = (packageVersion: string) => {
       writeFileSync(
@@ -445,8 +448,6 @@ describe("first-parent merge graph enforcement", () => {
 
     try {
       git("init", "--initial-branch=main");
-      git("config", "user.name", "Test");
-      git("config", "user.email", "test@example.com");
       const released = commit(version);
       git("checkout", "-b", "pr");
       commit("0.1.1");
@@ -497,8 +498,6 @@ describe("built documentation version", () => {
     expect(result.stderr).toContain(message);
   });
 });
-
-const expression = (body: string) => `\${{ ${body} }}`;
 
 describe("documentation workflow boundaries", () => {
   const releaseWorkflow = readWorkflow("release");

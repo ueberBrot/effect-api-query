@@ -10,23 +10,29 @@ import * as TestClock from "effect/testing/TestClock";
 
 import { openOperationSession } from "./fixtures/operation-session.ts";
 
+const openSessions = Effect.fnUntraced(function* openSessions() {
+  const server = yield* startExampleRpcServer();
+
+  const [first, second] = yield* Effect.promise(
+    async () =>
+      await Promise.all([
+        openOperationSession(server.url),
+        openOperationSession(server.url),
+      ])
+  );
+
+  const a = yield* makeExampleRpcClient(server.rpcUrl, first.fetch);
+  const b = yield* makeExampleRpcClient(server.rpcUrl, second.fetch);
+
+  return { server, first, second, a, b };
+});
+
 describe("example operation ownership", () => {
   it.live(
     "isolates same-ID reservations, start reuse, progress, and cancellation",
     () =>
       Effect.gen(function* isolateCommands() {
-        const server = yield* startExampleRpcServer();
-
-        const [first, second] = yield* Effect.promise(
-          async () =>
-            await Promise.all([
-              openOperationSession(server.url),
-              openOperationSession(server.url),
-            ])
-        );
-
-        const a = yield* makeExampleRpcClient(server.rpcUrl, first.fetch);
-        const b = yield* makeExampleRpcClient(server.rpcUrl, second.fetch);
+        const { server, a, b } = yield* openSessions();
         const anonymous = yield* makeExampleRpcClient(server.rpcUrl);
         const input = { operationId: "shared" };
         const unknown = { operationId: "unknown" };
@@ -105,18 +111,7 @@ describe("example operation ownership", () => {
     "isolates diagnostic activity and missing results across RPC and HTTP",
     () =>
       Effect.gen(function* isolateDiagnostics() {
-        const server = yield* startExampleRpcServer();
-
-        const [first, second] = yield* Effect.promise(
-          async () =>
-            await Promise.all([
-              openOperationSession(server.url),
-              openOperationSession(server.url),
-            ])
-        );
-
-        const a = yield* makeExampleRpcClient(server.rpcUrl, first.fetch);
-        const b = yield* makeExampleRpcClient(server.rpcUrl, second.fetch);
+        const { server, a, b, first, second } = yield* openSessions();
         const input = { operationId: "shared", durationMs: 60_000 };
         const statusUrl = `${server.url}/api/diagnostics/operations/shared`;
 

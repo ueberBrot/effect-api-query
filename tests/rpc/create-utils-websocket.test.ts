@@ -1,7 +1,7 @@
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import { expect, it } from "@effect/vitest";
-import { CancelledError, QueryClient } from "@tanstack/query-core";
-import type { QueryKey } from "@tanstack/query-core";
+import { CancelledError } from "@tanstack/query-core";
+import type { QueryClient, QueryKey } from "@tanstack/query-core";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -22,7 +22,10 @@ import { createRpcQueryUtils, isEffectRpcQueryError } from "#effect-api-query";
 
 import { readSocketSnapshot } from "../fixtures/docs-websocket-use.ts";
 import { waitForQueryState } from "../fixtures/query-cache.ts";
-import { acquireSocketQueries } from "../fixtures/socket-client.ts";
+import {
+  acquireSocketQueries,
+  makeSocketQueryClient,
+} from "../fixtures/socket-client.ts";
 import { serveSocketGroup } from "../fixtures/websocket-server.ts";
 
 interface RetiringSocketOwner {
@@ -183,17 +186,7 @@ it.live(
         Scope.provide(clientScope)
       );
 
-      const queryClient = new QueryClient({
-        defaultOptions: { queries: { retry: false } },
-      });
-
-      yield* Scope.addFinalizer(
-        clientScope,
-        Effect.promise(async () => {
-          await queryClient.cancelQueries();
-          queryClient.clear();
-        })
-      );
+      const queryClient = yield* makeSocketQueryClient(clientScope);
 
       const rpc = createRpcQueryUtils(strictGroup, {
         client,

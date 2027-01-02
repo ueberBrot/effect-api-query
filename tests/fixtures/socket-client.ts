@@ -21,6 +21,24 @@ export const socketGroup = RpcGroup.make(
   })
 );
 
+export const makeSocketQueryClient = Effect.fnUntraced(
+  function* makeSocketQueryClient(clientScope: Scope.Scope) {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    yield* Scope.addFinalizer(
+      clientScope,
+      Effect.promise(async () => {
+        await queryClient.cancelQueries();
+        queryClient.clear();
+      })
+    );
+
+    return queryClient;
+  }
+);
+
 export const acquireSocketQueries = Effect.fn("acquireSocketQueries")(
   function* acquireSocketQueries(url: string, owner: string) {
     const clientScope = yield* Scope.fork(yield* Effect.scope, "sequential");
@@ -42,22 +60,12 @@ export const acquireSocketQueries = Effect.fn("acquireSocketQueries")(
       Scope.provide(clientScope)
     );
 
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
+    const queryClient = yield* makeSocketQueryClient(clientScope);
 
     const rpc = createRpcQueryUtils(socketGroup, {
       client,
       keyPrefix: ["socket", owner],
     });
-
-    yield* Scope.addFinalizer(
-      clientScope,
-      Effect.promise(async () => {
-        await queryClient.cancelQueries();
-        queryClient.clear();
-      })
-    );
 
     return {
       client,

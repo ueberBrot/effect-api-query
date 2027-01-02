@@ -45,23 +45,10 @@ describe("packed React subpath isolation", () => {
     }
   });
 
-  it("emits 'use client' on line 1 of dist/react.mjs only", () => {
+  it("marks only the React entry as client code and keeps React out of core output", () => {
     const reactEntry = readFileSync(path.join(distDir, "react.mjs"), "utf-8");
     expect(firstLine(reactEntry)).toMatch(/^['"]use client['"];?$/u);
 
-    const jsOutputs = readdirSync(distDir).filter(
-      (entry) => entry.endsWith(".mjs") && entry !== "react.mjs"
-    );
-
-    expect(jsOutputs).toContain("index.mjs");
-
-    for (const file of jsOutputs) {
-      const content = readFileSync(path.join(distDir, file), "utf-8");
-      expect(content).not.toMatch(/['"]use client['"]/u);
-    }
-  });
-
-  it("keeps dist/index.{mjs,d.mts} and shared chunks free of React and React Query references", () => {
     const coreOutputs = readdirSync(distDir).filter(
       (entry) =>
         (entry.endsWith(".mjs") || entry.endsWith(".d.mts")) &&
@@ -79,10 +66,13 @@ describe("packed React subpath isolation", () => {
       /\bReact\./u,
     ];
 
+    const forbiddenInJs = [...forbidden, /['"]use client['"]/u];
+
     for (const file of coreOutputs) {
       const content = readFileSync(path.join(distDir, file), "utf-8");
+      const patterns = file.endsWith(".mjs") ? forbiddenInJs : forbidden;
 
-      for (const pattern of forbidden) {
+      for (const pattern of patterns) {
         expect(content).not.toMatch(pattern);
       }
     }

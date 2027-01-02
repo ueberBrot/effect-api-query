@@ -77,17 +77,7 @@ const observeHashChange = Effect.fnUntraced(function* observeHashChange({
     const first = Stream.succeed(executions);
 
     return executions === 1 && schedule === "overlap"
-      ? Stream.concat(
-          first,
-          Stream.fromEffect(
-            Effect.as(
-              Effect.promise(async () => {
-                await release.promise;
-              }),
-              3
-            )
-          )
-        )
+      ? Stream.concat(first, Stream.fromEffect(Effect.as(release.await, 3)))
       : first;
   });
 
