@@ -1,9 +1,5 @@
 import { dehydrate, hydrate } from "@tanstack/query-core";
-import type {
-  DehydratedState,
-  QueryClient,
-  QueryClientConfig,
-} from "@tanstack/query-core";
+import type { DehydratedState, QueryClient } from "@tanstack/query-core";
 import * as Effect from "effect/Effect";
 
 import { dehydrateQueries, hydrateQueries } from "#effect-api-query";
@@ -13,17 +9,6 @@ import type {
   HydrationRegistry,
 } from "#effect-api-query";
 import { hydrationCallbacks } from "#effect-api-query/advanced";
-
-import { makeQueryClient } from "./query-cache";
-
-export const makeHydrationClients = Effect.fnUntraced(
-  function* makeHydrationClients(config?: QueryClientConfig) {
-    return {
-      server: yield* makeQueryClient(config),
-      browser: yield* makeQueryClient(config),
-    };
-  }
-);
 
 export const parseSnapshot = (json: string) => {
   // oxlint-disable-next-line typescript/no-unsafe-assignment

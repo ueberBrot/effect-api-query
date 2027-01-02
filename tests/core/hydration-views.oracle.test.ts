@@ -15,7 +15,6 @@ import {
 import { makeRpcTestClient } from "../fixtures/effect-rpc";
 import {
   restoreSnapshot,
-  makeHydrationClients,
   roundTripJson,
   parseSnapshot,
 } from "../fixtures/hydration";
@@ -33,6 +32,7 @@ import {
   corruptObservation,
   effectChecks,
 } from "../fixtures/oracle-checkpoints";
+import { makeHydrationClients } from "../fixtures/query-cache";
 
 const rpc = "rpc-hydrated-values";
 

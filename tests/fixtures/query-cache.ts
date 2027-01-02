@@ -55,6 +55,15 @@ export const makeQueryClient = (config?: QueryClientConfig) =>
       })
   );
 
+export const makeHydrationClients = Effect.fnUntraced(
+  function* makeHydrationClients(config?: QueryClientConfig) {
+    return {
+      server: yield* makeQueryClient(config),
+      browser: yield* makeQueryClient(config),
+    };
+  }
+);
+
 export const observeExecution = async (
   queryClient: QueryClient,
   options: {

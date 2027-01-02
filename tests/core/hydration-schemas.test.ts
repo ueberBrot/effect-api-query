@@ -11,7 +11,8 @@ import {
 } from "#effect-api-query";
 
 import { makeUnusedRpcClient } from "../fixtures/effect-rpc";
-import { makeHydrationClients, roundTripJson } from "../fixtures/hydration";
+import { roundTripJson } from "../fixtures/hydration";
+import { makeHydrationClients } from "../fixtures/query-cache";
 
 type ValueCodec = Schema.Codec<unknown>;
 

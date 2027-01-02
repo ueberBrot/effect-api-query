@@ -5,11 +5,12 @@ import * as Schema from "effect/Schema";
 
 import { createHydrationRegistry } from "#effect-api-query/advanced";
 
-import { makeHydrationClients, roundTripJson } from "../fixtures/hydration";
+import { roundTripJson } from "../fixtures/hydration";
 import {
   corruptObservation,
   effectChecks,
 } from "../fixtures/oracle-checkpoints";
+import { makeHydrationClients } from "../fixtures/query-cache";
 import { loadProfiles, namespace } from "../fixtures/query-prefix";
 import { Profile } from "../types/docs-hydration-rich";
 

@@ -14,7 +14,6 @@ import {
 import { captureThrown } from "../fixtures/async";
 import {
   registrationFailure,
-  makeHydrationClients,
   roundTripCallbacks,
   roundTripJson,
 } from "../fixtures/hydration";
@@ -31,6 +30,7 @@ import {
   profileWire,
   customProfileCodec,
 } from "../fixtures/profile-snapshot";
+import { makeHydrationClients } from "../fixtures/query-cache";
 import { Profile } from "../types/docs-hydration-rich";
 import { Cursor } from "../types/docs-hydration-views";
 

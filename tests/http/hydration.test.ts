@@ -15,7 +15,8 @@ import {
 } from "#effect-api-query/advanced";
 
 import { makeStubHttpClient } from "../fixtures/http-client";
-import { makeHydrationClients, roundTripJson } from "../fixtures/hydration";
+import { roundTripJson } from "../fixtures/hydration";
+import { makeHydrationClients } from "../fixtures/query-cache";
 import { Profile } from "../types/docs-hydration-rich.ts";
 import {
   ArchivedProfile,

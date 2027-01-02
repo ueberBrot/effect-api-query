@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 
 import { queryEffects, QueryClientService } from "#effect-api-query/advanced";
 
-import { makeHydrationClients } from "./hydration";
+import { makeHydrationClients } from "./query-cache";
 import { operationOutcome } from "./query-operation";
 
 export const CacheAction = Schema.Literals([
