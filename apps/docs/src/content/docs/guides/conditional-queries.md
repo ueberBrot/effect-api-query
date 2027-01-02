@@ -47,7 +47,9 @@ const httpUserOptions = http.users.get.queryOptions({
 
 TanStack still uses supplied `initialData`. React Query's `useQuery` types skipped data as possibly `undefined` because its defined-data overload excludes `skipToken`. With defined initial data or a factory that returns it, `useInfiniteQuery` retains its defined-data overload even for conditional input.
 
-Pass `skipToken` to input-bearing query, infinite, streamed, live, and HTTP metadata option builders. Leave inputless operations without input. Key builders, mutations, and TanStack's Suspense and prefetch-only hooks reject the sentinel.
+Pass `skipToken` as the top-level `input` for query, infinite, streamed, live, or HTTP metadata options. Omit `input` for inputless operations. Key builders, mutations, `call`, `effect`, `toStream`, and TanStack's Suspense and prefetch-only hooks reject `skipToken`.
+
+Check the variables before you call `mutate`. TanStack runs `onMutate` before the mutation rejects `skipToken`. The rejection stops the request and automatic invalidation. If `onMutate` made an optimistic update, check whether it needs a rollback.
 
 Keep both branches of the condition inside one builder call so callbacks share a type. Literal inputs and a literal `skipToken` retain precise key and function types. A conditional input keeps both possibilities.
 
@@ -66,11 +68,9 @@ rpcQuery.events.watch.liveOptions({
 });
 ```
 
-Use `skipToken` only as the top-level `input` of query options. A page mapper must return a real request for every page. `call`, `effect`, and `toStream` reject `skipToken` too.
+Skipped streams still validate retention, refetch mode, and HTTP SSE decoder options. The builder removes `refetchMode` from the options it returns.
 
-For a write, check the input before calling `mutate`. TanStack runs `onMutate` before the generated mutation function can reject a token. The rejection prevents the request and automatic invalidation. Your optimistic update may still need a rollback.
-
-Skipped streams still validate retention, refetch mode, and HTTP SSE decoder options. The builder removes `refetchMode` from the options it returns. For infinite queries, pass the page mapper or sentinel in `input`. Supply `initialPageParam` and `getNextPageParam` in both cases.
+For infinite queries, pass `skipToken` or a page mapper in `input`. The mapper must return a complete request for each page. Supply `initialPageParam` and `getNextPageParam` in both cases.
 
 Supply valid input before calling `refetch()` because a skipped query has no query function. If the request is complete and you want to run it manually, use `enabled: false`.
 
