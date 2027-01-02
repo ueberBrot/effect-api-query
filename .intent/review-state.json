@@ -3,7 +3,7 @@
   "baseline": "5b91ddb1de13970365669c887b9d767ea417fbd4",
   "items": {
     "skill:skills/effect-api-query/SKILL.md": {
-      "fingerprint": "7674205330e9d0cd0efc24b2dd6554c9806465fbae14b8e1cc361702a8b16dea",
+      "fingerprint": "ce6d26ecda0cb3a3d730e94da3c1f21556e2fded6804c465a829aaff7db7f901",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -265,7 +265,7 @@
         "examples/vite-react/tests/suspense-recovery.test.tsx": "bc6fb7a6944354ed3b96d9cceca58f8bd792b10a5bd4f45d3b28ed9236771534",
         "examples/vite-react/tests/user-writes.test.ts": "c991ee197f07e6b77516990a36c2b7046bfe2855258a0ce9e8e07f0764de97bb",
         "examples/vite-react/vite.config.ts": "393408e7dc883db48e3e8c7885b9387d71e5493022dc49974accde293ed32f32",
-        "package.json": "cad597bd2de72343d28a7f65bab24973a9e8afc98c835e5c0df0fb687e5b2dac",
+        "package.json": "3c8b6ffd8257f73a220b083fa0379152ee7bead9f038a0f7f07c7abd7a1028aa",
         "pnpm-workspace.yaml": "66fd6f6ae50201fecabf3165454fb1c4090ff6987e1d6da98894768b13ff9969",
         "scripts/check-changesets.mts": "4ccb8dcfad08e7866b23932392023ab3d6b7c496961fa871434132c051caee9b",
         "scripts/check-effect-compatibility.mts": "092d33b701ee80f26216ba0f685fde31dd6f5918b7689bc1d5f32c923c015479",
@@ -669,15 +669,18 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "961ec3f24ba45e346f6d6617784f6ef0b5a60784",
+      "head": "0e67e267ca7ad453f82c72b87fbf03591e48909c",
       "outcome": "no-change",
-      "reason": "The new intent.skills list controls which skills agents can load in this workspace. The published API and client setup are unchanged.",
+      "reason": "Only the package version changed. Shipped guidance and all three planning records retain their reviewed tasks, source mappings, and behavior.",
       "evidence": [
-        "The manifest diff only adds intent.skills. Intent still loads the local effect-api-query skill from skills/effect-api-query/SKILL.md."
+        "Before versioning: intent maintainer check passed at 0e67e267ca7ad453f82c72b87fbf03591e48909c.",
+        "changeset version and vp fmt generated 0.13.0 -> 0.14.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: package.json."
       ]
     },
     "planning:_artifacts": {
-      "fingerprint": "9bec2d880680cd2c9b9a5edf3e80f037980bf0e6aa41b2692f76d2ab26aaf570",
+      "fingerprint": "7788218912805d0b8d391ecd339b1376fde651d5f0b063042477df2c95cbbbc1",
       "snapshot": {
         "GLOSSARY.md": "c94537aa2ef629c2e35dc6a6a8f61d69f6d4facde271ccc1818b3095b4a70dc9",
         "README.md": "66f2d1f512b29ccc9ebe333bfd2ec89d3cdc5baf36fdd16c16e1d153bc2dc044",
@@ -942,7 +945,7 @@
         "examples/vite-react/tests/suspense-recovery.test.tsx": "bc6fb7a6944354ed3b96d9cceca58f8bd792b10a5bd4f45d3b28ed9236771534",
         "examples/vite-react/tests/user-writes.test.ts": "c991ee197f07e6b77516990a36c2b7046bfe2855258a0ce9e8e07f0764de97bb",
         "examples/vite-react/vite.config.ts": "393408e7dc883db48e3e8c7885b9387d71e5493022dc49974accde293ed32f32",
-        "package.json": "cad597bd2de72343d28a7f65bab24973a9e8afc98c835e5c0df0fb687e5b2dac",
+        "package.json": "3c8b6ffd8257f73a220b083fa0379152ee7bead9f038a0f7f07c7abd7a1028aa",
         "pnpm-workspace.yaml": "66fd6f6ae50201fecabf3165454fb1c4090ff6987e1d6da98894768b13ff9969",
         "scripts/check-changesets.mts": "4ccb8dcfad08e7866b23932392023ab3d6b7c496961fa871434132c051caee9b",
         "scripts/check-effect-compatibility.mts": "092d33b701ee80f26216ba0f685fde31dd6f5918b7689bc1d5f32c923c015479",
@@ -1346,11 +1349,14 @@
         "tests/types/utility-configuration-contract.ts": "83472c813b7fd0d332f550fa5d696b7439e2be10a47d385e47a3e77ac3a318bd",
         "tsconfig.declarations.json": "4af8bfa833c161c1afbd788342d1919eba0aebd65564043dafb8dfada5777acb"
       },
-      "head": "961ec3f24ba45e346f6d6617784f6ef0b5a60784",
+      "head": "0e67e267ca7ad453f82c72b87fbf03591e48909c",
       "outcome": "no-change",
-      "reason": "The workspace keeps the same skill sources and library topics. Dependency discovery adds no library workflows to the skill tree.",
+      "reason": "Only the package version changed. Shipped guidance and all three planning records retain their reviewed tasks, source mappings, and behavior.",
       "evidence": [
-        "Intent lists the same 38 skills before and after the change. All seven Oracles skills load with their local references. Intent sync reported no changes."
+        "Before versioning: intent maintainer check passed at 0e67e267ca7ad453f82c72b87fbf03591e48909c.",
+        "changeset version and vp fmt generated 0.13.0 -> 0.14.0.",
+        "Verified that all manifest fields except version and all existing changelog entries are unchanged; other generated changes are only consumed .changeset/*.md deletions.",
+        "Scoped generated changes: package.json."
       ]
     },
     "source:vite.config.ts": {

@@ -1,5 +1,49 @@
 # effect-api-query
 
+## 0.14.0
+
+### Minor Changes
+
+- [#347](https://github.com/ueberBrot/effect-api-query/pull/347) [`8c3cd80`](https://github.com/ueberBrot/effect-api-query/commit/8c3cd80a2d11cd546d8e1d2900fa4cf1a0a6b2a7) - Upgrade to TypeScript 6.0.3 or newer before updating. TypeScript 5.9 is no longer supported.
+
+### Patch Changes
+
+- [#368](https://github.com/ueberBrot/effect-api-query/pull/368) [`68e80f7`](https://github.com/ueberBrot/effect-api-query/commit/68e80f73b5f36e5704626ffba2db6ab10f68c725) - After a failed client build, `dispose()` now waits for every Layer still closing before it reports the first release failure. This keeps resources from outliving a rejected disposal during a rebuild.
+
+- [#374](https://github.com/ueberBrot/effect-api-query/pull/374) [`bebc525`](https://github.com/ueberBrot/effect-api-query/commit/bebc5258bcda7df69a12df5bfa2e046133e921d1) - Cancelling a stream snapshot now stops a persister from starting a delayed query with its own signal. The snapshot can finish cleanup without waiting for a query that started after cancellation.
+
+- [#377](https://github.com/ueberBrot/effect-api-query/pull/377) [`0e472fe`](https://github.com/ueberBrot/effect-api-query/commit/0e472fe625d3a195c6a8523541cf2f5073e7b868) - A stream snapshot now rejects calls to a persister's saved query function once that persister attempt has finished. A delayed call can no longer overwrite restored data or turn a failed snapshot into a successful cache entry.
+
+- [#399](https://github.com/ueberBrot/effect-api-query/pull/399) [`6fea13a`](https://github.com/ueberBrot/effect-api-query/commit/6fea13ab7be6840d7697c00a32bfd05328c10bd5) - Fix refetches that failed when the cache compared two frozen `BigDecimal` values. The cache now compares the coefficient and scale without writing to either value. It also keeps incoming `BigDecimal`, `Duration`, and `DateTime` values with extra own properties so that changes to those fields stay visible.
+
+- [#363](https://github.com/ueberBrot/effect-api-query/pull/363) [`bc81b4c`](https://github.com/ueberBrot/effect-api-query/commit/bc81b4ce938fd86e526cf3a095fd29bb3b2fe4a2) - Accumulated streams now copy only the values retained by `maxChunks` when publishing a batch. This avoids copying discarded history when an application seeds a large cache entry or a batch exceeds the limit.
+
+- [#380](https://github.com/ueberBrot/effect-api-query/pull/380) [`54f2f6e`](https://github.com/ueberBrot/effect-api-query/commit/54f2f6e11ca5e2f8dfb7a89b0c4eddfc833811c8) - When a Reactivity filter starts multiple refetches with `throwOnError: true`, `bridge.flush` now waits for the remaining refetches after the first failure. The original error still reaches `onError` immediately.
+
+- [#348](https://github.com/ueberBrot/effect-api-query/pull/348) [`fc74d45`](https://github.com/ueberBrot/effect-api-query/commit/fc74d45fd4149d3115088996106fc952cc777dec) - Check the stored query key before applying an exact generated filter. A custom QueryClient hash collision can no longer make `queryFilter` or `createQueryFilter` select a different input or namespace.
+
+- [#347](https://github.com/ueberBrot/effect-api-query/pull/347) [`8c3cd80`](https://github.com/ueberBrot/effect-api-query/commit/8c3cd80a2d11cd546d8e1d2900fa4cf1a0a6b2a7) - Concurrent queries now respect each QueryClient's sharing policy even when both receive the same object. Refetches also replace arrays whose symbol or non-enumerable properties changed.
+
+- [#416](https://github.com/ueberBrot/effect-api-query/pull/416) [`b27509a`](https://github.com/ueberBrot/effect-api-query/commit/b27509ab0ddaea8ebb814535d2799339e237f4fb) - Give each HTTP `EndpointPathCollision` error its own copy of the conflicting path. Editing that array in JavaScript can no longer change another error or cause a later call to `createHttpApiQueryUtils` to accept the same invalid contract.
+
+- [#398](https://github.com/ueberBrot/effect-api-query/pull/398) [`75c4a81`](https://github.com/ueberBrot/effect-api-query/commit/75c4a8117412b7382cc3a3688520dc980042f064) - Preserve extra fields on URLs and byte arrays after a refetch. The cache now uses the incoming built-in value when it has custom properties, including getters that shadow native members. Byte views with detached buffers or more than 64 KiB also keep the incoming reference to avoid enumerating a key per byte on large responses.
+
+- [#402](https://github.com/ueberBrot/effect-api-query/pull/402) [`0f37640`](https://github.com/ueberBrot/effect-api-query/commit/0f3764004ec2ddc0eb50faac1262de645fe7cb88) - Keep shared references and cycles intact when generated queries reuse decoded results. If a row doubles as a Map key or a Set member, a refetch now preserves the incoming lookup result even when two rows have identical fields. The cache can take the whole incoming result when partial reuse would break a link.
+
+- [#388](https://github.com/ueberBrot/effect-api-query/pull/388) [`c90b876`](https://github.com/ueberBrot/effect-api-query/commit/c90b8762023de38a8014d9361c99fe38e704ef14) - Preserve `data`, `status` and `headers` in HTTP metadata snapshots when an interceptor or a custom `structuralSharing` function returns inherited or non-enumerable fields. The snapshot keeps the decoded body and copies the headers without freezing the caller's objects.
+
+- [#394](https://github.com/ueberBrot/effect-api-query/pull/394) [`d2f2d4c`](https://github.com/ueberBrot/effect-api-query/commit/d2f2d4ce21a372a674453521822d6a8099899e59) - Keep the QueryClient sharing policy for the completed fetch when a `persister` or `getNextPageParam` callback writes the same object to the cache. Pass the callbacks to the query builder or configure the persister with `configureUtils` so the builder can protect these writes.
+
+- [#408](https://github.com/ueberBrot/effect-api-query/pull/408) [`d15a852`](https://github.com/ueberBrot/effect-api-query/commit/d15a8521aba6ffe95ae052fd372f345cb6e85dd1) - Reject `skipToken` and prepared input handles as mutation variables, page mapper results, and inputs to `prepareInput`. `call`, `effect`, and `toStream` also reject `skipToken`. Previously a permissive payload schema could let these values reach the client. Pass raw input for writes and pages, and pause a query with `input: skipToken` on its options.
+
+- [#392](https://github.com/ueberBrot/effect-api-query/pull/392) [`fde7dd2`](https://github.com/ueberBrot/effect-api-query/commit/fde7dd2ecee6e64ee3a209c54cdbe5e1ee0c19a0) - Keep `setQueryData` independent of the QueryClient's fetch-time `structuralSharing` default when an application reuses an object from a cancelled request, a failed or evicted page, or a direct call to `queryFn`. A manual write while the next page loads also leaves the policy available for the completed fetch.
+
+- [#371](https://github.com/ueberBrot/effect-api-query/pull/371) [`a3f8d09`](https://github.com/ueberBrot/effect-api-query/commit/a3f8d090be45d85d95dacff1525c759d226aef6b) - `fetchStreamSnapshot` now calls `select` once per captured publication, including `NaN`. If the selector throws, the snapshot rejects with that original error.
+
+- [#367](https://github.com/ueberBrot/effect-api-query/pull/367) [`18ccee6`](https://github.com/ueberBrot/effect-api-query/commit/18ccee618be8ea9beab6ccbd0f106fa47ae9f030) - All callers of `dispose()` on a Layer-owned utility tree now receive the same release error, even when a query's interruption handler calls `dispose()` again before the first call returns.
+
+- [#401](https://github.com/ueberBrot/effect-api-query/pull/401) [`44a2921`](https://github.com/ueberBrot/effect-api-query/commit/44a2921dc61e7c69ad81dc7e32a018806f29029c) - Keep incoming records and arrays with own getters or setters when comparing query data. Refetching a value with a throwing getter no longer turns a successful response into a cache error. Unchanged ordinary entries still share references, including entries beside fields named `__proto__` or `constructor`.
+
 ## 0.13.0
 
 ### Minor Changes
